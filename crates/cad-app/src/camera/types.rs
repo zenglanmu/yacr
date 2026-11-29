@@ -1,5 +1,53 @@
 use super::*;
 
+use serde::{Deserialize, Serialize};
+
+/// What an orbit does when the view direction reaches a pole.
+///
+/// The camera no longer re-derives `up` from the world axes, so the pole needs an
+/// explicit policy instead of an accidental axis fallback. The token is the
+/// persisted/wire spelling (`interaction.orbitPoleMode`) and the
+/// `cad_set_setting` value; the numeric menu labels (`1`/`2`/`3`) are copy only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum OrbitPoleMode {
+    /// Keep the view upright: the elevation stops at the pole instead of
+    /// crossing it. This is the shipped default and the closest to a
+    /// conventional CAD turntable.
+    #[default]
+    #[serde(rename = "clamp")]
+    Clamp,
+    /// Allow the view to turn past the pole, so the model can appear upside
+    /// down. A free trackball with no elevation limit.
+    #[serde(rename = "free")]
+    Free,
+    /// Keep the upright clamp, but treat a horizontal drag near the pole as a
+    /// roll about the view direction instead of an azimuth change.
+    #[serde(rename = "roll")]
+    Roll,
+}
+
+impl OrbitPoleMode {
+    /// Every mode, in menu order (`1`, `2`, `3`).
+    pub const ALL: [Self; 3] = [Self::Clamp, Self::Free, Self::Roll];
+
+    /// The stable persisted/wire token of every mode, in menu order.
+    pub const TOKENS: [&'static str; 3] = ["clamp", "free", "roll"];
+
+    /// The stable persisted/wire token (`clamp`/`free`/`roll`).
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Clamp => Self::TOKENS[0],
+            Self::Free => Self::TOKENS[1],
+            Self::Roll => Self::TOKENS[2],
+        }
+    }
+
+    /// Parse one exact token; an unknown spelling is `None`, never a default.
+    pub fn parse(token: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.token() == token)
+    }
+}
+
 /// A projection of the camera frustum.
 ///
 /// An orthographic projection is parameterised by world units per logical pixel

@@ -1,6 +1,6 @@
 //! Typed settings wire surface for the Options dialog.
 //!
-//! The session exposes the same closed thirty-three-key surface the host
+//! The session exposes the same closed thirty-five-key surface the host
 //! persists; it adds no second validation and no raw-JSON entry point. A UI
 //! writes one typed key/value pair, the host validates it against the closed
 //! table, persists the matching preference leaf and applies it to the live
@@ -22,7 +22,7 @@ pub use cad_host::{
 /// the font directory actually used and `fontsDirOverride` the persisted choice
 /// behind it; both are omitted when the carrier cannot answer them (the Web
 /// `dom-canvas` host has no local font directory), which renders the row
-/// disabled rather than inventing a path. The other thirty-three fields correspond
+/// disabled rather than inventing a path. The other thirty-five fields correspond
 /// one-to-one with [`CadSettingKey`] (`fontsDir` included), the two
 /// backgrounds as canonical `#rrggbb` strings, the crosshair and the GPU memory
 /// budget as integer percentages, the pickbox/aperture as integer pixel counts,
@@ -62,6 +62,10 @@ pub struct CadSettings {
     /// `interaction.orbitSensitivityPercent`. Finite and `25.0..=200.0`; the
     /// preference is read per gesture, so a write is live on the next drag.
     pub orbit_sensitivity_percent: f64,
+    /// 3D orbit pole policy ([`cad_app::OrbitPoleMode`]): `"clamp"` (the
+    /// default), `"free"` or `"roll"`. Persisted as `interaction.orbitPoleMode`,
+    /// read live on the next drag.
+    pub orbit_pole_mode: String,
     /// Model-space canvas background, canonical lower-case `#rrggbb`.
     pub background_model: String,
     /// Paper-space canvas background, canonical lower-case `#rrggbb`.
@@ -168,6 +172,7 @@ impl From<HostSettings> for CadSettings {
             snap_spacing: value.snap_spacing,
             left_drag_pans: value.left_drag_pans,
             orbit_sensitivity_percent: value.orbit_sensitivity_percent,
+            orbit_pole_mode: value.orbit_pole_mode,
             background_model: value.background_model,
             background_paper: value.background_paper,
             crosshair_percent: value.crosshair_percent,

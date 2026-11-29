@@ -170,7 +170,7 @@ test('the ribbon drives the pressed state generically and keeps About working', 
   // The checked state is the model's helper reading `shell.status`, not a
   // per-item branch; the About dialog keeps its host-window rule.
   assert.ok(
-    ribbon.includes('item.activeKey === undefined ? undefined : ribbonItemActive(shell.status, item)'),
+    ribbon.includes('ribbonItemActiveKey(item) === null ? undefined : ribbonItemActive(shell.status, item)'),
     'the ribbon must read a toggle through the activeKey helper',
   );
   assert.ok(

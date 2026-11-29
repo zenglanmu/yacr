@@ -1252,7 +1252,10 @@ Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增
   `radius / tan(fov/2) × FIT_3D_MARGIN` 重算，`view_mode` 保持 3D；2D FIT 不变（plan + `1.05`）。
   **透视 `zoom_at`**：target 固定做 dolly（距离 `/factor`），再在屏幕平面平移 eye+target，使光标下
   世界点的像素不变；因此后续 orbit 围绕模型的 target，不再被缩放推过模型。orbit 速率未改
-  （`0.0035 rad/逻辑像素 × orbitSensitivityPercent/100`）。**证据**：`cad-app` / `cad-host`
+  （`0.0035 rad/逻辑像素 × orbitSensitivityPercent/100`）。orbit 增量按四元数作用在整个视图基上
+  （yaw 绕世界 +Z，pitch 绕 yaw 后的屏幕 right；`up` 随帧旋转、不再从世界轴重推），极点行为由
+  `interaction.orbitPoleMode` 决定：`clamp`（默认，停在极点）/`free`（可越过极点、模型可倒置）/
+  `roll`（近极点横向拖动改为屏幕 roll）。**证据**：`cad-app` / `cad-host`
   契约测试 + `cargo check -p app-linux` + 前端 `npm test`/`build`
   （`docs/validation-3d-view-2026-11-22.md`）；真实 GUI/像素、真实 3D DWG 打开手感、
   Windows/macOS/Android/Web 运行时 **NOT VERIFIED**。Web/`dom-canvas` 现在声明
@@ -1479,13 +1482,13 @@ Distance/Angle/Delta X/Y/Z，点不足两个时只显示距离，`unit:null` 不
 `kind`、`options` 取图纸真实图层/线型表名，上限 256）与**写侧** `SETENTITYPROPERTY`（一次事务/
 一步撤销；`layer`、`color`=ByLayer/ByBlock/`aci:0..=256`/`#RRGGBB`、`linetype`、`lineweight`
 = 规范毫米列表、`transparency`=0..90 百分比→不透明度；非直接可寻址引用拒绝；无变化不产生撤销步）；
-**选项设置** **21** 个类型化键（grid/axes/selectionHighlight/snapHints/plotFormat/snapEnabled/
+**选项设置** **类型化键**（如 grid/axes/selectionHighlight/snapHints/plotFormat/snapEnabled/
 hoverPreview/gridSnapEnabled/orthoEnabled/snapSpacing/backgroundModel/backgroundPaper/
 crosshairSize/pickboxSize/apertureSize/gpuStorageDisabled/gpuBudgetPercent/wgpu_backend/leftDragPans/
-orbitSensitivityPercent/msaaMode，另有 `theme`/`navbarVisible`/`navvcubeDisplay`/`viewCubeIn2d`/
-`viewCubeIn3d` 五个根级叶子见导航一节），持久化到
-`preference.json`、**实时生效**并在 open/替换后重新播种（七个 `interaction.*` 叶子：对象捕捉、悬停预览、
-`SNAP`、`ORTHO`、`SNAPUNIT` 间距、左键拖动平移、3D 旋转灵敏度倍率）；`gpuStorageDisabled`
+orbitSensitivityPercent/orbitPoleMode/msaaMode，另有 `theme`/`navbarVisible`/`navvcubeDisplay`/
+`viewCubeIn2d`/`viewCubeIn3d` 五个根级叶子见导航一节），持久化到
+`preference.json`、**实时生效**并在 open/替换后重新播种（八个 `interaction.*` 叶子：对象捕捉、悬停预览、
+`SNAP`、`ORTHO`、`SNAPUNIT` 间距、左键拖动平移、3D 旋转灵敏度倍率、3D 极点行为）；`gpuStorageDisabled`
 （`view.gpuStorage.disabled`，默认 **true**）是渲染器策略：默认不分配加速的顶点级存储副本
 （universal 路径），关闭它才允许有能力的设备构建 pulled 加速组织；绘制层级（draw tier）每设备只选一次，
 所以该写入在**下次设备 attach**（新窗口/重启）生效，预算行只在该项关闭时显示。`gpuBudgetPercent`
@@ -1519,7 +1522,12 @@ Ctrl+滚轮。`interaction.leftDragPans`（默认 false，Options → Drafting�
 主键拖拽与 touch 单指拖拽都是 orbit（`yaw = -dx·K`、`pitch = +dy·K`），速率
 `K = 0.0035 rad/逻辑像素 × orbitSensitivityPercent/100`（`interaction.orbitSensitivityPercent`,
 25–200 闭区间，默认 100；宿主每次事件读 effective config，鼠标与触控共用同一倍率；方位球拖拽经
-`cad_status.navigation.orbitSensitivityPercent` 用同一倍率，旧宿主缺该字段按 100）。**上限**：Web 的 Options 可用但只在会话内
+`cad_status.navigation.orbitSensitivityPercent` 用同一倍率，旧宿主缺该字段按 100）。极点行为是
+`interaction.orbitPoleMode`（`clamp` 默认 / `free` / `roll`，Options → Drafting「三维旋转极点行为」），
+宿主每次 orbit 读取；`clamp` 在极点停住、`free` 允许越过、`roll` 在近极点把横向拖动当作屏幕旋转。
+**2D/3D 状态可见**：状态栏按 `cad_status.view` 显示固定宽度 `2D` / `3D · 透视` / `3D · 正交` 芯片
+（`cad/view-mode.ts`，无 view/未知组合不显示，绝不猜），View 标签的 `SWITCH2D3D` 与 `PROJECTION`
+用同一份 host view 做 `aria-pressed`（`activeView`），切换后不会两边说法不一致。**上限**：Web 的 Options 可用但只在会话内
 持久；Android 的 Options 可用且偏好写入应用 `filesDir`（`preference.json`，设备落盘 NOT VERIFIED），此前
 「Android 无弹窗宿主/配置不持久」的记载已被 2026-11-01 的弹窗与 `AndroidConfigStore` 一轮取代。真实触摸硬件、
 手势与设备运行 **NOT VERIFIED / NOT RUN**。

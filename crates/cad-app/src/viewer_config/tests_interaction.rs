@@ -172,3 +172,44 @@ fn drafting_interaction_leaves_round_trip_and_reject_invalid_spacing() {
     config.interaction.snap_spacing = Some(0.5);
     config.validate().unwrap();
 }
+
+/// `interaction.orbitPoleMode` is a plain token preference: absent keeps the
+/// `clamp` default, a known token round-trips under the camelCase wire spelling,
+/// and an unknown token is a config error — never a silent default.
+#[test]
+fn orbit_pole_mode_defaults_to_clamp_round_trips_and_rejects_unknown_tokens() {
+    assert_eq!(
+        ViewerConfig::default().interaction.orbit_pole_mode,
+        crate::OrbitPoleMode::Clamp,
+        "the documented default is clamp"
+    );
+    let default_json = serde_json::to_value(ViewerConfig::default()).unwrap();
+    assert_eq!(default_json["interaction"]["orbitPoleMode"], json!("clamp"));
+
+    let parsed: ViewerConfig =
+        serde_json::from_str(r#"{"interaction":{"orbitPoleMode":"roll"}}"#).unwrap();
+    parsed.validate().unwrap();
+    assert_eq!(
+        parsed.interaction.orbit_pole_mode,
+        crate::OrbitPoleMode::Roll
+    );
+    let roundtrip: ViewerConfig =
+        serde_json::from_str(&serde_json::to_string(&parsed).unwrap()).unwrap();
+    assert_eq!(
+        roundtrip.interaction.orbit_pole_mode,
+        crate::OrbitPoleMode::Roll
+    );
+    assert_eq!(
+        serde_json::to_value(&parsed).unwrap()["interaction"]["orbitPoleMode"],
+        json!("roll"),
+        "the token round-trips under the camelCase leaf"
+    );
+
+    // An unknown token is a parse error naming the token, never the default.
+    let error = serde_json::from_str::<ViewerConfig>(r#"{"interaction":{"orbitPoleMode":"nope"}}"#)
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("nope"),
+        "the refusal names the unknown token: {error}"
+    );
+}

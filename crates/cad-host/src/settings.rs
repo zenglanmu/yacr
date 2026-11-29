@@ -14,7 +14,8 @@
 //! six host-owned appearance/navigation/notice leaves (`theme`, `navbarVisible`,
 //! `navvcubeDisplay`, `viewCubeIn2d`, `viewCubeIn3d`, `formatNoticeEnabled`), the
 //! 3D orbit sensitivity percentage
-//! (`interaction.orbitSensitivityPercent`), the drawing/display units and their
+//! (`interaction.orbitSensitivityPercent`) and pole policy
+//! (`interaction.orbitPoleMode`), the drawing/display units and their
 //! precision (`ui.units.*`, applied to the document header), the recovery
 //! interval (`ui.recovery.intervalSeconds`) and the persisted CAD font directory
 //! (`ui.paths.fontsDir`, which selects the directory the next font load reads;
@@ -98,6 +99,10 @@ pub enum CadSettingKey {
     /// 3D orbit sensitivity as a percentage of the base rate
     /// (`interaction.orbitSensitivityPercent`, default `100`).
     OrbitSensitivityPercent,
+    /// 3D orbit pole policy (`interaction.orbitPoleMode`): the tokens `clamp`
+    /// (default), `free` or `roll`. Read per gesture, so a write is live on the
+    /// next drag.
+    OrbitPoleMode,
     BackgroundModel,
     BackgroundPaper,
     CrosshairSize,
@@ -158,7 +163,7 @@ pub enum CadSettingKey {
 
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -173,6 +178,7 @@ impl CadSettingKey {
         Self::SnapSpacing,
         Self::LeftDragPans,
         Self::OrbitSensitivityPercent,
+        Self::OrbitPoleMode,
         Self::BackgroundModel,
         Self::BackgroundPaper,
         Self::CrosshairSize,
@@ -223,6 +229,7 @@ impl CadSettingKey {
             Self::SnapSpacing => "snapSpacing",
             Self::LeftDragPans => "leftDragPans",
             Self::OrbitSensitivityPercent => "orbitSensitivityPercent",
+            Self::OrbitPoleMode => "orbitPoleMode",
             Self::BackgroundModel => "backgroundModel",
             Self::BackgroundPaper => "backgroundPaper",
             Self::CrosshairSize => "crosshairSize",
@@ -268,7 +275,8 @@ impl CadSettingKey {
     /// spacing greater than zero drawing units (an integer or a real; `0`,
     /// negative, non-finite and a wrong shape are rejected, never defaulted),
     /// `orbitSensitivityPercent` a finite percentage in `25..=200` (again an
-    /// integer or a real, rejected rather than clamped), and
+    /// integer or a real, rejected rather than clamped), `orbitPoleMode` only the
+    /// three pole-policy tokens (`clamp`/`free`/`roll`), and
     /// every switch (including `gridSnapEnabled`, `orthoEnabled` and
     /// `leftDragPans`) is a boolean.
     pub fn validate(self, value: &CadSettingValue) -> Result<(), &'static str> {
@@ -323,6 +331,15 @@ impl CadSettingKey {
                 CadSettingValue::Real(percent)
                     if percent.is_finite() && (25.0..=200.0).contains(percent) =>
                 {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The 3D orbit pole policy: exactly the schema's three tokens
+            // (`clamp`/`free`/`roll`). An unknown token or a non-string is the
+            // generic invalid value, never a default.
+            Self::OrbitPoleMode => match value {
+                CadSettingValue::Text(token) if cad_app::OrbitPoleMode::parse(token).is_some() => {
                     Ok(())
                 }
                 _ => Err(SETTINGS_INVALID_VALUE),
@@ -470,27 +487,6 @@ impl HostCore {
             .tolerance_policy()
     }
 
-    /// The persisted 2D input scheme: `true` means a primary-button drag pans
-    /// instead of box-selecting (`interaction.leftDragPans`, default `false`).
-    ///
-    /// Read from the effective config per call — the same source the gesture
-    /// arbitration uses — so a settings write takes effect on the next drag
-    /// without reopening the document and there is no session state to seed. A
-    /// missing preference is the documented `false` default, never an invented
-    /// `true`.
-    ///
-    /// The gesture arbitration in `input/pointer.rs` is the consumer; it is the
-    /// one in-crate call site that does not exist yet, so the getter is allowed to
-    /// be unused until that lane lands its arbitration.
-    #[allow(dead_code)]
-    pub(crate) fn left_drag_pans(&self) -> bool {
-        self.viewer_config
-            .borrow()
-            .effective()
-            .interaction
-            .left_drag_pans
-    }
-
     /// Apply one typed setting: persist it under the allowed preference leaves
     /// and make it take effect on the live scene/session immediately.
     ///
@@ -531,6 +527,7 @@ impl HostCore {
             CadSettingKey::SnapSpacing => self.apply_snap_spacing(&value),
             CadSettingKey::LeftDragPans => self.apply_interaction_flag("leftDragPans", &value),
             CadSettingKey::OrbitSensitivityPercent => self.apply_orbit_sensitivity_percent(&value),
+            CadSettingKey::OrbitPoleMode => self.apply_orbit_pole_mode(&value),
             CadSettingKey::BackgroundModel => self.apply_background_preference("model", &value),
             CadSettingKey::BackgroundPaper => self.apply_background_preference("paper", &value),
             CadSettingKey::CrosshairSize => self.apply_crosshair_size(&value),

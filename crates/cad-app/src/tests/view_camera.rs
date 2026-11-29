@@ -67,6 +67,7 @@ fn switch_2d3d_and_orbit_are_real_transitions() {
             CommandPayload::Orbit {
                 yaw: 0.3,
                 pitch: 0.2,
+                pole: crate::OrbitPoleMode::Clamp,
             },
         ),
     )
@@ -96,6 +97,7 @@ fn orbit_outside_3d_is_rejected_without_changing_the_camera() {
             CommandPayload::Orbit {
                 yaw: 0.1,
                 pitch: 0.1,
+                pole: crate::OrbitPoleMode::Clamp,
             },
         ),
     );
@@ -499,6 +501,7 @@ fn orbit_from_plan_tilts_the_eye_by_the_pitch_angle() {
             CommandPayload::Orbit {
                 yaw: -0.72,
                 pitch: 0.41,
+                pole: crate::OrbitPoleMode::Clamp,
             },
         ),
     )
@@ -615,6 +618,7 @@ fn incremental_orbit_accumulates_the_pitch() {
                 CommandPayload::Orbit {
                     yaw: total_yaw / MOVES as f64,
                     pitch: total_pitch / MOVES as f64,
+                    pole: crate::OrbitPoleMode::Clamp,
                 },
             ),
         )
@@ -741,6 +745,7 @@ fn fit_in_three_d_keeps_the_direction_and_only_reframes() {
             CommandPayload::Orbit {
                 yaw: 0.4,
                 pitch: 0.3,
+                pole: crate::OrbitPoleMode::Clamp,
             },
         ),
     )

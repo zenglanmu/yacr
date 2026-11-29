@@ -28,6 +28,7 @@
 use cad_domain::*;
 
 mod math;
+mod orientation;
 mod plane;
 mod types;
 mod view;
@@ -38,13 +39,10 @@ mod tests;
 pub use math::{add, cross, dot3, length3, normalize3, scale3, sub};
 pub use plane::{is_finite_point, orthonormal_work_plane, xy_work_plane};
 pub use types::{
-    min_3d_distance_for_radius, Camera, Camera2dParams, Camera3dParams, Projection, ProjectionKind,
-    StandardView, ViewBasis, DEFAULT_ORTHO_SCALE, DEFAULT_PERSPECTIVE_FOV_RADIANS,
+    min_3d_distance_for_radius, Camera, Camera2dParams, Camera3dParams, OrbitPoleMode, Projection,
+    ProjectionKind, StandardView, ViewBasis, DEFAULT_ORTHO_SCALE, DEFAULT_PERSPECTIVE_FOV_RADIANS,
     EMPTY_MODEL_RADIUS, FIT_3D_MARGIN, MAX_FOV_RADIANS, MIN_3D_DISTANCE,
     MIN_3D_DISTANCE_MODEL_RATIO, MIN_FOV_RADIANS, MIN_ORTHO_SCALE,
 };
 
-use math::{
-    finite2, orthographic_matrix, perspective_matrix, perspective_near_far, rotate_about_axis,
-    rotate_about_z,
-};
+use math::{finite2, orthographic_matrix, perspective_matrix, perspective_near_far};

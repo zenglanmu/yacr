@@ -64,6 +64,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "interaction.snapSpacing",
     "interaction.leftDragPans",
     "interaction.orbitSensitivityPercent",
+    "interaction.orbitPoleMode",
     "ui.units.drawingUnit",
     "ui.units.displayUnit",
     "ui.units.decimalPlaces",

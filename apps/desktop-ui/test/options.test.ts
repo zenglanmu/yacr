@@ -151,7 +151,7 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
   ]);
   assert.deepEqual(fieldsForTab('drafting').map(field => field.id), [
     'snapEnabled', 'hoverPreview', 'snapSpacing', 'pickboxSize', 'apertureSize', 'leftDragPans',
-    'orbitSensitivity',
+    'orbitSensitivity', 'orbitPoleMode',
   ]);
   assert.deepEqual(fieldsForTab('plot').map(field => field.id), [
     'plotFormat', 'dxfVersion', 'acisVersion',
@@ -179,6 +179,7 @@ test('each control is the editor its backend value really needs', () => {
     apertureSize: 'number',
     leftDragPans: 'bool',
     orbitSensitivity: 'real',
+    orbitPoleMode: 'select',
     gpuStorageDisabled: 'bool',
     gpuBudgetPercent: 'number',
     msaaMode: 'select',

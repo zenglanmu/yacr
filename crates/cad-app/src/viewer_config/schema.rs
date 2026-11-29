@@ -761,6 +761,12 @@ pub struct InteractionConfig {
     /// gesture additionally clamps the multiplier defensively, so a value that
     /// was hand-edited past validation can never produce a runaway angle.
     pub orbit_sensitivity_percent: f64,
+    /// 3D orbit pole policy ([`crate::OrbitPoleMode`]): `clamp` (the default),
+    /// `free` or `roll`. A plain preference like [`Self::orbit_sensitivity_percent`]:
+    /// the orbit path reads the effective config per gesture, so a write is live
+    /// on the next drag and there is no session state to seed. Serde rejects an
+    /// unknown token by name; the value is never clamped or defaulted here.
+    pub orbit_pole_mode: crate::OrbitPoleMode,
 }
 impl Default for InteractionConfig {
     fn default() -> Self {
@@ -775,6 +781,7 @@ impl Default for InteractionConfig {
             snap_spacing: None,
             left_drag_pans: false,
             orbit_sensitivity_percent: 100.0,
+            orbit_pole_mode: crate::OrbitPoleMode::Clamp,
         }
     }
 }

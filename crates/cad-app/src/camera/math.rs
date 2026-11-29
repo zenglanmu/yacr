@@ -110,31 +110,3 @@ pub fn sub(a: Point3, b: Point3) -> Point3 {
         z: a.z - b.z,
     }
 }
-
-pub(super) fn rotate_about_z(v: Point3, angle: f64) -> Point3 {
-    rotate_about_axis(
-        v,
-        Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: 1.0,
-        },
-        angle,
-    )
-}
-
-/// Rodrigues rotation of `v` about a unit `axis` by `angle` radians.
-pub(super) fn rotate_about_axis(v: Point3, axis: Point3, angle: f64) -> Point3 {
-    let axis = match normalize3(axis) {
-        Some(a) => a,
-        None => return v,
-    };
-    let (s, c) = angle.sin_cos();
-    let k = dot3(axis, v) * (1.0 - c);
-    let cr = cross(axis, v);
-    Point3 {
-        x: v.x * c + cr.x * s + axis.x * k,
-        y: v.y * c + cr.y * s + axis.y * k,
-        z: v.z * c + cr.z * s + axis.z * k,
-    }
-}

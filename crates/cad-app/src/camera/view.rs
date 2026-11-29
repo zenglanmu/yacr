@@ -1,5 +1,15 @@
 use super::*;
 
+use super::orientation::Quat;
+
+/// The closest an upright orbit gets to a pole, in radians of elevation.
+const MIN_POLAR_ANGLE: f64 = 1e-3;
+/// The largest upright elevation, in radians (`±(π/2 − 1e-3)`).
+const MAX_ELEVATION: f64 = std::f64::consts::FRAC_PI_2 - MIN_POLAR_ANGLE;
+/// How close to a pole (in radians from vertical) [`OrbitPoleMode::Roll`]
+/// starts treating a horizontal drag as a screen roll.
+const POLE_ROLL_BAND_RADIANS: f64 = std::f64::consts::PI / 18.0;
+
 impl Camera {
     /// The default 2D top view looking down `-Z` from `z = 1000`.
     pub fn top_view_2d() -> Self {
@@ -413,19 +423,15 @@ impl Camera {
 
     /// Orbit the eye about the target by yaw/pitch deltas (radians).
     ///
-    /// Yaw rotates about the world `+Z` axis and pitch about the current
-    /// horizontal (`right`) axis. The eye-target distance is preserved. Clamps
-    /// pitch to avoid passing through the poles (`forward` parallel to `up`) and
-    /// enforces a minimum eye-to-target distance so a near-plane guard survives
-    /// the orbit (audit F13).
+    /// Uses [`OrbitPoleMode::Clamp`]; see [`Self::orbit_with_mode`].
     pub fn orbit(&mut self, yaw: f64, pitch: f64) -> CadResult<()> {
         self.orbit_with_min_distance(yaw, pitch, MIN_3D_DISTANCE)
     }
 
     /// [`Self::orbit`] with an explicit minimum eye-to-target distance.
     ///
-    /// The orbit already preserves the current distance; the floor only matters
-    /// for a camera that was already collapsed (an older session, a hand-built
+    /// The orbit preserves the current distance; the floor only matters for a
+    /// camera that was already collapsed (an older session, a hand-built
     /// camera), pushing it back out to the model-relative floor instead of
     /// leaving the view stuck inside the geometry. A non-finite/non-positive
     /// floor falls back to [`MIN_3D_DISTANCE`].
@@ -433,6 +439,27 @@ impl Camera {
         &mut self,
         yaw: f64,
         pitch: f64,
+        min_distance: f64,
+    ) -> CadResult<()> {
+        self.orbit_with_mode(yaw, pitch, OrbitPoleMode::Clamp, min_distance)
+    }
+
+    /// Orbit with an explicit pole policy (see [`OrbitPoleMode`]).
+    ///
+    /// The increment is a quaternion composed onto the **whole** view frame:
+    /// yaw rotates about world `+Z` (or about the view direction near a pole in
+    /// [`OrbitPoleMode::Roll`]), then pitch rotates about the post-yaw screen
+    /// right. `up` is carried by the same rotation; it is never re-derived from
+    /// the world axes, so leaving an exact top-down view can no longer flip the
+    /// screen 180°. The eye-target distance is preserved (with the near-plane
+    /// floor applied), and the pole mode decides whether an over-the-pole pitch
+    /// is clamped ([`OrbitPoleMode::Clamp`]/[`OrbitPoleMode::Roll`]) or allowed
+    /// ([`OrbitPoleMode::Free`]).
+    pub fn orbit_with_mode(
+        &mut self,
+        yaw: f64,
+        pitch: f64,
+        pole: OrbitPoleMode,
         min_distance: f64,
     ) -> CadResult<()> {
         if !yaw.is_finite() || !pitch.is_finite() {
@@ -449,96 +476,53 @@ impl Camera {
                 "camera eye and target coincide".into(),
             ));
         }
-        // Current offset, expressed in a Z-up world frame.
-        let mut offset = sub(self.eye, self.target);
-        // Yaw about world +Z.
-        offset = rotate_about_z(offset, yaw);
-        // Pitch about the horizontal right axis: `up × horizontal`, i.e. the
-        // camera's screen right for a Z-up world.
-        //
-        // The axis must be frame-consistent, so its sign cannot depend on which
-        // way the current offset already leans. Deriving it the other way round
-        // (`horizontal × up`) evaluates to the *negative* of screen right, so
-        // the first increment tilted the eye and every following one tilted it
-        // back: an incremental orbit (one command per pointer move, the host's
-        // real drag path) cancelled itself and left the camera a few
-        // milliradians off top-down instead of the pitched view the drag asked
-        // for. A top-down `[-1, 1]³` cube then rendered as its `+Z` face - a
-        // rotated square with no internal edges (fenced by
-        // `incremental_orbit_accumulates_the_pitch`).
-        let horizontal = Point3 {
-            x: offset.x,
-            y: offset.y,
-            z: 0.0,
-        };
-        let right = normalize3(cross(
-            Point3 {
+        // The current orientation (screen basis). `up` is the exact screen up
+        // after a previous orbit, or a hint from a standard view; either way the
+        // basis below is orthonormal and `Quat` composes from it.
+        let orientation = Quat::from_basis(self.view_basis()?);
+        let forward = orientation.forward();
+        // Mode 3 turns a horizontal drag near a pole into a screen roll instead
+        // of an azimuth change. The band is measured from the pole (the view
+        // direction within `POLE_ROLL_BAND_RADIANS` of world ±Z).
+        let near_pole = forward.z.abs() >= POLE_ROLL_BAND_RADIANS.cos();
+        let yaw_axis = match pole {
+            OrbitPoleMode::Roll if near_pole => forward,
+            _ => Point3 {
                 x: 0.0,
                 y: 0.0,
                 z: 1.0,
             },
-            horizontal,
-        ))
-        .unwrap_or(Point3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        });
-        offset = rotate_about_axis(offset, right, pitch);
-        // Clamp the polar angle away from the poles so the basis stays valid.
-        let len = length3(offset);
-        let max_polar = std::f64::consts::PI - 1e-3;
-        let min_polar = 1e-3;
-        let polar = (offset.z / len).clamp(-1.0, 1.0).acos();
-        let clamped = polar.clamp(min_polar, max_polar);
-        if (clamped - polar).abs() > 0.0 {
-            let sin = clamped.sin();
-            let cos = clamped.cos();
-            let horiz = normalize3(horizontal).unwrap_or(Point3 {
-                x: 1.0,
-                y: 0.0,
-                z: 0.0,
-            });
-            offset = add(
-                scale3(horiz, len * sin),
-                Point3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: len * cos,
-                },
-            );
-        }
-        // Near-plane guard: never let the orbit collapse the eye onto the target.
-        let new_distance = len.max(min_distance);
-        offset = scale3(offset, new_distance / len.max(MIN_ORTHO_SCALE));
-        self.eye = add(self.target, offset);
-        // Keep the up hint consistent with the new orbit.
-        self.up = self.compute_up_hint();
-        self.validate()
-    }
-
-    /// A stable up hint for the current eye direction, avoiding polar degeneracy.
-    fn compute_up_hint(&self) -> Point3 {
-        let forward = normalize3(sub(self.target, self.eye)).unwrap_or(Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: -1.0,
-        });
-        let z = Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: 1.0,
         };
-        if length3(cross(forward, z)) < 1e-6 {
-            // Looking along ±Z: use world +Y as the screen-up hint.
-            Point3 {
-                x: 0.0,
-                y: 1.0,
-                z: 0.0,
+        let after_yaw = Quat::from_axis_angle(yaw_axis, yaw).mul(orientation);
+        // Pitch about the post-yaw screen right. Because that axis is horizontal
+        // (world-Z yaw and a roll about the view axis both keep it so), rotating
+        // by an angle changes the elevation by exactly that angle, which is what
+        // makes the clamp exact instead of a search.
+        let right = after_yaw.right();
+        let elevation = after_yaw.forward().z.clamp(-1.0, 1.0).asin();
+        let applied_pitch = match pole {
+            OrbitPoleMode::Free => pitch,
+            OrbitPoleMode::Clamp | OrbitPoleMode::Roll => {
+                // An exact-pole camera (a preset or a fresh 2D↔3D switch) can
+                // start outside the upright range; clamping against the current
+                // elevation keeps the first drag continuous and only lets it
+                // move back into range. For an in-range camera this is exactly
+                // `[−MAX, MAX]`.
+                let lower = -MAX_ELEVATION;
+                let upper = MAX_ELEVATION;
+                let target = (elevation + pitch).clamp(elevation.min(lower), elevation.max(upper));
+                target - elevation
             }
-        } else {
-            z
-        }
+        };
+        let rotated = Quat::from_axis_angle(right, applied_pitch).mul(after_yaw);
+        // Re-orthonormalise once: the quaternion is unit by construction, but the
+        // renderer's look-at contract wants an up vector perpendicular to the
+        // view direction (and f64 drift over thousands of drags is real).
+        let framed = ViewBasis::from_forward_up(rotated.forward(), rotated.up())?;
+        let view_distance = distance.max(min_distance);
+        self.eye = add(self.target, scale3(framed.forward, -view_distance));
+        self.up = framed.up;
+        self.validate()
     }
 
     /// The world point under the cursor on the plane through the target that is

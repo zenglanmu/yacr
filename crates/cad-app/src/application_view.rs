@@ -198,17 +198,17 @@ impl Application {
 
     /// Orbit the current view about its target (spec F13).
     ///
-    /// Requires an `Orbit { yaw, pitch }` payload; the camera must be in 3D mode
+    /// Requires an `Orbit { yaw, pitch, pole }` payload; the camera must be in 3D mode
     /// so an accidental orbit never disturbs the exact 2D view. The near-plane
-    /// guard lives in [`Camera::orbit`].
+    /// guard lives in [`Camera::orbit_with_mode`].
     pub(crate) fn orbit(
         &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let CommandPayload::Orbit { yaw, pitch } = command.payload else {
+        let CommandPayload::Orbit { yaw, pitch, pole } = command.payload else {
             return Err(CadError::InvalidInput(
-                "Orbit needs a { yaw, pitch } payload in radians".into(),
+                "Orbit needs a { yaw, pitch, pole } payload in radians".into(),
             ));
         };
         let min_distance = self.min_3d_distance_for_command(command);
@@ -225,7 +225,7 @@ impl Application {
         // a phantom `ZOOM PREVIOUS` step. The model-relative floor also recovers
         // a camera that somehow collapsed into the model in an older session.
         let mut candidate = viewport.camera;
-        candidate.orbit_with_min_distance(yaw, pitch, min_distance)?;
+        candidate.orbit_with_mode(yaw, pitch, pole, min_distance)?;
         if session.begin_navigation_step(NavigationStepKind::Orbit) {
             viewport.push_view_snapshot();
         }

@@ -2332,6 +2332,28 @@ button, input, select { font: inherit; color: inherit; }
   white-space: nowrap;
   color: var(--text-muted);
 }
+/* The live 2D/3D observation chip. A fixed cell so "2D" and "3D · Perspective"
+   cannot nudge the drafting chips when the user switches; the 3D state is
+   accented so the mode is readable at a glance rather than inferred from the
+   drawing. It is a readout, never a control. */
+.statusbar__view-mode {
+  flex: 0 0 auto;
+  width: 18ch;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.statusbar__view-mode[data-mode='3d'] {
+  color: var(--accent-text);
+  border-color: currentColor;
+}
 /* Active-tool chip: the tool name, an optional per-step prompt (the named picks
    of the dimension family) and the captured count. It is a readout, so it sits
    to the right of the chips and keeps its own width; the prompt is guidance and

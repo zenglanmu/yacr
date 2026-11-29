@@ -9,7 +9,7 @@
 //
 // An item with none of the three is labelled but disabled, which is the honest
 // state for a command the host does not wire yet.
-import type { CadStatusFlagKey } from './ribbon-active.ts';
+import type { CadStatusFlagKey, RibbonActiveView } from './ribbon-active.ts';
 import type { Translator } from '../i18n.ts';
 
 import { PALETTE_ACTIONS, PALETTE_COMMANDS } from './actions.ts';
@@ -46,6 +46,12 @@ interface RibbonItemBase {
    * `ribbon-active.ts` for the key set and the pressed-state helpers.
    */
   readonly activeKey?: CadStatusFlagKey;
+  /**
+   * The live view fact this item is a **toggle** for when its state is not a
+   * `cad_status` boolean (the View tab's 2D/3D and Projection buttons). Read
+   * from `cad_status.view`, never a local mirror; see `ribbon-active.ts`.
+   */
+  readonly activeView?: RibbonActiveView;
   /** The item's own popover (a small caret); its entries are items too. */
   readonly variants?: readonly RibbonItem[];
   /**

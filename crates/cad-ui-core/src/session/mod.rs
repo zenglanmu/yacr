@@ -712,12 +712,12 @@ impl CadSession {
     /// is returned here and recorded for `cad_status.error`, with the camera left
     /// unchanged.
     pub fn orbit(&self, yaw: f64, pitch: f64) -> Result<(), String> {
-        // Same stable selector echo the router uses for `ORBIT` (a gesture-only
-        // command, so the typed entry is its only non-pointer route).
+        // Same stable selector echo the router uses for `ORBIT` (its only non-pointer route).
         if let Some(name) = command_name(CommandId::Orbit) {
             self.core.record_command(name);
         }
-        self.dispatch_payload(CommandId::Orbit, CommandPayload::Orbit { yaw, pitch })
+        let pole = self.core.orbit_pole_mode();
+        self.dispatch_payload(CommandId::Orbit, CommandPayload::Orbit { yaw, pitch, pole })
     }
 
     /// Whether a draw/measurement capture currently owns pointer input.

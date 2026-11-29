@@ -39,10 +39,11 @@ pub enum CommandPayload {
     Backend(BackendChoice),
     /// Start (or restart) a measurement tool with an explicit algorithm.
     MeasureTool(MeasurementToolKind),
-    /// Orbit the view about its target: yaw/pitch radians, distance preserved.
+    /// Orbit: yaw/pitch radians, distance preserved, plus the pole policy.
     Orbit {
         yaw: f64,
         pitch: f64,
+        pole: crate::OrbitPoleMode,
     },
     /// Structured zoom: a positive factor plus the anchored logical-pixel cursor.
     ZoomAt {

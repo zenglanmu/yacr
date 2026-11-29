@@ -41,6 +41,10 @@ pub struct HostSettings {
     /// (`interaction.orbitSensitivityPercent`, default `100`, valid
     /// `25.0..=200.0`).
     pub orbit_sensitivity_percent: f64,
+    /// 3D orbit pole policy token (`interaction.orbitPoleMode`): `"clamp"`
+    /// (default), `"free"` or `"roll"`. Read per gesture, so a write is live on
+    /// the next drag.
+    pub orbit_pole_mode: String,
     /// Canonical lower-case `#rrggbb` of the model-space background.
     pub background_model: String,
     /// Canonical lower-case `#rrggbb` of the paper-space background.
@@ -168,6 +172,7 @@ impl HostCore {
             )
         };
         let orbit_sensitivity_percent = self.orbit_sensitivity_percent();
+        let orbit_pole_mode = self.orbit_pole_mode().token().to_string();
         // The units the **document** really carries are the ones in effect: a
         // `.ymodel` open installs the header's units, so the config preference is
         // only the value a write applies (and the fallback when no document is
@@ -236,6 +241,7 @@ impl HostCore {
             snap_spacing,
             left_drag_pans,
             orbit_sensitivity_percent,
+            orbit_pole_mode,
             background_model,
             background_paper,
             crosshair_percent,

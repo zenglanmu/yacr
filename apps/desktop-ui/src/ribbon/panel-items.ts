@@ -250,8 +250,8 @@ export const VIEW_NAVIGATE_PANEL = panel('navigate', 'ribbon.panel.navigate', [
 ], { launcher: true });
 
 export const VIEW_VISUALIZE_PANEL = panel('view3d', 'ribbon.panel.visualize', [
-  { id: 'SWITCH2D3D', labelKey: 'ribbon.command.view_switch2d3d', icon: 'view', command: 'SWITCH2D3D', large: true },
-  { id: 'PROJECTION', labelKey: 'view.projection', icon: 'axes', command: 'PROJECTION' },
+  { id: 'SWITCH2D3D', labelKey: 'ribbon.command.view_switch2d3d', icon: 'view', command: 'SWITCH2D3D', large: true, activeView: '3d' },
+  { id: 'PROJECTION', labelKey: 'view.projection', icon: 'axes', command: 'PROJECTION', activeView: 'perspective' },
   { id: 'IBL', labelKey: 'ribbon.command.ibl', icon: 'sun', command: 'IBL', hintKey: 'ribbon.command.ibl.hint', activeKey: 'iblEnabled' },
 ]);
 

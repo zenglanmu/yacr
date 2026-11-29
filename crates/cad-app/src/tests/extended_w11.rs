@@ -212,6 +212,7 @@ fn three_d_orbit_and_three_d_pan_are_aliases_of_orbit_and_pan() {
                 CommandPayload::Orbit {
                     yaw: 0.3,
                     pitch: 0.2,
+                    pole: crate::OrbitPoleMode::Clamp,
                 },
             ),
         )
@@ -224,6 +225,7 @@ fn three_d_orbit_and_three_d_pan_are_aliases_of_orbit_and_pan() {
                 CommandPayload::Orbit {
                     yaw: 0.3,
                     pitch: 0.2,
+                    pole: crate::OrbitPoleMode::Clamp,
                 },
             ),
         )

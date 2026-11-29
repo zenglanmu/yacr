@@ -197,8 +197,8 @@ pub use cad_spatial::{
     BackFacePolicy, GeometryHit, PickItem, PickOptions, PickOutcome, PickReport, SkippedGeometry,
 };
 pub use camera::{
-    orthonormal_work_plane, xy_work_plane, Camera, Camera2dParams, Camera3dParams, Projection,
-    ProjectionKind, StandardView, ViewBasis,
+    orthonormal_work_plane, xy_work_plane, Camera, Camera2dParams, Camera3dParams, OrbitPoleMode,
+    Projection, ProjectionKind, StandardView, ViewBasis,
 };
 pub use view_placement::{ViewModeRequest, ViewPlacement, ViewPreset};
 pub mod command_aliases;

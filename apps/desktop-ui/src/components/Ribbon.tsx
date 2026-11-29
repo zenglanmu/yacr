@@ -33,7 +33,7 @@ import type { ShellValue } from '../context.ts';
 import type { RibbonItem, RibbonPanel } from '../ribbon/ribbon-model.ts';
 import type { Translator } from '../i18n.ts';
 import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitle, RIBBON_TABS, ribbonTab, tabLabel } from '../ribbon/ribbon-model.ts';
-import { ribbonItemActive } from '../ribbon/ribbon-active.ts';
+import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
 import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
 import { DOCUMENT_SCOPED_COMMANDS } from '../commands/gating.ts';
@@ -147,7 +147,7 @@ function ItemButton({ item }: { readonly item: RibbonItem }) {
   // dialog keeps its host-window rule: `cad_status.popup` is the only honest
   // "open" signal. The button stays clickable while it is pressed: the host
   // answers `existing: true` and focuses the live window.
-  const pressed = item.activeKey === undefined ? undefined : ribbonItemActive(shell.status, item);
+  const pressed = ribbonItemActiveKey(item) === null ? undefined : ribbonItemActive(shell.status, item);
   const active = item.action === 'about' ? Boolean(shell.popupOpen) : Boolean(pressed);
   if (!enabled) {
     return <RibbonButton icon={item.icon as IconName} label={itemLabel(t, item)} disabled hint={unavailable(t, item, shell)} active={active} pressed={pressed} />;

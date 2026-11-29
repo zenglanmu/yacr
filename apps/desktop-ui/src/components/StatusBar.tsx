@@ -20,6 +20,7 @@ import { toolLabelKey } from '../commands/commands.ts';
 import { palettesOffered } from '../cad/surface.ts';
 import { OPTIONS_KEYS } from '../options/options.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
+import { viewModeReadout } from '../cad/view-mode.ts';
 import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, gridSnapToggle, gridToggle, hoverPreviewToggle, objectSnapToggle, orthoToggle, snapKindLabelKey, toolStepPromptKey, traySettingsOn } from '../cad/cad.ts';
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
@@ -54,6 +55,16 @@ export function StatusBar() {
     volatileStatusStore.getCursor,
     volatileStatusStore.getCursor,
   );
+  // The host's real 2D/3D observation, read from the same volatile view slice the
+  // ViewCube uses so a SWITCH2D3D takes effect on the next status event instead
+  // of waiting for a full shell snapshot. No drawing means no viewport, so the
+  // chip is not rendered on the start page.
+  const liveView = useSyncExternalStore(
+    volatileStatusStore.subscribe,
+    volatileStatusStore.getView,
+    volatileStatusStore.getView,
+  );
+  const viewMode = shell.documentVisible ? viewModeReadout(liveView) : null;
   const progress = importProgressView(
     shell.importProgress as CadImportProgress | null,
     t,
@@ -152,6 +163,21 @@ export function StatusBar() {
           chips either. Everything that changes width on every frame is rendered
           to their right. */}
       <span className="statusbar__state" aria-live="polite">{stateLabel}</span>
+
+      {viewMode ? (
+        // The host's own 2D/3D observation: a fixed-width chip next to the state
+        // word, so "2D" and "3D · Perspective" occupy the same cell and a switch
+        // never nudges the drafting chips. It is a readout, not a control; the
+        // View tab's 2D/3D and Projection toggles are the controls.
+        <output
+          className="statusbar__view-mode"
+          data-mode={viewMode.mode}
+          title={t(viewMode.titleKey)}
+          aria-label={t('status.view.aria')}
+        >
+          {t(viewMode.labelKey)}
+        </output>
+      ) : null}
 
       <div className="statusbar__group" role="group" aria-label={t('status.drafting')}>
         {grid ? (

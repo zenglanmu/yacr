@@ -70,6 +70,7 @@ fn perspective_zoom_stops_at_the_model_relative_floor_and_orbit_keeps_it() {
             CommandPayload::Orbit {
                 yaw: 0.2,
                 pitch: 0.1,
+                pole: crate::OrbitPoleMode::Clamp,
             },
         ),
     )

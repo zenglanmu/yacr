@@ -809,12 +809,35 @@ impl HostCore {
         )
     }
 
+    /// The persisted 2D input scheme: `true` means a primary-button drag pans
+    /// instead of box-selecting (`interaction.leftDragPans`, default `false`).
+    ///
+    /// Read from the effective config per call — the same source the gesture
+    /// arbitration uses — so a settings write takes effect on the next drag
+    /// without reopening the document and there is no session state to seed. A
+    /// missing preference is the documented `false` default, never an invented
+    /// `true`.
+    pub(crate) fn left_drag_pans(&self) -> bool {
+        self.viewer_config
+            .borrow()
+            .effective()
+            .interaction
+            .left_drag_pans
+    }
+
     /// Orbit the 3D view by a `(yaw, pitch)` radian delta.
     fn orbit(&self, yaw: f64, pitch: f64) -> CadResult<()> {
         if yaw == 0.0 && pitch == 0.0 {
             return Ok(());
         }
-        self.immediate_command(CommandId::Orbit, CommandPayload::Orbit { yaw, pitch })
+        self.immediate_command(
+            CommandId::Orbit,
+            CommandPayload::Orbit {
+                yaw,
+                pitch,
+                pole: self.orbit_pole_mode(),
+            },
+        )
     }
 }
 

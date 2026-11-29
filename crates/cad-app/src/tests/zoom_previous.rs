@@ -194,7 +194,14 @@ fn pans_and_orbit_runs_record_one_step_per_gesture() {
     {
         app.execute(
             &mut session,
-            command(CommandId::Orbit, CommandPayload::Orbit { yaw, pitch }),
+            command(
+                CommandId::Orbit,
+                CommandPayload::Orbit {
+                    yaw,
+                    pitch,
+                    pole: crate::OrbitPoleMode::Clamp,
+                },
+            ),
         )
         .unwrap();
         assert_eq!(
@@ -211,6 +218,7 @@ fn pans_and_orbit_runs_record_one_step_per_gesture() {
             CommandPayload::Orbit {
                 yaw: 0.1,
                 pitch: 0.0,
+                pole: crate::OrbitPoleMode::Clamp,
             },
         ),
     )

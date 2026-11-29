@@ -1,11 +1,12 @@
-//! The persisted 3D orbit sensitivity (`interaction.orbitSensitivityPercent`).
+//! The persisted 3D orbit preferences (`interaction.orbitSensitivityPercent`
+//! and `interaction.orbitPoleMode`).
 //!
 //! Split out of `settings.rs` for the code-size gate. The closed key table, the
-//! `HostSettings` field and the one validated store/persistence path stay there;
-//! this module owns only the two `HostCore` operations for this leaf — the reader
-//! the orbit gesture calls per event and the write that persists it. There is no
-//! session state to seed: the gesture reads the effective config, so the durable
-//! write is the live application.
+//! `HostSettings` fields and the one validated store/persistence path stay there;
+//! this module owns only the `HostCore` operations for these leaves — the readers
+//! the orbit gesture calls per event and the writes that persist them. There is
+//! no session state to seed: the gesture reads the effective config, so the
+//! durable write is the live application.
 use super::*;
 
 impl HostCore {
@@ -54,5 +55,40 @@ impl HostCore {
         self.apply_user_preference_json(&format!(
             r#"{{"interaction":{{"orbitSensitivityPercent":{percent}}}}}"#
         ))
+    }
+
+    /// Persist `interaction.orbitPoleMode` and make it live immediately.
+    ///
+    /// This leaf has no session state to drive (the same shape as the orbit
+    /// sensitivity): the orbit gesture reads the effective config per pointer
+    /// event, so the durable write *is* the live application and the next drag
+    /// honours it without reopening the document. The key table has already
+    /// refused an unknown token or a non-string, so the token written here is
+    /// exactly what the schema parses back.
+    pub(crate) fn apply_orbit_pole_mode(&self, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Text(token) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        let mode = cad_app::OrbitPoleMode::parse(token)
+            .ok_or_else(|| CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()))?;
+        self.apply_user_preference_json(&format!(
+            r#"{{"interaction":{{"orbitPoleMode":"{}"}}}}"#,
+            mode.token()
+        ))
+    }
+
+    /// The 3D orbit pole policy (`interaction.orbitPoleMode`, default
+    /// [`cad_app::OrbitPoleMode::Clamp`]).
+    ///
+    /// Read from the effective config per call — the same source the orbit
+    /// gesture uses — so a settings write takes effect on the next drag without
+    /// reopening the document. A missing preference is the documented `clamp`
+    /// default; the enum cannot be out of range, so it is returned directly.
+    pub fn orbit_pole_mode(&self) -> cad_app::OrbitPoleMode {
+        self.viewer_config
+            .borrow()
+            .effective()
+            .interaction
+            .orbit_pole_mode
     }
 }

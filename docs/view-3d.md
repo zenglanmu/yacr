@@ -62,13 +62,22 @@ view. The transition is **lossless**:
   (`Viewport::set_view_mode`), which the `switch_2d3d_and_orbit_are_real_transitions`
   test asserts with a full `Camera` equality.
 
-`CommandId::Orbit` takes `CommandPayload::Orbit { yaw, pitch }` (radians):
+`CommandId::Orbit` takes `CommandPayload::Orbit { yaw, pitch, pole }` (radians
+plus the explicit pole policy):
 
-- yaw rotates about world `+Z`; pitch rotates about the current horizontal
-  (right) axis;
+- the increment is a quaternion composed onto the current view basis: yaw
+  rotates about world `+Z`, then pitch about the post-yaw screen right;
 - the eye-target distance is preserved;
-- the polar angle is clamped to `[1e-3, π − 1e-3]`, so the view never collapses
-  onto a pole and the basis stays orthonormal (the **near-plane guard**);
+- `up` is rotated with the frame and never re-derived from the world axes, so
+  leaving an exact top-down view is continuous (the old path could flip the
+  screen 180° on the first upward drag at the pole);
+- `OrbitPoleMode` decides the pole: `clamp` (default) stops the elevation at
+  `±(π/2 − 1e-3)`, `free` lets the view cross the pole (the model can appear
+  upside down), and `roll` keeps the clamp but treats a horizontal drag within
+  10° of a pole as a screen roll instead of an azimuth change. The mode is the
+  persisted preference `interaction.orbitPoleMode` (wire field / write key
+  `orbitPoleMode`, default `clamp`) and is read per gesture, so it applies to
+  the native pointer drag, the ViewCube drag and the wasm session alike;
 - non-finite angles are rejected, and orbiting outside 3D mode is an error so an
   accidental drag never disturbs the exact 2D view.
 
@@ -168,14 +177,18 @@ exposes **no 3D control**:
 - **`PROJECTION` needs no payload** and was already reachable through the
   command line (the application arm ignores the payload), so it needed no
   channel.
-- **Ribbon (added 2026-10-21)**: the `view` tab now leads with a **3D panel** —
-  a large `2D/3D` toggle (`SWITCH2D3D`), a `Projection` toggle (`PROJECTION`), and
-  an **Orbit** item that is visible but **disabled**, because orbiting is a canvas
-  drag and a button would have to fabricate a payload — and a **Standard view**
-  panel with the seven views, each dispatching the typed IPC above. Labels come
-  from the existing catalog keys (`view.*`, `ribbon.command.*`); no new strings
-  were needed. The toggles do **not** claim a state readout, because `cad_status`
-  carries no 3D/projection state.
+- **Ribbon (added 2026-10-21; state readout 2026-11-29)**: the `view` tab now
+  leads with a **3D panel** — a large `2D/3D` toggle (`SWITCH2D3D`), a
+  `Projection` toggle (`PROJECTION`), and an **Orbit** item that is visible but
+  **disabled**, because orbiting is a canvas drag and a button would have to
+  fabricate a payload — and a **Standard view** panel with the seven views, each
+  dispatching the typed IPC above. The two toggles are `aria-pressed` from the
+  host's own `cad_status.view` (`mode === "3d"` / `projection === "perspective"`,
+  the `activeView` ribbon contract), so they show the real observation instead of
+  a remembered one. The status bar also renders a fixed-width `2D` /
+  `3D · Perspective` / `3D · Orthographic` chip from the same volatile view slice
+  (`cad/view-mode.ts`); a missing/unknown view renders no chip rather than a
+  guessed mode.
 
 ## Shading convention
 

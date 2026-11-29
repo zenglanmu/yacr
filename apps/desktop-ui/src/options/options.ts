@@ -20,12 +20,14 @@
 // (rendered as "not reported"), is never dirty and is never written.
 import type { Translator } from '../i18n.ts';
 import { MSAA_FIELDS } from './msaa-fields.ts';
+import { ORBIT_POLE_FIELDS } from './orbit-fields.ts';
 import { GPU_FIELDS, fieldVisible } from './gpu-fields.ts';
 import type { OptionField } from './unit-fields.ts';
 import { UNIT_FIELDS, UNIT_TOKENS, unitPairError } from './unit-fields.ts';
 
 export type { OptionField } from './unit-fields.ts';
 export { MSAA_MODES, MSAA_FIELDS } from './msaa-fields.ts';
+export { ORBIT_POLE_MODES, ORBIT_POLE_FIELDS } from './orbit-fields.ts';
 export { GPU_FIELDS, fieldVisible } from './gpu-fields.ts';
 export { UNIT_TOKENS, UNIT_FIELDS } from './unit-fields.ts';
 
@@ -327,6 +329,7 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     labelKey: 'options.field.orbitSensitivity',
     helpKey: 'options.help.orbitSensitivity',
   },
+  ...ORBIT_POLE_FIELDS,
   {
     id: 'plotFormat',
     tab: 'plot',

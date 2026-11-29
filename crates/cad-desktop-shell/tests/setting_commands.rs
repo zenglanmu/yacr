@@ -32,6 +32,7 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         snap_spacing,
         left_drag_pans: false,
         orbit_sensitivity_percent: 100.0,
+        orbit_pole_mode: "clamp".to_string(),
         background_model: "#000000".to_string(),
         background_paper: "#ffffff".to_string(),
         crosshair_percent: 25,
