@@ -28,6 +28,32 @@ pub const EMPTY_MODEL_RADIUS: f64 = 1.0;
 /// The smallest eye-to-target distance a fitted 3D camera may use, in world
 /// units. Keeps the camera renderable even for a degenerate extent.
 pub const MIN_3D_DISTANCE: f64 = 1e-6;
+/// The smallest 3D eye-to-target distance as a fraction of the model radius.
+///
+/// A fixed absolute floor (`MIN_3D_DISTANCE`) lets a wheel zoom collapse a
+/// metre-scale model's camera into the model's centre after a few dozen
+/// notches; the near plane then clips everything, depth precision degrades and
+/// the refined viewport looks frozen (switching back to 2D restores the saved
+/// camera, which is how it is typically reported). Tying the floor to the
+/// document's bounding-sphere radius keeps a close inspection scale while
+/// making that collapse unreachable. It is deliberately a fraction, not the
+/// radius itself: the camera must still be able to enter an assembly or a
+/// hollow part.
+pub const MIN_3D_DISTANCE_MODEL_RATIO: f64 = 0.01;
+
+/// The minimum 3D eye-to-target distance for a model of `radius`.
+///
+/// `radius` is the half-diagonal of the document bounds (the same measure
+/// [`Camera::enter_3d`] frames). A non-finite or non-positive radius falls back
+/// to the absolute [`MIN_3D_DISTANCE`] — never to a guessed model size.
+pub fn min_3d_distance_for_radius(radius: f64) -> f64 {
+    let scaled = if radius.is_finite() && radius > 0.0 {
+        radius * MIN_3D_DISTANCE_MODEL_RATIO
+    } else {
+        0.0
+    };
+    scaled.max(MIN_3D_DISTANCE)
+}
 /// Smallest acceptable vertical field of view, in radians (~0.057°).
 pub const MIN_FOV_RADIANS: f64 = 1e-3;
 /// Largest acceptable vertical field of view, in radians (just under 180°).

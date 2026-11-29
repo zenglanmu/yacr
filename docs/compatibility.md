@@ -1269,8 +1269,17 @@ Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增
 - **方位球（2026-11-22）**：ViewCube 从 56px 导航列移到绘图区独立浮层（桌面右上、列左侧；
   **紧凑布局同为右上**，让开右上角导航卡），渲染为不透明球面 + 六个方向帽 + 网格；`--navrail-w` 仍为 **56px**，
   导航列宽度与 CAD 分区矩形不变。点击方向帽 / Home 仍走 `cad_standard_view`，拖动仍走
-  `cad_orbit`；sr-only 六键、admission、可见性门禁不变。**证据**：`apps/desktop-ui`
-  契约测试 + Vite build；真实 GUI/像素 **NOT VERIFIED**。
+  `cad_orbit`；sr-only 六键、admission、可见性门禁不变。**2D/载体拒绝的拖动现在经错误条显式
+  报告 `viewcube.orbit_needs_3d` / `view.orbit_unavailable`，不再静默无反应**。应用域切换器
+  改为居中模态框（选择先暂存，确定才写入；关闭/遮罩/Escape 取消），不再遮挡右上角方位球。
+  **证据**：`apps/desktop-ui` 契约测试 + Vite build；真实 GUI/像素 **NOT VERIFIED**。
+- **导航发布门（2026-11-29 修复）**：同一 base/highlight 的 flags-only 发布现在补记
+  `prepared_identity`。此前一次输入身份前进后若 worker 复用 base，渲染门会停在 `Preparing`
+  （相机 `view_revision` 继续增长但 `frames_rendered` 不再增长，画面停在最后一帧；切回二维会
+  触发完整发布而恢复）。透视缩放下限改为文档包围球半径的 1 %（不低于 `MIN_3D_DISTANCE`），
+  环绕按同一下限回收塌缩相机；`perseverance_rover.glb` 的真实 Quadro P620 合成输入运行复现了
+  旧门的 `prepared_identity=5 / input_rev=21 / ready_rev=None`，修复后契约测试通过。真实鼠标/
+  像素/性能/跨平台 **NOT VERIFIED**。
 - 直接网格（Mesh/3DFACE）：数据、法向、深度、绘制顺序与透明通道已实现；透明合成有
   软件 Vulkan（lavapipe）无头测试。真实 GPU 行为未验收。
 - 底图透明度：importer 读取 acadrust `Transparency`（`ByLayer`/`ByObject`/`ByBlock`）

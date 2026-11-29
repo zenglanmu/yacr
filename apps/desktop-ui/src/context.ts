@@ -108,6 +108,15 @@ export interface ShellValue {
    * submit — with the already-built sentence, never with its inputs.
    */
   readonly recordHistoryError: (text: string) => void;
+  /**
+   * Put one ready-made sentence in the error banner.
+   *
+   * Chrome-local gestures that cannot be sent at all (a ViewCube drag in a 2D
+   * view, a carrier that declares orbit unavailable) use this so the gesture is
+   * **explicit** instead of a silent no-op. A request that *was* sent reports
+   * through its own IPC refusal, not through this.
+   */
+  readonly reportError: (message: string) => void;
   /** The command line's draft. */
   readonly command: string;
   readonly setCommand: Dispatch<SetStateAction<string>>;

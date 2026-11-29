@@ -621,6 +621,17 @@ fn publish_controller(state: &mut State, mut candidate: CadSceneController, toke
         candidate.ready = Some(published);
         state.controller = candidate;
         state.prepared_token = Some(token);
+        // A flags-only publication is still a publication for the **current
+        // input identity**: the base and overlay allocations are unchanged, and
+        // `update` only hands over a controller whose preparation token matches
+        // the current content revision. This branch used to leave
+        // `prepared_identity` at the identity of the last full publication. If a
+        // later input identity advance produced a same-base prepare (the normal
+        // case for repeated hover/flags work while the base is unchanged), the
+        // gate then saw `prepared_identity != input_revision` and reported
+        // `Preparing` forever — the viewport froze on the last presented frame
+        // until a 2D/3D switch forced a new full publication.
+        state.prepared_identity = Some(state.input_revision);
         state.runtime.dirty.invalidate();
         return true;
     }

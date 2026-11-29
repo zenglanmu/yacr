@@ -211,6 +211,7 @@ impl Application {
                 "Orbit needs a { yaw, pitch } payload in radians".into(),
             ));
         };
+        let min_distance = self.min_3d_distance_for_command(command);
         let viewport = self.viewport_mut(command)?;
         if viewport.view_mode.kind() != ProjectionKind::ThreeD {
             return Err(CadError::InvalidInput(
@@ -221,9 +222,10 @@ impl Application {
             return Ok(CommandOutcome::none());
         }
         // Validate the rotation on a copy first: a refused orbit must not leave
-        // a phantom `ZOOM PREVIOUS` step.
+        // a phantom `ZOOM PREVIOUS` step. The model-relative floor also recovers
+        // a camera that somehow collapsed into the model in an older session.
         let mut candidate = viewport.camera;
-        candidate.orbit(yaw, pitch)?;
+        candidate.orbit_with_min_distance(yaw, pitch, min_distance)?;
         if session.begin_navigation_step(NavigationStepKind::Orbit) {
             viewport.push_view_snapshot();
         }
@@ -250,6 +252,29 @@ impl Application {
             .documents
             .get(&document)
             .and_then(|document| document.drawing.bounds())
+    }
+
+    /// The model-relative 3D zoom/orbit floor for one viewport's document.
+    ///
+    /// `document_bounds` is memoised per revision, so a wheel notch pays O(1)
+    /// after the first call. A document with no usable extent (or a command
+    /// whose viewport is unknown) keeps the absolute [`camera::MIN_3D_DISTANCE`]
+    /// rather than inventing a model size.
+    fn min_3d_distance_for_document(&self, document: DocumentId) -> f64 {
+        self.document_bounds(document)
+            .map(|(min, max)| {
+                camera::min_3d_distance_for_radius(camera::length3(camera::sub(max, min)) * 0.5)
+            })
+            .unwrap_or(camera::MIN_3D_DISTANCE)
+    }
+
+    /// [`Self::min_3d_distance_for_document`] for the command's own viewport.
+    fn min_3d_distance_for_command(&self, command: &Command) -> f64 {
+        self.workspace
+            .viewports
+            .get(&command.viewport)
+            .map(|viewport| self.min_3d_distance_for_document(viewport.document))
+            .unwrap_or(camera::MIN_3D_DISTANCE)
     }
 
     /// Whether the document is a **3D model** rather than a flat XY drawing.
@@ -485,10 +510,17 @@ impl Application {
                 "zoom.factor.invalid: the zoom factor must be positive and finite".into(),
             ));
         }
+        // A perspective zoom is floored against the document's own bounding
+        // sphere, not the absolute `MIN_3D_DISTANCE`: a wheel burst must not be
+        // able to collapse a metre-scale model's camera into its centre (the
+        // near plane then clips everything and the viewport reads as frozen).
+        let min_distance = self.min_3d_distance_for_command(command);
         let viewport = self.viewport_mut(command)?;
         let size = viewport.logical_size;
         viewport.push_view_snapshot();
-        viewport.camera.zoom_at(factor, cursor, size)?;
+        viewport
+            .camera
+            .zoom_at_with_min_distance(factor, cursor, size, min_distance)?;
         if let ViewMode2d3d::TwoD { .. } = viewport.view_mode {
             viewport.view_mode = ViewMode2d3d::TwoD {
                 saved: viewport.camera,

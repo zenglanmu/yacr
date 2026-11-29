@@ -686,3 +686,63 @@ fn bounds_preserving_view_change_covers_a_pending_camera_refresh() {
         "a bounds-preserving view change is still not an identity change"
     );
 }
+
+/// A publication whose base/overlay allocations are unchanged must still record
+/// the input identity it was published for.
+///
+/// The flags-only fast path keeps the existing scene revision (no re-upload), but
+/// it used to leave `prepared_identity` at the last **full** publication. When an
+/// input identity advance produced a same-base prepare, the gate then compared
+/// the stale identity with the live `input_revision` and reported `Preparing`
+/// forever: the viewport stayed on the last presented frame while camera
+/// gestures kept advancing `view_revision`. A 2D/3D switch happened to force a
+/// full publish, which is exactly how the user recovered.
+#[test]
+fn a_same_base_flags_only_publication_records_the_current_input_identity() {
+    let session = session_with_published_base();
+    let before = session.diagnostics();
+    assert_eq!(
+        before.prepared_identity,
+        Some(before.input_revision),
+        "the fixture starts on a fully published identity"
+    );
+    let ready_before = session
+        .current_prepared_scene()
+        .expect("published scene")
+        .clone();
+
+    // Drive `publish_controller` directly with the *same* prepared controller
+    // after an identity advance: the base/highlight allocations are unchanged,
+    // so this is the flags-only publication branch. Building a real input that
+    // reuses every allocation is timing-dependent (the preparation worker may
+    // legitimately rebuild the base), while this pins the gate invariant itself.
+    let mut state = session.0.borrow_mut();
+    let controller = state.controller.clone();
+    state.input_revision += 1;
+    state.content_revision += 1;
+    let token = state.content_revision;
+    assert!(
+        super::super::publish_controller(&mut state, controller, token),
+        "the same-base publication must be accepted"
+    );
+    assert_eq!(
+        state.prepared_identity,
+        Some(state.input_revision),
+        "the flags-only publication must stamp the live identity"
+    );
+    drop(state);
+
+    let after = session.diagnostics();
+    let ready_after = session
+        .current_prepared_scene()
+        .expect("a same-base publication is still the current scene");
+    assert!(
+        ready_before.base.same_as(&ready_after.base),
+        "the scenario really reused the base allocation"
+    );
+    assert_ne!(
+        after.gate,
+        RenderGateReason::Preparing,
+        "the gate must not wait forever on a stale prepared identity"
+    );
+}

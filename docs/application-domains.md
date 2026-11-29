@@ -13,7 +13,7 @@
 | 用户写入 `cad_set_application_domain { domain }` | 实现（shared sink） | 共享 gate 契约 + `cad-app` header/脏标记契约；载体运行 **NOT VERIFIED** |
 | `cad_status.applicationDomain` | 实现（无文档 `null`） | `cad-session` status 投影 |
 | 前端 profile（4 域，token 解析，预览 store） | 实现 | `apps/desktop-ui/test/domains.test.ts` |
-| 右导航栏切换器 + `<html data-domain>` 主题切换 | 实现；mechanical 下图标栏折叠为域切换器小芯片 | 组件 + CSS token 契约；软件 Chromium 1600×1000 截图（layout-only），真机视觉 **NOT VERIFIED** |
+| 右导航栏居中的切换器模态框 + `<html data-domain>` 主题切换 | 实现；mechanical 下图标栏折叠为域切换器小芯片；对话框避开右上角视图立方 | 组件 + CSS token 契约；软件 Chromium 1600×1000 截图（layout-only），真机视觉 **NOT VERIFIED** |
 | `cad2d` 参考结构 | 实现：文件/常用/插入/注释/参数化/视图/管理/输出/附加模块；Home/Insert/Annotate/View/Manage/Output 按参考面板顺序；已实现命令已接线（View→视口/坐标、Insert→内容、Annotate→注释缩放），无实现的面板仍显式 pending | `test/autocad-structure.test.ts` + `test/fixtures/autocad-2024-drafting.json`；视觉 **NOT RUN** |
 | `bim` 参考结构 | 实现（阶段 4，初步）：顶部 Revit 式域 ribbon（**文件** / 建筑 / 结构 / 插入 / 注释 / 分析 / 体量和场地 / 协作 / 视图 / 管理），**左侧**属性、项目浏览器（pending）、可见性、BIM 浏览、明细表（pending）、操作提示托盘（可隐藏）；无命令行。真实命令（通用编辑、标注、文字、导入 / 链接、实体、视图导航、管理、BIM 浏览）走统一入口；墙体 / 门窗 / 族 / 钢筋 / 房间 / 工作共享等无内核的 Revit 工具显式 pending | `test/bim-domain.test.ts` + `test/fixtures/revit-2024-bim.json`；视觉/真机 **NOT RUN** |
 | `cad_set_view` / BIM 视图 | 实现（typed IPC，ADR-0059）：绝对 `eye/target/up/projection/mode` 或宿主按活动空间拟合的 `overview/plan/front/back/left/right`；BIM“视图”面板 6 个预设；真实变化记一步 `ZOOM PREVIOUS`，空图按 `view.set.empty` 拒绝 | `view_set` 7 项 + `tests_admission` 2 项 + `test/set-view.test.ts`；真实窗口/GPU **NOT VERIFIED** |
@@ -52,7 +52,7 @@
   自己的标题折叠。与 SketchUp 的 Window → Default Tray 对应，状态是会话级 chrome 偏好，
   不写文档。
 - **域切换入口**：`文件 → 应用域`（共享 `DOMAIN_PANEL`，`SHELL_ACTIONS.domainSwitcher`）与导航坞顶部的
-  app 图标打开同一个 switcher popover；概念域没有命令行，这是 profile 内可见的切换路径。
+  app 图标打开同一个居中的 switcher 模态框（选择先暂存，确定才写入；关闭/遮罩/Escape 取消）；概念域没有命令行，这是 profile 内可见的切换路径。
 - **结构来源**：官方 Help 的菜单/工具栏/托盘/默认单键表转录为
   `test/fixtures/sketchup-2024-concept.json`；图标全部自绘，不复制 SketchUp 资源、截图或手册正文。
 - **插槽与插件**：`domains/ui/` 定义 `menu`/`toolbar`/`tray` 三个数据槽（阶段 4 增加 `ribbon`）；
@@ -103,7 +103,7 @@
   只翻转朝向画布的那条边，并停止为右缘导航坞预留 `--navrail-w`。**仍不声称**：没有停靠/浮动/
   拖动重排，左侧托盘也不是 Revit 的多面板独立窗口。
 - **域切换入口**：`文件 → 应用域`（共享 `DOMAIN_PANEL`，`SHELL_ACTIONS.domainSwitcher`）与导航坞
-  顶部的 app 图标打开同一个 switcher popover。三个 profile 都把这一行放在 File，位置与文案一致；
+  顶部的 app 图标打开同一个居中的 switcher 模态框（选择先暂存，确定才写入；关闭/遮罩/Escape 取消）。三个 profile 都把这一行放在 File，位置与文案一致；
   BIM/concept 没有命令行（键入 `DOMAIN` 仍只属于 `cad2d`），File 菜单是它们 profile 内的可见路径。
 - **紧凑布局**：`MobileRibbonDrawer` 把 BIM 的已注册面板折入现有抽屉（无第二套 ribbon），不显示
   AutoCAD 选项卡 chips；移动端视觉与真机 **NOT VERIFIED**。

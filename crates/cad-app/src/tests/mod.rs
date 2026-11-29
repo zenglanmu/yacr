@@ -325,6 +325,7 @@ mod view_batch;
 mod view_set;
 
 mod view_camera;
+mod view_zoom_floor;
 mod zoom_object;
 mod zoom_previous;
 mod zoom_window;

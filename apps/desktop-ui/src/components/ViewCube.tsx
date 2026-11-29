@@ -330,7 +330,14 @@ function SphereStage({ basis, view, shape }: {
       gesture.orbit.flush();
       gesture.orbit.end();
     }
-    if (gesture.dragging) return;
+    if (gesture.dragging) {
+      // A drag is a navigation gesture, not a face click. When the view/carrier
+      // cannot orbit (the 2D plan, a carrier without a 3D camera) say why
+      // through the shared banner: a cube that looks draggable must not be a
+      // silent no-op. The title already carries the same sentence for hover.
+      if (!gesture.orbit) shell.reportError(orbitHint);
+      return;
+    }
     const id = shape === 'cube'
       ? pickCube(basis, localPoint(event), size)
       : pickSphere(basis, localPoint(event), size);

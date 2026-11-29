@@ -166,6 +166,10 @@ test('the component is a sphere canvas with hidden real directions, Home and an 
   assert.ok(source.includes("t('viewcube.standard_only')"), 'the edge/corner limit is stated');
   assert.ok(source.includes("t('viewcube.orbit_hint')"), 'the drag is described');
   assert.ok(source.includes("'viewcube.orbit_needs_3d'"), 'the 2D refusal has the cube wording');
+  assert.ok(
+    source.includes('shell.reportError(orbitHint)'),
+    'a drag that cannot orbit reports the shared reason instead of doing nothing',
+  );
 });
 
 test('the ball stylesheet is its own layer, sized larger than the old cube and not fixed', async () => {

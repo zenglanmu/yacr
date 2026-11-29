@@ -2,20 +2,26 @@
 //
 // It is chrome appearance, not a CAD view tool, so it lives beside the theme
 // switch in the head rather than in the scrolling rail (the same placement rule
-// `NavigationDock` already documents). The popover lists the four profiles with
-// the reference application as secondary text; choosing one:
+// `NavigationDock` already documents).
 //
-// * writes the **document** through `cad_set_application_domain` when a document
-//   is open (the next status reports it), or
-// * sets a session-only preview when no document is open (never written, never a
-//   NEW default).
-//
-// A refusal (a modal popup, an unknown token, a carrier without the command) is
-// shown under the list; the current profile never flips locally.
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+// The dialog is a **centred modal**, not a popover anchored at the head. The
+// mechanical/assembly profiles fold the rail into a small chip in the top-right
+// corner, which is also where the orientation cube floats; an anchored popover
+// therefore covered the cube and could not be dismissed without first moving
+// the pointer off the control the user was trying to reach. A centred dialog
+// keeps the cube (and the drawing) clear, stages the choice, and has explicit
+// OK/Close actions. The host still owns admission: a write is a
+// `cad_set_application_domain` request and the next `cad_status` reports it; a
+// session-only preview is used only when no document is open. A refusal is
+// shown inside the dialog and the current profile never flips locally.
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
+import { Button } from './primitives.tsx';
+import { useConfirmDialogFocus } from './confirm-focus.ts';
+import type { DomainId } from '../domains/domains.ts';
 import {
   DOMAIN_IDS,
   DOMAIN_PROFILES,
@@ -44,7 +50,6 @@ export function DomainSwitcher() {
   const store = useSyncExternalStore(subscribeDomainStore, domainStoreSnapshot);
   const current = currentDomain(shell.status);
   const rendered = renderedDomain(shell.status);
-  const [failure, setFailure] = useState('');
 
   // The attribute is written before paint so a domain change and its colours land
   // together. A profile whose native interface is not wired falls back to the
@@ -64,27 +69,13 @@ export function DomainSwitcher() {
     setSwitcherOpen(false);
   }, [shell.documentLabel]);
 
-  const choose = (id: typeof DOMAIN_IDS[number]) => {
-    setFailure('');
-    setSwitcherOpen(false);
-    if (!shell.documentLabel) {
-      previewDomain(id);
-      return;
-    }
-    void writeDomain(invoke, id).then(result => {
-      if (result.kind === 'failed') {
-        setFailure(t('domain.switch_failed', { reason: result.code }));
-      }
-    });
-  };
-
   const label = t('domain.switcher', { domain: t(DOMAIN_PROFILES[current].labelKey) });
   return (
     <div className="domain-switcher">
       <button
         type="button"
         className="domain-switcher__button"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={store.switcherOpen}
         aria-label={label}
         title={label}
@@ -93,42 +84,108 @@ export function DomainSwitcher() {
         <Icon name="app" size={16} />
       </button>
       {store.switcherOpen ? (
-        <>
-          <button
-            type="button"
-            className="domain-switcher__backdrop"
-            aria-label={t('domain.close')}
-            onClick={() => setSwitcherOpen(false)}
-          />
-          <div className="domain-switcher__menu" role="menu" aria-label={t('domain.switcher_label')}>
-            <p className="domain-switcher__title">{t('domain.switcher_label')}</p>
-            {DOMAIN_IDS.map(id => {
-              const profile = DOMAIN_PROFILES[id];
-              const active = id === current;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={active}
-                  className={['domain-switcher__row', active ? 'is-on' : ''].filter(Boolean).join(' ')}
-                  onClick={() => choose(id)}
-                >
-                  <span className="domain-switcher__name">{t(profile.labelKey)}</span>
-                  <span className="domain-switcher__reference">{t(profile.referenceKey)}</span>
-                  {profile.placeholder ? (
-                    <span className="domain-switcher__tag">{t('domain.placeholder_tag')}</span>
-                  ) : null}
-                </button>
-              );
-            })}
-            {!shell.documentLabel ? (
-              <p className="domain-switcher__hint">{t('domain.preview_hint')}</p>
-            ) : null}
-            {failure ? <p className="domain-switcher__error" role="alert">{failure}</p> : null}
-          </div>
-        </>
+        <DomainSwitcherDialog current={current} onClose={() => setSwitcherOpen(false)} />
       ) : null}
     </div>
   );
+}
+
+/**
+ * The centred modal itself.
+ *
+ * Split into its own component so the focus trap and Escape handler are mounted
+ * only while the dialog is open (the parent's hooks must run unconditionally).
+ * `pending` is the staged choice: selecting a row never writes anything, and
+ * Close discards the stage.
+ */
+function DomainSwitcherDialog({ current, onClose }: {
+  readonly current: DomainId;
+  readonly onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const shell = useShell();
+  const [pending, setPending] = useState<DomainId>(current);
+  const [failure, setFailure] = useState('');
+  const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const okRef = useRef<HTMLButtonElement | null>(null);
+  useConfirmDialogFocus({ dialog: dialogRef, initial: okRef }, onClose);
+
+  const confirm = (): void => {
+    setFailure('');
+    if (!shell.documentLabel) {
+      previewDomain(pending);
+      onClose();
+      return;
+    }
+    if (pending === current) {
+      onClose();
+      return;
+    }
+    setBusy(true);
+    void writeDomain(invoke, pending).then(result => {
+      setBusy(false);
+      if (result.kind === 'failed') {
+        setFailure(t('domain.switch_failed', { reason: result.code }));
+        return;
+      }
+      onClose();
+    });
+  };
+
+  const title = t('domain.switcher_label');
+  const content = (
+    <div className="popup-overlay domain-switcher__overlay">
+      <button
+        type="button"
+        className="domain-switcher__backdrop"
+        aria-label={t('domain.close')}
+        onClick={onClose}
+      />
+      <div
+        ref={dialogRef}
+        className="domain-switcher__dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <p className="domain-switcher__title">{title}</p>
+        <div className="domain-switcher__list" role="radiogroup" aria-label={title}>
+          {DOMAIN_IDS.map(id => {
+            const profile = DOMAIN_PROFILES[id];
+            const active = id === pending;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={['domain-switcher__row', active ? 'is-on' : ''].filter(Boolean).join(' ')}
+                onClick={() => setPending(id)}
+              >
+                <span className="domain-switcher__name">{t(profile.labelKey)}</span>
+                <span className="domain-switcher__reference">{t(profile.referenceKey)}</span>
+                {profile.placeholder ? (
+                  <span className="domain-switcher__tag">{t('domain.placeholder_tag')}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        {!shell.documentLabel ? (
+          <p className="domain-switcher__hint">{t('domain.preview_hint')}</p>
+        ) : null}
+        {failure ? <p className="domain-switcher__error" role="alert">{failure}</p> : null}
+        <div className="domain-switcher__actions">
+          <Button variant="ghost" onClick={onClose}>
+            {t('domain.close')}
+          </Button>
+          <Button ref={okRef} variant="solid" disabled={busy} onClick={confirm}>
+            {t('dialog.options.ok')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document === 'undefined' ? content : createPortal(content, document.body);
 }

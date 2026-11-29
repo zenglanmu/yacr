@@ -1869,23 +1869,31 @@ button, input, select { font: inherit; color: inherit; }
 }
 .domain-switcher__button:hover { background: var(--hover); color: var(--text); }
 .domain-switcher__button:active { background: var(--pressed); }
-/* Outside click closes the popover; the backdrop is a real button so keyboard
-   and pointer users share one dismissal. */
+/* The switcher is a centred modal, not a popover anchored at the head. The
+   mechanical/assembly rail is folded into a small top-right chip, where the
+   orientation cube floats; an anchored menu covered the cube and the drawing.
+   `popup-overlay` supplies the fixed scrim/centring layer; the transparent
+   backdrop button keeps "click outside closes" for pointer users. */
+.domain-switcher__overlay { z-index: 60; }
 .domain-switcher__backdrop {
-  position: fixed; inset: 0; z-index: 20;
+  position: absolute; inset: 0; z-index: 0;
   background: transparent; border: 0; cursor: default;
 }
-.domain-switcher__menu {
-  position: absolute; top: 100%; right: 2px; z-index: 21;
-  width: 244px; padding: 6px;
-  display: grid; gap: 1px;
+.domain-switcher__dialog {
+  position: relative; z-index: 1;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 12px;
+  display: grid; gap: 2px;
   background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: 0 10px 26px rgba(var(--shadow-rgb), .35);
+  box-shadow: 0 18px 48px rgba(var(--shadow-rgb), .45);
 }
 .domain-switcher__title {
-  margin: 2px 6px 4px; color: var(--text-muted); font-size: 11px;
+  margin: 0 2px 6px; color: var(--text-muted); font-size: 11px;
 }
+.domain-switcher__list { display: grid; gap: 1px; }
 .domain-switcher__row {
   display: grid; grid-template-columns: 1fr auto; gap: 1px 6px;
   align-items: center; width: 100%; padding: 5px 8px;
@@ -1906,9 +1914,15 @@ button, input, select { font: inherit; color: inherit; }
   padding: 0 5px; line-height: 14px; opacity: .8;
 }
 .domain-switcher__hint,
-.domain-switcher__error { margin: 4px 6px 2px; font-size: 11px; }
+.domain-switcher__error { margin: 4px 2px 2px; font-size: 11px; }
 .domain-switcher__hint { color: var(--text-muted); }
 .domain-switcher__error { color: var(--danger); }
+.domain-switcher__actions {
+  display: flex; justify-content: flex-end; gap: 6px;
+  margin-top: 10px; padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.domain-switcher__actions .ui-button { min-width: 72px; justify-content: center; }
 
 /* Placeholder domain card (ADR-0053 D8) ---------------------------------- */
 .domain-surface {

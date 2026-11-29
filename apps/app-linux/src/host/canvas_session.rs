@@ -398,6 +398,11 @@ mod tests {
             1,
             "popup.rs must clear the descriptor on the renderer-crash trigger"
         );
+        assert!(
+            popup.contains("Some(false.to_value())"),
+            "the web-process-crashed handler must return the gboolean GLib requires \
+             (returning None panics the whole app while it handles the crash)"
+        );
 
         let entry = include_str!("../entry.rs");
         assert_eq!(

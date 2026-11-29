@@ -211,7 +211,7 @@ fn work_plane_is_right_handed_and_orthonormal() {
 
 /// Replace the open document's drawing with one polyline spanning `min..max`,
 /// so the document has a known 3D extent to frame.
-fn set_document_extent(app: &mut Application, min: Point3, max: Point3) {
+pub(super) fn set_document_extent(app: &mut Application, min: Point3, max: Point3) {
     let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
     b.insert_layer(Layer {
         id: LayerId(0),

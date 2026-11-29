@@ -110,7 +110,13 @@ pub(super) fn install_renderer_crash_hook(webview: &tauri::Webview, shared: &Arc
             // descriptor must not outlive the session.
             crate::host::canvas_session::on_session_reset("renderer-crash");
             cad_desktop_shell::popup::on_renderer_crash(&shared, &detail);
-            None
+            // `WebKitWebView::web-process-crashed` is declared with a `gboolean`
+            // return. Returning `None` makes GLib's marshaller panic ("required
+            // return value of type gboolean but got None") and aborts the whole
+            // app exactly while it is handling an already-crashed web process.
+            // `FALSE` keeps the default propagation and lets the host's own
+            // recovery (descriptor reset + popup reset) run.
+            Some(false.to_value())
         });
     });
     if let Err(error) = result {

@@ -789,7 +789,7 @@ function Shell() {
     // The typed log itself (commands and refusal sentences). The panels render
     // this; `history` above is its command-only projection.
     historyEntries: commandHistory.entries,
-    recordHistoryError: commandHistory.recordError,
+    recordHistoryError: commandHistory.recordError, reportError: setError,
     command,
     setCommand,
     commandResult,

@@ -289,6 +289,35 @@ test('the stylesheet keys a token block on every non-drafting domain', async () 
   );
 });
 
+test('the domain switcher is a centred modal with staged OK/Close, not a popover', async () => {
+  const switcher = await readModule('components/DomainSwitcher.tsx');
+  // It is portalled out of the nav dock so the modal cannot be confined by the
+  // dock's stacking context (the mechanical chip and the orientation cube live
+  // in the same corner).
+  assert.ok(switcher.includes("import { createPortal } from 'react-dom';"));
+  assert.ok(switcher.includes('createPortal(content, document.body)'));
+  assert.ok(switcher.includes('role="dialog"'));
+  assert.ok(switcher.includes('aria-modal="true"'));
+  // The choice is staged: rows are radios and only OK writes.
+  assert.ok(switcher.includes('useState<DomainId>(current)'), 'the dialog starts on the current profile');
+  assert.ok(switcher.includes('role="radio"'));
+  assert.ok(switcher.includes('aria-checked={active}'));
+  assert.ok(switcher.includes('setPending(id)'), 'a row only stages the choice');
+  assert.ok(switcher.includes('writeDomain(invoke, pending)'), 'OK sends the staged profile');
+  assert.ok(switcher.includes('previewDomain(pending)'), 'no document: OK still applies the preview');
+  // Both explicit actions are present, with catalog copy (no hard-coded text).
+  assert.ok(switcher.includes("t('dialog.options.ok')"));
+  assert.ok(switcher.includes("t('domain.close')"));
+  assert.ok(switcher.includes('useConfirmDialogFocus('), 'Escape and the focus trap are shared');
+  // The menu is no longer an absolute popover hanging off the dock head.
+  const css = await readCss();
+  assert.equal(css.includes('.domain-switcher__menu'), false, 'the anchored popover rule is gone');
+  const dialogRule = css.slice(css.indexOf('.domain-switcher__dialog {'));
+  assert.ok(dialogRule.slice(0, dialogRule.indexOf('}')).includes('position: relative'));
+  assert.ok(css.includes('.domain-switcher__overlay { z-index: 60; }'), 'the modal uses the popup layer');
+  assert.ok(css.includes('.domain-switcher__actions .ui-button'), 'the OK/Close row has its own geometry');
+});
+
 test('every domain string the chrome renders exists in both catalogs', async () => {
   const keys = [
     'domain.switcher',

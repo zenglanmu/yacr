@@ -325,11 +325,34 @@ impl Camera {
     /// linear — the picked point stays under the cursor. Rejects non-positive
     /// factors.
     pub fn zoom_at(&mut self, factor: f64, cursor: [f64; 2], size: [f64; 2]) -> CadResult<()> {
+        self.zoom_at_with_min_distance(factor, cursor, size, MIN_3D_DISTANCE)
+    }
+
+    /// [`Self::zoom_at`] with an explicit perspective distance floor.
+    ///
+    /// The application supplies a model-relative floor
+    /// ([`min_3d_distance_for_radius`]) so a wheel zoom cannot collapse the
+    /// camera into the document. Orthographic zoom keeps its own
+    /// [`MIN_ORTHO_SCALE`] guard; `min_distance` is clamped to a finite value
+    /// at or above [`MIN_3D_DISTANCE`], so a caller can never make it smaller
+    /// than the absolute guard.
+    pub fn zoom_at_with_min_distance(
+        &mut self,
+        factor: f64,
+        cursor: [f64; 2],
+        size: [f64; 2],
+        min_distance: f64,
+    ) -> CadResult<()> {
         if !factor.is_finite() || factor <= 0.0 {
             return Err(CadError::InvalidInput(
                 "zoom factor must be positive and finite".into(),
             ));
         }
+        let min_distance = if min_distance.is_finite() && min_distance > 0.0 {
+            min_distance.max(MIN_3D_DISTANCE)
+        } else {
+            MIN_3D_DISTANCE
+        };
         match self.projection {
             Projection::Orthographic { scale } => {
                 let new_scale = (scale / factor).max(MIN_ORTHO_SCALE);
@@ -362,7 +385,7 @@ impl Camera {
                 // Dolly along the view axis with the target pinned: the pivot
                 // stays where it was, so a following orbit still turns about the
                 // model instead of a point the zoom dragged past it.
-                let new_distance = (distance / factor).max(MIN_3D_DISTANCE);
+                let new_distance = (distance / factor).max(min_distance);
                 self.eye = add(self.target, scale3(forward, -new_distance));
                 // Re-anchor the picked point by a lateral pan. A pure translation
                 // keeps the projection linear, so this restores the cursor pixel
@@ -396,9 +419,30 @@ impl Camera {
     /// enforces a minimum eye-to-target distance so a near-plane guard survives
     /// the orbit (audit F13).
     pub fn orbit(&mut self, yaw: f64, pitch: f64) -> CadResult<()> {
+        self.orbit_with_min_distance(yaw, pitch, MIN_3D_DISTANCE)
+    }
+
+    /// [`Self::orbit`] with an explicit minimum eye-to-target distance.
+    ///
+    /// The orbit already preserves the current distance; the floor only matters
+    /// for a camera that was already collapsed (an older session, a hand-built
+    /// camera), pushing it back out to the model-relative floor instead of
+    /// leaving the view stuck inside the geometry. A non-finite/non-positive
+    /// floor falls back to [`MIN_3D_DISTANCE`].
+    pub fn orbit_with_min_distance(
+        &mut self,
+        yaw: f64,
+        pitch: f64,
+        min_distance: f64,
+    ) -> CadResult<()> {
         if !yaw.is_finite() || !pitch.is_finite() {
             return Err(CadError::InvalidInput("orbit angles must be finite".into()));
         }
+        let min_distance = if min_distance.is_finite() && min_distance > 0.0 {
+            min_distance.max(MIN_3D_DISTANCE)
+        } else {
+            MIN_3D_DISTANCE
+        };
         let distance = self.distance();
         if distance < 1e-9 {
             return Err(CadError::InvalidInput(
@@ -465,7 +509,7 @@ impl Camera {
             );
         }
         // Near-plane guard: never let the orbit collapse the eye onto the target.
-        let new_distance = len.max(MIN_ORTHO_SCALE);
+        let new_distance = len.max(min_distance);
         offset = scale3(offset, new_distance / len.max(MIN_ORTHO_SCALE));
         self.eye = add(self.target, offset);
         // Keep the up hint consistent with the new orbit.
