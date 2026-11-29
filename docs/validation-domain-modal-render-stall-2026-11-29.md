@@ -27,6 +27,10 @@
 - 同一次运行随后 WebKit 报 `web-process-crashed`，host 的 crash hook 以
   `Signal 'web-process-crashed' ... required return value of type 'gboolean' but got None`
   panic 并中止进程；这是独立的宿主缺陷，已一并修复。
+- WebKit 的**具体终止原因**：`web-process-crashed` 本身没有 reason 参数（原日志只能写
+  “unknown”）；新增 `web-process-terminated` 监听后，真实运行打印
+  `webview web-process-terminated: crashed`，即 `WEBKIT_WEB_PROCESS_CRASHED`（枚举 **0**），
+  **不是** `exceeded-memory-limit`（1）或 `terminated-by-api`（2）。
 
 这是一次**合成输入 + 真实 GPU**的有界运行，不是真实鼠标、像素、性能或产品验收；GLB 是
 本机未提交样本。
@@ -105,8 +109,14 @@ python3 scripts/check-file-size.py
 ## 4. NOT RUN / 边界
 
 - 修复后的 release 二进制真实 GPU 补跑：见 §3（已完成，合成输入）。
-- WebKit 子进程死亡本身：**NOT FIXED / NOT EXPLAINED**（基线与脚本运行都能复现；host 只保证
-  不再因 crash hook 的返回类型而 abort）。
+- WebKit 子进程死亡本身：**NOT FIXED / NOT EXPLAINED**。补充定位：不打开任何文档的
+  **起始页**同样复现；`WEBKIT_DISABLE_DMABUF_RENDERER=1`、
+  `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`、`WEBKIT_DISABLE_COMPOSITING_MODE=1`
+  都不能避免；因此不是 GLB/导航/DMABUF/沙箱/合成模式单独触发的。系统里同一
+  `WebKitWebProcess` 的旧 apport 报告显示 **SIGABRT（signal 6）**；当前运行没有可用的
+  新 core/符号化栈（core 被截断、系统 WebKit 无 dbgsym），具体 abort 断言仍未知。宿主已应用
+  NVIDIA/Wayland 的 `__NV_DISABLE_EXPLICIT_SYNC=1` quirk（上游 WebKitGTK #280210），该崩溃
+  仍出现。host 只保证不再因 crash hook 的返回类型而 abort，并把原因写进日志/宿主状态。
 - 真实鼠标/触控拖动、像素差、帧率/性能、长时间压力：**NOT RUN**。
 - Windows/macOS/Android/Web 运行时：**NOT RUN**；只有本机 Linux 编译/契约与上面的有界 GPU 运行。
 - 该 GLB 是公开 NASA 资产的本地副本，未提交、不在 `fixtures/manifest`。

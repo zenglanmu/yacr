@@ -391,17 +391,21 @@ mod tests {
         );
 
         let popup = include_str!("popup.rs");
-        assert_eq!(
+        assert!(
             popup
                 .matches("canvas_session::on_session_reset(\"renderer-crash\")")
-                .count(),
-            1,
+                .count()
+                >= 1,
             "popup.rs must clear the descriptor on the renderer-crash trigger"
         );
         assert!(
             popup.contains("Some(false.to_value())"),
             "the web-process-crashed handler must return the gboolean GLib requires \
              (returning None panics the whole app while it handles the crash)"
+        );
+        assert!(
+            popup.contains("web-process-terminated") && popup.contains("termination_reason"),
+            "the host must listen to web-process-terminated so the crash reason is logged"
         );
 
         let entry = include_str!("../entry.rs");

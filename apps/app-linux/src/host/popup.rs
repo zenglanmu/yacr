@@ -77,50 +77,80 @@ pub(crate) fn text_edit_payload_for_probe() -> Result<TextEditPayload, String> {
 
 /// Trigger ③ wiring: clear the modal gate when the webview renderer dies.
 ///
-/// `web-process-crashed` is a WebKitGTK signal on the `WebView` object; it is
-/// reached through Tauri's `with_webview` (the platform object), not through a
-/// Tauri event, because Tauri exposes no renderer-crash event. The hook clears
+/// `web-process-terminated` (and its deprecated predecessor
+/// `web-process-crashed`) are WebKitGTK signals on the `WebView` object; they
+/// are reached through Tauri's `with_webview` (the platform object), not through
+/// a Tauri event, because Tauri exposes no renderer-crash event. The hook clears
 /// the gate **and** records a diagnostic through
 /// [`cad_desktop_shell::popup::on_renderer_crash`], so the next `cad_status`
-/// reports the failure instead of silently releasing CAD input.
+/// reports the failure instead of silently releasing CAD input. The terminated
+/// signal also carries the `WebKitWebProcessTerminationReason`, which is logged
+/// as `crashed` / `exceeded-memory-limit` / `terminated-by-api`.
 ///
 /// A hook that cannot be installed is logged and the host continues: the other
 /// three triggers still clear the gate, and claiming otherwise would be a lie.
 pub(super) fn install_renderer_crash_hook(webview: &tauri::Webview, shared: &Arc<Mutex<Shared>>) {
     use gtk::prelude::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
+    // `web-process-crashed` (deprecated) has no reason argument;
+    // `web-process-terminated` (WebKitGTK 2.20+) is the signal that reports
+    // **why** the process died. Both may fire for one termination; the detailed
+    // handler owns the recovery once it has run so the generic one cannot
+    // overwrite the reason on the host notice.
+    static TERMINATED: AtomicBool = AtomicBool::new(false);
     let shared = shared.clone();
     let result = webview.with_webview(move |platform| {
         let webview = platform.inner();
-        webview.connect_local("web-process-crashed", false, move |values| {
-            // `(WebKitWebView*, WebKitWebProcessTerminationReason)`; the
-            // reason is an enum value, so read it defensively.
+        let terminated_shared = shared.clone();
+        let crashed_shared = shared;
+        webview.connect_local("web-process-terminated", false, move |values| {
             let detail = values
                 .get(1)
-                .map(|value| {
-                    value
-                        .get::<String>()
-                        .map(|text| text.to_string())
-                        .or_else(|_| value.get::<i32>().map(|reason| format!("reason={reason}")))
-                        .unwrap_or_else(|_| format!("{value:?}"))
-                })
-                .unwrap_or_else(|| "unknown web process termination".to_string());
-            eprintln!("[probe] webview web-process-crashed: {detail}");
-            // The crashed renderer took the wasm session with it: its reported
-            // descriptor must not outlive the session.
+                .map(termination_reason)
+                .unwrap_or_else(|| "no reason value".to_string());
+            TERMINATED.store(true, Ordering::Relaxed);
+            eprintln!("[probe] webview web-process-terminated: {detail}");
             crate::host::canvas_session::on_session_reset("renderer-crash");
-            cad_desktop_shell::popup::on_renderer_crash(&shared, &detail);
+            cad_desktop_shell::popup::on_renderer_crash(&terminated_shared, &detail);
+            None
+        });
+        // Kept as the fallback for a WebKit that predates the terminated
+        // signal. It carries no reason: `values` is only the WebView.
+        webview.connect_local("web-process-crashed", false, move |_values| {
+            if !TERMINATED.load(Ordering::Relaxed) {
+                eprintln!("[probe] webview web-process-crashed: no reason signal");
+                crate::host::canvas_session::on_session_reset("renderer-crash");
+                cad_desktop_shell::popup::on_renderer_crash(&crashed_shared, "web-process-crashed");
+            }
             // `WebKitWebView::web-process-crashed` is declared with a `gboolean`
             // return. Returning `None` makes GLib's marshaller panic ("required
             // return value of type gboolean but got None") and aborts the whole
             // app exactly while it is handling an already-crashed web process.
-            // `FALSE` keeps the default propagation and lets the host's own
-            // recovery (descriptor reset + popup reset) run.
+            // `FALSE` keeps the default propagation.
             Some(false.to_value())
         });
     });
     if let Err(error) = result {
         eprintln!("[probe] webview renderer-crash hook FAILED: {error}");
+    }
+}
+
+/// Decode a `WebKitWebProcessTerminationReason` `GEnum` value.
+///
+/// The typed `Value::get::<i32>` checker rejects an enum value because its GType
+/// is the enum, not `i32`; read the raw `gint` through the GObject enum accessor
+/// instead. The constants are `0 = crashed`, `1 = exceeded memory limit`,
+/// `2 = terminated by API`.
+fn termination_reason(value: &gtk::glib::Value) -> String {
+    use gtk::glib::translate::ToGlibPtr;
+
+    let raw = unsafe { gtk::glib::gobject_ffi::g_value_get_enum(value.to_glib_none().0) };
+    match raw {
+        0 => "crashed".to_string(),
+        1 => "exceeded-memory-limit".to_string(),
+        2 => "terminated-by-api".to_string(),
+        other => format!("unknown-reason={other}"),
     }
 }
 
