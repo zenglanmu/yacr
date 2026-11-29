@@ -61,14 +61,12 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::ThreadId;
-use std::time::Instant;
 
 use cad_host::{HostOptions, StartDocument};
 use cad_platform::{ConfigStore, PlatformFiles};
-use cad_render_wgpu::{ProbeStageTimings, PulledState};
+use cad_render_wgpu::PulledState;
 use cad_ui_core::protocol::InputKind;
 use cad_ui_core::session::CadSession;
 
@@ -80,7 +78,18 @@ use crate::refusal;
 use crate::report;
 
 pub(crate) mod pump;
+mod telemetry;
 pub(crate) mod tick;
+mod tick_assets;
+mod tick_commands;
+mod tick_evidence;
+mod tick_frame;
+mod tick_presenter;
+mod tick_session;
+mod tick_status;
+
+pub(crate) use telemetry::lock_telemetry;
+pub use telemetry::{new_render_telemetry, RenderTelemetry};
 
 /// `logcat` tag of every line this host prints (`adb logcat -s yacr`).
 pub const LOG_TAG: &str = "yacr";
@@ -150,74 +159,6 @@ pub(crate) fn on_loop_thread() -> bool {
     LOOP_THREAD
         .get()
         .is_some_and(|loop_thread| *loop_thread == std::thread::current().id())
-}
-
-/// App-side render telemetry.
-///
-/// These fields name `cad-render-wgpu` types, so they cannot live in
-/// `cad-desktop-shell` (that crate is renderer-free). The command layer sees only
-/// the narrow [`cad_desktop_shell::state::ShellTelemetry`] seam.
-///
-/// # Lock order (frozen)
-///
-/// Never lock this mutex and then lock [`Shared`] in the same critical section: the
-/// only legal order is `Shared` -> `RenderTelemetry`. The [`ShellTelemetry`]
-/// implementation locks **only** this mutex, which makes the reverse impossible.
-pub struct RenderTelemetry {
-    /// The most recent presented frame's per-stage timings (evidence).
-    last_timings: Option<ProbeStageTimings>,
-    /// The redraw pump's single-pending flag: the tick clears it.
-    wake_pending: Arc<AtomicBool>,
-    /// The redraw pump that keeps the single Tauri loop awake.
-    redraw_pump: Option<pump::RedrawPump>,
-    /// Wall-clock time of the last rendered frame (frame-rate throttle).
-    last_frame: Option<Instant>,
-    /// Wall-clock time of the last periodic status log line.
-    last_log: Option<Instant>,
-    /// Observable state of the accelerated pulled organisation on the most recent
-    /// **actual** render, surfaced through the `ShellTelemetry` seam.
-    last_pulled_state: Option<PulledState>,
-    /// The presenter generation the layout was last re-validated against.
-    last_surface_generation: Option<u64>,
-    /// The last logged DOM-rect / platform-surface geometry pair, so a steady
-    /// disagreement does not flood `logcat`.
-    last_geometry_notice: Option<((u32, u32), (u32, u32))>,
-    /// The last refused layout reason code, so a steady invalid rect does not
-    /// flood `logcat`.
-    last_layout_refusal: Option<u8>,
-}
-
-impl RenderTelemetry {
-    fn new() -> Self {
-        Self {
-            last_timings: None,
-            wake_pending: Arc::new(AtomicBool::new(false)),
-            redraw_pump: None,
-            last_frame: None,
-            last_log: None,
-            last_pulled_state: None,
-            last_surface_generation: None,
-            last_geometry_notice: None,
-            last_layout_refusal: None,
-        }
-    }
-}
-
-/// Create the app-side render telemetry.
-pub fn new_render_telemetry() -> Arc<Mutex<RenderTelemetry>> {
-    Arc::new(Mutex::new(RenderTelemetry::new()))
-}
-
-/// Lock [`RenderTelemetry`], recovering the guard from a poisoned mutex.
-///
-/// Lock order: never call this before locking [`Shared`] in the same critical
-/// section.
-pub(crate) fn lock_telemetry(
-    telemetry: &Arc<Mutex<RenderTelemetry>>,
-) -> MutexGuard<'_, RenderTelemetry> {
-    telemetry
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The `ShellTelemetry` implementation: reads/writes **only** the app telemetry.

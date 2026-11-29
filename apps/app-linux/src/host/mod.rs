@@ -277,7 +277,7 @@ pub struct RenderTelemetry {
 }
 
 impl RenderTelemetry {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             last_timings: None,
             wake_pending: Arc::new(AtomicBool::new(false)),

@@ -55,7 +55,7 @@ done
 
 # Exactly these files, each non-empty: a stale or partial directory must never
 # be published.
-for file in index.html styles.css main.js downloads.json changelog.json; do
+for file in index.html styles.css main.js changelog.js downloads.json changelog.json; do
   [ -s "$DIST/$file" ] \
     || { echo "missing or empty $DIST/$file; refusing to publish a partial site" >&2; exit 1; }
 done
@@ -64,6 +64,8 @@ grep -q 'styles.css' "$DIST/index.html" \
   || { echo "$DIST/index.html does not reference styles.css" >&2; exit 1; }
 grep -q 'main.js' "$DIST/index.html" \
   || { echo "$DIST/index.html does not reference main.js" >&2; exit 1; }
+grep -q 'changelog.js' "$DIST/index.html" \
+  || { echo "$DIST/index.html does not reference changelog.js" >&2; exit 1; }
 
 # Parse the JSON instead of guessing with grep: a malformed download manifest
 # would leave the page with no working download links.
@@ -104,8 +106,10 @@ fi
 if command -v node >/dev/null 2>&1; then
   node --check "$DIST/main.js" \
     || { echo "$DIST/main.js failed 'node --check'" >&2; exit 1; }
+  node --check "$DIST/changelog.js" \
+    || { echo "$DIST/changelog.js failed 'node --check'" >&2; exit 1; }
 else
-  echo "WARNING: node not found; skipping 'node --check $DIST/main.js'" >&2
+  echo "WARNING: node not found; skipping 'node --check $DIST/main.js $DIST/changelog.js'" >&2
 fi
 
 # --- idempotent Pages project creation -------------------------------------

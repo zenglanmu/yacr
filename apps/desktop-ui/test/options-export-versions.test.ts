@@ -45,7 +45,13 @@ function recordingInvoke(handler) {
 }
 
 test('the export version selectors are save-time rows, written through cad_set_setting', async () => {
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The generic field editors split out of the dialog (`OptionsFields.tsx`) into
+  // `OptionControl.tsx`; the row table itself is in `OptionsFields.tsx`.
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   // Both rows live on the same page as the plot format, container before payload,
   // and after the existing row (this change adds rows, it does not reorder the page).
   const plot = fieldsForTab('plot').map(field => field.id);

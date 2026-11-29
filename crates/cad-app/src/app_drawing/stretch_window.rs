@@ -39,7 +39,7 @@ pub(super) enum Enclosure {
 
 /// One crossing window: the legacy rectangle or a polygon/lasso.
 #[derive(Debug, Clone)]
-pub(super) enum StretchWindow {
+pub(crate) enum StretchWindow {
     /// The two-corner crossing window (the legacy path, byte-identical).
     Rect(Rect),
     /// A crossing polygon/lasso: the boundary vertices in the world XY plane.

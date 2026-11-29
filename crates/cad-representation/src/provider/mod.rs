@@ -6,6 +6,8 @@ mod default;
 mod depth;
 mod display_modes;
 mod expand;
+mod expand_helpers;
+mod expand_instance;
 mod face_paint;
 mod image;
 mod registry;

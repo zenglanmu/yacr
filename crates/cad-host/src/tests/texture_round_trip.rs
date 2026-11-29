@@ -62,7 +62,7 @@ struct TextureArchive {
 }
 
 impl TextureArchive {
-    fn new(opened: LoadedArchive) -> Self {
+    pub(crate) fn new(opened: LoadedArchive) -> Self {
         Self {
             opened,
             saved: Mutex::new(None),

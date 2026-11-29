@@ -1,0 +1,153 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl DocumentSnapshot {
+    pub fn has_bom_rollup(&self) -> bool {
+        self.tables
+            .get(TableKind::BomRollup)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether the rollback rows carry per-target `target` keys (minor 52).
+    pub fn feature_rollback_has_targets(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureRollback)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("target").is_some()))
+    }
+
+    pub fn has_feature_rollback(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureRollback)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_drawing_bom_columns(&self) -> bool {
+        self.tables
+            .get(TableKind::DrawingBomColumns)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_drawing_bom_template(&self) -> bool {
+        self.tables
+            .get(TableKind::DrawingBomTemplate)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_drawing_bom(&self) -> bool {
+        self.tables
+            .get(TableKind::DrawingBom)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_feature_history(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureHistory)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether this document carries construction guides (`tables/guides.json`,
+    /// minor 26).
+    pub fn has_guides(&self) -> bool {
+        self.tables
+            .get(TableKind::Guides)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether any material row lists per-face paints (minor 25).
+    ///
+    /// The writer omits an empty `faces` array, so a material document with only
+    /// whole-entity paints keeps the minor-19 tier.
+    pub fn has_face_materials(&self) -> bool {
+        self.tables.get(TableKind::Materials).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("faces")
+                    .and_then(|faces| faces.as_array())
+                    .is_some_and(|faces| !faces.is_empty())
+            })
+        })
+    }
+
+    /// Whether any scene row captures the Shadows/Fog record (minor 24).
+    ///
+    /// A missing key is a scene written before display capture and never costs
+    /// the newer tier.
+    pub fn has_scene_display(&self) -> bool {
+        self.tables
+            .get(TableKind::Scenes)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("display").is_some()))
+    }
+
+    /// Whether any scene row captures visible tags/layers (minor 23).
+    ///
+    /// The writer emits `tags` only for scenes saved by a build that captures
+    /// tag visibility, so a missing key is a minor-20 row and never costs the
+    /// newer tier.
+    pub fn has_scene_tags(&self) -> bool {
+        self.tables
+            .get(TableKind::Scenes)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("tags").is_some()))
+    }
+
+    /// Whether any element carries a **Soften Edges** angle (minor 21).
+    ///
+    /// The writer omits `render_attributes.soften` unless it is set, so a
+    /// present key is the only evidence of the tier; an ordinary document never
+    /// pays the minor-21 gate.
+    pub fn has_soften(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| shard.elements.iter())
+            .any(|element| {
+                element
+                    .payload
+                    .get("render_attributes")
+                    .and_then(|attributes| attributes.get("soften"))
+                    .is_some_and(|value| !value.is_null())
+            })
+    }
+}
+/// Whether an encoded expression tree carries a P1-only tag.
+///
+/// This mirrors the tag names the `cad-db` parameter codec writes; the codec's
+/// own strict decoder is the authority on legality, this is only a cheap
+/// version-tier probe over bytes that were already validated.
+pub(crate) fn uses_p1_tag(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(map) => {
+            map.contains_key("neg")
+                || map.contains_key("pow")
+                || map.contains_key("fn")
+                || map.contains_key("if")
+                || map.values().any(uses_p1_tag)
+        }
+        serde_json::Value::Array(items) => items.iter().any(uses_p1_tag),
+        _ => false,
+    }
+}
+/// Why a snapshot could not be built or hydrated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotError {
+    /// Stable marker (see `cad_domain::ymodel::markers`).
+    pub marker: &'static str,
+    /// What specifically failed.
+    pub detail: String,
+}
+impl SnapshotError {
+    pub fn new(marker: &'static str, detail: impl Into<String>) -> SnapshotError {
+        SnapshotError {
+            marker,
+            detail: detail.into(),
+        }
+    }
+
+    /// A row that could not be encoded or decoded.
+    pub fn invalid(detail: impl Into<String>) -> SnapshotError {
+        SnapshotError::new(cad_domain::ymodel::markers::INVALID_DOCUMENT, detail)
+    }
+}
+impl fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.marker, self.detail)
+    }
+}
+impl std::error::Error for SnapshotError {}

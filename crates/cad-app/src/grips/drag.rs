@@ -12,6 +12,251 @@
 //! module-level documentation (including every refusal code) live in the parent
 //! module.
 
+//! ### Drag rules
+//!
+//! * **`LINE` endpoint** (`index` 0/1): the dragged endpoint takes the target and
+//!   the other endpoint is returned **bit-identically**.
+//! * **`LINE` midpoint** (`index` 2): the whole line **translates**. With
+//!   `delta = to - midpoint(start, end)` both endpoints move by that same vector,
+//!   so the line stays parallel to itself and its length is unchanged; nothing
+//!   is rotated, scaled or snapped. The *reported* handle position is the exact
+//!   f64 midpoint `(start + end) * 0.5` of the two stored endpoints (no rounding
+//!   to a grid).
+//! * **`CIRCLE` centre** (`index` 0): the centre becomes the target; `radius` and
+//!   `normal` are returned bit-identically.
+//! * **`CIRCLE` quadrant** (`index` `0..=3`, documented order: `0` = `+ax`,
+//!   `1` = `+ay`, `2` = `-ax`, `3` = `-ay` of the circle's **own** plane frame):
+//!   the **radius** becomes the distance from the centre to the target
+//!   **projected into the circle's plane**, while the centre and the normal stay
+//!   put (both bit-identically). It is therefore never a 3D distance: a target
+//!   `h` off the plane gives the in-plane distance, not `sqrt(in_plane^2 + h^2)`,
+//!   so a drag can never tilt a circle into an ellipse. A drag that would give a
+//!   zero or non-finite radius is refused by name
+//!   ([`REASON_DEGENERATE_RADIUS`]); it is **never clamped** to a minimum.
+//! * **`ARC` centre** (`index` 0): the arc moves **rigidly** — `center` takes the
+//!   target and `radius` / `normal` / `start` / `sweep` are bit-identical, so the
+//!   radius and the angular extent are untouched.
+//! * **`ARC` endpoint** (`index` 0 = start point, `1` = end point): the arc stays
+//!   on the **same circle** — `center`, `radius` and `normal` are bit-identical —
+//!   and only the dragged endpoint's angle changes. That angle becomes the
+//!   in-plane direction of the target from the centre (the out-of-plane offset,
+//!   including the target's `z`, is ignored: the arc's plane is fixed by its own
+//!   normal). The **opposite endpoint keeps its angle**, so the end angle is the
+//!   stored `start + sweep` when the start is dragged, and the stored `start`
+//!   when the end is dragged. The sweep is then **recomputed in the stored
+//!   direction** (positive for a counter-clockwise arc, negative for a
+//!   clockwise/reflected one) as the in-plane extent between the two angles, and
+//!   must stay in the **open** interval `(0, 2π)` in that direction.
+//!
+//!   A target that collapses the arc — a recomputed sweep within
+//!   [`ARC_SWEEP_EPSILON`] (`1e-9` rad, the same slack the tessellator and the
+//!   representation provider use to call a sweep "full") of `0` or `2π` — is
+//!   refused by name ([`REASON_DEGENERATE_ARC`]) and **never clamped** into the
+//!   open interval. So is a target with no in-plane direction at all (the centre
+//!   itself, or a point on the normal through it). **This endpoint rule is our
+//!   choice, not an AutoCAD claim**: it is what keeps a single-handle drag from
+//!   tilting the arc, and no vendor behaviour is asserted by it.
+//! * **`ELLIPSE` centre** (`index` 0): the ellipse moves **rigidly** — `center`
+//!   takes the target and `normal` / `major_axis` / `ratio` / `start` / `sweep`
+//!   are returned bit-identically.
+//! * **`ELLIPSE` quadrant** (`index` `0..=3`, documented order in the ellipse's
+//!   own stored frame: `0` = `+major`, `1` = `+minor`, `2` = `-major`,
+//!   `3` = `-minor`, i.e. the same `+, +, -, -` ordering as the circle
+//!   quadrants): the drag sets the **corresponding radius** to the distance from
+//!   the centre to the target measured **in the ellipse's own plane** (never a
+//!   3D distance and never an x/y distance). `center` and `normal` are
+//!   bit-identical. Which stored field carries that radius depends on the
+//!   handle: the ellipse stores its major semi-axis **as the `major_axis`
+//!   vector** (`|major_axis|` is the major radius) and its minor radius as
+//!   `|major_axis| * ratio`, so
+//!   * a **major** quadrant (`0`/`2`) sets `|major_axis|` to the measured
+//!     distance and keeps the stored **minor radius** (`major_len * |ratio|`)
+//!     unchanged, which recomputes `ratio = minor_len / new_major_len`;
+//!   * a **minor** quadrant (`1`/`3`) sets the minor radius to the measured
+//!     distance, i.e. `ratio = distance / |major_axis|`, and leaves
+//!     `major_axis` bit-identical.
+//!
+//!   **Axis direction never rotates** (our choice, **not an AutoCAD claim**): a
+//!   major drag keeps the stored major direction and only changes its length,
+//!   so `major_axis` is the stored vector scaled by
+//!   `distance / |major_axis|`. This is the rule that cannot produce a
+//!   degenerate ellipse (the direction is never re-derived from a target that
+//!   might sit on the centre, and the two axes stay orthogonal by construction),
+//!   and it is the same "one handle, one radius" shape as the circle quadrant
+//!   rule. A target off the major axis therefore still sets the major **radius**
+//!   from its full in-plane distance; it does not turn the ellipse.
+//!
+//!   The domain model has **no** `minor <= major` ordering: `cad-db` validation
+//!   only requires a positive finite `ratio`, and the tessellator and
+//!   representation provider draw `|major_axis| * |ratio|` as the minor
+//!   semi-axis, so `ratio > 1` is a representable, correctly drawn ellipse whose
+//!   stored axis roles are simply swapped. A drag that pushes one radius past
+//!   the other is therefore **not** refused (there is no invariant to break) and
+//!   is **not** silently re-normalized (swapping the axes would rotate the
+//!   stored frame and change the parameterisation behind the user's back). Only
+//!   the create path (`draw_tool::ellipse_parameters`) happens to keep
+//!   `ratio <= 1`; that is a storage assumption of the axis-endpoint method, not
+//!   a grip invariant.
+//!
+//!   A zero or non-finite in-plane distance is refused by name
+//!   ([`REASON_DEGENERATE_RADIUS`]) and **never clamped**; so is a stored frame
+//!   from which no in-plane radius can be derived (non-finite/zero major axis or
+//!   a normal parallel to it). A drag that leaves the dragged radius at its
+//!   stored length is [`REASON_ZERO_DISPLACEMENT`], exactly like the circle rule
+//!   (a target off the plane at the same in-plane distance has no geometric
+//!   effect).
+//! * **`ELLIPSE` partial (elliptical arc)**: `SemanticGeometry::Ellipse` carries
+//!   a `start`/`sweep` parameter range, and a range that is **not** a full turn
+//!   is an elliptical arc. Such an entity exposes the **centre grip only**;
+//!   quadrant drags are refused by name ([`REASON_PARTIAL_ELLIPSE`], **our
+//!   choice, not an AutoCAD claim**). The four axis points are stored-parameter
+//!   quadrant points, and on a partial ellipse some of them lie outside the
+//!   drawn range — reshaping the arc from a handle that is not on the drawn curve
+//!   would be a silent reinterpretation of the stored parameter range, so we do
+//!   not offer it. The **centre** drag stays available because it changes no
+//!   radius and no parameter, so the arc's `start`/`sweep` remain meaningful
+//!   bit-for-bit. "Full turn" uses the same slack as the tessellator and the
+//!   representation provider (`|sweep| >= 2π - 1e-9`), so the handle set and the
+//!   drawn curve always agree about which ellipses are complete.
+//! * **`POLYLINE` vertex** (`index` = stored vertex index): the dragged vertex
+//!   takes `x`/`y` from the target and keeps its own stored `z`, so the drag
+//!   never changes an elevation (3D vertex editing is NOT IMPLEMENTED). Every
+//!   other vertex is returned **bit-identically**, and `closed` plus the whole
+//!   `bulges` vector are copied verbatim. A bulge is therefore **never
+//!   recomputed** for the moved vertex: the segment entering and the segment
+//!   leaving it keep the bulge they were stored with (our reading of how the
+//!   handle behaves — **not vendor-verified**). An `index` outside the stored
+//!   vertices is [`REASON_STALE_HANDLE`].
+//! * **`SPLINE` control point** (`index` = stored control-point index): the
+//!   dragged entry of `control_points` takes the target **verbatim** (all three
+//!   coordinates, no projection: a control point is a free 3D definition point,
+//!   not a point on a plane) and `degree`, `knots` and `weights` are returned
+//!   **bit-identically**. No knot and no weight is recomputed, renormalised or
+//!   re-fitted: the result is a **different NURBS** that happens to share the
+//!   parameterisation — that is our choice (AutoCAD also drags control points
+//!   without re-fitting, but no vendor equivalence is claimed), and it is the
+//!   reason a control-point drag changes the shape of the whole curve rather than
+//!   moving a point along it. Every other control point is bit-identical. An
+//!   `index` outside the stored control points — and any id against an
+//!   internally inconsistent definition — is [`REASON_STALE_HANDLE`].
+//! * **`POINT`**: the position becomes the target.
+//! * **`TEXT`/`MTEXT` insertion point** (`index` 0): the stored `position`
+//!   becomes the target **verbatim** — all three coordinates, no projection and
+//!   no alignment/rotation offset — and `text`, `style`, `height`, `rotation`,
+//!   `font`, `h_align`, `v_align` and `wrap_width` are returned
+//!   **bit-identically**, including `wrap_width: Some(w)` (a plain `f64` that is
+//!   copied, never recomputed). Because the handle is the **stored** insertion
+//!   point, a `Center`/`Right` or `Middle`/`Top` attachment and a non-zero
+//!   `rotation` do not move it, and a drag does not change them. A rotation,
+//!   height, wrap-width or attachment (alignment) grip is **NOT IMPLEMENTED**:
+//!   the insertion point is the only text handle in this build.
+//! * **`INSERT` insertion point** (`index` 0): the block reference moves
+//!   **rigidly** — the drag keeps the whole 3x3 linear part of the transform
+//!   (rotation, non-uniform scale, mirror, shear: all nine coefficients) and the
+//!   `block` reference **bit-identically**, and changes only the translation
+//!   column so that the insertion point becomes the target. Concretely the new
+//!   matrix is the stored one with `m[0][3] = to.x`, `m[1][3] = to.y`,
+//!   `m[2][3] = to.z`; rows 0..2 keep every other coefficient and row 3 is
+//!   untouched. That is the *origin's image* rule: a placement maps the
+//!   block-space origin to its translation column, so assigning the target there
+//!   makes the handle land on the target **exactly** (no solve, no inverse, no
+//!   residual error). A drag therefore never rotates, scales, mirrors or shears a
+//!   block reference — it only moves it — and every block-space point keeps its
+//!   offset from the insertion point. Nothing is snapped and nothing is
+//!   projected: the target is stored in all three coordinates.
+//!
+//!   Because no matrix is inverted, a **singular** (but finite) linear part is
+//!   not refused: translating a flattened instance is still exact. A stored
+//!   transform with a **non-finite** coefficient is refused by name
+//!   ([`REASON_DEGENERATE_TRANSFORM`]) instead of being written back — `cad-db`
+//!   refuses such an insert transform at commit, so staging it would only move the
+//!   failure later.
+//! * **`DIMENSION` definition point / text middle point**
+//!   ([`GripKind::DefinitionPoint`], `index` = the position in the per-subtype
+//!   order above): the rule clones the stored [`DimensionDefinition`], replaces
+//!   **exactly that one point** and **re-synthesizes** the entity with
+//!   [`DimensionGeometry::synthesized`], passing the entity's own `style_name`,
+//!   `style` and `text_override` — so `kind`, `text_rotation`, `normal`,
+//!   `style_name`, `style` and the override string are preserved, and every point
+//!   the drag did not address (plus `leader_length`) is bit-identical. The
+//!   measurement and the whole display are **recomputed** from the mutated
+//!   definition by `cad-domain`'s single builder; `cad-app` never patches a
+//!   dimension child by hand, which is what keeps group 42 and the drawn number in
+//!   step. Dragging the text middle point therefore moves the stored group-11
+//!   anchor, recomputes the display around it and leaves the measurement alone.
+//!
+//!   Refusals, all before anything is written: a subtype/point-set mismatch is
+//!   [`REASON_DIMENSION_INCONSISTENT`] (a bug signal — the public constructors
+//!   cannot produce one), and a mutation the synthesis cannot express is
+//!   [`REASON_DIMENSION_DEGENERATE`] (a `Radial` `point_on_arc` dragged onto its
+//!   centre, two angular lines driven parallel, an `Angular3Pt` `arc_point` on the
+//!   vertex, …). A non-finite measurement or an empty display is refused with the
+//!   same code: a `NaN` group 42 is never stored and an empty display is never
+//!   emitted. Nothing is clamped. Declared limitation: `cad-domain` keeps
+//!   `DisplaySource` private, so a drag cannot distinguish the synthesized branch
+//!   from the imported-picture branch and always re-synthesizes — a picture-branch
+//!   dimension becomes a synthesized one whose measurement matches its mutated
+//!   definition (see `grips/dimension.rs`).
+//!
+//! ## Coordinates: 3D-exact, never projected (except the three in-plane rules)
+//!
+//! A handle's [`Grip::position`] is a stored or stored-derived point — the same
+//! `f64` bits as the geometry (an endpoint, a point position, a circle/arc/ellipse
+//! centre, a polyline vertex, a spline control point, a text insertion point, a
+//! block reference's insertion point, i.e. the transformed origin — the
+//! translation column of its placement — a dimension's DXF definition point or its
+//! text middle point) or
+//! the documented exact derivation of it (a line midpoint; an arc endpoint, i.e.
+//! the stored
+//! `center + radius * (cos angle * ax + sin angle * ay)` in the arc's own plane
+//! frame, the same expression the tessellator uses; an ellipse quadrant, i.e.
+//! `center ± major_axis` and `center ± ` the stored minor semi-axis vector in the
+//! ellipse's own frame, again the tessellator's own expression). Nothing is
+//! rounded and nothing is snapped.
+//!
+//! A drag assigns the target point to the dragged handle in **all three**
+//! coordinates; nothing is projected onto a work plane or onto Z = 0. The caller
+//! resolves the pointer into the world point it means — the host (`cad-host`'s
+//! `input/grip_drag.rs`) resolves it in the plan view (x/y from
+//! `screen_to_world`, plus the dragged handle's own `z`, so a plan-view drag
+//! never changes an elevation) — and this module stores whatever finite target it
+//! is given. A non-finite target is refused (see below) instead of stored.
+//!
+//! The **three** projections this module performs are the circle-quadrant radius,
+//! the arc-endpoint angle and the ellipse-quadrant radius: all are measured in
+//! the entity's **own** plane, precisely so that a non-planar drag cannot deform a
+//! circle, tilt an arc out of its plane, or turn an ellipse. Those projections
+//! apply to the *drag target of a quadrant or an arc-endpoint handle* only; a
+//! centre drag, an arc-rigid drag, a line drag, a polyline vertex drag, a spline
+//! control-point drag, a point drag and a text insertion-point drag are stored
+//! 3D-exact (a polyline vertex keeps its own `z`), and no handle position is ever
+//! projected back onto a plane.
+//!
+
+//! ## The plane frame is shared, not invented
+//!
+//! Quadrant handle positions of a **circle**, the circle in-plane radius, and the
+//! arc endpoint positions and angles use `cad_geometry::arbitrary_axis` — the
+//! AutoCAD arbitrary-axis-algorithm frame the tessellator, representation
+//! provider, intersect/transform code and the importer already measure circle/arc
+//! angles in. It returns `(ax, ay, unit normal)`, with `ax`/`ay` orthonormal and
+//! inside the circle plane, so `dot(to - center, ax)` and `dot(to - center, ay)`
+//! are the exact in-plane coordinates of a displacement, and
+//! `atan2(dot(…, ay), dot(…, ax))` is the exact in-plane angle of a direction.
+//!
+//! An **ellipse** has no free choice of frame: its quadrant handles are its own
+//! stored axes, so they use the ellipse frame the tessellator and the
+//! representation provider draw with — `(unit(major_axis),
+//! normalize(cross(unit(normal), unit(major_axis))))` — which is the expression
+//! `cad_geometry`'s (crate-private) `ellipse_minor_dir` evaluates. Feeding
+//! `arbitrary_axis` here would put the "quadrant" handles off the drawn curve
+//! whenever the stored major axis is not aligned with the arbitrary frame, so the
+//! ellipse reuses the stored-axis convention instead, and it does **not** invent a
+//! second one: there is no new angle convention, no re-normalised axis and no
+//! rotated frame in this module.
+//!
+
+#![allow(unused_imports, unused_macros)]
 use super::handles::{
     arc_point, ellipse_axes, ellipse_quadrant_point, in_plane_distance, insert_origin,
     is_full_ellipse, midpoint, plane_axes, quadrant_point, spline_is_consistent,
@@ -30,914 +275,15 @@ use cad_domain::{
 };
 use cad_geometry::{add, dot, length, scale, sub};
 
-/// The in-plane **angle** of `to` as seen from `center`, or `None` when the
-/// target has no in-plane direction at all (it sits on the centre, or on the
-/// normal through it, or the projection is non-finite).
-///
-/// This is the arc-endpoint rule: the out-of-plane offset is discarded by
-/// construction (`atan2` of the two in-plane components), so dragging an endpoint
-/// can never tilt the arc out of its own plane.
-fn in_plane_angle(center: Point3, axes: (Point3, Point3), to: Point3) -> Option<f64> {
-    let offset = sub(to, center);
-    let u = dot(offset, axes.0);
-    let v = dot(offset, axes.1);
-    if !u.is_finite() || !v.is_finite() || (u == 0.0 && v == 0.0) {
-        return None;
-    }
-    Some(v.atan2(u))
-}
-
-/// Wrap an angle into `(0, 2π]` — the positive-direction extent between two
-/// angles (the same normalization the importer's `normalize_sweep` performs).
-fn wrap_positive(angle: f64) -> f64 {
-    let tau = std::f64::consts::TAU;
-    let mut wrapped = angle % tau;
-    if wrapped <= 0.0 {
-        wrapped += tau;
-    }
-    wrapped
-}
-
-/// The signed sweep from `from` to `to` **in the stored direction**.
-///
-/// `direction` is `+1.0` for a counter-clockwise (positive-sweep) arc and `-1.0`
-/// for a clockwise / reflected one, so a drag never flips the arc's side. The
-/// magnitude is the in-plane extent; it is the caller's job to reject a value
-/// outside `(0, 2π)`.
-fn sweep_in_direction(from: f64, to: f64, direction: f64) -> f64 {
-    if direction < 0.0 {
-        -wrap_positive(from - to)
-    } else {
-        wrap_positive(to - from)
-    }
-}
-
-/// The `LINE` drag rules (two endpoints, then the translating midpoint).
-fn apply_line(start: Point3, end: Point3, id: &GripId, to: Point3) -> CadResult<SemanticGeometry> {
-    match (id.kind, id.index) {
-        (GripKind::Endpoint, 0) => {
-            finite_target(to)?;
-            if to == start {
-                return Err(zero_displacement("AcDbLine start endpoint"));
-            }
-            Ok(SemanticGeometry::Line { start: to, end })
-        }
-        (GripKind::Endpoint, 1) => {
-            finite_target(to)?;
-            if to == end {
-                return Err(zero_displacement("AcDbLine end endpoint"));
-            }
-            Ok(SemanticGeometry::Line { start, end: to })
-        }
-        (GripKind::Endpoint, index) => Err(stale_handle(format!(
-            "AcDbLine has no Endpoint grip at index {index} (0 = start, 1 = end)"
-        ))),
-        (GripKind::Midpoint, 2) => {
-            finite_target(to)?;
-            let from = midpoint(start, end);
-            if to == from {
-                return Err(zero_displacement("AcDbLine midpoint"));
-            }
-            // One delta for both endpoints: the line translates, so it stays
-            // parallel to itself and keeps its length.
-            let delta = sub(to, from);
-            let new_start = add(start, delta);
-            let new_end = add(end, delta);
-            if !is_finite(new_start) || !is_finite(new_end) {
-                // Finite inputs can still overflow to infinity; storing that
-                // would corrupt the entity, so it is refused like any other
-                // unstorable coordinate.
-                return Err(overflowed("AcDbLine midpoint"));
-            }
-            Ok(SemanticGeometry::Line {
-                start: new_start,
-                end: new_end,
-            })
-        }
-        (GripKind::Midpoint, index) => Err(stale_handle(format!(
-            "AcDbLine has no Midpoint grip at index {index} (only 2)"
-        ))),
-        (
-            GripKind::Center
-            | GripKind::Quadrant
-            | GripKind::Vertex
-            | GripKind::ControlPoint
-            | GripKind::Point
-            | GripKind::Insertion
-            | GripKind::DefinitionPoint,
-            _,
-        ) => Err(stale_handle(
-            "AcDbLine exposes Endpoint (0 = start, 1 = end) and Midpoint (2) grips only"
-                .to_string(),
-        )),
-    }
-}
-
-/// The `CIRCLE` drag rules (centre, then the four in-plane quadrants).
-fn apply_circle(
-    center: Point3,
-    normal: Point3,
-    radius: f64,
-    id: &GripId,
-    to: Point3,
-) -> CadResult<SemanticGeometry> {
-    match (id.kind, id.index) {
-        (GripKind::Center, 0) => {
-            finite_target(to)?;
-            if to == center {
-                return Err(zero_displacement("AcDbCircle centre"));
-            }
-            Ok(SemanticGeometry::Circle {
-                center: to,
-                normal,
-                radius,
-            })
-        }
-        (GripKind::Center, index) => Err(stale_handle(format!(
-            "AcDbCircle has no Center grip at index {index} (only 0)"
-        ))),
-        (GripKind::Quadrant, index @ 0..=3) => {
-            finite_target(to)?;
-            let axes = plane_axes(normal);
-            let direction = QUADRANT_DIRECTIONS[usize::from(index)];
-            if to == quadrant_point(center, radius, axes, direction) {
-                return Err(zero_displacement("AcDbCircle quadrant"));
-            }
-            let new_radius = in_plane_distance(center, axes, to);
-            if !new_radius.is_finite() || new_radius <= 0.0 {
-                return Err(degenerate_radius(new_radius));
-            }
-            if new_radius == radius {
-                // A target off the plane at exactly the stored radius has no
-                // geometric effect (the radius rule ignores the out-of-plane
-                // offset), so this is a zero-displacement refusal too: never an
-                // `Ok` that would stage an unchanged entity.
-                return Err(unchanged_radius(new_radius));
-            }
-            Ok(SemanticGeometry::Circle {
-                center,
-                normal,
-                radius: new_radius,
-            })
-        }
-        (GripKind::Quadrant, index) => Err(stale_handle(format!(
-            "AcDbCircle has no Quadrant grip at index {index} \
-             (0 = +ax, 1 = +ay, 2 = -ax, 3 = -ay)"
-        ))),
-        (
-            GripKind::Endpoint
-            | GripKind::Midpoint
-            | GripKind::Vertex
-            | GripKind::ControlPoint
-            | GripKind::Point
-            | GripKind::Insertion
-            | GripKind::DefinitionPoint,
-            _,
-        ) => Err(stale_handle(
-            "AcDbCircle exposes a Center grip (0) and Quadrant grips (0..=3) only".to_string(),
-        )),
-    }
-}
-
-/// The `ARC` drag rules: the rigid centre, then the two endpoints.
-///
-/// The endpoint rule (our choice, not an AutoCAD claim): the arc stays on the
-/// same circle — `center`, `radius` and `normal` are returned bit-identically —
-/// the dragged endpoint's angle becomes the in-plane direction of `to` from the
-/// centre, the opposite endpoint keeps its angle (`start + sweep` for a start
-/// drag, `start` for an end drag) and the sweep is recomputed **in the stored
-/// direction**. A recomputed sweep outside the open interval `(0, 2π)` is refused
-/// by name, never clamped.
-fn apply_arc(
-    center: Point3,
-    normal: Point3,
-    radius: f64,
-    start: f64,
-    sweep: f64,
-    id: &GripId,
-    to: Point3,
-) -> CadResult<SemanticGeometry> {
-    match (id.kind, id.index) {
-        (GripKind::Center, 0) => {
-            finite_target(to)?;
-            if to == center {
-                return Err(zero_displacement("AcDbArc centre"));
-            }
-            Ok(SemanticGeometry::Arc {
-                center: to,
-                normal,
-                radius,
-                start,
-                sweep,
-            })
-        }
-        (GripKind::Center, index) => Err(stale_handle(format!(
-            "AcDbArc has no Center grip at index {index} (only 0)"
-        ))),
-        (GripKind::Endpoint, index @ 0..=1) => {
-            finite_target(to)?;
-            let axes = plane_axes(normal);
-            let is_start = index == 0;
-            let end_angle = start + sweep;
-            // The handle's own angle and the angle the drag must keep.
-            let (handle_angle, anchored_angle) = if is_start {
-                (start, end_angle)
-            } else {
-                (end_angle, start)
-            };
-            let handle = if is_start {
-                "AcDbArc start endpoint"
-            } else {
-                "AcDbArc end endpoint"
-            };
-            if to == arc_point(center, radius, axes, handle_angle) {
-                return Err(zero_displacement(handle));
-            }
-            let Some(angle) = in_plane_angle(center, axes, to) else {
-                // A target on the centre (or on the normal through it) has no
-                // in-plane direction, so there is no endpoint angle to store.
-                return Err(degenerate_arc(handle, sweep));
-            };
-            // `sweep < 0.0` is the clockwise / reflected arc: the recomputation
-            // must stay on the same side of the circle.
-            let direction = if sweep < 0.0 { -1.0 } else { 1.0 };
-            let (new_start, new_sweep) = if is_start {
-                (angle, sweep_in_direction(angle, anchored_angle, direction))
-            } else {
-                (start, sweep_in_direction(anchored_angle, angle, direction))
-            };
-            if new_start == start && new_sweep == sweep {
-                // An off-plane target along the same in-plane ray: the angle rule
-                // ignores the out-of-plane part, so nothing changes.
-                return Err(zero_displacement(handle));
-            }
-            let extent = new_sweep.abs();
-            if !new_sweep.is_finite()
-                || extent <= ARC_SWEEP_EPSILON
-                || std::f64::consts::TAU - extent <= ARC_SWEEP_EPSILON
-            {
-                return Err(degenerate_arc(handle, new_sweep));
-            }
-            Ok(SemanticGeometry::Arc {
-                center,
-                normal,
-                radius,
-                start: new_start,
-                sweep: new_sweep,
-            })
-        }
-        (GripKind::Endpoint, index) => Err(stale_handle(format!(
-            "AcDbArc has no Endpoint grip at index {index} (0 = start point, 1 = end point)"
-        ))),
-        (GripKind::Quadrant, _) => Err(stale_handle(
-            "AcDbArc exposes a Center grip (0) and Endpoint grips (0 = start, 1 = end), \
-             not a Quadrant grip"
-                .to_string(),
-        )),
-        (
-            GripKind::Midpoint
-            | GripKind::Vertex
-            | GripKind::ControlPoint
-            | GripKind::Point
-            | GripKind::Insertion
-            | GripKind::DefinitionPoint,
-            _,
-        ) => Err(stale_handle(
-            "AcDbArc exposes a Center grip (0) and Endpoint grips (0 = start, 1 = end) only"
-                .to_string(),
-        )),
-    }
-}
-
-/// The `ELLIPSE` drag rules: the rigid centre, then the four axis quadrants of a
-/// **full** ellipse.
-///
-/// The quadrant rule (our choice, **not an AutoCAD claim**) sets the radius that
-/// the handle names from the target's **in-plane** distance to the centre: a
-/// major handle (`0`/`2`) sets `|major_axis|` while keeping the stored **minor**
-/// radius, so `ratio` is recomputed from the two stored values; a minor handle
-/// (`1`/`3`) sets `ratio = distance / |major_axis|` and leaves the major vector
-/// bit-identical. The **axis direction never rotates**: a major drag scales the
-/// stored vector, so the ellipse cannot be turned by a target off the axis and
-/// the two axes stay orthogonal by construction. A **partial** ellipse (a stored
-/// parameter range that is not a full turn) exposes no quadrant handle at all and
-/// answers a quadrant id with [`REASON_PARTIAL_ELLIPSE`].
-///
-/// The stored fields arrive as a tuple so the rule stays a three-argument
-/// function (clippy's `too_many_arguments`; no wrapper struct is introduced for
-/// what the domain already models).
-type EllipseParts = (Point3, Point3, Point3, f64, f64, f64);
-
-fn apply_ellipse(ellipse: EllipseParts, id: &GripId, to: Point3) -> CadResult<SemanticGeometry> {
-    let (center, normal, major_axis, ratio, start, sweep) = ellipse;
-    match (id.kind, id.index) {
-        (GripKind::Center, 0) => {
-            finite_target(to)?;
-            if to == center {
-                return Err(zero_displacement("AcDbEllipse centre"));
-            }
-            Ok(SemanticGeometry::Ellipse {
-                center: to,
-                normal,
-                major_axis,
-                ratio,
-                start,
-                sweep,
-            })
-        }
-        (GripKind::Center, index) => Err(stale_handle(format!(
-            "AcDbEllipse has no Center grip at index {index} (only 0)"
-        ))),
-        (GripKind::Quadrant, index @ 0..=3) => {
-            // Handle identity first: a partial ellipse has no quadrant handle, so
-            // this is not a "stale" id and not a target problem.
-            if !is_full_ellipse(sweep) {
-                return Err(partial_ellipse(index));
-            }
-            finite_target(to)?;
-            let Some(axes) = ellipse_axes(normal, major_axis) else {
-                return Err(degenerate_ellipse_radius(
-                    "the stored plane frame is degenerate (major axis or normal)",
-                ));
-            };
-            let direction = QUADRANT_DIRECTIONS[usize::from(index)];
-            if to == ellipse_quadrant_point(center, major_axis, ratio, axes, direction) {
-                return Err(zero_displacement("AcDbEllipse axis quadrant"));
-            }
-            let distance = in_plane_distance(center, axes, to);
-            if !distance.is_finite() || distance <= 0.0 {
-                return Err(degenerate_ellipse_radius(
-                    "the drag target has no in-plane distance from the centre",
-                ));
-            }
-            let major_len = length(major_axis);
-            // The stored minor semi-axis (`|major_axis| * |ratio|`, the expression
-            // the tessellator draws with) and the radius this handle names: the
-            // major semi-axis for a major handle, the minor one otherwise.
-            let minor_len = major_len * ratio.abs();
-            let stored_len = if direction.0 == 0 {
-                major_len
-            } else {
-                minor_len
-            };
-            if distance == stored_len {
-                // The radius rule ignores where inside the plane the target sits,
-                // and an ellipse axis never rotates, so a target at the stored
-                // radius changes nothing — exactly like the circle rule. Refusing
-                // also keeps a 1-ulp `distance / major_len` from being written as
-                // a "change" that draws the same curve.
-                return Err(unchanged_ellipse_radius(distance));
-            }
-            if direction.0 == 0 {
-                // Major handle: the major radius is the measured distance, the
-                // stored minor radius is kept, and the direction is the stored
-                // one (the vector is scaled, never re-derived from the target).
-                let new_ratio = minor_len / distance;
-                if !new_ratio.is_finite() || new_ratio <= 0.0 {
-                    return Err(degenerate_ellipse_radius("the recomputed ratio is invalid"));
-                }
-                Ok(SemanticGeometry::Ellipse {
-                    center,
-                    normal,
-                    major_axis: scale(major_axis, distance / major_len),
-                    ratio: new_ratio,
-                    start,
-                    sweep,
-                })
-            } else {
-                // Minor handle: `ratio = minor / major`; the stored major vector is
-                // bit-identical.
-                let new_ratio = distance / major_len;
-                if !new_ratio.is_finite() || new_ratio <= 0.0 {
-                    return Err(degenerate_ellipse_radius("the recomputed ratio is invalid"));
-                }
-                if new_ratio == ratio {
-                    return Err(unchanged_ellipse_radius(distance));
-                }
-                Ok(SemanticGeometry::Ellipse {
-                    center,
-                    normal,
-                    major_axis,
-                    ratio: new_ratio,
-                    start,
-                    sweep,
-                })
-            }
-        }
-        (GripKind::Quadrant, index) => Err(stale_handle(format!(
-            "AcDbEllipse has no Quadrant grip at index {index} \
-             (0 = +major, 1 = +minor, 2 = -major, 3 = -minor)"
-        ))),
-        (
-            GripKind::Endpoint
-            | GripKind::Midpoint
-            | GripKind::Vertex
-            | GripKind::ControlPoint
-            | GripKind::Point
-            | GripKind::Insertion
-            | GripKind::DefinitionPoint,
-            _,
-        ) => Err(stale_handle(
-            "AcDbEllipse exposes a Center grip (0) and, for a full ellipse, Quadrant grips \
-             (0..=3) only"
-                .to_string(),
-        )),
-    }
-}
-
-/// The `POLYLINE` drag rule: one vertex, in place, with every bulge preserved.
-///
-/// `points` are stored world-space vertices (the importer already maps the
-/// LWPOLYLINE OCS to world, so there is no elevation/normal frame left to apply
-/// here). The dragged vertex takes `x`/`y` from `to` and **keeps its own `z`**, so
-/// a plan-view drag never changes an elevation; the other vertices, `closed` and
-/// the whole `bulges` vector are returned verbatim. A bulge is therefore never
-/// recomputed for the moved vertex (our reading — the segment entering and the
-/// segment leaving keep the stored bulge — **not vendor-verified**).
-fn apply_polyline(
-    points: &[Point3],
-    bulges: &[f64],
-    closed: bool,
-    id: &GripId,
-    to: Point3,
-) -> CadResult<SemanticGeometry> {
-    match id.kind {
-        GripKind::Vertex => {
-            let index = usize::from(id.index);
-            let Some(stored) = points.get(index) else {
-                return Err(stale_handle(format!(
-                    "AcDbPolyline has no Vertex grip at index {index} \
-                     (it has {} stored vertices)",
-                    points.len()
-                )));
-            };
-            finite_target(to)?;
-            let moved = Point3 {
-                x: to.x,
-                y: to.y,
-                z: stored.z,
-            };
-            if moved == *stored {
-                // Also covers a z-only target: the drag keeps the stored z, so
-                // such a target would stage an unchanged vertex.
-                return Err(zero_displacement("AcDbPolyline vertex"));
-            }
-            let mut new_points = points.to_vec();
-            new_points[index] = moved;
-            Ok(SemanticGeometry::Polyline {
-                points: new_points,
-                bulges: bulges.to_vec(),
-                closed,
-                width: 0.0,
-            })
-        }
-        GripKind::Endpoint
-        | GripKind::Midpoint
-        | GripKind::Center
-        | GripKind::Quadrant
-        | GripKind::ControlPoint
-        | GripKind::Point
-        | GripKind::Insertion
-        | GripKind::DefinitionPoint => Err(stale_handle(
-            "AcDbPolyline exposes one Vertex grip per stored vertex (index = stored vertex \
-             index) only"
-                .to_string(),
-        )),
-    }
-}
-
-/// The `SPLINE` drag rule: one stored control point, every other field verbatim.
-///
-/// `control_points` are the **NURBS definition** points, not points on the drawn
-/// curve: they are the `P_i` of `C(u) = sum(N_i(u) w_i P_i) / sum(N_i(u) w_i)`, so
-/// an interior control point does not lie on the curve at all (only a clamped
-/// spline's first/last one does). Dragging one therefore **redefines** that entry
-/// and leaves `degree`, `knots` and `weights` **bit-identical**: no knot is
-/// re-parameterised, no weight is renormalised, no fit is re-run. The result is a
-/// **different NURBS** sharing the same parameterisation, which is exactly the
-/// point of a control-point handle — the curve is reshaped, not translated — and
-/// after such a drag the curve generally no longer passes through the points it
-/// passed through before. That is our choice (AutoCAD also drags control points
-/// without re-fitting, but **no vendor equivalence is claimed**).
-///
-/// The target is stored in all three coordinates (a control point is a free 3D
-/// definition point, so nothing is projected; the plan view supplies the handle's
-/// own `z`, so a plan-view drag cannot change an elevation).
-///
-/// An `index` outside the stored control points, **any** control-point id on an
-/// internally inconsistent definition (`control_points.len() != weights.len()` or
-/// `knots.len() != control_points.len() + degree + 1`, which exposes no grip at
-/// all — see [`super::grips_for_entity`]) and any other [`GripKind`] are
-/// [`REASON_STALE_HANDLE`]. Mismatched data is never repaired by guessing.
-fn apply_spline(
-    degree: u32,
-    knots: &[f64],
-    control_points: &[Point3],
-    weights: &[f64],
-    closed: bool,
-    id: &GripId,
-    to: Point3,
-) -> CadResult<SemanticGeometry> {
-    match id.kind {
-        GripKind::ControlPoint => {
-            if !spline_is_consistent(degree, knots, control_points, weights) {
-                return Err(stale_handle(format!(
-                    "AcDbSpline stores an inconsistent NURBS definition ({} control points, \
-                     {} weights, {} knots for degree {degree}); it exposes no ControlPoint grip \
-                     and no knot or weight is recomputed here",
-                    control_points.len(),
-                    weights.len(),
-                    knots.len()
-                )));
-            }
-            let index = usize::from(id.index);
-            let Some(stored) = control_points.get(index) else {
-                return Err(stale_handle(format!(
-                    "AcDbSpline has no ControlPoint grip at index {index} \
-                     (it has {} stored control points)",
-                    control_points.len()
-                )));
-            };
-            finite_target(to)?;
-            if to == *stored {
-                return Err(zero_displacement("AcDbSpline control point"));
-            }
-            let mut new_points = control_points.to_vec();
-            new_points[index] = to;
-            Ok(SemanticGeometry::Spline {
-                degree,
-                knots: knots.to_vec(),
-                control_points: new_points,
-                // Copied verbatim: a control-point drag changes the definition
-                // point only, never the weights, the knot vector or the closed
-                // flag.
-                weights: weights.to_vec(),
-                closed,
-            })
-        }
-        GripKind::Endpoint
-        | GripKind::Midpoint
-        | GripKind::Center
-        | GripKind::Quadrant
-        | GripKind::Vertex
-        | GripKind::Point
-        | GripKind::Insertion
-        | GripKind::DefinitionPoint => Err(stale_handle(
-            "AcDbSpline exposes one ControlPoint grip per stored control point (index = stored \
-             control-point index) only"
-                .to_string(),
-        )),
-    }
-}
-
-/// The stored `TEXT`/`MTEXT` fields behind the [`GripKind::Insertion`] rule.
-///
-/// A tuple (not a wrapper struct) for the same reason as [`EllipseParts`]: the
-/// rule stays a three-argument function (clippy's `too_many_arguments`), and the
-/// domain already models these fields. `text` and `font` are borrowed so the rule
-/// clones them exactly once, when it builds the updated geometry.
-type TextParts<'a> = (
-    &'a str,
-    Point3,
-    StyleId,
-    f64,
-    f64,
-    Option<&'a str>,
-    TextAlignH,
-    TextAlignV,
-    Option<f64>,
-    f64,
-    TextLineSpacing,
-    bool,
-);
-
-/// The `TEXT`/`MTEXT` drag rule: the stored insertion point, every other field
-/// verbatim.
-///
-/// The handle is the **stored** `position`, so the rule is a plain assignment:
-/// `position = to` in all three coordinates (nothing is projected, and no
-/// alignment or rotation offset is applied or removed). `text`, `style`,
-/// `height`, `rotation`, `font`, `h_align`, `v_align` and `wrap_width` are copied
-/// **bit-identically** — `wrap_width: Some(w)` is an `f64` like any other and is
-/// never recomputed, and the alignment/rotation fields are simply not handles in
-/// this build.
-///
-/// A rotation, height, wrap-width or attachment (alignment) grip is **NOT
-/// IMPLEMENTED**: this rule never rewrites one of those fields, so dragging the
-/// insertion point cannot change how the run is attached, turned or sized.
-fn apply_text(text: TextParts<'_>, id: &GripId, to: Point3) -> CadResult<SemanticGeometry> {
-    let (
-        content,
-        position,
-        style,
-        height,
-        rotation,
-        font,
-        h_align,
-        v_align,
-        wrap_width,
-        width_factor,
-        line_spacing,
-        mirrored,
-    ) = text;
-    match (id.kind, id.index) {
-        (GripKind::Insertion, 0) => {
-            finite_target(to)?;
-            if to == position {
-                return Err(zero_displacement("AcDbText insertion point"));
-            }
-            Ok(SemanticGeometry::Text {
-                // Every other field is the stored value, bit for bit: the drag
-                // moves the run's anchor only.
-                text: content.to_string(),
-                position: to,
-                style,
-                height,
-                rotation,
-                font: font.map(str::to_string),
-                h_align,
-                v_align,
-                wrap_width,
-                width_factor,
-                line_spacing,
-                mirrored,
-            })
-        }
-        (GripKind::Insertion, index) => Err(stale_handle(format!(
-            "AcDbText has no Insertion grip at index {index} (only 0)"
-        ))),
-        (
-            GripKind::Endpoint
-            | GripKind::Midpoint
-            | GripKind::Center
-            | GripKind::Quadrant
-            | GripKind::Vertex
-            | GripKind::ControlPoint
-            | GripKind::Point
-            | GripKind::DefinitionPoint,
-            _,
-        ) => Err(stale_handle(
-            "AcDbText exposes a single Insertion grip (0) at the stored insertion point only"
-                .to_string(),
-        )),
-    }
-}
-
-/// The `INSERT` (block reference) drag rule: the instance moves **rigidly**.
-///
-/// The handle is the placement's **insertion point**, i.e. the image of the
-/// block-space origin under the stored transform ([`insert_origin`]: the
-/// translation column). A placement maps the origin to that column, so making the
-/// handle land on `to` means writing `to` into the column and nothing else:
-///
-/// ```text
-///   m[0][3] = to.x      m[1][3] = to.y      m[2][3] = to.z
-/// ```
-///
-/// Every other coefficient keeps its exact `f64` bits — the whole 3x3 linear part
-/// (rotation, non-uniform scale, mirror, shear) and row 3 — and `block` is copied
-/// verbatim. The rule therefore needs **no matrix inverse and no decomposition**,
-/// which is exactly why it cannot approximate: the insertion point of the result
-/// is `to` bit for bit, and a drag never rotates, scales, mirrors or shears a
-/// block reference.
-///
-/// A **singular** (but finite) linear part is not an error here: translating a
-/// flattened instance is still exact, and `cad-db`'s validator is the authority on
-/// what may be stored. A stored transform with a **non-finite** coefficient *is*
-/// refused ([`REASON_DEGENERATE_TRANSFORM`]), because the rule keeps that
-/// coefficient and writing it back would stage an entity the database refuses.
-///
-/// Block *members*, block *attributes* and points inside a block are not
-/// reachable from a [`GripId`] at all (a block member needs an instance path), so
-/// this rule never has to model them.
-fn apply_insert(
-    block: BlockId,
-    transform: &Transform3,
-    id: &GripId,
-    to: Point3,
-) -> CadResult<SemanticGeometry> {
-    match (id.kind, id.index) {
-        (GripKind::Insertion, 0) => {
-            // Stored-geometry sanity first: the rule keeps the linear part
-            // verbatim, so a corrupt coefficient would be written straight back.
-            if !transform_is_finite(transform) {
-                return Err(degenerate_transform(
-                    "the stored placement has a non-finite coefficient",
-                ));
-            }
-            finite_target(to)?;
-            if to == insert_origin(transform) {
-                return Err(zero_displacement("AcDbBlockReference insertion point"));
-            }
-            let mut matrix = transform.matrix;
-            // The origin's image *is* the translation column, so assigning the
-            // target there is the whole rule: no solve, no residual.
-            matrix[0][3] = to.x;
-            matrix[1][3] = to.y;
-            matrix[2][3] = to.z;
-            Ok(SemanticGeometry::Insert {
-                block,
-                transform: Transform3 { matrix },
-                attributes: Vec::new(),
-            })
-        }
-        (GripKind::Insertion, index) => Err(stale_handle(format!(
-            "AcDbBlockReference has no Insertion grip at index {index} (only 0)"
-        ))),
-        (
-            GripKind::Endpoint
-            | GripKind::Midpoint
-            | GripKind::Center
-            | GripKind::Quadrant
-            | GripKind::Vertex
-            | GripKind::ControlPoint
-            | GripKind::Point
-            | GripKind::DefinitionPoint,
-            _,
-        ) => Err(stale_handle(
-            "AcDbBlockReference exposes a single Insertion grip (0) at its insertion point only"
-                .to_string(),
-        )),
-    }
-}
-
-/// Apply a single-handle drag to `geometry`, returning the geometry the entity
-/// must be updated to.
-///
-/// * `LINE` endpoint: the dragged endpoint takes `to`, the other endpoint is
-///   returned **bit-identically** (the very same `f64` values);
-/// * `LINE` midpoint: both endpoints move by `to - midpoint`, so the line
-///   translates rigidly (same direction, same length);
-/// * `CIRCLE` centre: the centre takes `to`; `radius`/`normal` are bit-identical;
-/// * `CIRCLE` quadrant: `radius` becomes the in-plane distance from the centre to
-///   `to`; `center`/`normal` are bit-identical;
-/// * `ARC` centre: the arc translates rigidly; `radius`/`normal`/`start`/`sweep`
-///   are bit-identical;
-/// * `ARC` endpoint: the dragged endpoint's angle becomes the in-plane direction
-///   of `to` from the centre; `center`/`radius`/`normal` are bit-identical, the
-///   opposite endpoint keeps its angle and the sweep is recomputed in the stored
-///   direction (an arc that would collapse is refused, never clamped);
-/// * `ELLIPSE` centre: the ellipse translates rigidly; `normal`/`major_axis`/
-///   `ratio`/`start`/`sweep` are bit-identical;
-/// * `ELLIPSE` quadrant (a full ellipse only): the corresponding radius becomes
-///   the in-plane distance from the centre to `to`. A major handle sets
-///   `|major_axis|` and keeps the stored minor radius (recomputing `ratio`); a
-///   minor handle sets `ratio = distance / |major_axis|` and keeps `major_axis`
-///   bit-identical. The axis direction never rotates and a partial ellipse refuses
-///   the handle by name;
-/// * `POLYLINE` vertex: that one vertex takes `x`/`y` from `to` and keeps its own
-///   `z`; every other vertex and every bulge are bit-identical;
-/// * `SPLINE` control point: that one **definition** point takes `to` verbatim and
-///   `degree`/`knots`/`weights` plus every other control point are bit-identical.
-///   No knot/weight is recomputed, so the curve is reshaped as a different NURBS
-///   (a control point is not on the curve — see the module doc) and an internally
-///   inconsistent definition refuses every control-point id as stale;
-/// * `POINT`: the position becomes `to`;
-/// * `TEXT`/`MTEXT` insertion point: the stored `position` becomes `to` and
-///   `text`/`style`/`height`/`rotation`/`font`/`h_align`/`v_align`/`wrap_width`
-///   are bit-identical (the handle is the stored insertion point, so alignment
-///   and rotation neither move it nor are moved by it);
-/// * `INSERT` (block reference) insertion point: only the placement's translation
-///   column becomes `to`, so the insertion point lands on `to` bit for bit while
-///   the whole 3x3 linear part (rotation, non-uniform scale, mirror) and `block`
-///   stay bit-identical — a drag moves the reference rigidly and never rotates or
-///   scales it. A non-finite stored placement is refused
-///   ([`REASON_DEGENERATE_TRANSFORM`]); a singular but finite one is not, because
-///   the rule needs no matrix inverse;
-/// * `DIMENSION` definition point / text middle point: that one stored DXF point
-///   becomes `to` and the entity is **re-synthesized** with the same `style`/
-///   `style_name`/`text_override`, so `kind`, `text_rotation`, `normal`, the style
-///   and every other point stay bit-identical and the measurement plus the whole
-///   display are recomputed from the mutated definition (see
-///   `grips/dimension.rs`). A mutation the synthesis cannot express — a `Radial`
-///   `point_on_arc` on its centre, lines driven parallel, … — is refused with
-///   [`REASON_DIMENSION_DEGENERATE`], never clamped;
-/// * everything else, a [`GripId`] that does not name a handle of this geometry,
-///   a non-finite target and a drag with no geometric effect are refused with the
-///   stable reason codes documented in the module doc.
-///
-/// The function is pure: it writes nothing, opens no transaction and records no
-/// history. The `GRIPSTRETCH` command calls it, and on `Err` skips the
-/// transaction entirely — that is exactly why a zero displacement is an error
-/// instead of an `Ok` with unchanged geometry (no empty undo entry).
-pub fn apply_grip(
-    geometry: &SemanticGeometry,
-    id: &GripId,
-    to: Point3,
-) -> CadResult<SemanticGeometry> {
-    match geometry {
-        SemanticGeometry::Line { start, end } => apply_line(*start, *end, id, to),
-        SemanticGeometry::Circle {
-            center,
-            normal,
-            radius,
-        } => apply_circle(*center, *normal, *radius, id, to),
-        SemanticGeometry::Arc {
-            center,
-            normal,
-            radius,
-            start,
-            sweep,
-        } => apply_arc(*center, *normal, *radius, *start, *sweep, id, to),
-        SemanticGeometry::Ellipse {
-            center,
-            normal,
-            major_axis,
-            ratio,
-            start,
-            sweep,
-        } => apply_ellipse(
-            (*center, *normal, *major_axis, *ratio, *start, *sweep),
-            id,
-            to,
-        ),
-        SemanticGeometry::Polyline {
-            points,
-            bulges,
-            closed,
-            ..
-        } => apply_polyline(points, bulges, *closed, id, to),
-        SemanticGeometry::Spline {
-            degree,
-            knots,
-            control_points,
-            weights,
-            closed,
-        } => apply_spline(*degree, knots, control_points, weights, *closed, id, to),
-        SemanticGeometry::Text {
-            text,
-            position,
-            style,
-            height,
-            rotation,
-            font,
-            h_align,
-            v_align,
-            wrap_width,
-            width_factor,
-            line_spacing,
-            mirrored,
-        } => apply_text(
-            (
-                text.as_str(),
-                *position,
-                *style,
-                *height,
-                *rotation,
-                font.as_deref(),
-                *h_align,
-                *v_align,
-                *wrap_width,
-                *width_factor,
-                *line_spacing,
-                *mirrored,
-            ),
-            id,
-            to,
-        ),
-        SemanticGeometry::Point(position) => {
-            match (id.kind, id.index) {
-                (GripKind::Point, 0) => {}
-                (GripKind::Point, index) => {
-                    return Err(stale_handle(format!(
-                        "AcDbPoint has no Point grip at index {index} (only 0)"
-                    )));
-                }
-                (
-                    GripKind::Endpoint
-                    | GripKind::Midpoint
-                    | GripKind::Center
-                    | GripKind::Quadrant
-                    | GripKind::Vertex
-                    | GripKind::ControlPoint
-                    | GripKind::Insertion
-                    | GripKind::DefinitionPoint,
-                    _,
-                ) => {
-                    return Err(stale_handle(
-                        "AcDbPoint exposes a Point grip (0) only".to_string(),
-                    ));
-                }
-            }
-            finite_target(to)?;
-            if to == *position {
-                return Err(zero_displacement("AcDbPoint position"));
-            }
-            Ok(SemanticGeometry::Point(to))
-        }
-        SemanticGeometry::Insert {
-            block, transform, ..
-        } => apply_insert(*block, transform, id, to),
-        SemanticGeometry::Dimension(dimension) => {
-            super::dimension::apply_dimension(dimension, id, to)
-        }
-        // A TABLE has no grip model in this build (no column/row/edge handles
-        // are exposed), so a drag is refused by name rather than treated as an
-        // unknown kind.
-        SemanticGeometry::Table(_) => Err(CadError::Unsupported(
-            "grip.unsupported_table: an AcDbTable has no grippable handle model in this build"
-                .into(),
-        )),
-        other => Err(unsupported_kind(crate::app_drawing::class_name(other))),
-    }
-}
+mod apply_ellipse;
+mod apply_insert;
+mod in_plane_angle;
+pub(crate) use apply_ellipse::{
+    apply_ellipse, apply_polyline, apply_spline, apply_text, TextParts,
+};
+pub use apply_insert::apply_grip;
+pub(crate) use apply_insert::apply_insert;
+pub(crate) use in_plane_angle::{
+    apply_arc, apply_circle, apply_line, in_plane_angle, sweep_in_direction, wrap_positive,
+    EllipseParts,
+};

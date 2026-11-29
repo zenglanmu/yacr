@@ -143,7 +143,7 @@ impl Evidence {
 
     /// Record a step that could not do what it says, so the summary cannot read
     /// as a pass.
-    pub(super) fn fail(&mut self, step: &str, detail: &str) {
+    pub(crate) fn fail(&mut self, step: &str, detail: &str) {
         self.failed.push(format!("{step}={}", flat(detail)));
     }
 

@@ -63,62 +63,7 @@ impl CadRenderRuntime {
             return Ok(());
         }
         let base_changed = self.applied_base != Some(ready.base_revision);
-        // P4: a single-entity display update republishes the same base revision
-        // with one entity's rebuilt batches. The controller does not own the
-        // renderer, so it publishes the replacements as data; apply them here, in
-        // place, before the ordinary upload decision. Every batch is validated
-        // first, so a multi-batch entity update is all-or-nothing, and a refusal
-        // re-stages the whole base instead of keeping the old geometry.
-        let mut applied_overwrites = 0usize;
-        let mut restage = false;
-        match overwrite_admission(
-            !ready.overwrites.is_empty(),
-            base_changed,
-            self.pending_upload.is_some(),
-            self.applied_revision,
-        ) {
-            OverwriteAdmission::NotApplicable => {}
-            OverwriteAdmission::FullRestage => {
-                self.batch_overwrite_fallbacks += 1;
-                self.overwrite_diagnostic = Some(
-                    "render.batch_overwrite_refused: no resident base to overwrite in place \
-                     (base change, in-flight upload or no applied scene); re-staging the base"
-                        .into(),
-                );
-                restage = true;
-            }
-            OverwriteAdmission::Apply => {
-                let renderer = self.renderer.as_mut().expect("ready renderer");
-                let refusal = ready.overwrites.iter().find_map(|(index, batch)| {
-                    renderer
-                        .check_overwrite_batch(*index, batch)
-                        .err()
-                        .map(|refusal| (*index, refusal))
-                });
-                match refusal {
-                    Some((index, refusal)) => {
-                        self.batch_overwrite_fallbacks += 1;
-                        self.overwrite_diagnostic = Some(format!(
-                            "{} ({}): batch {index}: {refusal}",
-                            refusal.diagnostic_code(),
-                            refusal.reason()
-                        ));
-                        restage = true;
-                    }
-                    None => {
-                        for (index, batch) in &ready.overwrites {
-                            renderer.overwrite_batch(*index, batch).expect(
-                                "the overwrite gate was validated immediately above and no state \
-                                 changed in between",
-                            );
-                        }
-                        applied_overwrites = ready.overwrites.len();
-                        self.batch_overwrites += applied_overwrites as u64;
-                        self.overwrite_diagnostic = None;
-                    }
-                }
-            }
-        }
+        let (applied_overwrites, restage) = self.admit_overwrites(ready, base_changed);
         let base_changed = base_changed || restage;
         if restage {
             // A re-stage must not be satisfied by an in-flight revision that is
@@ -131,35 +76,11 @@ impl CadRenderRuntime {
         }
         // An entity-only selection/hover/hidden change republishes the scene with
         // the **same** overlay `Arc` (the controller reuses it) and no base
-        // change, so there is no geometry to upload — only flags to push. This is
-        // the "selection change uploads only flags data" path: it never re-uploads
-        // a batch, stream or chunk.
+        // change, so there is no geometry to upload — only flags to push.
         let overlay_reused =
             overlay_identity_matches(self.applied_highlight.as_ref(), &ready.highlight);
         if !base_changed && overlay_reused && self.pending_upload.is_none() {
-            let report = self
-                .renderer
-                .as_mut()
-                .expect("ready renderer")
-                .set_entity_flags(&ready.entity_flags)?;
-            self.flags_diagnostic = flags_diagnostic(&report.unmatched);
-            if applied_overwrites > 0 {
-                // The in-place overwrite replaced one per-batch `Arc` in the exact
-                // resident base; refresh the retained identity so a later append's
-                // predecessor proof compares against the scene the GPU now holds.
-                self.applied_base_scene = Some(ready.base.clone());
-            }
-            self.applied_revision = Some(ready.revision);
-            self.applied_flags_revision = Some(ready.flags_revision);
-            self.applied_highlight = Some(ready.highlight.clone());
-            // A flags-only update must not wipe a still-relevant image diagnostic:
-            // merge rather than clear.
-            self.diagnostic = merge_diagnostics(
-                self.image_diagnostic.as_deref(),
-                self.flags_diagnostic.as_deref(),
-            );
-            self.merge_overwrite_diagnostic();
-            self.dirty.invalidate();
+            self.publish_reused_overlay(ready, applied_overwrites)?;
             return Ok(());
         }
         let renderer = self.renderer.as_mut().expect("ready renderer");
@@ -485,19 +406,5 @@ impl CadRenderRuntime {
             commit: commit_timing,
         });
         Ok(())
-    }
-
-    /// Merge the last overwrite refusal / fallback reason into the published
-    /// diagnostic, so a fallback is never silent: the host sees the stable code
-    /// and the named reason even though the fallback itself drew the new
-    /// geometry.
-    fn merge_overwrite_diagnostic(&mut self) {
-        let Some(overwrite) = self.overwrite_diagnostic.clone() else {
-            return;
-        };
-        self.diagnostic = Some(match self.diagnostic.take() {
-            Some(existing) => format!("{existing}; {overwrite}"),
-            None => overwrite,
-        });
     }
 }

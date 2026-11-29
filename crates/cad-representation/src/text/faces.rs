@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::shx::ShxFont;
 
 /// A parsed font face.
-pub(super) enum FaceData {
+pub(crate) enum FaceData {
     /// Raw sfnt bytes (TTF/OTF, or WOFF1 already decoded to sfnt).
     Sfnt(Arc<[u8]>),
     /// Compiled AutoCAD shape font.

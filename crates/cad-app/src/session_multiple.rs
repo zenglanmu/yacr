@@ -52,7 +52,7 @@ pub enum MultipleRepeat {
 
 impl MultipleRepeat {
     /// Whether this arm repeats `command`.
-    fn matches(&self, command: CommandId) -> bool {
+    pub(crate) fn matches(&self, command: CommandId) -> bool {
         match self {
             // The next capture command becomes the target when it first
             // completes; until then every capture is a candidate.

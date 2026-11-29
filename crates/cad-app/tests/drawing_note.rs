@@ -58,7 +58,7 @@ fn database() -> cad_db::DrawingDatabase {
     b.finish().unwrap()
 }
 
-fn note(controller: &mut HostController, x: f64, y: f64, text: &str) {
+pub(crate) fn note(controller: &mut HostController, x: f64, y: f64, text: &str) {
     let document = controller.document_id;
     let viewport = controller.viewport_id;
     controller

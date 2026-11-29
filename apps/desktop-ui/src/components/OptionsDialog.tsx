@@ -30,15 +30,15 @@ import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { Button } from './primitives.tsx';
 import { OptionsPlugins } from './OptionsPlugins.tsx';
+import { OptionsRow } from './OptionsFields.tsx';
+import { OptionControl } from './OptionControl.tsx';
+import { OptionsFooter } from './OptionsFooter.tsx';
 import { useI18n, useShell } from '../context.ts';
-import type { Locale, Translator } from '../i18n.ts';
-import type { CSSProperties } from 'react';
 import { storeLocale } from '../i18n.ts';
-import { POPUP_BLANK } from '../popup/popup.ts';
+import type { Locale } from '../i18n.ts';
 import { surfaceModeFromShell } from '../cad/surface.ts';
 import { fontsDirKnown, fontsDirMissing, pickDirectory, pickerAvailable } from '../options/fonts-dir.ts';
 import {
-  LOCALE_CHOICES,
   OPTIONS_FIELDS,
   OPTIONS_KEYS,
   applyFailureView,
@@ -98,225 +98,6 @@ type Phase =
   | { readonly kind: 'ready' }
   | { readonly kind: 'failed'; readonly error: string };
 
-function fieldIds(field: OptionField) {
-  return {
-    input: `options-field-${field.id}`,
-    help: `options-help-${field.id}`,
-    error: `options-error-${field.id}`,
-  };
-}
-
-/** The one catalog phrase a field's refusals render. */
-interface FieldError {
-  readonly code: string;
-  readonly text: string;
-}
-
-function describedBy(field: OptionField, error: FieldError | null) {
-  const ids = fieldIds(field);
-  return error ? `${ids.help} ${ids.error}` : ids.help;
-}
-
-/** The field surface with the transient focus ring and/or the invalid edge. */
-function fieldStyle({ focused = false, invalid = false }: { readonly focused?: boolean; readonly invalid?: boolean } = {}) {
-  const style = { ...OPTIONS_FIELD };
-  style.flex = '1 1 auto';
-  if (focused) Object.assign(style, OPTIONS_FIELD_FOCUS);
-  if (invalid) style.borderColor = OPTIONS_FIELD_INVALID.borderColor;
-  return style;
-}
-
-/**
- * One text-shaped editor. Its own focus state is what draws the ring: the
- * stylesheet's `:focus-visible` rule is keyboard-only, and a click into a field
- * must still read as focused (the text editor made the same decision).
- *
- * `maxWidth` keeps a three-digit number from stretching across the whole
- * control column: the field stays as wide as its value class needs, and a long
- * read-only path still uses every pixel.
- */
-/** One text-shaped editor. */
-interface DraftInputProps {
-  readonly id: string;
-  readonly value: string | boolean;
-  readonly invalid: boolean;
-  readonly disabled: boolean;
-  readonly placeholder?: string;
-  readonly describedBy: string;
-  readonly inputMode?: 'numeric' | 'decimal' | 'text';
-  /**
-   * The declared granularity of a numeric field. The control stays `type="text"`
-   * (a numeric input rewrites a half-typed `2.` into an empty value), so this is
-   * declarative only: `"any"` says the value is a real, not a whole number.
-   */
-  readonly step?: number | 'any';
-  readonly maxWidth?: number;
-  readonly onChange: (value: string) => void;
-  readonly title?: string;
-}
-
-function DraftInput({
-  id, value, invalid, disabled, placeholder, describedBy: description, inputMode, step, maxWidth, onChange, title,
-}: DraftInputProps) {
-  const [focused, setFocused] = useState(false);
-  const style = fieldStyle({ focused, invalid });
-  if (maxWidth) style.maxWidth = maxWidth;
-  if (inputMode) style.fontVariantNumeric = 'tabular-nums';
-  return (
-    <input
-      id={id}
-      type="text"
-      value={typeof value === 'boolean' ? String(value) : value}
-      style={style}
-      disabled={disabled}
-      placeholder={placeholder}
-      title={title}
-      inputMode={inputMode}
-      step={step}
-      autoComplete="off"
-      spellCheck={false}
-      aria-invalid={invalid || undefined}
-      aria-describedby={description}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onChange={event => onChange(event.target.value)}
-    />
-  );
-}
-
-/** The choices of one select control. */
-interface ChoiceControlProps {
-  readonly id: string;
-  readonly value: string | boolean | null | undefined;
-  readonly choices: readonly string[];
-  readonly labelFor: (choice: string) => string;
-  readonly invalid: boolean;
-  readonly disabled: boolean;
-  readonly describedBy: string;
-  readonly onChange: (value: string) => void;
-}
-
-/** A native select, styled with the shared `.select` surface. */
-function ChoiceControl({
-  id, value, choices, labelFor, invalid, disabled, describedBy: description, onChange,
-}: ChoiceControlProps) {
-  const [focused, setFocused] = useState(false);
-  const style: CSSProperties = {
-    height: 24,
-    minWidth: 150,
-    paddingRight: 4,
-    fontFamily: 'var(--font-ui)',
-  };
-  if (focused) {
-    style.borderColor = OPTIONS_FIELD_FOCUS.borderColor;
-    style.boxShadow = OPTIONS_FIELD_FOCUS.boxShadow;
-    style.outline = 'none';
-  }
-  if (invalid) style.borderColor = OPTIONS_FIELD_INVALID.borderColor;
-  return (
-    <select
-      id={id}
-      className="select"
-      style={style}
-      value={value === null || value === undefined ? undefined : String(value)}
-      disabled={disabled}
-      aria-invalid={invalid || undefined}
-      aria-describedby={description}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onChange={event => onChange(event.target.value)}
-    >
-      {choices.map(choice => <option key={choice} value={choice}>{labelFor(choice)}</option>)}
-    </select>
-  );
-}
-
-/**
- * One settings row: label column, control column, help line under the control.
- * `children` is the editor; the row owns the copy, ids and error placement so
- * every field reads identically.
- */
-/** One settings row: label column, control column, help line under the control. */
-interface OptionsRowProps {
-  readonly field: OptionField;
-  readonly error: FieldError | null;
-  readonly first: boolean;
-  readonly t: Translator;
-  /**
-   * Copy override for the help line. The effective fonts directory uses it on a
-   * carrier that cannot read local directories, where the stored help sentence
-   * ("pick a directory…") would describe an affordance this carrier hides.
-   */
-  readonly helpKey?: string;
-  readonly children: React.ReactNode;
-}
-
-function OptionsRow({ field, error, first, t, helpKey, children }: OptionsRowProps) {
-  const ids = fieldIds(field);
-  const labelStyle = error ? { ...OPTIONS_LABEL, ...OPTIONS_LABEL_INVALID } : OPTIONS_LABEL;
-  return (
-    <div className="options-row" style={first ? OPTIONS_ROW : { ...OPTIONS_ROW, ...OPTIONS_ROW_RULE }}>
-      {field.kind === 'readonly' ? (
-        <span style={labelStyle}>
-          {t(field.labelKey)}
-        </span>
-      ) : (
-        <label
-          htmlFor={ids.input}
-          style={labelStyle}
-        >
-          {t(field.labelKey)}
-        </label>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-        {children}
-        <p id={ids.help} style={error ? { ...OPTIONS_HELP, ...OPTIONS_HELP_INVALID } : OPTIONS_HELP}>
-          {t(helpKey ?? field.helpKey)}
-        </p>
-        {error ? (
-          <p
-            id={ids.error}
-            role="alert"
-            className="palette__error"
-            title={error.code}
-            style={{ margin: 0, fontSize: 11 }}
-          >
-            {error.text}
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-/** The "not reported by this build" marker next to a disabled control. */
-function MissingBadge({ t }: { readonly t: Translator }) {
-  return <span style={OPTIONS_BADGE}>{t(OPTIONS_KEYS.missing)}</span>;
-}
-
-/**
- * The inline "the configured directory is missing" caution.
- *
- * A degraded path, not a failure: the host already fell back to its default, so
- * the line uses the accent caution (the same rule the GPU-fallback notice
- * follows) and never the danger red. It is a row line with `role="status"`,
- * never a modal, and it keeps the code out of the visible sentence.
- */
-function FontsDirWarning({ t }: { readonly t: Translator }) {
-  return (
-    <p
-      role="status"
-      className="options-warning"
-      style={{
-        display: 'flex', alignItems: 'flex-start', gap: 5, margin: 0,
-        fontSize: 11, lineHeight: 1.45, color: 'var(--accent-text)',
-      }}
-    >
-      <Icon name="alert" size={12} style={{ flex: '0 0 auto', marginTop: 1 }} />
-      <span>{t('options.status.fontsDirMissing')}</span>
-    </p>
-  );
-}
 
 /** What `PopupOverlay` hands the Options body. */
 interface OptionsDialogProps {
@@ -551,202 +332,6 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const hasLocalErrors = Object.keys(fieldErrors).length > 0;
   const failure = notice ?? (closeFailure ? { code: 'popup.close_failed', text: closeFailure } : null);
 
-  const control = (field: OptionField) => {
-    const value = draft?.[field.id];
-    const missing = value === null || value === undefined;
-    const error = fieldErrors[field.id] ? optionsErrorView(fieldErrors[field.id], t) : null;
-    const ids = fieldIds(field);
-    const description = describedBy(field, error);
-    switch (field.kind) {
-      case 'bool':
-        return (
-          <span style={OPTIONS_CONTROL}>
-            <input
-              id={ids.input}
-              type="checkbox"
-              style={OPTIONS_CHECKBOX}
-              checked={typeof value === 'boolean' ? value : false}
-              disabled={missing}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={description}
-              onChange={event => update(field.id, event.target.checked)}
-            />
-            {missing ? <MissingBadge t={t} /> : null}
-          </span>
-        );
-      case 'number':
-      case 'real': {
-        // One editor for both numeric kinds. The wire shape (integer vs real) and
-        // the parser behind it differ; the control, its unit suffix and its row
-        // do not. A `real` gets the decimal keypad hint and an `any` step.
-        const decimal = field.kind === 'real';
-        return (
-          <span style={OPTIONS_CONTROL}>
-            <DraftInput
-              id={ids.input}
-              value={missing ? '' : value}
-              invalid={Boolean(error)}
-              disabled={missing}
-              placeholder={missing ? t(OPTIONS_KEYS.missing) : undefined}
-              describedBy={description}
-              inputMode={decimal ? 'decimal' : 'numeric'}
-              step={decimal ? 'any' : undefined}
-              maxWidth={120}
-              onChange={next => update(field.id, next)}
-            />
-            <span style={OPTIONS_UNIT}>{missing ? null : t(field.unitKey)}</span>
-          </span>
-        );
-      }
-      case 'color': {
-        const valid = typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim());
-        return (
-          <span style={OPTIONS_CONTROL}>
-            <DraftInput
-              id={ids.input}
-              value={missing ? '' : value}
-              invalid={Boolean(error)}
-              disabled={missing}
-              placeholder={missing ? t(OPTIONS_KEYS.missing) : '#rrggbb'}
-              describedBy={description}
-              maxWidth={170}
-              onChange={next => update(field.id, next)}
-            />
-            <span
-              aria-hidden="true"
-              style={{
-                ...OPTIONS_SWATCH,
-                background: valid ? value.trim() : 'var(--field)',
-                borderColor: error ? OPTIONS_FIELD_INVALID.borderColor : 'var(--line-soft)',
-              }}
-            />
-          </span>
-        );
-      }
-      case 'select': {
-        // A choice with catalog copy (the WGPU backend) reads exactly like the
-        // language selector; a bare enum keeps its upper-case wire spelling.
-        const choiceLabel: (choice: string) => string = field.choiceKeyPrefix
-          ? choice => t(`${field.choiceKeyPrefix}.${choice}`)
-          : choice => choice.toUpperCase();
-        return (
-          <span style={OPTIONS_CONTROL}>
-            <ChoiceControl
-              id={ids.input}
-              value={value}
-              choices={field.choices}
-              labelFor={choiceLabel}
-              invalid={Boolean(error)}
-              disabled={missing}
-              describedBy={description}
-              onChange={next => update(field.id, next)}
-            />
-            {missing ? <MissingBadge t={t} /> : null}
-          </span>
-        );
-      }
-      case 'path': {
-        // The saved choice, edited as plain text with two actions: the host's
-        // directory picker, and "clear" (the documented empty value that puts the
-        // default directory back in charge). The placeholder is the directory the
-        // host is really reading, so an empty row still says what will be used.
-        //
-        // The row is an *editor* only where a directory picker can open. A carrier
-        // that cannot read a local directory (Web, `dom-canvas`, an unrecognised
-        // mode) refuses both the pick and the write, and reports no `fontsDir`, so
-        // the row keeps the **disabled/missing** shape — a disabled field with the
-        // "not reported" badge and no dead picker — instead of an empty editable
-        // box that would write a path the carrier refuses. A stale saved choice is
-        // still editable where the picker exists: picking is the fix.
-        const current = typeof value === 'string' ? value : '';
-        const editable = canPick;
-        // The seeded effective row is the host's own answer for what is read now.
-        const seeded = draft?.fontsDirEffective;
-        const effective = typeof seeded === 'string' && seeded.trim().length > 0 ? seeded : null;
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-            <span style={OPTIONS_CONTROL}>
-              <DraftInput
-                id={ids.input}
-                value={missing ? '' : current}
-                invalid={Boolean(error)}
-                disabled={!editable}
-                placeholder={effective ?? undefined}
-                describedBy={description}
-                onChange={next => update(field.id, next)}
-              />
-              {editable ? (
-                <>
-                  <Button icon="open" iconSize={13} onClick={() => { void browse(field.id); }}>
-                    {t('options.action.browse')}
-                  </Button>
-                  <Button
-                    icon="close"
-                    iconSize={13}
-                    disabled={current.length === 0}
-                    onClick={() => update(field.id, '')}
-                  >
-                    {t('options.action.clear')}
-                  </Button>
-                </>
-              ) : fontsAvailable ? (
-                <span style={OPTIONS_BADGE}>{t(OPTIONS_KEYS.readOnly)}</span>
-              ) : (
-                <MissingBadge t={t} />
-              )}
-            </span>
-            {missingDir ? <FontsDirWarning t={t} /> : null}
-          </div>
-        );
-      }
-      case 'locale':
-        return (
-          <span style={OPTIONS_CONTROL}>
-            <ChoiceControl
-              id={ids.input}
-              value={value}
-              choices={LOCALE_CHOICES}
-              labelFor={choice => t(`options.language.${choice}`)}
-              invalid={Boolean(error)}
-              disabled={missing}
-              describedBy={description}
-              onChange={next => update(field.id, next)}
-            />
-          </span>
-        );
-      case 'readonly':
-      default: {
-        // An absent answer keeps the "not reported" pattern (blank well plus the
-        // missing badge) instead of an empty value that could be read as a real
-        // one; a reported value keeps the "read only" badge.
-        const well = (
-          <span style={OPTIONS_CONTROL}>
-            <span
-              style={{ ...OPTIONS_WELL, flex: '1 1 auto', minWidth: 0 }}
-              title={missing ? t(OPTIONS_KEYS.missing) : String(value)}
-            >
-              {missing ? POPUP_BLANK : value}
-            </span>
-            {missing
-              ? <MissingBadge t={t} />
-              : <span style={OPTIONS_BADGE}>{t(OPTIONS_KEYS.readOnly)}</span>}
-          </span>
-        );
-        // The effective row is the only place the missing-directory warning can
-        // appear when the editable row is unavailable, so it speaks for the same
-        // host fact here.
-        if (field.id === 'fontsDirEffective' && missingDir) {
-          return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-              {well}
-              <FontsDirWarning t={t} />
-            </div>
-          );
-        }
-        return well;
-      }
-    }
-  };
 
   const panelHeading = tab ? tabs.find(entry => entry.id === tab)?.labelKey : null;
   const pluginsTab = tab === 'plugins';
@@ -850,7 +435,16 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
                     t={t}
                     helpKey={helpKey}
                   >
-                    {control(field)}
+                    <OptionControl
+                      field={field}
+                      draft={draft}
+                      fieldErrors={fieldErrors}
+                      canPick={canPick}
+                      missingDir={missingDir}
+                      fontsAvailable={fontsAvailable}
+                      onUpdate={update}
+                      onBrowse={browse}
+                    />
                   </OptionsRow>
                 );
               })}
@@ -858,63 +452,17 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
           )}
         </div>
       </div>
-      <footer style={DIALOG_FOOT}>
-        {failure ? (
-          <p
-            className="palette__error"
-            role="alert"
-            title={failure.code}
-            style={OPTIONS_FOOT_ERROR}
-          >
-            {failure.text}
-          </p>
-        ) : pluginsTab && dirtyCount === 0 ? (
-          // Plugin changes are already saved on the host; with no staged
-          // settings edits the only pending fact is the next launch. A staged
-          // edit from another tab still shows its count below, so switching to
-          // this tab can never hide unapplied work.
-          <p style={OPTIONS_FOOT_NOTE}>{t('plugins.restartShort')}</p>
-        ) : (
-          <p style={OPTIONS_FOOT_NOTE}>
-            {dirtyCount > 0
-              ? t(OPTIONS_KEYS.changed, { count: dirtyCount })
-              : t(OPTIONS_KEYS.noChanges)}
-          </p>
-        )}
-        {busy ? <span style={OPTIONS_UNIT}>{t(OPTIONS_KEYS.saving)}</span> : null}
-        <Button onClick={onClose}>{t(OPTIONS_KEYS.cancel)}</Button>
-        <Button
-          icon="check"
-          iconSize={14}
-          // Apply stays the global staged-settings action. On the Plugins tab
-          // it is disabled only because no settings draft is dirty; it is never
-          // repurposed to apply plugin changes (those are already saved).
-          disabled={!ready || busy || dirtyCount === 0 || hasLocalErrors}
-          aria-busy={busy || undefined}
-          onClick={() => { void commit('apply'); }}
-        >
-          {t(OPTIONS_KEYS.apply)}
-        </Button>
-        <Button
-          variant="solid"
-          // OK keeps closing when the settings snapshot could not be read: the
-          // Plugins tab is usable on its own and must not trap the dialog open.
-          disabled={busy || (!pluginsTab && !ready)}
-          aria-busy={busy || undefined}
-          onClick={() => {
-            // The Plugins tab is usable while `cad_settings` is still loading or
-            // failed; `commit` would return early with no draft and leave the
-            // dialog open forever, so that case closes directly.
-            if (pluginsTab && !ready) {
-              onClose();
-              return;
-            }
-            void commit('close');
-          }}
-        >
-          {t(OPTIONS_KEYS.ok)}
-        </Button>
-      </footer>
+      <OptionsFooter
+        failure={failure}
+        pluginsTab={pluginsTab}
+        dirtyCount={dirtyCount}
+        busy={busy}
+        ready={ready}
+        hasLocalErrors={hasLocalErrors}
+        onClose={onClose}
+        onApply={() => { void commit('apply'); }}
+        onCommit={after => { void commit(after); }}
+      />
     </>
   );
 }

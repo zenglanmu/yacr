@@ -1,0 +1,147 @@
+// The status wire types every reader shares (no validation lives here).
+
+/** The `invoke` callable the shell threads in (Tauri IPC, or a test double). */
+export type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+/** A world (drawing) point: exactly three finite numbers, `[x, y, z]`. */
+export type WorldPoint = readonly [number, number, number];
+
+/** The camera block of the status (`{center, scale}`). */
+export interface CadCamera {
+  /** World point at the centre of the viewport. */
+  readonly center: readonly [number, number];
+  /** World units per logical pixel (strictly positive). */
+  readonly scale: number;
+}
+
+/**
+ * The authoritative 3D/2D view orientation (`cad_status.view`), used by the
+ * ViewCube. Every value is the host camera's own state, never a UI guess: a
+ * host that cannot report a finite basis sends `null` and the cube refuses to
+ * rotate rather than fabricating an orientation. It rides the volatile event,
+ * so it must not re-render the shell tree.
+ */
+export interface CadViewOrientation {
+  /** `"2d"` or `"3d"` — the host's real view mode. */
+  readonly mode: '2d' | '3d';
+  /** `"orthographic"` or `"perspective"`. */
+  readonly projection: 'orthographic' | 'perspective';
+  readonly eye: WorldPoint;
+  readonly target: WorldPoint;
+  readonly up: WorldPoint;
+}
+
+/** The closed set of editing-control machine keys a selection row may carry. */
+export type CadSelectionRowKind = 'text' | 'number' | 'enum' | 'bool';
+
+/** One property row: a value plus its stable machine key and read-side metadata. */
+export interface CadSelectionRow {
+  readonly key: string;
+  /** Shared value, or `null` when the values differ across the selection. */
+  readonly value: string | null;
+  /** Stable panel group machine key (`entity`, `geometry`, `text`, `display`). */
+  readonly group: string;
+  /** Whether the values differ across the selection (`value` is `null`). */
+  readonly mixed: boolean;
+  /** Whether a future write path can change the value for every selected ref. */
+  readonly editable: boolean;
+  readonly kind: CadSelectionRowKind;
+  /** Real named-table values for an `enum` row (sorted, capped by the app). */
+  readonly options: readonly string[];
+}
+
+/** The `selection` block: always present, always a real selection. */
+export interface CadSelection {
+  readonly count: number;
+  /** Whether nothing is selected (`count === 0`). */
+  readonly empty: boolean;
+  readonly rows: readonly CadSelectionRow[];
+  /** Machine keys of the mixed rows; empty for any single selection. */
+  readonly mixedKeys: readonly string[];
+  /** The round-trippable current text of a single selected text entity, or `null`. */
+  readonly text: string | null;
+  /** Wire name: `text_multiline` (see the module header). */
+  readonly text_multiline: boolean;
+}
+
+/** The typed tool-parameter block (`tool.params`), keyed by machine key. */
+export type CadToolParams = Readonly<Record<string, unknown>>;
+
+/** The active interactive tool, projected from the host's real capture state. */
+export interface CadTool {
+  /** Stable machine key (`"draw.line"`, `"measure.distance"`, …). */
+  readonly key: string;
+  /** Points captured so far (the real count from the preview). */
+  readonly points: number;
+  /** Whether the tool can be confirmed right now. */
+  readonly ready: boolean;
+  /** Additive: the real open-endedness (PLINE/SPLINE), absent on an older host. */
+  readonly openEnded?: boolean;
+  /** Wire name: `awaiting_text`; absent on an older host means "no text step". */
+  readonly awaiting_text?: boolean;
+  /** Wire name: `text_prefill`; the TEXTEDIT prefill, or `null`. */
+  readonly text_prefill?: string | null;
+  /** Typed tool parameters; `null` fields for a tool that has no such parameter. */
+  readonly params?: CadToolParams;
+}
+
+/** Typed measurement echo carried by a `result` command-log entry. */
+export interface CadMeasurementEcho {
+  readonly algorithm: string;
+  readonly value: number;
+  readonly unit: string | null;
+  readonly precision: string | null;
+  readonly points: readonly WorldPoint[];
+}
+
+/** One entry of the command-window echo; it carries no message/text field. */
+export interface CadCommandLogEntry {
+  readonly sequence: number;
+  readonly kind: 'command' | 'result' | 'error';
+  readonly command: string | null;
+  readonly code: string | null;
+  readonly measurement: CadMeasurementEcho | null;
+}
+
+/**
+ * The closed set of values a plugin `Editor` prompt can ask for
+ * (`cad_status.pendingPrompt.kind`, serialized lowercase by the host).
+ */
+export type CadPendingPromptKind =
+  | 'point'
+  | 'entity'
+  | 'selection'
+  | 'string'
+  | 'double'
+  | 'integer'
+  | 'keyword';
+
+/**
+ * The pending plugin `Editor` prompt (`cad_status.pendingPrompt`).
+ *
+ * A prompt is **answer data**, not a command: while one is pending the user's
+ * typed line completes it (`cad_set_tool_text`), Enter is `CONFIRM` and Escape
+ * is `CANCEL`. `message` is the sentence the shell shows (the plugin's own, or
+ * the host's default for the kind), `keywords` the accepted options in the
+ * caller's spelling, and `error` the last invalid-input sentence while the
+ * prompt stays pending (re-prompt semantics).
+ *
+ * `keywords`/`error` are never interpreted here — the host matches the answer,
+ * so this type carries them verbatim.
+ */
+export interface CadPendingPrompt {
+  readonly kind: CadPendingPromptKind;
+  readonly message: string;
+  readonly keywords: readonly string[];
+  readonly error: string | null;
+}
+
+/** The open modal popup of the host (`{ kind, label, modal }`). */
+export interface CadPopup {
+  /** Stable popup kind key (`"about"`, `"textEdit"` or `"options"`). */
+  readonly kind: string;
+  /** Frozen legacy wire label; addresses no window (the popup is in-DOM). */
+  readonly label: string;
+  /** Whether the host holds the modal input gate for this popup. */
+  readonly modal: boolean;
+}

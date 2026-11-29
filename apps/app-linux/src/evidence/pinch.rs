@@ -58,7 +58,7 @@ pub fn maybe_spawn_pinch(webview: Option<&tauri::Webview>) {
 
 /// One recorded sample: the page scale and the host's real camera block.
 #[derive(Debug, Default)]
-struct Sample {
+pub(crate) struct Sample {
     page_scale: Option<f64>,
     dpr: Option<f64>,
     width: Option<f64>,
@@ -367,7 +367,7 @@ fn fmt(value: Option<f64>) -> String {
     value.map_or_else(|| "null".to_string(), |value| format!("{value:.6}"))
 }
 
-fn describe(sample: &Sample) -> String {
+pub(crate) fn describe(sample: &Sample) -> String {
     format!(
         "page_scale={} dpr={} width={} camera_scale={} mode={} error={:?} done={}",
         fmt(sample.page_scale),

@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-const APP = new URL('../src/App.tsx', import.meta.url);
+// The submit funnel moved out of the entry file into the shell seam.
+const APP = new URL('../src/shell/use-command-funnel.ts', import.meta.url);
 const HOOK = new URL('../src/commands/use-host-vocabulary.ts', import.meta.url);
 
 test('the vocabulary loader keeps its in-flight promise', async () => {

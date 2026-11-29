@@ -159,7 +159,7 @@ struct StubTessellator {
 }
 
 impl StubTessellator {
-    fn new(outcome: TessellationOutcome) -> (Self, Arc<AtomicUsize>) {
+    pub(crate) fn new(outcome: TessellationOutcome) -> (Self, Arc<AtomicUsize>) {
         let calls = Arc::new(AtomicUsize::new(0));
         (
             StubTessellator {

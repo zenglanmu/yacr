@@ -116,7 +116,7 @@ impl Renderer {
     fn ortho_depth(&self) -> OrthoDepth {
         let mut lo = f64::INFINITY;
         let mut hi = f64::NEG_INFINITY;
-        for batch in &self.batches {
+        for batch in &self.scene.batches {
             lo = lo.min(f64::from(batch.z_range[0]));
             hi = hi.max(f64::from(batch.z_range[1]));
         }

@@ -1,83 +1,60 @@
-// App: region composition plus the shell state every region reads. It owns the
-// behaviour contracts (the input lane, CAD status polling, the `cad_command`
-// funnel and the keyboard shortcuts); visual work lives in the region components.
+// App: the composition root. It owns the shell state (locale, host status, the
+// chrome toggles, the document slot) and wires the seams that are split into
+// `shell/` so this file stays readable:
+//
+//   * `shell-value.ts` — the one `ShellValue` the region components read;
+//   * `use-shell-session.ts` — the `probe_input` lane, the `dom-canvas` transport,
+//     the partition binding, the host's push stream and its vocabulary;
+//   * `use-command-funnel.ts` — the command and text submits (one `cad_command`);
+//   * `use-shell-shortcuts.ts` — the keydown handler;
+//   * `shell-effects.ts` — locale, the history record and each poll's reactions;
+//   * `use-context-menu.ts` — the CAD shortcut menu's guards and model;
+//   * `ShellChrome.tsx` — the rendered chrome.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from './host/invoke.ts';
 import { CATALOGS } from './catalogs.ts';
-import { createTranslator, initialLocale, LOCALE_STORAGE_KEY, LOCALES, localeTag, storedLocale, storeLocale, type Locale } from './i18n.ts';
-import { bindProbeInput, createInputLane, createSuspendGate, type InputLane, type ProbeInputBinding, type SuspendGate } from './cad/input.ts';
-import { rectFromElement } from './cad/metrics.ts';
-import type { FrameLoop } from './cad/frame-loop.ts';
-import { canvasSessionFromShell, palettesOffered, SURFACE_MODE_DOM_CANVAS, surfaceModeFromShell } from './cad/surface.ts';
-import { useCanvasTransport } from './cad/use-canvas-transport.ts';
-import { queueCadCommand, type CadCommandResult } from './cad/cad-command.ts';
-import { useSaveGate } from './components/use-save-gate.tsx';
-import { useCadEvents } from './cad/use-cad-events.ts';
-import { pluginCommand, requestProperties, showPluginNotice } from './plugins/host.ts';
-import { pluginCommandFor, runPluginCommand } from './plugin-api/commands.ts';
-import { volatileStatusStore } from './cad/status-cadence.ts';
-import { reconcileToolParameterPending, setToolParameterFlag, setToolParameterNumber, stepToolParameterPending, type ToolParameterPending } from './tools/tool-parameters.ts';
-import { requestImportCancel, type CadStatus } from './cad/cad-status.ts';
-import { draftingAcceleratorCommand } from './cad/cad.ts';
-import { awaitingToolText, setToolText } from './tools/text.ts';
-import { setSelectedText } from './tools/textedit.ts';
-import { submitStandardView } from './cad/view3d.ts';
-import { submitSetView } from './cad/set-view.ts';
-import { submitOrbit } from './cad/orbit.ts';
-import { isErrorReportVisible } from './errors/error-report.ts';
-import { bindBrowserDefaults, cadContextMenuState, isTextEntryTarget } from './defaults.ts';
-import { admitCommandText, toolCommandForKey } from './commands/commands.ts';
-import { commandMessageFor, type CommandMessage } from './commands/command-message.ts';
-import { useCommandHistory } from './commands/use-command-history.ts';
-import { acceleratorDispatch } from './commands/accelerators.ts';
-import { useHostVocabulary } from './commands/use-host-vocabulary.ts';
-import type { ContextMenuState } from './commands/context-menu.ts';
+import { createTranslator, initialLocale, LOCALES } from './i18n.ts';
+import { canvasSessionFromShell, palettesOffered, surfaceModeFromShell } from './cad/surface.ts';
+import type { CadStatus } from './cad/cad-status.ts';
+import type { CadCommandResult } from './cad/cad-command.ts';
+import { awaitingToolText } from './tools/text.ts';
+import type { ToolParameterPending } from './tools/tool-parameters.ts';
+import { requestProperties } from './plugins/host.ts';
 import { openPopup, type PopupKind, type PopupPayload } from './popup/popup.ts';
 import { I18nContext, ShellContext, type I18nValue, type ShellValue } from './context.ts';
-import { TitleBar } from './components/TitleBar.tsx';
-import { DomainCommandLine, DomainMobileCommandSurface, DomainRibbon } from './domains/chrome.tsx';
-import { DocTabs } from './components/DocTabs.tsx';
-import { Workspace } from './components/Workspace.tsx';
-import { LayoutTabs } from './components/LayoutTabs.tsx';
-import { ReferencesPanel } from './components/ReferencesPanel.tsx';
-import { FontsPanel } from './components/FontsPanel.tsx';
-
-import { StatusBar } from './components/StatusBar.tsx';
-import { PopupOverlay } from './components/PopupOverlay.tsx';
-import { ContextMenu } from './components/ContextMenu.tsx';
-import { MOBILE_DRAWER_ID, MobileRibbonDrawer } from './components/MobileRibbonDrawer.tsx';
-import { MobileMenuButton } from './components/MobileMenuButton.tsx';
-import { MobilePropertiesSheet } from './components/MobilePropertiesSheet.tsx';
-import { MOBILE_DRAWER_CLOSED, mobileDrawerNext } from './layout/mobile-drawer.ts';
-import { useLayoutMode } from './layout/use-layout-mode.ts';
-import { createShortcutRunner } from './layout/shell-shortcuts.ts';
-import { openOptionsDialog } from './options/open-options.ts';
+import type { ContextMenuState } from './commands/context-menu.ts';
+import { useCommandHistory } from './commands/use-command-history.ts';
 import { useLocalSelectors } from './commands/local-selectors.ts';
-import { setSelectedProperty } from './properties/properties.ts';
-import { textEditOpenError } from './popup/popup-textedit.ts';
-import { PANEL_ACTIONS } from './chrome/panel-actions.ts';
+import { useLayoutMode } from './layout/use-layout-mode.ts';
+import { MOBILE_DRAWER_CLOSED, mobileDrawerNext } from './layout/mobile-drawer.ts';
 import { useWorkspaceSnapshot, useChromeSurfaceState } from './chrome/use-chrome-store.ts';
 import { appliedWorkspace } from './chrome/workspaces.ts';
 import { DEFAULT_CHROME_VISIBILITY, paletteChrome, withFileTabs, withRibbon } from './chrome/visibility.ts';
 import {
   closePerformanceAnalyzer,
   closeQuickCalc,
-  closeQuickView, openClassicPanel,
+  closeQuickView,
+  closeToolPalettes,
+  openClassicPanel,
   openClassicXref,
   openPerformanceAnalyzer,
   openQuickCalc,
   openQuickView,
   openToolPalettes,
-  closeToolPalettes,
   openWorkspaceSelector,
   openWorkspaceSettings,
   refreshQuickView,
 } from './chrome/surfaces.ts';
-import { ChromeSurfaces } from './components/ChromeSurfaces.tsx';
 import { applyPaletteWidthPreset } from './components/PaletteWindow.tsx';
+import { openOptionsDialog } from './options/open-options.ts';
+import { useShellShortcuts } from './shell/use-shell-shortcuts.ts';
+import { buildShellValue } from './shell/shell-value.ts';
+import { useCommandFunnel } from './shell/use-command-funnel.ts';
+import { useShellSession } from './shell/use-shell-session.ts';
+import { ShellChrome } from './shell/ShellChrome.tsx';
+import { useContextMenuWiring } from './shell/use-context-menu.ts';
+import { useCommandMessageLog, useLocaleSync, useStatusReactions } from './shell/shell-effects.ts';
 
-/** The options `submitCommand` accepts from a region (`fromInput` keeps a draft). */
-interface SubmitOptions { readonly fromInput?: boolean; }
 /** The single UI document: one in-DOM overlay tree; the host owns the modal gate. */
 export function App() {
   return <Shell />;
@@ -165,27 +142,22 @@ function Shell() {
   // `palettesAvailable: true`. One reading site
   // (`palettesOffered`), and an **absent** flag means "as today" (available).
   const palettesAvailable = palettesOffered(status);
-  // Whether the host has reported a carrier at all. Before the first `cad_status`
-  // answer `surfaceModeFromShell` returns the `native-below` default, which is a
-  // compatibility fallback for *older hosts* - not a fact the chrome may act on.
-  const carrierKnown = status !== null;
-  // Whether the page's own CAD session has answered at least one call. It is set
-  // by the transport effect below (the first successful `start`/`resize`), and it
-  // is what lets the pointer lane wait for a **live** session instead of sending a
-  // `probe_input` the wasm carrier would refuse with "no live CAD session".
-  const [canvasLive, setCanvasLive] = useState(false);
-  // The one decision about the `probe_input` lane: it exists on **every** known
-  // carrier. `native-below` forwards it to the host's input gate; `dom-canvas`
-  // forwards the very same `ProbeInput` events to the wasm session's own
-  // `probe_input` (one lane, one event vocabulary, two transports). On the page
-  // carrier it also waits for the session to be live (`canvasLive`), because a
-  // lane that starts before `start` resolves would paint a permanent error banner
-  // out of the carrier's honest "no live CAD session" refusal.
-  const inputLaneReady = carrierKnown && (surfaceMode !== SURFACE_MODE_DOM_CANVAS || canvasLive);
   // The validated payload of the **fresh** open (`cad_open_popup`'s additive
   // field). It is local UI state on purpose: the wire only carries the content
   // once, so an `existing: true` answer can never overwrite a rendered dialog.
   const [popupPayload, setPopupPayload] = useState<PopupPayload | null>(null);
+
+  // The CAD session wiring (the one `probe_input` lane, the `dom-canvas` transport,
+  // the binding to the partition and the host's push stream) lives in
+  // `shell/use-shell-session.ts`.
+  const { framesRef, suspendGate, aliasPairs, catalogNames, vocabularyRef } = useShellSession({
+    status,
+    surfaceMode,
+    surfaceNode,
+    setStatus,
+    setPollError,
+    setError,
+  });
 
   // The one width-based layout switch (CSS px, `matchMedia`, live on resize). The
   // resolved value is written on the document element by the hook — its single
@@ -220,35 +192,6 @@ function Shell() {
     if (!preset.visibility.palettes) closeAllPalettes();
   }, [workspaceState.applyRevision, closeAllPalettes]);
 
-  const submitting = useRef(false);
-  // The text-step submit has its own in-flight guard: it must not block a
-  // command (or be blocked by one), and a second Enter while the first is still
-  // queued must not send the same text twice.
-  const submittingText = useRef(false);
-  // The inspector's text edit has its own guard for the same reason: the field
-  // must stay focused and editable while one edit is queued.
-  const submittingSelectedText = useRef(false);
-  const laneRef = useRef<InputLane | null>(null);
-  const bindingRef = useRef<ProbeInputBinding | null>(null);
-  // The page carrier's frame pump (`cad/frame-loop.ts`), `null` on every other
-  // carrier: `frame()` is a `dom-canvas` export and there is nothing to drive on
-  // `native-below` (that host's own loop is already running).
-  const framesRef = useRef<FrameLoop | null>(null);
-  // The CAD pointer lane has two *independent* suspension reasons (N5): the
-  // command line owns the keyboard, or a host dialog is open. The lane is
-  // suspended while either holds, and each owner may only clear its own reason
-  // — the command line's unconditional `onBlur` (any outside press triggers it)
-  // must never resume the lane underneath a modal popup.
-  const suspendGate = useRef<SuspendGate | null>(null);
-  if (!suspendGate.current) {
-    suspendGate.current = createSuspendGate(value => bindingRef.current?.suspend(value));
-  }
-  // Latest host status and command-line history for the CAD shortcut-menu hook,
-  // so the webview-default guards are installed once and never re-bound by a
-  // status poll or a new history entry. The menu's "repeat" item reads the same
-  // history the command line keeps — there is no second command log.
-  const statusRef = useRef<CadStatus | null>(null);
-  const historyRef = useRef<readonly string[]>([]);
   // The partition element itself, for two things the DOM event cannot carry: the
   // rect that turns the hook's partition-relative point into viewport px, and the
   // node that takes the keyboard back when the menu closes on Escape/Tab.
@@ -266,144 +209,15 @@ function Shell() {
   // and it is cleared at the start of every new attempt so a stale sentence cannot
   // outlive the action that produced it (see `submitCommand`/`runStandardView`).
   const displayError = status?.error || error || pollError || '';
-  // A refused attempt's sentence, built once by `commands/command-message.ts`.
-  // The history log is its **only** reader now: the line under the command field
-  // that used to repeat it is gone, so the record is not a duplicate of anything.
-  const commandMessage = useMemo<CommandMessage | null>(() => commandMessageFor(commandResult, t), [commandResult, t]);
-  // Written once per result. A re-render recomputes the memo but not the sentence,
-  // and `appendError` drops an adjacent repeat, so one submit is one row.
-  const recordHistoryError = commandHistory.recordError;
-  useEffect(() => {
-    if (commandMessage) recordHistoryError(commandMessage.text);
-  }, [commandMessage, recordHistoryError]);
+  // A refused attempt's sentence, recorded once in the one history log.
+  useCommandMessageLog(commandResult, t, commandHistory);
 
-  useEffect(() => {
-    document.documentElement.lang = localeTag(locale);
-    document.title = t('app.title');
-    // Behaviour change: the chosen language is persisted (same origin as a
-    // popup window) and now survives a restart. A blocked storage is a no-op.
-    storeLocale(locale);
-  }, [locale, t]);
-  // Live language propagation. The Options dialog is rendered in this same tree
-  // (an in-DOM overlay), so its `setLocale` is this provider's setter and the
-  // change is immediate. The stored-value subscription is kept as a defensive
-  // same-origin fallback (a reload, or a second document in a test harness):
-  // only a supported stored value is adopted — an absent entry never overrides
-  // the host-resolved locale.
-  useEffect(() => {
-    const readStored = () => {
-      const next = storedLocale();
-      if (next) setLocale(current => (next === current ? current : next));
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === LOCALE_STORAGE_KEY || event.key === null) readStored();
-    };
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('focus', readStored);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('focus', readStored);
-    };
-  }, []);
+  // The document language, the persisted choice and the stored-value fallback.
+  useLocaleSync(locale, t, setLocale);
 
-  // One ordered input lane for the whole session: sequence stays monotonic even
-  // when the canvas element is remounted.
-  //
-  // **One lane, two transports.** `native-below` forwards every event to the host
-  // input gate (`probe_input` over IPC); `dom-canvas` forwards the very same
-  // `ProbeInput` object to the wasm session's own `probe_input` export (the web
-  // adapter's `invoke`). Nothing is forked: the same `bindProbeInput` binding, the
-  // same `QueueInput` events, the same suspension gate, the same sequence. That is
-  // what makes a wheel notch, a middle-drag pan or a tool click mean the same thing
-  // on the page carrier as on the desktop.
-  //
-  // The lane waits for the carrier to be **known** and, on the page carrier, for
-  // the session to be **live** (`inputLaneReady`): the pre-answer default is a
-  // compatibility guess, and a lane born before `start` resolved would paint a
-  // permanent error banner out of the carrier's honest "no live CAD session"
-  // refusal. `native-below` therefore starts its lane one status poll later and
-  // runs exactly the code it always did.
-  useEffect(() => {
-    if (!inputLaneReady) return undefined;
-    const lane = createInputLane(input => {
-      const sent = invoke('probe_input', { input });
-      // Every forwarded input is repainted by the page carrier's own frame loop (a
-      // no-op on `native-below`, whose host loop already runs). The extra consumer
-      // never swallows the lane's own failure report below.
-      void sent.then(() => framesRef.current?.pump(), () => {});
-      return sent;
-    }, setError);
-    laneRef.current = lane;
-    return () => { lane.dispose(); laneRef.current = null; };
-  }, [inputLaneReady]);
-
-  // The `dom-canvas` transport (ADR 0024 D1/D2/D3), in its own hook so this
-  // composition file stays inside the code gate. It creates exactly one wasm
-  // transport per page-carrier mount and disposes it on unmount; every other
-  // carrier is a no-op.
-  useCanvasTransport({ surfaceMode, surfaceNode, framesRef, setCanvasLive, setError });
-
-  // Bind (and re-bind) the input lane to the CAD partition element. The binding
-  // reports the partition rect immediately, and re-reports it on every resize,
-  // DPR change and layout shift; `useGeometryReconcile` covers a lost report.
-  //
-  // `inputLaneReady` is a dependency, not just `surfaceNode`: the lane is created a
-  // commit *after* the carrier is known (and, on `dom-canvas`, after the session is
-  // live), so without it there would be a lane and no binding. Effects run in
-  // declaration order, so the lane exists by the time this one re-runs; a carrier
-  // switch disposes both in the same commit.
-  useEffect(() => {
-    const lane = laneRef.current;
-    if (!surfaceNode || !lane) return undefined;
-    const binding = bindProbeInput(surfaceNode, lane);
-    bindingRef.current = binding;
-    // A fresh binding starts accepting: re-assert the reasons that still hold
-    // (a remount must not silently resume while text focus or a popup does).
-    suspendGate.current!.sync();
-    return () => { binding.dispose(); if (bindingRef.current === binding) bindingRef.current = null; };
-  }, [surfaceNode, inputLaneReady]);
-
-  // The host's typed push stream (`cad/use-cad-events.ts`): one subscription is
-  // the only status producer. It owns the carrier bootstrap (native first, the
-  // wasm adapter after a `dom-canvas` answer), gap recovery and the FPS sampler;
-  // frames are pumped only on semantic events, never on a status frame.
-  useCadEvents({
-    setStatus,
-    setPollError,
-    // Per-frame volatile fields go to their leaf stores, not React state.
-    setCursor: volatileStatusStore.setCursor,
-    setFps: volatileStatusStore.setFrameRate,
-    // `CadStatus['view']` is optional; normalize "not reported" to the store's null.
-    setView: view => volatileStatusStore.setView(view ?? null),
-    pump: () => framesRef.current?.pump(),
-  });
-
-  // The host's command vocabulary + alias table (`commands/use-host-vocabulary.ts`):
-  // loaded once, reloaded when the carrier flips to `dom-canvas`, and the in-flight
-  // promise is what admission awaits so an early command is not refused.
-  const { catalogNames, aliasPairs, vocabulary: vocabularyRef } = useHostVocabulary(setError);
-
-  // Reconcile the numeric stepper's pending delta against every fresh status: it
-  // resets the moment the host has caught up (the value changed), the tool
-  // switches/cancels, the parameter leaves the active tool's map, or the value
-  // becomes absent/`null`/invalid. An unchanged poll returns the same reference,
-  // so `setState` bails out without a re-render.
-  useEffect(() => {
-    setToolParameterPending(prev => reconcileToolParameterPending(prev, status));
-  }, [status]);
-
-  // Mirror an open host dialog as the lane's second suspension reason (N5). The
-  // gate dedupes, so an unchanged poll re-applies nothing; closing the dialog
-  // clears only this reason (text focus, if held, keeps the lane suspended).
-  useEffect(() => {
-    suspendGate.current!.set('popupOpen', popupOpen);
-  }, [popupOpen]);
-
-  // A closed popup drops its payload: the next open must seed from its own ack,
-  // never from stale content.
-  useEffect(() => {
-    if (!popupOpen) setPopupPayload(null);
-  }, [popupOpen]);
+  // Every poll's small reactions: the stepper's pending delta, the pointer lane's
+  // dialog suspension reason and the closed popup's dropped payload.
+  useStatusReactions({ status, popupOpen, suspendGate, setToolParameterPending, setPopupPayload });
 
   // One document slot, two honest sources, never a guess: the host's own label on
   // `native-below`, or the live session's label on `dom-canvas`. A carrier that
@@ -503,258 +317,62 @@ function Shell() {
     reportError: setError,
   });
 
-  const { beforeDispatch: beforeSave, dialog: saveGateDialog, isPending: saveGatePending } = useSaveGate();
-  const submitCommand = useCallback(async (text: string, options: SubmitOptions = {}) => {
-    // Chrome-local selectors are answered before the in-flight guard; a router
-    // line falls through unchanged (`commands/local-selectors.ts`).
-    if (runLocalSelector(text, options.fromInput === true)) return;
-    // A plugin command is additive: answered before admission, failures reported.
-    const pluginRun = pluginCommandFor(text);
-    if (pluginRun) {
-      commandHistory.appendCommand(text);
-      await runPluginCommand(pluginRun.run, pluginRun.name);
-      return;
-    }
-    if (submitting.current) return;
-    submitting.current = true;
-    setPending(true);
-    // A new attempt owns the chrome banner: the previous attempt's sentence is not
-    // news any more, and it used to survive a later successful command (a sticky
-    // `unsupported-runtime: cad_standard_view` line stayed up through a working
-    // `FIT` until the app restarted). `status.error`/`pollError` are untouched.
-    setError('');
-    try {
-      // The host's vocabulary may still be in flight (a cold `dom-canvas` load
-      // resolves it only after the wasm module exists). Awaiting it here is what
-      // makes the *first* typed command work: admission reads the catalog, so
-      // without this an early `FIT` was refused as "not supported" and the user
-      // had to retype it. A failed load resolves here too — the command is then
-      // genuinely unsupported, which is what the loader's `catch` reported.
-      if (vocabularyRef.current) {
-        try { await vocabularyRef.current; } catch { /* reported by the loader */ }
-      }
-      // The one pre-save gate: the optional embed question. SAVE itself always
-      // writes the native archive, and the hook re-enters this funnel when the
-      // user answers, so nothing is sent before that.
-      if (await beforeSave(text, status, () => { void submitCommand(text, options); })) return;
-      const result = await queueCadCommand(invoke, text, status, false,
-        command => pluginCommand(command, status?.selection ?? null),
-      );
-      setCommandResult(result);
-      if (result.kind === 'blocked') {
-        // A veto is explained in its own modal; the history row keeps the attempt.
-        showPluginNotice(result.messageKey, { command: result.command });
-      } else if (result.kind === 'accepted') {
-        // An admitted command is the strongest evidence the attempt went through:
-        // no chrome-side failure line may stay on screen after it.
-        setError('');
-        commandHistory.appendCommand(result.command);
-        // A command changes the model: ask the page carrier for frames now instead
-        // of waiting for the next status poll to notice (a no-op on `native-below`).
-        framesRef.current?.pump();
-        if (result.kind === 'accepted' && options.fromInput) setCommand('');
-      }
-    } finally {
-      submitting.current = false;
-      setPending(false);
-    }
-  }, [runLocalSelector, status, commandHistory.appendCommand, beforeSave]);
+  // The one command funnel: selectors, plugin commands, the pre-save gate, the
+  // router and the two text submits (`shell/use-command-funnel.ts`).
+  const {
+    submitCommand,
+    submitToolText,
+    applySelectedText,
+    canCommand,
+    saveGateDialog,
+    saveGatePending,
+  } = useCommandFunnel({
+    runLocalSelector,
+    commandHistory,
+    status,
+    pending,
+    catalogNames,
+    framesRef,
+    vocabularyRef,
+    setPending,
+    setError,
+    setCommandResult,
+    setCommand,
+  });
 
-  // The terminal text step (ADR 0019 A.1): one `cad_set_tool_text`, never a
-  // `cad_command`. The result is returned to the command line so the draft can
-  // stay visible with its refusal message. `pending` is deliberately not set:
-  // it disables the field, and losing focus mid-edit would break the two-step
-  // Escape and the user's text. A re-entrant submit reports `busy` — an explicit
-  // non-answer, never a fabricated acceptance.
-  const submitToolText = useCallback(async (text: string) => {
-    // `as const` keeps the literal: the shell's `ToolTextAnswerResult` union is
-    // what the command line and the prompt answer both narrow on.
-    if (submittingText.current) return { kind: 'busy' } as const;
-    submittingText.current = true;
-    try {
-      return await setToolText(invoke, text);
-    } finally {
-      submittingText.current = false;
-    }
-  }, []);
+  // The global keydown handler (tool Enter/Escape, the chrome chords and the
+  // document accelerators) lives in `shell/use-shell-shortcuts.ts`.
+  useShellShortcuts({
+    popupOpen,
+    layout,
+    textStep,
+    toolActive,
+    gripDragActive,
+    pluginPromptPending,
+    canCommand,
+    submitCommand,
+    saveGatePending,
+    chromeSurfaces,
+    setCleanScreen,
+    setPropertiesOpen,
+    setCommandLineOpen,
+    setHistoryOpen,
+    setFileInfoOpen,
+    setDiagnosticsOpen,
+    setReferencesOpen,
+    setFontsOpen,
+  });
 
-  // The inspector's text edit (ADR 0020 addendum B): one
-  // `cad_set_selected_text`, which targets whatever single text entity the host
-  // has selected — the payload carries no id, and this app never changes the
-  // selection to make an edit fit. Same admission rules as the text step, and no
-  // `pending`: a disabled field would drop focus mid-edit.
-  const applySelectedText = useCallback(async (text: string) => {
-    if (submittingSelectedText.current) return { kind: 'busy' };
-    submittingSelectedText.current = true;
-    try {
-      return await setSelectedText(invoke, text);
-    } finally {
-      submittingSelectedText.current = false;
-    }
-  }, []);
+  // The CAD shortcut menu's guards and the one right-click menu model
+  // (`shell/use-context-menu.ts`).
+  useContextMenuWiring({
+    status,
+    commands: commandHistory.commands,
+    surfaceNodeRef,
+    setContextMenu,
+  });
 
-  // Admission recomputes when the loaded host vocabulary changes, so the chrome
-  // enables exactly the tools the router really accepts. Declared above the
-  // shortcut effect because the document accelerators are gated on it: they must
-  // run only where the same command is admitted from the ribbon or the command
-  // line, and an unadmitted chord is left to the webview untouched.
-  const canCommand = useCallback(
-    (id: string) => admitCommandText(id, { status, pending }).kind === 'admitted',
-    [status, pending, catalogNames],
-  );
-
-  // Global shortcuts: Ctrl+0 clean screen, Ctrl+1 properties palette, Ctrl+9
-  // command line, F2 history, Esc, plus the document accelerators from
-  // `commands/accelerators.ts` (Ctrl+A/C/X/V/Z/Y/Home/O/N/S/Shift+S/P).
-  // While a CAD tool is active (and the keyboard is not in a field) Enter/Escape
-  // are the tool's confirm/cancel instead.
-  useEffect(() => {
-    const isTyping = (target: unknown): target is HTMLElement => target instanceof HTMLElement
-      && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
-    // One dispatch for the four chrome shortcuts: `layout-surfaces.ts` decides
-    // what each one means in the running layout, so this handler can never flip
-    // a flag whose surface is not rendered. `false` means "the shell takes no
-    // action" — it does not promise the platform acts either: WebKit's Ctrl+0
-    // zoom reset is separately suppressed in every layout (`defaults.ts`), so
-    // the compact layout's Ctrl+0 is deliberately inert rather than half-handled.
-    const runShortcut = createShortcutRunner(layout, textStep, {
-      setCleanScreen, setPropertiesOpen, setCommandLineOpen, setHistoryOpen,
-    });
-    const onKeyDown = (event: KeyboardEvent) => {
-      // A popup owns its own Escape, and the global error dialog is portalled
-      // from its own root (it survives an App crash), so it is not part of
-      // `popupOpen`; both gate the shell's shortcuts the same way.
-      if (popupOpen || isErrorReportVisible()) return;
-      // A modal chrome dialog owns every key; a floating panel owns only Escape.
-      if (chromeSurfaces.quickCalc || chromeSurfaces.workspaceSettings !== null) return;
-      if (event.key === 'Escape'
-        && (chromeSurfaces.quickView !== null || chromeSurfaces.workspaceSelector
-          || chromeSurfaces.toolPalettes || chromeSurfaces.performanceAnalyzer)) return;
-      if (saveGatePending()) return; // the embed question owns Escape while it is open
-      // Ctrl+0 is both the app's clean-screen toggle and WebKit's zoom reset.
-      // Handle it before the `defaultPrevented` check: the webview-default guard
-      // also prevents the browser action, and listener order must not decide
-      // whether clean screen works. The compact layout has no clean screen, so
-      // the shell does not claim clean-screen there; the browser zoom reset is
-      // suppressed separately in every layout (`defaults.ts`) because page zoom
-      // desyncs the host composite rect.
-      if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === '0') {
-        if (runShortcut('cleanScreen')) event.preventDefault();
-        return;
-      }
-      // The document accelerators resolve through the one pure table, and they
-      // run the same command every other affordance runs (`submitCommand`) only
-      // when `canCommand` admits it — the same admission the ribbon, the QAT and
-      // the command line use, including the host's own `canOpen`/`canNew`/
-      // `canSave`/`canPlot` booleans. `acceleratorDispatch` is that gate, so a
-      // refused chord is neither dispatched nor prevented: the webview keeps its
-      // key and the explicit path (ribbon/command line) stays the authority.
-      //
-      // They sit before the `defaultPrevented` check for the same reason Ctrl+0
-      // does: `bindBrowserDefaults` below claims Ctrl+P for the webview's print
-      // action and is installed *after* this effect, so listener order between
-      // the two must not decide whether PLOT works. That guard only ever
-      // prevents the six WebKit commands (reload/print/zoom), and no other
-      // listener here prevents a Ctrl chord on a non-text target, so this
-      // exception does not widen what the app intercepts.
-      //
-      // `typing` is the union of the two text-entry predicates the app already
-      // has: `isTyping` (input/select/textarea) and the shared
-      // `isTextEntryTarget` (which adds `contentEditable`). Native editing — the
-      // webview's copy/paste/undo/select-all and every IME — keeps working in the
-      // command line, the property fields, the text dialogs and the layer panels.
-      const accelerator = acceleratorDispatch(event, {
-        typing: isTyping(event.target) || isTextEntryTarget(event.target),
-        popupOpen,
-        toolActive,
-        textStep,
-        gripDragActive,
-      }, canCommand);
-      if (accelerator) { event.preventDefault(); void submitCommand(accelerator); return; }
-      if (event.defaultPrevented || event.metaKey || event.altKey) return;
-      // An active tool owns Enter/Escape: Enter confirms, Escape cancels, and
-      // that Escape does not also close a panel. An armed grip drag is not a
-      // tool, but it owns the pointer too, so Escape reaches the host as `CANCEL`
-      // there as well (Enter stays tool-only). With neither, the branches below
-      // are exactly as before.
-      const toolCommand = toolCommandForKey(event.key, {
-        toolActive,
-        gripDragActive,
-        promptPending: pluginPromptPending,
-        typing: isTyping(event.target),
-        composing: event.isComposing,
-        repeat: event.repeat,
-      });
-      if (toolCommand) {
-        event.preventDefault();
-        void submitCommand(toolCommand);
-        return;
-      }
-      if (event.ctrlKey && event.key === '9') { if (runShortcut('commandLine')) event.preventDefault(); return; }
-      // Ctrl+1 is AutoCAD's properties-palette toggle. It sits with Ctrl+9,
-      // after the `defaultPrevented`/modifier guard, so a webview default that
-      // already claimed the chord wins and no plain key is hijacked.
-      if (event.ctrlKey && event.key === '1') { if (runShortcut('properties')) event.preventDefault(); return; }
-      if (event.key === 'F2') { if (runShortcut('history')) event.preventDefault(); return; }
-      // The drafting function keys (F3 object snap, F7 grid, F8 ortho) flip
-      // session switches through the same command funnel every other affordance
-      // uses; the mapping table lives in `cad.ts` so the status-bar chips and
-      // these accelerators can never disagree. `preventDefault` keeps the webview
-      // from consuming the key itself. Like F2 these are global accelerators that
-      // a focused text field does not swallow, and they never collide with a
-      // tool's Enter/Escape (handled above only for those two keys).
-      const draftingCommand = draftingAcceleratorCommand(event.key);
-      if (draftingCommand) { event.preventDefault(); void submitCommand(draftingCommand); return; }
-      if (event.key === 'Escape') {
-        setHistoryOpen(false);
-        if (isTyping(event.target)) event.target.blur();
-        else {
-          setFileInfoOpen(false); setDiagnosticsOpen(false);
-          setReferencesOpen(false);
-          setFontsOpen(false);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, layout, t, chromeSurfaces]);
-
-  // Feed the CAD shortcut-menu hook the state slices the chrome already has. It
-  // is a ref, not a dependency, so polling never re-installs the guards below.
-  useEffect(() => { statusRef.current = status; }, [status]);
-  useEffect(() => { historyRef.current = commandHistory.commands; }, [commandHistory.commands]);
-
-  // Keep WebKitGTK's own commands out of the session. The native CAD surface is
-  // input-transparent, so right-clicks and accelerators reach this DOM; the
-  // webview menu's Reload would remount the UI while Rust and the native surface
-  // keep running, and page zoom would desync the rect the host composites at.
-  // Declared after the shortcut handler above (both listen on `window` in the
-  // bubble phase). Ctrl+0 is the only overlap, and the shortcut handler owns it
-  // before its `defaultPrevented` check, so clean screen keeps working whichever
-  // listener runs first while the browser zoom reset is still suppressed. The
-  // guard suppresses every browser command even in a focused text field; the
-  // native menu stays in text fields, and a CAD right-click opens the shortcut
-  // menu — the press itself is still forwarded to the host exactly as before.
-  useEffect(() => {
-    const guard = bindBrowserDefaults(window, {
-      context: () => {
-        const current = statusRef.current;
-        return { selection: current?.selection ?? null, tool: current?.tool ?? null };
-      },
-      // The hook reports the point relative to the partition; the overlay is
-      // viewport-fixed, so the partition rect is what converts it, and `repeat`
-      // reads the command line's own newest history entry. The conversion itself
-      // lives in `defaults.ts` beside the menu model it wraps.
-      onContextMenu: detail => {
-        setContextMenu(cadContextMenuState(detail, {
-          status: statusRef.current, history: historyRef.current, node: surfaceNodeRef.current,
-        }));
-      },
-    });
-    return () => guard.dispose();
-  }, []);
-
-  const shell: ShellValue = {
+  const shell: ShellValue = buildShellValue({
     status,
     pending,
     loading,
@@ -764,73 +382,22 @@ function Shell() {
     documentLabel,
     documentOpen,
     mobile,
-    // Whether a drawing is actually on screen (the layout fact). Equal to
-    // `documentOpen` on every `native-below` host; on `dom-canvas` the live session
-    // supplies it, and it only drives layout and the status-bar state word.
     documentVisible,
-    // Whether the floating properties/diagnostics palettes exist on this carrier.
-    // `false` only on a reported `dom-canvas` host, which holds no host-side
-    // document state for them to project.
     palettesAvailable,
-    // True while the host reports a live dialog (`cad_status.popup`). The main
-    // window keeps working — the host refuses CAD input itself — but the About
-    // affordance reads as pressed, and clicking it again asks the host to focus
-    // the open window rather than create a duplicate.
     popupOpen,
-    // The pending plugin prompt: while non-null the typed line is answer data.
-    pluginPrompt: status?.pendingPrompt ?? null,
-    displayedError: displayError,
-    errorText: displayError,
+    displayError,
     error,
     pollError,
-    // `context.ts` declares `history` mutable; the derived list is `readonly`
-    // because `commandOnly` never mutates the log.
-    history: commandHistory.commands as string[],
-    // The typed log itself (commands and refusal sentences). The panels render
-    // this; `history` above is its command-only projection.
-    historyEntries: commandHistory.entries,
-    recordHistoryError: commandHistory.recordError, reportError: setError,
     command,
     setCommand,
     commandResult,
-    // The host's alias table (`cad_command_aliases`). It is suggestion metadata
-    // only: the command line offers these rows, admission still goes through
-    // `cad_command`, and an empty table just means "no aliases known".
-    commandAliases: aliasPairs,
-    submitCommand: (text, options) => submitCommand(text, { fromInput: true, ...options }),
-    // The text step of a text-carrying tool; resolves with the admission result
-    // (`accepted` / `refused` / `failed` / `busy`) so the command line can keep
-    // the draft and show the honest outcome.
+    aliasPairs,
+    commandHistory,
+    submitCommand,
     submitToolText,
-    // The inspector's text edit; same result shape as `submitToolText`.
     applySelectedText,
-    // One property write for the current selection. `{kind:'accepted'}` is
-    // queue admission; the host's next `selection.rows` (or a `property.*`
-    // error) is the real outcome, which the palette reconciles itself. The
-    // payload is always two strings and never carries an entity id.
-    applySelectedProperty: (key, value) => setSelectedProperty(invoke, key, value),
-    // The slow path of the same edit: a host-opened dialog that shows the raw
-    // string. The host derives the payload from the current single selection and
-    // refuses a non-text selection with `popup.no_text_selection` **without
-    // opening a window**, so that refusal is translated into the error banner
-    // here rather than left as a machine name. `existing: true` (the dialog is
-    // already open) is a success: the host focuses that window.
-    openTextEditPopup: () => {
-      void openPopup(invoke, 'textEdit').then(result => {
-        const failure = textEditOpenError(result, t);
-        if (failure) {
-          setError(failure);
-          return;
-        }
-        if (result.kind === 'accepted' && !result.existing && result.payload) setPopupPayload(result.payload);
-      });
-    },
-    // The Options dialog (the same in-DOM overlay layer). One instance: a second
-    // request is answered as `existing: true`, which is not a failure.
-    openOptionsPopup: () => openOptionsDialog(requestOpenPopup),
     historyOpen,
     setHistoryOpen,
-    clearHistory: commandHistory.clear,
     ribbonTab,
     setRibbonTab,
     ribbonCollapsed,
@@ -839,159 +406,59 @@ function Shell() {
     setCleanScreen,
     chromeVisibility,
     toolbarVisible,
-    fileInfoOpen, setFileInfoOpen, diagnosticsOpen, setDiagnosticsOpen,
+    fileInfoOpen,
+    setFileInfoOpen,
+    diagnosticsOpen,
+    setDiagnosticsOpen,
     referencesOpen,
     setReferencesOpen,
     propertiesOpen,
     setPropertiesOpen,
-    // The layers palette: the same open/close plumbing as its two neighbours. The
-    // palette itself reads the host; this side only owns whether its window is open.
     layersOpen,
     setLayersOpen,
-    toggleLayers: () => setLayersOpen(value => !value),
-    // Bumped by every `LAYER` (open + focus + re-read); the palette watches it.
     layersFocus,
-    // The read-only Font Manager. Its panel reads `cad_fonts`; this side only owns
-    // whether it is a desktop palette window or a floating sheet (compact layout).
     fontsOpen,
     setFontsOpen,
     commandLineOpen,
     setCommandLineOpen,
     surfaceRef,
     canCommand,
-    runCommand: id => { void submitCommand(id); },
-    // A standard view carries a payload, so it is one `cad_standard_view {view}`
-    // — never a `cad_command`. The host answers admission (queued), not
-    // completion: the real camera transition, and any refusal of it, arrives in
-    // `cad_status`. A request that was not admitted is translated into the error
-    // banner here, so a refused view is never silent.
-    //
-    // The banner is cleared first, exactly like a command attempt: a refused view
-    // used to leave its line up for the rest of the session (a later `FIT` could
-    // not clear it), which is the same sticky-error defect from the other side.
-    runStandardView: view => { setError(''); void submitStandardView({ invoke, view, t, report: setError }); },
-    runSetView: preset => { setError(''); void submitSetView({ invoke, preset, t, report: setError }); },
-    // One coalesced `cad_orbit` per animation frame; only a refusal reaches the banner.
-    runOrbit: (yaw, pitch) => submitOrbit({ invoke, yaw, pitch, t, report: setError }),
-    cancelImport: () => { void requestImportCancel(invoke, status); },
-    // The active-tool numeric stepper's bounded pending delta (see the reconcile
-    // effect above). The view reads it; the stepper's action updates it.
     toolParameterPending,
-    // One numeric parameter step. The pending delta is folded in first so the
-    // *next* step composes, then the one IPC is queued. The displayed number is
-    // never touched here: it still comes from the next real `cad_status`. A
-    // refusal drops the pending delta and reaches the error banner — no fake
-    // success and no invented value.
-    stepToolParameter: (key, target) => {
-      setToolParameterPending(prev => stepToolParameterPending(prev, status, key, target));
-      void setToolParameterNumber(invoke, key, target).then(result => {
-        if (result.kind !== 'accepted') {
-          setToolParameterPending(null);
-          setError(t('status.tool_parameter.failed', { error: result.error }));
-        }
-      });
-    },
-    // One flag parameter toggle. There is no pending delta for a flag (toggling
-    // twice is a no-op, not a composed target), so only the failure reaches the
-    // banner — the same honest surface as a refused numeric step.
-    toggleToolParameter: (key, next) => {
-      void setToolParameterFlag(invoke, key, next).then(result => {
-        if (result.kind !== 'accepted') {
-          setError(t('status.tool_parameter.failed', { error: result.error }));
-        }
-      });
-    },
-    runAction: action => {
-      if (action === 'fileinfo') setFileInfoOpen(value => !value);
-      else if (action === 'diagnostics') setDiagnosticsOpen(value => !value);
-      else if (action === 'cleanScreen') setCleanScreen(value => !value);
-      else if (action === 'commandLine') setCommandLineOpen(value => !value);
-      else if (action === 'properties') openProperties();
-      else if (PANEL_ACTIONS[action]) PANEL_ACTIONS[action]();
-      else if (action === 'language') setLocale(value => (value === 'zh-CN' ? 'en' : 'zh-CN'));
-      // Dialogs are in-DOM overlays (ADR 0021 D1/D2). The host still owns the
-      // modal gate and admission; `existing: true` means the same dialog is
-      // already open, so there is nothing to do here and it is never a failure.
-      else if (action === 'about') requestOpenPopup('about');
-      // File > Plugins is the same dialog with one page selected.
-      else if (action === 'options') openOptionsDialog(requestOpenPopup);
-      else if (action === 'plugins') openOptionsDialog(requestOpenPopup, 'plugins');
-    },
-    // Suspend the CAD pointer lane while chrome (command line) owns the keyboard.
-    // This is the **textFocus** reason only: a blur clears it and leaves a
-    // popup's suspension intact (N5).
-    suspendPointer: value => suspendGate.current!.set('textFocus', value),
-  };
+    setToolParameterPending,
+    setError,
+    t,
+    setLocale,
+    requestOpenPopup,
+    openProperties,
+    suspendGate,
+    setPopupPayload,
+  });
   const i18n: I18nValue = useMemo(() => ({ t, locale, setLocale, locales: LOCALES }), [t, locale]);
 
   return (
     <I18nContext.Provider value={i18n}>
       <ShellContext.Provider value={shell}>
-        <main className={['shell', cleanScreen ? 'is-clean' : ''].filter(Boolean).join(' ')}>
-          {/* Compact layout: the floating menu button over the drawing's top-left
-              corner, and the fixed drawer it opens — neither costs the drawing any
-              height. The drawing's name and the tools live in the drawer; the start
-              column and palette layer stay mounted (hidden by CSS), so a breakpoint
-              crossing never remounts the CAD session. */}
-          {mobile ? <MobileMenuButton menuOpen={mobileDrawer.open} onMenu={toggleMobileDrawer} drawerId={MOBILE_DRAWER_ID} /> : null}
-          {mobile ? <MobileRibbonDrawer open={mobileDrawer.open} onClose={closeMobileDrawer} /> : null}
-          {mobile || cleanScreen ? null : <TitleBar />}
-          {mobile || cleanScreen || !chromeVisibility.ribbon ? null : <DomainRibbon />}
-          {mobile || cleanScreen || !chromeVisibility.fileTabs ? null : <DocTabs />}
-          <Workspace />
-          {mobile || cleanScreen ? null : <LayoutTabs />}
-          {/* One bottom component per layout: the docked command line below the
-              status bar on desktop, the compact command surface (the bar and its
-              floating trigger, which own the hidden-by-default rule) on mobile. */}
-          {mobile ? <DomainMobileCommandSurface /> : commandLineOpen ? <DomainCommandLine /> : null}
-          {mobile ? null : <StatusBar />}
-        </main>
-        {/* The chrome-local surfaces: Quick View panels, QuickCalc, the workspace
-            selector and the workspace settings dialog. One renderer for every
-            entry point (typed word, ribbon, or a panel's own refresh). */}
-        <ChromeSurfaces />
-        {/* The compact References sheet: the same panel the desktop shows in its
-            palette window, as a bottom sheet because the compact layout hides the
-            palette layer. It reads the same `cad_status.references` rows and adds
-            no second state. */}
-        {mobile && referencesOpen ? (
-          <div className="references-layer">
-            <button type="button" className="references-layer__backdrop" aria-label={t('resources.close')} onClick={() => setReferencesOpen(false)} />
-            <ReferencesPanel variant="floating" />
-          </div>
-        ) : null}
-        {/* The compact Font Manager sheet: the same panel, as an in-DOM bottom sheet. */}
-        {mobile && fontsOpen ? (
-          <div className="fonts-layer">
-            <button type="button" className="fonts-layer__backdrop" aria-label={t('fonts.close')} onClick={() => setFontsOpen(false)} />
-            <FontsPanel variant="floating" />
-          </div>
-        ) : null}
-        {mobile && propertiesOpen ? <MobilePropertiesSheet /> : null}
-        {/* The CAD shortcut menu: one in-DOM overlay above the workspace. It has
-            no backdrop, so the press that dismisses it still reaches whatever is
-            underneath — the CAD partition keeps forwarding every press to the
-            host. Running an item uses the same funnel as the ribbon and the
-            command line (`runCommand`), which is what also resolves the
-            chrome-local `PROPERTIES` selector to the floating palette. */}
-        {contextMenu ? (
-          <ContextMenu
-            menu={contextMenu.menu}
-            anchor={contextMenu.point}
-            onRun={item => {
-              setContextMenu(null);
-              if (item.command) shell.runCommand(item.command);
-            }}
-            onDismiss={({ restoreFocus } = {}) => {
-              setContextMenu(null);
-              // Escape/Tab hand the keyboard back to the drawing area; a press
-              // outside must not steal focus from what that press just focused.
-              if (restoreFocus) surfaceNodeRef.current?.focus?.({ preventScroll: true });
-            }}
-          />
-        ) : null}
-        {popupOpen ? <PopupOverlay popup={status?.popup} payload={popupPayload} /> : null}
-        {saveGateDialog}
+        <ShellChrome
+          mobile={mobile}
+          cleanScreen={cleanScreen}
+          chromeVisibility={chromeVisibility}
+          commandLineOpen={commandLineOpen}
+          drawer={mobileDrawer}
+          onMenu={toggleMobileDrawer}
+          onCloseDrawer={closeMobileDrawer}
+          referencesOpen={referencesOpen}
+          onCloseReferences={() => setReferencesOpen(false)}
+          fontsOpen={fontsOpen}
+          onCloseFonts={() => setFontsOpen(false)}
+          propertiesOpen={propertiesOpen}
+          contextMenu={contextMenu}
+          setContextMenu={setContextMenu}
+          surfaceNodeRef={surfaceNodeRef}
+          popupOpen={popupOpen}
+          popupPayload={popupPayload}
+          status={status}
+          saveGateDialog={saveGateDialog}
+        />
       </ShellContext.Provider>
     </I18nContext.Provider>
   );

@@ -22,10 +22,10 @@ use cad_domain::*;
 
 use crate::drawing::EntityGeometryCheck;
 use crate::entity::DbEntity;
-use crate::math::{cross, length, transform_is_finite};
 use crate::mesh_validation::{validate_mesh, validate_texture_references};
 
 mod attribute;
+mod geometry;
 pub use attribute::*;
 
 /// Smallest length/radius a stored curve may have. Chosen well above f64 noise
@@ -137,86 +137,26 @@ pub const REASON_BODY_BREP_TOLERANCE: &str = "body.brep_tolerance";
 /// depth: it also guards geometry that never went through a validated write
 /// (import build, derived display) and it refuses per drag instead of per write.
 pub fn validate_geometry(geometry: &SemanticGeometry) -> CadResult<()> {
-    let finite = |p: Point3| p.x.is_finite() && p.y.is_finite() && p.z.is_finite();
-    let finite_vec = |v: &Point3| finite(*v);
     match geometry {
-        SemanticGeometry::Line { start, end } => {
-            if !finite(*start) || !finite(*end) {
-                return Err(degenerate("line has a non-finite endpoint"));
-            }
-            if length(Point3 {
-                x: end.x - start.x,
-                y: end.y - start.y,
-                z: end.z - start.z,
-            }) < MIN_GEOMETRY_EXTENT
-            {
-                return Err(degenerate("line is zero length"));
-            }
-        }
+        SemanticGeometry::Line { start, end } => geometry::validate_line(start, end),
         SemanticGeometry::Polyline {
             points,
             bulges,
             width,
             ..
-        } => {
-            if points.len() < 2 {
-                return Err(degenerate("polyline has fewer than two points"));
-            }
-            if !points.iter().all(|p| finite(*p)) {
-                return Err(degenerate("polyline has a non-finite point"));
-            }
-            if !bulges.iter().all(|b| b.is_finite()) {
-                return Err(degenerate("polyline has a non-finite bulge"));
-            }
-            // The width is a physical distance centred on the vertices: it must
-            // be finite and non-negative (`0.0` is the hairline default). This
-            // is a range existence check, so the refusal names the stable code
-            // and the offending value rather than clamping it.
-            if !width.is_finite() || *width < 0.0 {
-                return Err(degenerate_reason(
-                    REASON_POLYLINE_WIDTH,
-                    &format!("polyline width must be finite and >= 0, got {width}"),
-                ));
-            }
-        }
+        } => geometry::validate_polyline(points, bulges, *width),
         SemanticGeometry::Circle {
             center,
             normal,
             radius,
-        } => {
-            if !finite(*center) || !finite(*normal) {
-                return Err(degenerate("circle has a non-finite centre or normal"));
-            }
-            if length(*normal) < MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("circle has a zero-length normal"));
-            }
-            if !radius.is_finite() || *radius <= 0.0 {
-                return Err(degenerate("circle radius must be positive and finite"));
-            }
-        }
+        } => geometry::validate_circle(center, normal, *radius),
         SemanticGeometry::Arc {
             center,
             normal,
             radius,
             start,
             sweep,
-        } => {
-            if !finite(*center) || !finite(*normal) {
-                return Err(degenerate("arc has a non-finite centre or normal"));
-            }
-            if length(*normal) < MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("arc has a zero-length normal"));
-            }
-            if !radius.is_finite() || *radius <= 0.0 {
-                return Err(degenerate("arc radius must be positive and finite"));
-            }
-            if !start.is_finite() || !sweep.is_finite() {
-                return Err(degenerate("arc has a non-finite start or sweep"));
-            }
-            if sweep.abs() < MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("arc has a zero sweep"));
-            }
-        }
+        } => geometry::validate_arc(center, normal, *radius, *start, *sweep),
         SemanticGeometry::Ellipse {
             center,
             normal,
@@ -224,30 +164,7 @@ pub fn validate_geometry(geometry: &SemanticGeometry) -> CadResult<()> {
             ratio,
             start,
             sweep,
-        } => {
-            if !finite(*center) || !finite(*normal) || !finite_vec(major_axis) {
-                return Err(degenerate("ellipse has a non-finite frame"));
-            }
-            if length(*normal) < MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("ellipse has a zero-length normal"));
-            }
-            if length(*major_axis) < MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("ellipse has a collapsed major axis"));
-            }
-            if !ratio.is_finite() || *ratio <= 0.0 {
-                return Err(degenerate("ellipse ratio must be positive and finite"));
-            }
-            if !start.is_finite() || !sweep.is_finite() {
-                return Err(degenerate("ellipse has a non-finite start or sweep"));
-            }
-            // The normal must not be parallel to the major axis, or the plane is
-            // undefined. `ellipse_minor_dir` has a fallback, but storing such an
-            // ellipse would be silently ambiguous.
-            let unit_major = crate::math::scale(*major_axis, 1.0 / length(*major_axis));
-            if length(cross(crate::math::normalize(*normal), unit_major)) < MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("ellipse normal is parallel to its major axis"));
-            }
-        }
+        } => geometry::validate_ellipse(center, normal, major_axis, *ratio, *start, *sweep),
         SemanticGeometry::Spline {
             degree,
             knots,
@@ -257,128 +174,15 @@ pub fn validate_geometry(geometry: &SemanticGeometry) -> CadResult<()> {
             // and constrains no structural NURBS relation: a closed spline keeps
             // the stored control polygon exactly as written.
             closed: _,
-        } => {
-            if *degree < 1 {
-                return Err(degenerate("spline degree must be at least 1"));
-            }
-            if control_points.len() < (*degree as usize + 1) {
-                return Err(degenerate(
-                    "spline has fewer control points than its degree requires",
-                ));
-            }
-            if !control_points.iter().all(|p| finite(*p)) {
-                return Err(degenerate("spline has a non-finite control point"));
-            }
-            if !knots.iter().all(|k| k.is_finite()) {
-                return Err(degenerate("spline has a non-finite knot"));
-            }
-            if !weights.iter().all(|w| w.is_finite() && *w > 0.0) {
-                return Err(degenerate("spline has a non-positive or non-finite weight"));
-            }
-            // Structural NURBS relations. Both are pure length arithmetic on the
-            // stored vectors, and both are required by every consumer that
-            // indexes a control point together with its knot span and weight
-            // (`cad-geometry::NurbsCurve`, `cad-app`'s control-point grips). A
-            // definition that violates either cannot be evaluated or edited
-            // faithfully, so it is refused here instead of being padded,
-            // uniformised or otherwise repaired.
-            //
-            // Two **empty** vectors are sanctioned shorthand rather than malformed
-            // data, and each is exempted only in its own respect:
-            //
-            // * `knots: []` means "clamped uniform". Two shipped constructors
-            //   produce it deliberately — `cad-domain/src/multileader.rs`
-            //   (`path_geometry`) and `cad-connector-acadrust/src/dimension/
-            //   multileader.rs` (`multileader_path`) — for a MULTILEADER leader
-            //   path of type Spline. `cad-geometry`'s `tessellate_spline` expands
-            //   it: `NurbsCurve::new` rejects the wrong-length vector, and the
-            //   documented fallback then supplies
-            //   `clamped_uniform_knots(n, degree.min(n - 1))` (the behaviour its own
-            //   doc comment calls the "clamped-uniform convention"; for every
-            //   producer here `degree <= n - 1`, so the degree is preserved).
-            //   Refusing the empty vector would make an *imported* MULTILEADER
-            //   unwritable, since this validator recurses into
-            //   `MultiLeader::display()`.
-            // * `weights: []` means "all ones": `NurbsCurve::new` expands it to
-            //   `1.0` per control point, and the same constructors store it.
-            //
-            // So the length relations apply to the **non-empty** vector only; the
-            // empty form inherits exactly the semantics the consumer already
-            // implements (clamped uniform knots, unit weights) and nothing is
-            // invented or filled in here. A *non-empty* vector of the wrong length
-            // is still refused, and the two exemptions never cover for each other:
-            // each vector is judged on its own.
-            let n = control_points.len();
-            let expected_knots = n + *degree as usize + 1;
-            if !knots.is_empty() && knots.len() != expected_knots {
-                return Err(degenerate_reason(
-                    REASON_SPLINE_KNOT_COUNT,
-                    &format!(
-                        "a degree {degree} spline with {n} control points needs \
-                         {expected_knots} knots (control points + degree + 1), but stores {}",
-                        knots.len()
-                    ),
-                ));
-            }
-            if !weights.is_empty() && weights.len() != n {
-                return Err(degenerate_reason(
-                    REASON_SPLINE_WEIGHT_COUNT,
-                    &format!(
-                        "a spline with {n} control points needs {n} weights (one per control \
-                         point), but stores {}",
-                        weights.len()
-                    ),
-                ));
-            }
-            // The existing arm already reasons about knots (they must be finite),
-            // so the order relation belongs here too: `NurbsCurve::new` refuses a
-            // decreasing vector, and a decreasing vector would make the
-            // parameter domain meaningless rather than merely unusual. An empty
-            // vector has no window to compare and is trivially ordered, so the
-            // clamped-uniform shorthand passes; the `position` and indexing below
-            // only ever run on a non-empty vector.
-            if let Some(index) = knots.windows(2).position(|w| w[1] < w[0]) {
-                return Err(degenerate_reason(
-                    REASON_SPLINE_KNOT_ORDER,
-                    &format!(
-                        "spline knots must be non-decreasing, but knot {index} ({}) is followed \
-                         by knot {} ({})",
-                        knots[index],
-                        index + 1,
-                        knots[index + 1]
-                    ),
-                ));
-            }
-        }
-        SemanticGeometry::Point(p) => {
-            if !finite(*p) {
-                return Err(degenerate("point coordinate is non-finite"));
-            }
-        }
-        SemanticGeometry::Mesh(mesh) => {
-            validate_mesh(mesh)?;
-        }
-        SemanticGeometry::Body3d(body) => {
-            validate_body(body)?;
-        }
+        } => geometry::validate_spline(*degree, knots, control_points, weights),
+        SemanticGeometry::Point(p) => geometry::validate_point(p),
+        SemanticGeometry::Mesh(mesh) => validate_mesh(mesh),
+        SemanticGeometry::Body3d(body) => validate_body(body),
         SemanticGeometry::Insert {
             transform,
             attributes,
             ..
-        } => {
-            if !transform_is_finite(transform) {
-                return Err(degenerate("insert transform is non-finite"));
-            }
-            if transform.determinant().abs() < MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("insert transform is singular"));
-            }
-            // ADR-0055: values are block-local text; each one must be drawable
-            // and carry a real tag. Duplicate tags are legal (see
-            // [`REASON_ATTRIBUTE_TAG`]).
-            for value in attributes {
-                validate_attribute_text(&value.text, &value.tag)?;
-            }
-        }
+        } => geometry::validate_insert(transform, attributes),
         SemanticGeometry::Text {
             position,
             height,
@@ -387,65 +191,24 @@ pub fn validate_geometry(geometry: &SemanticGeometry) -> CadResult<()> {
             width_factor,
             line_spacing,
             ..
-        } => {
-            if !finite(*position) {
-                return Err(degenerate("text position is non-finite"));
-            }
-            if !height.is_finite() || *height <= 0.0 {
-                return Err(degenerate("text height must be positive and finite"));
-            }
-            if !rotation.is_finite() {
-                return Err(degenerate("text rotation is non-finite"));
-            }
-            // The width factor multiplies every glyph advance and glyph x, so a
-            // zero/negative/non-finite value is not a representable stretch.
-            if !width_factor.is_finite() || *width_factor <= 0.0 {
-                return Err(degenerate_reason(
-                    REASON_TEXT_WIDTH_FACTOR,
-                    &format!("text width factor must be positive and finite, got {width_factor}"),
-                ));
-            }
-            // A stored boundary must be usable: zero/negative/non-finite would
-            // silently degrade to "no wrap" at layout, so reject it here instead.
-            if let Some(width) = wrap_width {
-                if !width.is_finite() || *width <= 0.0 {
-                    return Err(degenerate(
-                        "text wrap width must be positive and finite when set",
-                    ));
-                }
-            }
-            // The line-spacing factor multiplies every baseline advance, so it
-            // must be usable too. The style needs no check: both variants are
-            // representable and the DXF reader normalises every other value.
-            if !line_spacing.factor.is_finite() || line_spacing.factor <= 0.0 {
-                return Err(degenerate_reason(
-                    REASON_TEXT_LINE_SPACING,
-                    &format!(
-                        "text line-spacing factor must be positive and finite, got {}",
-                        line_spacing.factor
-                    ),
-                ));
-            }
-        }
+        } => geometry::validate_text(
+            position,
+            *height,
+            *rotation,
+            *wrap_width,
+            *width_factor,
+            line_spacing,
+        ),
         SemanticGeometry::Shape {
             position,
             size,
             rotation,
             ..
-        } => {
-            if !finite(*position) {
-                return Err(degenerate("shape position is non-finite"));
-            }
-            if !size.is_finite() || *size <= 0.0 {
-                return Err(degenerate("shape size must be positive and finite"));
-            }
-            if !rotation.is_finite() {
-                return Err(degenerate("shape rotation is non-finite"));
-            }
-        }
+        } => geometry::validate_shape(position, *size, *rotation),
         SemanticGeometry::Opaque { .. } => {
             // Opaque geometry has no numeric content to judge; a style-only edit
             // of an imported proxy must remain possible.
+            Ok(())
         }
         SemanticGeometry::Image {
             origin,
@@ -454,275 +217,17 @@ pub fn validate_geometry(geometry: &SemanticGeometry) -> CadResult<()> {
             pixels,
             adjust,
             ..
-        } => {
-            if !finite(*origin) || !finite(*u) || !finite(*v) {
-                return Err(degenerate("image has a non-finite placement"));
-            }
-            if !pixels[0].is_finite()
-                || !pixels[1].is_finite()
-                || pixels[0] <= 0.0
-                || pixels[1] <= 0.0
-            {
-                return Err(degenerate(
-                    "image pixel dimensions must be positive and finite",
-                ));
-            }
-            // `u8` makes a value above 100 representable even though the DXF
-            // fields are percentages; reject it instead of clamping so a bad
-            // writer/stored row is reported rather than silently altered.
-            let ImageAdjust {
-                brightness,
-                contrast,
-                fade,
-                ..
-            } = adjust;
-            if *brightness > 100 || *contrast > 100 || *fade > 100 {
-                return Err(degenerate(
-                    "image brightness/contrast/fade must be within 0..=100",
-                ));
-            }
-        }
-        SemanticGeometry::Mask { boundary, .. } => {
-            if boundary.len() < 3 {
-                return Err(degenerate("mask boundary has fewer than three points"));
-            }
-            if !boundary.iter().all(|p| finite(*p)) {
-                return Err(degenerate("mask boundary has a non-finite point"));
-            }
-        }
-        SemanticGeometry::Compound(children) => {
-            if children.is_empty() {
-                return Err(degenerate("compound geometry has no children"));
-            }
-            for child in children {
-                validate_geometry(child)?;
-            }
-        }
-        SemanticGeometry::Dimension(dimension) => {
-            // Definition points and the measurement must be finite; an empty
-            // display is legal (a degenerate dimension that draws nothing).
-            if !dimension.definition().is_consistent() {
-                return Err(degenerate(
-                    "dimension definition is inconsistent or has a non-finite point",
-                ));
-            }
-            if !dimension.measurement().is_finite() {
-                return Err(degenerate("dimension measurement is non-finite"));
-            }
-            for child in dimension.display() {
-                validate_geometry(child)?;
-            }
-        }
-        SemanticGeometry::MultiLeader(multileader) => {
-            // The style snapshot, text, roots, lines and plane must be finite; a
-            // leader line needs at least one vertex (a source line with fewer is
-            // legal only because it draws nothing, so it is not rejected). The
-            // derived display is validated like a compound (ADR 0019 C/G).
-            let style = multileader.style();
-            if !style.landing_distance.is_finite()
-                || !style.landing_gap.is_finite()
-                || !style.arrowhead_size.is_finite()
-                || !style.text_height.is_finite()
-                || !style.scale_factor.is_finite()
-            {
-                return Err(degenerate("multileader style snapshot is non-finite"));
-            }
-            let text = multileader.text();
-            if !finite(text.location)
-                || !text.rotation.is_finite()
-                || !text.height.is_finite()
-                || !text.width.is_finite()
-            {
-                return Err(degenerate("multileader text is non-finite"));
-            }
-            for root in multileader.roots() {
-                if !finite(root.landing_point)
-                    || !finite(root.dogleg_vector)
-                    || !root.dogleg_length.is_finite()
-                {
-                    return Err(degenerate("multileader root is non-finite"));
-                }
-            }
-            for line in multileader.lines() {
-                if !line.points.iter().all(|p| finite(*p)) || !line.arrowhead_size.is_finite() {
-                    return Err(degenerate("multileader leader line is non-finite"));
-                }
-            }
-            let plane = multileader.plane();
-            if !finite(plane.origin) || !finite(plane.u) || !finite(plane.v) {
-                return Err(degenerate("multileader plane frame is non-finite"));
-            }
-            for child in multileader.display() {
-                validate_geometry(child)?;
-            }
-        }
-        SemanticGeometry::Table(table) => {
-            // A table's plane frame must be usable, every stored length finite
-            // and non-negative, every merge span inside the grid, and every
-            // derived display child valid. The total extent must stay positive:
-            // a zero-extent grid has nothing to draw and is not a meaningful
-            // write target.
-            let frame = table.frame();
-            if !finite(frame.origin) || !finite(frame.horizontal) || !finite(frame.normal) {
-                return Err(degenerate("table plane frame is non-finite"));
-            }
-            // The domain builders store unit directions; a stored non-unit frame
-            // would make the derived vertical a different length than the grid
-            // assumes, so require unit length here too.
-            if (length(frame.horizontal) - 1.0).abs() > 1e-6
-                || (length(frame.normal) - 1.0).abs() > 1e-6
-            {
-                return Err(degenerate(
-                    "table plane frame directions must be unit length",
-                ));
-            }
-            if table.columns().is_empty() || table.rows().is_empty() {
-                return Err(degenerate("table has no rows or columns"));
-            }
-            let mut total_width = 0.0;
-            for column in table.columns() {
-                if !column.width.is_finite() || column.width < 0.0 {
-                    return Err(degenerate(
-                        "table column width must be finite and non-negative",
-                    ));
-                }
-                total_width += column.width;
-            }
-            let mut total_height = 0.0;
-            for row in table.rows() {
-                if !row.height.is_finite() || row.height < 0.0 {
-                    return Err(degenerate(
-                        "table row height must be finite and non-negative",
-                    ));
-                }
-                total_height += row.height;
-            }
-            if total_width <= MIN_GEOMETRY_EXTENT || total_height <= MIN_GEOMETRY_EXTENT {
-                return Err(degenerate("table has no positive extent"));
-            }
-            for (row_index, row) in table.rows().iter().enumerate() {
-                for (column_index, cell) in row.cells.iter().enumerate() {
-                    if column_index >= table.columns().len()
-                        || column_index + cell.merge_width.max(1) as usize > table.columns().len()
-                        || row_index + cell.merge_height.max(1) as usize > table.rows().len()
-                    {
-                        return Err(degenerate("table cell or merge span lies outside the grid"));
-                    }
-                    if !cell.borders.top.double_spacing.is_finite()
-                        || !cell.borders.right.double_spacing.is_finite()
-                        || !cell.borders.bottom.double_spacing.is_finite()
-                        || !cell.borders.left.double_spacing.is_finite()
-                    {
-                        return Err(degenerate("table border spacing is non-finite"));
-                    }
-                    if cell.borders.top.double_spacing < 0.0
-                        || cell.borders.right.double_spacing < 0.0
-                        || cell.borders.bottom.double_spacing < 0.0
-                        || cell.borders.left.double_spacing < 0.0
-                    {
-                        return Err(degenerate(
-                            "table border double-line spacing must be non-negative",
-                        ));
-                    }
-                    if !cell.text_height.is_finite() || cell.text_height <= 0.0 {
-                        return Err(degenerate(
-                            "table cell text height must be positive and finite",
-                        ));
-                    }
-                    if !cell.rotation.is_finite() {
-                        return Err(degenerate("table cell text rotation must be finite"));
-                    }
-                }
-            }
-            // A stored `GRIDFORMAT` margin override must address a real cell and
-            // hold finite non-negative lengths: a negative inset cannot drive a
-            // text anchor and could not be written to a `CELLMARGIN` block.
-            for ((row, column), margins) in table.margin_overrides() {
-                if table.cell(row, column).is_none() {
-                    return Err(degenerate("table margin override points outside the grid"));
-                }
-                if !margins.is_valid() {
-                    return Err(degenerate(
-                        "table cell margin must be finite and non-negative",
-                    ));
-                }
-            }
-            // Merge coverage must be deterministic and non-overlapping. A cell
-            // already inside an earlier anchor is a covered cell (skipped); an
-            // anchor whose range reaches an already-covered cell is an overlap
-            // and is rejected rather than silently given a precedence.
-            let column_count = table.columns().len();
-            let mut covered = vec![vec![false; column_count]; table.rows().len()];
-            for (row_index, row) in table.rows().iter().enumerate() {
-                for (column_index, cell) in row.cells.iter().enumerate() {
-                    if covered[row_index][column_index] {
-                        continue;
-                    }
-                    let span_w = cell.merge_width.max(1) as usize;
-                    let span_h = cell.merge_height.max(1) as usize;
-                    for dr in 0..span_h {
-                        for dc in 0..span_w {
-                            let (r, c) = (row_index + dr, column_index + dc);
-                            if covered[r][c] {
-                                return Err(degenerate("table merge ranges overlap"));
-                            }
-                            covered[r][c] = true;
-                        }
-                    }
-                }
-            }
-            if table.display().is_empty() {
-                return Err(degenerate("table has no display geometry"));
-            }
-            for child in table.display() {
-                validate_geometry(child)?;
-            }
-        }
+        } => geometry::validate_image(origin, u, v, *pixels, adjust),
+        SemanticGeometry::Mask { boundary, .. } => geometry::validate_mask(boundary),
+        SemanticGeometry::Compound(children) => geometry::validate_compound(children),
+        SemanticGeometry::Dimension(dimension) => geometry::validate_dimension(dimension),
+        SemanticGeometry::MultiLeader(multileader) => geometry::validate_multileader(multileader),
+        SemanticGeometry::Table(table) => geometry::validate_table(table),
         SemanticGeometry::AttributeDefinition(definition) => {
-            validate_attribute_text(&definition.text, &definition.tag)?;
+            validate_attribute_text(&definition.text, &definition.tag)
         }
-        SemanticGeometry::Hatch(hatch) => {
-            // A hatch must have at least one loop with three finite vertices;
-            // bulges and seeds are finite; the derived display is validated like
-            // a compound. An empty display is legal only when every loop is
-            // still drawn (the boundary loops are always part of it).
-            let plane = hatch.plane();
-            if !finite(plane.normal) || !plane.elevation.is_finite() {
-                return Err(degenerate("hatch plane is non-finite"));
-            }
-            if hatch.loops().is_empty() {
-                return Err(degenerate("hatch has no boundary loops"));
-            }
-            for loop_ in hatch.loops() {
-                if loop_.points.len() < 3 {
-                    return Err(degenerate(
-                        "hatch boundary loop has fewer than three vertices",
-                    ));
-                }
-                if !loop_
-                    .points
-                    .iter()
-                    .all(|p| p[0].is_finite() && p[1].is_finite())
-                {
-                    return Err(degenerate("hatch boundary loop has a non-finite point"));
-                }
-                if !loop_.bulges.iter().all(|b| b.is_finite()) {
-                    return Err(degenerate("hatch boundary loop has a non-finite bulge"));
-                }
-            }
-            if !hatch
-                .seeds()
-                .iter()
-                .all(|p| p[0].is_finite() && p[1].is_finite())
-            {
-                return Err(degenerate("hatch seed point is non-finite"));
-            }
-            for child in hatch.display() {
-                validate_geometry(child)?;
-            }
-        }
+        SemanticGeometry::Hatch(hatch) => geometry::validate_hatch(hatch),
     }
-    Ok(())
 }
 
 /// Validate a [`Body3d`] before it is written.

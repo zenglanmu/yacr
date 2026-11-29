@@ -1,0 +1,369 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// The `cad_status` snapshot consumed by the frontend.
+///
+/// The field set is the frozen frontend contract: every key is always present,
+/// an unknown value is `null`, and a count is never fabricated. The **one**
+/// exception is the additive [`Self::opened_source`] key (ADR-0041 D5), which is
+/// serialized only for a reverse-engineered source so every other document's
+/// wire is unchanged. `error` is a technical, locale-neutral string from the
+/// real host state (a command/completion failure, a resource diagnostic or a
+/// render diagnostic); it is never a localized UI label. `import_progress`
+/// carries the real, live open progress while one is running (see
+/// [`CadImportProgress`]), `selection` the real current selection (see
+/// [`CadSelection`]) and `popup` the host's open modal popup (see
+/// [`CadPopup`]).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadStatus {
+    pub document_label: Option<String>,
+    pub entity_count: Option<u64>,
+    pub loading: bool,
+    /// Live import progress, or `null` when no import is running.
+    pub import_progress: Option<CadImportProgress>,
+    /// Live open-pipeline progress (ADR-0030 D9), or `null` when no open is
+    /// running.
+    ///
+    /// The carrier overlays its live stage (import → vendor → representations)
+    /// onto this field; [`super::super::CadSession::snapshot`] leaves it `None` and never
+    /// fabricates a stage. Once ready it is `null` again and
+    /// [`Self::open_summary`] keeps the terminal outcome.
+    pub open_progress: Option<CadOpenProgress>,
+    /// Whether the **current authoritative document** finished its open pipeline
+    /// (vendor settled, derived snapshot installed).
+    ///
+    /// Distinct from [`Self::loading`] (picker/import only): a vendor pass keeps
+    /// this `false` while NEW/OPEN stay available. It is `false` without a
+    /// document, and a failed/cancelled OPEN never flips it for the document that
+    /// was already open.
+    pub document_ready: bool,
+    /// Terminal summary of the last successful open (label, entities, vendor
+    /// outcome and bounded diagnostics), or `null`.
+    ///
+    /// Retained after readiness so a late-joining consumer reads it from the
+    /// status instead of relying on event replay ([`Self::document_ready`] is the
+    /// gate, this is the explanation).
+    pub open_summary: Option<CadOpenSummary>,
+    /// Provenance of the connector that opened the current document (ADR-0041
+    /// D5), or **absent**.
+    ///
+    /// Present only when the document's source connector has a
+    /// reverse-engineered spec (`dwg`, `dgn`, `skp`, `rvt`); `canWrite` reports
+    /// whether it also declares an export direction (see [`OpenedSource`]).
+    /// Absent for every other document: no document, a native `.ymodel`, a
+    /// public-spec connector (DXF/STEP/IFC/glTF/STL/OBJ/PLY/OFF), and after
+    /// New/Close. The `skip_serializing_if` keeps the wire byte-identical for
+    /// those documents, so this is a purely additive key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opened_source: Option<OpenedSource>,
+    /// The application domain the chrome renders for the current document
+    /// (ADR-0053 D2), or `null` without a document.
+    ///
+    /// Host truth: the document's named value, or the conservative derivation
+    /// (BIM data → `bim`, everything else → `cad2d`). It is an interface token,
+    /// not a claim about the import format; `openedSource` stays the provenance
+    /// key.
+    pub application_domain: Option<String>,
+    /// The session's 3D **body** visual-style token (`WIREFRAME`/`SHADED`), or
+    /// absent without a document. Session state only (no document field): it is
+    /// the value `VSCURRENT` stores and the Styles tray highlights.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual_style: Option<String>,
+    /// The document's construction-guide style (`tables/guides.json` style
+    /// row), or absent without a document. Additive: an older host omits it and
+    /// the panel falls back to the documented default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guide_style: Option<CadGuideStyle>,
+    /// Whether a shaded 3D body draws its edge overlay (`EDGES`), or absent on
+    /// an older host. Session state only; the Styles tray reads it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_edges: Option<bool>,
+    /// The session body edge-overlay colour (`EDGECOLOR`), or absent on an older
+    /// host. `None` is not serialized; the UI reads an absent value as "body
+    /// colour", which is also the reset state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_edge_color: Option<[u8; 3]>,
+    pub error: Option<String>,
+    /// Whether the host can start a **blank** document right now: the host
+    /// advertises the NEW capability and no open/import is in flight
+    /// ([`cad_host::HostCore::loading`]).
+    ///
+    /// A new drawing needs no source file, so this is deliberately independent
+    /// of [`Self::document_label`]: `true` in an empty session, unlike
+    /// [`Self::can_save`]/[`Self::can_plot`], which need an authoritative
+    /// document. It is a capability+state projection, never a guess.
+    pub can_new: bool,
+    pub can_open: bool,
+    /// Whether the host can save the **current** document right now: the host
+    /// advertises the SAVE capability, an authoritative document exists, no
+    /// open/import is in flight and no save/plot target chooser is pending
+    /// ([`cad_host::HostCore::save_pending`]).
+    ///
+    /// A capability+state projection: a host without a save dialog reports
+    /// `false` even with a document open, and the flag drops while a save or
+    /// plot gesture is still awaiting its target, so the command is never
+    /// advertised as available twice concurrently.
+    pub can_save: bool,
+    /// Whether the host can plot the **current** document right now: the host
+    /// advertises the PLOT capability with the same document/loading/pending
+    /// rules as [`Self::can_save`] (the host serialises both through one
+    /// pending-save slot).
+    ///
+    /// A capability+state projection, never derived from the file extension or
+    /// from a UI guess about the format.
+    pub can_plot: bool,
+    pub can_fit: bool,
+    pub backend: Option<String>,
+    pub adapter: Option<String>,
+    pub camera: Option<CadCamera>,
+    /// The current selection; always present, never `null`.
+    pub selection: CadSelection,
+    /// One tab per **paper-space** layout, in the authoritative descriptor
+    /// order; always present, never `null`. The synthetic `LayoutId(0)` "Model"
+    /// descriptor is excluded because model space is its own tab.
+    pub layouts: Vec<CadLayoutTab>,
+    /// The session's real active drawing space (model or one paper layout).
+    pub active_space: CadActiveSpace,
+    /// The editable BOM rows of the active drawing sheet, or `null` when the
+    /// document has no inserted BOM.
+    pub drawing_bom: Option<CadDrawingBom>,
+    pub pending_prompt: Option<super::super::api_prompt::CadPendingPrompt>,
+    /// One row per authoritative external reference (XREF), in the drawing's
+    /// stable reference-name (`BTreeMap`) order; always present, never `null`.
+    /// Empty when there is no document or the drawing declares no xrefs. A
+    /// reference that could not be loaded stays visible with its real status
+    /// and reason instead of being dropped.
+    pub references: Vec<CadReferenceStatus>,
+    /// One row per authoritative block definition; always present, never `null`.
+    pub blocks: Vec<CadBlockStatus>,
+    /// One row per **session-only** entity group; always present, never `null`.
+    pub groups: Vec<CadGroupStatus>,
+    /// One row per raster `IMAGE` entity in any space; always present, never `null`.
+    pub images: Vec<CadImageStatus>,
+    /// The active draw/measurement tool, or `null` when no capture is active.
+    pub tool: Option<CadTool>,
+    /// Whether idle pointer movement previews (tints) the entity under the
+    /// cursor. Session/display state only; defaults to `true`, matching
+    /// AutoCAD's `SELECTIONPREVIEW` initial `3` (on when no command is active),
+    /// and can be turned off with `HOVERPREVIEW`.
+    pub hover_preview: bool,
+    /// Whether object snapping is active in this session (ADR 0014 A.4).
+    ///
+    /// Session/display state only; defaults to `true` and can be flipped with
+    /// the `OSNAP` selector (F3). It is independent of the persisted
+    /// `view.overlays.snapHints` preference, which only gates the hint overlay.
+    pub snap_enabled: bool,
+    /// Whether the display grid overlay is enabled for this session (`GRID`,
+    /// F7).
+    ///
+    /// Session/display state only; defaults to `true` and can be flipped with the
+    /// `GRID` selector (F7). The grid itself is drawn only when this switch and
+    /// the persisted `view.overlays.grid` preference are both on, so this flag
+    /// alone does not mean the grid is visible. This is the **display** grid
+    /// only; grid snap is [`Self::snap_grid_enabled`].
+    pub grid_enabled: bool,
+    /// Whether **grid snap** is enabled for this session (`SNAP`, F9).
+    ///
+    /// Session/display state only; defaults to `false` (AutoCAD's initial `SNAP`
+    /// off) and can be flipped with the `SNAP` selector (F9). While on, a captured
+    /// point is quantised to the nearest multiple of [`Self::snap_spacing`] in X
+    /// and Y (never Z), before the `ORTHO` constraint. It never changes the drawing
+    /// database, history or a persisted preference, and it is not object snap.
+    pub snap_grid_enabled: bool,
+    /// The session grid-snap spacing in drawing units (`SNAPUNIT`).
+    ///
+    /// Always a finite, strictly positive number: the session setter refuses
+    /// anything else explicitly, so this field never carries `0`/`NaN`. The
+    /// default is `cad_app::DEFAULT_SNAP_SPACING` (10.0 drawing units — this
+    /// build's declared choice, since AutoCAD's initial value comes from the
+    /// template). Session sysvar state only, set with `SNAPUNIT <value>`.
+    pub snap_spacing: f64,
+    /// Whether the `ORTHO` drafting constraint is enabled for this session
+    /// (`ORTHO`, F8).
+    ///
+    /// Session/display state only; defaults to `false` (AutoCAD's initial `ORTHO`
+    /// off) and can be flipped with the `ORTHO` selector (F8). While on, the next
+    /// point entry of a drawing or measurement capture is constrained to a
+    /// horizontal or vertical direction from the tool's previous point. It never
+    /// changes the drawing database, history or a persisted preference, and it is
+    /// **not** grid snap (`SNAP`/F9 is the separate [`Self::snap_grid_enabled`]).
+    pub ortho_enabled: bool,
+    /// Whether the session text screen is open (`TEXTSCR` / `GRAPHSCR`).
+    ///
+    /// Session/display state only, projected from the session's own
+    /// `drafting_extras` token. `true` means a carrier whose chrome hosts the
+    /// text-screen surface shows this session's command history over the
+    /// drawing; `false` (the default) means the drawing is shown. It never
+    /// changes the document, history or a persisted preference.
+    #[serde(rename = "textScreen")]
+    pub text_screen: bool,
+    /// Whether the status-bar tray is shown (`TRAYSETTINGS`, default `true`).
+    ///
+    /// Session/display state only, projected from the session's own
+    /// `drafting_extras` token. A carrier's chrome hides its status-bar tray
+    /// (the icon/notification cluster) while this is `false`, and the Tray
+    /// Settings surface toggles the very same flag. It never changes the
+    /// document, history or a persisted preference.
+    #[serde(rename = "traySettings")]
+    pub tray_settings: bool,
+    /// Whether the session's PBR environment lighting is **image-based** (`IBL`).
+    ///
+    /// Session/display state only; the procedural-IBL render lane reads the same
+    /// token (`cad_app::PbrEnvironment::is_image_based`). Defaults to `true`
+    /// (image-based lighting is the shader's normal path); `IBL OFF` (or the
+    /// `LEGACY`/`0` spelling) reports `false` and falls back to the single
+    /// dominant light. It never changes the drawing, history or a preference.
+    #[serde(rename = "iblEnabled")]
+    pub ibl_enabled: bool,
+    /// The best current object-snap candidate's stable kind string (ADR 0014
+    /// A.7), or `null`.
+    ///
+    /// One of the real `cad_measure::SnapKind` keys (`"endpoint"`,
+    /// `"midpoint"`, `"center"`, `"quadrant"`, `"perpendicular"`,
+    /// `"intersection"`), derived from the same cached hint resolution the snap
+    /// overlay uses. Present only while a point prompt is active and a
+    /// candidate is in tolerance; `null` otherwise (no candidate, no prompt, or
+    /// snapping disabled). A `null` is never a swallowed error: a resolution
+    /// failure leaves this `null` and surfaces through [`CadStatus::error`].
+    pub snap_kind: Option<String>,
+    /// Whether the host is currently drawing its **own pointer crosshair** over
+    /// the CAD partition: a 2D view with a pointer position on the surface.
+    ///
+    /// The frontend hides the system cursor over the CAD partition exactly when
+    /// this is `true`, so the system arrow never sits on top of the drawn
+    /// crosshair — and, just as important, a **3D view keeps the system arrow**
+    /// (the crosshair is 2D-only, so blanking it there would leave no pointer at
+    /// all). Derived from the host's single cursor source
+    /// (`HostCore::cursor_world`), the same derivation fed to the renderer
+    /// transient, never from a guess about the view mode.
+    pub crosshair: bool,
+    /// The cursor's position in **world (drawing) coordinates**, or `null`.
+    ///
+    /// Wire shape: `cursorWorld: [x, y, z] | null`, always present. It is the
+    /// very same [`cad_app::Point3`] the renderer draws the crosshair from —
+    /// `HostCore::cursor_world`, the single host cursor source that is also fed to
+    /// `RenderSessionHandle::set_cursor_transient` and is only non-`None` for a
+    /// valid 2D view with a pointer on the surface — never a re-derived pointer
+    /// guess, so the readout can never disagree with the drawn crosshair.
+    ///
+    /// `null` means "no reliable world coordinate" (a 3D view, a pointer outside
+    /// the surface, or no session at all). It is **not** the origin: a session
+    /// without a cursor must render an em dash, never `0, 0, 0`.
+    pub cursor_world: Option<[f64; 3]>,
+    /// Count of verified successful authoritative document transitions caused by
+    /// an import. It is **not** a parsed-entity count and must not be read as
+    /// proof that no reparse happened.
+    pub import_count: u64,
+    pub frame_count: u64,
+    /// Typed command-window echo, oldest first; always present, never `null`.
+    ///
+    /// Bounded to [`cad_host::COMMAND_LOG_CAPACITY`] (200) with the oldest entry
+    /// dropped. Cleared when the authoritative document is replaced (open or
+    /// new), so a log from another drawing can never be shown. Observational
+    /// only; no entry feeds an input path, and no entry carries human-readable
+    /// message text.
+    pub command_log: Vec<CadCommandLogEntry>,
+    /// The open modal popup (ADR-0021 D1/D2), or `null` while none is open.
+    ///
+    /// Additive wire field: every other key is unchanged. The host projects its
+    /// own live popup state here (see `cad_ui_core::shell::projected_popup`), so
+    /// the main UI can reflect/test the real state instead of inferring it.
+    pub popup: Option<CadPopup>,
+    /// Whether a **grip drag** is armed right now
+    /// ([`cad_host::HostCore::grip_drag_active`]).
+    ///
+    /// Additive wire field (never `null`, always a real boolean): the host is the
+    /// only authority for the gesture, and the chrome needs it because the drag
+    /// writes nothing until the release — Escape must reach the host as `CANCEL`
+    /// to drop it. Without this flag the UI's Escape gate (which only knew about
+    /// an active **tool**) left the drag un-cancellable from the keyboard.
+    ///
+    /// It is **not** an active tool: [`Self::tool`] stays `null` during a drag,
+    /// so every tool-only affordance (Enter/`CONFIRM`, the tool prompt) keeps
+    /// behaving exactly as before. `dom-canvas` carriers never arm a grip drag
+    /// and therefore always report `false` (ADR 0024: no grip path there).
+    pub grip_drag: bool,
+    /// The host's performance metrics (see [`CadPerformance`]), or `null`.
+    ///
+    /// Additive optional block: every other key is unchanged. `None` means the
+    /// host published no metrics — an older host, or a carrier without a
+    /// sampler — and is **never** a fabricated zero. The consumer renders an em
+    /// dash for each absent metric instead of inventing a measurement.
+    pub performance: Option<CadPerformance>,
+    /// The host's UI theme (`"dark"` | `"light"`), always present.
+    ///
+    /// This is the persisted host preference
+    /// ([`cad_host::CadSettingKey::Theme`]) projected verbatim, never a UI-side
+    /// default: applying a theme also sets the model/paper canvas backgrounds,
+    /// so the chrome and the canvas cannot disagree.
+    pub theme: String,
+    /// The current view orientation (see [`CadViewOrientation`]), or `null`.
+    ///
+    /// Host truth from the authoritative viewport camera. `null` means "no
+    /// authoritative camera or a non-finite basis" (no document, or a camera the
+    /// host would not render) — never a fabricated orientation.
+    pub view: Option<CadViewOrientation>,
+    /// The document's stored `UNITS` readout settings, or **absent**.
+    ///
+    /// Additive optional block: no document and older hosts omit it, and the
+    /// readouts then keep their legacy fixed format. When present it is the
+    /// document header's own values (`length_format`/`length_precision`,
+    /// angle format/precision/base/direction), never a UI-side default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub units: Option<CadUnits>,
+    /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
+    /// always present, never `null`.
+    pub navigation: CadNavigation,
+    /// Screen-normalized constraint anchors (empty omitted).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub constraint_glyphs: Vec<CadConstraintGlyph>,
+    /// Persisted/session relation count (0 omitted).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub constraint_count: usize,
+}
+/// The document-dependent capability projection of [`CadStatus`]
+/// (`canNew`/`canSave`/`canPlot`).
+///
+/// Split from [`assemble_status`] so the rules are unit-testable without a
+/// live host: they are a pure function of the advertised host capabilities and
+/// the session's real open/loading/save-pending state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DocumentCapabilities {
+    /// See [`CadStatus::can_new`].
+    pub can_new: bool,
+    /// See [`CadStatus::can_save`].
+    pub can_save: bool,
+    /// See [`CadStatus::can_plot`].
+    pub can_plot: bool,
+}
+/// Project the host capability flags × the live session state onto the three
+/// document-dependent capability booleans.
+///
+/// The rules are the honest minimum, each clause backed by real host state:
+///
+/// * NEW needs the capability and an **idle** session (no open/import running);
+///   it deliberately does **not** need a document — a blank drawing needs no
+///   source file — and it stays available while the open pipeline is not ready,
+///   so the user can cancel or switch files (ADR-0030 D9).
+/// * SAVE/PLOT need the capability, an authoritative document, an **idle**
+///   session (no open/import running and no save/plot target chooser or export
+///   still pending) **and** a ready document: `document_ready` is `false` while
+///   the vendor pass of a newly opened document is still applying, and writing
+///   must not race it (ADR-0030 D9). The host serialises save and plot through
+///   the same pending slot, so neither is advertised while the other is in
+///   flight.
+pub(crate) fn document_capabilities(
+    capabilities: cad_platform::HostCapabilities,
+    has_document: bool,
+    loading: bool,
+    save_pending: bool,
+    document_ready: bool,
+) -> DocumentCapabilities {
+    let document_idle = has_document && !loading && !save_pending;
+    DocumentCapabilities {
+        can_new: capabilities.new && !loading,
+        can_save: capabilities.save && document_idle && document_ready,
+        can_plot: capabilities.plot && document_idle && document_ready,
+    }
+}

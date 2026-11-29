@@ -48,7 +48,7 @@ const TEXTURE_PNG: &[u8] = &[
 struct TempDir(PathBuf);
 
 impl TempDir {
-    fn new(label: &str) -> TempDir {
+    pub(crate) fn new(label: &str) -> TempDir {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
             "yacr-ymodel-texture-{label}-{}-{}",

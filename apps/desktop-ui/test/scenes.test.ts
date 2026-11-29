@@ -56,7 +56,8 @@ test('the concept tray carries a real Scenes panel, not a pending one', () => {
 });
 
 test('the panel restores, saves and deletes through the SCENE command', async () => {
-  const source = await readModule('domains/ui/DomainTray.tsx');
+  // The scenes body moved to the display-bodies module.
+  const source = await readModule('domains/ui/tray-display-bodies.tsx');
   assert.match(source, /readScenes\(invoke\)/);
   assert.match(source, /SCENE RESTORE \$\{scene\.name\}/);
   assert.match(source, /SCENE SAVE \$\{trimmed\}/);

@@ -16,7 +16,7 @@
 //   * every popup catalog key is declared once and resolves in both locales.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCatalog, readCss, readModule } from './helpers.ts';
+import { readCatalog, readCss, readModule, readShellSource } from './helpers.ts';
 import {
   aboutVersionText,
   closePopup,
@@ -275,11 +275,12 @@ test('the overlay keeps its chrome outside the body boundary and owns Escape', a
 });
 
 test('App always renders the shell and mounts the overlay from cad_status.popup', async () => {
-  const app = await readModule('App.tsx');
+  // The overlay is mounted by the rendered chrome; the state lives in `App`.
+  const app = await readShellSource();
   assert.match(app, /export function App\(\) \{\s*return <Shell \/>;/);
   assert.equal(app.includes('PopupRoot'), false);
   assert.equal(app.includes('popupBoot'), false);
-  assert.ok(app.includes("import { PopupOverlay } from './components/PopupOverlay.tsx';"));
+  assert.ok(app.includes("import { PopupOverlay } from '../components/PopupOverlay.tsx';"));
   assert.ok(app.includes('const popupOpen = status?.popup != null;'));
   // The overlay still takes the popup straight off the status (now optional-chained
   // in TS), never a constant or a local mirror of the state.
@@ -302,7 +303,8 @@ test('the File tab opens About through cad_open_popup, reflected by cad_status.p
   assert.equal(about.action, 'about');
   assert.equal(about.command, undefined, 'About is a shell action, never a router command');
 
-  const app = await readModule('App.tsx');
+  // The File action dispatch lives in the shell value.
+  const app = await readShellSource();
   assert.ok(app.includes("else if (action === 'about')"));
   assert.ok(app.includes("requestOpenPopup('about')"));
   assert.ok(app.includes('popupOpen,'));

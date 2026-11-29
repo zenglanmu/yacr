@@ -101,7 +101,13 @@ test('the MSAA level is a generic select row, written through cad_set_setting', 
 
   // Rendered by the shared select editor: no per-field branch in the dialog and
   // no carrier gate/disable on this row.
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The generic field editors split out of the dialog (`OptionControl.tsx`,
+  // re-exported through `OptionsFields.tsx`).
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(!dialog.includes('msaaMode'), 'no special case for this field');
   assert.ok(dialog.includes("case 'select':"), 'the generic select editor renders this row');
   assert.ok(dialog.includes('field.choiceKeyPrefix'));

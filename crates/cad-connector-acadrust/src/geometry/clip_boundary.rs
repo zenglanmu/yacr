@@ -54,7 +54,7 @@ pub(crate) struct ClipBoundaryRefusal {
 }
 
 impl ClipBoundaryRefusal {
-    fn new(code: &'static str, detail: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, detail: impl Into<String>) -> Self {
         Self {
             code,
             detail: detail.into(),

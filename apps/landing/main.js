@@ -308,6 +308,10 @@
     });
   }
 
+  /* `changelog.js` (a classic script loaded first) renders the fetched list; it
+     reads these helpers when the fetch resolves. */
+  window.YacrLanding = { doc, httpsUrl, setReleaseVersion, setReleaseDate, setReleaseUrl };
+
   /* -------------------------------------------------------------- downloads */
 
   async function hydrateDownloads() {
@@ -412,235 +416,22 @@
 
   /* -------------------------------------------------------------- changelog */
 
-  function bilingual(tag, zh, en) {
-    const node = doc.createElement(tag);
-    const zhNode = doc.createElement('span');
-    zhNode.className = 'lang--zh';
-    zhNode.textContent = zh;
-    const enNode = doc.createElement('span');
-    enNode.className = 'lang--en';
-    enNode.lang = 'en';
-    enNode.textContent = en;
-    node.append(zhNode, enNode);
-    return node;
-  }
-
-  function showChangelogFallback() {
-    const mount = doc.querySelector('[data-changelog]');
-    const loading = doc.querySelector('[data-changelog-loading]');
-    const list = doc.querySelector('[data-changelog-list]');
-    const fallback = doc.querySelector('[data-changelog-fallback]');
-    if (loading) loading.hidden = true;
-    if (list) {
-      list.hidden = true;
-      list.replaceChildren();
-    }
-    if (fallback) fallback.hidden = false;
-    if (mount) mount.setAttribute('aria-busy', 'false');
-  }
-
-  function buildRelease(release, index) {
-    const latest = index === 0;
-    const version = release.version.trim();
-    const panelId = `cl-panel-${index}`;
-
-    const item = doc.createElement('li');
-    item.className = latest ? 'cl-release cl-release--latest is-open' : 'cl-release';
-
-    const head = doc.createElement('div');
-    head.className = 'cl-release-head';
-
-    const main = doc.createElement('div');
-    main.className = 'cl-head-main';
-
-    const heading = doc.createElement('h3');
-    heading.className = 'cl-version';
-    heading.textContent = version;
-
-    if (latest) {
-      const badge = bilingual('span', '最新', 'LATEST');
-      badge.className = 'cl-latest';
-      heading.append(' ', badge);
-    }
-
-    const meta = doc.createElement('p');
-    meta.className = 'cl-meta';
-
-    if (typeof release.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(release.date.trim())) {
-      const date = release.date.trim();
-      const time = doc.createElement('time');
-      time.dateTime = date;
-      time.textContent = date;
-      meta.append(time);
-    }
-
-    const title = typeof release.title === 'string' ? release.title.trim() : '';
-    const genericTitle = `yacr ${version}`;
-    if (title && title.toLowerCase() !== genericTitle.toLowerCase()) {
-      const titleNode = doc.createElement('span');
-      titleNode.className = 'cl-title';
-      titleNode.textContent = title;
-      if (meta.childNodes.length) meta.append(doc.createTextNode(' · '));
-      meta.append(titleNode);
-    }
-
-    const groups = release.sections.filter(
-      (section) => section && typeof section === 'object'
-    );
-    if (meta.childNodes.length) meta.append(doc.createTextNode(' · '));
-    meta.append(bilingual('span', `${groups.length} 个分组`, `${groups.length} sections`));
-
-    main.append(heading, meta);
-
-    const actions = doc.createElement('div');
-    actions.className = 'cl-head-actions';
-
-    const url = httpsUrl(release.url);
-    if (url) {
-      const link = doc.createElement('a');
-      link.className = 'cl-full-link';
-      link.href = url;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.append(bilingual('span', '查看完整发布说明', 'Full release notes'));
-      const ext = doc.createElement('span');
-      ext.className = 'ext';
-      ext.setAttribute('aria-hidden', 'true');
-      ext.textContent = '↗';
-      link.append(ext);
-      actions.append(link);
-    }
-
-    const toggle = doc.createElement('button');
-    toggle.className = 'cl-toggle';
-    toggle.type = 'button';
-    toggle.setAttribute('aria-expanded', String(latest));
-    toggle.setAttribute('aria-controls', panelId);
-
-    const togglePrefix = doc.createElement('span');
-    togglePrefix.className = 'sr-only';
-    togglePrefix.textContent = `${version} `;
-    const closedLabel = bilingual('span', '展开', 'Expand');
-    closedLabel.className = 'cl-when-closed';
-    const openLabel = bilingual('span', '收起', 'Collapse');
-    openLabel.className = 'cl-when-open';
-    const chevron = doc.createElement('span');
-    chevron.className = 'cl-chevron';
-    chevron.setAttribute('aria-hidden', 'true');
-    toggle.append(togglePrefix, closedLabel, openLabel, chevron);
-    actions.append(toggle);
-
-    const panel = doc.createElement('div');
-    panel.className = 'cl-panel';
-    panel.id = panelId;
-    panel.hidden = !latest;
-
-    let renderedGroups = 0;
-    groups.forEach((group) => {
-      const headingText = typeof group.heading === 'string' ? group.heading.trim() : '';
-      const entries = Array.isArray(group.items)
-        ? group.items.filter((entry) => typeof entry === 'string' && entry.trim())
-        : [];
-      if (!headingText && !entries.length) return;
-
-      const block = doc.createElement('section');
-      block.className = 'cl-group';
-      if (headingText) {
-        const groupHeading = doc.createElement('h4');
-        groupHeading.textContent = headingText;
-        block.append(groupHeading);
-      }
-      if (entries.length) {
-        const list = doc.createElement('ul');
-        entries.forEach((entry) => {
-          const entryNode = doc.createElement('li');
-          entryNode.textContent = entry.trim();
-          list.append(entryNode);
-        });
-        block.append(list);
-      }
-      panel.append(block);
-      renderedGroups += 1;
-    });
-
-    if (!renderedGroups) {
-      const empty = doc.createElement('p');
-      empty.className = 'cl-empty';
-      empty.append(
-        bilingual(
-          'span',
-          '这个 tag 没有分组条目；完整发布说明在 GitHub 上。',
-          'No grouped entries for this tag; the full release notes are on GitHub.'
-        )
-      );
-      panel.append(empty);
-    }
-
-    toggle.addEventListener('click', () => {
-      const isOpen = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', String(!isOpen));
-      panel.hidden = isOpen;
-      item.classList.toggle('is-open', !isOpen);
-    });
-
-    head.append(main, actions);
-    item.append(head, panel);
-    return item;
-  }
-
-  function renderChangelog(releases) {
-    const mount = doc.querySelector('[data-changelog]');
-    const loading = doc.querySelector('[data-changelog-loading]');
-    const list = doc.querySelector('[data-changelog-list]');
-    const fallback = doc.querySelector('[data-changelog-fallback]');
-    if (!mount || !list) return;
-
-    const valid = releases
-      .filter(
-        (release) =>
-          release &&
-          typeof release === 'object' &&
-          typeof release.version === 'string' &&
-          release.version.trim() &&
-          Array.isArray(release.sections)
-      )
-      .slice(0, 30);
-
-    if (!valid.length) {
-      showChangelogFallback();
-      return;
-    }
-
-    valid.forEach((release, index) => {
-      list.append(buildRelease(release, index));
-    });
-
-    if (loading) loading.hidden = true;
-    if (fallback) fallback.hidden = true;
-    list.hidden = false;
-    mount.setAttribute('aria-busy', 'false');
-
-    const latest = valid[0];
-    setReleaseVersion(latest.version);
-    setReleaseDate(latest.date);
-    setReleaseUrl(latest.url);
-  }
 
   async function hydrateChangelog() {
     let data;
     try {
       const response = await fetch('./changelog.json', { cache: 'no-store' });
       if (!response.ok) {
-        showChangelogFallback();
+        window.YacrLandingRender.showFallback();
         return;
       }
       data = await response.json();
     } catch (_error) {
-      showChangelogFallback();
+      window.YacrLandingRender.showFallback();
       return;
     }
 
-    renderChangelog(data && Array.isArray(data.releases) ? data.releases : []);
+    window.YacrLandingRender.render(data && Array.isArray(data.releases) ? data.releases : []);
   }
 
   hydrateChangelog();

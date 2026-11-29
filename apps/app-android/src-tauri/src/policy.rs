@@ -222,7 +222,10 @@ mod tests {
         // The tick must flush the shared profile, not a locally built envelope:
         // that is what keeps `cad_status` and the pushed `status-changed` bytes
         // identical on this carrier (and the carrier `native-below`).
-        let tick = include_str!("host/tick.rs");
+        let tick = concat!(
+            include_str!("host/tick.rs"),
+            include_str!("host/tick_evidence.rs")
+        );
         assert!(
             tick.contains("HostProfile::native_below()"),
             "the tick must flush with the native-below profile"
@@ -237,8 +240,16 @@ mod tests {
     fn the_four_frozen_jni_symbols_are_defined_in_this_crate() {
         // The Kotlin lane (parallel implementation) declares exactly these
         // `external fun`s; a symbol rename links to nothing at runtime.
-        let surface = include_str!("surface.rs");
-        let platform = include_str!("platform.rs");
+        let surface = concat!(
+            include_str!("surface.rs"),
+            include_str!("surface/frame.rs"),
+            include_str!("surface/refusal.rs")
+        );
+        let platform = concat!(
+            include_str!("platform.rs"),
+            include_str!("platform/android_files.rs"),
+            include_str!("platform/load_file.rs")
+        );
         for symbol in JNI_SYMBOLS {
             let definition = format!("fn {symbol}");
             assert!(

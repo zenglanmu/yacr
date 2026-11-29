@@ -114,7 +114,7 @@ impl Candidate {
     /// Prefer a candidate whose tangent points lie on both picked arcs, then the
     /// one nearest the two picks. An exact score tie keeps the incumbent (the
     /// first candidate in loop order), so the winner is deterministic.
-    fn outranks(&self, other: &Self) -> bool {
+    pub(crate) fn outranks(&self, other: &Self) -> bool {
         match (self.feasible, other.feasible) {
             (true, false) => true,
             (false, true) => false,

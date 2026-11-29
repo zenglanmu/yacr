@@ -193,7 +193,8 @@ test('Enter on a typed argument keeps the line instead of the bare suggestion', 
     model.includes('splitCommandText(command).argument === null'),
     'the Enter line must keep a typed argument',
   );
-  const app = await readModule('App.tsx');
+  // The recording and the router lane live in the command funnel seam.
+  const app = await readModule('shell/use-command-funnel.ts');
   assert.ok(
     app.includes('commandHistory.appendCommand(result.command)'),
     'history stores the full admitted line',

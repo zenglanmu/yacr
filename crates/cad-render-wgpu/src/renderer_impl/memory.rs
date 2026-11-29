@@ -42,21 +42,22 @@ impl Renderer {
     /// frame-path dependency.
     pub fn gpu_memory_report(&self) -> GpuMemoryReport {
         self.refresh_gpu_budget_from_probe();
-        self.gpu_memory
-            .report(self.device.is_some(), self.allocator_facts())
+        self.gpu
+            .gpu_memory
+            .report(self.gpu.device.is_some(), self.allocator_facts())
     }
 
     /// The memory budget policy in force (see [`Renderer::set_gpu_budget`] and
     /// [`Renderer::set_gpu_budget_config`]).
     pub fn gpu_budget(&self) -> GpuBudget {
         self.refresh_gpu_budget_from_probe();
-        self.gpu_memory.budget()
+        self.gpu.gpu_memory.budget()
     }
 
     /// The VRAM-relative configuration in force (see
     /// [`Renderer::set_gpu_budget_config`]).
     pub fn gpu_budget_config(&self) -> GpuBudgetConfig {
-        self.gpu_budget_config
+        self.gpu.gpu_budget_config
     }
 
     /// Replace the memory budget policy.
@@ -73,9 +74,9 @@ impl Renderer {
     /// [`Renderer::gpu_budget_config`]'s `explicit_bytes` so a later VRAM probe
     /// cannot silently override the caller's choice.
     pub fn set_gpu_budget(&mut self, budget: GpuBudget) {
-        self.gpu_budget_config.explicit_bytes = Some(budget.cap_bytes.unwrap_or(0));
-        self.gpu_budget_config.refuse_at = budget.refuse_at;
-        self.gpu_memory.set_budget(budget);
+        self.gpu.gpu_budget_config.explicit_bytes = Some(budget.cap_bytes.unwrap_or(0));
+        self.gpu.gpu_budget_config.refuse_at = budget.refuse_at;
+        self.gpu.gpu_memory.set_budget(budget);
     }
 
     /// Replace the VRAM-relative policy (see [`GpuBudgetConfig`]).
@@ -85,7 +86,7 @@ impl Renderer {
     /// now; otherwise the cached probe is reused, so a policy change never adds a
     /// driver query.
     pub fn set_gpu_budget_config(&mut self, config: GpuBudgetConfig) {
-        self.gpu_budget_config = config;
+        self.gpu.gpu_budget_config = config;
         self.refresh_gpu_budget_from_probe();
     }
 
@@ -112,16 +113,18 @@ impl Renderer {
         let probe = self.ensure_vram_probe();
         let vram = probe.as_ref().map(VramProbe::summary);
         let proxy = vram.map(|vram| vram.total_bytes);
-        self.gpu_memory
-            .set_resolved(self.gpu_budget_config.resolve(proxy), vram);
+        self.gpu
+            .gpu_memory
+            .set_resolved(self.gpu.gpu_budget_config.resolve(proxy), vram);
     }
 
     /// The cached probe, probing this device on first use.
     fn ensure_vram_probe(&self) -> Option<VramProbe> {
         // Cloned before locking so the closure does not borrow `self` while the
         // cache guard is held; a `wgpu::Device` clone is a cheap handle bump.
-        let device = self.device.clone();
+        let device = self.gpu.device.clone();
         let mut cache = self
+            .gpu
             .gpu_vram
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -157,7 +160,7 @@ impl Renderer {
     /// reason for the downgrade (see
     /// [`Renderer::pulled_state`](crate::Renderer::pulled_state)).
     pub fn gpu_budget_refusal(&self) -> Option<GpuMemoryRefusal> {
-        self.gpu_memory.refusal()
+        self.gpu.gpu_memory.refusal()
     }
 
     /// Charge `bytes` against `category` and return the drop guard that releases
@@ -166,7 +169,7 @@ impl Renderer {
     /// Call this **immediately after** creating the resource, so the ledger's peak
     /// covers the transient of a re-upload.
     pub(crate) fn gpu_charge(&self, category: GpuMemoryCategory, bytes: u64) -> GpuCharge {
-        self.gpu_memory.charge(category, bytes)
+        self.gpu.gpu_memory.charge(category, bytes)
     }
 
     /// Admit `parts` against the budget, mapping a refusal onto the crate's
@@ -180,7 +183,8 @@ impl Renderer {
         &self,
         parts: &[(GpuMemoryCategory, u64)],
     ) -> Result<(), CadError> {
-        self.gpu_memory
+        self.gpu
+            .gpu_memory
             .admit(parts)
             .map_err(|refusal| CadError::GpuFailure(refusal.message().to_string()))
     }
@@ -191,7 +195,10 @@ impl Renderer {
         &self,
         parts: &[(GpuMemoryCategory, u64)],
     ) -> Result<(), RenderError> {
-        self.gpu_memory.admit(parts).map_err(RenderError::GpuMemory)
+        self.gpu
+            .gpu_memory
+            .admit(parts)
+            .map_err(RenderError::GpuMemory)
     }
 
     /// The device allocator's own report as plain numbers, if the backend has one.
@@ -202,7 +209,7 @@ impl Renderer {
     fn allocator_facts(&self) -> Option<AllocatorFacts> {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let report = self.device.as_ref()?.generate_allocator_report()?;
+            let report = self.gpu.device.as_ref()?.generate_allocator_report()?;
             Some(AllocatorFacts {
                 allocated_bytes: report.total_allocated_bytes,
                 reserved_bytes: report.total_reserved_bytes,
@@ -221,16 +228,16 @@ impl Renderer {
     /// depth, the selection-flags table and control buffer, and the pulled camera
     /// uniform. Cluster-owned charges release themselves when the cluster drops.
     pub(crate) fn clear_standalone_charges(&mut self) {
-        self.unit_quad_charge = None;
-        self.target_charge = None;
-        self.depth_charge = None;
-        self.overlay_target_charge = None;
-        self.overlay_depth_charge = None;
-        self.pick_target_charge = None;
-        self.pick_depth_charge = None;
-        self.flags_texture_charge = None;
-        self.flags_ctl_charge = None;
-        self.pulled_camera_charge = None;
+        self.targets.unit_quad_charge = None;
+        self.targets.target_charge = None;
+        self.targets.depth_charge = None;
+        self.targets.overlay_target_charge = None;
+        self.targets.overlay_depth_charge = None;
+        self.targets.pick_target_charge = None;
+        self.targets.pick_depth_charge = None;
+        self.targets.flags_texture_charge = None;
+        self.targets.flags_ctl_charge = None;
+        self.targets.pulled_camera_charge = None;
     }
 
     /// Create a texture, classifying a device out-of-memory report as the explicit
@@ -259,7 +266,8 @@ impl Renderer {
         allocation_guard(device, || device.create_texture(descriptor)).map_err(
             |error| match error {
                 PulledAllocationError::OutOfMemory(message) => RenderError::GpuMemory(
-                    self.gpu_memory
+                    self.gpu
+                        .gpu_memory
                         .device_out_of_memory(category, requested_bytes, message),
                 ),
                 PulledAllocationError::Other(message) => RenderError::Frame(format!(
@@ -273,6 +281,6 @@ impl Renderer {
     /// Drop a recorded refusal (a staging attempt that succeeded must not leave a
     /// stale verdict for the next status read).
     pub(crate) fn clear_gpu_memory_refusal(&self) {
-        self.gpu_memory.clear_refusal();
+        self.gpu.gpu_memory.clear_refusal();
     }
 }

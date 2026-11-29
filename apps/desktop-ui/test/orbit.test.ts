@@ -333,7 +333,8 @@ test('the hostProfile orbit capability is validated strictly by its own reader',
     assert.throws(() => parseOrbitCapability(value), /CAD_STATUS_INVALID/, JSON.stringify(value));
   }
   // The status parser delegates to that reader instead of carrying a second copy.
-  const status = await readModule('cad/cad-status.ts');
+  // The wire parser split out of `cad-status.ts`.
+  const status = await readModule('cad/cad-status-parse.ts');
   assert.ok(status.includes('parseOrbitCapability(profile.orbit)'), 'the parser calls the extracted rule');
   assert.equal(status.includes("typeof profile.orbit !== 'boolean'"), false, 'no duplicate orbit rule in the parser');
 });

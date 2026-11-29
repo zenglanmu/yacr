@@ -15,7 +15,7 @@ import {
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { admitCommandText, isSupportedCommand } from '../src/commands/commands.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readModule, readShellSource } from './helpers.ts';
 
 test('the selector is the bare ABOUT word, case- and whitespace-insensitive', () => {
   assert.equal(ABOUT_COMMAND, 'ABOUT');
@@ -71,7 +71,9 @@ test('the catalog exposes ABOUT exactly once, appended, with the existing key', 
 });
 
 test('the typed command and the File tab share requestOpenPopup(about)', async () => {
-  const app = await readModule('App.tsx');
+  // The opener wiring was split: `App.tsx` wires the selector, `shell/shell-value.ts`
+  // the File tab's action token.
+  const app = await readShellSource();
   // The local selector is wired to the one existing dialog opener.
   assert.ok(
     app.includes("openAbout: () => requestOpenPopup('about')"),

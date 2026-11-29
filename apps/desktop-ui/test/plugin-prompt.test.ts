@@ -8,7 +8,7 @@
 // asserted as source contracts (no test here mounts React).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readModule } from './helpers.ts';
+import { readModule, readShellSource } from './helpers.ts';
 import { parseCadStatus, parseCadPendingPrompt, pendingPromptOf } from '../src/cad/cad-status.ts';
 import { pluginPromptIntent, submitPluginPrompt } from '../src/commands/plugin-prompt.ts';
 import { setToolText } from '../src/tools/text.ts';
@@ -225,7 +225,8 @@ test('the prompt branch runs before the command lane, in both the hook and the s
 
   // The shell gives Enter/Escape to the prompt from the drawing surface, before
   // the panel-closing Escape branch.
-  const app = await readModule('App.tsx');
+  // The key handler and the shell value are two seams now.
+  const app = await readShellSource();
   assert.ok(app.includes('const pluginPromptPending = status?.pendingPrompt != null;'));
   assert.ok(app.includes('promptPending: pluginPromptPending,'));
   const keysAt = app.indexOf("toolCommandForKey(event.key, {");

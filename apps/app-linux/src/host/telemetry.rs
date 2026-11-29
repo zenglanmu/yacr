@@ -23,7 +23,7 @@ pub(super) enum CadFrameLogState {
 }
 
 impl CadFrameLogState {
-    pub(super) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Presented => "presented",
             Self::Waiting => "waiting",

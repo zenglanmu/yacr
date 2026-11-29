@@ -1,0 +1,387 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+#[test]
+pub(crate) fn a_concave_polygon_boundary_cuts_the_notch_out_of_a_line() {
+    // At y = 8 the L only spans x ∈ [0, 6]; its envelope would keep x ∈ [0, 10].
+    let member = line_entity(11, SpaceId::Block(BlockId(1)), p(-2.0, 8.0), p(12.0, 8.0));
+    let db = block_db(
+        member,
+        Transform3::identity(),
+        Some(clip_polygon(&l_shape())),
+    );
+    let rep = expand(&db);
+    assert_eq!(
+        rep.completeness,
+        Completeness::Complete,
+        "{:?}",
+        rep.completeness
+    );
+    assert!(rep.diagnostics.is_empty(), "{:?}", rep.diagnostics);
+    let runs = lines(&rep);
+    assert_eq!(
+        runs.len(),
+        1,
+        "one inside span, not two and not the envelope"
+    );
+    let (a, b) = (runs[0][0], runs[0][1]);
+    assert!((a.x).abs() < 1e-9 && (a.y - 8.0).abs() < 1e-9, "{a:?}");
+    assert!(
+        (b.x - 6.0).abs() < 1e-9 && (b.y - 8.0).abs() < 1e-9,
+        "{b:?}"
+    );
+}
+#[test]
+pub(crate) fn a_concave_polygon_boundary_keeps_exactly_the_polygon_area_of_a_filled_mesh() {
+    let mut member = line_entity(11, SpaceId::Block(BlockId(1)), p(0.0, 0.0), p(0.0, 0.0));
+    member.geometry = SemanticGeometry::Mesh(square_mesh());
+    let db = block_db(
+        member,
+        Transform3::identity(),
+        Some(clip_polygon(&l_shape())),
+    );
+    let rep = expand(&db);
+    assert_eq!(
+        rep.completeness,
+        Completeness::Complete,
+        "{:?}",
+        rep.diagnostics
+    );
+    let area = clipped_mesh_area(&rep);
+    assert!(
+        (area - 76.0).abs() < 1e-9,
+        "the L keeps 76 of the quad's 100; got {area}"
+    );
+    // Every surviving vertex is inside the ring (boundary inclusive).
+    let region = WorldRectBoundary::ring(&l_shape()).expect("the L is a simple ring");
+    for fragment in &rep.fragments {
+        if let DisplayPrimitive::Mesh(mesh) = &fragment.primitive {
+            for vertex in &mesh.vertices {
+                assert!(
+                    region.contains([vertex.x, vertex.y]),
+                    "clipped vertex ({}, {}) leaked out of the ring",
+                    vertex.x,
+                    vertex.y
+                );
+            }
+        }
+    }
+}
+#[test]
+pub(crate) fn a_conic_is_sliced_analytically_to_a_concave_polygon_boundary() {
+    // A circle of radius 4 at (5,5) crosses the L's notch; the visible arcs stay
+    // analytic slices (no chords, no full circle) whose midpoints are inside.
+    let member = circle_entity(11, SpaceId::Block(BlockId(1)), p(5.0, 5.0), 4.0);
+    let db = block_db(
+        member,
+        Transform3::identity(),
+        Some(clip_polygon(&l_shape())),
+    );
+    let rep = expand(&db);
+    assert_eq!(
+        rep.completeness,
+        Completeness::Complete,
+        "{:?}",
+        rep.diagnostics
+    );
+    let region = WorldRectBoundary::ring(&l_shape()).expect("the L is a simple ring");
+    let mut slices = 0;
+    let mut sweep = 0.0;
+    for fragment in &rep.fragments {
+        if let DisplayPrimitive::Conic(conic) = &fragment.primitive {
+            slices += 1;
+            assert!(!conic.full, "a clipped circle is not a full circle");
+            assert_eq!(fragment.precision, Precision::Analytic);
+            sweep += conic.sweep.abs();
+            let t = conic.start + conic.sweep * 0.5;
+            let midpoint = [
+                conic.center.x + conic.major.x * t.cos() + conic.minor.x * t.sin(),
+                conic.center.y + conic.major.y * t.cos() + conic.minor.y * t.sin(),
+            ];
+            assert!(
+                region.contains(midpoint),
+                "a conic slice midpoint ({}, {}) left the ring",
+                midpoint[0],
+                midpoint[1]
+            );
+        }
+    }
+    assert!(slices >= 1, "the circle does cross the ring");
+    assert!(
+        sweep < std::f64::consts::TAU - 1e-9,
+        "the outside arc is dropped, not kept"
+    );
+}
+#[test]
+pub(crate) fn an_axis_aligned_rectangle_keeps_exactly_the_pre_polygon_output() {
+    // The old path: the axis-aligned oracle plus the half-plane polyline clipper.
+    let member = line_entity(11, SpaceId::Block(BlockId(1)), p(-5.0, -3.0), p(7.0, 6.0));
+    let clip = clip_rect(-1.3, -0.7, 2.9, 1.1, true);
+    let transform = Transform3::translation(p(0.4, -0.2));
+    let db = block_db(member, transform, Some(clip.clone()));
+    let rep = expand(&db);
+
+    let old = cad_representation_old_rect(
+        &clip,
+        &transform,
+        &[
+            transform.apply_point(p(-5.0, -3.0)),
+            transform.apply_point(p(7.0, 6.0)),
+        ],
+    );
+    let runs = lines(&rep);
+    assert_eq!(runs.len(), old.len());
+    for (got, expected) in runs.iter().zip(&old) {
+        assert_eq!(got, expected, "byte-identical rectangle output");
+    }
+}
+/// The pre-polygon rectangle path, spelled out so byte identity is a real
+/// comparison and not a restatement of the new code.
+pub(crate) fn cad_representation_old_rect(
+    clip: &BlockClip,
+    transform: &Transform3,
+    world_points: &[Point3],
+) -> Vec<Vec<Point3>> {
+    let rect = block_clip_rect(clip, transform)
+        .expect("the oracle accepts an axis-aligned rectangle")
+        .expect("an active clip");
+    let center = [
+        (rect.min[0] + rect.max[0]) * 0.5,
+        (rect.min[1] + rect.max[1]) * 0.5,
+    ];
+    let half = [
+        (rect.max[0] - rect.min[0]) * 0.5,
+        (rect.max[1] - rect.min[1]) * 0.5,
+    ];
+    clip_polyline_to_rect(world_points, center, half)
+}
+#[test]
+pub(crate) fn the_axis_aligned_boundary_equals_the_oracle_rectangle() {
+    let clip = clip_rect(-1.3, -0.7, 2.9, 1.1, true);
+    let transform = Transform3::translation(p(3.0, 4.0)).matrix_mul(&Transform3::scale(2.5));
+    let oracle = block_clip_rect(&clip, &transform)
+        .unwrap()
+        .expect("an active clip");
+    let boundary = block_clip_boundary(&clip, &transform)
+        .unwrap()
+        .expect("an active clip");
+    let (min, max) = boundary.as_rect().expect("still the rectangle path");
+    assert_eq!(min, oracle.min);
+    assert_eq!(max, oracle.max);
+    assert_eq!(boundary.pieces().len(), 1);
+}
+#[test]
+pub(crate) fn text_and_mask_are_kept_and_reported() {
+    let mut b = empty_db();
+    b.insert_block(BlockDefinition {
+        id: BlockId(1),
+        entities: vec![EntityId(11), EntityId(12)],
+        dynamic_visibility: None,
+    })
+    .unwrap();
+    let mut text = line_entity(11, SpaceId::Block(BlockId(1)), p(0.0, 0.0), p(0.0, 0.0));
+    text.object.type_key = "AcDbText".into();
+    text.geometry = SemanticGeometry::Text {
+        text: "O".into(),
+        position: p(0.0, 0.0),
+        style: StyleId(0),
+        height: 1.0,
+        rotation: 0.0,
+        font: None,
+        h_align: TextAlignH::Left,
+        v_align: TextAlignV::Baseline,
+        wrap_width: None,
+        width_factor: 1.0,
+        line_spacing: cad_domain::TextLineSpacing::default(),
+        mirrored: false,
+    };
+    b.insert_entity(text).unwrap();
+    let mut mask = line_entity(12, SpaceId::Block(BlockId(1)), p(0.0, 0.0), p(0.0, 0.0));
+    mask.object.type_key = "AcDbWipeout".into();
+    mask.geometry = SemanticGeometry::Mask {
+        boundary: vec![p(-2.0, -2.0), p(2.0, -2.0), p(2.0, 2.0), p(-2.0, 2.0)],
+        inverted: false,
+    };
+    b.insert_entity(mask).unwrap();
+    b.insert_entity(insert_entity(1, SpaceId::Model, 1, 0.0))
+        .unwrap();
+    let attributes = EntityRenderAttributes {
+        clip: Some(clip_rect(-1.0, -1.0, 1.0, 1.0, true)),
+        ..EntityRenderAttributes::default()
+    };
+    b.set_entity_render_attributes(EntityId(1), attributes)
+        .unwrap();
+    let db = b.finish().unwrap();
+
+    let rep = expand(&db);
+    assert!(matches!(rep.completeness, Completeness::Partial(_)));
+    let mut saw_text = false;
+    let mut saw_mask = false;
+    for fragment in &rep.fragments {
+        match &fragment.primitive {
+            DisplayPrimitive::Text { .. } => saw_text = true,
+            DisplayPrimitive::Mask { .. } => saw_mask = true,
+            _ => {}
+        }
+    }
+    assert!(saw_text && saw_mask, "both primitives stay, unclipped");
+    let reported = rep
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == "representation.xclip_primitive_unsupported")
+        .count();
+    assert_eq!(reported, 2, "one report per unclippable primitive");
+}
+#[test]
+pub(crate) fn a_nested_rectangle_is_refined_against_a_concave_parent_boundary() {
+    // Outer boundary = the L (block-local on INSERT 1), inner = a rectangle that
+    // covers everything (block-local on INSERT 13). rect ∩ concave ring must keep
+    // the L, not the rectangle and not the L's envelope.
+    let db = nested_clip_db_with_line(
+        Some(clip_polygon(&l_shape())),
+        Some(clip_rect(-100.0, -100.0, 100.0, 100.0, true)),
+        p(-5.0, 8.0),
+        p(8.0, 8.0),
+    );
+    let rep = expand(&db);
+    assert_eq!(
+        rep.completeness,
+        Completeness::Complete,
+        "{:?}",
+        rep.diagnostics
+    );
+    let runs = lines(&rep);
+    assert_eq!(runs.len(), 1);
+    let (a, b) = (runs[0][0], runs[0][1]);
+    assert!((a.x).abs() < 1e-9 && (a.y - 8.0).abs() < 1e-9, "{a:?}");
+    assert!(
+        (b.x - 6.0).abs() < 1e-9 && (b.y - 8.0).abs() < 1e-9,
+        "{b:?}"
+    );
+    // The instance path still names the INSERT chain the member came through.
+    let fragment = rep
+        .fragments
+        .iter()
+        .find(|fragment| matches!(&fragment.primitive, DisplayPrimitive::Lines(_)))
+        .expect("the clipped line fragment");
+    assert_eq!(
+        fragment.source.instance.0,
+        vec![EntityId(1), EntityId(13)],
+        "the nested member keeps its two-INSERT instance path"
+    );
+}
+#[test]
+pub(crate) fn a_nested_rectangle_inside_a_concave_parent_is_refined_into_a_rectangle() {
+    // The inner rectangle cuts the L down to its lower arm: rect ∩ polygon is one
+    // rectangle, and the clippers keep the exact (non-envelope) answer.
+    let db = nested_clip_db_with_line(
+        Some(clip_polygon(&l_shape())),
+        Some(clip_rect(-100.0, -100.0, 3.0, 100.0, true)),
+        p(-5.0, 8.0),
+        p(8.0, 8.0),
+    );
+    let rep = expand(&db);
+    assert_eq!(
+        rep.completeness,
+        Completeness::Complete,
+        "{:?}",
+        rep.diagnostics
+    );
+    let runs = lines(&rep);
+    assert_eq!(runs.len(), 1);
+    let (a, b) = (runs[0][0], runs[0][1]);
+    assert!((a.x).abs() < 1e-9, "{a:?}");
+    assert!((b.x - 3.0).abs() < 1e-9, "{b:?}");
+}
+/// An `Image` member inside block 1; `u`/`v` are per-pixel vectors, so the
+/// 2x4-pixel image is mapped to the quad `[5,9] x [2,18]` (area 64).
+pub(crate) fn block_image_entity(id: u128) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbRasterImage".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Block(BlockId(1)),
+        geometry: SemanticGeometry::Image {
+            origin: p(5.0, 2.0),
+            u: Point3 {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            v: Point3 {
+                x: 0.0,
+                y: 4.0,
+                z: 0.0,
+            },
+            pixels: [2.0, 4.0],
+            file: Some("clip.png".into()),
+            clip: None,
+            visible: true,
+            adjust: ImageAdjust::default(),
+        },
+        draw_order: id as i64,
+    }
+}
+/// The area of one emitted image piece (positions in world space).
+pub(crate) fn image_piece_area(vertices: &[ImageVertex]) -> f64 {
+    let mut sum = 0.0;
+    for index in 0..vertices.len() {
+        let a = vertices[index].position;
+        let b = vertices[(index + 1) % vertices.len()].position;
+        sum += a.x * b.y - b.x * a.y;
+    }
+    (sum * 0.5).abs()
+}
+#[test]
+pub(crate) fn an_image_is_cut_to_a_concave_polygon_boundary() {
+    // The quad [5,9] x [2,18] meets the L: x in [5,6] keeps y in [2,10]
+    // (area 8) and x in [6,9] keeps y in [2,4] (area 6), so exactly 14 of the
+    // quad's 64 survive, in two disjoint strips.
+    let db = block_db(
+        block_image_entity(11),
+        Transform3::identity(),
+        Some(clip_polygon(&l_shape())),
+    );
+    let ctx = image_context(&[("clip.png", white_pixel())]);
+    let rep = expand_with(&db, &ctx);
+    assert_eq!(
+        rep.completeness,
+        Completeness::Complete,
+        "{:?}",
+        rep.diagnostics
+    );
+    let region = WorldRectBoundary::ring(&l_shape()).expect("the L is a simple ring");
+    let mut pieces = 0;
+    let mut area = 0.0;
+    for fragment in &rep.fragments {
+        if let DisplayPrimitive::Image {
+            clip: Some(vertices),
+            ..
+        } = &fragment.primitive
+        {
+            pieces += 1;
+            area += image_piece_area(vertices);
+            for vertex in vertices.iter() {
+                assert!(
+                    region.contains([vertex.position.x, vertex.position.y]),
+                    "image vertex ({}, {}) leaked out of the ring",
+                    vertex.position.x,
+                    vertex.position.y
+                );
+            }
+        }
+    }
+    assert!(
+        pieces >= 2,
+        "the concave cut needs at least two convex pieces"
+    );
+    assert!(
+        (area - 14.0).abs() < 1e-9,
+        "visible area must be 14, got {area}"
+    );
+}

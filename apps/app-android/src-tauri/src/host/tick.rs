@@ -82,17 +82,17 @@ use std::time::{Duration, Instant};
 use cad_engine::render::{BackendPreference, RenderSessionHandle};
 use cad_host::HostPlatform;
 use cad_platform::HostCapabilities;
-use cad_ui_core::protocol::ProbeInput;
 use cad_ui_core::session::CadSession;
-use cad_ui_core::shell::{
-    bind_allowed, clear_host_error, frame_interval, note_host_error, HostErrorKind,
-};
-use cad_ui_core::{session::HostProfile, unsupported_status};
+use cad_ui_core::shell::{frame_interval, note_host_error, HostErrorKind};
+use cad_ui_core::unsupported_status;
 
 use crate::policy;
-use crate::surface::{FrameOutcome, SurfaceStep};
+use crate::surface::SurfaceStep;
 
-use super::{lock, lock_telemetry, RenderTelemetry, Shared, CAD, CAD_ENV};
+use super::{
+    lock, lock_telemetry, tick_assets, tick_commands, tick_evidence, tick_frame, tick_presenter,
+    tick_session, tick_status, RenderTelemetry, Shared, CAD, CAD_ENV,
+};
 
 /// One owner tick. Runs on the Tauri/tao loop thread (not the Android UI thread).
 pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>) {
@@ -130,7 +130,7 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
             .is_none_or(|last| now.duration_since(last) >= Duration::from_secs(1))
         {
             telemetry.last_log = Some(now);
-            log_status_line(&state, telemetry.last_timings);
+            tick_evidence::log_status_line(&state, telemetry.last_timings);
         }
 
         let window_scale = state
@@ -157,7 +157,7 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
     if !lock(shared).shell.cad_mode {
         // Evidence-only `YACR_PROBE_ONLY`: CAD is off, nothing is presented, and the
         // shared "CAD is disabled" snapshot is pushed so the chrome can show it.
-        flush(shared);
+        tick_evidence::flush(shared);
         return;
     }
 
@@ -182,7 +182,7 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
             if !paused {
                 log::info!("[probe] paused: no native surface (surfaceMode=native-below)");
             }
-            flush(shared);
+            tick_evidence::flush(shared);
             return;
         }
         SurfaceStep::Refused { reason } => {
@@ -206,40 +206,12 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
                 state.shell.cad_status = Some(unsupported_status(None));
             }
             drop(state);
-            flush(shared);
+            tick_evidence::flush(shared);
             return;
         }
     };
 
-    {
-        let mut state = lock(shared);
-        if state.shell.paused {
-            log::info!("[probe] resumed {width}x{height} (presenter generation {generation})");
-            state.shell.paused = false;
-        }
-        state.shell.status.width = width;
-        state.shell.status.height = height;
-        if let Some((backend, adapter)) = crate::surface::adapter_info() {
-            state.shell.status.backend = Some(backend);
-            state.shell.status.adapter = Some(adapter);
-        }
-        if let Some(mode) = crate::surface::present_mode() {
-            state.shell.present_mode = Some(mode);
-        }
-    }
-    let new_generation = {
-        let mut telemetry = lock_telemetry(telemetry);
-        let changed = telemetry.last_surface_generation != Some(generation);
-        telemetry.last_surface_generation = Some(generation);
-        changed
-    };
-    if new_generation {
-        // A new GPU generation: keep the DOM input sequence monotonic and
-        // re-validate the cached CAD rect against the current geometry.
-        let mut state = lock(shared);
-        state.layout.note_generation();
-        state.layout_revalidate = true;
-    }
+    tick_presenter::apply_ready(shared, telemetry, width, height, generation);
 
     // ---- surface source: the platform surface is the pixel authority ----
     //
@@ -263,12 +235,12 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
         let physical = cad_ui_core::layout::physical_content_size(&rect, scale);
         if physical != (width, height) {
             // One line per geometry change, deduplicated: never per tick.
-            log_dom_surface_disagreement(telemetry, physical, (width, height));
+            tick_evidence::log_dom_surface_disagreement(telemetry, physical, (width, height));
         }
         match cad_ui_core::layout::window_surface_metrics(&rect, window_logical, scale) {
             Ok(metrics) => Some(metrics),
             Err(error) => {
-                log_layout_refusal(telemetry, error);
+                tick_evidence::log_layout_refusal(telemetry, error);
                 None
             }
         }
@@ -295,21 +267,7 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
     });
 
     // ---- refresh the announced assets while no session exists yet ----
-    //
-    // `nativeAssetsReady` is posted from the Android UI thread and may land after
-    // `setup` built the composition. Re-read the announcement here (the tick thread
-    // owns `CAD_ENV`); a session's `HostOptions` are fixed once it is built, and a
-    // missing font/image package would then be an explicit resource gap in the
-    // session's own state, never a silent success.
-    if CAD.with(|cell| cell.borrow().is_none()) {
-        let (fonts_dir, images_dir) = crate::platform::option_dirs();
-        CAD_ENV.with(|cell| {
-            if let Some(env) = cell.borrow_mut().as_mut() {
-                env.options.fonts_dir = fonts_dir;
-                env.options.images_dir = images_dir;
-            }
-        });
-    }
+    tick_assets::refresh_option_dirs();
 
     // ---- CAD session: lazy creation (the owner thread owns the document) ----
     let cad_mode = lock(shared).shell.cad_mode;
@@ -391,243 +349,17 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
     }
 
     // ---- bind the render session to this presenter generation (once) ----
-    //
-    // Bound generation, not `cad_ready`: `cad_ready` means "the session has been
-    // bound at least once" (it gates input admission), while a surface that was
-    // destroyed and re-created gets a **new** presenter generation with no device
-    // attached. Comparing the generation is what re-attaches the same session after
-    // a rotation/backgrounding instead of waiting forever for a bind that never runs.
-    if cad_mode && crate::surface::bound_generation() != Some(generation) {
-        let render = CAD.with(|cell| cell.borrow().as_ref().map(|s| s.render_session()));
-        if let Some(render) = render {
-            let failed_generation = lock(shared).shell.cad_bind_failed_generation;
-            if bind_allowed(false, failed_generation, generation) {
-                match crate::surface::bind_session(&render) {
-                    Ok(bound) => {
-                        let mut state = lock(shared);
-                        state.shell.cad_ready = true;
-                        state.shell.cad_bind_failed_generation = None;
-                        clear_host_error(&mut state.shell, HostErrorKind::Bind);
-                        log::info!("[probe] cad render session bound (generation {bound})");
-                    }
-                    Err(error) => {
-                        let mut state = lock(shared);
-                        state.shell.cad_bind_failed_generation = Some(generation);
-                        note_host_error(
-                            &mut state.shell,
-                            HostErrorKind::Bind,
-                            format!("cad bind failed: {error}"),
-                        );
-                        log::error!(
-                            "[probe] cad bind FAILED (generation {generation}); fail-stop until a \
-                             new generation: {error}"
-                        );
-                    }
-                }
-            }
-        }
-    }
+    tick_session::bind(shared, cad_mode, generation);
 
     // ---- queued commands + ordered inputs (batches copied, lock released) ----
     if cad_mode {
-        let (
-            commands,
-            mut standard_views,
-            mut set_views,
-            mut orbits,
-            setting_writes,
-            mut layer_writes,
-            tool_parameters,
-            tool_texts,
-            selected_texts,
-            selected_properties,
-            selection_requests,
-            inputs,
-        ) = {
-            let mut state = lock(shared);
-            (
-                std::mem::take(&mut state.shell.cad_commands),
-                std::mem::take(&mut state.cad_standard_views),
-                std::mem::take(&mut state.cad_set_views),
-                std::mem::take(&mut state.cad_orbits),
-                std::mem::take(&mut state.cad_setting_writes),
-                std::mem::take(&mut state.cad_layer_writes),
-                std::mem::take(&mut state.cad_tool_parameters),
-                std::mem::take(&mut state.cad_tool_texts),
-                std::mem::take(&mut state.cad_selected_texts),
-                std::mem::take(&mut state.cad_selected_properties),
-                std::mem::take(&mut state.cad_selection_requests),
-                std::mem::take(&mut state.shell.cad_inputs),
-            )
-        };
-        let queued = commands.len()
-            + standard_views.len()
-            + set_views.len()
-            + orbits.len()
-            + setting_writes.len()
-            + layer_writes.len()
-            + tool_parameters.len()
-            + tool_texts.len()
-            + selected_texts.len()
-            + selected_properties.len()
-            + selection_requests.len()
-            + inputs.len();
-        // A new admitted command is a new user action: the previous save's
-        // "no previous copy" notice (if any) is superseded. A SAVE in this same
-        // batch clears it here and re-latches it in `session.tick` below, so the
-        // notice always describes the newest completed save.
-        if !commands.is_empty() {
-            crate::platform::clear_save_without_backup_notice();
-        }
-        // The `.native-input` partition origin (CSS px) of the accepted layout rect.
-        // Positions from the chrome are relative to that rect while the canvas is
-        // the whole window, so the drain below moves them by this origin. No rect
-        // yet means no session either (creation is gated on `dom_rect`), and a zero
-        // origin is then the honest identity.
+        // The `.native-input` partition origin (CSS px) of the accepted layout
+        // rect. Positions from the chrome are relative to that rect while the
+        // canvas is the whole window, so the drain moves them by this origin. No
+        // rect yet means no session either (creation is gated on `dom_rect`), and
+        // a zero origin is then the honest identity.
         let partition_origin = dom_rect.map(|rect| (rect.x, rect.y)).unwrap_or((0.0, 0.0));
-        // The save dialog's self-containment choice (ADR-0040 D3), before this
-        // batch's commands so a SAVE admitted in the same tick sees it. The choice
-        // is only admitted when the `.ymodel` seam is installed (`ymodel_host`,
-        // registered in `crate::host_files`), so it can never store a flag this
-        // carrier cannot persist.
-        CAD.with(|cell| {
-            cad_desktop_shell::state::drain_embed_resources(shared, cell.borrow().as_ref());
-            cad_desktop_shell::state::drain_application_domains(shared, cell.borrow().as_ref());
-        });
-        if queued > 0 {
-            CAD.with(|cell| {
-                if let Some(session) = cell.borrow().as_ref() {
-                    // Settings first: an Options change in this batch is visible to
-                    // the commands/inputs that follow.
-                    for (key, value) in setting_writes {
-                        let before = session.settings().gpu_budget_percent;
-                        match session.apply_setting(key, value) {
-                            Ok(settings) if settings.gpu_budget_percent != before => {
-                                // The GPU budget is a renderer policy: install the new
-                                // percentage on the live render session immediately.
-                                if let Ok(percent) = u8::try_from(settings.gpu_budget_percent) {
-                                    session.render_session().set_gpu_budget_percent(percent);
-                                }
-                            }
-                            Ok(_) => {}
-                            Err(error) => log::warn!("[probe] cad setting rejected: {error}"),
-                        }
-                    }
-                    for error in cad_desktop_shell::commands::drain_layer_writes(
-                        &mut layer_writes,
-                        |write| write.apply(session),
-                    ) {
-                        log::warn!("[probe] cad layer write rejected: {error}");
-                    }
-                    for command in &commands {
-                        if let Err(error) = session.command(command) {
-                            log::warn!("[probe] cad command rejected: {error}");
-                        }
-                    }
-                    for error in cad_desktop_shell::commands::drain_standard_views(
-                        &mut standard_views,
-                        |view| session.standard_view(view),
-                    ) {
-                        log::warn!("[probe] cad standard view rejected: {error}");
-                    }
-                    // Typed camera placements (`cad_set_view`): absolute poses or
-                    // fitted presets, applied through the same session funnel.
-                    for error in
-                        cad_desktop_shell::commands::drain_set_views(&mut set_views, |placement| {
-                            session.set_view(placement)
-                        })
-                    {
-                        eprintln!("[probe] cad set view rejected: {error}");
-                    }
-                    // Typed orbit deltas (the ViewCube's `cad_orbit`): applied in
-                    // admission order right after the views, through the session's
-                    // own funnel. A real refusal (2D view) is its own error.
-                    for error in cad_desktop_shell::commands::drain_orbits(&mut orbits, |delta| {
-                        session.orbit(delta.yaw, delta.pitch)
-                    }) {
-                        log::warn!("[probe] cad orbit rejected: {error}");
-                    }
-                    for (parameter, value) in &tool_parameters {
-                        if let Err(error) = session.set_tool_parameter(*parameter, *value) {
-                            log::warn!("[probe] cad tool parameter rejected: {error}");
-                        }
-                    }
-                    // Partition-local -> canvas space: the native surface is the
-                    // full window, while the chrome reports positions relative to
-                    // its `.native-input` rect. Pointer and wheel positions get
-                    // that rect's origin added; `resize` (which carries the rect
-                    // itself) and the coordinate-free kinds pass through
-                    // untouched. No rescale, no `safe_insets`.
-                    //
-                    // The translation happens before the session sees the batch.
-                    // One render publication serves the whole tick: every input
-                    // is still admitted/executed in order, but the derived render
-                    // state syncs once instead of once per event.
-                    let translated: Vec<ProbeInput> = inputs
-                        .iter()
-                        .map(|input| {
-                            let (x, y) = crate::input::canvas_position(
-                                input.kind.as_str(),
-                                partition_origin,
-                                input.x,
-                                input.y,
-                            );
-                            ProbeInput {
-                                x,
-                                y,
-                                ..input.clone()
-                            }
-                        })
-                        .collect();
-                    if let Err(error) = session.handle_inputs(&translated) {
-                        log::warn!("[probe] cad input rejected: {error}");
-                    }
-                    // Terminal tool texts apply after this batch's inputs (the last
-                    // point of a text tool may arrive in the same tick).
-                    for text in &tool_texts {
-                        if let Err(error) = session.set_tool_text(text) {
-                            log::warn!("[probe] cad tool text rejected: {error}");
-                        }
-                    }
-                    for text in &selected_texts {
-                        if let Err(error) = session.set_selected_text(text) {
-                            log::warn!("[probe] cad selected text rejected: {error}");
-                        }
-                    }
-                    for (key, value) in &selected_properties {
-                        if let Err(error) = session.set_selected_property(key, value) {
-                            log::warn!("[probe] cad selected property rejected: {error}");
-                        }
-                    }
-                    // BIM-panel selection requests (`cad_select_entities`): every
-                    // id is validated against the open document and the whole
-                    // request is refused on an unknown id, so a stale row can never
-                    // half-select.
-                    for ids in &selection_requests {
-                        if let Err(error) = session.select_entities(ids) {
-                            log::warn!("[probe] cad selection rejected: {error}");
-                        }
-                    }
-                }
-            });
-        }
-        // Plugin-API submissions and prompt answers are drained on this tick (the
-        // IPC thread cannot touch the `!Send` session); answers wait for the poll.
-        CAD.with(|cell| {
-            cad_desktop_shell::state::drain_api_calls(shared, cell.borrow().as_ref());
-        });
-
-        // One owner-thread tick (host file/open/save/metrics/preparation + pump).
-        let tick_result = CAD.with(|cell| cell.borrow().as_ref().map(|session| session.tick()));
-        match tick_result {
-            Some(Ok(())) => clear_host_error(&mut lock(shared).shell, HostErrorKind::Tick),
-            Some(Err(error)) => note_host_error(
-                &mut lock(shared).shell,
-                HostErrorKind::Tick,
-                format!("cad tick failed: {error}"),
-            ),
-            None => {}
-        }
+        tick_commands::apply_batch(shared, partition_origin);
     }
     // Vendor input (records for an import, semantics for a `.ymodel`), settled
     // snapshot/semantics application, and the real `documentReady` state
@@ -639,52 +371,7 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
     });
 
     // ---- one CAD frame (tick thread, no shared lock held across GPU work) ----
-    let mut presented = false;
-    if cad_mode && lock(shared).shell.cad_ready {
-        match crate::surface::frame(scale) {
-            FrameOutcome::Wait => {}
-            FrameOutcome::Presented {
-                frame_index,
-                timings,
-            } => {
-                presented = true;
-                CAD.with(|cell| {
-                    if let Some(session) = cell.borrow().as_ref() {
-                        session.note_frame(frame_index);
-                    }
-                });
-                let mut state = lock(shared);
-                state.shell.status.frames = frame_index;
-                // A good present clears only a previous present error.
-                clear_host_error(&mut state.shell, HostErrorKind::Present);
-                lock_telemetry(telemetry).last_timings = Some(timings);
-            }
-            FrameOutcome::Rebuild { reason } => {
-                log::warn!("[probe] cad presenter rebuild required: {reason}");
-                crate::surface::release();
-                let mut state = lock(shared);
-                state.shell.cad_ready = false;
-                state.shell.cad_bind_failed_generation = None;
-                note_host_error(
-                    &mut state.shell,
-                    HostErrorKind::Present,
-                    format!("cad presenter rebuild required: {reason}"),
-                );
-            }
-            FrameOutcome::Failed { class, text } => {
-                log::error!(
-                    "[probe] cad-present-error class={} text={}",
-                    class.as_str(),
-                    text
-                );
-                note_host_error(
-                    &mut lock(shared).shell,
-                    HostErrorKind::Present,
-                    format!("cad present failed: {text}"),
-                );
-            }
-        }
-    }
+    tick_frame::present(shared, telemetry, scale, cad_mode);
 
     // ---- status mirror + one event batch (the exact `cad_status` payload) ----
     let (backend, adapter) = crate::surface::adapter_info()
@@ -707,53 +394,11 @@ pub fn tick(shared: &Arc<Mutex<Shared>>, telemetry: &Arc<Mutex<RenderTelemetry>>
             snapshot.error = Some(crate::platform::SAVE_NO_BACKUP_STATUS.to_string());
         }
     }
-    // Owner-thread mirrors for the IPC reads: settings + runtime aliases.
-    let settings = CAD.with(|c| c.borrow().as_ref().map(|session| session.owner_mirror()));
-    let layers = CAD.with(|cell| cell.borrow().as_ref().map(|session| session.layers()));
-    let fonts = CAD.with(|cell| cell.borrow().as_ref().map(|session| session.fonts()));
-    // `None` = no session yet (`cad_waiting`); a snapshot with no document is
-    // `Some(..)` and answers `{"document": null}`.
-    let api_snapshot =
-        CAD.with(|cell| cell.borrow().as_ref().map(|session| session.api_snapshot()));
-    {
-        let mut state = lock(shared);
-        if let Some(snapshot) = &snapshot {
-            state.shell.cad_status = Some(snapshot.clone());
-        }
-        if let Some((settings, command_aliases)) = settings {
-            state.cad_settings = Some(settings);
-            state.shell.command_aliases = command_aliases;
-        }
-        if let Some(layers) = layers {
-            // A projection error is mirrored as the error itself, never replaced by
-            // stale rows.
-            state.cad_layers = Some(layers);
-        }
-        if let Some(fonts) = fonts {
-            // The read-only Font Manager's mirror: the session's real report,
-            // never an invented row.
-            state.cad_fonts = Some(fonts);
-        }
-        state.cad_api_snapshot = api_snapshot;
-    }
-    if presented {
-        let actual = CAD.with(|cell| {
-            cell.borrow()
-                .as_ref()
-                .and_then(|session| session.render_session().take_render_stats_observation())
-        });
-        if let Some(actual) = actual {
-            lock_telemetry(telemetry).last_pulled_state = Some(actual.pulled_state);
-        }
-    }
+    tick_status::publish(shared, snapshot);
     // The flush is outside the `Some(snapshot)` arm: the lazy-session window and a
     // creation failure have no snapshot but still owe the chrome the same status.
     // This carrier has no wasm `canvasSession`.
-    let _ = cad_desktop_shell::events::flush_events_current(
-        shared,
-        &HostProfile::native_below(),
-        None::<String>,
-    );
+    tick_evidence::flush(shared);
 }
 
 /// Install the recovery-snapshot store once `filesDir` is known.
@@ -775,99 +420,6 @@ fn install_recovery_store(session: &CadSession) {
         as std::sync::Arc<dyn cad_platform::Persistence>));
     INSTALLED.store(true, Ordering::SeqCst);
     log::info!("[probe] recovery snapshots: filesDir/recovery installed");
-}
-
-/// Push one status batch with this carrier's profile (no canvas descriptor).
-fn flush(shared: &Arc<Mutex<Shared>>) {
-    let _ = cad_desktop_shell::events::flush_events_current(
-        shared,
-        &HostProfile::native_below(),
-        None::<String>,
-    );
-}
-
-/// The ~1 Hz evidence line (`adb logcat -s yacr`).
-///
-/// Default-OFF: emitted only when the shared evidence gate (`YACR_PROBE_CAD_LOG`,
-/// see `cad_desktop_shell::probe_log`) is on, so a normal device run's logcat
-/// stays quiet.
-fn log_status_line(state: &Shared, timings: Option<cad_render_wgpu::ProbeStageTimings>) {
-    if !cad_desktop_shell::probe_log::evidence_log_enabled() {
-        return;
-    }
-    let stages = timings
-        .map(|timings| {
-            format!(
-                "write={} acquire={} configure={} submit={} scope={} present={} total={}",
-                timings.write_buffer_us,
-                timings.acquire_us,
-                timings.configure_us,
-                timings.submit_us,
-                timings.scope_pop_us,
-                timings.present_us,
-                timings.total_us
-            )
-        })
-        .unwrap_or_else(|| "none".to_string());
-    log::info!(
-        "[probe] status backend={:?} adapter={:?} size={}x{} frames={} ticks={} present_mode={:?} \
-         stopped={} paused={} cad_ready={} stages_us[{}] error={:?}",
-        state.shell.status.backend,
-        state.shell.status.adapter,
-        state.shell.status.width,
-        state.shell.status.height,
-        state.shell.status.frames,
-        state.shell.ticks,
-        state.shell.present_mode,
-        state.shell.status.stopped,
-        state.shell.paused,
-        state.shell.cad_ready,
-        stages,
-        state.shell.status.error,
-    );
-}
-
-/// Log a DOM-rect / platform-surface disagreement once per distinct geometry.
-/// One line per distinct invalid-layout reason. The previous surface metrics
-/// stay in force; a session is never created from a rejected rect.
-fn log_layout_refusal(
-    telemetry: &Arc<Mutex<RenderTelemetry>>,
-    error: cad_ui_core::layout::LayoutError,
-) {
-    let code = error as u8;
-    {
-        let mut telemetry = lock_telemetry(telemetry);
-        if telemetry.last_layout_refusal == Some(code) {
-            return;
-        }
-        telemetry.last_layout_refusal = Some(code);
-    }
-    log::warn!(
-        "[probe] layout refused: {error:?}; keeping the previous canvas metrics \
-         (no session is created from an invalid rect)"
-    );
-}
-
-fn log_dom_surface_disagreement(
-    telemetry: &Arc<Mutex<RenderTelemetry>>,
-    dom_physical: (u32, u32),
-    surface: (u32, u32),
-) {
-    {
-        let mut telemetry = lock_telemetry(telemetry);
-        if telemetry.last_geometry_notice == Some((dom_physical, surface)) {
-            return;
-        }
-        telemetry.last_geometry_notice = Some((dom_physical, surface));
-    }
-    log::info!(
-        "[probe] geometry dom_physical={}x{} native_surface={}x{} (the native viewport is the \
-         surface's own extent; the DOM rect drives input and canvas metrics)",
-        dom_physical.0,
-        dom_physical.1,
-        surface.0,
-        surface.1,
-    );
 }
 
 #[cfg(test)]

@@ -1,0 +1,175 @@
+// The layers palette's head and tools strip, split out of `LayersPalette.tsx` so
+// that file stays under the code-file ceiling: the create entry point, the close
+// button, the search field and the two inline strips (create, restore). The
+// palette keeps the state; this module is the chrome for it.
+import React from 'react';
+import { Icon } from '../icons.tsx';
+import { Button, IconButton } from './primitives.tsx';
+import { useI18n, useShell } from '../context.ts';
+import type { ComposingKeyEvent } from './key-events.ts';
+import { nextFocusIndex } from '../layers/layers.ts';
+import { NEW_LAYER_HINT_ID } from '../layers/layer-palette.ts';
+import type { LayerForm } from '../layers/layer-palette.ts';
+
+export interface LayersPaletteToolsProps {
+  /** Whether the host has answered a layer table a create could be written into. */
+  readonly canCreate: boolean;
+  readonly form: LayerForm | null;
+  readonly busy: boolean;
+  readonly query: string;
+  readonly rowCount: number;
+  readonly searchRef: React.RefObject<HTMLInputElement | null>;
+  readonly newTriggerRef: React.RefObject<HTMLButtonElement | null>;
+  readonly newFieldRef: React.RefObject<HTMLInputElement | null>;
+  readonly draft: string;
+  readonly draftError: string | null;
+  /** The host's temporary-override count (Restore appears only above zero). */
+  readonly overridden: number;
+  readonly onQuery: (value: string) => void;
+  readonly onClearSearch: () => void;
+  readonly onFocusRow: (index: number) => void;
+  readonly onDraft: (value: string) => void;
+  readonly onDraftError: (code: string | null) => void;
+  readonly onFieldKeyDown: (event: ComposingKeyEvent<HTMLInputElement>, submit: () => void) => void;
+  readonly onCreate: () => void;
+  readonly onCancelForm: () => void;
+  readonly onRestore: () => void;
+}
+
+export function LayersPaletteTools({
+  canCreate,
+  form,
+  busy,
+  query,
+  rowCount,
+  searchRef,
+  newTriggerRef,
+  newFieldRef,
+  draft,
+  draftError,
+  overridden,
+  onQuery,
+  onClearSearch,
+  onFocusRow,
+  onDraft,
+  onDraftError,
+  onFieldKeyDown,
+  onCreate,
+  onCancelForm,
+  onRestore,
+}: LayersPaletteToolsProps) {
+  const { t } = useI18n();
+  const shell = useShell();
+  return (
+    <>
+      <header className="palette__head">
+        <h2><Icon name="layers" size={15} />{t('layers.panel')}</h2>
+        <span className="layers__head-actions">
+          {/* The create entry point. It stays a toggle: a second press closes the
+              form it opened (and takes focus back). A form that is already open
+              keeps its own trigger mounted, so Escape always has somewhere to put
+              focus back. */}
+          {canCreate || form?.kind === 'create' ? (
+            <IconButton
+              icon="plus"
+              size="xs"
+              label={t('layers.new')}
+              ref={newTriggerRef}
+              aria-expanded={form?.kind === 'create' || undefined}
+              onClick={() => { if (form?.kind === 'create') onCancelForm(); else onCreate(); }}
+            />
+          ) : null}
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('layers.close')}
+            onClick={() => shell.runCommand('LAYERCLOSE')}
+          />
+        </span>
+      </header>
+
+      <div className="layers__tools">
+        <div className="layers__search">
+          <Icon name="search" size={13} />
+          <input
+            ref={searchRef}
+            type="text"
+            className="layers__search-input"
+            value={query}
+            placeholder={t('layers.search_placeholder')}
+            aria-label={t('layers.search_placeholder')}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={event => onQuery(event.target.value)}
+            // Handing the keyboard to the list from the field: one ArrowDown
+            // lands on the first row, so search → flip a layer needs no Tab.
+            onKeyDown={event => {
+              if (event.key !== 'ArrowDown' || rowCount === 0) return;
+              event.preventDefault();
+              onFocusRow(nextFocusIndex(-1, 1, rowCount));
+            }}
+          />
+          {query ? (
+            <IconButton icon="close" size="xs" label={t('layers.clear_search')} onClick={onClearSearch} />
+          ) : null}
+        </div>
+
+        {/* Create: one field, its rules, then submit/cancel. Nothing here widens
+            the window — the field takes the strip's own width. */}
+        {form?.kind === 'create' ? (
+          <div className="layers__new">
+            <label className="layers__field">
+              <span className="layers__field-label">{t('layers.name_label')}</span>
+              <input
+                ref={newFieldRef}
+                type="text"
+                className="layers__field-input"
+                value={draft}
+                aria-describedby={NEW_LAYER_HINT_ID}
+                aria-invalid={draftError ? true : undefined}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={event => { onDraft(event.target.value); onDraftError(null); }}
+                onKeyDown={event => onFieldKeyDown(event, () => { void onCreate(); })}
+              />
+            </label>
+            <p className="layers__hint" id={NEW_LAYER_HINT_ID}>{t('layers.new_hint')}</p>
+            <div className="layers__form-actions">
+              <Button variant="ghost" size="xs" onClick={onCancelForm}>{t('tool.cancel')}</Button>
+              <Button
+                variant="ghost"
+                size="xs"
+                icon="plus"
+                iconSize={13}
+                aria-disabled={busy || undefined}
+                onClick={onCreate}
+              >
+                {t('layers.new')}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Restore exists only to clear temporary overrides, so it appears exactly
+            while there is one to clear — together with the host's own count. */}
+        {overridden > 0 ? (
+          <div className="layers__override">
+            <Button
+              variant="ghost"
+              size="xs"
+              icon="undo"
+              disabled={busy}
+              title={t('layers.restore')}
+              onClick={onRestore}
+            >
+              {t('layers.restore')}
+            </Button>
+            <span className="layers__override-count">
+              {t('layers.override_count', { count: overridden })}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+}

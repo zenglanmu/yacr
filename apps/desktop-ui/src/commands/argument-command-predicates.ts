@@ -1,0 +1,228 @@
+// The local syntax predicates behind `ARGUMENT_COMMANDS`, split verbatim into a
+// sibling module when the table pushed its parent past the size gate. They stay
+// pure local admission aids: the host remains the authority for semantics.
+import { isPositiveDecimal, isSignedDecimal, tokens } from './argument-clip-grammar.ts';
+import { splitQuotedTokens } from './argument-extras-grammar.ts';
+
+export function isZoomArgument(text: string): boolean {
+  const key = text.trim();
+  const upper = key.toUpperCase();
+  if (['ALL', 'EXTENTS', 'WINDOW', 'PREVIOUS', 'OBJECT'].includes(upper)) return true;
+  if (isPositiveDecimal(key)) return true;
+  if (upper.endsWith('XP')) {
+    const body = key.slice(0, -2);
+    const ratio = body.split(/[/:]/);
+    return ratio.length === 1
+      ? isPositiveDecimal(ratio[0])
+      : ratio.length === 2 && isPositiveDecimal(ratio[0]) && isPositiveDecimal(ratio[1]);
+  }
+  if (upper.endsWith('X')) return isPositiveDecimal(key.slice(0, -1));
+  return false;
+}
+/**
+ * Whether `text` is a plain decimal number, sign and zero included (`3`, `2.5`,
+ * `0`, `-5`).
+ *
+ * The point-style sysvars need the signed form where `SNAPUNIT` does not:
+ * `PDMODE 0` is the DWG default (dot) and `PDSIZE 0` is the "size from the
+ * viewport" default, so a positive-only gate would refuse the drawing's own
+ * defaults; a negative `PDSIZE` is a percentage of the viewport height in the
+ * DWG model, and the renderer reads the sign. The value is still a **single**
+ * plain decimal (`5.`, `.5`, `1e3`, `+5` and `2 3` are not one) — the same
+ * literal shape the other sysvar uses, so one grammar is typed either way.
+ */
+export function isDecimalNumber(text: string): boolean {
+  if (!/^-?[0-9]+(\.[0-9]+)?$/.test(text)) return false;
+  return Number.isFinite(Number(text));
+}
+
+/**
+ * Whether `text` is a finite decimal with an optional sign that is **greater
+ * than zero** (`2`, `0.5`, `+3`; never `0`, `-1`).
+ *
+ * `MOCORO SCALE` needs this shape: the host's grammar is the same plain decimal
+ * plus the strict positivity rule, so a zero/negative factor is refused locally
+ * instead of reaching the router.
+ */
+export function isPositiveSignedDecimal(text: string): boolean {
+  if (!/^\+?[0-9]+(\.[0-9]+)?$/.test(text)) return false;
+  const value = Number(text);
+  return Number.isFinite(value) && value > 0;
+}
+/** `DIMSTYLE`/`-DIMSTYLE`: `LIST`, `CURRENT` or `SET <name>` (name may have spaces). */
+export function isDimStyleArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  const word = (parts[0] ?? '').toUpperCase();
+  if (word === 'LIST' || word === 'CURRENT') return parts.length === 1;
+  return word === 'SET' && parts.length >= 2;
+}
+
+/** `DIMTEDIT`: `MOVE <x> <y>`, `ROTATE <degrees>` or `RESET`. */
+export function isDimTextEditArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  const word = (parts[0] ?? '').toUpperCase();
+  if (word === 'RESET') return parts.length === 1;
+  if (word === 'MOVE') {
+    return parts.length === 3 && isSignedDecimal(parts[1]) && isSignedDecimal(parts[2]);
+  }
+  if (word === 'ROTATE') return parts.length === 2 && isSignedDecimal(parts[1]);
+  return false;
+}
+
+/** `DIMEDIT`: `TEXT <override>` (non-empty remainder) or `RESET`. */
+export function isDimEditArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  const word = (parts[0] ?? '').toUpperCase();
+  if (word === 'RESET') return parts.length === 1;
+  return word === 'TEXT' && parts.length >= 2;
+}
+
+/** `GROUP`: bare `CREATE <name>`, `LIST`, `DELETE <name>`; names are one token. */
+export function isGroupArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  const word = (parts[0] ?? '').toUpperCase();
+  if (word === 'LIST') return parts.length === 1;
+  return (word === 'CREATE' || word === 'DELETE') && parts.length === 2;
+}
+
+/** `UNGROUP`: one non-empty, whitespace-free group name. */
+export function isOneName(argument: string): boolean {
+  return tokens(argument).length === 1;
+}
+
+/** `GROUPEDIT <name> ADD|REMOVE [ids]|RENAME <name>`. */
+export function isGroupEditArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length < 2) return false;
+  const verb = parts[1].toUpperCase();
+  if (verb === 'RENAME') return parts.length === 3;
+  if (verb !== 'ADD' && verb !== 'REMOVE') return false;
+  return parts.slice(2).every(part => /^\d+(,\d+)*$/.test(part));
+}
+
+
+
+/**
+ * `PAGESETUP`/`-PAGESETUP`: `<layout> <paper> <width> <height> [<num>:<den>]
+ * [0|90|180|270]`.
+ *
+ * Mirrors the host parser's single-token names, positive paper dimensions, two
+ * positive scale components and four typed rotations. The optional tail is
+ * classified by the presence of `:` (a scale) or by being one of the four
+ * rotation words; a second occurrence of either is refused locally.
+ */
+export function parsePageSetupArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length < 4 || parts.length > 6) return false;
+  if (!isPositiveDecimal(parts[2]) || !isPositiveDecimal(parts[3])) return false;
+  let scale = false;
+  let rotation = false;
+  for (const part of parts.slice(4)) {
+    if (part.includes(':')) {
+      if (scale) return false;
+      const ratio = part.split(':');
+      if (ratio.length !== 2 || !ratio.every(isPositiveDecimal)) return false;
+      scale = true;
+    } else {
+      if (rotation || !['0', '90', '180', '270'].includes(part)) return false;
+      rotation = true;
+    }
+  }
+  return true;
+}
+
+/** Whether `text` is one `x,y` pair of finite signed decimals. */
+export function isCoordinatePair(text: string): boolean {
+  const parts = text.split(',');
+  return parts.length === 2 && parts.every(isSignedDecimal);
+}
+
+/**
+ * `TABLE`/`-TABLE`: positive integer counts, positive cell sizes and a signed
+ * origin pair. This is the six-token shape the host grammar admits; the caps
+ * and every semantic refusal belong to the command layer.
+ */
+export function isTableCreateArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  return parts.length === 6
+    && /^[0-9]+$/.test(parts[0]) && /^[0-9]+$/.test(parts[1])
+    && Number(parts[0]) > 0 && Number(parts[1]) > 0
+    && isPositiveDecimal(parts[2]) && isPositiveDecimal(parts[3])
+    && isSignedDecimal(parts[4]) && isSignedDecimal(parts[5]);
+}
+
+/**
+ * `TABLEDIT <row> <col> [text...]`: a 1-based cell address plus an optional
+ * text remainder. The remainder is the whole rest of the line (spaces
+ * included) and is never re-tokenised here — the host preserves it verbatim.
+ */
+export function isTableEditArgument(argument: string): boolean {
+  const match = /^\s*([0-9]+)[ \t]+([0-9]+)(?:[ \t]+[\s\S]*)?$/.exec(argument);
+  if (match === null) return false;
+  return Number(match[1]) > 0 && Number(match[2]) > 0;
+}
+
+/**
+ * `IMAGEADJUST <brightness> <contrast> <fade> [MONO|COLOR]` or
+ * `IMAGEADJUST RESET` (and the `-IMAGEADJUST` spelling).
+ *
+ * The three percentages are plain non-negative integers in `u8` shape
+ * (`0..=255`); the host owns the real `0..=100` range and refuses an overshoot
+ * with `imageadjust.invalid_value`, so nothing is clamped or range-checked here.
+ * The optional fourth token is the case-insensitive `MONO`/`COLOR` word, and
+ * omitting it keeps the image's current monochrome state.
+ */
+export function isImageAdjustArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length === 1) return parts[0].toUpperCase() === 'RESET';
+  if (parts.length !== 3 && parts.length !== 4) return false;
+  const percentage = (text: string): boolean =>
+    /^[0-9]+$/.test(text) && Number(text) <= 255;
+  if (!percentage(parts[0]) || !percentage(parts[1]) || !percentage(parts[2])) return false;
+  if (parts.length === 3) return true;
+  const word = parts[3].toUpperCase();
+  return word === 'MONO' || word === 'COLOR';
+}
+
+/** The four property words `QSELECT`/`FILTER` accept. */
+export const FILTER_PROPERTIES: readonly string[] = Object.freeze(['TYPE', 'LAYER', 'COLOR', 'LINETYPE']);
+
+/**
+ * `<PROPERTY> <value>` with a non-empty trimmed value (spaces allowed).
+ *
+ * Mirrors the host grammar: the property word is one of `FILTER_PROPERTIES` and
+ * the value is the whole remainder, so a layer/linetype name with a space is not
+ * rejected locally. `allowed` narrows the set for `GETSEL` (`LAYER`/`TYPE`).
+ */
+export function isPropertyFilter(argument: string, allowed: readonly string[] = FILTER_PROPERTIES): boolean {
+  const match = /^([^ \t]+)[ \t]+(.+)$/.exec(argument.trim());
+  return match !== null && allowed.includes(match[1].toUpperCase()) && match[2].trim().length > 0;
+}
+
+/**
+ * `<needle>` or `<needle> => <replacement>` with a non-empty needle.
+ *
+ * `-FIND` is report-only, so its spec below additionally refuses the arrow. The
+ * replacement may be empty (an explicit delete) — the marker is what makes it
+ * intentional.
+ */
+export function isFindArgument(argument: string): boolean {
+  const trimmed = argument.trim();
+  if (!trimmed) return false;
+  const marker = trimmed.indexOf('=>');
+  return marker === -1 ? true : trimmed.slice(0, marker).trim().length > 0;
+}
+
+/**
+ * `RENAME <kind> <old> <new>` with quote-aware tokens.
+ *
+ * The kind is one of the four named-object words; names containing spaces must be
+ * double-quoted so the old/new boundary is unambiguous. This mirrors the host
+ * parser; the host still owns the actual name grammar.
+ */
+export function isRenameArgument(argument: string): boolean {
+  const tokens = splitQuotedTokens(argument);
+  if (tokens === null || tokens.length !== 3) return false;
+  if (!['LAYER', 'BLOCK', 'STYLE', 'LINETYPE'].includes(tokens[0].toUpperCase())) return false;
+  return tokens[1].length > 0 && tokens[2].length > 0;
+}

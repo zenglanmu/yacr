@@ -93,7 +93,7 @@ fn circle(id: EntityId, layer: LayerId, center: (f64, f64), radius: f64) -> DbEn
     }
 }
 
-fn label(id: EntityId, layout: LayoutId, position: (f64, f64), value: &str) -> DbEntity {
+pub(crate) fn label(id: EntityId, layout: LayoutId, position: (f64, f64), value: &str) -> DbEntity {
     DbEntity {
         object: cad_db::DbObject {
             id: ObjectId(id.0),
@@ -155,7 +155,7 @@ fn clip_to_disc(
     (hi - lo > 1e-9).then_some((lo, hi))
 }
 
-fn point_at(a: (f64, f64), b: (f64, f64), t: f64) -> (f64, f64) {
+pub(crate) fn point_at(a: (f64, f64), b: (f64, f64), t: f64) -> (f64, f64) {
     (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
 }
 

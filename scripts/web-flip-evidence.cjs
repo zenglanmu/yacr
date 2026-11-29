@@ -47,32 +47,33 @@
 'use strict';
 
 const fs = require('node:fs');
-const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const REPO_ROOT = path.resolve(__dirname, '..');
-const CANVAS_ID = 'cad-canvas';
-/** Chromium flags: SwiftShader is the only WebGL2 path without a GPU. */
-const BROWSER_ARGS = Object.freeze([
-  '--use-gl=angle',
-  '--use-angle=swiftshader',
-  '--enable-unsafe-swiftshader',
-  '--disable-dev-shm-usage',
-]);
-const DEFAULT_PORT = 8093;
-const DEFAULT_TIMEOUT_MS = 180000;
-/** Frames the run may burn waiting for the first presented frame. */
-const FIRST_FRAME_FRAMES = 120;
-/** Frames rendered after a mutation before the canvas is measured. */
-const SETTLE_FRAMES = 6;
-/** The line the run draws, in canvas-local CSS pixels. */
-const LINE_POINTS = [
-  [320, 260],
-  [900, 520],
-];
-/** A quantised-pixel diff below this is "nothing was drawn". */
-const MIN_CHANGED_PIXELS = 200;
+const {
+  BROWSER_ARGS,
+  DEFAULT_PORT,
+  DEFAULT_TIMEOUT_MS,
+  FIRST_FRAME_FRAMES,
+  LINE_POINTS,
+  MIN_CHANGED_PIXELS,
+  REPO_ROOT,
+  SETTLE_FRAMES,
+} = require('./lib/web-flip/config.cjs');
+const { copyPkg, writeHarness } = require('./lib/web-flip/harness.cjs');
+const {
+  canvasBox,
+  diffPixels,
+  documentStatus,
+  invoke,
+  makeRecorder,
+  probe,
+  rememberPixels,
+  render,
+  shellStatus,
+} = require('./lib/web-flip/page.cjs');
+const { stopServer, waitForServer } = require('./lib/web-flip/server.cjs');
+const { runCameraNavigation, runRetentionCase, startSession } = require('./lib/web-flip/steps.cjs');
 
 function parseArgs(argv) {
   const options = {
@@ -137,266 +138,6 @@ function loadPlaywright() {
   }
 }
 
-/**
- * The harness page: a bare canvas and the wasm module, nothing else.
- *
- * Deliberately not `apps/app-web/web/index.html` (that shell asks a Worker for
- * isolation first and would then drive the *viewer* carrier on Chromium). This page
- * calls `start(...)` directly, i.e. the main-thread production carrier this flip is
- * about, and exposes the module namespace as `window.__FLIP__`.
- *
- * The CSP is the strict one the real page uses, so the harness exercises the same
- * module loading rules (an inline script would be blocked, which is why the module
- * bootstrap is a separate file).
- */
-const HARNESS_JS = `import init, * as mod from './pkg/app_web.js';
-const ready = init();
-window.__FLIP__ = { ready, mod };
-`;
-
-const HARNESS_CSS = `html, body { margin: 0; height: 100%; background: #101216; }
-#${CANVAS_ID} { display: block; width: 100vw; height: 100vh; }
-`;
-
-function writeHarness(site) {
-  const html = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:"
-    />
-    <title>yacr — production flip evidence harness</title>
-    <link rel="stylesheet" href="./harness.css" />
-  </head>
-  <body>
-    <canvas id="${CANVAS_ID}"></canvas>
-    <script type="module" src="./harness.js"></script>
-  </body>
-</html>
-`;
-  fs.writeFileSync(path.join(site, 'index.html'), html);
-  fs.writeFileSync(path.join(site, 'harness.js'), HARNESS_JS);
-  fs.writeFileSync(path.join(site, 'harness.css'), HARNESS_CSS);
-}
-
-/** Copy the built wasm-bindgen output into the harness directory. */
-function copyPkg(bundle, site) {
-  const from = path.join(bundle, 'pkg');
-  const to = path.join(site, 'pkg');
-  if (!fs.existsSync(from)) {
-    throw new Error(`the bundle has no pkg/ directory (build it first): ${from}`);
-  }
-  fs.mkdirSync(to, { recursive: true });
-  for (const name of ['app_web.js', 'app_web_bg.wasm']) {
-    const source = path.join(from, name);
-    if (!fs.existsSync(source)) {
-      throw new Error(`missing bundle artifact: ${source}`);
-    }
-    fs.copyFileSync(source, path.join(to, name));
-    const size = fs.statSync(path.join(to, name)).size;
-    if (size === 0) throw new Error(`empty bundle artifact: ${source}`);
-  }
-  const wasm = fs.statSync(path.join(to, 'app_web_bg.wasm')).size;
-  return { wasmBytes: wasm, jsBytes: fs.statSync(path.join(to, 'app_web.js')).size };
-}
-
-function httpGet(url, timeout) {
-  return new Promise((resolve, reject) => {
-    const request = http.get(url, { timeout }, response => {
-      if (response.statusCode !== 200) {
-        response.resume();
-        reject(new Error(`GET ${url} -> ${response.statusCode}`));
-        return;
-      }
-      let body = '';
-      response.setEncoding('utf8');
-      response.on('data', chunk => {
-        body += chunk;
-      });
-      response.on('end', () => resolve(body));
-    });
-    request.on('error', reject);
-  });
-}
-
-async function waitForServer(url, child, timeout, log) {
-  const deadline = Date.now() + timeout;
-  let lastError = 'no attempt was made';
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      throw new Error(
-        `the static server exited with code ${child.exitCode} before answering ${url}\n` +
-          log.slice(-20).join(''),
-      );
-    }
-    try {
-      const body = await httpGet(url, 2000);
-      if (body.includes(CANVAS_ID)) return;
-      lastError = 'the served page is not the evidence harness';
-    } catch (error) {
-      lastError = error.message;
-    }
-    await new Promise(resolve => setTimeout(resolve, 150));
-  }
-  throw new Error(`the static server never became ready at ${url}: ${lastError}`);
-}
-
-async function stopServer(child) {
-  if (child === null || child.exitCode !== null) return;
-  child.kill('SIGTERM');
-  await new Promise(resolve => child.once('exit', resolve));
-}
-
-// ---------------------------------------------------------------------------
-// Page helpers
-// ---------------------------------------------------------------------------
-
-/** The canvas box in CSS pixels, or `null` when there is no measurable canvas. */
-function canvasBox(page) {
-  return page.evaluate(id => {
-    const canvas = document.getElementById(id);
-    if (!canvas) return null;
-    const box = canvas.getBoundingClientRect();
-    return {
-      x: Math.round(box.x + window.scrollX),
-      y: Math.round(box.y + window.scrollY),
-      width: Math.round(box.width),
-      height: Math.round(box.height),
-    };
-  }, CANVAS_ID);
-}
-
-/**
- * Store the quantised pixels of one screenshot as the diff baseline (in the page:
- * two images must be compared in one realm).
- */
-async function rememberPixels(page, buffer) {
-  return page.evaluate(async base64 => {
-    const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-    const scratch = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = scratch.getContext('2d', { willReadFrequently: true });
-    context.drawImage(bitmap, 0, 0);
-    const data = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
-    // 5 bits per channel: antialiasing and DPR scaling must not read as a change.
-    const quantised = new Uint32Array(bitmap.width * bitmap.height);
-    for (let index = 0, pixel = 0; index < data.length; index += 4, pixel += 1) {
-      quantised[pixel] =
-        ((data[index] >> 3) << 10) | ((data[index + 1] >> 3) << 5) | (data[index + 2] >> 3);
-    }
-    window.__FLIP_BASE__ = {
-      width: bitmap.width,
-      height: bitmap.height,
-      quantised,
-    };
-    const counts = new Map();
-    for (const value of quantised) counts.set(value, (counts.get(value) ?? 0) + 1);
-    return {
-      width: bitmap.width,
-      height: bitmap.height,
-      pixels: quantised.length,
-      distinctColours: counts.size,
-    };
-  }, buffer.toString('base64'));
-}
-
-/** Compare one screenshot against the stored baseline; returns the pixel diff. */
-async function diffPixels(page, buffer) {
-  return page.evaluate(async base64 => {
-    const base = window.__FLIP_BASE__;
-    if (!base) return { reason: 'no baseline was stored' };
-    const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-    if (bitmap.width !== base.width || bitmap.height !== base.height) {
-      return {
-        reason: 'size changed',
-        before: [base.width, base.height],
-        after: [bitmap.width, bitmap.height],
-      };
-    }
-    const scratch = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = scratch.getContext('2d', { willReadFrequently: true });
-    context.drawImage(bitmap, 0, 0);
-    const data = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
-    let changed = 0;
-    for (let index = 0, pixel = 0; index < data.length; index += 4, pixel += 1) {
-      const value =
-        ((data[index] >> 3) << 10) | ((data[index + 1] >> 3) << 5) | (data[index + 2] >> 3);
-      if (value !== base.quantised[pixel]) changed += 1;
-    }
-    return {
-      width: bitmap.width,
-      height: bitmap.height,
-      pixels: bitmap.width * bitmap.height,
-      changedPixels: changed,
-      changedShare: Number((changed / (bitmap.width * bitmap.height)).toFixed(6)),
-    };
-  }, buffer.toString('base64'));
-}
-
-/** Render `frames` frames, each on its own animation frame (the host's loop). */
-async function render(page, frames) {
-  return page.evaluate(async count => {
-    const { mod } = window.__FLIP__;
-    const reports = [];
-    for (let index = 0; index < count; index += 1) {
-      reports.push(JSON.parse(mod.frame()));
-      await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
-    }
-    const last = reports[reports.length - 1] ?? null;
-    return {
-      frames: reports.length,
-      presented: reports.filter(report => report.presented === true).length,
-      waited: reports.filter(report => report.presented === false).length,
-      last,
-    };
-  }, frames);
-}
-
-/** One wire command through `invoke`, parsed. */
-function invoke(page, name, args) {
-  return page.evaluate(
-    async payload => JSON.parse(await window.__FLIP__.mod.invoke(payload.name, JSON.stringify(payload.args ?? {}))),
-    { name, args },
-  );
-}
-
-function shellStatus(page) {
-  return page.evaluate(() => JSON.parse(window.__FLIP__.mod.shell_status()));
-}
-
-function documentStatus(page) {
-  return page.evaluate(() => JSON.parse(window.__FLIP__.mod.document()));
-}
-
-/** One `probe_input`, parsed. */
-function probe(page, input) {
-  return page.evaluate(args => JSON.parse(window.__FLIP__.mod.probe_input(JSON.stringify(args))), input);
-}
-
-// ---------------------------------------------------------------------------
-// Recording
-// ---------------------------------------------------------------------------
-
-function makeRecorder(verbose) {
-  const checks = [];
-  return {
-    checks,
-    record(ok, label, detail) {
-      checks.push({ ok: Boolean(ok), label, detail: detail ?? null });
-      const line = `${ok ? 'PASS' : 'FAIL'} ${label}`;
-      console.log(verbose || !ok ? `${line} ${detail === undefined ? '' : JSON.stringify(detail)}` : line);
-      return Boolean(ok);
-    },
-  };
-}
-
-// ---------------------------------------------------------------------------
-// The run
-// ---------------------------------------------------------------------------
-
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   fs.mkdirSync(options.evidence, { recursive: true });
@@ -445,38 +186,7 @@ async function main() {
     });
 
     // --- 1. start the real session -------------------------------------
-    const started = await page.evaluate(async () => {
-      const { ready, mod } = window.__FLIP__;
-      await ready;
-      const canvas = document.getElementById('cad-canvas');
-      const rect = canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
-      const status = JSON.parse(
-        await mod.start('cad-canvas', rect.width, rect.height, dpr),
-      );
-      return {
-        status,
-        css: [rect.width, rect.height],
-        dpr,
-        backing: [canvas.width, canvas.height],
-      };
-    });
-    record(
-      started.status.ok === true,
-      'start() reports a live session',
-      { label: started.status.label, backend: started.status.backend, entityCount: started.status.entityCount },
-    );
-    record(
-      started.status.entityCount === 4,
-      'the real session imported the four-line fixture',
-      { entityCount: started.status.entityCount, error: started.status.error ?? null },
-    );
-    record(
-      started.backing[0] === Math.round(started.css[0] * started.dpr) &&
-        started.backing[1] === Math.round(started.css[1] * started.dpr),
-      'the canvas backing store is CSS size x devicePixelRatio',
-      { css: started.css, dpr: started.dpr, backing: started.backing },
-    );
+    const started = await startSession(page, record);
 
     // --- 2. the host frame loop ---------------------------------------
     const warm = await render(page, FIRST_FRAME_FRAMES);
@@ -599,131 +309,10 @@ async function main() {
     fs.writeFileSync(path.join(options.evidence, 'page-03-after-popup.png'), overlay);
 
     // --- 6a. the navigation exports the current chrome still calls -----
-    // `pan(dx, dy)` / `zoom_at(factor, x, y)` are the pre-flip navigation API: they
-    // must keep working (synthesized `ProbeInput`s through the real session) until
-    // the front-end switch replaces them with `frame()` + `probe_input`.
-    const cameraBefore = (await shellStatus(page)).camera;
-    const panned = await page.evaluate(async () => JSON.parse(window.__FLIP__.mod.pan(60, 0)));
-    record(panned.ok === true, 'pan(60, 0) is accepted', {
-      ok: panned.ok,
-      step: panned.step ?? null,
-      error: panned.error ?? null,
-    });
-    await render(page, SETTLE_FRAMES);
-    const cameraAfterPan = (await shellStatus(page)).camera;
-    record(
-      cameraBefore !== null && cameraAfterPan !== null &&
-        Math.abs(cameraAfterPan.center[0] - (cameraBefore.center[0] - 60 * cameraBefore.scale)) < 1e-6 &&
-        Math.abs(cameraAfterPan.scale - cameraBefore.scale) < 1e-12,
-      'pan moved the camera by delta x world_per_px and did not zoom',
-      { before: cameraBefore, after: cameraAfterPan },
-    );
-    const zoomed = await page.evaluate(async () => JSON.parse(window.__FLIP__.mod.zoom_at(1.25, 640, 400)));
-    record(zoomed.ok === true, 'zoom_at(1.25, 640, 400) is accepted', {
-      ok: zoomed.ok,
-      step: zoomed.step ?? null,
-      error: zoomed.error ?? null,
-    });
-    await render(page, SETTLE_FRAMES);
-    const cameraAfterZoom = (await shellStatus(page)).camera;
-    record(
-      cameraAfterPan !== null && cameraAfterZoom !== null &&
-        Math.abs(cameraAfterZoom.scale - cameraAfterPan.scale / 1.25) < 1e-9,
-      'zoom_at applied exactly one 1.25x wheel notch',
-      { before: cameraAfterPan?.scale ?? null, after: cameraAfterZoom?.scale ?? null },
-    );
+    const navigation = await runCameraNavigation(page, record);
 
     // --- 6b. the retention case (only with --open) ---------------------
-    let retention = null;
-    if (options.open !== null) {
-      const bytes = fs.readFileSync(options.open);
-      const label = path.basename(options.open);
-      const opened = await page.evaluate(
-        async payload => {
-          const { mod } = window.__FLIP__;
-          const binary = Uint8Array.from(atob(payload.base64), character =>
-            character.charCodeAt(0),
-          );
-          const canvas = document.getElementById('cad-canvas');
-          const rect = canvas.getBoundingClientRect();
-          const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
-          const status = JSON.parse(
-            await mod.open_bytes('cad-canvas', payload.label, rect.width, rect.height, dpr, binary),
-          );
-          return { status };
-        },
-        { label, base64: bytes.toString('base64') },
-      );
-      const openStatus = opened.status;
-      // Two honest outcomes: the replacement is installed (possibly with a
-      // non-fatal session diagnostic, e.g. `unsupported-resources: fonts` on a
-      // drawing this carrier cannot shape), or a named budget refused it.
-      const openRecorded =
-        openStatus.ok === true ||
-        openStatus.step === 'budget' ||
-        openStatus.step === 'import';
-      record(
-        openRecorded,
-        'open_bytes(external drawing) either opened it or refused it by budget',
-        {
-          ok: openStatus.ok,
-          step: openStatus.step ?? null,
-          label: openStatus.label ?? null,
-          entityCount: openStatus.entityCount ?? null,
-          heap_after_open: openStatus.heap_after_open ?? null,
-          over_budget: openStatus.over_budget ?? null,
-        },
-      );
-      if (openStatus.ok === true && typeof openStatus.error === 'string') {
-        // A drawing that requests text shaping cannot be shaped here (no font
-        // package in wasm). The open succeeds and the limitation is reported — it is
-        // recorded as an observation, never hidden and never counted as a failure.
-        console.log(`[flip] session diagnostic on the replacement: ${openStatus.error}`);
-      }
-      if (openStatus.ok === true) {
-        record(
-          openStatus.label === label,
-          'the replacement reports the external file as its document',
-          { expected: label, label: openStatus.label },
-        );
-        // The scene arrives through the engine's staged pipeline; give it a real
-        // frame loop before measuring.
-        const settled = await render(page, 240);
-        const measured = await documentStatus(page);
-        const external = await page.screenshot({ clip: box });
-        fs.writeFileSync(
-          path.join(options.evidence, 'canvas-04-external-drawing.png'),
-          external,
-        );
-        const externalDiff = await diffPixels(page, external);
-        record(
-          typeof externalDiff.changedPixels === 'number' &&
-            externalDiff.changedPixels >= MIN_CHANGED_PIXELS,
-          'the canvas shows the replacement drawing (quantised pixel diff)',
-          externalDiff,
-        );
-        record(
-          measured.ok === true && measured.label === label && measured.importCount > 1,
-          'the second open is a real document replacement (importCount grew)',
-          {
-            label: measured.label,
-            importCount: measured.importCount,
-            entityCount: measured.entityCount,
-            batches: measured.batches,
-          },
-        );
-        retention = {
-          file: options.open,
-          inputBytes: bytes.length,
-          recorded: openStatus,
-          frames: settled,
-          document: measured,
-          diff: externalDiff,
-        };
-      } else {
-        retention = { file: options.open, inputBytes: bytes.length, recorded: openStatus };
-      }
-    }
+    const retention = await runRetentionCase(page, options, record, box);
 
     // --- 7. the vocabulary and the refusal vocabulary -----------------
     const commands = await page.evaluate(() => JSON.parse(window.__FLIP__.mod.shell_commands()));
@@ -800,7 +389,7 @@ async function main() {
       diff,
       document: measured,
       status: { entityCount: final.entityCount, camera: final.camera, canFit: final.canFit },
-      navigation: { before: cameraBefore, afterPan: cameraAfterPan, afterZoom: cameraAfterZoom },
+      navigation,
       popupAck: popup.value ?? null,
       retention,
       commands: commands.length,

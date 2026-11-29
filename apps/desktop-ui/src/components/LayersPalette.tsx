@@ -63,24 +63,17 @@ import { invoke } from '../host/invoke.ts';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { createLayersStore, errorCode, filterLayers, nextFocusIndex } from '../layers/layers.ts';
+import { createLayersStore, filterLayers, nextFocusIndex } from '../layers/layers.ts';
 import type { LayerRow, LayersStore } from '../layers/layers.ts';
 import { colorPayload, EMPTY_MARK_SUMMARY, layerMarkSummary, layerSwatch } from '../layers/layer-attributes.ts';
 import { LayerDetails } from './LayerDetails.tsx';
-import { deletableLayer, layerErrorKey } from '../layers/layer-labels.ts';
+import { layersPaletteMessage } from '../layers/layer-palette.ts';
+import type { LayerForm } from '../layers/layer-palette.ts';
+import { layerWriteHandlers } from '../layers/layer-writes.ts';
+import { LayersPaletteTools } from './LayersPaletteTools.tsx';
+import { LayerRowItem } from './LayerRowItem.tsx';
+import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
 import type { ComposingKeyEvent } from './key-events.ts';
-
-/** The three skeleton bars of a first read. */
-const SKELETON_ROWS = [0, 1, 2];
-
-/** The create field's hint, referenced by `aria-describedby`. */
-const NEW_LAYER_HINT_ID = 'layers-new-hint';
-
-/** Which inline form the palette has open (at most one at a time). */
-type LayerForm =
-  | { readonly kind: 'create' }
-  | { readonly kind: 'rename'; readonly layer: string }
-  | { readonly kind: 'delete'; readonly layer: string };
 
 export function LayersPalette() {
   const { t } = useI18n();
@@ -269,13 +262,6 @@ export function LayersPalette() {
     }
   };
 
-  const rowClass = (layer: LayerRow, editing: boolean) => [
-    'layers__row',
-    layer.visible ? '' : 'is-hidden',
-    layer.current ? 'is-current' : '',
-    editing ? 'is-editing' : '',
-  ].filter(Boolean).join(' ');
-
   // --- the inline forms ---------------------------------------------------
 
   const openCreate = () => {
@@ -325,75 +311,23 @@ export function LayersPalette() {
     }
   };
 
-  const submitCreate = async () => {
-    if (controlsBusy || submitting.current) return;
-    const name = draft.trim();
-    // A blank name never reaches the host (see `draftError` above).
-    if (!name) {
-      setDraftError('layers.error.layer.name_empty');
-      newFieldRef.current?.focus?.();
-      return;
-    }
-    setDraftError(null);
-    submitting.current = true;
-    const ack = await store.createLayer(name);
-    submitting.current = false;
-    // `ok` means the host admitted the write and the read-back has run, so the
-    // form has nothing left to hold. A `busy` second press is not a refusal.
-    if (ack.kind === 'ok') { closeForm(); return; }
-    if (ack.kind === 'busy') return;
-    // Refused: the name stays in the field to be corrected, and the mapped reason
-    // is already on the palette's error line.
-    newFieldRef.current?.focus?.();
-    newFieldRef.current?.select?.();
-  };
-
-  const submitRename = async (layer: LayerRow) => {
-    if (controlsBusy || submitting.current) return;
-    const name = draft.trim();
-    if (!name) {
-      setDraftError('layers.error.layer.name_empty');
-      renameFieldRef.current?.focus?.();
-      return;
-    }
-    // Unchanged name: no IPC at all. Closing is the honest answer — there is
-    // nothing to write and nothing to explain.
-    if (name === layer.name) { closeForm(); return; }
-    setDraftError(null);
-    // The row this form points at is renamed by this very write, so the focus
-    // target moves to the new name (falling back to the search field if the host
-    // has not shown it yet). A `busy` answer puts it back on this row.
-    const onThisRow = restoreFocus.current;
-    restoreFocus.current = () => focusFallback(renameTriggers.current.get(name));
-    submitting.current = true;
-    const ack = await store.renameLayer(layer.name, name);
-    submitting.current = false;
-    if (ack.kind === 'ok') { closeForm(); return; }
-    if (ack.kind === 'busy') { restoreFocus.current = onThisRow; return; }
-    // Refused: the row keeps its name, so the form stays open on it and the
-    // mapped reason explains why.
-    restoreFocus.current = () => focusFallback(renameTriggers.current.get(layer.name));
-    renameFieldRef.current?.focus?.();
-    renameFieldRef.current?.select?.();
-  };
-
-  const confirmDelete = async (layer: LayerRow, index: number) => {
-    if (controlsBusy || submitting.current) return;
-    // The row is about to disappear: focus lands on the row that takes its place
-    // (the same index, or the last row when this was the last one) and on the
-    // search field when the list is empty.
-    const onThisRow = restoreFocus.current;
-    restoreFocus.current = () => focusFallback(eyeRefs.current[index] ?? eyeRefs.current[index - 1] ?? null);
-    submitting.current = true;
-    const ack = await store.deleteLayer(layer.name);
-    submitting.current = false;
-    if (ack.kind === 'busy') { restoreFocus.current = onThisRow; return; }
-    // A refusal closes the confirm too: the row is still there and the mapped
-    // reason explains it, so leaving the note up would only invite the same
-    // failed press again.
-    if (ack.kind !== 'ok') restoreFocus.current = () => focusFallback(deleteTriggers.current.get(layer.name));
-    closeForm();
-  };
+  // The three inline writes live in `layers/layer-writes.ts`; one factory call
+  // per render keeps their closures reading this render's draft and flags.
+  const { submitCreate, submitRename, confirmDelete } = layerWriteHandlers({
+    store,
+    busy: controlsBusy,
+    draft,
+    submitting,
+    setDraftError,
+    closeForm,
+    focusFallback,
+    restoreFocus,
+    newFieldRef,
+    renameFieldRef,
+    eyeRefs,
+    renameTriggers,
+    deleteTriggers,
+  });
 
   // A mutation is single flight in the store, so a second press while one is in
   // flight is refused here as well — locally, without an IPC call and without a
@@ -465,160 +399,42 @@ export function LayersPalette() {
     setDetailsFor(null);
   };
 
-  /**
-   * The one line in the palette's error affordance. A refusal this panel made
-   * itself (a blank name) comes first, because that is the attempt still on
-   * screen; then a refused write, named by its stable code; then a failed read.
-   */
-  function errorText(): string | null {
-    if (draftError) return t(draftError);
-    if (!state.error) return null;
-    if (state.error.kind !== 'mutation') return t('layers.read_failed', { reason: state.error.reason });
-    const key = layerErrorKey(errorCode(state.error.reason));
-    return key ? t(key) : t('layers.write_failed', { reason: state.error.reason });
-  }
-
-  const message = errorText();
+  const message = layersPaletteMessage(t, draftError, state.error);
 
   return (
     <section className={['palette', 'layers', controlsBusy ? 'is-busy' : ''].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
-      <header className="palette__head">
-        <h2><Icon name="layers" size={15} />{t('layers.panel')}</h2>
-        <span className="layers__head-actions">
-          {/* The create entry point. It stays a toggle: a second press closes the
-              form it opened (and takes focus back). A form that is already open
-              keeps its own trigger mounted, so Escape always has somewhere to put
-              focus back. */}
-          {canCreate || form?.kind === 'create' ? (
-            <IconButton
-              icon="plus"
-              size="xs"
-              label={t('layers.new')}
-              ref={newTriggerRef}
-              aria-expanded={form?.kind === 'create' || undefined}
-              onClick={() => { if (form?.kind === 'create') cancelForm(); else openCreate(); }}
-            />
-          ) : null}
-          <IconButton
-            icon="close"
-            size="xs"
-            label={t('layers.close')}
-            onClick={() => shell.runCommand('LAYERCLOSE')}
-          />
-        </span>
-      </header>
-
-      <div className="layers__tools">
-        <div className="layers__search">
-          <Icon name="search" size={13} />
-          <input
-            ref={searchRef}
-            type="text"
-            className="layers__search-input"
-            value={query}
-            placeholder={t('layers.search_placeholder')}
-            aria-label={t('layers.search_placeholder')}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={event => setQuery(event.target.value)}
-            // Handing the keyboard to the list from the field: one ArrowDown
-            // lands on the first row, so search → flip a layer needs no Tab.
-            onKeyDown={event => {
-              if (event.key !== 'ArrowDown' || rows.length === 0) return;
-              event.preventDefault();
-              focusRow(nextFocusIndex(-1, 1, rows.length));
-            }}
-          />
-          {query ? (
-            <IconButton icon="close" size="xs" label={t('layers.clear_search')} onClick={clearSearch} />
-          ) : null}
-        </div>
-
-        {/* Create: one field, its rules, then submit/cancel. Nothing here widens
-            the window — the field takes the strip's own width. */}
-        {form?.kind === 'create' ? (
-          <div className="layers__new">
-            <label className="layers__field">
-              <span className="layers__field-label">{t('layers.name_label')}</span>
-              <input
-                ref={newFieldRef}
-                type="text"
-                className="layers__field-input"
-                value={draft}
-                aria-describedby={NEW_LAYER_HINT_ID}
-                aria-invalid={draftError ? true : undefined}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={event => { setDraft(event.target.value); setDraftError(null); }}
-                onKeyDown={event => onFieldKeyDown(event, () => { void submitCreate(); })}
-              />
-            </label>
-            <p className="layers__hint" id={NEW_LAYER_HINT_ID}>{t('layers.new_hint')}</p>
-            <div className="layers__form-actions">
-              <Button variant="ghost" size="xs" onClick={cancelForm}>{t('tool.cancel')}</Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                icon="plus"
-                iconSize={13}
-                aria-disabled={controlsBusy || undefined}
-                onClick={() => { void submitCreate(); }}
-              >
-                {t('layers.new')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Restore exists only to clear temporary overrides, so it appears exactly
-            while there is one to clear — together with the host's own count. */}
-        {state.overridden > 0 ? (
-          <div className="layers__override">
-            <Button
-              variant="ghost"
-              size="xs"
-              icon="undo"
-              disabled={controlsBusy}
-              title={t('layers.restore')}
-              onClick={() => { void store.restore(); }}
-            >
-              {t('layers.restore')}
-            </Button>
-            <span className="layers__override-count">
-              {t('layers.override_count', { count: state.overridden })}
-            </span>
-          </div>
-        ) : null}
-      </div>
+      <LayersPaletteTools
+        canCreate={canCreate}
+        form={form}
+        busy={controlsBusy}
+        query={query}
+        rowCount={rows.length}
+        searchRef={searchRef}
+        newTriggerRef={newTriggerRef}
+        newFieldRef={newFieldRef}
+        draft={draft}
+        draftError={draftError}
+        overridden={state.overridden}
+        onQuery={setQuery}
+        onClearSearch={clearSearch}
+        onFocusRow={focusRow}
+        onDraft={setDraft}
+        onDraftError={setDraftError}
+        onFieldKeyDown={onFieldKeyDown}
+        onCreate={() => { void submitCreate(); }}
+        onCancelForm={cancelForm}
+        onRestore={() => { void store.restore(); }}
+      />
 
       <div className="palette__body layers__body" aria-busy={firstRead ? true : undefined}>
-        {message ? (
-          // One affordance for every refusal: a blank name this panel refused, a
-          // write the host refused (its stable code, in the catalog's words) or a
-          // failed read. A host refusal keeps its raw words in the tooltip, so a
-          // code with no sentence is still reported verbatim.
-          <p className="layers__error" role="alert" title={draftError ? undefined : state.error?.reason ?? undefined}>
-            {message}
-          </p>
-        ) : null}
-
-        {firstRead ? (
-          <div className="layers__skeleton" aria-hidden="true">
-            {SKELETON_ROWS.map(index => <span key={index} />)}
-          </div>
-        ) : null}
-
-        {!firstRead && state.phase === 'waiting' ? (
-          <p className="palette__empty">{t('host.poll_not_ready')}</p>
-        ) : null}
-
-        {!firstRead && state.phase === 'empty' ? (
-          <p className="palette__empty">{t('layers.empty')}</p>
-        ) : null}
-
-        {!firstRead && state.phase === 'ready' && rows.length === 0 ? (
-          <p className="palette__empty">{t('layers.no_matches')}</p>
-        ) : null}
+        <LayersPaletteStatus
+          message={message}
+          draftError={draftError}
+          errorReason={state.error?.reason ?? null}
+          firstRead={firstRead}
+          phase={state.phase}
+          rowCount={rows.length}
+        />
 
         {rows.length > 0 ? (
           <>
@@ -635,281 +451,39 @@ export function LayersPalette() {
               <span className="layers__column layers__column--name">{t('layers.column.name')}</span>
             </div>
             <ul className="layers__list" aria-busy={controlsBusy || undefined} onKeyDown={onListKeyDown}>
-              {rows.map((layer, index) => {
-                const nameId = `layers-name-${index}`;
-                // The row exists below the drawing's own flag: a hidden layer the
-                // user forced on. Saying so is the difference between "I turned this
-                // on" and "this layer is on in the drawing".
-                const forcedOn = layer.visible && !layer.databaseVisible;
-                const renaming = form?.kind === 'rename' && form.layer === layer.name;
-                const confirming = form?.kind === 'delete' && form.layer === layer.name;
-                const editing = renaming || confirming;
-                const confirmHintId = `layers-delete-hint-${index}`;
-                const colorHintId = `layers-color-hint-${index}`;
-                // The drawing's own color when the host sent a usable one; the muted
-                // name-derived marker otherwise (`layerSwatch` decides, and says which).
-                const swatch = layerSwatch(layer);
-                const detailsOpen = detailsFor === layer.name;
-                // While the details line is open it already shows all four flags as
-                // engaged-state toggles, so the resting marks would only repeat them.
-                const summary = detailsOpen ? EMPTY_MARK_SUMMARY : layerMarkSummary(layer);
-                return (
-                  <li
-                    key={layer.name}
-                    className={rowClass(layer, editing)}
-                    aria-current={layer.current ? 'true' : undefined}
-                    onFocus={() => setCursor(index)}
-                    // Escape closes whatever this row has open. The rename field
-                    // stops its own Escape first, so a field never closes twice.
-                    onKeyDown={event => {
-                      if (!editing || event.key !== 'Escape' || event.defaultPrevented) return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      cancelForm();
-                    }}
-                    // Blur cancels — a rename is never committed by looking away.
-                    // Focus moving *inside the row* (its own action buttons) is not
-                    // leaving the edit, so the pencil's toggle keeps working.
-                    onBlur={editing
-                      ? event => {
-                        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-                        cancelForm();
-                      }
-                      : undefined}
-                  >
-                    {/* Temporarily unavailable, never `disabled`: a disabled button
-                        drops the keyboard focus it just had, which would break the
-                        roving cursor right after every toggle. */}
-                    <button
-                      type="button"
-                      ref={node => { eyeRefs.current[index] = node; }}
-                      className={['layers__eye', layer.visible ? '' : 'is-off'].filter(Boolean).join(' ')}
-                      aria-label={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
-                      aria-describedby={nameId}
-                      aria-disabled={controlsBusy || undefined}
-                      title={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
-                      onClick={() => toggleVisibility(layer)}
-                    >
-                      <Icon name={layer.visible ? 'eye' : 'eyeOff'} size={14} />
-                    </button>
-                    {/* The dot is a control now: it opens the row's details line,
-                        whose first control is the color picker. Its name is the
-                        honest state — the drawing's own color when the host sent
-                        one, "not reported, this is a name marker" otherwise — so a
-                        hash-colored fallback is never announced as the layer color. */}
-                    <button
-                      type="button"
-                      className={['layers__swatch', swatch.fromColor ? '' : 'is-tone'].filter(Boolean).join(' ')}
-                      style={{ backgroundColor: swatch.color }}
-                      aria-label={swatch.fromColor
-                        ? t('layers.color.reported', { color: swatch.color })
-                        : t('layers.color.marker')}
-                      aria-describedby={nameId}
-                      aria-expanded={detailsOpen}
-                      aria-disabled={controlsBusy || undefined}
-                      title={t('layers.color')}
-                      onClick={() => toggleDetails(layer)}
-                    />
-                    {/* The name cell keeps the row's `nameId` whether it shows the
-                        name or the rename field, so every `aria-describedby` that
-                        points at it stays resolvable while the field is open. */}
-                    {renaming ? (
-                      <input
-                        id={nameId}
-                        ref={renameFieldRef}
-                        type="text"
-                        className="layers__rename"
-                        value={draft}
-                        aria-label={t('layers.name_label')}
-                        aria-invalid={draftError ? true : undefined}
-                        autoComplete="off"
-                        spellCheck={false}
-                        onChange={event => { setDraft(event.target.value); setDraftError(null); }}
-                        onKeyDown={event => onFieldKeyDown(event, () => { void submitRename(layer); })}
-                      />
-                    ) : (
-                      <span
-                        className="layers__name"
-                        id={nameId}
-                        title={layer.name}
-                        // The pointer shortcut for the explicit pencil next to it.
-                        onDoubleClick={() => openRename(layer)}
-                      >
-                        {layer.name}
-                      </span>
-                    )}
-                    <span className="layers__marks">
-                      {layer.current ? (
-                        <span className="layers__chip is-current">{t('layers.current')}</span>
-                      ) : (
-                        <IconButton
-                          icon="check"
-                          size="xs"
-                          label={t('layers.set_current')}
-                          aria-describedby={nameId}
-                          aria-disabled={controlsBusy || undefined}
-                          onClick={() => makeCurrent(layer)}
-                        />
-                      )}
-                      {layer.overridden ? (
-                        <span className="layers__chip is-temp">{t('layers.overridden_marker')}</span>
-                      ) : null}
-                      {/* The states that are not the default: the chip is the row's own
-                          flag (never a guess) and a press clears exactly that state —
-                          the one direction the mark already promises. The other
-                          direction is a press in the details line below. A row that
-                          holds more states than fit spells out two and counts the rest
-                          (`layerMarkSummary`), so the row stays one line and no state
-                          is dropped silently. */}
-                      {summary.marks.map(mark => (
-                        <button
-                          key={mark.key}
-                          type="button"
-                          className="layers__chip layers__chip--action"
-                          aria-pressed={true}
-                          aria-describedby={nameId}
-                          aria-disabled={controlsBusy || undefined}
-                          title={t(mark.hintKey)}
-                          onClick={() => toggleFlag(layer, mark.key, mark.next)}
-                        >
-                          {t(mark.labelKey)}
-                        </button>
-                      ))}
-                      {summary.hidden > 0 ? (
-                        <button
-                          type="button"
-                          className="layers__chip layers__chip--action"
-                          aria-describedby={nameId}
-                          aria-disabled={controlsBusy || undefined}
-                          title={t('layers.marks_more.hint')}
-                          onClick={() => openDetails(layer)}
-                        >
-                          {t('layers.marks_more', { count: summary.hidden })}
-                        </button>
-                      ) : null}
-                      {/* The details line's own trigger. It is always visible (unlike
-                          the row actions, which are hover/focus-revealed) because the
-                          flags, the color and the read-only attributes are the reason
-                          this palette carries attributes at all. */}
-                      <IconButton
-                        icon={detailsOpen ? 'chevronUp' : 'chevronDown'}
-                        size="xs"
-                        label={t('layers.attributes')}
-                        ref={node => {
-                          if (node) detailsTriggers.current.set(layer.name, node);
-                          else detailsTriggers.current.delete(layer.name);
-                        }}
-                        aria-describedby={nameId}
-                        aria-expanded={detailsOpen}
-                        aria-disabled={controlsBusy || undefined}
-                        onClick={() => toggleDetails(layer)}
-                      />
-                      {/* Row actions. The space is reserved at all times, so the row
-                          grid never moves; the buttons themselves are revealed on
-                          hover or on `:focus-within`, which is also how a keyboard
-                          reaches them. While the row is renaming the same two slots
-                          become the commit/cancel pair, so a pointer has a way to
-                          finish an edit without the keyboard (Enter commits, Escape
-                          cancels — both still work). The default layer offers no
-                          delete at all: the host would refuse it. */}
-                      <span className="layers__actions">
-                        {renaming ? (
-                          <>
-                            <IconButton
-                              icon="check"
-                              size="xs"
-                              label={t('layers.rename')}
-                              aria-disabled={controlsBusy || undefined}
-                              onClick={() => { void submitRename(layer); }}
-                            />
-                            <IconButton
-                              icon="close"
-                              size="xs"
-                              label={t('tool.cancel')}
-                              onClick={cancelForm}
-                            />
-                          </>
-                        ) : (
-                          <>
-                            <IconButton
-                              icon="pencil"
-                              size="xs"
-                              label={t('layers.rename')}
-                              ref={node => {
-                                if (node) renameTriggers.current.set(layer.name, node);
-                                else renameTriggers.current.delete(layer.name);
-                              }}
-                              aria-describedby={nameId}
-                              aria-disabled={controlsBusy || undefined}
-                              onClick={() => openRename(layer)}
-                            />
-                            {deletableLayer(layer.name) ? (
-                              <IconButton
-                                icon="trash"
-                                size="xs"
-                                label={t('layers.delete')}
-                                ref={node => {
-                                  if (node) deleteTriggers.current.set(layer.name, node);
-                                  else deleteTriggers.current.delete(layer.name);
-                                }}
-                                aria-describedby={nameId}
-                                aria-pressed={confirming}
-                                aria-disabled={controlsBusy || undefined}
-                                onClick={() => { if (confirming) cancelForm(); else openDelete(layer); }}
-                              />
-                            ) : null}
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    {forcedOn ? (
-                      <span className="layers__note">{t('layers.database_hidden')}</span>
-                    ) : null}
-                    {/* The row's second line, opened from the dot, the chevron or the
-                        "more states" count and rendered only while it is open. The
-                        panel itself is `LayerDetails` (color control, the four flags,
-                        the read-only attributes); it reuses the row's existing
-                        second-line slot, so a row that is not open keeps its 24px
-                        height. */}
-                    {detailsOpen ? (
-                      <LayerDetails
-                        layer={layer}
-                        color={swatch.color}
-                        fromColor={swatch.fromColor}
-                        hintId={colorHintId}
-                        busy={controlsBusy}
-                        onPickColor={value => pickColor(layer, value)}
-                        onToggleFlag={(key, value) => toggleFlag(layer, key, value)}
-                        onClose={closeDetails}
-                      />
-                    ) : null}
-                    {/* The confirm step: one note plus Cancel/Delete. It spans the
-                        row's own grid, so the row keeps its identity (chips
-                        included) and nothing above it moves. */}
-                    {confirming ? (
-                      <div className="layers__confirm">
-                        <p className="layers__confirm-text">{t('layers.delete_confirm', { name: layer.name })}</p>
-                        <p className="layers__note" id={confirmHintId}>{t('layers.delete_in_use_hint')}</p>
-                        <div className="layers__form-actions">
-                          <Button variant="ghost" size="xs" onClick={cancelForm}>{t('tool.cancel')}</Button>
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            icon="trash"
-                            iconSize={13}
-                            className="layers__danger"
-                            aria-describedby={confirmHintId}
-                            aria-disabled={controlsBusy || undefined}
-                            onClick={() => { void confirmDelete(layer, index); }}
-                          >
-                            {t('layers.delete')}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
+              {rows.map((layer, index) => (
+                <LayerRowItem
+                  key={layer.name}
+                  layer={layer}
+                  index={index}
+                  busy={controlsBusy}
+                  form={form}
+                  detailsFor={detailsFor}
+                  draft={draft}
+                  draftError={draftError}
+                  eyeRefs={eyeRefs}
+                  renameFieldRef={renameFieldRef}
+                  renameTriggers={renameTriggers}
+                  deleteTriggers={deleteTriggers}
+                  detailsTriggers={detailsTriggers}
+                  onCursor={setCursor}
+                  onCancelForm={cancelForm}
+                  onFieldKeyDown={onFieldKeyDown}
+                  onDraft={setDraft}
+                  onDraftError={setDraftError}
+                  onToggleVisibility={toggleVisibility}
+                  onMakeCurrent={makeCurrent}
+                  onToggleFlag={toggleFlag}
+                  onPickColor={pickColor}
+                  onToggleDetails={toggleDetails}
+                  onOpenDetails={openDetails}
+                  onCloseDetails={closeDetails}
+                  onOpenRename={openRename}
+                  onOpenDelete={openDelete}
+                  onConfirmDelete={confirmDelete}
+                  onSubmitRename={submitRename}
+                />
+              ))}
             </ul>
           </>
         ) : null}

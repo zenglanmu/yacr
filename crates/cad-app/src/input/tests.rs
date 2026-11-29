@@ -26,7 +26,7 @@ fn move_to(policy: &mut InputPolicy, pos: [f64; 2]) -> InputOutcome {
     })
 }
 
-fn release(policy: &mut InputPolicy, pos: [f64; 2]) -> InputOutcome {
+pub(crate) fn release(policy: &mut InputPolicy, pos: [f64; 2]) -> InputOutcome {
     policy.handle(PointerUpdate {
         logical_position: pos,
         contacts: 0,

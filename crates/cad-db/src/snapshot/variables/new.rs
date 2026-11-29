@@ -1,0 +1,304 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl Reader {
+    pub(crate) fn new(value: &Value, context: &str) -> Result<Reader, SnapshotError> {
+        match value {
+            Value::Object(map) => Ok(Reader {
+                map: map.clone(),
+                context: context.to_string(),
+            }),
+            _ => Err(SnapshotError::invalid(format!(
+                "{context}: expected a JSON object"
+            ))),
+        }
+    }
+
+    fn error(&self, detail: impl std::fmt::Display) -> SnapshotError {
+        SnapshotError::invalid(format!("{}: {detail}", self.context))
+    }
+
+    pub(crate) fn take(&mut self, variable: &str) -> Result<Value, SnapshotError> {
+        self.map
+            .remove(variable)
+            .ok_or_else(|| self.error(format!("missing required variable {variable:?}")))
+    }
+
+    pub(crate) fn finish(self) -> Result<(), SnapshotError> {
+        // `Map` is a `BTreeMap`, so this is the first key in sorted order.
+        match self.map.keys().next() {
+            Some(variable) => Err(self.error(format!("unknown variable {variable:?}"))),
+            None => Ok(()),
+        }
+    }
+
+    pub(crate) fn f64(&mut self, variable: &str) -> Result<f64, SnapshotError> {
+        let value = self.take(variable)?;
+        decode_f64(&value).map_err(|error| self.error(format!("{variable}: {error}")))
+    }
+
+    pub(crate) fn opt_f64x2(&mut self, variable: &str) -> Result<Option<[f64; 2]>, SnapshotError> {
+        let value = self.take(variable)?;
+        if value.is_null() {
+            return Ok(None);
+        }
+        decode_f64x2(&value)
+            .map(Some)
+            .map_err(|error| self.error(format!("{variable}: {error}")))
+    }
+
+    pub(crate) fn opt_point3(&mut self, variable: &str) -> Result<Option<Point3>, SnapshotError> {
+        let value = self.take(variable)?;
+        if value.is_null() {
+            return Ok(None);
+        }
+        decode_point3(&value)
+            .map(Some)
+            .map_err(|error| self.error(format!("{variable}: {error}")))
+    }
+
+    pub(crate) fn opt_string(&mut self, variable: &str) -> Result<Option<String>, SnapshotError> {
+        match self.take(variable)? {
+            Value::Null => Ok(None),
+            Value::String(text) => Ok(Some(text)),
+            _ => Err(self.error(format!("{variable}: expected a string or null"))),
+        }
+    }
+
+    /// Read a boolean variable, falling back to `default` when the key is absent
+    /// (or present as `null`); a present non-boolean is refused.
+    pub(crate) fn take_bool_or(
+        &mut self,
+        variable: &str,
+        default: bool,
+    ) -> Result<bool, SnapshotError> {
+        match self.map.remove(variable) {
+            None | Some(Value::Null) => Ok(default),
+            Some(Value::Bool(value)) => Ok(value),
+            Some(_) => Err(self.error(format!("{variable}: expected a boolean"))),
+        }
+    }
+
+    pub(crate) fn i16(&mut self, variable: &str) -> Result<i16, SnapshotError> {
+        let raw = self
+            .take(variable)?
+            .as_i64()
+            .ok_or_else(|| self.error(format!("{variable}: expected a JSON integer")))?;
+        i16::try_from(raw)
+            .map_err(|_| self.error(format!("{variable}: {raw} is out of range for an i16")))
+    }
+
+    pub(crate) fn take_active_annotation_scale(
+        &mut self,
+        variable: &str,
+        db: &DrawingDatabase,
+    ) -> Result<Option<ActiveAnnotationScale>, SnapshotError> {
+        let value = self.take(variable)?;
+        if value.is_null() {
+            return Ok(None);
+        }
+        let context = format!("{} {variable}", self.context);
+        let mut reader = Reader::new(&value, &context)?;
+        let name = reader.string("name")?;
+        let value = reader.f64("value")?;
+        let named = match reader.take("named")? {
+            Value::Bool(named) => named,
+            _ => return Err(reader.error("named: expected a boolean")),
+        };
+        // The Scale table is the authority and its row is already inserted; the
+        // header copy only has to agree with it, so it is decoded for validation
+        // and not stored a second time.
+        let scale = reader.take("scale")?;
+        if !scale.is_null() {
+            decode_scale(&scale, &context, db)?;
+        }
+        reader.finish()?;
+        Ok(Some(ActiveAnnotationScale { name, value, named }))
+    }
+
+    pub(crate) fn string(&mut self, field: &str) -> Result<String, SnapshotError> {
+        match self.take(field)? {
+            Value::String(text) => Ok(text),
+            _ => Err(self.error(format!("{field}: expected a string"))),
+        }
+    }
+
+    /// Read a string field only when the key is present; a present `null` is
+    /// the same as absent (a tolerant read of a hand-written archive), while a
+    /// present non-string is refused.
+    fn opt_string_if_present(&mut self, field: &str) -> Result<Option<String>, SnapshotError> {
+        match self.map.remove(field) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(text)) => Ok(Some(text)),
+            Some(_) => Err(self.error(format!("{field}: expected a string"))),
+        }
+    }
+
+    /// Read the `DWGPROPS` metadata block. A missing key is "no metadata"; a
+    /// present `null` is treated the same way. Inside the block every field is
+    /// optional and `custom` must be a string→string object.
+    pub(crate) fn take_document_metadata(
+        &mut self,
+        variable: &str,
+    ) -> Result<DocumentMetadata, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(DocumentMetadata::default());
+        };
+        if value.is_null() {
+            return Ok(DocumentMetadata::default());
+        }
+        let context = format!("{} {variable}", self.context);
+        let mut reader = Reader::new(&value, &context)?;
+        let metadata = DocumentMetadata {
+            title: reader.opt_string_if_present("title")?,
+            author: reader.opt_string_if_present("author")?,
+            subject: reader.opt_string_if_present("subject")?,
+            keywords: reader.opt_string_if_present("keywords")?,
+            comments: reader.opt_string_if_present("comments")?,
+            custom: reader.take_custom("custom")?,
+        };
+        reader.finish()?;
+        Ok(metadata)
+    }
+
+    /// Read the `UNITS` display block. A missing key (or `null`) is the
+    /// documented default; a present block must carry all five fields, with a
+    /// closed token and an in-range precision. Nothing is clamped.
+    pub(crate) fn take_units_display(
+        &mut self,
+        variable: &str,
+    ) -> Result<crate::UnitsDisplay, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(crate::UnitsDisplay::default());
+        };
+        if value.is_null() {
+            return Ok(crate::UnitsDisplay::default());
+        }
+        let context = format!("{} {variable}", self.context);
+        let mut reader = Reader::new(&value, &context)?;
+        let length_format = {
+            let token = reader.string("length_format")?;
+            crate::LengthFormat::from_token(&token)
+                .ok_or_else(|| reader.error(format!("length_format: unknown token {token:?}")))?
+        };
+        let angle_format = {
+            let token = reader.string("angle_format")?;
+            crate::AngleFormat::from_token(&token)
+                .ok_or_else(|| reader.error(format!("angle_format: unknown token {token:?}")))?
+        };
+        let angle_precision = {
+            let raw = reader
+                .take("angle_precision")?
+                .as_u64()
+                .ok_or_else(|| reader.error("angle_precision: expected a JSON integer"))?;
+            let precision = u8::try_from(raw)
+                .map_err(|_| reader.error(format!("angle_precision: {raw} is out of range")))?;
+            if precision > crate::UNITS_MAX_PRECISION {
+                return Err(reader.error(format!(
+                    "angle_precision: {precision} is above {}",
+                    crate::UNITS_MAX_PRECISION
+                )));
+            }
+            precision
+        };
+        let angle_base_degrees = reader.f64("angle_base_degrees")?;
+        let angle_clockwise = match reader.take("angle_clockwise")? {
+            Value::Bool(value) => value,
+            _ => return Err(reader.error("angle_clockwise: expected a boolean")),
+        };
+        let units = crate::UnitsDisplay {
+            length_format,
+            angle_format,
+            angle_precision,
+            angle_base_degrees,
+            angle_clockwise,
+        };
+        units.validate().map_err(|error| reader.error(error))?;
+        reader.finish()?;
+        Ok(units)
+    }
+
+    /// Read the persisted create/update instants. A missing key (or `null`) is
+    /// "not stored"; a present block is decoded by its own strict reader.
+    pub(crate) fn take_document_times(
+        &mut self,
+        variable: &str,
+    ) -> Result<crate::DocumentTimes, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(crate::DocumentTimes::default());
+        };
+        crate::DocumentTimes::from_json_value(&value)
+    }
+
+    fn take_custom(
+        &mut self,
+        field: &str,
+    ) -> Result<std::collections::BTreeMap<String, String>, SnapshotError> {
+        let Some(value) = self.map.remove(field) else {
+            return Ok(std::collections::BTreeMap::new());
+        };
+        if value.is_null() {
+            return Ok(std::collections::BTreeMap::new());
+        }
+        let Value::Object(map) = value else {
+            return Err(self.error(format!("{field}: expected an object")));
+        };
+        let mut custom = std::collections::BTreeMap::new();
+        for (name, value) in map {
+            if name.is_empty() {
+                return Err(self.error(format!("{field}: a property name is empty")));
+            }
+            let Value::String(text) = value else {
+                return Err(self.error(format!("{field}.{name}: expected a string value")));
+            };
+            custom.insert(name, text);
+        }
+        Ok(custom)
+    }
+}
+/// Decode the header's copy of the active Scale row and prove it is the row the
+/// Scale table already holds.
+///
+/// The table is the authority (`DrawingDatabase::annotation_scale` resolves
+/// through it); a header copy that disagrees, or that names a row the table does
+/// not contain, is a malformed document. Nothing is inserted here: a row that
+/// only the header knows about would also break the adopted id counters.
+pub(crate) fn decode_scale(
+    value: &Value,
+    parent: &str,
+    db: &DrawingDatabase,
+) -> Result<Scale, SnapshotError> {
+    let context = format!("{parent}.scale");
+    let mut reader = Reader::new(value, &context)?;
+    let raw = reader
+        .take("id")?
+        .as_i64()
+        .ok_or_else(|| reader.error("id: expected a JSON integer identifier"))?;
+    let id = PersistentId::from_raw(raw)
+        .filter(|id| id.kind() == IdKind::Scale)
+        .map(|id| ScaleId::from_seq(id.seq()))
+        .ok_or_else(|| reader.error(format!("id: {raw} is not a Scale identifier")))?;
+    let name = reader.string("name")?;
+    let paper_units = reader.f64("paper_units")?;
+    let drawing_units = reader.f64("drawing_units")?;
+    reader.finish()?;
+    let scale = Scale {
+        id,
+        name,
+        paper_units,
+        drawing_units,
+    };
+    match db.scales.get(&scale.id) {
+        Some(stored) if stored == &scale => Ok(scale),
+        Some(stored) => Err(SnapshotError::invalid(format!(
+            "{context}: header copy of scale {} disagrees with tables/scales.json: \
+             header {scale:?}, table {stored:?}",
+            scale.id.0
+        ))),
+        None => Err(SnapshotError::invalid(format!(
+            "{context}: scale {} is not in tables/scales.json; the header copy has no row to \
+             resolve against",
+            scale.id.0
+        ))),
+    }
+}

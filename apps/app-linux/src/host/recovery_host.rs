@@ -36,7 +36,7 @@ pub(super) struct AppRecoveryHost {
 }
 
 impl AppRecoveryHost {
-    pub(super) fn new(app: tauri::AppHandle) -> Arc<Self> {
+    pub(crate) fn new(app: tauri::AppHandle) -> Arc<Self> {
         Arc::new(Self { app })
     }
 }

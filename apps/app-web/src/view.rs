@@ -149,7 +149,7 @@ mod tests {
         builder.finish().expect("the database is valid")
     }
 
-    fn world_per_px(camera: &Camera) -> f64 {
+    pub(crate) fn world_per_px(camera: &Camera) -> f64 {
         camera
             .camera2d_params()
             .expect("a fitted top view is a valid 2D view")

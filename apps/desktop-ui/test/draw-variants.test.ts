@@ -113,8 +113,9 @@ test('the open-ended prompt table keeps WIPEOUT first-point copy free of the bas
   assert.ok(source.includes("'draw.wipeout': Object.freeze({"));
   assert.ok(source.includes("select: 'tool.prompt.wipeout.first'"));
   assert.ok(source.includes("point: 'tool.prompt.wipeout.next'"));
-  // The ready override lives in cad.ts's per-tool table, never in the step list.
-  const cad = await readModule('cad/cad.ts');
+  // The ready override lives in the per-tool table (`cad/tool-ready-prompts.ts`,
+  // re-exported by `cad.ts`), never in the step list.
+  const cad = await readModule('cad/tool-ready-prompts.ts');
   assert.ok(cad.includes("'draw.wipeout': 'tool.prompt.wipeout.ready'"));
 });
 

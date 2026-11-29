@@ -1,0 +1,379 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+#[test]
+pub(crate) fn structuralmember_welds_axis_aligned_x_and_y_lines() {
+    let (mut app, mut session) = member_app(vec![
+        ent(
+            1,
+            SemanticGeometry::Line {
+                start: p3(0.0, 0.0, 50.0),
+                end: p3(60.0, 0.0, 50.0),
+            },
+            1,
+        ),
+        ent(
+            2,
+            SemanticGeometry::Line {
+                start: p3(0.0, 0.0, 50.0),
+                end: p3(0.0, 40.0, 50.0),
+            },
+            2,
+        ),
+    ]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    select(&mut session, &[1, 2]);
+    let outcome = member(&mut app, &mut session, 5.0).expect("transverse members");
+    assert_eq!(outcome.objects.len(), 2);
+    assert_eq!(session.weldment_members.len(), 2);
+    assert_eq!(session.weldment_members[0].line, EntityId(1));
+    assert_eq!(session.weldment_members[1].line, EntityId(2));
+    let bodies = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter(|entity| matches!(entity.geometry, SemanticGeometry::Body3d(_)))
+        .count();
+    assert_eq!(bodies, 2);
+}
+#[test]
+pub(crate) fn structuralmember_accepts_a_skewed_line_with_a_perpendicular_section() {
+    let (mut app, mut session) = member_app(vec![ent(
+        1,
+        SemanticGeometry::Line {
+            start: p3(0.0, 0.0, 0.0),
+            end: p3(60.0, 40.0, 80.0),
+        },
+        1,
+    )]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    select(&mut session, &[1]);
+    let outcome = member(&mut app, &mut session, 5.0).expect("skewed member");
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(session.weldment_members.len(), 1);
+    assert_eq!(session.weldment_members[0].line, EntityId(1));
+    let bodies = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter(|entity| matches!(entity.geometry, SemanticGeometry::Body3d(_)))
+        .count();
+    assert_eq!(bodies, 1);
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn profile(
+    app: &mut Application,
+    session: &mut SessionState,
+    action: &str,
+    name: &str,
+    kind: &str,
+    width: f64,
+    second: f64,
+    rename_to: &str,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::WeldProfile,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::WeldProfile(crate::WeldProfileInput {
+                action: action.into(),
+                name: name.into(),
+                kind: kind.into(),
+                width,
+                height: second,
+                wall: second,
+                rename_to: rename_to.into(),
+            }),
+        },
+    )
+}
+pub(crate) fn profile_member(
+    app: &mut Application,
+    session: &mut SessionState,
+    name: &str,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::StructuralMember,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::StructuralMemberProfile(name.into()),
+        },
+    )
+}
+#[test]
+pub(crate) fn weldprofile_catalog_drives_tube_members_and_rename() {
+    let (mut app, mut session) = member_app(vec![vertical(1, 0.0, 0.0, 0.0, 100.0)]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    profile(&mut app, &mut session, "ADD", "T40", "TUBE", 40.0, 4.0, "").expect("tube profile");
+    assert_eq!(session.weld_profiles.len(), 1);
+    assert_eq!(session.weld_profiles[0].wall, Some(4.0));
+    select(&mut session, &[1]);
+    let outcome = profile_member(&mut app, &mut session, "T40").expect("tube member");
+    assert_eq!(outcome.objects.len(), 1);
+    let member = &session.weldment_members[0];
+    assert_eq!(member.profile.as_deref(), Some("T40"));
+    assert_eq!(member.size, 40.0);
+    // Rename updates the using member.
+    profile(&mut app, &mut session, "RENAME", "T40", "", 0.0, 0.0, "T50").expect("rename");
+    assert_eq!(session.weld_profiles[0].name, "T50");
+    assert_eq!(session.weldment_members[0].profile.as_deref(), Some("T50"));
+    // An in-use profile cannot be deleted; an unknown one is refused.
+    let error =
+        profile(&mut app, &mut session, "DELETE", "T50", "", 0.0, 0.0, "").expect_err("in use");
+    assert!(
+        format!("{error}").contains("weldment.profile_in_use"),
+        "{error}"
+    );
+    let error = profile(
+        &mut app,
+        &mut session,
+        "DELETE",
+        "MISSING",
+        "",
+        0.0,
+        0.0,
+        "",
+    )
+    .expect_err("missing");
+    assert!(
+        format!("{error}").contains("weldment.profile_missing"),
+        "{error}"
+    );
+    // Duplicate and invalid definitions are refused before any write.
+    profile(&mut app, &mut session, "ADD", "R20", "RECT", 20.0, 30.0, "").expect("rect");
+    let error = profile(&mut app, &mut session, "ADD", "R20", "RECT", 20.0, 30.0, "")
+        .expect_err("duplicate");
+    assert!(
+        format!("{error}").contains("weldment.profile_exists"),
+        "{error}"
+    );
+    let error = profile(&mut app, &mut session, "ADD", "BAD", "TUBE", 10.0, 6.0, "")
+        .expect_err("wall too thick");
+    assert!(
+        format!("{error}").contains("weldment.profile_wall"),
+        "{error}"
+    );
+    let error = profile_member(&mut app, &mut session, "UNKNOWN").expect_err("unknown profile");
+    assert!(
+        format!("{error}").contains("weldment.profile_missing"),
+        "{error}"
+    );
+}
+#[test]
+pub(crate) fn cut_list_groups_members_by_section_and_sums_their_lengths() {
+    let (mut app, mut session) = member_app(vec![
+        vertical(1, 0.0, 0.0, 0.0, 100.0),
+        ent(
+            2,
+            SemanticGeometry::Line {
+                start: p3(0.0, 0.0, 0.0),
+                end: p3(60.0, 0.0, 0.0),
+            },
+            2,
+        ),
+        ent(
+            3,
+            SemanticGeometry::Line {
+                start: p3(0.0, 40.0, 0.0),
+                end: p3(0.0, 70.0, 0.0),
+            },
+            3,
+        ),
+    ]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    profile(
+        &mut app,
+        &mut session,
+        "ADD",
+        "T40x4",
+        "TUBE",
+        40.0,
+        4.0,
+        "",
+    )
+    .expect("profile");
+    select(&mut session, &[1, 2]);
+    profile_member(&mut app, &mut session, "T40x4").expect("tube members");
+    select(&mut session, &[3]);
+    member(&mut app, &mut session, 5.0).expect("square member");
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let rows = crate::weldment_cut_rows(&session.weldment_members, &drawing);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].section, "SQUARE 5");
+    assert_eq!(rows[0].kind, "square");
+    assert_eq!(rows[0].quantity, 1);
+    assert!((rows[0].length - 30.0).abs() < 1e-9);
+    assert_eq!(rows[1].section, "T40x4");
+    assert_eq!(rows[1].kind, "profile");
+    assert_eq!(rows[1].quantity, 2);
+    assert!((rows[1].length - 160.0).abs() < 1e-9);
+    assert!((rows[1].size - 40.0).abs() < 1e-9);
+}
+pub(crate) fn endtrim(
+    app: &mut Application,
+    session: &mut SessionState,
+    angle: f64,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::EndTrim,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::EndTrim(angle),
+        },
+    )
+}
+#[test]
+pub(crate) fn endtrim_cuts_square_members_at_a_fixed_angle() {
+    let (mut app, mut session) = member_app(vec![vertical(1, 0.0, 0.0, 0.0, 100.0)]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    select(&mut session, &[1]);
+    member(&mut app, &mut session, 5.0).expect("member");
+    let body = session.weldment_members[0].entity;
+    select(&mut session, &[body.0]);
+    let outcome = endtrim(&mut app, &mut session, 20.0).expect("trim");
+    assert_eq!(outcome.objects, vec![ObjectId(body.0)]);
+    assert_eq!(session.weldment_members[0].end_trim, Some(20.0));
+    // A second trim and a profile member are refused.
+    let error = endtrim(&mut app, &mut session, 10.0).expect_err("already trimmed");
+    assert!(
+        format!("{error}").contains("weldment.trim_exists"),
+        "{error}"
+    );
+    let (mut app, mut session) = member_app(vec![vertical(1, 0.0, 0.0, 0.0, 100.0)]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    profile(
+        &mut app,
+        &mut session,
+        "ADD",
+        "T40x4",
+        "TUBE",
+        40.0,
+        4.0,
+        "",
+    )
+    .expect("profile");
+    select(&mut session, &[1]);
+    profile_member(&mut app, &mut session, "T40x4").expect("profile member");
+    let member = session.weldment_members[0].entity;
+    select(&mut session, &[member.0]);
+    let error = endtrim(&mut app, &mut session, 20.0).expect_err("profile member");
+    assert!(
+        format!("{error}").contains("weldment.trim_profile"),
+        "{error}"
+    );
+    // Angle bounds and non-member selections are refused.
+    for angle in [0.0, 61.0, f64::NAN] {
+        let error = endtrim(&mut app, &mut session, angle).expect_err("bounds");
+        assert!(
+            format!("{error}").contains("weldment.trim_angle"),
+            "{error}"
+        );
+    }
+    select(&mut session, &[1]);
+    let error = endtrim(&mut app, &mut session, 20.0).expect_err("line is not a member");
+    assert!(format!("{error}").contains("weldment.member"), "{error}");
+}
+pub(crate) fn symbol(
+    app: &mut Application,
+    session: &mut SessionState,
+    kind: &str,
+    length: f64,
+    angle: f64,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::WeldSymbol,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::WeldSymbol {
+                kind: kind.into(),
+                length,
+                angle,
+            },
+        },
+    )
+}
+#[test]
+pub(crate) fn weldsymbol_records_the_typed_symbol_and_prints_a_paper_annotation() {
+    let (mut app, mut session) = member_app(vec![
+        vertical(1, 0.0, 0.0, 0.0, 100.0),
+        vertical(2, 40.0, 0.0, 0.0, 80.0),
+    ]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    select(&mut session, &[1, 2]);
+    member(&mut app, &mut session, 5.0).expect("members");
+    let members: Vec<u128> = session
+        .weldment_members
+        .iter()
+        .map(|member| member.entity.0)
+        .collect();
+    select(&mut session, &members);
+    weldbead(&mut app, &mut session, 6.0, 40.0).expect("weld");
+    let weld = session.weldment_welds[0].entity.0;
+    // The annotation needs a sheet.
+    select(&mut session, &[weld]);
+    let error = symbol(&mut app, &mut session, "FILLET", 40.0, 45.0).expect_err("no sheet");
+    assert!(
+        format!("{error}").contains("drawing.sheet_missing"),
+        "{error}"
+    );
+    app.execute(
+        &mut session,
+        Command {
+            schema_version: 1,
+            id: CommandId::MakeDrawing,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::None,
+        },
+    )
+    .expect("sheet");
+    let outcome = symbol(&mut app, &mut session, "FILLET", 40.0, 45.0).expect("symbol");
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(session.weld_symbols.len(), 1);
+    assert_eq!(session.weld_symbols[0].member, EntityId(weld));
+    assert_eq!(session.weld_symbols[0].kind, "FILLET");
+    let texts: Vec<String> = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        texts.iter().any(|text| text == "FILLET L40.00 A45"),
+        "{texts:?}"
+    );
+    // Duplicates, non-weld selections and invalid values are refused.
+    let error = symbol(&mut app, &mut session, "SQUARE", 20.0, 0.0).expect_err("duplicate");
+    assert!(
+        format!("{error}").contains("weldment.symbol_exists"),
+        "{error}"
+    );
+    select(&mut session, &[members[0]]);
+    let error = symbol(&mut app, &mut session, "FILLET", 40.0, 45.0).expect_err("not weld");
+    assert!(
+        format!("{error}").contains("weldment.weld_member"),
+        "{error}"
+    );
+    let weld_id = session.weldment_welds[0].entity.0;
+    select(&mut session, &[weld_id]);
+    for (kind, length, angle, code) in [
+        ("BAD", 40.0, 45.0, "weldment.symbol_kind"),
+        ("FILLET", 0.0, 45.0, "weldment.symbol_length"),
+        ("FILLET", 40.0, 91.0, "weldment.symbol_angle"),
+    ] {
+        let error = symbol(&mut app, &mut session, kind, length, angle).expect_err("invalid");
+        assert!(format!("{error}").contains(code), "{error}");
+    }
+}

@@ -25,7 +25,10 @@ fn scale(app: &Application) -> f64 {
     }
 }
 
-fn object(app: &mut Application, session: &mut SessionState) -> CadResult<CommandOutcome> {
+pub(crate) fn object(
+    app: &mut Application,
+    session: &mut SessionState,
+) -> CadResult<CommandOutcome> {
     app.execute(
         session,
         command(CommandId::Zoom, CommandPayload::ZoomObject),

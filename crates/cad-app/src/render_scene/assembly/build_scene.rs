@@ -1,0 +1,375 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+pub fn build_scene(database: &DrawingDatabase, stamp: TaskStamp) -> CadResult<SceneDelta> {
+    build_scene_with_fonts(database, stamp, None)
+}
+/// Read-only counts describing how much the scene builder merged.
+///
+/// `fragments_in` is the display-fragment count the representation stage
+/// produced (before merging); `batches_out` is the number of draw items the
+/// scene emitted. Both come from the same build that produces the drawn
+/// [`SceneDelta`], so the ratio is the real adjacency-merge yield, not an
+/// estimate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SceneAssemblyStats {
+    /// Display fragments the representation stage produced, before merging.
+    pub fragments_in: usize,
+    /// Draw items emitted: render batches plus image draw items (one GPU draw
+    /// each).
+    pub batches_out: usize,
+    /// Adjacent emitted render batches that share every draw-relevant style
+    /// attribute (alpha, colour, lineweight, linetype and their unresolved
+    /// flags). Counted across the whole flat model-space stream, so it includes
+    /// boundaries between entities that the per-entity merge cannot join; it is
+    /// an upper bound on the extra adjacency a stronger (cross-representation)
+    /// merge predicate could exploit.
+    pub adjacent_same_style: usize,
+    /// Adjacent style- and topology-class-equal render batches that differ only
+    /// by paint order (`draw_order`). Zero until `draw_order` threading lands.
+    pub adjacent_differing_by_draw_order: usize,
+    /// Adjacent render batches that share style and paint order but are split by
+    /// line-vs-mesh topology (one mesh-class, one line-class).
+    pub adjacent_differing_by_topology: usize,
+    /// Adjacent line batches that satisfy every gate the merge predicate applies
+    /// (style, paint order, combined vertex cap, 8,192-unit local extent) yet
+    /// stayed separate because they came from different representations — the
+    /// realizable draw reduction a representation-spanning line merge would get.
+    pub adjacent_mergeable_line_pairs: usize,
+}
+impl SceneAssemblyStats {
+    /// Fragments per emitted draw item. `0.0` when nothing was emitted.
+    pub fn merge_ratio(&self) -> f64 {
+        if self.batches_out == 0 {
+            0.0
+        } else {
+            self.fragments_in as f64 / self.batches_out as f64
+        }
+    }
+}
+/// Build scene batches, shaping text with `fonts` when supplied.
+pub fn build_scene_with_fonts(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+) -> CadResult<SceneDelta> {
+    build_scene_with_overrides(database, stamp, fonts, &LayerOverrideSet::new())
+}
+/// Temporary layer visibility changes batches without reparsing the database.
+pub fn build_scene_with_overrides(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    overrides: &LayerOverrideSet,
+) -> CadResult<SceneDelta> {
+    build_scene_with_space(database, stamp, fonts, overrides, SpaceSelection::Model)
+}
+/// Build model geometry or a layout's paper geometry and clipped viewports.
+/// Inspect [`layout_descriptors`] for per-layout support diagnostics.
+pub fn build_scene_with_space(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    overrides: &LayerOverrideSet,
+    space: SpaceSelection,
+) -> CadResult<SceneDelta> {
+    build_scene_with_space_and_images(database, stamp, fonts, None, overrides, space)
+}
+/// Like [`build_scene_with_space`] but also feeds decoded raster images.
+///
+/// When `images` is `Some`, an `Image` whose key is present in the cache becomes
+/// a texture primitive (`DisplayPrimitive::Image`) instead of an outline-only
+/// frame; a key absent from the cache still draws the frame plus the provider's
+/// honest `image.*` diagnostic. Passing `None` is exactly the previous
+/// behaviour, so existing callers are unaffected.
+#[allow(clippy::too_many_arguments)]
+pub fn build_scene_with_space_and_images(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    images: Option<Arc<DecodedImageCache>>,
+    overrides: &LayerOverrideSet,
+    space: SpaceSelection,
+) -> CadResult<SceneDelta> {
+    build_scene_stats(database, stamp, fonts, images, overrides, space).map(|(delta, _stats)| delta)
+}
+/// Like [`build_scene_with_space_and_images`] but also merges vendor primitives.
+#[allow(clippy::too_many_arguments)]
+pub fn build_scene_with_space_and_images_and_vendor(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    images: Option<Arc<DecodedImageCache>>,
+    overrides: &LayerOverrideSet,
+    space: SpaceSelection,
+    vendor: Option<&VendorRepresentationStore>,
+) -> CadResult<SceneDelta> {
+    build_scene_with_space_and_images_and_vendor_indexed(
+        database,
+        stamp,
+        fonts,
+        images,
+        overrides,
+        space,
+        vendor,
+        DisplaySettings::default(),
+    )
+    .map(|(delta, _ranges)| delta)
+}
+/// [`build_scene_with_space_and_images_and_vendor`] plus the resident-batch
+/// ownership of every visible **model-space** entity.
+///
+/// The returned map records, for each entity whose own compacted delta was
+/// non-empty, the range of `delta.added` its batches occupy. The iteration,
+/// compaction and extend order are exactly the ones the delta-only entry point
+/// runs (it delegates here), so the [`SceneDelta`] is byte-for-byte unchanged.
+/// Paper space contributes no ranges: its batches are not owned by one entity.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_scene_with_space_and_images_and_vendor_indexed(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    images: Option<Arc<DecodedImageCache>>,
+    overrides: &LayerOverrideSet,
+    space: SpaceSelection,
+    vendor: Option<&VendorRepresentationStore>,
+    display: DisplaySettings,
+) -> CadResult<(SceneDelta, BTreeMap<EntityId, Range<usize>>)> {
+    build_scene_stats_with_vendor_indexed(
+        database, stamp, fonts, images, overrides, space, vendor, display,
+    )
+    .map(|(delta, _stats, ranges)| (delta, ranges))
+}
+/// Like [`build_scene_with_space_and_images`] but also returns read-only
+/// [`SceneAssemblyStats`] (fragments in vs. draw items out). Purely additive
+/// reporting: the returned [`SceneDelta`] is byte-for-byte the same as the
+/// reporting-free call.
+#[allow(clippy::too_many_arguments)]
+pub fn build_scene_stats(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    images: Option<Arc<DecodedImageCache>>,
+    overrides: &LayerOverrideSet,
+    space: SpaceSelection,
+) -> CadResult<(SceneDelta, SceneAssemblyStats)> {
+    build_scene_stats_with_vendor(database, stamp, fonts, images, overrides, space, None)
+}
+/// Like [`build_scene_stats`] but also merges the vendor derived representation.
+///
+/// The store is display-only: a fragment it contributes still carries the source
+/// entity's id, so picking/selection keeps targeting the original `TCH_*` entity.
+#[allow(clippy::too_many_arguments)]
+pub fn build_scene_stats_with_vendor(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    images: Option<Arc<DecodedImageCache>>,
+    overrides: &LayerOverrideSet,
+    space: SpaceSelection,
+    vendor: Option<&VendorRepresentationStore>,
+) -> CadResult<(SceneDelta, SceneAssemblyStats)> {
+    build_scene_stats_with_vendor_indexed(
+        database,
+        stamp,
+        fonts,
+        images,
+        overrides,
+        space,
+        vendor,
+        DisplaySettings::default(),
+    )
+    .map(|(delta, stats, _ranges)| (delta, stats))
+}
+/// [`build_scene_stats_with_vendor`] plus per-entity ownership of the emitted
+/// model-space batches (the index the controller maintains as
+/// `entity_batches`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_scene_stats_with_vendor_indexed(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    images: Option<Arc<DecodedImageCache>>,
+    overrides: &LayerOverrideSet,
+    space: SpaceSelection,
+    vendor: Option<&VendorRepresentationStore>,
+    display: DisplaySettings,
+) -> CadResult<(
+    SceneDelta,
+    SceneAssemblyStats,
+    BTreeMap<EntityId, Range<usize>>,
+)> {
+    let registry = ProviderRegistry::with_default_provider();
+    let mut context = display.apply(
+        RepresentationContext::new(stamp.document, TolerancePolicy::default(), stamp.clone())
+            .with_packed_line_segments(),
+    );
+    if let Some(fonts) = &fonts {
+        context = context.with_fonts(Arc::clone(fonts));
+    }
+    if let Some(images) = images {
+        context = context.with_images(images);
+    }
+    let mut cache = SceneCache::new(SceneBudget::default());
+    let mut combined = SceneDelta {
+        stamp: stamp.clone(),
+        added: Vec::new(),
+        images: Vec::new(),
+        masks: Vec::new(),
+    };
+    let mut stats = SceneAssemblyStats::default();
+    let mut entity_batches: BTreeMap<EntityId, Range<usize>> = BTreeMap::new();
+    let section = section_clip(database);
+    match space {
+        SpaceSelection::Model => {
+            for entity in crate::layers::visible_model_entities(database, overrides) {
+                let representation = model_entity_representation(
+                    database,
+                    entity,
+                    &registry,
+                    &context,
+                    &stamp,
+                    vendor,
+                    fonts.as_deref(),
+                )?;
+                stats.fragments_in += representation.fragments.len();
+                let mut delta = cache.build_compact(&representation, stamp.clone())?;
+                if let Some(clip) = section.as_ref() {
+                    clip_delta(&mut delta, clip);
+                }
+                stats.batches_out += delta.added.len() + delta.images.len() + delta.masks.len();
+                let start = combined.added.len();
+                combined.added.extend(delta.added);
+                combined.images.extend(delta.images);
+                combined.masks.extend(delta.masks);
+                // An entity that emits no render batches (a POINT, text without
+                // a font engine, empty geometry) owns no resident range.
+                if combined.added.len() > start {
+                    entity_batches.insert(entity.id, start..combined.added.len());
+                }
+            }
+        }
+        SpaceSelection::Paper(layout) => {
+            let visible = |entity: &cad_db::DbEntity| {
+                !database.entity_hidden(entity.id) && overrides.is_entity_visible(database, entity)
+            };
+            let representation =
+                build_paper_space(&registry, database, layout, &context, &visible)?;
+            stats.fragments_in += representation.fragments.len();
+            let delta = cache.build_compact(&representation, stamp.clone())?;
+            stats.batches_out += delta.added.len() + delta.images.len() + delta.masks.len();
+            combined.added.extend(delta.added);
+            combined.images.extend(delta.images);
+            combined.masks.extend(delta.masks);
+        }
+    }
+    tally_adjacent_merge_candidates(&combined.added, &mut stats);
+    Ok((combined, stats, entity_batches))
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn model_entity_representation(
+    database: &DrawingDatabase,
+    entity: &cad_db::DbEntity,
+    registry: &ProviderRegistry,
+    context: &RepresentationContext,
+    stamp: &TaskStamp,
+    vendor: Option<&VendorRepresentationStore>,
+    fonts: Option<&FontEngine>,
+) -> CadResult<cad_representation::DisplayRepresentation> {
+    let mut representation = registry.build_expanded(database, entity, context)?;
+    append_vendor_fragments(
+        &mut representation,
+        database,
+        registry,
+        context,
+        entity,
+        stamp.document,
+        vendor,
+        fonts,
+    );
+    let block_vendor = BlockVendorContext {
+        database,
+        registry,
+        context,
+        document: stamp.document,
+        vendor,
+        fonts,
+    };
+    let placement = InstancePlacement {
+        transform: cad_domain::Transform3::identity(),
+        path: InstancePath::default(),
+    };
+    append_block_vendor_fragments(
+        &mut representation,
+        &block_vendor,
+        &entity.geometry,
+        entity.id,
+        &placement,
+        0,
+        &mut Vec::new(),
+    );
+    Ok(representation)
+}
+/// Use precisely the full-build provider/style/compaction path for one entity.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_model_entity_scene(
+    database: &DrawingDatabase,
+    entity: &cad_db::DbEntity,
+    stamp: TaskStamp,
+    fonts: Option<Arc<FontEngine>>,
+    images: Option<Arc<DecodedImageCache>>,
+    overrides: &LayerOverrideSet,
+    vendor: Option<&VendorRepresentationStore>,
+    display: DisplaySettings,
+) -> CadResult<SceneDelta> {
+    let mut cache = SceneCache::new(SceneBudget::default());
+    if !overrides.is_entity_visible(database, entity) || database.entity_hidden(entity.id) {
+        return Ok(SceneDelta {
+            stamp,
+            added: vec![],
+            images: vec![],
+            masks: vec![],
+        });
+    }
+    let registry = ProviderRegistry::with_default_provider();
+    let mut context = display.apply(
+        RepresentationContext::new(stamp.document, TolerancePolicy::default(), stamp.clone())
+            .with_packed_line_segments(),
+    );
+    if let Some(fonts) = &fonts {
+        context = context.with_fonts(fonts.clone());
+    }
+    if let Some(images) = images {
+        context = context.with_images(images);
+    }
+    let representation = model_entity_representation(
+        database,
+        entity,
+        &registry,
+        &context,
+        &stamp,
+        vendor,
+        fonts.as_deref(),
+    )?;
+    cache.build_compact(&representation, stamp)
+}
+/// Read-only merge-ratio measurement for the model-space scene of `database`.
+///
+/// Builds the model-space batches with a throwaway cache (no fonts, no layer
+/// overrides, no decoded images) — the same compaction path the host open draws
+/// — and returns the fragment/batch counters. It never touches live scene state
+/// and does not change what the host draws.
+pub fn model_scene_merge_stats(
+    database: &DrawingDatabase,
+    stamp: TaskStamp,
+) -> CadResult<SceneAssemblyStats> {
+    let (_delta, stats) = build_scene_stats(
+        database,
+        stamp,
+        None,
+        None,
+        &LayerOverrideSet::new(),
+        SpaceSelection::Model,
+    )?;
+    Ok(stats)
+}

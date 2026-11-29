@@ -1,0 +1,339 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+    /// The decoded tables, mirroring the [`DrawingDatabase`] side tables one for
+    /// one (the two layer maps stay separate though they share a row).
+    #[derive(Debug, Clone, Default, PartialEq)]
+    pub(crate) struct DecodedTables {
+        pub(crate) layers: BTreeMap<LayerId, Layer>,
+        pub(crate) layer_attributes: BTreeMap<LayerId, LayerAttributes>,
+        pub(crate) blocks: BTreeMap<BlockId, BlockDefinition>,
+        pub(crate) block_metadata: BTreeMap<BlockId, BlockMetadata>,
+        pub(crate) block_name_order: Vec<(String, BlockId)>,
+        pub(crate) block_source_handles: BTreeMap<u64, BlockId>,
+        pub(crate) layouts: BTreeMap<LayoutId, Layout>,
+        pub(crate) plot_settings: BTreeMap<LayoutId, PlotSettingsRecord>,
+        pub(crate) styles: BTreeMap<StyleId, Style>,
+        pub(crate) dim_styles: BTreeMap<DimStyleId, DimStyle>,
+        pub(crate) mleader_styles: BTreeMap<MLeaderStyleId, MLeaderStyle>,
+        pub(crate) linetypes: BTreeMap<LinetypeId, LineType>,
+        pub(crate) scales: BTreeMap<ScaleId, Scale>,
+        pub(crate) external_references: BTreeMap<String, ExternalReference>,
+    }
+    /// Encode every row table. All ten are written, including empty ones:
+    /// Phase 1 rewrites the whole archive, so a reader never guesses whether a
+    /// missing table means "not written" or "not modelled".
+    pub(crate) fn encode(db: &DrawingDatabase) -> Result<TableSnapshot, SnapshotError> {
+        let mut tables = TableSnapshot::default();
+        tables.set(TableKind::Layers, encode_layers(db)?);
+        tables.set(TableKind::Blocks, encode_blocks(db)?);
+        tables.set(TableKind::Layouts, encode_layouts(db));
+        tables.set(TableKind::PlotSettings, encode_plot_settings(db));
+        tables.set(TableKind::Styles, encode_styles(db));
+        tables.set(TableKind::DimStyles, encode_dim_styles(db));
+        tables.set(TableKind::MLeaderStyles, encode_mleader_styles(db));
+        tables.set(TableKind::Linetypes, encode_linetypes(db));
+        tables.set(TableKind::Scales, encode_scales(db));
+        tables.set(TableKind::ExternalReferences, encode_xrefs(db));
+        Ok(tables)
+    }
+    pub(crate) fn encode_layers(db: &DrawingDatabase) -> Result<Vec<Value>, SnapshotError> {
+        // The two in-memory maps are one row on disk, so an attribute row
+        // without a layer row has nowhere to go; no writer here can produce it.
+        if let Some(id) = db.layer_attributes.keys().find(|id| !db.layers.contains_key(id)) {
+            return Err(SnapshotError::invalid(format!(
+                "{}: layer attributes for unknown layer {}",
+                table_entry(TableKind::Layers), id.0)));
+        }
+        Ok(db.layers.values().map(|layer| {
+            // A missing attribute row resolves to the documented default
+            // everywhere, so that is what the row carries; `visible` is then
+            // recomputed from it on decode.
+            let attrs = db.layer_attributes.get(&layer.id).cloned().unwrap_or_default();
+            row! { "id" => pid(&layer.id), "name" => text(&layer.name),
+                   "attributes" => encode_layer_attributes(&attrs) }
+        }).collect())
+    }
+    pub(crate) fn encode_layer_attributes(a: &LayerAttributes) -> Value {
+        row! {
+            "off" => Value::Bool(a.off), "frozen" => Value::Bool(a.frozen),
+            "frozen_in_new_viewport" => Value::Bool(a.frozen_in_new_viewport),
+            "locked" => Value::Bool(a.locked), "xref_dependent" => Value::Bool(a.xref_dependent),
+            "plottable" => Value::Bool(a.plottable),
+            "color" => row! { "aci" => a.color.aci.map_or(Value::Null, Value::from),
+                              "rgb" => bytes(&a.color.rgb) },
+            "linetype" => text(&a.linetype), "lineweight" => encode_line_weight(a.lineweight),
+            "opacity" => encode_f64(f64::from(a.opacity)),
+            "plot_style" => a.plot_style.as_deref().map_or(Value::Null, Value::from),
+        }
+    }
+    pub(crate) fn encode_line_weight(weight: LayerLineWeight) -> Value {
+        match weight {
+            LayerLineWeight::Hundredths(value) => row! {
+                "kind" => text("hundredths"), "value" => Value::from(value) },
+            LayerLineWeight::Default => kind_tag("default"),
+            LayerLineWeight::ByLayer => kind_tag("by-layer"),
+        }
+    }
+    pub(crate) fn encode_blocks(db: &DrawingDatabase) -> Result<Vec<Value>, SnapshotError> {
+        // A registration whose block row is gone would be dropped, changing
+        // last-duplicate-wins resolution; refuse it instead.
+        if let Some((name, id)) = db.block_name_order.iter()
+            .find(|(_, id)| !db.blocks.contains_key(id)) {
+            return Err(SnapshotError::invalid(format!("{}: name registration {name:?} points \
+                at unknown block {}", table_entry(TableKind::Blocks), id.0)));
+        }
+        // `registration_index` is the persisted position in `block_name_order`;
+        // unlisted blocks continue after the listed ones in id order. Persisted
+        // rather than derived because `block_by_name` returns the **last
+        // registered** duplicate, which a map keyed by id cannot reproduce.
+        let mut next_index = db.block_name_order.len() as u32;
+        let mut encoded = Vec::with_capacity(db.blocks.len());
+        for (id, block) in &db.blocks {
+            let registration_index = db.block_name_order.iter()
+                .position(|(_, registered)| registered == id).map(|p| p as u32)
+                .unwrap_or_else(|| { let i = next_index; next_index += 1; i });
+            let metadata = db.block_metadata.get(id);
+            // One row carries one handle; the lowest wins if two were recorded.
+            let handle = db.block_source_handles.iter()
+                .find(|(_, owner)| *owner == id).map(|(handle, _)| *handle);
+            encoded.push(row! { "id" => pid(id),
+                "name" => metadata.map_or(Value::Null, |m| text(&m.name)),
+                "base_point" => metadata.map_or(Value::Null, |m| encode_point3(m.base_point)),
+                "entities" => entity_ids(&block.entities),
+                "dynamic_visibility" => block.dynamic_visibility.as_ref()
+                    .map_or(Value::Null, encode_dynamic_visibility),
+                "source_handle" => handle.map_or(Value::Null, Value::from),
+                "registration_index" => Value::from(registration_index) });
+        }
+        Ok(encoded)
+    }
+    pub(crate) fn encode_dynamic_visibility(visibility: &DynamicBlockVisibility) -> Value {
+        row! {
+            "member_entities" => entity_ids(&visibility.member_entities),
+            "states" => Value::Array(visibility.states.iter().map(|state| row! {
+                "name" => text(&state.name), "entities" => entity_ids(&state.entities)
+            }).collect()),
+            "active_state" => visibility.active_state.as_deref().map_or(Value::Null, Value::from),
+        }
+    }
+    pub(crate) fn encode_layouts(db: &DrawingDatabase) -> Vec<Value> {
+        // `LayoutId(0)` is synthetic model space, not a stored layout.
+        db.layouts.values().filter(|layout| layout.id.0 != 0).map(|layout| {
+            row! { "id" => pid(&layout.id), "name" => text(&layout.name),
+                   "viewports" => Value::Array(
+                       layout.viewports.iter().map(encode_viewport).collect()) }
+        }).collect()
+    }
+    pub(crate) fn encode_viewport(viewport: &PaperViewport) -> Value {
+        row! {
+            "clip" => Value::Array(viewport.clip.iter().map(|p| encode_point3(*p)).collect()),
+            "model_to_paper" => encode_transform3(&viewport.model_to_paper),
+            "completeness" => encode_completeness(&viewport.completeness),
+            "layer_overrides" => Value::Array(viewport.layer_overrides.iter()
+                .map(|(layer, frozen)| row! {
+                    "layer" => pid(layer), "frozen" => Value::Bool(*frozen) }).collect()),
+        }
+    }
+    pub(crate) fn encode_transform3(transform: &Transform3) -> Value {
+        Value::Array(transform.matrix.iter().map(|line| f64s(line)).collect())
+    }
+    pub(crate) fn encode_completeness(completeness: &Completeness) -> Value {
+        match completeness {
+            Completeness::Complete => kind_tag("complete"),
+            Completeness::Unverified => kind_tag("unverified"),
+            Completeness::Partial(reasons) => row! {
+                "kind" => text("partial"), "reasons" => strings(reasons) },
+            Completeness::Missing(reasons) => row! {
+                "kind" => text("missing"), "reasons" => strings(reasons) },
+        }
+    }
+    pub(crate) fn encode_plot_settings(db: &DrawingDatabase) -> Vec<Value> {
+        db.plot_settings.values().map(|s| row! {
+            "layout" => pid(&s.layout), "paper_size_name" => text(&s.paper_size_name),
+            "paper_width" => encode_f64(s.paper_width),
+            "paper_height" => encode_f64(s.paper_height),
+            "margins" => row! { "left" => encode_f64(s.margins.left),
+                "bottom" => encode_f64(s.margins.bottom),
+                "right" => encode_f64(s.margins.right), "top" => encode_f64(s.margins.top) },
+            "rotation" => kind_tag(match s.rotation {
+                PlotRotation::None => "none", PlotRotation::Degrees90 => "degrees-90",
+                PlotRotation::Degrees180 => "degrees-180",
+                PlotRotation::Degrees270 => "degrees-270" }),
+            "scale_numerator" => encode_f64(s.scale_numerator),
+            "scale_denominator" => encode_f64(s.scale_denominator),
+            "plot_type" => kind_tag(match s.plot_type {
+                PlotType::LastScreenDisplay => "last-screen-display",
+                PlotType::Extents => "extents", PlotType::Limits => "limits",
+                PlotType::View => "view", PlotType::Window => "window",
+                PlotType::Layout => "layout" }),
+            "paper_units" => kind_tag(match s.paper_units {
+                PlotPaperUnits::Millimeters => "millimeters",
+                PlotPaperUnits::Inches => "inches", PlotPaperUnits::Pixels => "pixels" }),
+            "provenance" => match &s.provenance {
+                PlotProvenance::Imported => kind_tag("imported"),
+                PlotProvenance::Authored => kind_tag("authored"),
+                PlotProvenance::DefaultPage { reason } => row! {
+                    "kind" => text("default-page"), "reason" => text(reason) },
+            },
+        }).collect()
+    }
+    pub(crate) fn encode_mleader_styles(db: &DrawingDatabase) -> Vec<Value> {
+        db.mleader_styles.values().map(|s| row! {
+            "id" => pid(&s.id), "name" => text(&s.name),
+            "path_type" => kind_tag(match s.path_type {
+                MLeaderPathType::Invisible => "invisible",
+                MLeaderPathType::StraightLineSegments => "straight-line-segments",
+                MLeaderPathType::Spline => "spline" }),
+            "content_type" => Value::from(s.content_type),
+            "text_height" => encode_f64(s.text_height),
+            "arrowhead_size" => encode_f64(s.arrowhead_size),
+            "landing_gap" => encode_f64(s.landing_gap),
+            "dogleg_length" => encode_f64(s.dogleg_length),
+            "text_style_name" => text(&s.text_style_name),
+            "left_attachment" => Value::from(s.left_attachment),
+            "text_angle_type" => kind_tag(match s.text_angle_type {
+                MLeaderTextAngle::ParallelToLastLeaderLine => "parallel-to-last-leader-line",
+                MLeaderTextAngle::Horizontal => "horizontal",
+                MLeaderTextAngle::Optimized => "optimized" }),
+        }).collect()
+    }
+    pub(crate) fn encode_linetypes(db: &DrawingDatabase) -> Vec<Value> {
+        // `LinetypePattern` is flattened into the row, its field names kept.
+        db.linetypes.values().map(|l| row! {
+            "id" => pid(&l.id), "name" => text(&l.name),
+            "elements" => f64s(&l.pattern.elements),
+            "cycle" => encode_f64(l.pattern.cycle), "complex" => Value::Bool(l.complex),
+        }).collect()
+    }
+    pub(crate) fn encode_xrefs(db: &DrawingDatabase) -> Vec<Value> {
+        db.external_references.values().map(|r| row! {
+            "name" => text(&r.name), "raw_path" => text(&r.raw_path),
+            "resolved_path" => r.resolved_path.as_deref().map_or(Value::Null, Value::from),
+            "block" => r.block.map_or(Value::Null, |block| pid(&block)),
+            "overlay" => Value::Bool(r.overlay), "depth" => Value::from(r.depth),
+            "status" => kind_tag(r.status.as_str()),
+            "reason" => r.reason.as_deref().map_or(Value::Null, Value::from),
+        }).collect()
+    }
+    flat_table!(encode_styles, decode_style, styles, Style, "style", {
+        id: pid / id, name: text / string, resource_keys: strings / strings,
+    });
+    flat_table!(encode_scales, decode_scale, scales, Scale, "scale", {
+        id: pid / id, name: text / string, paper_units: num / f64, drawing_units: num / f64,
+    });
+    flat_table!(encode_dim_styles, decode_dim_style, dim_styles, DimStyle, "dimension style", {
+        id: pid / id, name: text / string, text_height: num / f64, arrow_size: num / f64,
+        ext_offset: num / f64, ext_beyond: num / f64, text_gap: num / f64,
+        text_vertical: int / i16, text_vertical_position: num / f64, scale: num / f64,
+        decimals: int / i16, zero_suppression: int / i16, linear_factor: num / f64,
+        rounding: num / f64, postfix: text / string, center_mark: num / f64,
+        text_style_name: text / string, suppress_ext1: flag / boolean,
+        suppress_ext2: flag / boolean, suppress_dim1: flag / boolean,
+        suppress_dim2: flag / boolean, linear_unit_format: int / i16,
+        decimal_separator: int / i16, text_justification: int / i16,
+        text_inside_horizontal: flag / boolean, text_outside_horizontal: flag / boolean,
+        text_fit: int / i16, text_inside_extensions: flag / boolean,
+        text_outside_flow_line: flag / boolean, dim_line_color: int / i16,
+        ext_line_color: int / i16, text_color: int / i16,
+        dim_line_extension: num / f64, dim_line_increment: num / f64,
+        continue_mode: flag / boolean,
+    });
+    pub(crate) fn decode(tables: &TableSnapshot) -> Result<DecodedTables, SnapshotError> {
+        let (layers, layer_attributes) = decode_layers(tables)?;
+        let b = decode_blocks(tables)?;
+        Ok(DecodedTables {
+            layers, layer_attributes, blocks: b.blocks, block_metadata: b.metadata,
+            block_name_order: b.name_order, block_source_handles: b.handles,
+            layouts: collect_by_field!(tables, Layouts, decode_layout_row, id, "layout"),
+            plot_settings: collect_by_field!(tables, PlotSettings, decode_plot_row, layout,
+                                             "plot settings"),
+            styles: collect_by_field!(tables, Styles, decode_style, id, "style"),
+            dim_styles: collect_by_field!(tables, DimStyles, decode_dim_style, id,
+                                          "dimension style"),
+            mleader_styles: collect_by_field!(tables, MLeaderStyles, decode_mleader_style, id,
+                                              "mleader style"),
+            linetypes: collect_by_field!(tables, Linetypes, decode_linetype, id, "linetype"),
+            scales: collect_by_field!(tables, Scales, decode_scale, id, "scale"),
+            external_references: decode_xrefs(tables)?,
+        })
+    }
+    /// The two maps one layer row feeds.
+    pub(crate) type LayerTables = (BTreeMap<LayerId, Layer>, BTreeMap<LayerId, LayerAttributes>);
+    pub(crate) fn decode_layers(tables: &TableSnapshot) -> Result<LayerTables, SnapshotError> {
+        let mut layers = BTreeMap::new();
+        let mut attributes = BTreeMap::new();
+        for row in rows(tables, TableKind::Layers) {
+            let (layer, attrs) = decode_layer_row(row)
+                .map_err(|detail| row_error(TableKind::Layers, row, detail))?;
+            let id = layer.id;
+            if layers.insert(id, layer).is_some() {
+                return Err(row_error(TableKind::Layers, row, "duplicate layer row id"));
+            }
+            attributes.insert(id, attrs);
+        }
+        Ok((layers, attributes))
+    }
+    pub(crate) fn decode_layer_row(row: &Value) -> Result<(Layer, LayerAttributes), String> {
+        let mut reader = Reader::new(row, "layer")?;
+        let id: LayerId = reader.id("id")?;
+        let name = reader.string("name")?;
+        let attributes = decode_layer_attributes(&reader.take("attributes")?)?;
+        reader.finish()?;
+        // `visible` is derived, never persisted: the pred. `layer_edit` uses.
+        Ok((Layer { id, name, visible: attributes.is_visible() }, attributes))
+    }
+    pub(crate) fn decode_layer_attributes(value: &Value) -> Result<LayerAttributes, String> {
+        let mut reader = Reader::new(value, "attributes")?;
+        let color = decode_layer_color(&reader.take("color")?)?;
+        let lineweight = decode_line_weight(&reader.take("lineweight")?)?;
+        let attributes = LayerAttributes {
+            off: reader.boolean("off")?, frozen: reader.boolean("frozen")?,
+            frozen_in_new_viewport: reader.boolean("frozen_in_new_viewport")?,
+            locked: reader.boolean("locked")?,
+            xref_dependent: reader.boolean("xref_dependent")?,
+            plottable: reader.boolean("plottable")?, color,
+            linetype: reader.string("linetype")?, lineweight, opacity: reader.f32("opacity")?,
+            plot_style: reader.opt_string("plot_style")? };
+        reader.finish()?;
+        Ok(attributes)
+    }
+    pub(crate) fn decode_layer_color(value: &Value) -> Result<LayerColor, String> {
+        let mut reader = Reader::new(value, "color")?;
+        let aci = match reader.take("aci")? {
+            Value::Null => None,
+            other => Some(value_of_uint(&other, "color.aci")?),
+        };
+        let rgb_value = reader.take("rgb")?;
+        let rgb_items = rgb_value.as_array().filter(|i| i.len() == 3)
+            .ok_or_else(|| "color.rgb: expected three bytes".to_string())?;
+        let rgb = [value_of_uint(&rgb_items[0], "color.rgb[0]")?,
+                   value_of_uint(&rgb_items[1], "color.rgb[1]")?,
+                   value_of_uint(&rgb_items[2], "color.rgb[2]")?];
+        reader.finish()?; Ok(LayerColor { aci, rgb })
+    }
+    pub(crate) fn decode_line_weight(value: &Value) -> Result<LayerLineWeight, String> {
+        let mut reader = Reader::new(value, "lineweight")?;
+        let weight = match reader.string("kind")?.as_str() {
+            "hundredths" => {
+                let raw = reader.take("value")?;
+                LayerLineWeight::Hundredths(value_of_uint(&raw, "lineweight.value")?) }
+            "default" => LayerLineWeight::Default,
+            "by-layer" => LayerLineWeight::ByLayer,
+            other => return Err(format!("lineweight: unknown kind tag {other:?}")),
+        };
+        reader.finish()?;
+        Ok(weight)
+    }
+    pub(crate) struct DecodedBlocks {
+        pub(crate) blocks: BTreeMap<BlockId, BlockDefinition>,
+        pub(crate) metadata: BTreeMap<BlockId, BlockMetadata>,
+        pub(crate) handles: BTreeMap<u64, BlockId>,
+        pub(crate) name_order: Vec<(String, BlockId)>,
+    }
+    pub(crate) struct BlockRow {
+        pub(crate) definition: BlockDefinition,
+        pub(crate) metadata: Option<BlockMetadata>,
+        pub(crate) source_handle: Option<u64>,
+        pub(crate) registration_index: u32,
+    }

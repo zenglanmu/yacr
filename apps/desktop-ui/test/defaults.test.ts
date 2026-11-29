@@ -12,7 +12,7 @@ import {
   isTextEntryTarget,
 } from '../src/defaults.ts';
 import { bindProbeInput } from '../src/cad/input.ts';
-import { readAppSource } from './helpers.ts';
+import { readAppSource, readModule } from './helpers.ts';
 
 function fakeTarget() {
   class Target {
@@ -265,8 +265,11 @@ test('disposing the guards removes every listener', () => {
 });
 
 test('the app shell installs the guards after its shortcuts, with status context', async () => {
-  const app = await readAppSource();
-  assert.ok(app.includes("import { bindBrowserDefaults, cadContextMenuState, isTextEntryTarget } from './defaults.ts';"));
+  // The shortcut handler and the guard are two seams now; `App.tsx` calls the
+  // shortcut hook first, so read them in that composition order.
+  const app = `${await readModule('shell/use-shell-shortcuts.ts')}\n${await readModule('shell/use-context-menu.ts')}`;
+  assert.ok(app.includes("import { bindBrowserDefaults, cadContextMenuState } from '../defaults.ts';"));
+  assert.ok(app.includes("import { isTextEntryTarget } from '../defaults.ts';"));
   assert.ok(app.includes('bindBrowserDefaults(window, {'));
   assert.ok(app.includes('selection: current?.selection ?? null, tool: current?.tool ?? null'));
   // Ctrl+0 is both the app's clean-screen toggle and WebKit's zoom reset: the

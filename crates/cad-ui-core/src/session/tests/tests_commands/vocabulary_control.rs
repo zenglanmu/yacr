@@ -374,7 +374,7 @@ struct PersistingConfig {
 }
 
 impl PersistingConfig {
-    fn new() -> Rc<Self> {
+    pub(crate) fn new() -> Rc<Self> {
         Rc::new(Self {
             preference: RefCell::new("{}".into()),
             fail: std::cell::Cell::new(false),

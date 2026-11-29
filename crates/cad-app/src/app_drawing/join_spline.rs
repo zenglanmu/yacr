@@ -52,7 +52,7 @@ impl SplineCurve {
         })
     }
 
-    pub(super) fn geometry(self) -> SemanticGeometry {
+    pub(crate) fn geometry(self) -> SemanticGeometry {
         SemanticGeometry::Spline {
             degree: self.degree,
             knots: self.knots,
@@ -65,16 +65,16 @@ impl SplineCurve {
         }
     }
 
-    fn head(&self) -> Point3 {
+    pub(crate) fn head(&self) -> Point3 {
         self.control_points[0]
     }
 
-    fn tail(&self) -> Point3 {
+    pub(crate) fn tail(&self) -> Point3 {
         *self.control_points.last().expect("validated non-empty")
     }
 
     /// Reverse the curve: reversed control points/weights and mirrored knots.
-    fn reversed(self) -> Self {
+    pub(crate) fn reversed(self) -> Self {
         let mut control_points = self.control_points;
         let mut weights = self.weights;
         control_points.reverse();

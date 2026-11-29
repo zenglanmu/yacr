@@ -50,7 +50,13 @@ import { decodeObject, objectId } from './database-services.ts';
 import { CadApiError, invalidArgument } from './errors.ts';
 import type { Vector3d } from './geometry.ts';
 import type { CadApiWire } from './internal/capability.ts';
-import { errorFromBridgeFailure, requireAnswerObject } from './internal/capability.ts';
+import { requireAnswerObject } from './internal/capability.ts';
+import {
+  closedError,
+  decodeCreated,
+  mapCommitFailure,
+  nestingOrderError,
+} from './transaction-errors.ts';
 
 /** The maximum number of simultaneously open transactions. */
 export const MAX_TRANSACTION_DEPTH = 8;
@@ -206,49 +212,6 @@ function pushChecked(buffer: TransactionEdit[], edit: TransactionEdit): void {
 
 function mergeEdits(target: TransactionEdit[], source: readonly TransactionEdit[]): void {
   for (const edit of source) pushChecked(target, edit);
-}
-
-function closedError(id: string): CadApiError {
-  return new CadApiError('api.transaction.closed', `transaction ${id} is already closed`, {
-    operation: 'DatabaseServices.transaction',
-  });
-}
-
-function nestingOrderError(id: string): CadApiError {
-  return new CadApiError(
-    'api.transaction.nesting_order',
-    `transaction ${id} is not the innermost open transaction`,
-    { operation: 'DatabaseServices.transaction' },
-  );
-}
-
-/**
- * Re-shape a `revision-conflict` rejection so the plugin sees the stable code and
- * whatever `actualRevision` the host supplied. Every other failure passes
- * through untouched.
- *
- * The Rust contract answers a stale commit with `CadError::StaleResult`, which
- * carries no actual revision: `details` is then simply absent, and M3 decides how
- * a revision is obtained.
- */
-function mapCommitFailure(failure: unknown): CadApiError {
-  const error = errorFromBridgeFailure(failure);
-  if (error.code !== 'api.revision-conflict') return error;
-  return new CadApiError('api.revision-conflict', error.message, {
-    operation: 'DatabaseServices.transaction.commit',
-    details: error.details,
-    cause: error,
-  });
-}
-
-function decodeCreated(value: unknown): readonly ObjectId[] {
-  if (!Array.isArray(value)) throw invalidArgument('bridge.answer.created');
-  return value.map((entry) => {
-    if (typeof entry !== 'string' || entry.trim().length === 0) {
-      throw invalidArgument('bridge.answer.created');
-    }
-    return objectId(entry);
-  });
 }
 
 /** One open database transaction. Create it through `TransactionManager`. */

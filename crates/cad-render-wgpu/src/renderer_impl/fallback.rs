@@ -21,11 +21,11 @@ impl Renderer {
     ) -> Result<(), PulledAllocationError> {
         // The ledger is shared (`Arc`), so it can be used while the streams are
         // borrowed mutably.
-        let ledger = Arc::clone(&self.gpu_memory);
+        let ledger = Arc::clone(&self.gpu.gpu_memory);
         // Not valid until every stream below has its own real buffer: a failure
         // half-way leaves a mixed set and must not admit a skip.
-        self.line_fallback_built = false;
-        for stream in &mut self.instance_streams {
+        self.scene.line_fallback_built = false;
+        for stream in &mut self.scene.instance_streams {
             let records = build_pulled_lines(&[stream.pulled_instances.as_slice()], 0);
             let bytes = pulled_line_bytes(&records);
             let buffer = Self::try_vertex_storage_buffer(device, Some(queue), &bytes)?;
@@ -35,7 +35,7 @@ impl Renderer {
             stream.buffer = buffer;
             stream.base = 0;
         }
-        self.line_fallback_built = true;
+        self.scene.line_fallback_built = true;
         Ok(())
     }
 
@@ -45,9 +45,10 @@ impl Renderer {
     /// Called only when `batches` changes (upload/clear/device loss), so the
     /// frame path clones a small Vec instead of scanning every batch.
     pub(super) fn rebuild_lineweight_cache(&mut self) {
-        self.lineweight_not_drawn.clear();
-        self.lineweight_not_drawn.extend(
-            self.batches
+        self.scene.lineweight_not_drawn.clear();
+        self.scene.lineweight_not_drawn.extend(
+            self.scene
+                .batches
                 .iter()
                 .filter(|batch| batch.lineweight > 0.0)
                 .map(|batch| LineweightNotDrawn {
@@ -57,28 +58,28 @@ impl Renderer {
     }
 
     pub fn clear_batches(&mut self) {
-        self.progressive_frame = None;
-        self.preserve_color_on_restart = false;
-        self.base_end = 0;
+        self.scene.progressive_frame = None;
+        self.scene.preserve_color_on_restart = false;
+        self.scene.base_end = 0;
         // Drop the presented overlay targets/views; `ensure_target` recreates all
         // four attachments on the next render. The base target is left as-is.
-        self.overlay_target = None;
-        self.overlay_view = None;
-        self.overlay_depth = None;
-        self.overlay_depth_view = None;
-        self.overlay_target_charge = None;
-        self.overlay_depth_charge = None;
-        self.draw_plan = None;
+        self.targets.overlay_target = None;
+        self.targets.overlay_view = None;
+        self.targets.overlay_depth = None;
+        self.targets.overlay_depth_view = None;
+        self.targets.overlay_target_charge = None;
+        self.targets.overlay_depth_charge = None;
+        self.scene.draw_plan = None;
         self.reset_pacing();
-        self.batches.clear();
-        self.instance_streams.clear();
-        self.arc_streams.clear();
-        self.mesh_chunks.clear();
-        self.pulled_lines = None;
-        self.pulled_mesh = None;
-        self.line_fallback_built = false;
+        self.scene.batches.clear();
+        self.scene.instance_streams.clear();
+        self.scene.arc_streams.clear();
+        self.scene.mesh_chunks.clear();
+        self.scene.pulled_lines = None;
+        self.scene.pulled_mesh = None;
+        self.scene.line_fallback_built = false;
         self.invalidate_pulled_prefix();
-        self.pulled_state = if self.render_tier == RenderTier::Accelerated {
+        self.scene.pulled_state = if self.scene.render_tier == RenderTier::Accelerated {
             PulledState::SkippedNoConvertedGeometry
         } else {
             PulledState::Unavailable
@@ -89,18 +90,18 @@ impl Renderer {
         // silently preferring one owner. Drop them with the batches; the host
         // re-uploads its images after a reset (the texture cache is left to be
         // pruned on the next `upload_images`).
-        self.images.clear();
-        self.masks.clear();
-        self.mask_skips.clear();
+        self.scene.images.clear();
+        self.scene.masks.clear();
+        self.scene.mask_skips.clear();
         // A cleared scene also retires the mesh-texture residency set and last
         // frame's fallback report: both are derived from the batches just dropped.
-        self.mesh_textures.clear();
-        self.mesh_texture_fallbacks.clear();
+        self.scene.mesh_textures.clear();
+        self.scene.mesh_texture_fallbacks.clear();
         // PBR residency follows the batches: the per-set bind groups and the linear
         // data textures are derived from them. The identity textures stay (they are
         // constant content).
-        self.pbr_bind_groups.clear();
-        self.pbr_data_textures.clear();
+        self.pipelines.pbr_bind_groups.clear();
+        self.pipelines.pbr_data_textures.clear();
         self.rebuild_lineweight_cache();
         // An explicit full teardown is a document switch/close, not a transient
         // empty resident set: the retained entity-flag request belongs to the
@@ -135,7 +136,7 @@ impl Renderer {
         &mut self,
         incremental: Option<(usize, Vec<u32>)>,
     ) -> CadResult<()> {
-        if self.batches.is_empty() && self.images.is_empty() {
+        if self.scene.batches.is_empty() && self.scene.images.is_empty() {
             // A **transient** empty resident set (a commit between scenes, e.g.
             // the 2D navigation fallback truncating a zero-batch base). Only the
             // key space restarts; the retained entity-flag request is kept so a
@@ -147,53 +148,57 @@ impl Renderer {
         // The identity index is only needed by the entity-flag path; skip
         // building it when no request is retained (a later request builds it
         // lazily in `apply_entity_flags`).
-        let want_index = !self.entity_flags_request.is_empty();
+        let want_index = !self.state.entity_flags_request.is_empty();
         let mut used_incremental = false;
         if let Some((keep_prefix, retired_keys)) = incremental.as_ref() {
             // A true prefix must be kept (`keep_prefix > 0`): a base change
             // (`keep_prefix == 0`) retires every key and is a full rebuild.
             //
-            // `self.images.is_empty()` keeps the combined batch/image index of
+            // `self.scene.images.is_empty()` keeps the combined batch/image index of
             // every existing entry stable: a resident image entry is indexed as
             // `batches.len() + i`, so appending batches would renumber it. With no
             // images resident, the appended batches take `keep_prefix + i`, exactly
             // what a full rebuild would assign.
             if *keep_prefix > 0
-                && self.images.is_empty()
+                && self.scene.images.is_empty()
                 && self.pick_table_covers_prefix(*keep_prefix)
             {
-                let added: Vec<(u32, Vec<SelectionRef>)> = self.batches[*keep_prefix..]
+                let added: Vec<(u32, Vec<SelectionRef>)> = self.scene.batches[*keep_prefix..]
                     .iter()
                     .map(|batch| (batch.pick_key, batch.sources.clone()))
                     .collect();
-                self.pick_table
+                self.state
+                    .pick_table
                     .replace_suffix(*keep_prefix as u32, retired_keys, added)
                     .map_err(duplicate_pick_key_error)?;
                 used_incremental = true;
             }
         }
         if used_incremental {
-            self.pick_table_incremental_extends += 1;
+            self.state.pick_table_incremental_extends += 1;
         } else {
-            self.pick_table_full_rebuilds += 1;
+            self.state.pick_table_full_rebuilds += 1;
             let entries: Vec<(u32, Vec<SelectionRef>)> = self
+                .scene
                 .batches
                 .iter()
                 .map(|batch| (batch.pick_key, batch.sources.clone()))
                 .chain(
-                    self.images
+                    self.scene
+                        .images
                         .iter()
                         .map(|image| (image.pick_key, image.sources.clone())),
                 )
                 .collect();
-            self.pick_table =
+            self.state.pick_table =
                 PickTable::build(entries, want_index).map_err(duplicate_pick_key_error)?;
         }
         // The flags table is indexed by key, so it must cover the live key space.
         // A key is never reused, so `max_key` only grows: this extends the vector
         // rather than resizing it from scratch on the incremental path.
-        self.flags_bits
-            .resize(self.pick_table.max_key() as usize + 1, 0);
+        self.state
+            .flags_bits
+            .resize(self.state.pick_table.max_key() as usize + 1, 0);
         // A rebuild or suffix replacement retires the dropped keys, so the
         // retained entity-flag request must be re-resolved against the new table:
         // otherwise the bits stay on the retired keys and a flagged image would
@@ -213,9 +218,9 @@ impl Renderer {
         if prefix == 0 {
             return true;
         }
-        match self.batches.get(prefix - 1) {
+        match self.scene.batches.get(prefix - 1) {
             Some(batch) => {
-                self.pick_table.batch_index_of_key(batch.pick_key) == Some(prefix as u32 - 1)
+                self.state.pick_table.batch_index_of_key(batch.pick_key) == Some(prefix as u32 - 1)
             }
             None => false,
         }
@@ -235,15 +240,15 @@ impl Renderer {
     /// the key space truly restarts — a new device generation or an explicit
     /// full teardown — via [`Self::reset_pick_keys_and_drop_request`].
     pub(super) fn reset_pick_keys(&mut self) {
-        self.pick_key_counter.store(1, Ordering::Relaxed);
-        self.pick_table = PickTable::default();
+        self.state.pick_key_counter.store(1, Ordering::Relaxed);
+        self.state.pick_table = PickTable::default();
         // A retired scene's keys must not keep their bits: the whole table is
         // re-uploaded (zeroed) before it is used again. The entity-flag diff base
         // is dropped with the scene, so a later update cannot try to clear a key
         // that belonged to the retired scene.
-        self.flags_bits.clear();
-        self.flags_table_dirty = true;
-        self.entity_flag_keys.clear();
+        self.state.flags_bits.clear();
+        self.state.flags_table_dirty = true;
+        self.state.entity_flag_keys.clear();
     }
 
     /// The **full** reset: restart the key space **and** drop the retained
@@ -256,7 +261,7 @@ impl Renderer {
     /// resident set uses [`Self::reset_pick_keys`] instead and keeps it.
     pub(super) fn reset_pick_keys_and_drop_request(&mut self) {
         self.reset_pick_keys();
-        self.entity_flags_request.clear();
+        self.state.entity_flags_request.clear();
     }
 }
 

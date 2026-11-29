@@ -14,7 +14,7 @@ use super::*;
 /// Bundled instead of six positional parameters so the stored `type_key` override
 /// fits without a second, near-identical funnel. `type_key: None` is exactly the
 /// pre-existing behaviour ([`class_name`]'s answer).
-pub(super) struct NewEntityInsert<'a> {
+pub(crate) struct NewEntityInsert<'a> {
     pub(super) layer: LayerId,
     pub(super) space: SpaceId,
     /// A captured display state (render attributes + dynamic-visibility

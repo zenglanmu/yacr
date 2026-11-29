@@ -225,8 +225,14 @@ test('a chord whose command the shell does not admit is not dispatched', () => {
 });
 
 test('the shell wires one accelerator call site before the defaultPrevented guard and after Ctrl+0', async () => {
-  const app = await readModule('App.tsx');
-  assert.ok(app.includes("import { acceleratorDispatch } from './commands/accelerators.ts';"));
+  // The handler moved to `shell/use-shell-shortcuts.ts`; the webview-default guard
+  // it must precede is installed by the next seam (`shell/use-context-menu.ts`),
+  // so read them in the composition order `App.tsx` calls them.
+  const app = [
+    await readModule('shell/use-shell-shortcuts.ts'),
+    await readModule('shell/use-context-menu.ts'),
+  ].join('\n');
+  assert.ok(app.includes("import { acceleratorDispatch } from '../commands/accelerators.ts';"));
   assert.equal(app.split('acceleratorDispatch(').length - 1, 1, 'one call site, never a second table');
   assert.match(
     app,
@@ -256,7 +262,11 @@ test('the shell wires one accelerator call site before the defaultPrevented guar
 });
 
 test('the shell dispatches the mapped name through submitCommand and prevents the default only with it', async () => {
-  const app = await readModule('App.tsx');
+  const app = [
+    await readModule('shell/use-shell-shortcuts.ts'),
+    await readModule('shell/use-command-funnel.ts'),
+    await readModule('App.tsx'),
+  ].join('\n');
   // The dispatch is the same funnel every affordance uses: no IPC of its own.
   assert.ok(app.includes('void submitCommand(accelerator);'));
   const callAt = app.indexOf('const accelerator = acceleratorDispatch(event, {');
@@ -266,13 +276,13 @@ test('the shell dispatches the mapped name through submitCommand and prevents th
   assert.equal(block.includes('setHistoryOpen'), false, 'no chrome toggle is run by a document chord');
   // It runs through the one admission the chrome uses everywhere.
   assert.ok(app.includes('[status, pending, catalogNames]'), 'canCommand stays the shared admission');
-  assert.ok(app.includes('}, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, layout, t, chromeSurfaces]);'),
+  assert.ok(app.includes('}, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, layout, chromeSurfaces]);'),
     'the listener re-installs when the accelerator, prompt or layout inputs change');
   assert.ok(app.includes('const textStep = awaitingToolText(status);'));
 });
 
 test('the four chrome chords are routed per layout, and the drafting/tool branches are unchanged', async () => {
-  const app = await readModule('App.tsx');
+  const app = await readModule('shell/use-shell-shortcuts.ts');
   assert.ok(app.includes("if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === '0')"));
   assert.ok(app.includes("if (runShortcut('cleanScreen')) event.preventDefault();"));
   assert.ok(app.includes("if (event.ctrlKey && event.key === '9')"));

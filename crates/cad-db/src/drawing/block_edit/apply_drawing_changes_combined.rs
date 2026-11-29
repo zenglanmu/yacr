@@ -1,0 +1,410 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl DrawingDatabase {
+    /// The shared implementation of the combined write paths.
+    ///
+    /// [`Self::apply_drawing_changes_with_blocks_and_display`] passes no layer or
+    /// layout rows,
+    /// [`Self::apply_drawing_changes_with_blocks_display_and_layers`] passes the
+    /// layer batch, and
+    /// [`Self::apply_drawing_changes_with_blocks_display_layers_and_layouts`]
+    /// passes both; see `drawing::layer_patch` and `drawing::layout_edit` for the
+    /// table halves of the contract. The style batch is validated/applied by
+    /// `drawing::style_edit` and the linetype batch (row rename + cascade) by
+    /// `drawing::linetype_edit`.
+    ///
+    /// `geometry_check` selects the entity geometry rule: [`EntityGeometryCheck::NewWrite`]
+    /// for every command/transaction commit, [`EntityGeometryCheck::RestoreStored`]
+    /// only for history replay (see the module docs). It changes **nothing** else:
+    /// the identity, reference, display-state, membership and table-batch checks
+    /// are the same in both modes.
+    // The batch shape is the contract: every table is one argument so a caller
+    // cannot silently omit a half of an atomic write.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn apply_drawing_changes_combined(
+        &mut self,
+        reason: &str,
+        transaction: TransactionId,
+        block_changes: &[(BlockId, Option<BlockRow>)],
+        changes: Vec<(EntityId, Option<DbEntity>)>,
+        display: &[(EntityId, EntityDisplayState)],
+        layer_changes: &[(LayerId, Option<LayerRow>)],
+        layout_changes: &[(LayoutId, Option<LayoutRow>)],
+        style_changes: StyleTableChanges<'_>,
+        linetype_changes: &[(LinetypeId, Option<LineType>)],
+        geometry_check: EntityGeometryCheck,
+    ) -> CadResult<ChangeSet> {
+        let before = self.revision;
+        if block_changes.is_empty()
+            && changes.is_empty()
+            && display.is_empty()
+            && layer_changes.is_empty()
+            && layout_changes.is_empty()
+            && style_changes.is_empty()
+            && linetype_changes.is_empty()
+        {
+            // Nothing staged: no revision bump, no fabricated change.
+            return Ok(ChangeSet {
+                database: self.id,
+                before,
+                after: before,
+                transaction,
+                reason: reason.to_string(),
+                changes: Vec::new(),
+                scope: ChangeScope::default(),
+            });
+        }
+
+        // Phase 1a: entity identity + the layer-lock chokepoint. The lock rule
+        // runs first so a locked member refuses before the block batch is
+        // inspected (and nothing has mutated either way).
+        let mut seen_entities = BTreeSet::new();
+        for (id, change) in &changes {
+            if !seen_entities.insert(*id) {
+                return Err(CadError::Invariant(format!(
+                    "transaction {transaction:?} modifies entity {id:?} twice"
+                )));
+            }
+            self.ensure_change_allowed_on_locked_layer(*id, change.as_ref())?;
+        }
+
+        // Phase 1a': display-state targets and their block/visibility references.
+        // A state may only be applied to an entity the batch inserts or that
+        // already exists, and never to one the same batch deletes — the display
+        // write would outlive the row it belongs to. Every block/state reference
+        // the state names must also resolve in the **post-batch** block table
+        // (the same view delete-safety uses), so a hand-made or history-replayed
+        // state is refused instead of being partially applied.
+        let mut seen_display = BTreeSet::new();
+        for (id, state) in display {
+            if !seen_display.insert(*id) {
+                return Err(CadError::Invariant(format!(
+                    "transaction {transaction:?} modifies entity {id:?} display state twice"
+                )));
+            }
+            match changes.iter().find(|(changed, _)| changed == id) {
+                Some((_, None)) => {
+                    return Err(CadError::Invariant(format!(
+                        "entity {id:?} cannot be deleted and have its display state replaced in \
+                         one transaction"
+                    )));
+                }
+                Some((_, Some(_))) => {}
+                None if self.entities.contains_key(id) => {}
+                None => {
+                    return Err(CadError::Invariant(format!("entity {id:?} does not exist")));
+                }
+            }
+            validate_display_state_blocks(self, block_changes, *id, state)?;
+        }
+
+        // Phase 1b: the layer batch, then the block batch (shape, names,
+        // membership, deletes).
+        //
+        // The post-batch entity view exists only for this validation: building it
+        // clones every non-batch row into a `Vec` and sorts the **whole resident
+        // scene** by `draw_order` (plus the batch map allocation). A normal
+        // entity-only edit has no block or layer rows at all, so the view is not
+        // built and the pass is skipped instead of paying a scene-sized
+        // `O(N log N)` cost per commit. Phase 1c (`validate_entity_in`) is
+        // unaffected and still runs for every batch with empty staged sets.
+        //
+        // The layer batch is validated before the entity batch so the staged
+        // layer ids it returns are available to `validate_entity_in`: an undo
+        // record that restores a layer and its entities must be expressible in
+        // one revision.
+        let (staged_layers, staged_blocks, staged_layouts) =
+            if block_changes.is_empty() && layer_changes.is_empty() && layout_changes.is_empty() {
+                (BTreeSet::new(), BTreeSet::new(), BTreeSet::new())
+            } else {
+                let batch: BTreeMap<EntityId, Option<&DbEntity>> = changes
+                    .iter()
+                    .map(|(id, change)| (*id, change.as_ref()))
+                    .collect();
+                let post_batch = post_batch_entities(self, &batch);
+                let staged_layers = if layer_changes.is_empty() {
+                    BTreeSet::new()
+                } else {
+                    validate_layer_batch(self, layer_changes, &post_batch)?
+                };
+                let staged_blocks = if block_changes.is_empty() {
+                    BTreeSet::new()
+                } else {
+                    validate_block_batch(self, block_changes, &post_batch)?
+                };
+                // The layout batch validates against the same post-batch entity
+                // view: deleting a layout after moving/removing its last paper
+                // entity in this record is legal, while a surviving reference is
+                // still refused.
+                let staged_layouts = if layout_changes.is_empty() {
+                    BTreeSet::new()
+                } else {
+                    validate_layout_batch(self, layout_changes, |layout| {
+                        post_batch
+                            .iter()
+                            .filter(|entity| entity.space == SpaceId::Paper(layout))
+                            .count()
+                    })?
+                };
+                (staged_layers, staged_blocks, staged_layouts)
+            };
+
+        // Phase 1c: entity rows, with the same batch's block, layer **and
+        // layout** ids staged as valid references (`SpaceId::Block(new)`,
+        // `Insert { block: new }`, `layer: new` and `SpaceId::Paper(new)`).
+        //
+        // `geometry_check` decides the only difference between a new write and a
+        // history replay: a new write must pass `validate_geometry`, while a
+        // replayed row is restored byte-for-byte (the database already held it;
+        // see the module docs). Identity and every reference check below are
+        // unchanged in both modes.
+        for (id, change) in &changes {
+            match change {
+                Some(entity) => validate_entity_in(
+                    self,
+                    *id,
+                    entity,
+                    &staged_blocks,
+                    &staged_layers,
+                    &staged_layouts,
+                    geometry_check,
+                )?,
+                None => {
+                    if !self.entities.contains_key(id) {
+                        return Err(CadError::Invariant(format!("entity {id:?} does not exist")));
+                    }
+                    // P2/P3 rows still naming this element refuse the delete
+                    // before anything mutates (no cascade rule exists).
+                    self.ensure_delete_allowed(*id)?;
+                }
+            }
+        }
+
+        // Phase 1b': the style tables (name uniqueness, deletes and references).
+        // They are independent of entity identity; validating here keeps the
+        // whole batch all-or-nothing.
+        if !style_changes.is_empty() {
+            // The batch validators live in `style_edit` and are reused by the
+            // public entry, so this path cannot drift from it.
+            self.validate_style_batches_for_combined(style_changes)?;
+        }
+
+        // Phase 1b'': the linetype batch (row existence, the default-name
+        // protection, names and the final-set uniqueness). It has no entity
+        // reference to validate: the mutation cascades every stored name
+        // reference itself, so a rename can never leave a dangling one.
+        if !linetype_changes.is_empty() {
+            super::super::linetype_edit::validate_linetype_batch(self, linetype_changes)?;
+        }
+
+        // Phase 1d: the insert-only bounds fast path.
+        //
+        // Insertion is monotone, so a batch that only adds model-space rows can
+        // extend the revision-tagged bounds memo exactly, without re-scanning the
+        // scene. `None` means "not this shape" (update, delete, block rows,
+        // display states, non-model space, or an already-stale memo): the memo
+        // then stays invalid and the next `bounds()` recomputes. Computed before
+        // the mutation because it needs the batch's rows; the block table it
+        // expands against is unchanged by this path.
+        let incremental_bounds = if block_changes.is_empty() && display.is_empty() {
+            self.insert_only_bounds(before, &changes)
+        } else {
+            None
+        };
+
+        // Phase 1e: the dirty scope of this batch, read **before** the first
+        // mutation (a moved entity needs its stored shard as well as its new
+        // one). See `scope::DrawingDatabase::combined_change_scope`.
+        let watermarks_before = self.identity_watermarks();
+        let mut scope = self.combined_change_scope(
+            block_changes,
+            &changes,
+            layer_changes,
+            layout_changes,
+            style_changes,
+            linetype_changes,
+        );
+
+        // Phase 2: mutate. The batch is known-valid; keep the caller's order.
+        let mut ordered = Vec::with_capacity(changes.len());
+
+        // 2a-pre: style-table upserts. They do not affect entity identity, but
+        // they are applied before the entity batch so a record that restores a
+        // style and a text row in one revision never exposes a dangling style
+        // name in between.
+        self.install_style_batches(style_changes);
+
+        // 2a-pre-2: linetype-table upserts, with their name cascade. The cascade
+        // rewrites the stored layer/entity name references in this same mutation
+        // (see `drawing::linetype_edit`); the ids it retargeted are announced as
+        // `STYLE` updates below, once the entity batch and display states exist.
+        let linetype_touched = self.install_linetype_batch(linetype_changes);
+
+        // 2a: layout creates/updates **first**, so an entity restored in the
+        // same record already has its layout row when it lands.
+        for (id, change) in layout_changes {
+            if let Some(row) = change {
+                self.install_layout_row(*id, row);
+            }
+        }
+
+        // 2b: layer creates/updates next, so an entity restored in the same
+        // record already has its layer row (and the derived `visible` flag) when
+        // it lands.
+        for (id, change) in layer_changes {
+            if let Some(row) = change {
+                self.install_layer_row(*id, row);
+            }
+        }
+
+        // 2c: block creates/updates next, so a member can attach to its row.
+        for (id, change) in block_changes {
+            if let Some(row) = change {
+                self.install_block_row(*id, row);
+                self.bump_block_allocator(*id);
+            }
+        }
+
+        // 2d: the entity batch (the existing membership attach/detach).
+        for (id, change) in changes {
+            match change {
+                Some(entity) => {
+                    let mask = match self.entities.get(&id) {
+                        Some(previous) => ChangeMask::for_entity_update(previous, &entity),
+                        None => ChangeMask::GEOMETRY.union(ChangeMask::STYLE),
+                    };
+                    let existed = self.entities.contains_key(&id);
+                    if self
+                        .entities
+                        .get(&id)
+                        .is_some_and(|previous| previous.space != entity.space)
+                    {
+                        self.detach_block_membership(id);
+                    }
+                    self.entities.insert(id, entity);
+                    // Keep the allocator ahead of any explicitly supplied id so
+                    // a later allocation can never collide.
+                    self.next_entity_id = self.next_entity_id.max(id.0.saturating_add(1));
+                    self.attach_block_membership(id);
+                    if existed {
+                        ordered.push(ObjectChange::Update(ObjectId(id.0), mask));
+                    } else {
+                        ordered.push(ObjectChange::Insert(ObjectId(id.0)));
+                    }
+                }
+                None => {
+                    self.remove_entity(id);
+                    ordered.push(ObjectChange::Delete(ObjectId(id.0)));
+                }
+            }
+        }
+
+        // 2e: display states, once the entity rows they belong to exist. Applied
+        // through the crate's single display writer, which also clears the
+        // revision-keyed bounds cache (membership changes the extent).
+        for (id, state) in display {
+            self.restore_entity_display_state(*id, state);
+            match ordered.iter_mut().find(
+                |change| matches!(change, ObjectChange::Update(object, _) if object.0 == id.0),
+            ) {
+                Some(ObjectChange::Update(_, mask)) => *mask = mask.union(ChangeMask::STYLE),
+                _ => ordered.push(ObjectChange::Update(ObjectId(id.0), ChangeMask::STYLE)),
+            }
+        }
+
+        // 2e-2: the entities the linetype cascade retargeted are style changes
+        // too. Their row did not change, so the batch has no `Update` for them
+        // unless one was staged; announce each exactly once. Their **element
+        // payload** (the render attributes) did change, so the shard is dirty.
+        for id in &linetype_touched {
+            match ordered.iter_mut().find(
+                |change| matches!(change, ObjectChange::Update(object, _) if object.0 == id.0),
+            ) {
+                Some(ObjectChange::Update(_, mask)) => *mask = mask.union(ChangeMask::STYLE),
+                _ => ordered.push(ObjectChange::Update(ObjectId(id.0), ChangeMask::STYLE)),
+            }
+            if let Some(entity) = self.entities.get(id) {
+                scope.element(&entity.space, id.0);
+            }
+        }
+
+        // 2f: block deletes, once nothing references them any more.
+        for (id, change) in block_changes {
+            if change.is_none() {
+                self.blocks.remove(id);
+                self.block_metadata.remove(id);
+                self.block_name_order.retain(|(_, existing)| existing != id);
+                self.bump_block_allocator(*id);
+            }
+        }
+
+        // 2g: layer deletes next, once the same batch's entity deletes have
+        // removed every reference (delete safety was checked against the
+        // post-batch entity view, so this order is what makes it true).
+        for (id, change) in layer_changes {
+            if change.is_none() {
+                self.layers.remove(id);
+                // The attributes row is keyed by layer id and must not outlive
+                // its layer (see `delete_layer`).
+                self.layer_attributes.remove(id);
+                self.next_layer_id = self.next_layer_id.max(id.0.saturating_add(1));
+            }
+        }
+
+        // 2h: layout deletes **last**, after the entity deletes above (and any
+        // entity still in `SpaceId::Paper(id)` was refused in phase 1b). The
+        // plot settings row is removed with its layout, exactly like
+        // `delete_layout`.
+        for (id, change) in layout_changes {
+            if change.is_none() {
+                self.remove_layout_row(*id);
+            }
+        }
+
+        // The revision bump keeps the model-space bounds memo exact for the
+        // insert-only shape (Phase 1d) instead of leaving it stale. Layer and
+        // layout edits are not geometry changes, but they raise the revision, so
+        // the memo is invalidated explicitly (the same defensive rule
+        // `layer_edit`/`layout_edit` use).
+        // 2i: style-table deletes last, after every upsert above (a rename is one
+        // update, never delete+create, so this order only matters for a batch
+        // that frees a name and stages it in the same table).
+        self.remove_style_batches(style_changes);
+
+        let after = Revision(before.0 + 1);
+        self.revision = after;
+        if !layer_changes.is_empty()
+            || !layout_changes.is_empty()
+            || !style_changes.is_empty()
+            || !linetype_changes.is_empty()
+        {
+            self.invalidate_bounds_cache();
+        }
+        if let Some(bounds) = incremental_bounds {
+            self.store_insert_only_bounds(after, bounds);
+        }
+        // A display state lives in the element payload, so the row's shard must
+        // be rewritten even when the caller staged no entity row for it.
+        for (id, _) in display {
+            if let Some(entity) = self.entities.get(id) {
+                scope.element(&entity.space, id.0);
+            }
+        }
+        // Safety net for ids supplied explicitly at or above the stored
+        // watermark (a replayed higher id). A new row already set `header`, so
+        // this only catches values the allocators moved without a new row.
+        if watermarks_before != self.identity_watermarks() {
+            scope.header();
+        }
+        Ok(ChangeSet {
+            database: self.id,
+            before,
+            after,
+            transaction,
+            reason: reason.to_string(),
+            changes: ordered,
+            scope,
+        })
+    }
+}

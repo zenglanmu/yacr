@@ -15,7 +15,7 @@ import {
   LOCALE_STORAGE_KEY,
   resolveLocale,
 } from '../src/i18n.ts';
-import { readModule } from './helpers.ts';
+import { readModule, readShellSource } from './helpers.ts';
 
 /** A document stand-in with a (shared) storage object. */
 function fakeDocument(storage) {
@@ -140,7 +140,8 @@ test('the injected tag is read from the global the host sets before load', () =>
 test('the single document boots from the host-resolved locale', async () => {
   // There is one document now: the shell resolves the host locale once and the
   // overlay shares its i18n context, so there is no second resolution path.
-  const app = await readModule('App.tsx');
+  // The state lives in the entry file, the `<html lang>` write in the effects seam.
+  const app = await readShellSource();
   assert.ok(app.includes('useState(initialLocale)'), 'the shell must boot from the resolver');
   assert.ok(app.includes('document.documentElement.lang = localeTag(locale)'));
   const overlay = await readModule('components/PopupOverlay.tsx');

@@ -54,11 +54,13 @@ fn gpu_batch(pick_key: u32, sources: Vec<SelectionRef>) -> GpuBatch {
 
 fn fresh_table(renderer: &Renderer) -> PickTable {
     let entries: Vec<(u32, Vec<SelectionRef>)> = renderer
+        .scene
         .batches
         .iter()
         .map(|batch| (batch.pick_key, batch.sources.clone()))
         .chain(
             renderer
+                .scene
                 .images
                 .iter()
                 .map(|image| (image.pick_key, image.sources.clone())),
@@ -72,7 +74,7 @@ fn fresh_table(renderer: &Renderer) -> PickTable {
 #[test]
 fn an_append_only_commit_extends_the_pick_table_without_a_full_rebuild() {
     let mut renderer = Renderer::new(BackendPreference::Auto);
-    renderer.batches = (1..=3)
+    renderer.scene.batches = (1..=3)
         .map(|key| gpu_batch(key, vec![source(key as u128)]))
         .collect();
     renderer.rebuild_pick_table(None).expect("initial build");
@@ -80,8 +82,8 @@ fn an_append_only_commit_extends_the_pick_table_without_a_full_rebuild() {
     assert_eq!(renderer.pick_table_incremental_extends(), 0);
 
     // Append two batches (keys 4, 5): a commit that keeps the whole prefix.
-    renderer.batches.push(gpu_batch(4, vec![source(40)]));
-    renderer.batches.push(gpu_batch(5, vec![source(50)]));
+    renderer.scene.batches.push(gpu_batch(4, vec![source(40)]));
+    renderer.scene.batches.push(gpu_batch(5, vec![source(50)]));
     renderer
         .rebuild_pick_table(Some((3, Vec::new())))
         .expect("append");
@@ -94,7 +96,7 @@ fn an_append_only_commit_extends_the_pick_table_without_a_full_rebuild() {
     assert_eq!(renderer.pick_table_len(), 5);
     assert_eq!(renderer.pick_key_for_batch(4), Some(5));
 
-    let mut incremental = renderer.pick_table.clone();
+    let mut incremental = renderer.state.pick_table.clone();
     incremental.ensure_source_index();
     assert_eq!(incremental, fresh_table(&renderer));
 }
@@ -105,7 +107,7 @@ fn a_camera_settle_suffix_commit_stays_cheap_on_a_large_batch_set() {
     // suffix re-prepares: each keeps the base prefix and replaces the single
     // overlay batch. None of them may trigger a full rebuild.
     let mut renderer = Renderer::new(BackendPreference::Auto);
-    renderer.batches = (1..=4096)
+    renderer.scene.batches = (1..=4096)
         .map(|key| gpu_batch(key, vec![source(key as u128)]))
         .collect();
     renderer.rebuild_pick_table(None).expect("base build");
@@ -113,12 +115,18 @@ fn a_camera_settle_suffix_commit_stays_cheap_on_a_large_batch_set() {
 
     // The first overlay suffix (key 4097), then a settle re-prepare that
     // retires it and appends key 4098.
-    renderer.batches.push(gpu_batch(4097, vec![source(9001)]));
+    renderer
+        .scene
+        .batches
+        .push(gpu_batch(4097, vec![source(9001)]));
     renderer
         .rebuild_pick_table(Some((4096, Vec::new())))
         .expect("first suffix");
-    renderer.batches.truncate(4096);
-    renderer.batches.push(gpu_batch(4098, vec![source(9002)]));
+    renderer.scene.batches.truncate(4096);
+    renderer
+        .scene
+        .batches
+        .push(gpu_batch(4098, vec![source(9002)]));
     renderer
         .rebuild_pick_table(Some((4096, vec![4097])))
         .expect("settle re-prepare");
@@ -132,11 +140,11 @@ fn a_camera_settle_suffix_commit_stays_cheap_on_a_large_batch_set() {
     assert_eq!(renderer.pick_table_len(), 4097);
     assert_eq!(renderer.pick_key_for_batch(4096), Some(4098));
     assert!(
-        renderer.pick_table.resolve(4097).is_none(),
+        renderer.state.pick_table.resolve(4097).is_none(),
         "the retired suffix key is a gap"
     );
 
-    let mut incremental = renderer.pick_table.clone();
+    let mut incremental = renderer.state.pick_table.clone();
     incremental.ensure_source_index();
     assert_eq!(incremental, fresh_table(&renderer));
 }
@@ -144,13 +152,13 @@ fn a_camera_settle_suffix_commit_stays_cheap_on_a_large_batch_set() {
 #[test]
 fn a_base_change_falls_back_to_a_full_rebuild() {
     let mut renderer = Renderer::new(BackendPreference::Auto);
-    renderer.batches = (1..=3)
+    renderer.scene.batches = (1..=3)
         .map(|key| gpu_batch(key, vec![source(key as u128)]))
         .collect();
     renderer.rebuild_pick_table(None).expect("initial build");
 
     // A base change (keep_prefix = 0) retires every key: a full rebuild.
-    renderer.batches = (10..=12)
+    renderer.scene.batches = (10..=12)
         .map(|key| gpu_batch(key, vec![source(key as u128)]))
         .collect();
     renderer
@@ -159,12 +167,12 @@ fn a_base_change_falls_back_to_a_full_rebuild() {
     assert_eq!(renderer.pick_table_full_rebuilds(), 2);
     assert_eq!(renderer.pick_table_incremental_extends(), 0);
     assert_eq!(renderer.pick_table_len(), 3);
-    assert!(renderer.pick_table.resolve(1).is_none());
+    assert!(renderer.state.pick_table.resolve(1).is_none());
     assert_eq!(renderer.pick_key_for_batch(0), Some(10));
 
     // A prefix the table does not cover (a lifecycle hole) must also fall
     // back to a full rebuild rather than extend a stale table.
-    renderer.batches = (20..=22)
+    renderer.scene.batches = (20..=22)
         .map(|key| gpu_batch(key, vec![source(key as u128)]))
         .collect();
     renderer

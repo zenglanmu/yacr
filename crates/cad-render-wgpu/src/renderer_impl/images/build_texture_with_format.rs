@@ -1,0 +1,108 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl Renderer {
+    /// [`Self::build_texture`] with an explicit texel format and mip role.
+    ///
+    /// Base-colour and emissive maps are colour and use `Rgba8UnormSrgb`; the
+    /// metallic-roughness, normal and occlusion maps are linear data and use
+    /// `Rgba8Unorm` (ADR-0039 D6) — sRGB-decoding a normal map would corrupt it.
+    ///
+    /// `mip_role` decides the CPU mip filtering rule ([`MipRole`]); `None`
+    /// creates a one-level texture. When it is `Some`, the texture is created
+    /// with the full chain and **every** level is written, so the sampler can
+    /// select any of them.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn build_texture_with_format(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        texture_layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+        decoded: &Arc<DecodedImage>,
+        ledger: &Arc<GpuMemoryLedger>,
+        format: wgpu::TextureFormat,
+        mip_role: Option<MipRole>,
+    ) -> Result<GpuTexture, PulledAllocationError> {
+        // Levels 1..end, generated here on the CPU: the bytes are already
+        // decoded, the result is deterministic and no backend-specific render
+        // pass (or per-backend variance) is involved.
+        let levels = mip_role.map_or_else(Vec::new, |role| {
+            generate_mip_levels(decoded.rgba.as_ref(), decoded.width, decoded.height, role)
+        });
+        // Level 0 plus every generated level; an empty `levels` is exactly one
+        // level, so both paths share the same arithmetic.
+        let mip_levels = 1 + levels.len() as u32;
+        if mip_role.is_some() {
+            debug_assert_eq!(mip_levels, mip_level_count(decoded.width, decoded.height));
+        }
+        let texture = allocation_guard(device, || {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("cad-image-texture"),
+                size: wgpu::Extent3d {
+                    width: decoded.width,
+                    height: decoded.height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: mip_levels,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            })
+        })?;
+        // One `write_texture` per level, each with that level's own size and
+        // 256-byte-padded row stride (level 0 included).
+        let mut upload_bytes = write_texture_level(
+            queue,
+            &texture,
+            0,
+            decoded.width,
+            decoded.height,
+            decoded.rgba.as_ref(),
+        );
+        for (index, level) in levels.iter().enumerate() {
+            upload_bytes += write_texture_level(
+                queue,
+                &texture,
+                index as u32 + 1,
+                level.width,
+                level.height,
+                &level.rgba,
+            );
+        }
+        // `TextureViewDescriptor::default()` spans **every** mip level
+        // (`base_mip_level: 0`, `mip_level_count: None`), so each bind group below
+        // exposes the whole chain to the sampler.
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bind_group = allocation_guard(device, || {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("cad-image-texture-bind"),
+                layout: texture_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(sampler),
+                    },
+                ],
+            })
+        })?;
+        let texture_charge = ledger.charge(
+            GpuMemoryCategory::ImageTexture,
+            gpu_memory::texture_bytes(&texture),
+        );
+        Ok(GpuTexture {
+            texture,
+            bind_group,
+            // Every level's padded bytes: a mip-chained texture reports (and is
+            // charged) more than level 0 alone.
+            upload_bytes,
+            decoded: Arc::clone(decoded),
+            texture_charge,
+        })
+    }
+}

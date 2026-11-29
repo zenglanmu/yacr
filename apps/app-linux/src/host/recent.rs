@@ -33,7 +33,7 @@ pub(super) struct AppRecentHost {
 }
 
 impl AppRecentHost {
-    pub(super) fn new(app: tauri::AppHandle) -> Arc<Self> {
+    pub(crate) fn new(app: tauri::AppHandle) -> Arc<Self> {
         let (_, preference) = super::options::config_paths();
         Arc::new(Self { app, preference })
     }

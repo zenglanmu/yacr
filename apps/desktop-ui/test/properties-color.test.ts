@@ -200,7 +200,11 @@ test('the layer colour routing takes the index and the true colour, nothing else
 // --- the properties palette offers it -----------------------------------
 
 test('the colour row offers the chooser beside its existing text entry', async () => {
-  const palette = await readModule('components/PropertiesPalette.tsx');
+  // The row editor (text field + colour cell) moved to `PropertiesRowEditor.tsx`.
+  const palette = [
+    await readModule('components/PropertiesPalette.tsx'),
+    await readModule('components/PropertiesRowEditor.tsx'),
+  ].join('\n');
   assert.ok(palette.includes("import { ColorField } from './ColorChooser.tsx';"));
   assert.ok(palette.includes("import { ENTITY_COLOR_SYMBOLS } from '../color/color-value.ts';"));
   // The row keeps the text field: it stays the fallback for any syntax the grid

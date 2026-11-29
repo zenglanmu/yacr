@@ -164,7 +164,7 @@ fn copyable(geometry: &SemanticGeometry) -> bool {
 }
 
 /// Drop the model depth so the copy is a true paper-plane projection.
-fn flatten(mut geometry: SemanticGeometry) -> SemanticGeometry {
+pub(crate) fn flatten(mut geometry: SemanticGeometry) -> SemanticGeometry {
     match &mut geometry {
         SemanticGeometry::Line { start, end } => {
             start.z = 0.0;

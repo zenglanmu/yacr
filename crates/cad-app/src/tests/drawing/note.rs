@@ -45,7 +45,7 @@ fn execute(app: &mut Application, session: &mut SessionState, id: CommandId) {
     .expect("command");
 }
 
-fn note(
+pub(crate) fn note(
     app: &mut Application,
     session: &mut SessionState,
     x: f64,

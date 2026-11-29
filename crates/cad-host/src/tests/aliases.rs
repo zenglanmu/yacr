@@ -13,7 +13,7 @@ struct SeededConfig {
 }
 
 impl SeededConfig {
-    fn new(preference: impl Into<String>) -> Rc<Self> {
+    pub(crate) fn new(preference: impl Into<String>) -> Rc<Self> {
         Rc::new(Self {
             preference: preference.into(),
             persisted: RefCell::new(Vec::new()),

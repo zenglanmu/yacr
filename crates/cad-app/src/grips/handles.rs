@@ -6,6 +6,101 @@
 //! live in `grips/drag.rs`. Everything here is a pure function of one entity's
 //! stored geometry: no drawing, no session, no GPU, and no marker is invented for
 //! a kind this build cannot drag.
+//!
+//! ## Supported handles (the whole implemented surface)
+//!
+//! | geometry | handles, in list order |
+//! |---|---|
+//! | `SemanticGeometry::Line` | [`GripKind::Endpoint`] `0` = `start`, `1` = `end`, then [`GripKind::Midpoint`] `2` |
+//! | `SemanticGeometry::Circle` | [`GripKind::Center`] `0`, then [`GripKind::Quadrant`] `0..=3` |
+//! | `SemanticGeometry::Arc` | [`GripKind::Center`] `0`, then [`GripKind::Endpoint`] `0` = start point, `1` = end point |
+//! | `SemanticGeometry::Ellipse` | [`GripKind::Center`] `0`, then [`GripKind::Quadrant`] `0..=3` — **full ellipses only** (see below) |
+//! | `SemanticGeometry::Polyline` | [`GripKind::Vertex`] `index` = stored vertex index |
+//! | `SemanticGeometry::Spline` | [`GripKind::ControlPoint`] `index` = stored control-point index |
+//! | `SemanticGeometry::Point` | [`GripKind::Point`] `0` |
+//! | `SemanticGeometry::Text` | [`GripKind::Insertion`] `0` = the stored `position` (TEXT and MTEXT alike) |
+//! | `SemanticGeometry::Insert` | [`GripKind::Insertion`] `0` = the placement's **insertion point** (the transformed block-space origin) |
+//! | `SemanticGeometry::Dimension` | [`GripKind::DefinitionPoint`] `index` = the position in the per-subtype order below (the DXF definition points, then the text middle point) |
+//!
+//! The `ARC` order is `Center 0, Endpoint 0, Endpoint 1`: the centre comes
+//! first because it was the only handle before the endpoints were added, and the
+//! list order is the hit-test candidate order (see the tie-break rule), so
+//! keeping it first preserves every tie the centre used to win.
+//!
+//! `POLYLINE` is the one semantic variant for **every** polyline class the
+//! importer produces (LWPOLYLINE, 2D `AcDb2dPolyline`, legacy `AcDbPolyline` and
+//! 3D `AcDb3dPolyline`): the class is not carried into [`SemanticGeometry`], so
+//! this model cannot single out the 3D form and vertex grips therefore apply to
+//! all of them. Distinguishing (and refusing) the 3D class is NOT IMPLEMENTED
+//! and would need a domain change, not a guess here. A vertex drag only moves
+//! x/y and keeps the vertex's own `z`, exactly like a `LINE` endpoint drag, so
+//! it never edits a 3D polyline's elevation.
+//!
+//! `SPLINE` is a NURBS definition, and its control points are **not on the
+//! curve**: a B-spline (rational or not) passes through its first and last control
+//! point only when the end knots have full multiplicity, and never through the
+//! interior ones. That is not a bug and not an approximation: the
+//! stored `control_points` are the definition, the drawn curve is the
+//! de-Boor/NURBS evaluation of `(degree, knots, control_points, weights)`. A
+//! control-point grip therefore sits at the stored control point (a marker off
+//! the drawn curve is correct), and a drag that redefines one of them **reshapes**
+//! the curve — after such a drag the curve no longer passes through the points it
+//! used to pass through. No handle names a point **on** the drawn curve: this
+//! model exposes the definition points only, not the curve's endpoints (see the
+//! drag rules). We do not claim vendor equivalence for the preview/reshape feel;
+//! AutoCAD also drags control points without re-fitting, but that is a
+//! resemblance, not a tested claim.
+//!
+//! Only control-point indices `0..=255` are addressable because [`GripId::index`]
+//! is a `u8`: a spline with more than 256 stored control points exposes the first
+//! 256 (exactly like a [`GripKind::Vertex`] polyline) and the rest are simply
+//! unreachable in this build. Nothing is wrapped, truncated or renumbered.
+//!
+//! A spline whose stored definition is **internally inconsistent** —
+//! `control_points.len() != weights.len()`, or
+//! `knots.len() != control_points.len() + degree + 1` — exposes **no** grips at
+//! all, and every [`GripKind::ControlPoint`] id against it is
+//! [`REASON_STALE_HANDLE`]. We do not guess a repaired definition (padding a knot
+//! vector or a weight list would silently change the curve), and we do not
+//! validate the shape either: `cad-db`'s validator is the authority on what may be
+//! stored. This model only declines to invent a handle for a definition it cannot
+//! interpret.
+//!
+//! `TEXT` and `MTEXT` are the **same** semantic variant
+//! (`SemanticGeometry::Text`); only `DbEntity.object.type_key` distinguishes the
+//! DXF class (`AcDbText` vs `AcDbMText`), so this model cannot — and does not —
+//! give them different handles. Both expose exactly one [`GripKind::Insertion`]
+//! grip at the **stored insertion point**: the stored `position`, verbatim. The
+//! handle is **not** offset by `h_align`/`v_align` (a centre/right or middle/top
+//! attachment does not move it), is **not** rotated about that point by
+//! `rotation`, and does not depend on `height`/`wrap_width`, so an alignment
+//! change or a rotation never moves it and a drag moves nothing but `position`.
+//! `MULTILEADER` (`SemanticGeometry::MultiLeader`) is a **different** variant and
+//! stays on the refusal list: its annotation text is not exposed through a text
+//! insertion-point handle in this build, so it has no grip at all.
+//!
+//! `INSERT` (a block reference) exposes exactly **one** [`GripKind::Insertion`]
+//! grip, `index` 0, at the placement's **insertion point**. The stored
+//! `SemanticGeometry::Insert { block, transform , attributes: Vec::new()}` carries the reference and a
+//! 4x4 affine `Transform3` whose point mapping has no homogeneous divide
+//! (`Transform3::apply_point`), and the importer folds the block's base point into
+//! that transform, so the block-space origin lands exactly on the `INSERT`'s
+//! insertion point. The handle is therefore `transform * (0, 0, 0)` — the
+//! translation column of the matrix, which is the one existing convention for "the
+//! insertion point of an insert" in this repo (`cad-connector-acadrust`'s
+//! `insert_array_transform` / `block_placement`); no second convention is invented
+//! here. The handle is the *origin's image*, not "the translation as a point":
+//! those are the same `f64` bits, and the contract test pins that a change to the
+//! rotation/scale part with an unchanged translation does not move the handle.
+//!
+//! A block reference is grip-able only as a **top-level model-space entity**. A
+//! block *member* — and any attribute (`ATTRIB`) or point inside a block — is
+//! reached through an instance path (`SelectionRef::instance`), which a
+//! [`GripId`] cannot even express; `GRIPSTRETCH` already refuses a non-model-space
+//! target with `property.not_addressable`. This model adds **no second**
+//! addressability rule: it describes the geometry it is handed. Grips for block
+//! members, for attributes and for points inside a block are **NOT IMPLEMENTED**.
+//!
 
 use cad_db::DbEntity;
 use cad_domain::{Point3, SemanticGeometry, Transform3};

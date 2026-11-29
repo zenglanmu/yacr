@@ -47,7 +47,7 @@ pub struct CadTitleField {
 impl CadLayoutTab {
     /// Project one authored layout descriptor; the caller has already filtered
     /// the synthetic model-space descriptor.
-    pub(super) fn new(
+    pub(crate) fn new(
         id: u128,
         name: String,
         supported: bool,

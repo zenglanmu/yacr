@@ -8,10 +8,10 @@ impl Renderer {
     /// outlive the data it was derived from (and an opaque-only camera restart may
     /// then safely reuse the retained order/page index).
     pub(super) fn drop_derived_base_state(&mut self) {
-        self.draw_plan = None;
-        self.progressive_frame = None;
-        self.preserve_color_on_restart = false;
-        self.line_fallback_built = false;
+        self.scene.draw_plan = None;
+        self.scene.progressive_frame = None;
+        self.scene.preserve_color_on_restart = false;
+        self.scene.line_fallback_built = false;
     }
 
     /// Poll the device and classify the frame's outcome.
@@ -36,7 +36,7 @@ impl Renderer {
     /// mapping right after `queue.submit` and the device-loss classification poll
     /// (`device_scope_outcome`) completes it — no extra blocking wait is added.
     pub(super) fn read_gpu_time_ms(&self, queue: &wgpu::Queue) -> Option<f64> {
-        let resources = self.gpu_time.as_ref()?;
+        let resources = self.gpu.gpu_time.as_ref()?;
         let slice = resources.readback.slice(0..16);
         let view = match slice.get_mapped_range() {
             Ok(view) => view,
@@ -80,7 +80,7 @@ impl Renderer {
         #[cfg(not(target_arch = "wasm32"))]
         let poll_type = wgpu::PollType::Wait {
             submission_index: Some(submission),
-            timeout: Some(self.poll_timeout),
+            timeout: Some(self.state.poll_timeout),
         };
         match device.poll(poll_type) {
             Ok(_) => ScopeOutcome::Clean,
@@ -101,15 +101,15 @@ impl Renderer {
     /// The **presented** (composited) frame texture: base copy + transient
     /// overlay. `None` before the first render created the attachments.
     pub fn frame_texture(&self) -> Option<&wgpu::Texture> {
-        self.overlay_target.as_ref()
+        self.targets.overlay_target.as_ref()
     }
 
     pub fn device_generation(&self) -> u64 {
-        self.device_generation
+        self.state.device_generation
     }
 
     pub fn batch_count(&self) -> usize {
-        self.batches.len()
+        self.scene.batches.len()
     }
 
     /// Enable or disable converting eligible opaque line batches into instanced
@@ -123,7 +123,7 @@ impl Renderer {
     /// with dangling stream references. Re-upload (or `clear_batches`) after
     /// toggling to switch the resident scene onto the other path.
     pub fn set_line_instancing(&mut self, enabled: bool) {
-        self.line_instancing = enabled;
+        self.scene.line_instancing = enabled;
     }
 
     /// Enable or disable flat-merging eligible opaque mesh batches into chunks
@@ -135,14 +135,14 @@ impl Renderer {
     /// with dangling chunk references. Re-upload (or `clear_batches`) after
     /// toggling to switch the resident scene onto the other path.
     pub fn set_mesh_merging(&mut self, enabled: bool) {
-        self.mesh_merging = enabled;
+        self.scene.mesh_merging = enabled;
     }
 
     /// The live draw tier (see [`RenderTier`]), chosen once per device in
     /// [`Renderer::initialize_with_device`]. Before a device exists this is
     /// [`RenderTier::Universal`].
     pub fn render_tier(&self) -> RenderTier {
-        self.render_tier
+        self.scene.render_tier
     }
 
     /// Test hook: override the storage-buffer capability the tier decision reads.
@@ -153,7 +153,7 @@ impl Renderer {
     /// buffers; `None` restores the real probe. Takes effect on the next
     /// `initialize_with_device`.
     pub fn set_storage_buffer_support_override(&mut self, support: Option<bool>) {
-        self.storage_support_override = support;
+        self.scene.storage_support_override = support;
     }
 
     /// Set the user's accelerated-GPU-storage policy before a device is
@@ -166,13 +166,13 @@ impl Renderer {
     /// accelerated tier on a device that cannot support it. The tier is chosen
     /// once per device, so a live call does not switch the current device.
     pub fn set_gpu_storage_enabled(&mut self, enabled: bool) {
-        self.gpu_storage_disabled = !enabled;
+        self.scene.gpu_storage_disabled = !enabled;
     }
 
     /// Number of instances in the resident accelerated line storage (0 on the
     /// universal tier).
     pub fn pulled_line_instance_count(&self) -> u32 {
-        self.pulled_lines.as_ref().map_or(0, |pulled| {
+        self.scene.pulled_lines.as_ref().map_or(0, |pulled| {
             pulled
                 .segments
                 .iter()
@@ -184,7 +184,7 @@ impl Renderer {
     /// Number of vertices in the resident accelerated merged-mesh storage (0 on
     /// the universal tier).
     pub fn pulled_mesh_vertex_count(&self) -> u32 {
-        self.pulled_mesh.as_ref().map_or(0, |pulled| {
+        self.scene.pulled_mesh.as_ref().map_or(0, |pulled| {
             pulled
                 .segments
                 .iter()
@@ -196,7 +196,8 @@ impl Renderer {
     /// Number of storage segments the accelerated line class is split into (a
     /// real scene can exceed `max_storage_buffer_binding_size`).
     pub fn pulled_line_segment_count(&self) -> usize {
-        self.pulled_lines
+        self.scene
+            .pulled_lines
             .as_ref()
             .map_or(0, |pulled| pulled.segments.len())
     }
@@ -204,7 +205,8 @@ impl Renderer {
     /// Number of storage segments the accelerated merged-mesh class is split
     /// into.
     pub fn pulled_mesh_segment_count(&self) -> usize {
-        self.pulled_mesh
+        self.scene
+            .pulled_mesh
             .as_ref()
             .map_or(0, |pulled| pulled.segments.len())
     }
@@ -212,27 +214,27 @@ impl Renderer {
     /// Diagnostics: cumulative base-only draw-order cache / batch-facts rebuilds.
     /// A run-free suffix commit keeps the base plan, so this does not move for it.
     pub fn draw_plan_rebuilds(&self) -> u64 {
-        self.draw_plan_rebuilds
+        self.state.draw_plan_rebuilds
     }
 
     /// Diagnostics: cumulative commits that skipped the stream/mesh/arc GC scan
     /// (the commit was a run-free suffix).
     pub fn gc_skipped_commits(&self) -> u64 {
-        self.gc_skipped_commits
+        self.state.gc_skipped_commits
     }
 
     /// Diagnostics: cumulative run-free suffix commits that skipped
     /// `rebuild_pulled` entirely (the retained pulled organisation was still
     /// valid).
     pub fn pulled_suffix_skips(&self) -> u64 {
-        self.pulled_suffix_skips
+        self.state.pulled_suffix_skips
     }
 
     /// Override the maximum vertices per merged mesh chunk (default
     /// [`plan::MAX_VERTICES_PER_MESH_STREAM`]). A batch with more vertices is
     /// split across several chunks. Test hook. Takes effect on the next upload.
     pub fn set_max_vertices_per_mesh_stream(&mut self, max_vertices: usize) {
-        self.max_vertices_per_mesh_stream = max_vertices;
+        self.scene.max_vertices_per_mesh_stream = max_vertices;
     }
 
     /// Override the maximum instances per instanced stream buffer (default
@@ -240,7 +242,7 @@ impl Renderer {
     /// several streams. Test hook: it lets the split path be exercised without
     /// allocating a million-segment batch. Takes effect on the next upload.
     pub fn set_max_instances_per_stream(&mut self, max_instances: usize) {
-        self.max_instances_per_stream = max_instances;
+        self.scene.max_instances_per_stream = max_instances;
     }
 
     /// Test hook: override the storage-buffer binding limit the accelerated tier
@@ -249,7 +251,7 @@ impl Renderer {
     /// table limit) be exercised without a device that reports such a limit.
     /// `None` restores the device's real limit. Takes effect on the next commit.
     pub fn set_pulled_binding_limit_override(&mut self, limit: Option<u64>) {
-        self.pulled_binding_limit_override = limit;
+        self.scene.pulled_binding_limit_override = limit;
         // The override changes the segmentation capacity, so a retained base range
         // set is no longer valid.
         self.invalidate_pulled_prefix();
@@ -260,7 +262,7 @@ impl Renderer {
     /// `None` restores the binding-derived capacity. Takes effect on the next
     /// commit.
     pub fn set_pulled_line_segment_elems_override(&mut self, elems: Option<usize>) {
-        self.pulled_line_segment_elems_override = elems;
+        self.scene.pulled_line_segment_elems_override = elems;
         // The override changes the line segmentation, so a retained base range
         // set is no longer valid.
         self.invalidate_pulled_prefix();
@@ -272,7 +274,7 @@ impl Renderer {
     /// derived budget. Takes effect on the next commit; segmentation (and
     /// therefore any retained base range set) is unaffected.
     pub fn set_pulled_memory_budget_override(&mut self, budget: Option<u64>) {
-        self.pulled_memory_budget_override = budget;
+        self.scene.pulled_memory_budget_override = budget;
     }
 
     /// Test-only hook: treat the pulled allocation error scope as if it had
@@ -281,13 +283,13 @@ impl Renderer {
     /// builds only; takes effect on the next commit.
     #[cfg(test)]
     pub fn set_pulled_oom_injection(&mut self, message: Option<&'static str>) {
-        self.pulled_oom_injection = message;
+        self.scene.pulled_oom_injection = message;
     }
 
     /// Observable state of the accelerated pulled organisation (see
     /// [`PulledState`]); also carried on every [`FrameStats`].
     pub fn pulled_state(&self) -> PulledState {
-        self.pulled_state.clone()
+        self.scene.pulled_state.clone()
     }
 
     /// Test hook: override the anti-aliased line SDF ramp width (world units per
@@ -295,25 +297,26 @@ impl Renderer {
     /// value. A sub-pixel ramp reproduces the pre-unification hard-aliased 1 px
     /// line look, which the visual-acceptance test uses as its "before" frame.
     pub fn set_line_ramp_override(&mut self, world_per_px: Option<f32>) {
-        self.line_ramp_override = world_per_px;
+        self.scene.line_ramp_override = world_per_px;
     }
 
     /// Test hook: enable/disable chunk-level view culling. The product always
     /// culls; a test disables it to render the *unculled* reference frame and
     /// fence byte parity against the culled frame.
     pub fn set_view_culling(&mut self, enabled: bool) {
-        self.cull_disabled = !enabled;
+        self.scene.cull_disabled = !enabled;
     }
 
     /// Number of resident instanced line streams.
     pub fn instance_stream_count(&self) -> usize {
-        self.instance_streams.len()
+        self.scene.instance_streams.len()
     }
 
     /// Total number of instanced segments (one per 2-vertex pair) across all
     /// resident streams.
     pub fn instance_segment_count(&self) -> u64 {
-        self.instance_streams
+        self.scene
+            .instance_streams
             .iter()
             .map(|stream| u64::from(stream.instance_count))
             .sum()
@@ -322,17 +325,18 @@ impl Renderer {
     /// Monotonic count of instanced stream buffers uploaded since the last
     /// device initialization. A camera move (pan/zoom) must never increase it.
     pub fn instance_stream_uploads(&self) -> u64 {
-        self.instance_stream_uploads
+        self.state.instance_stream_uploads
     }
 
     /// Number of resident SDF conic streams.
     pub fn arc_stream_count(&self) -> usize {
-        self.arc_streams.len()
+        self.scene.arc_streams.len()
     }
 
     /// Total number of SDF conic instances across all resident streams.
     pub fn arc_instance_count(&self) -> u64 {
-        self.arc_streams
+        self.scene
+            .arc_streams
             .iter()
             .map(|stream| u64::from(stream.instance_count))
             .sum()
@@ -341,7 +345,7 @@ impl Renderer {
     /// Monotonic count of SDF conic stream buffers uploaded since the last
     /// device initialization. A camera move (pan/zoom) must never increase it.
     pub fn arc_stream_uploads(&self) -> u64 {
-        self.arc_stream_uploads
+        self.state.arc_stream_uploads
     }
 
     /// Monotonic count of degenerate conics skipped at pack since the last device
@@ -349,7 +353,7 @@ impl Renderer {
     /// silent: a non-zero value means a conic was dropped before it could be
     /// instanced.
     pub fn arc_degenerate_skips(&self) -> u64 {
-        self.arc_degenerate_skips
+        self.state.arc_degenerate_skips
     }
 
     /// Monotonic count of trailing unpaired vertices dropped from odd-length
@@ -357,17 +361,18 @@ impl Renderer {
     /// `LineList` cannot pair the trailing vertex and every path drops it; this
     /// reports the drop so it is never silent.
     pub fn line_odd_vertex_skips(&self) -> u64 {
-        self.line_odd_vertex_skips
+        self.state.line_odd_vertex_skips
     }
 
     /// Number of resident merged mesh chunks.
     pub fn mesh_chunk_count(&self) -> usize {
-        self.mesh_chunks.len()
+        self.scene.mesh_chunks.len()
     }
 
     /// Total number of merged mesh vertices across all resident chunks.
     pub fn mesh_vertex_count(&self) -> u64 {
-        self.mesh_chunks
+        self.scene
+            .mesh_chunks
             .iter()
             .map(|chunk| u64::from(chunk.vertex_count))
             .sum()
@@ -376,7 +381,7 @@ impl Renderer {
     /// Monotonic count of merged mesh chunk buffers uploaded since the last
     /// device initialization. A camera move (pan/zoom) must never increase it.
     pub fn mesh_chunk_uploads(&self) -> u64 {
-        self.mesh_chunk_uploads
+        self.state.mesh_chunk_uploads
     }
 
     /// Number of distinct GPU textures resident for the current image set.
@@ -384,7 +389,7 @@ impl Renderer {
     /// Image quads that share a [`ResourceKey`] share one texture, so this is
     /// the count of unique resources, not of quads.
     pub fn image_texture_count(&self) -> usize {
-        self.image_textures.len()
+        self.scene.image_textures.len()
     }
 
     /// Diagnostic for an over-budget frame, if any is pending.

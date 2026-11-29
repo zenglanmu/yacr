@@ -55,7 +55,7 @@ pub(super) fn resolve_block(drawing: &DrawingDatabase, name: &str) -> CadResult<
 /// (stable sort), exactly like [`DrawingDatabase::default_attribute_values`].
 /// A duplicate tag is reported here, because every definition write and every
 /// tag-addressed value write must refuse it before touching a row.
-pub(super) fn definitions(
+pub(crate) fn definitions(
     drawing: &DrawingDatabase,
     block: BlockId,
 ) -> CadResult<Vec<(EntityId, AttributeDefinition)>> {

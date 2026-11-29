@@ -15,9 +15,9 @@ fn renderer(flags_enabled: bool, bits: &[(u32, u32)]) -> Renderer {
         .map(|(key, _)| *key as usize + 1)
         .max()
         .unwrap_or(0);
-    renderer.flags_bits = vec![0; len];
+    renderer.state.flags_bits = vec![0; len];
     for (key, value) in bits {
-        renderer.flags_bits[*key as usize] = *value;
+        renderer.state.flags_bits[*key as usize] = *value;
     }
     renderer
 }

@@ -73,7 +73,7 @@ impl HatchPattern {
 
     /// Add a family rotation (in-plane radians) and scale, keeping the raw
     /// definition rows untouched.
-    pub(super) fn transformed(&self, delta: f64, scale: f64) -> Self {
+    pub(crate) fn transformed(&self, delta: f64, scale: f64) -> Self {
         HatchPattern {
             name: self.name.clone(),
             angle: self.angle + delta,
@@ -172,7 +172,7 @@ impl HatchGradient {
 
     /// The gradient kind this build can bake, or `None` for a curved/inversion
     /// kind (declared unsupported, never approximated as a straight ramp).
-    pub(super) fn kind(&self) -> Option<GradientKind> {
+    pub(crate) fn kind(&self) -> Option<GradientKind> {
         match self.name().trim().to_ascii_uppercase().as_str() {
             "LINEAR" => Some(GradientKind::Linear),
             "SPHERICAL" | "CYLINDER" => Some(GradientKind::Spherical),

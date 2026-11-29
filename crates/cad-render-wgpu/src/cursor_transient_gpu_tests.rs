@@ -227,6 +227,7 @@ fn cursor_transient_moves_without_touching_base_pixels_and_picks_through() {
     assert!(has_ink(&a_pixels, sample_a), "{WHAT}: cursor A is drawn");
     assert!(!has_ink(&a_pixels, sample_b), "{WHAT}: cursor B is absent");
     let buffer_a = renderer
+        .scene
         .cursor_transient_buffer
         .as_ref()
         .cloned()
@@ -260,7 +261,7 @@ fn cursor_transient_moves_without_touching_base_pixels_and_picks_through() {
     assert_eq!(b_stats.transient_draws, 1, "{WHAT}");
     assert_draw_identity(&b_stats, WHAT);
     assert_eq!(
-        renderer.cursor_transient_buffer.as_ref(),
+        renderer.scene.cursor_transient_buffer.as_ref(),
         Some(&buffer_a),
         "{WHAT}: two moves must not recreate the instance buffer"
     );
@@ -300,7 +301,7 @@ fn cursor_transient_moves_without_touching_base_pixels_and_picks_through() {
     let target = RenderTarget::new(SIZE, SIZE);
     assert!(renderer.rebuild_device(&target).is_err());
     assert!(
-        renderer.cursor_transient_buffer.is_none(),
+        renderer.scene.cursor_transient_buffer.is_none(),
         "{WHAT}: a device rebuild drops the transient GPU buffer"
     );
     assert!(
@@ -308,7 +309,7 @@ fn cursor_transient_moves_without_touching_base_pixels_and_picks_through() {
         "{WHAT}: the CPU transient survives a device rebuild"
     );
     assert!(
-        renderer.cursor_transient_dirty,
+        renderer.scene.cursor_transient_dirty,
         "{WHAT}: the recreated buffer must be re-uploaded after the rebuild"
     );
 }

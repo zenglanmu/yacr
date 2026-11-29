@@ -1,0 +1,124 @@
+// Typed-line normalization and the base-name/argument split the chrome and the
+// host share, plus the case-preserving tail table.
+import { hatchEditArgumentCarriesPath } from './argument-hatchedit.ts';
+import { linetypeCreateCarriesDescription } from './argument-extras-grammar.ts';
+
+/** A typed command line split into its base name and its argument. */
+export interface SplitCommandText {
+  readonly name: string;
+  readonly argument: string | null;
+  readonly text: string;
+}
+/** Normalize typed input the same way the host does (trim + upper-case). */
+export function normalizeCommandText(text: unknown): string {
+  return String(text ?? '').trim().toUpperCase();
+}
+
+/**
+ * Split a typed command line into its base name and typed argument.
+ *
+ * `ZOOM 2` -> `{ name: 'ZOOM', argument: '2', text: 'ZOOM 2' }`; a name-only
+ * line keeps `argument: null`. One or more spaces/tabs separate the two and
+ * surrounding whitespace is trimmed (via [`normalizeCommandText`]), while the
+ * argument keeps its own internal text — `ZOOM 2 3` yields `'2 3'`, so the
+ * argument predicate (not a second split) decides about it. This is the same
+ * grammar the Rust router reads, so a value the chrome admits is the value the
+ * host validates.
+ */
+export function splitCommandText(text: unknown): SplitCommandText {
+  const normalized = normalizeCommandText(text);
+  if (!normalized) return { name: '', argument: null, text: normalized };
+  const match = /^([^ \t]+)[ \t]+(.+)$/.exec(normalized);
+  return match
+    ? { name: match[1], argument: match[2], text: normalized }
+    : { name: normalized, argument: null, text: normalized };
+}
+
+/**
+ * The typed-argument selectors whose argument tail must be forwarded with the
+ * **spelling the user typed**, with the predicate that says whether *this* line's
+ * tail is such a tail.
+ *
+ * Everything else keeps the shared normal form (`normalizeCommandText`: trimmed,
+ * upper-cased), which the host's grammars read case-insensitively on both sides.
+ * Two kinds of tail are not keywords:
+ *
+ * * a **filesystem path** — upper-casing it changes a real file name, and on a
+ *   case-sensitive filesystem that is "missing";
+ * * **free text that is stored verbatim** — `TOLERANCE`'s frame compartment text
+ *   becomes TEXT entities, so its case is content, not grammar.
+ *
+ * For these selectors the tail is forwarded as typed while the selector itself
+ * stays upper-cased — the one exception, kept to tails whose bytes are
+ * load-bearing.
+ *
+ * * `IMAGEATTACH <file> <x> <y> <width_px> <height_px> <units_per_pixel>`: the
+ *   file is an opaque single-token path (`parse_imageattach_argument`).
+ * * `HATCHEDIT PATTERNFILE <path.pat> [<name>]`: the path is opaque (the host's
+ *   resource strategy reads it). The other `HATCHEDIT` forms stay upper-cased:
+ *   their tails are keywords, numbers or names the host matches
+ *   case-insensitively.
+ * * `TOLERANCE <x> <y> <text…>`: the whole tail is the frame text, preserved
+ *   verbatim by the host (`parse_tolerance_argument`). The two coordinates are
+ *   numbers, so preserving their spelling is a no-op.
+ * * `TABLEEXPORT <path.csv>`: the tail is one opaque host-written path (the host
+ *   resolves the one selected table and writes the CSV). It may contain spaces,
+ *   so the whole remainder is preserved.
+ * * `LINETYPE`/`-LINETYPE CREATE … DESCRIPTION <text>`: only the `CREATE` form
+ *   with a `DESCRIPTION` is a content tail (the description is stored). The
+ *   `SET`/`DELETE` tails are names the host matches, so they keep the shared
+ *   normal form.
+ * * `-PARAMETERS …`: the whole tail is data. Parameter names are compared
+ *   **exactly** by the parameter table and an expression may reference a
+ *   name, so upper-casing it would address a different (or no) row.
+ */
+const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => boolean>> = Object.freeze({
+  IMAGEATTACH: () => true,
+  HATCHEDIT: hatchEditArgumentCarriesPath,
+  TOLERANCE: () => true,
+  TABLEEXPORT: () => true,
+  LINETYPE: linetypeCreateCarriesDescription,
+  '-LINETYPE': linetypeCreateCarriesDescription,
+  '-PARAMETERS': () => true,
+  // ADR-0056: a macro name/path and a user message are opaque content tails
+  // (a path keeps its case; a message must keep its exact words).
+  ACTRECORD: () => true,
+  ACTSTOP: () => true,
+  '-ACTSTOP': () => true,
+  ACTUSERINPUT: () => true,
+  ACTUSERMESSAGE: () => true,
+  '-ACTUSERMESSAGE': () => true,
+  ACTMANAGER: () => true,
+  // ADR-0055 M3: attribute tags/values/prompts are user text. The selector is
+  // upper-cased, the tail keeps the typed spelling byte for byte.
+  ATTDEF: () => true,
+  '-ATTDEF': () => true,
+  ATTREDEF: () => true,
+  ATTEDIT: () => true,
+  '-ATTEDIT': () => true,
+  ATTIPEDIT: () => true,
+  GATTE: () => true,
+  EATTEDIT: () => true,
+  ATTSYNC: () => true,
+  BATTORDER: () => true,
+});
+
+/**
+ * The line as it will be sent to `cad_command`.
+ *
+ * `split.text` is the shared normal form, except when the selector's tail is one
+ * of the case-preserving tails ([`CASE_PRESERVING_ARGUMENTS`]): then the
+ * **selector** stays upper-cased and the tail keeps the typed text (including its
+ * internal separators, exactly like `split.text` keeps them). Nothing is
+ * resolved, quoted or re-spaced: the tail is forwarded byte for byte and the host
+ * decides whether it exists or names what it is.
+ */
+export function commandTextForHost(split: SplitCommandText, text: unknown): string {
+  if (split.argument === null) return split.text;
+  const isCasePreserving = CASE_PRESERVING_ARGUMENTS[split.name];
+  if (!isCasePreserving || !isCasePreserving(split.argument)) return split.text;
+  const typed = String(text ?? '').trim();
+  const separated = typed.search(/[ \t]/);
+  if (separated < 0) return split.text;
+  return `${split.name}${typed.slice(separated)}`;
+}

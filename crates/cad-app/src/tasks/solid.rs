@@ -132,7 +132,7 @@ impl SolidBooleanJob {
     /// * `Err(Cancelled)` — the host cancelled it; nothing publishes.
     /// * `Err(StaleResult)` — a newer job owns the slot; discard.
     /// * `Err(other)` — the boolean genuinely failed.
-    fn try_take(
+    pub(crate) fn try_take(
         &mut self,
         current: &TaskStamp,
     ) -> CadResult<Option<(Box<Body3d>, Vec<Diagnostic>)>> {

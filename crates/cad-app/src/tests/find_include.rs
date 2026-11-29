@@ -20,7 +20,7 @@ const XREF_BLOCK: BlockId = BlockId(8);
 const XREF_MEMBER: EntityId = EntityId(42);
 const MODEL_TEXT: EntityId = EntityId(50);
 
-fn point(x: f64, y: f64) -> Point3 {
+pub(crate) fn point(x: f64, y: f64) -> Point3 {
     Point3 { x, y, z: 0.0 }
 }
 

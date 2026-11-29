@@ -1,0 +1,153 @@
+// The status blocks of the open drawing: layouts, references, blocks, groups,
+// images, the carrier profile and the performance metrics.
+import type { WorldPoint } from './cad-status-types.ts';
+
+/** The closed set of external-reference states the host can report. */
+export type CadReferenceKind =
+  | 'loaded'
+  | 'missing'
+  | 'browser-unavailable'
+  | 'refused-path'
+  | 'unloaded'
+  | 'cycle'
+  | 'depth-exceeded'
+  | 'skipped-overlay'
+  | 'unsupported';
+
+/** One external reference (`cad_status.references[]`). */
+export interface CadReferenceStatus {
+  /** The reference name stored in the drawing. */
+  readonly name: string;
+  /** The raw path stored in the drawing (never rewritten by the chrome). */
+  readonly path: string;
+  /** The path the host really opened, when it did. */
+  readonly resolvedPath: string | null;
+  readonly status: CadReferenceKind;
+  /** `"<stable-code>: <message>"`, or `null` when the host gave no reason. */
+  readonly reason: string | null;
+  /** Whether the reference is an overlay rather than an attached reference. */
+  readonly overlay: boolean;
+  /** Nesting depth of the reference in the drawing's reference graph. */
+  readonly depth: number;
+}
+
+/** One drawing block definition (`cad_status.blocks[]`). */
+export interface CadBlockStatus {
+  /** The stored table name, or `null` for a definition without metadata. */
+  readonly name: string | null;
+  /** The definition's real member count. */
+  readonly memberCount: number;
+  /** The stored insertion base point, or `null` when the block has no metadata. */
+  readonly basePoint: WorldPoint | null;
+}
+
+/** One captured member reference of a session group. */
+export interface CadGroupMember {
+  /** The entity id as a decimal string (a `u128` never loses precision). */
+  readonly entityId: string;
+  /** The nested INSERT chain, root first; empty for a top-level entity. */
+  readonly instancePath: readonly string[];
+}
+
+/** One session-only entity group (`cad_status.groups[]`). */
+export interface CadGroupStatus {
+  readonly name: string;
+  readonly memberCount: number;
+  /** The captured references, in capture order. */
+  readonly members: readonly CadGroupMember[];
+}
+
+/** One image clip boundary summary (`cad_status.images[].clip`). */
+export interface CadImageClipStatus {
+  /** Stored vertex count; `2` is the rectangle form. */
+  readonly vertexCount: number;
+  /** Whether the boundary keeps the inside (`true`) or the outside (`false`). */
+  readonly inside: boolean;
+}
+
+/** One raster IMAGE entity (`cad_status.images[]`). */
+export interface CadImageStatus {
+  /** The entity id as a decimal string. */
+  readonly id: string;
+  /** Stable space key (`model`, `paper`, `block`). */
+  readonly space: 'model' | 'paper' | 'block';
+  /** The layout/block id for paper/block space, `null` for model space. */
+  readonly spaceId: number | null;
+  /** The logical resource key stored on the entity, if any. */
+  readonly file: string | null;
+  /** Pixel size `[width, height]` as stored. */
+  readonly pixels: readonly [number, number];
+  /** The entity's stored visibility flag. */
+  readonly visible: boolean;
+  /** The stored clip summary, or `null` when the image is unclipped. */
+  readonly clip: CadImageClipStatus | null;
+}
+
+/**
+ * The host's carrier profile (`cad_status.hostProfile`), one always-present
+ * nested object on the current wire.
+ *
+ * The Rust host serialises all four keys on every status. They are `unknown`
+ * here because `cad/surface.ts` and `cad/view3d.ts` are the narrowing readers —
+ * the JSON contract is authoritative, not a second declaration of it.
+ *
+ * The object itself is optional on [`CadStatus`] (and in the parser) **only**
+ * for compatibility with a recorded pre-P1 payload (a captured wire sample or an
+ * external evidence ledger can predate the field): a status without this block
+ * must still parse and keep the documented legacy defaults (`native-below`,
+ * palettes available, standard views undeclared). In-repo fixtures all carry the
+ * block. A host that does send a profile is validated strictly for every key it
+ * carries.
+ */
+export interface CadHostProfile {
+  /** `native-below` or `dom-canvas` on the wire; readers narrow it. */
+  readonly surfaceMode?: unknown;
+  /** `native` or `wasm` on the wire; readers narrow it. */
+  readonly documentOwner?: unknown;
+  /** Whether this carrier renders the desktop palettes (a real boolean). */
+  readonly palettesAvailable?: unknown;
+  /** `null` (undeclared) or the authoritative array of view keys. */
+  readonly standardViews?: unknown;
+  /**
+   * Whether this carrier can orbit at all (`cad_orbit`).
+   *
+   * `false` is an **affirmative** limitation (the 2D-only `dom-canvas` wasm
+   * session, which has no 3D camera and would answer
+   * `unsupported-runtime: cad_orbit`); `true` is an explicit yes; `null`/absent
+   * is undeclared and keeps the desktop rule (allowed once a 3D drawing is open).
+   * The front-end admission helper (`cad/orbit.ts`) reads exactly this, so a
+   * gesture the carrier cannot honour is disabled with a reason instead of
+   * reaching the transport. Only a real boolean or `null` is accepted; the rule
+   * itself lives in `cad/host-profile.ts` (`parseOrbitCapability`).
+   */
+  readonly orbit?: unknown;
+}
+
+/**
+ * Host-reported performance metrics for the performance/diagnostics panel.
+ *
+ * Every field is `null` when the host or its backend cannot measure it — an
+ * absent number is never rendered as `0`. The GPU numbers are the **renderer's
+ * own accounting**, not device-wide usage; `vramTotalBytes` is the advertised
+ * device-local VRAM proxy (Vulkan only), not free memory.
+ */
+export interface CadPerformance {
+  /** Process CPU over the last sample window, percent of one core. */
+  readonly cpuPercent: number | null;
+  /** Resident set size of this process in bytes. */
+  readonly processRssBytes: number | null;
+  /** Virtual address space of this process in bytes. */
+  readonly processVirtualBytes: number | null;
+  /** Total physical memory of the machine in bytes. */
+  readonly systemTotalBytes: number | null;
+  /** Currently available physical memory in bytes. */
+  readonly systemAvailableBytes: number | null;
+  /** Bytes this renderer currently charges against the GPU device. */
+  readonly gpuMemoryUsedBytes: number | null;
+  /** Peak of that accounting since the renderer started. */
+  readonly gpuMemoryPeakBytes: number | null;
+  /** Driver-reserved bytes from the wgpu allocator (whole Device), if any. */
+  readonly gpuMemoryReservedBytes: number | null;
+  /** Advertised device-local VRAM proxy (largest heap; Vulkan only). */
+  readonly vramTotalBytes: number | null;
+}

@@ -15,7 +15,7 @@ import {
   resolveSaveEmbed,
   SAVE_FAMILY_COMMANDS,
 } from '../src/commands/save-embed.ts';
-import { readAppSource, readModule } from './helpers.ts';
+import { readAppSource, readModule, readShellSource } from './helpers.ts';
 
 setCommandCatalog(['OPEN', 'NEW', 'SAVE', 'SAVEAS', 'QSAVE', 'PLOT', 'EXPORT', 'PRINT', 'CLOSE', 'FIT']);
 
@@ -57,7 +57,8 @@ test('the DWG confirmation is gone and a .dwg-labelled SAVE reaches the host dir
 
   // The shell's funnel takes no "a caution was answered" flag any more: the
   // third parameter is gone and the gate is called once, before `cad_command`.
-  const app = await readModule('App.tsx');
+  // The funnel moved to the shell seam.
+  const app = await readShellSource();
   assert.equal(
     app.split('const submitCommand = useCallback(async (text: string, options: SubmitOptions = {}) =>').length - 1,
     1,
@@ -118,15 +119,19 @@ test('the embed gate is the only pre-save question and it still fires for SAVE',
 });
 
 test('the shell keeps one SAVE funnel and one dialog slot, and shrinks', async () => {
-  const app = await readModule('App.tsx');
+  // The funnel/dialog/shortcut wiring is the shell seam; the entry file is only
+  // measured for its own line budget below.
+  const app = await readShellSource();
   assert.equal(app.split('await beforeSave(').length - 1, 1, 'one gate call site');
-  assert.equal(app.split('{saveGateDialog}').length - 1, 1, 'one dialog slot');
+  const dialogSlot = await readModule('shell/ShellChrome.tsx');
+  assert.equal(dialogSlot.split('{saveGateDialog}').length - 1, 1, 'one dialog slot');
   assert.equal(app.split('if (saveGatePending()) return;').length - 1, 1, 'the dialog owns Escape');
   assert.equal(app.split('await queueCadCommand(').length - 1, 1, 'one CAD command funnel');
   // The file-size code ceiling (scripts/check-file-size.py) is 1000 lines; the
   // removal of the DWG gate must leave the shell under it with room to spare.
   // `splitlines()` semantics, like the gate itself.
-  const lines = app.replace(/\n$/, '').split('\n').length;
+  const entry = await readModule('App.tsx');
+  const lines = entry.replace(/\n$/, '').split('\n').length;
   assert.ok(lines <= 1000, `App.tsx is ${lines} lines`);
   assert.ok(lines < 999, `App.tsx must shrink (was 999 lines, is ${lines})`);
 });

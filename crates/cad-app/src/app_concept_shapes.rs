@@ -202,7 +202,7 @@ fn mul(v: Point3, scale: f64) -> Point3 {
     }
 }
 
-fn length(v: Point3) -> f64 {
+pub(crate) fn length(v: Point3) -> f64 {
     v.x.hypot(v.y).hypot(v.z)
 }
 

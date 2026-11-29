@@ -115,7 +115,7 @@ pub struct BudgetRefusal {
 impl BudgetRefusal {
     /// Build a refusal whose message names the budget, its limit and the measured
     /// value, plus what the refusal did (and did not) change.
-    fn new(
+    pub(crate) fn new(
         name: &'static str,
         limit_bytes: f64,
         measured_bytes: f64,

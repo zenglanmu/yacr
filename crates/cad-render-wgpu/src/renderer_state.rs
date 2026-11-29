@@ -162,8 +162,8 @@ impl Renderer {
         FrameKey {
             camera_matrix,
             camera_position,
-            target_size: self.target_size,
-            texture_revision: self.texture_revision,
+            target_size: self.targets.target_size,
+            texture_revision: self.state.texture_revision,
             clear_color,
         }
     }

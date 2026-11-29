@@ -15,7 +15,7 @@
 #                           exactly the `./pkg/` the shell's docs tell you to
 #                           build when serving `apps/app-web/web/` directly.
 #   apps/app-web/dist/      the deployable bundle: `index.html`, `main.js`,
-#                           `worker.js`, `style.css`, `pkg/app_web.js`,
+#                           `session.js`, `worker.js`, `style.css`, `pkg/app_web.js`,
 #                           `pkg/app_web_bg.wasm` and a staged `fonts/` package
 #                           (the full mlightcad catalogue merged with the
 #                           committed `fonts/`; `WITH_FONTS=1` by default,
@@ -74,7 +74,7 @@ readonly YACR_REPO_ROOT
 
 # Committed shell sources.
 readonly WEB_SRC="$REPO_ROOT/apps/app-web/web"
-readonly SHELL_FILES=(index.html main.js worker.js style.css)
+readonly SHELL_FILES=(index.html main.js session.js worker.js style.css)
 # Generated, git-ignored outputs.
 readonly PKG_DIR="$WEB_SRC/pkg"
 readonly OUT_DIR="$REPO_ROOT/apps/app-web/dist"
@@ -132,10 +132,11 @@ else
 fi
 
 # Every artifact must exist and be non-empty; a partial bundle is never reported
-# as a success. The fixed artifacts are the six shell/module files.
+# as a success. The fixed artifacts are the seven shell/module files.
 expected=(
   "$OUT_DIR/index.html"
   "$OUT_DIR/main.js"
+  "$OUT_DIR/session.js"
   "$OUT_DIR/worker.js"
   "$OUT_DIR/style.css"
   "$OUT_DIR/pkg/$PKG_JS"
@@ -145,17 +146,17 @@ for artifact in "${expected[@]}"; do
   [ -s "$artifact" ] || die "bundle artifact missing or empty: $artifact"
 done
 
-# The bundle is a whitelist: the six artifacts above plus anything under
+# The bundle is a whitelist: the seven artifacts above plus anything under
 # `fonts/`. A stale/extra file anywhere else is served without anyone noticing
 # it is not part of this build, so it is a hard error.
 while IFS= read -r -d '' path; do
   rel="${path#"$OUT_DIR"/}"
   case "$rel" in
-    index.html | main.js | worker.js | style.css) ;;
+    index.html | main.js | session.js | worker.js | style.css) ;;
     "pkg/$PKG_JS" | "pkg/$PKG_WASM") ;;
     fonts/*) ;;
     *)
-      die "unexpected file in $OUT_DIR: $rel (bundle is the six shell/pkg artifacts plus fonts/)"
+      die "unexpected file in $OUT_DIR: $rel (bundle is the seven shell/pkg artifacts plus fonts/)"
       ;;
   esac
   [ -s "$path" ] || die "bundle artifact missing or empty: $path"
@@ -195,6 +196,7 @@ fi
 printf 'artifacts in %s\n' "$OUT_DIR"
 yacr_report_artifact "$OUT_DIR/index.html" "index.html"
 yacr_report_artifact "$OUT_DIR/main.js" "main.js"
+yacr_report_artifact "$OUT_DIR/session.js" "session.js"
 yacr_report_artifact "$OUT_DIR/worker.js" "worker.js"
 yacr_report_artifact "$OUT_DIR/style.css" "style.css"
 yacr_report_artifact "$OUT_DIR/pkg/$PKG_JS" "pkg/$PKG_JS"

@@ -15,7 +15,7 @@ pub(crate) struct PolylinePiece {
 }
 
 impl PolylinePiece {
-    fn reversed(self) -> Self {
+    pub(crate) fn reversed(self) -> Self {
         let mut points = self.points;
         let mut bulges = self.bulges;
         points.reverse();

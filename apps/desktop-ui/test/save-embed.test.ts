@@ -23,7 +23,7 @@ import {
   resolveSaveEmbed,
   SAVE_FAMILY_COMMANDS,
 } from '../src/commands/save-embed.ts';
-import { readAppSource, readCatalog, readModule } from './helpers.ts';
+import { readAppSource, readCatalog, readModule, readShellSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -226,8 +226,8 @@ test('the embedded model is asked once, before the save funnel, for SAVE lines o
   // Cancel aborts the save: no apply, no command.
   assert.ok(hook.includes('pendingEmbed.current = null;'));
 
-  // One SAVE funnel in the shell: the gate sits before `queueCadCommand`.
-  const app = await readModule('App.tsx');
+  // One SAVE funnel in the shell seam: the gate sits before `queueCadCommand`.
+  const app = await readShellSource();
   const askAt = app.indexOf('await beforeSave(text, status,');
   const queueAt = app.indexOf('await queueCadCommand(invoke, text, status, false');
   assert.ok(askAt > 0 && queueAt > askAt, 'the question is asked before cad_command is sent');

@@ -12,7 +12,7 @@ pub struct NoKernelTessellator;
 pub type PendingTessellator = NoKernelTessellator;
 
 impl NoKernelTessellator {
-    fn failed(stamp: &TaskStamp, code: &str, message: String) -> TessellationResult {
+    pub(crate) fn failed(stamp: &TaskStamp, code: &str, message: String) -> TessellationResult {
         TessellationResult {
             stamp: stamp.clone(),
             outcome: TessellationOutcome::Failed {
@@ -25,7 +25,7 @@ impl NoKernelTessellator {
         }
     }
 
-    fn unsupported(
+    pub(crate) fn unsupported(
         stamp: &TaskStamp,
         exchange: ExchangeKind,
         code: &str,

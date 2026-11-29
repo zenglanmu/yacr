@@ -95,7 +95,7 @@ impl SplineCurve {
     /// A malformed definition is `InvalidInput` (the stored data is wrong); a
     /// spline that is not planar is `Unsupported` — the whole corner construction
     /// is a `+Z` construction.
-    pub(super) fn new(
+    pub(crate) fn new(
         degree: u32,
         knots: &[f64],
         control_points: &[Point3],
@@ -132,7 +132,7 @@ impl SplineCurve {
         self.z
     }
 
-    pub(super) fn point(&self, parameter: f64) -> Point3 {
+    pub(crate) fn point(&self, parameter: f64) -> Point3 {
         self.curve.evaluate(parameter)
     }
 
@@ -169,7 +169,7 @@ impl SplineCurve {
     }
 
     /// Whether the tangent and the pick both resolve onto this curve.
-    pub(super) fn accepts(&self, tangent: Point3, pick: Point3, tol: f64) -> bool {
+    pub(crate) fn accepts(&self, tangent: Point3, pick: Point3, tol: f64) -> bool {
         self.parameter_of(tangent, tol).is_some() && self.parameter_of(pick, tol).is_some()
     }
 
@@ -234,7 +234,7 @@ impl SplineCurve {
     }
 
     /// The exact `[t0, t1]` B-spline sub-curve in the stored representation.
-    fn sub_curve(&self, t0: f64, t1: f64) -> Result<SemanticGeometry, String> {
+    pub(crate) fn sub_curve(&self, t0: f64, t1: f64) -> Result<SemanticGeometry, String> {
         let sub = cad_geometry::sub_curve(&self.curve, t0, t1).map_err(|error| {
             format!(
                 "FILLET.degenerate_spline: the kept SPLINE sub-curve cannot be extracted: {error}"
@@ -266,7 +266,7 @@ struct SplineCandidate {
 }
 
 impl SplineCandidate {
-    fn outranks(&self, other: &Self) -> bool {
+    pub(crate) fn outranks(&self, other: &Self) -> bool {
         match (self.feasible, other.feasible) {
             (true, false) => true,
             (false, true) => false,

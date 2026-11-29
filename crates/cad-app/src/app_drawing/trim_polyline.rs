@@ -165,7 +165,11 @@ pub(crate) fn polyline_midpoint(
 /// two vertices are `trim.polyline_degenerate`, and a bulged polyline that is not
 /// `+Z` planar is `trim.polyline_nonplanar_bulge` (the bulge arc has no single
 /// in-plane centre otherwise).
-fn validate(points: &[Point3], bulges: &[f64], closed: bool) -> Result<PolylineCurve, PlanRefusal> {
+pub(crate) fn validate(
+    points: &[Point3],
+    bulges: &[f64],
+    closed: bool,
+) -> Result<PolylineCurve, PlanRefusal> {
     if points.len() < 2 {
         return Err(refusal(
             "trim.polyline_degenerate",

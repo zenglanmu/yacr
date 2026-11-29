@@ -1,0 +1,56 @@
+// The tray's one body dispatcher, split out of `DomainTray.tsx` so that file
+// stays under the code-file ceiling: one switch over `TrayPanel.kind` naming the
+// built-in body, with the mechanical/assembly/drawing bodies and the four concept
+// panels registered by their own modules.
+import React from 'react';
+import type { TrayPanel } from './slots.ts';
+import { MechanicalTreeBody } from '../mechanical/MechanicalTree.tsx';
+import { AssemblyMatesBody } from '../assembly/MateList.tsx';
+import { ConfigurationManagerBody } from '../mechanical/ConfigurationManager.tsx';
+import { DrawingSheetsBody } from '../drawing/SheetList.tsx';
+import { DrawingFieldsBody } from '../drawing/DrawingFields.tsx';
+import { DrawingSectionBody } from '../drawing/SectionPanel.tsx';
+import { DrawingDetailBody } from '../drawing/DetailPanel.tsx';
+import { DrawingNoteBody } from '../drawing/NotePanel.tsx';
+import { DrawingBomBody } from '../drawing/BomPanel.tsx';
+import { MatchPhotoBody, MaterialsBody, OutlinerBody, OverlaysBody } from './tray-panels.tsx';
+import {
+  BimQueryBody,
+  ComponentsBody,
+  EntityInfoBody,
+  InstructorBody,
+  PendingBody,
+  StylesBody,
+  TagsBody,
+} from './tray-bodies.tsx';
+import { DisplayBody, ScenesBody, SoftenBody } from './tray-display-bodies.tsx';
+
+export function Body({ panel }: { readonly panel: TrayPanel }) {
+  switch (panel.kind) {
+    case 'entityInfo': return <EntityInfoBody />;
+    case 'components': return <ComponentsBody />;
+    case 'styles': return <StylesBody />;
+    case 'tags': return <TagsBody />;
+    case 'instructor': return <InstructorBody />;
+    case 'bimQuery': return <BimQueryBody />;
+    case 'mechanicalTree': return <MechanicalTreeBody />;
+    case 'assemblyMates': return <AssemblyMatesBody />;
+    case 'configurations': return <ConfigurationManagerBody />;
+    case 'drawingSheets': return <DrawingSheetsBody />;
+    case 'drawingFields': return <DrawingFieldsBody />;
+    case 'drawingSection': return <DrawingSectionBody />;
+    case 'drawingDetail': return <DrawingDetailBody />;
+    case 'drawingNote': return <DrawingNoteBody />;
+    case 'drawingBom': return <DrawingBomBody />;
+    case 'materials': return <MaterialsBody />;
+    case 'scenes': return <ScenesBody />;
+    case 'soften': return <SoftenBody />;
+    case 'shadows': return <DisplayBody part="shadows" />;
+    case 'fog': return <DisplayBody part="fog" />;
+    case 'outliner': return <OutlinerBody />;
+    case 'matchPhoto': return <MatchPhotoBody />;
+    case 'overlays': return <OverlaysBody />;
+    case 'pending':
+    default: return <PendingBody panel={panel} />;
+  }
+}

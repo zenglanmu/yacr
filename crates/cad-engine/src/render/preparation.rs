@@ -21,7 +21,7 @@ struct InputKey {
     overlays: u64,
 }
 
-pub(super) struct PreparationInput {
+pub(crate) struct PreparationInput {
     pub token: u64,
     pub drawing: Option<Arc<DrawingDatabase>>,
     pub document: DocumentId,
@@ -73,7 +73,7 @@ struct PreparedResult {
 type Completion = CadResult<PreparedResult>;
 
 #[derive(Default)]
-pub(super) struct NativePreparation {
+pub(crate) struct NativePreparation {
     worker: Option<LatestTask<PreparationInput, Completion>>,
     requested: Option<InputKey>,
     published: Option<InputKey>,

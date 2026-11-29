@@ -1,0 +1,130 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// Assemble the frozen frontend status from already-derived inputs.
+///
+/// Pure so the empty-document capability rules are directly testable: without a
+/// document there is no label, no entity count, no camera and no `FIT`. The
+/// `selection` block is always carried, even when nothing is selected.
+///
+/// `capabilities` is the already-projected document capability block (see
+/// [`document_capabilities`]); it is carried verbatim, never re-derived here.
+/// `grip_drag` is likewise the host's own [`cad_host::HostCore::grip_drag_active`]
+/// answer, passed in by the session that owns the host.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn assemble_status(
+    has_document: bool,
+    label: String,
+    entity_count: Option<u64>,
+    loading: bool,
+    can_open: bool,
+    capabilities: DocumentCapabilities,
+    error: Option<String>,
+    camera: Option<CadCamera>,
+    backend: Option<String>,
+    adapter: Option<String>,
+    selection: CadSelection,
+    import_count: u64,
+    frame_count: u64,
+    tool: Option<CadTool>,
+    hover_preview: bool,
+    snap_enabled: bool,
+    grid_enabled: bool,
+    snap_grid_enabled: bool,
+    snap_spacing: f64,
+    ortho_enabled: bool,
+    ibl_enabled: bool,
+    snap_kind: Option<String>,
+    crosshair: bool,
+    cursor_world: Option<[f64; 3]>,
+    grip_drag: bool,
+    layouts: Vec<CadLayoutTab>,
+    active_space: CadActiveSpace,
+    drawing_bom: Option<CadDrawingBom>,
+    theme: String,
+    view: Option<CadViewOrientation>,
+    navigation: CadNavigation,
+    pending_prompt: Option<super::super::api_prompt::CadPendingPrompt>,
+    document_ready: bool,
+    open_summary: Option<CadOpenSummary>,
+) -> CadStatus {
+    CadStatus {
+        document_label: has_document.then_some(label),
+        entity_count,
+        loading,
+        import_progress: None,
+        // The carrier overlays the live open stage; the assembler never invents
+        // one, exactly like `import_progress`.
+        open_progress: None,
+        document_ready,
+        open_summary,
+        // The session owns the document: `CadSession::snapshot` projects the
+        // opened source's provenance and the interface domain onto these fields
+        // (never inferred here).
+        opened_source: None,
+        application_domain: None,
+        visual_style: None,
+        guide_style: None,
+        body_edges: None,
+        body_edge_color: None,
+        error,
+        can_new: capabilities.can_new,
+        can_open,
+        can_save: capabilities.can_save,
+        can_plot: capabilities.can_plot,
+        can_fit: has_document && !loading,
+        backend,
+        adapter,
+        camera: if has_document { camera } else { None },
+        selection,
+        constraint_glyphs: Vec::new(),
+        constraint_count: 0,
+        layouts,
+        active_space,
+        drawing_bom,
+        // The session owns the drawing: `CadSession::snapshot` projects the
+        // authoritative references onto this field (never inferred here).
+        references: Vec::new(),
+        blocks: Vec::new(),
+        groups: Vec::new(),
+        images: Vec::new(),
+        tool,
+        hover_preview,
+        snap_enabled,
+        grid_enabled,
+        snap_grid_enabled,
+        snap_spacing,
+        ortho_enabled,
+        // The session owns the two chrome-facing session tokens: `CadSession`
+        // projects their real values onto the snapshot it returns. These are the
+        // documented session defaults for a status assembled without them.
+        text_screen: false,
+        tray_settings: true,
+        ibl_enabled,
+        snap_kind,
+        crosshair,
+        cursor_world,
+        import_count,
+        frame_count,
+        // The session owns no command log: `CadSession::snapshot` projects the
+        // host's real bounded log onto this field (never inferred here).
+        command_log: Vec::new(),
+        // The session owns no window: the host projects its live popup state
+        // onto the snapshot it returns (never inferred here).
+        popup: None,
+        // Carried verbatim from the host's own gesture state; this assembler
+        // never derives a drag from the tool/pointer fields.
+        grip_drag,
+        // The session owns no sampler: the host projects its live metrics onto
+        // this field on the snapshot it returns (never inferred here).
+        performance: None,
+        // The host's persisted theme and navigation switches, carried verbatim.
+        theme,
+        // The authoritative viewport orientation, or `null` when there is no
+        // trustworthy camera basis.
+        view,
+        units: None,
+        navigation,
+        pending_prompt,
+    }
+}

@@ -35,7 +35,13 @@ test('the GPU budget is a generic numeric row, never a bespoke control', async (
   assert.ok(fieldsForTab('display').includes(field));
   // The dialog renders every number field through the same row/editor path, so
   // this control needs (and has) no per-field branch of its own.
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The generic field editors split out of the dialog (`OptionControl.tsx`,
+  // re-exported through `OptionsFields.tsx`).
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(!dialog.includes('gpuBudgetPercent'), 'no special case for this field');
   assert.ok(dialog.includes("case 'number':"));
   assert.ok(dialog.includes('t(field.unitKey)'));
@@ -66,7 +72,13 @@ test('the GPU storage switch is a generic boolean row that gates the budget row'
 
   // The dialog has no per-field branch: the shared boolean editor draws it and
   // the shared visibility rule (in the model) hides the budget row.
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The generic field editors split out of the dialog (`OptionControl.tsx`,
+  // re-exported through `OptionsFields.tsx`).
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(!dialog.includes('gpuStorageDisabled'), 'no special case for this field');
   assert.ok(dialog.includes('fieldVisible('), 'rows are filtered by the model rule');
 

@@ -57,7 +57,7 @@ pub(super) enum Other {
 }
 
 impl Other {
-    pub(super) fn from_curve(curve: Curve) -> Self {
+    pub(crate) fn from_curve(curve: Curve) -> Self {
         match curve {
             Curve::Line { start, end } => Self::Line { start, end },
             Curve::Circle { center, radius } => Self::Round {
@@ -80,7 +80,7 @@ impl Other {
         }
     }
 
-    pub(super) fn label(&self) -> &'static str {
+    pub(crate) fn label(&self) -> &'static str {
         match self {
             Self::Line { .. } => "LINE",
             Self::Round { arc: None, .. } => "CIRCLE",
@@ -90,7 +90,7 @@ impl Other {
         }
     }
 
-    pub(super) fn validate(&self, tol: f64) -> Result<(), String> {
+    pub(crate) fn validate(&self, tol: f64) -> Result<(), String> {
         match self {
             Self::Line { start, end } => {
                 if !is_finite_point(*start) || !is_finite_point(*end) {
@@ -133,7 +133,7 @@ impl Other {
     }
 
     /// The closest point of the participant's supporting curve.
-    pub(super) fn closest(&self, from: Point3) -> Option<ClosestPoint> {
+    pub(crate) fn closest(&self, from: Point3) -> Option<ClosestPoint> {
         match self {
             Self::Line { start, end } => {
                 let direction = sub(*end, *start);
@@ -177,7 +177,7 @@ impl Other {
     }
 
     /// Whether a tangent point (and the pick) lies on the finite participant.
-    pub(super) fn accepts(&self, tangent: Point3, pick: Point3, tol: f64) -> bool {
+    pub(crate) fn accepts(&self, tangent: Point3, pick: Point3, tol: f64) -> bool {
         match self {
             Self::Line { start, end } => {
                 let direction = sub(*end, *start);
@@ -287,7 +287,7 @@ impl Other {
 
     /// Trim the participant at `tangent` on the pick side. `parameter` is the
     /// participant's own parameter at `tangent` (only a SPLINE trim needs it).
-    pub(super) fn trim(
+    pub(crate) fn trim(
         &self,
         tangent: Point3,
         parameter: f64,

@@ -67,7 +67,7 @@ fn line(id: EntityId, layer: LayerId, a: (f64, f64), b: (f64, f64), order: i64) 
 }
 
 /// The sheet label under the section view (paper space, layer 0).
-fn label(id: EntityId, layout: LayoutId, position: (f64, f64), value: &str) -> DbEntity {
+pub(crate) fn label(id: EntityId, layout: LayoutId, position: (f64, f64), value: &str) -> DbEntity {
     DbEntity {
         object: cad_db::DbObject {
             id: ObjectId(id.0),

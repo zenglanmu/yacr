@@ -1,0 +1,412 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl SessionState {
+    pub fn new(document: DocumentId, mode: AppMode) -> Self {
+        SessionState {
+            document,
+            mode,
+            active_space: SpaceId::Model,
+            selection: SelectionSet::new(),
+            constraint_relations: Vec::new(),
+            assembly_mates: Vec::new(),
+            drawing_bom: Vec::new(),
+            bom_columns: Vec::new(),
+            bom_derived: Vec::new(),
+            bom_templates: Vec::new(),
+            feature_rollback: Vec::new(),
+            weldment_members: Vec::new(),
+            weldment_caps: Vec::new(),
+            weldment_gussets: Vec::new(),
+            weldment_welds: Vec::new(),
+            weld_profiles: Vec::new(),
+            weld_symbols: Vec::new(),
+            feature_history: Vec::new(),
+            layer_overrides: LayerOverrideSet::new(),
+            hidden_entities: SelectionSet::new(),
+            refedit: RefEditSession::default(),
+            ssx_filter: crate::ssx::SsxFilter::default(),
+            layer_history: LayerOverrideHistory::new(),
+            layer_states: LayerStates::new(),
+            view_states: ViewStates::new(),
+            navigation_step: None,
+            textmask_groups: EntityGroups::new(),
+            regen_generation: 0,
+            maximized_viewport: None,
+            viewport_markers: ViewportMarkers::default(),
+            view_extras: ViewExtras::default(),
+            drafting_extras: DraftingExtras::default(),
+            modify_options: ModifyOptions::default(),
+
+            tool: ToolState::Idle,
+            pending_tool_text: None,
+            tool_generation: 0,
+            generation: 0,
+            backend: BackendChoice::Auto,
+            active_layer: LayerId(0),
+            current_dim_style: "Standard".to_string(),
+            current_mleader_style: "Standard".to_string(),
+            tool_parameters: ToolParameterStore::defaults(),
+            snap_enabled: true,
+            // The display grid starts hidden: AutoCAD-style grid chrome is an
+            // opt-in aid, and a fresh session must not paint reference lines
+            // before the user asks for them. `GRID`/F7 opens the session gate;
+            // the persisted `view.overlays.grid` preference must also be on for
+            // the host to draw it.
+            grid_enabled: false,
+            snap_grid_enabled: false,
+            snap_spacing: crate::snap::DEFAULT_SNAP_SPACING,
+            ortho_enabled: false,
+            hover_preview: true,
+            hover_dwell_ms: 20,
+            last_measurement: None,
+            selected_measurement_kind: MeasurementToolKind::Distance,
+            guide_mode: None,
+            clipboard: Vec::new(),
+            clipboard_base: None,
+            last_erase: None,
+            multiple: None,
+            multiple_repeats: 0,
+            sysvar_monitor: SysVarMonitor::default(),
+            ml_styles: crate::MultilineStyleStore::default(),
+        }
+    }
+
+    /// The previous captured point of the active capture, for `ORTHO`.
+    ///
+    /// `None` for an idle/pick-only tool: the first pick of a tool has no
+    /// direction to constrain against (grid snap still applies, it needs no
+    /// previous point). A **pending entity-pick** step is excluded as well — an
+    /// entity pick is not a point entry and its commit path
+    /// ([`SessionState::capture_draw_pick`]) bypasses the constraints, so a
+    /// constrained preview there would disagree with the commit.
+    pub(crate) fn ortho_previous_point(&self) -> Option<Point3> {
+        match &self.tool {
+            ToolState::Drawing(capture) => {
+                let pending_pick =
+                    capture.tool.points().len() < capture.tool.kind().picked_step_count();
+                if pending_pick {
+                    None
+                } else {
+                    capture.tool.points().last().copied()
+                }
+            }
+            ToolState::Measuring(tool) => tool.points().last().copied(),
+            ToolState::Idle | ToolState::Selecting | ToolState::Panning => None,
+        }
+    }
+
+    /// Apply the session drafting constraints to one candidate point.
+    ///
+    /// The full order of a point entry is:
+    ///
+    /// 1. **object snap** — already applied by the host before the point reaches
+    ///    the session ([`crate::host::HostController::capture_tool_point`]);
+    /// 2. **grid snap** — [`crate::snap::snap_point`], X and Y quantised to the
+    ///    session spacing, Z untouched;
+    /// 3. **ORTHO** — [`crate::ortho::ortho_constrain_point`], so the
+    ///    orthographic constraint still decides the final axis.
+    ///
+    /// Capture and preview both call this one helper, so a rubber band can never
+    /// disagree with the committed point (and grid snap can never silently
+    /// diverge from ortho). The raw point is returned unchanged while both
+    /// switches are off or when the tool has no previous captured point.
+    ///
+    /// The **grip drag** is the third caller (`cad-host`'s `input/grip_drag.rs`):
+    /// a dragged handle is another point entry, so it must obey the same two
+    /// switches in the same order rather than growing a second constraint solver.
+    /// There `previous` is the grip's discarded-original position and `raw` keeps
+    /// the handle's own `z`. An invalid spacing needs no special arm here —
+    /// [`crate::snap::snap_point`] passes a point through unchanged when the
+    /// spacing is not finite and strictly positive, and
+    /// [`SessionState::set_snap_spacing`] refuses such a value on write, so an
+    /// unusable spacing means the switch has no effect (never a fabricated one).
+    pub fn constrained_point(&self, previous: Option<Point3>, raw: Point3) -> Point3 {
+        let snapped = crate::snap::snap_point(self.snap_grid_enabled, self.snap_spacing, raw);
+        crate::ortho::ortho_constrain_point(self.ortho_enabled, previous, snapped)
+    }
+
+    /// Apply the drafting constraints to a preview cursor.
+    ///
+    /// The preview is a projection of the same pending point entry the next click
+    /// commits, so it must show the constrained value rather than the raw cursor.
+    /// `None` (no cursor) stays `None`.
+    pub(crate) fn constrained_cursor(
+        &self,
+        previous: Option<Point3>,
+        cursor: Option<Point3>,
+    ) -> Option<Point3> {
+        cursor.map(|raw| self.constrained_point(previous, raw))
+    }
+
+    /// Whether idle pointer movement previews the entity under the cursor.
+    ///
+    /// See [`SessionState::set_hover_preview`] for the AutoCAD-matching default.
+    pub fn hover_preview(&self) -> bool {
+        self.hover_preview
+    }
+
+    /// The current value of one session tool parameter (ADR 0016 decision A).
+    ///
+    /// Session/display state only; the store is initialised to each parameter's
+    /// documented default.
+    pub fn tool_parameter(&self, parameter: ToolParameter) -> ToolValue {
+        self.tool_parameters.get(parameter)
+    }
+
+    /// The session POLYGON side count (ADR 0015 decision C, now carried by the
+    /// general channel as [`ToolParameter::PolygonSides`]).
+    ///
+    /// Session/display state only; the default is [`DEFAULT_POLYGON_SIDES`] (4,
+    /// AutoCAD's `POLYSIDES` initial value).
+    pub fn polygon_sides(&self) -> u32 {
+        match self.tool_parameter(ToolParameter::PolygonSides) {
+            ToolValue::Number(sides) => sides as u32,
+            // The store validates on write, so `PolygonSides` is always a number;
+            // the flag arm is unreachable and falls back to the documented default.
+            ToolValue::Flag(_) => DEFAULT_POLYGON_SIDES,
+        }
+    }
+
+    /// Set one session tool parameter through the single general channel.
+    ///
+    /// Authorizes the parameter's own create/edit command (all Work-only, so a
+    /// Viewer-mode set is an explicit `PermissionDenied`), then validates the
+    /// value against the parameter's kind and range with
+    /// [`ToolParameter::validate`] — an out-of-range or wrong-kind value is an
+    /// explicit `InvalidInput`, never a silent clamp, and never mutates the store.
+    /// The value is session state: a tool switch, a cancel and a document edit
+    /// leave it untouched; only a session rebuild resets it to the default.
+    pub fn set_tool_parameter(
+        &mut self,
+        parameter: ToolParameter,
+        value: ToolValue,
+    ) -> CadResult<()> {
+        for command in authorizing_commands(parameter) {
+            self.authorize(*command)?;
+        }
+        parameter.validate(value)?;
+        self.tool_parameters.set(parameter, value);
+        // A parameter that selects the interactive shape (ALIGN pairs, BREAK `F`,
+        // LENGTHEN `DY`, DIVIDE block) re-plans the active capture while the
+        // captured points still fit; every other parameter is untouched here.
+        self.refresh_draw_capture_plan();
+        Ok(())
+    }
+
+    /// The last ERASE snapshot, if any (`OOPS`'s whole input).
+    pub(crate) fn last_erase(&self) -> Option<&EraseSnapshot> {
+        self.last_erase.as_ref()
+    }
+
+    /// Replace (or clear) the last ERASE snapshot.
+    ///
+    /// A snapshot whose document is not this session's document is dropped
+    /// instead of stored, so the invariant "the snapshot belongs to the open
+    /// document" cannot be broken by a caller.
+    pub(crate) fn set_last_erase(&mut self, snapshot: Option<EraseSnapshot>) {
+        self.last_erase = snapshot.filter(|snapshot| snapshot.document == self.document);
+    }
+
+    /// **Test-only**: store a parameter value without validation.
+    ///
+    /// This exists so a contract test can reach a command's own defensive
+    /// re-validation of a value the typed channel would already have refused
+    /// (today: a HATCH predefined pattern index past the implemented table).
+    /// It is `#[cfg(test)]`, so no wire request, host or UI path can inject an
+    /// unvalidated value.
+    #[cfg(test)]
+    pub(crate) fn force_tool_parameter(&mut self, parameter: ToolParameter, value: ToolValue) {
+        self.tool_parameters.set(parameter, value);
+    }
+
+    /// Set the session POLYGON side count, refusing out-of-range input.
+    ///
+    /// A thin convenience over [`SessionState::set_tool_parameter`] — the general
+    /// store is the single authority for validation and storage (this is **not** a
+    /// second entrance: the wire request, the IPC and the session channel are all
+    /// the general one). The range is
+    /// [`crate::draw_tool::MIN_POLYGON_SIDES`]`..=`[`crate::draw_tool::MAX_POLYGON_SIDES`]
+    /// (AutoCAD's `POLYSIDES` legal range); an out-of-range value is an explicit
+    /// `InvalidInput`, never a silent clamp. Work-only: the create commands (and
+    /// therefore this parameter) are refused in Viewer mode.
+    pub fn set_polygon_sides(&mut self, sides: u32) -> CadResult<()> {
+        self.set_tool_parameter(
+            ToolParameter::PolygonSides,
+            ToolValue::Number(f64::from(sides)),
+        )
+    }
+
+    /// Enable or disable the idle hover entity preview for this session.
+    ///
+    /// Session/display state only: no database write, no history entry and no
+    /// ChangeSet. The default is **`true`**, matching AutoCAD's
+    /// `SELECTIONPREVIEW` initial value `3`; `HOVERPREVIEW` turns it off. The
+    /// dwell remains a documented deviation (AutoCAD has no hover timer).
+    /// Object-snap markers are unaffected: they remain gated on an active point
+    /// prompt.
+    pub fn set_hover_preview(&mut self, enabled: bool) {
+        self.hover_preview = enabled;
+    }
+
+    /// Flip the idle hover entity preview and return the new state.
+    pub fn toggle_hover_preview(&mut self) -> bool {
+        self.hover_preview = !self.hover_preview;
+        self.hover_preview
+    }
+
+    /// How long a resolved hover must stay stable before it is tinted, in
+    /// milliseconds.
+    ///
+    /// **A deliberate deviation from AutoCAD**, which has no hover timer; see
+    /// [`SessionState::set_hover_dwell_ms`]. It is a documented extension, never
+    /// presented as AutoCAD parity.
+    pub fn hover_dwell_ms(&self) -> u64 {
+        self.hover_dwell_ms
+    }
+
+    /// Set the hover dwell in milliseconds (`0` = immediate highlight).
+    ///
+    /// Session/display state only: no database write, no history entry, no
+    /// ChangeSet. The default is **20 ms** (lowered from 300 ms by the product
+    /// owner; at 60 Hz that is roughly one frame), an explicit product extension —
+    /// AutoCAD defines no dwell for `SELECTIONPREVIEW` (the highlight is
+    /// immediate, distance-gated only). The dwell is honoured only while the
+    /// preview is enabled.
+    pub fn set_hover_dwell_ms(&mut self, dwell_ms: u64) {
+        self.hover_dwell_ms = dwell_ms;
+    }
+
+    pub fn authorize(&self, command: CommandId) -> CadResult<()> {
+        if self.mode == AppMode::Viewer && command.requires_work_mode() {
+            Err(CadError::PermissionDenied)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The current session mode (`Viewer` / `Work`).
+    ///
+    /// Read-only projection of the mode set by [`Self::switch_mode`]; session
+    /// state only, never a drawing write.
+    pub fn app_mode(&self) -> AppMode {
+        self.mode
+    }
+
+    /// Switch modes; an unconfirmed tool is cancelled, never silently committed.
+    pub fn switch_mode(&mut self, mode: AppMode) -> CadResult<()> {
+        if self.mode != mode {
+            self.tool = ToolState::Idle;
+            self.bump_tool_generation();
+        }
+        self.mode = mode;
+        Ok(())
+    }
+
+    /// Cancel the current tool and any preview, returning to navigation.
+    ///
+    /// Cancelling never opens a transaction, so a cancelled measurement always
+    /// leaves the drawing database and history untouched.
+    pub fn cancel_tool(&mut self) -> CadResult<()> {
+        if !matches!(self.tool, ToolState::Idle) {
+            self.tool = ToolState::Idle;
+            self.pending_tool_text = None;
+            self.guide_mode = None;
+            self.bump_tool_generation();
+        }
+        // A pointer release ends the continuous pan/orbit run; the next one
+        // records its own pre-change step even without an intervening command.
+        self.navigation_step = None;
+        Ok(())
+    }
+
+    pub(crate) fn bump_tool_generation(&mut self) {
+        self.tool_generation = self.tool_generation.saturating_add(1);
+    }
+
+    /// Begin drawing capture and snapshot the current selection identity.
+    pub fn begin_draw(&mut self, kind: DrawToolKind) -> CadResult<()> {
+        // A new capture never inherits a previous typed block name.
+        self.pending_tool_text = None;
+        // The command this capture belongs to is the one `DrawToolKind::command`
+        // records (one mapping shared with the `MULTIPLE` repeat loop): the kind
+        // is not always one command — `COPYBASE`/`CUTBASE` share the
+        // `CopyBase` shape but differ in authorization and payload — so the
+        // command, not the kind, is the stored identity.
+        let command = kind.command();
+        self.authorize(command)?;
+        let selection = self.selection.refs().to_vec();
+        let mut tool = DrawTool::new(kind, selection.len());
+        // The parameter-selected interactive shapes are fixed from the **live**
+        // session values when the capture starts (and re-planned by
+        // `set_tool_parameter` while the capture still fits): ALIGN's pair count,
+        // BREAK's `F` override and LENGTHEN's dynamic mode add or remove picks,
+        // while DIVIDE's block option adds the terminal block-name step.
+        let plan = self.draw_capture_plan(kind);
+        tool.set_point_target(plan.point_target);
+        tool.set_text_required(plan.text_required);
+        tool.set_window_mode(plan.window_mode);
+        self.tool = ToolState::Drawing(Box::new(DrawCapture {
+            tool,
+            selection,
+            command,
+        }));
+        self.bump_tool_generation();
+        Ok(())
+    }
+
+    /// Enter selection mode, replacing any active drawing or measurement tool.
+    pub fn begin_selecting(&mut self) {
+        self.tool = ToolState::Selecting;
+        self.bump_tool_generation();
+    }
+
+    /// Start or restart the selected measurement algorithm.
+    pub fn begin_measurement(&mut self, kind: MeasurementToolKind) -> CadResult<()> {
+        self.authorize(CommandId::Measure)?;
+        self.guide_mode = None;
+        self.selected_measurement_kind = kind;
+        self.tool = ToolState::Measuring(MeasurementTool::new(kind));
+        self.bump_tool_generation();
+        Ok(())
+    }
+
+    /// Start a measurement that also writes one guide on completion.
+    ///
+    /// Work-only: a guide is a document table write, so Viewer refuses before
+    /// the capture starts. The ordinary `DIST`/`PROTRACTOR` measurement stays
+    /// read-only and legal in Viewer.
+    pub fn begin_guide_measurement(&mut self, mode: crate::GuideMode) -> CadResult<()> {
+        if self.mode == AppMode::Viewer {
+            return Err(CadError::PermissionDenied);
+        }
+        self.begin_measurement(mode.measurement_kind())?;
+        self.guide_mode = Some(mode);
+        Ok(())
+    }
+
+    /// Set the guide mode after a typed guide capture started.
+    pub fn set_guide_mode(&mut self, mode: crate::GuideMode) {
+        self.guide_mode = Some(mode);
+    }
+
+    /// The pending guide mode, if the active capture came from a guide mode.
+    pub fn guide_mode(&self) -> Option<crate::GuideMode> {
+        self.guide_mode
+    }
+
+    /// Consume the pending guide mode (the commit path writes the guide).
+    pub fn take_guide_mode(&mut self) -> Option<crate::GuideMode> {
+        self.guide_mode.take()
+    }
+
+    /// Change the retained measurement choice, restarting capture if active.
+    pub fn set_measurement_kind(&mut self, kind: MeasurementToolKind) -> CadResult<()> {
+        self.selected_measurement_kind = kind;
+        Ok(())
+    }
+
+    pub fn selected_measurement_kind(&self) -> MeasurementToolKind {
+        self.selected_measurement_kind
+    }
+}

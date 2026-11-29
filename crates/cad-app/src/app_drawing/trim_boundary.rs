@@ -39,7 +39,7 @@ struct ClosedOutline {
 }
 
 impl ClosedOutline {
-    fn new(points: Vec<Point3>, normal: Point3) -> Option<Self> {
+    pub(crate) fn new(points: Vec<Point3>, normal: Point3) -> Option<Self> {
         let origin = *points.first()?;
         let normal = normalize(normal);
         let (ax, ay, _) = cad_geometry::arbitrary_axis(normal);

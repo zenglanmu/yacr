@@ -1,0 +1,146 @@
+// Which parameters belong to an active tool, and the command that gates them.
+
+/** Which parameters belong to an active tool, and the command that gates them. */
+export interface ToolParameterOwner {
+  readonly command: string;
+  readonly keys: readonly string[];
+}
+
+/** Every tool that owns typed parameters, keyed by its stable tool key. */
+export type ToolParameterMap = Readonly<Record<string, ToolParameterOwner>>;
+
+/**
+ * Which parameters belong to which active tool (`cad_status.tool.key`), and the
+ * command whose admission gates the control (`shell.canCommand`).
+ *
+ * Five kinds are reachable today, and each is reachable because the host really
+ * projects the value while that tool runs: `draw.polygon` (its side count),
+ * `draw.hatch` (its ten fill parameters; HATCH captures no points),
+ * `draw.text` / `draw.mtext` (the one shared text height and the one shared
+ * creation rotation, plus the MTEXT-only attachment), and the two zero-pick curve
+ * edits `draw.divide` / `draw.lengthen` (2026-11-01: the segment count, and the
+ * mode plus the amount). HATCH's point-pick entry
+ * (`draw.hatchpoint`) reads the **same** ten keys under its own command — one
+ * parameter set, two ways to pick the boundary, so the two commands can never
+ * disagree about the fill. The other tools are
+ * not implemented and the host projects no value for their parameters, so nothing
+ * renders for them (a control appears only when the tool is active **and** its
+ * value is projected). A later phase makes a tool live by adding one row here
+ * (and, in the host, projecting its values). The remaining tool keys are the
+ * anticipated `draw.<kind>` form of the frozen `CadTool.key` convention (ADR 0016
+ * decisions B–E); the host must use the same key for the row to light up.
+ */
+export const TOOL_PARAMETERS: ToolParameterMap = Object.freeze({
+  // LINE owns the typed length and direction; the host projects both only while
+  // a LINE capture is active.
+  'draw.line': { command: 'LINE', keys: ['lineLength', 'lineAngle'] },
+  // RECTANG owns the two typed extents; width comes first to match the order a
+  // rectangle is usually described ("10 × 6").
+  'draw.rectang': { command: 'RECTANG', keys: ['rectWidth', 'rectHeight'] },
+  // CIRCLE owns the one typed radius; the command's other forms (2P/3P/D) do
+  // not consume it, so they have no row.
+  'draw.circle': { command: 'CIRCLE', keys: ['circleRadius'] },
+  // ROTATE owns the one typed absolute angle.
+  'draw.rotate': { command: 'ROTATE', keys: ['rotateAngle'] },
+  // MOVE owns the one typed distance.
+  'draw.move': { command: 'MOVE', keys: ['moveDistance'] },
+  // SCALE owns the one typed factor.
+  'draw.scale': { command: 'SCALE', keys: ['scaleFactor'] },
+  // OFFSET owns the one typed distance (the side point still picks the side).
+  'draw.offset': { command: 'OFFSET', keys: ['offsetDistance'] },
+  // PRESSPULL owns the signed face-move distance.
+  'draw.presspull': { command: 'PRESSPULL', keys: ['pressPullDistance'] },
+  // EXTRUDE owns the signed profile-extrusion distance.
+  'draw.extrude': { command: 'EXTRUDE', keys: ['extrudeDistance'] },
+  'draw.polygon': { command: 'POLYGON', keys: ['polygonSides'] },
+  // PLINE reads the one `polylineWidth` value when it builds the polyline, so it
+  // owns the row. RECTANG does **not** consume the parameter in the host (its
+  // captured rectangle is always hairline), so it deliberately has no row here —
+  // adding one would offer a control whose value the command ignores.
+  'draw.polyline': { command: 'PLINE', keys: ['polylineWidth'] },
+  // The fill kind first, then the rows that kind scopes (the predefined pattern,
+  // then the whole gradient), then the pattern-only rows and the style last. Only
+  // one group is in effect at a time, but every row stays visible: a scoped row is
+  // greyed with its reason rather than disappearing, so switching the fill kind
+  // never moves the strip under the pointer.
+  'draw.hatch': {
+    command: 'HATCH',
+    keys: [
+      'hatchPatternType',
+      'hatchPattern',
+      'hatchGradientKind',
+      'hatchGradientAngle',
+      'hatchGradientColorA',
+      'hatchGradientColorB',
+      'hatchSpacing',
+      'hatchAngle',
+      'hatchDouble',
+      'hatchStyle',
+    ],
+  },
+  // HATCHPOINT takes one internal pick instead of a pre-selection, but the fill
+  // it creates is the same entity from the same ten host parameters. It therefore
+  // owns exactly HATCH's key list under its own command: no new control, and no
+  // second set of values the two entry points could drift apart on.
+  'draw.hatchpoint': {
+    command: 'HATCHPOINT',
+    keys: [
+      'hatchPatternType',
+      'hatchPattern',
+      'hatchGradientKind',
+      'hatchGradientAngle',
+      'hatchGradientColorA',
+      'hatchGradientColorB',
+      'hatchSpacing',
+      'hatchAngle',
+      'hatchDouble',
+      'hatchStyle',
+    ],
+  },
+  'draw.fillet': { command: 'FILLET', keys: ['filletRadius'] },
+  'draw.chamfer': { command: 'CHAMFER', keys: ['chamferDistanceA', 'chamferDistanceB'] },
+  // CHAMFEREDGE (ADR-0036 P2.0) reads the **same** two set-back distances the 2D
+  // CHAMFER does, from the one session channel: the host validates them at
+  // execute time, so the strip offers exactly those two rows under this command
+  // and no new control is added.
+  'draw.chamferedge': { command: 'CHAMFEREDGE', keys: ['chamferDistanceA', 'chamferDistanceB'] },
+  // ALIGN's pair count selects the capture shape (1/2/3 pairs); the scale flag
+  // only applies to the two-pair path, so it follows the count in the strip.
+  'draw.align': { command: 'ALIGN', keys: ['alignPairs', 'alignScale'] },
+  // BREAK's one row selects the `F` first-point form: the host then captures an
+  // entity pick plus two break points instead of the plain two-click form.
+  'draw.break': { command: 'BREAK', keys: ['breakFirstPoint'] },
+  'draw.arrayrect': { command: 'ARRAYRECT', keys: ['arrayRows', 'arrayColumns', 'arrayRowSpacing', 'arrayColumnSpacing'] },
+  'draw.arraypolar': { command: 'ARRAYPOLAR', keys: ['arrayItems', 'arrayFillAngle', 'arrayRotateItems'] },
+  // TEXT and MTEXT create their glyphs with the **one** session `textHeight`
+  // (ADR 0019 F.1; the host projects it for both kinds) and read the **one**
+  // `textRotation` (degrees) at creation, so both tools own those two rows. MTEXT
+  // alone owns `mtextAttachment`: TEXT is single-line at its insertion point and
+  // has no attachment code. The gating command is the running tool's own, and the
+  // order is the order the strip shows (height, rotation, then the MTEXT-only
+  // attachment).
+  'draw.text': { command: 'TEXT', keys: ['textHeight', 'textRotation'] },
+  'draw.mtext': { command: 'MTEXT', keys: ['textHeight', 'textRotation', 'mtextAttachment'] },
+  // DIVIDE and LENGTHEN (2026-11-01) are pre-selection tools: the one selected
+  // curve is the whole input, and the rows below are the only settings each
+  // command reads. DIVIDE owns the segment count alone; LENGTHEN owns the mode
+  // and the amount, in that order — the mode first because the amount's meaning
+  // depends on it. Their gating command is the running tool's own, exactly like
+  // the other rows here.
+  'draw.divide': { command: 'DIVIDE', keys: ['divideSegments', 'divideUseBlock', 'divideAlignBlock'] },
+  'draw.lengthen': { command: 'LENGTHEN', keys: ['lengthenMode', 'lengthenValue'] },
+  // SCALETEXT (2026-11-01) is another zero-pick tool shape: the current
+  // selection (one or more Text/MTEXT objects) is the input and the single
+  // `scaleTextFactor` row is its only setting, so the command projects exactly
+  // that one value while it runs.
+  'draw.scaletext': { command: 'SCALETEXT', keys: ['scaleTextFactor'] },
+  // DIMROTATED (AutoCAD 2026) owns the one `dimRotation` row: the three picks are
+  // the geometry and the angle is the only setting the command reads besides the
+  // resolved `Standard` style.
+  'draw.dimrotated': { command: 'DIMROTATED', keys: ['dimRotation'] },
+  // STRETCH owns exactly one row: the crossing-window capture mode. The rectangle
+  // is the four-click shape this tool always had; polygon/lasso add a free-form
+  // ring step in front of the same two displacement picks, so the strip's one
+  // control decides how the **window** is captured and nothing else.
+  'draw.stretch': { command: 'STRETCH', keys: ['stretchWindow'] },
+});

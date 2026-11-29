@@ -92,6 +92,29 @@ def const_body(pattern: str, source: str, path: Path, name: str) -> str:
     return match.group(1)
 
 
+def command_table_tokens(commands_text: str, commands_path: Path) -> list[str]:
+    """Selector tokens of ``COMMAND_TABLE``.
+
+    The table may live inline in ``commands.rs`` or in the
+    ``commands/command_table/`` row modules when the file is kept under the
+    code-size gate; both shapes yield the same rows in the same order.
+    """
+    try:
+        body = const_body(COMMAND_TABLE_RE, commands_text, commands_path, 'COMMAND_TABLE')
+        return re.findall(r'\("([^"]+)"', body)
+    except ShapeError:
+        table_dir = commands_path.parent / 'commands' / 'command_table'
+        if not table_dir.is_dir():
+            raise
+        tokens: list[str] = []
+        for part in sorted(table_dir.glob('*.rs')):
+            text = part.read_text(encoding='utf-8')
+            # drop `//` comments so a quoted token in a row comment is not a row
+            code = '\n'.join(line.split('//', 1)[0] for line in text.splitlines())
+            tokens += re.findall(r'\(\s*"([^"]+)"', code)
+        return tokens
+
+
 def section(text: str, heading: str, stop: str, path: Path, label: str) -> str:
     """Text after ``heading`` up to ``stop`` (the audit snippet's ``split(...)[1]``)."""
     match = re.search(heading, text)
@@ -133,8 +156,7 @@ def check(commands_text: str, doc_text: str, coverage_text: str,
           aliases_path: Path | None = None) -> Report:
     report = Report()
 
-    table = re.findall(r'\("([^"]+)"',
-                       const_body(COMMAND_TABLE_RE, commands_text, commands_path, 'COMMAND_TABLE'))
+    table = command_table_tokens(commands_text, commands_path)
     measurement = re.findall(
         r'\("([^"]+)"',
         const_body(MEASUREMENT_RE, commands_text, commands_path, 'MEASUREMENT_SELECTORS'))

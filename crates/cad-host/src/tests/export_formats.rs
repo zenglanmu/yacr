@@ -23,7 +23,7 @@ struct ExportFiles {
 }
 
 impl ExportFiles {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 }

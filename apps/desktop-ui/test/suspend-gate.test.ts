@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSuspendGate } from '../src/cad/input.ts';
-import { readModule } from './helpers.ts';
+import { readModule, readShellSource } from './helpers.ts';
 
 /** A gate wired to a fake lane binding, the way `App` wires a real one. */
 function harness() {
@@ -76,7 +76,8 @@ test('sync re-asserts onto a remounted binding instead of resuming it', () => {
 });
 
 test('App wires status.popup as its own reason and text focus as the other', async () => {
-  const app = await readModule('App.tsx');
+  // The gate, its reasons and the binding split across the shell seams.
+  const app = await readShellSource();
   assert.ok(app.includes('createSuspendGate(value => bindingRef.current?.suspend(value))'));
   assert.ok(app.includes('const popupOpen = status?.popup != null;'));
   // The non-null assertion on the ref is the only change: both reasons still go

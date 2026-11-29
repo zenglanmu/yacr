@@ -1,0 +1,381 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// Drop the style-table patches that stage the stored row unchanged.
+///
+/// The comparison uses the **stored** normalisation (`id` forced to the patch
+/// key, name trimmed), so re-staging the same row under a different spelling
+/// (`"Standard"` vs `" standard "`) is an authoritative no-op rather than a
+/// revision bump.
+pub(crate) fn effective_style_changes(
+    db: &DrawingDatabase,
+    rows: &[(StyleId, Option<Style>)],
+) -> Vec<(StyleId, Option<Style>)> {
+    rows.iter()
+        .filter(|(id, change)| match change {
+            Some(row) => {
+                let mut staged = row.clone();
+                staged.id = *id;
+                staged.name = staged.name.trim().to_string();
+                db.styles.get(id) != Some(&staged)
+            }
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+pub(crate) fn effective_dim_style_changes(
+    db: &DrawingDatabase,
+    rows: &[(DimStyleId, Option<DimStyle>)],
+) -> Vec<(DimStyleId, Option<DimStyle>)> {
+    rows.iter()
+        .filter(|(id, change)| match change {
+            Some(row) => {
+                let mut staged = row.clone();
+                staged.id = *id;
+                staged.name = staged.name.trim().to_string();
+                db.dim_styles.get(id) != Some(&staged)
+            }
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+pub(crate) fn effective_mleader_style_changes(
+    db: &DrawingDatabase,
+    rows: &[(MLeaderStyleId, Option<MLeaderStyle>)],
+) -> Vec<(MLeaderStyleId, Option<MLeaderStyle>)> {
+    rows.iter()
+        .filter(|(id, change)| match change {
+            Some(row) => {
+                let mut staged = row.clone();
+                staged.id = *id;
+                staged.name = staged.name.trim().to_string();
+                db.mleader_styles.get(id) != Some(&staged)
+            }
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+/// Trim and validate one style-table name.
+///
+/// `code_prefix` is the stable table key in the refusal (`style`, `dimstyle`,
+/// `mleaderstyle`), so the caller can tell which table rejected the name.
+pub(crate) fn validated_style_name(name: &str, code_prefix: &str) -> CadResult<String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err(CadError::InvalidInput(format!(
+            "{code_prefix}.name_empty: a {code_prefix} name must not be empty or \
+             whitespace-only"
+        )));
+    }
+    if let Some(illegal) = trimmed
+        .chars()
+        .find(|c| ILLEGAL_LAYER_NAME_CHARS.contains(c))
+    {
+        return Err(CadError::InvalidInput(format!(
+            "{code_prefix}.name_illegal_char: a {code_prefix} name must not contain '{illegal}'"
+        )));
+    }
+    Ok(trimmed.to_string())
+}
+/// Validate the patch shape shared by the three tables.
+///
+/// Returns the touched ids so the caller can build the final name set.
+pub(crate) fn validate_patch_shape<K, T>(
+    table: &str,
+    rows: &[(K, Option<T>)],
+    key_matches: impl Fn(&K, &T) -> bool,
+) -> CadResult<BTreeSet<K>>
+where
+    K: Copy + Ord + std::fmt::Debug,
+{
+    let mut seen = BTreeSet::new();
+    let mut staged = BTreeSet::new();
+    for (id, change) in rows {
+        if !seen.insert(*id) {
+            return Err(CadError::Invariant(format!(
+                "transaction modifies {table} {id:?} twice"
+            )));
+        }
+        if let Some(row) = change {
+            if !key_matches(id, row) {
+                return Err(CadError::Invariant(format!(
+                    "change key {id:?} does not match the {table} row id"
+                )));
+            }
+            staged.insert(*id);
+        }
+    }
+    Ok(staged)
+}
+/// Validate the final name set of one table.
+///
+/// `existing` is the untouched rows' stored names; `staged` is the batch's
+/// trimmed new names. Names are unique case-insensitively inside a table.
+pub(crate) fn validate_name_set(
+    table: &str,
+    existing: Vec<String>,
+    staged: Vec<String>,
+) -> CadResult<()> {
+    let mut final_names: BTreeMap<String, String> = BTreeMap::new();
+    for name in existing.into_iter().chain(staged) {
+        let folded = name.to_lowercase();
+        if let Some(previous) = final_names.insert(folded, name.clone()) {
+            return Err(CadError::InvalidInput(format!(
+                "{table}.duplicate_name: '{previous}' and '{name}' differ only by case; \
+                 {table} names are unique case-insensitively"
+            )));
+        }
+    }
+    Ok(())
+}
+pub(crate) fn validate_style_batch(
+    db: &DrawingDatabase,
+    rows: &[(StyleId, Option<Style>)],
+) -> CadResult<()> {
+    let staged_ids = validate_patch_shape("style", rows, |id, row: &Style| row.id == *id)?;
+    let mut existing = Vec::new();
+    for style in db.styles.values() {
+        if !staged_ids.contains(&style.id) {
+            existing.push(style.name.clone());
+        }
+    }
+    let mut staged = Vec::new();
+    for (id, change) in rows {
+        if let Some(row) = change {
+            let name = validated_style_name(&row.name, "style")?;
+            if db
+                .styles
+                .values()
+                .any(|other| other.id != *id && other.name.to_lowercase() == name.to_lowercase())
+            {
+                return Err(CadError::InvalidInput(format!(
+                    "style.duplicate_name: this drawing already has a text style named '{}'; \
+                     names are unique case-insensitively",
+                    row.name
+                )));
+            }
+            staged.push(name);
+        }
+    }
+    validate_name_set("style", existing, staged)?;
+    // Deletes: a surviving reference would dangle the moment the row disappears.
+    for (id, change) in rows {
+        if change.is_some() {
+            continue;
+        }
+        let row = db.styles.get(id).ok_or_else(|| {
+            CadError::Invariant(format!(
+                "style.unknown_id: cannot delete text style {id:?}; it does not exist"
+            ))
+        })?;
+        let entities = db
+            .entities
+            .values()
+            .filter(|entity| entity_uses_text_style(&entity.geometry, *id))
+            .count();
+        if entities > 0 {
+            return Err(CadError::InvalidInput(format!(
+                "style.in_use: text style '{}' ({}) is still referenced by {entities} entit{}; \
+                 retarget or delete them first",
+                row.name,
+                id.0,
+                if entities == 1 { "y" } else { "ies" }
+            )));
+        }
+        let named = db
+            .dim_styles
+            .values()
+            .filter(|style| style.text_style_name.eq_ignore_ascii_case(row.name.trim()))
+            .count()
+            + db.mleader_styles
+                .values()
+                .filter(|style| style.text_style_name.eq_ignore_ascii_case(row.name.trim()))
+                .count();
+        if named > 0 {
+            return Err(CadError::InvalidInput(format!(
+                "style.in_use: text style '{}' ({}) is the DIMTXSTY/lead-style reference of \
+                 {named} style row(s); retarget them first",
+                row.name, id.0
+            )));
+        }
+    }
+    Ok(())
+}
+pub(crate) fn validate_dim_style_batch(
+    db: &DrawingDatabase,
+    rows: &[(DimStyleId, Option<DimStyle>)],
+) -> CadResult<()> {
+    let staged_ids = validate_patch_shape("dimstyle", rows, |id, row: &DimStyle| row.id == *id)?;
+    let mut existing = Vec::new();
+    for style in db.dim_styles.values() {
+        if !staged_ids.contains(&style.id) {
+            existing.push(style.name.clone());
+        }
+    }
+    let mut staged = Vec::new();
+    for (id, change) in rows {
+        if let Some(row) = change {
+            let name = validated_style_name(&row.name, "dimstyle")?;
+            if db
+                .dim_styles
+                .values()
+                .any(|other| other.id != *id && other.name.to_lowercase() == name.to_lowercase())
+            {
+                return Err(CadError::InvalidInput(format!(
+                    "dimstyle.duplicate_name: this drawing already has a dimension style named \
+                     '{}'; names are unique case-insensitively",
+                    row.name
+                )));
+            }
+            staged.push(name);
+        }
+    }
+    validate_name_set("dimstyle", existing, staged)?;
+    // A rename retargets the table name, not the stored dimensions: each
+    // dimension keeps a **snapshot** that names the style it resolved
+    // (ADR 0017), so renaming a referenced row would leave `style_name()`
+    // dangling. Refuse it by name instead of writing a table no dimension can
+    // be traced back to. The same check covers `MODIFY NAME`.
+    for (id, change) in rows {
+        let Some(row) = change else {
+            continue;
+        };
+        let Some(stored) = db.dim_styles.get(id) else {
+            continue;
+        };
+        if stored.name == row.name.trim() {
+            continue;
+        }
+        let referencing = db
+            .entities
+            .values()
+            .filter(|entity| match &entity.geometry {
+                SemanticGeometry::Dimension(dimension) => dimension
+                    .style_name()
+                    .eq_ignore_ascii_case(stored.name.trim()),
+                _ => false,
+            })
+            .count();
+        if referencing > 0 {
+            return Err(CadError::InvalidInput(format!(
+                "dimstyle.in_use: dimension style '{}' ({}) is named by {referencing} \
+                 dimension(s); renaming it would leave their stored style name dangling \
+                 (each dimension keeps its resolved snapshot, ADR 0017)",
+                stored.name, id.0
+            )));
+        }
+    }
+    for (id, change) in rows {
+        if change.is_some() {
+            continue;
+        }
+        let row = db.dim_styles.get(id).ok_or_else(|| {
+            CadError::Invariant(format!(
+                "dimstyle.unknown_id: cannot delete dimension style {id:?}; it does not exist"
+            ))
+        })?;
+        if row.name == DEFAULT_DIM_STYLE_NAME {
+            return Err(CadError::InvalidInput(format!(
+                "dimstyle.standard_undeletable: dimension style '{DEFAULT_DIM_STYLE_NAME}' is \
+                 the style dimension creation resolves and cannot be deleted"
+            )));
+        }
+        let referencing = db
+            .entities
+            .values()
+            .filter(|entity| match &entity.geometry {
+                SemanticGeometry::Dimension(dimension) => {
+                    dimension.style_name().eq_ignore_ascii_case(row.name.trim())
+                }
+                _ => false,
+            })
+            .count();
+        if referencing > 0 {
+            return Err(CadError::InvalidInput(format!(
+                "dimstyle.in_use: dimension style '{}' ({}) is still referenced by {referencing} \
+                 dimension(s); retarget or delete them first",
+                row.name, id.0
+            )));
+        }
+    }
+    Ok(())
+}
+pub(crate) fn validate_mleader_style_batch(
+    db: &DrawingDatabase,
+    rows: &[(MLeaderStyleId, Option<MLeaderStyle>)],
+) -> CadResult<()> {
+    let staged_ids =
+        validate_patch_shape("mleaderstyle", rows, |id, row: &MLeaderStyle| row.id == *id)?;
+    let mut existing = Vec::new();
+    for style in db.mleader_styles.values() {
+        if !staged_ids.contains(&style.id) {
+            existing.push(style.name.clone());
+        }
+    }
+    let mut staged = Vec::new();
+    for (id, change) in rows {
+        if let Some(row) = change {
+            let name = validated_style_name(&row.name, "mleaderstyle")?;
+            if db
+                .mleader_styles
+                .values()
+                .any(|other| other.id != *id && other.name.to_lowercase() == name.to_lowercase())
+            {
+                return Err(CadError::InvalidInput(format!(
+                    "mleaderstyle.duplicate_name: this drawing already has a multileader style \
+                     named '{}'; names are unique case-insensitively",
+                    row.name
+                )));
+            }
+            staged.push(name);
+        }
+    }
+    validate_name_set("mleaderstyle", existing, staged)?;
+    for (id, change) in rows {
+        if change.is_some() {
+            continue;
+        }
+        let row = db.mleader_styles.get(id).ok_or_else(|| {
+            CadError::Invariant(format!(
+                "mleaderstyle.unknown_id: cannot delete multileader style {id:?}; it does not \
+                 exist"
+            ))
+        })?;
+        if row.name == DEFAULT_DIM_STYLE_NAME {
+            return Err(CadError::InvalidInput(format!(
+                "mleaderstyle.standard_undeletable: multileader style '{DEFAULT_DIM_STYLE_NAME}' \
+                 is the style MLEADER creation resolves and cannot be deleted"
+            )));
+        }
+        let referencing = db
+            .entities
+            .values()
+            .filter(|entity| match &entity.geometry {
+                SemanticGeometry::MultiLeader(leader) => {
+                    leader.style_name().eq_ignore_ascii_case(row.name.trim())
+                }
+                _ => false,
+            })
+            .count();
+        if referencing > 0 {
+            return Err(CadError::InvalidInput(format!(
+                "mleaderstyle.in_use: multileader style '{}' ({}) is still referenced by \
+                 {referencing} multileader(s); retarget or delete them first",
+                row.name, id.0
+            )));
+        }
+    }
+    Ok(())
+}
+/// Whether an entity's geometry carries this text-style identity.
+pub(crate) fn entity_uses_text_style(geometry: &SemanticGeometry, id: StyleId) -> bool {
+    match geometry {
+        SemanticGeometry::Text { style, .. } => *style == id,
+        SemanticGeometry::Dimension(dimension) => dimension.style().text_style == id,
+        SemanticGeometry::MultiLeader(leader) => leader.style().text_style == id,
+        _ => false,
+    }
+}

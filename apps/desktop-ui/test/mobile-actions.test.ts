@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DOCKED_PANEL_REFUSAL_KEY, dockedPaletteOpenable, shortcutAction } from '../src/layout/layout-surfaces.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
-import { readCatalog, readMobileCss, readModule } from './helpers.ts';
+import { readCatalog, readMobileCss, readModule, readShellSource } from './helpers.ts';
 
 test('the desktop layout keeps all four chrome shortcuts', () => {
   assert.equal(shortcutAction('desktop', 'cleanScreen'), 'toggle-clean-screen');
@@ -51,7 +51,8 @@ test('only the desktop layout renders the desktop palette layer', () => {
 });
 
 test('App routes every shortcut through the layout table', async () => {
-  const app = await readModule('App.tsx');
+  // The keydown handler (and its one runner) lives in the shortcuts seam.
+  const app = await readShellSource();
   const runner = await readModule('layout/shell-shortcuts.ts');
   assert.ok(runner.includes('shortcutAction(layout, shortcut, { textStep })'), 'the pure table decides');
   assert.ok(app.includes('createShortcutRunner(layout, textStep, {'), 'App uses the one runner');
@@ -70,7 +71,7 @@ test('App routes every shortcut through the layout table', async () => {
 });
 
 test('PROPERTIES opens the inspector on both layouts; LAYER is the one docked palette still refused', async () => {
-  const app = await readModule('App.tsx');
+  const app = await readShellSource();
   const selectors = await readModule('commands/local-selectors.ts');
   // Both selectors go through the one chrome-local table.
   assert.ok(app.includes('if (runLocalSelector(text, options.fromInput === true)) return;'));
@@ -94,7 +95,8 @@ test('PROPERTIES opens the inspector on both layouts; LAYER is the one docked pa
 });
 
 test('the compact layout mounts the same inspector as a sheet, and only once', async () => {
-  const app = await readModule('App.tsx');
+  // The conditional mount lives in the rendered chrome seam.
+  const app = `${await readModule('App.tsx')}\n${await readModule('shell/ShellChrome.tsx')}`;
   // One flag, one panel: the sheet is mounted on the compact layout only...
   assert.ok(app.includes('{mobile && propertiesOpen ? <MobilePropertiesSheet /> : null}'));
   // ...and the desktop window is gated off there. Without that gate the hidden

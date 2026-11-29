@@ -352,14 +352,15 @@ test('the ribbon entry is the Parametric tab Manage panel, a shell action', () =
 });
 
 test('App and Workspace open one chrome-local panel, never a router command', async () => {
-  const app = await readModule('App.tsx');
+  // The shell value consults the action table (it moved out of the entry file).
+  const app = await readModule('shell/shell-value.ts');
   // The action table lives in `chrome/panel-actions.ts` (the shell is at the code
-  // gate); App consults it instead of growing one branch per panel.
+  // gate); the shell value consults it instead of one branch per panel.
   const actions = await readModule('chrome/panel-actions.ts');
   assert.match(actions, /import \{ openBimPanel \} from '\.\.\/bim\/panel\.ts';/);
   assert.match(actions, /import \{ openParamsPanel \} from '\.\.\/params\/panel\.ts';/);
   assert.match(actions, /parameters: openParamsPanel/);
-  assert.match(app, /import \{ PANEL_ACTIONS \} from '\.\/chrome\/panel-actions\.ts';/);
+  assert.match(app, /import \{ PANEL_ACTIONS \} from '\.\.\/chrome\/panel-actions\.ts';/);
   assert.match(app, /else if \(PANEL_ACTIONS\[action\]\) PANEL_ACTIONS\[action\]\(\);/);
   assert.doesNotMatch(app, /parameters[^\n]*runCommand/);
 

@@ -1,0 +1,159 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// The display-mesh bounds of one stored body, or `None` when it has no vertices.
+pub(crate) fn body_display_bounds(entity: &DbEntity) -> Option<(Point3, Point3)> {
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        return None;
+    };
+    let vertices = &body.display.mesh.vertices;
+    let first = *vertices.first()?;
+    let mut min = first;
+    let mut max = first;
+    for vertex in vertices {
+        min.x = min.x.min(vertex.x);
+        min.y = min.y.min(vertex.y);
+        min.z = min.z.min(vertex.z);
+        max.x = max.x.max(vertex.x);
+        max.y = max.y.max(vertex.y);
+        max.z = max.z.max(vertex.z);
+    }
+    Some((min, max))
+}
+/// The Z plane of a validated XY-parallel profile.
+pub(crate) fn profile_plane_z(profile: &ExtrudeProfile) -> Option<f64> {
+    match profile.curves.first()? {
+        BrepCurve::Line { start, .. } => Some(start.z),
+        BrepCurve::Circle { center, .. } => Some(center.z),
+        _ => None,
+    }
+}
+impl Application {
+    /// `FEATUREEDIT <order> <value>`: rebuild one applied chain row.
+    ///
+    /// The target body's applied history is replayed from its base EXTRUDE with
+    /// the edited value, then every downstream EXTRUDECUT/SHELL row is re-run
+    /// (cut reach recomputed from the current body, shell wall from the row). One
+    /// revision, one undo step; the row values are updated from the rebuild.
+    pub(crate) fn feature_edit(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::FeatureEdit(input) => *input,
+            _ => {
+                return Err(invalid(
+                    "feature.edit_payload",
+                    "FEATUREEDIT takes a FeatureEdit { order, value } payload",
+                ))
+            }
+        };
+        let row = session
+            .feature_history
+            .iter()
+            .find(|row| row.order == input.order)
+            .cloned()
+            .ok_or_else(|| {
+                invalid(
+                    "feature.edit_missing",
+                    format!("there is no applied feature at order {}", input.order),
+                )
+            })?;
+        let value = match row.operation {
+            cad_db::FeatureOperation::Extrude => validate_extrude_distance(input.value)?,
+            cad_db::FeatureOperation::BooleanSubtract | cad_db::FeatureOperation::Shell => {
+                if !(input.value.is_finite() && input.value > 0.0) {
+                    return Err(invalid(
+                        "feature.edit_value",
+                        "the cut reach / shell wall must be a positive finite length",
+                    ));
+                }
+                input.value
+            }
+            other => {
+                return Err(CadError::Unsupported(format!(
+                    "feature.edit_unsupported: {} has no rebuild evaluator",
+                    other.as_token()
+                )))
+            }
+        };
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        if drawing.entity(row.target).is_none() {
+            return Err(invalid(
+                "feature.edit_missing",
+                format!("the target body {} no longer exists", row.target.0),
+            ));
+        }
+        let rebuilt = self.rebuild_feature_chain(
+            document_id,
+            row.target,
+            &session.feature_history,
+            Some((row.order, value)),
+            None,
+            session.generation,
+        )?;
+        let body = crate::app_drawing::solids::solid_body(
+            rebuilt.brep,
+            self.solid_tessellator.as_deref(),
+        )?;
+        let mut candidate = drawing;
+        let (before, id) = {
+            let before = candidate
+                .entity(row.target)
+                .cloned()
+                .ok_or_else(|| invalid("feature.edit_missing", "the target body vanished"))?;
+            let id = before.id;
+            (before, id)
+        };
+        let mut after = before.clone();
+        after.geometry = SemanticGeometry::Body3d(Box::new(body));
+        let transaction = crate::app_drawing::next_transaction_id();
+        let change_set = {
+            let mut staged = candidate.begin_drawing_transaction("feature edit", transaction)?;
+            staged.update_entity(after.clone())?;
+            staged.commit()?
+        };
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord {
+                transaction,
+                label: "feature edit".into(),
+                patches: vec![drawing_patch(id, Some(before), Some(after))],
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+        )?;
+        for (order, new_value) in rebuilt.values {
+            if let Some(stored) = session
+                .feature_history
+                .iter_mut()
+                .find(|stored| stored.order == order)
+            {
+                stored.value = new_value;
+            }
+        }
+        Ok(CommandOutcome {
+            objects: vec![ObjectId(id.0)],
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "feature.edited".into(),
+                message: format!(
+                    "FEATUREEDIT: rebuilt {} order {} at {value} and re-ran downstream rows                      (one revision)",
+                    row.operation.as_token(),
+                    row.order
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+}

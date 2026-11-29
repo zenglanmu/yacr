@@ -155,7 +155,7 @@ struct FrameSamples {
 }
 
 impl FrameSamples {
-    fn new(frames: usize) -> Self {
+    pub(crate) fn new(frames: usize) -> Self {
         FrameSamples {
             cpu: Vec::with_capacity(frames),
             wall: Vec::with_capacity(frames),

@@ -39,6 +39,20 @@ pub(crate) struct EncodeOutcome {
     pub(crate) encode_ms: f64,
 }
 
+/// Per-class draw counters accumulated while encoding one pass.
+#[derive(Default)]
+pub(super) struct DrawCounters {
+    pub(super) instanced_draws: u64,
+    pub(super) instanced_batches: usize,
+    pub(super) mesh_draws: u64,
+    pub(super) merged_mesh_batches: usize,
+    pub(super) arc_draws: u64,
+    pub(super) arc_batches: usize,
+    pub(super) converted_batches: usize,
+    pub(super) transient_draws: u64,
+    pub(super) mesh_texture_fallbacks: Vec<ResourceKey>,
+}
+
 impl Renderer {
     /// The `mesh_textured` pipeline for a batch's mirror/alpha class.
     ///
@@ -52,10 +66,13 @@ impl Renderer {
         transparent: bool,
     ) -> Option<&wgpu::RenderPipeline> {
         match (mirrored, transparent) {
-            (false, false) => self.mesh_pipeline_textured.as_ref(),
-            (true, false) => self.mesh_pipeline_textured_mirrored.as_ref(),
-            (false, true) => self.mesh_pipeline_textured_transparent.as_ref(),
-            (true, true) => self.mesh_pipeline_textured_mirrored_transparent.as_ref(),
+            (false, false) => self.pipelines.mesh_pipeline_textured.as_ref(),
+            (true, false) => self.pipelines.mesh_pipeline_textured_mirrored.as_ref(),
+            (false, true) => self.pipelines.mesh_pipeline_textured_transparent.as_ref(),
+            (true, true) => self
+                .pipelines
+                .mesh_pipeline_textured_mirrored_transparent
+                .as_ref(),
         }
     }
 
@@ -69,7 +86,7 @@ impl Renderer {
     /// pipeline and the key is recorded in `fallbacks`, so the degradation is
     /// observable rather than a silent change of appearance.
     #[allow(clippy::too_many_arguments)]
-    fn draw_resident_batch(
+    pub(super) fn draw_resident_batch(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         state: &mut EncodeState,
@@ -81,7 +98,7 @@ impl Renderer {
         transparent: bool,
         fallbacks: &mut Vec<ResourceKey>,
     ) {
-        let batch = &self.batches[index];
+        let batch = &self.scene.batches[index];
         // A PBR batch takes the dedicated `mesh_pbr` channel on every tier: it is
         // never merged or pulled, so this is the only draw path it can reach.
         if batch.pbr.is_some() {
@@ -104,7 +121,7 @@ impl Renderer {
             }
         }
         let textured = batch.texture.as_ref().and_then(|key| {
-            let texture = self.mesh_textures.get(key)?;
+            let texture = self.scene.mesh_textures.get(key)?;
             let pipeline = self.textured_mesh_pipeline(batch.mirrored, transparent)?;
             Some((pipeline, &texture.bind_group))
         });
@@ -180,22 +197,7 @@ impl Renderer {
             b: f64::from(background[2]),
             a: f64::from(background[3]),
         };
-        // Coalesced-instanced bookkeeping (kept outside the render-pass block).
-        let mut instanced_draws = 0u64;
-        let mut instanced_batches = 0usize;
-        let mut mesh_draws = 0u64;
-        let mut merged_mesh_batches = 0usize;
-        // SDF conic draws this frame (coalesced runs) and member batches.
-        let mut arc_draws = 0u64;
-        let mut arc_batches = 0usize;
-        // Opaque batches that issued no legacy per-batch draw because they were
-        // converted to the line path and/or the merged mesh path. A mesh batch
-        // with an instanced overlay counts once here.
-        let mut converted_batches = 0usize;
-        // Renderer-owned transient cursor draws (0 or 1; overlay pass only).
-        let mut transient_draws = 0u64;
-        // Texture keys a textured batch wanted but could not resolve this frame.
-        let mut mesh_texture_fallbacks: Vec<ResourceKey> = Vec::new();
+        let mut counters = DrawCounters::default();
         let encode_started = Instant::now();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("cad-encoder"),
@@ -203,7 +205,7 @@ impl Renderer {
         // Measurement-only (ADR 0013 class 1): open the frame bracket on the
         // existing encoder (no extra submission). `gpu_time` is `None` on the
         // product configuration, so this is a no-op there.
-        if let Some(gpu_time) = self.gpu_time.as_ref() {
+        if let Some(gpu_time) = self.gpu.gpu_time.as_ref() {
             encoder.write_timestamp(&gpu_time.query_set, 0);
         }
         {
@@ -243,7 +245,7 @@ impl Renderer {
             // crate (the image pipeline's sampled texture moved to group 2). It is
             // frame-constant, so it is bound once here, outside the per-draw
             // state dedup.
-            if let Some(flags_bind_group) = self.flags_bind_group.as_ref() {
+            if let Some(flags_bind_group) = self.targets.flags_bind_group.as_ref() {
                 pass.set_bind_group(1, flags_bind_group, &[]);
             }
 
@@ -298,576 +300,47 @@ impl Renderer {
             // each (see `use_pulled` above); the legacy per-batch branch below
             // still runs for the residual unconverted opaque batches.
             if use_pulled {
-                // `use_pulled` requires `!cull.any_culled()`, so every batch keeps
-                // its runs and there is nothing to skip; only the reporting
-                // counters remain, and they read the cache-resident class byte
-                // instead of the ~200-byte `GpuBatch`.
-                for &i in opaque {
-                    if i == plan::TRANSIENT_CURSOR {
-                        // The transient cursor is only planned for the overlay pass,
-                        // which always passes `use_pulled == false`; the sentinel is
-                        // not a resident batch and the pulled path cannot draw it.
-                        debug_assert!(
-                            transient.is_none(),
-                            "the pulled path must never carry the transient sentinel"
-                        );
-                        continue;
-                    }
-                    // `batch_facts` is base-only, but `encode_frame` is also the
-                    // overlay pass's encoder and its `opaque` holds absolute
-                    // overlay indices. Overlay batches are run-free (enforced at
-                    // commit), so a missing entry is correctly class `0`; never
-                    // index the base-only table directly.
-                    let class = self.batch_facts.class.get(i).copied().unwrap_or(0);
-                    if class & plan::CLASS_INSTANCED != 0 {
-                        instanced_batches += 1;
-                    }
-                    if class & plan::CLASS_MESH != 0 {
-                        merged_mesh_batches += 1;
-                    }
-                    if class & plan::CLASS_ARC != 0 {
-                        arc_batches += 1;
-                    }
-                    if class != 0 {
-                        converted_batches += 1;
-                    }
-                }
-                // The merged-mesh class is drawn **before** the line class: with
-                // anti-aliased line strokes an overlapping line's sub-unit-coverage
-                // fringe composites over whatever is behind it, and the universal
-                // per-run path draws the meshes (plan order) before the lines, so
-                // drawing the mesh class first keeps the accelerated frame
-                // byte-identical to the universal one for a line crossing a mesh at
-                // equal depth (fenced by
-                // `accelerated_overlapping_ties_match_universal_pixels`). The tie
-                // itself is order-independent (the line's `LessEqual` beats the
-                // meshes' `Less`); only the fringe blend background depends on it.
-                if let (Some(pulled), Some(camera_bg)) = (
-                    self.pulled_mesh.as_ref(),
-                    self.pulled_camera_bind_group.as_ref(),
-                ) {
-                    for segment in &pulled.segments {
-                        if segment.mirror_split > 0 {
-                            if let Some(pipeline) = self.mesh_pulled_pipeline.as_ref() {
-                                encode_state.set_pipeline(&mut pass, pipeline);
-                                encode_state.set_bind_group0_static(&mut pass, camera_bg);
-                                encode_state.set_bind_group2(&mut pass, &segment.bind_group);
-                                pass.draw(0..segment.mirror_split, 0..1);
-                                mesh_draws += 1;
-                            }
-                        }
-                        if segment.index_count > segment.mirror_split {
-                            if let Some(pipeline) = self.mesh_pulled_mirrored_pipeline.as_ref() {
-                                encode_state.set_pipeline(&mut pass, pipeline);
-                                encode_state.set_bind_group0_static(&mut pass, camera_bg);
-                                encode_state.set_bind_group2(&mut pass, &segment.bind_group);
-                                pass.draw(segment.mirror_split..segment.index_count, 0..1);
-                                mesh_draws += 1;
-                            }
-                        }
-                    }
-                }
-                if let (Some(pulled), Some(pipeline), Some(camera_bg)) = (
-                    self.pulled_lines.as_ref(),
-                    self.line_pulled_pipeline.as_ref(),
-                    self.pulled_camera_bind_group.as_ref(),
-                ) {
-                    for segment in &pulled.segments {
-                        encode_state.set_pipeline(&mut pass, pipeline);
-                        encode_state.set_bind_group0_static(&mut pass, camera_bg);
-                        encode_state.set_bind_group2(&mut pass, &segment.bind_group);
-                        // Six unit-quad vertices expanded once per pulled instance
-                        // (the corners are selected from a constant table); the
-                        // instance index addresses this segment's storage buffer.
-                        pass.draw(0..6, 0..segment.instance_count);
-                        instanced_draws += 1;
-                    }
-                }
-                // The SDF conic class is residual on the accelerated tier: it has
-                // no pulled variant this round, so it draws per-run (universal
-                // style) after the pulled classes. This is the documented
-                // "pulled classes draw before residual" tie exception (ADR-0008).
-                let mut pending_arc: Option<(usize, u32, u32)> = None;
-                for &i in opaque {
-                    let batch = &self.batches[i];
-                    if !batch.instanced.is_empty() || !batch.mesh_runs.is_empty() {
-                        continue;
-                    }
-                    if !batch.arc_runs.is_empty() {
-                        for run in &batch.arc_runs {
-                            let start = self.arc_streams[run.stream as usize].base + run.offset;
-                            let end = start + run.count;
-                            if let Some((stream, _, pending_end)) = pending_arc {
-                                if stream == run.stream as usize && pending_end == start {
-                                    let start = pending_arc.map_or(0, |pending| pending.1);
-                                    pending_arc = Some((stream, start, end));
-                                    continue;
-                                }
-                            }
-                            if flush_pending_arc(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending_arc,
-                                &self.uniforms,
-                                arc_slots,
-                                &self.arc_streams,
-                                unit_quad_buffer,
-                                arc_pipeline,
-                            ) {
-                                arc_draws += 1;
-                            }
-                            pending_arc = Some((run.stream as usize, start, end));
-                        }
-                        continue;
-                    }
-                    // A pending SDF conic run precedes this legacy batch in plan
-                    // order: flush it before the legacy `draw_batch` so the
-                    // residual path never reorders the arc behind the batch (and
-                    // so a legacy batch between two arc batches cannot let their
-                    // runs coalesce across it).
-                    if flush_pending_arc(
-                        &mut pass,
-                        &mut encode_state,
-                        &mut pending_arc,
-                        &self.uniforms,
-                        arc_slots,
-                        &self.arc_streams,
-                        unit_quad_buffer,
-                        arc_pipeline,
-                    ) {
-                        arc_draws += 1;
-                    }
-                    let (bind_group, offset) = self.uniforms.binding(self.frame_slots[i] as usize);
-                    self.draw_resident_batch(
-                        &mut pass,
-                        &mut encode_state,
-                        i,
-                        bind_group,
-                        offset,
-                        line_pipeline,
-                        if self.batches[i].mirrored {
-                            mesh_pipeline_mirrored
-                        } else {
-                            mesh_pipeline
-                        },
-                        false,
-                        &mut mesh_texture_fallbacks,
-                    );
-                }
-                if flush_pending_arc(
+                self.encode_pulled_opaque(
                     &mut pass,
                     &mut encode_state,
-                    &mut pending_arc,
-                    &self.uniforms,
+                    &mut counters,
+                    opaque,
+                    transient,
                     arc_slots,
-                    &self.arc_streams,
                     unit_quad_buffer,
                     arc_pipeline,
-                ) {
-                    arc_draws += 1;
-                }
+                    line_pipeline,
+                    mesh_pipeline,
+                    mesh_pipeline_mirrored,
+                );
             } else {
-                let mut pending: Option<(usize, u32, u32)> = None;
-                let mut pending_mesh: Option<(usize, u32, u32)> = None;
-                let mut pending_arc: Option<(usize, u32, u32)> = None;
-                for &i in opaque {
-                    if i == plan::TRANSIENT_CURSOR {
-                        // Renderer-owned transient cursor (ADR 0028): not a resident
-                        // batch, so flush every pending coalesced run first (its
-                        // sorted position is between those batches), then draw its
-                        // own instanced run. It is opaque-only and carries pick key
-                        // 0, so the id/pick pass (which never sees this list) can
-                        // never resolve it.
-                        let Some((buffer, count, slot)) =
-                            transient.filter(|(_, count, _)| *count > 0)
-                        else {
-                            continue;
-                        };
-                        if flush_pending_mesh(
-                            &mut pass,
-                            &mut encode_state,
-                            &mut pending_mesh,
-                            &self.uniforms,
-                            chunk_slots,
-                            &self.mesh_chunks,
-                            mesh_pipeline_merged,
-                            mesh_pipeline_merged_mirrored,
-                        ) {
-                            mesh_draws += 1;
-                        }
-                        if flush_pending_arc(
-                            &mut pass,
-                            &mut encode_state,
-                            &mut pending_arc,
-                            &self.uniforms,
-                            arc_slots,
-                            &self.arc_streams,
-                            unit_quad_buffer,
-                            arc_pipeline,
-                        ) {
-                            arc_draws += 1;
-                        }
-                        if flush_pending_run(
-                            &mut pass,
-                            &mut encode_state,
-                            &mut pending,
-                            &self.uniforms,
-                            stream_slots,
-                            &self.instance_streams,
-                            unit_quad_buffer,
-                            line_instanced_pipeline,
-                        ) {
-                            instanced_draws += 1;
-                        }
-                        let (bind_group, offset) = self.uniforms.binding(slot as usize);
-                        draw_instance_run(
-                            &mut pass,
-                            &mut encode_state,
-                            unit_quad_buffer,
-                            buffer,
-                            bind_group,
-                            offset,
-                            0,
-                            count,
-                            line_instanced_pipeline,
-                        );
-                        transient_draws += 1;
-                        continue;
-                    }
-                    // Skip a batch that provably emits nothing this frame: it owns
-                    // runs, none of which survives the cull, so its per-class branch
-                    // below is a pure no-op (no draw, no pending-run flush). The
-                    // reporting counters still fold it in — they count accepted
-                    // converted batches, not emitted draws. `class` is one
-                    // cache-resident byte, so the skipped entries cost almost
-                    // nothing (the old scan read the ~200-byte `GpuBatch`). The
-                    // table is base-only; the overlay pass also calls this encoder
-                    // with absolute overlay indices, and those batches are
-                    // run-free, so a missing entry is class `0`.
-                    let class = self.batch_facts.class.get(i).copied().unwrap_or(0);
-                    if class != 0 {
-                        converted_batches += 1;
-                        if class & plan::CLASS_MESH != 0 {
-                            merged_mesh_batches += 1;
-                        }
-                        if class & plan::CLASS_INSTANCED != 0 {
-                            instanced_batches += 1;
-                        }
-                        if class & plan::CLASS_ARC != 0 {
-                            arc_batches += 1;
-                        }
-                        if !self.encode_emit_mask.participates(i) {
-                            continue;
-                        }
-                    }
-                    let batch = &self.batches[i];
-                    let has_mesh = !batch.mesh_runs.is_empty();
-                    let has_line = !batch.instanced.is_empty();
-                    let has_arc = !batch.arc_runs.is_empty();
-                    if !has_mesh && !has_line && !has_arc {
-                        // Legacy per-batch draw: flush every pending run.
-                        if flush_pending_mesh(
-                            &mut pass,
-                            &mut encode_state,
-                            &mut pending_mesh,
-                            &self.uniforms,
-                            chunk_slots,
-                            &self.mesh_chunks,
-                            mesh_pipeline_merged,
-                            mesh_pipeline_merged_mirrored,
-                        ) {
-                            mesh_draws += 1;
-                        }
-                        if flush_pending_arc(
-                            &mut pass,
-                            &mut encode_state,
-                            &mut pending_arc,
-                            &self.uniforms,
-                            arc_slots,
-                            &self.arc_streams,
-                            unit_quad_buffer,
-                            arc_pipeline,
-                        ) {
-                            arc_draws += 1;
-                        }
-                        if flush_pending_run(
-                            &mut pass,
-                            &mut encode_state,
-                            &mut pending,
-                            &self.uniforms,
-                            stream_slots,
-                            &self.instance_streams,
-                            unit_quad_buffer,
-                            line_instanced_pipeline,
-                        ) {
-                            instanced_draws += 1;
-                        }
-                        let (bind_group, offset) =
-                            self.uniforms.binding(self.frame_slots[i] as usize);
-                        self.draw_resident_batch(
-                            &mut pass,
-                            &mut encode_state,
-                            i,
-                            bind_group,
-                            offset,
-                            line_pipeline,
-                            if self.batches[i].mirrored {
-                                mesh_pipeline_mirrored
-                            } else {
-                                mesh_pipeline
-                            },
-                            false,
-                            &mut mesh_texture_fallbacks,
-                        );
-                        continue;
-                    }
-                    if has_mesh {
-                        // A batch over the vertex cap contributes several runs (one
-                        // per piece); a normal batch one.
-                        for run in &batch.mesh_runs {
-                            // Culled chunk: skip this run entirely (never drawn,
-                            // never charged). The next visible run's offset is not
-                            // contiguous with the pending run across the gap, so a
-                            // merge can never span a culled chunk.
-                            if !cull.mesh_visible(run.chunk as usize) {
-                                continue;
-                            }
-                            let contiguous = matches!(
-                                pending_mesh,
-                                Some((chunk, _, end))
-                                    if chunk == run.chunk as usize && end == run.index_offset
-                            );
-                            if contiguous {
-                                let (chunk, start, _) = pending_mesh.expect("contiguous mesh run");
-                                pending_mesh =
-                                    Some((chunk, start, run.index_offset + run.index_count));
-                                continue;
-                            }
-                            if flush_pending_mesh(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending_mesh,
-                                &self.uniforms,
-                                chunk_slots,
-                                &self.mesh_chunks,
-                                mesh_pipeline_merged,
-                                mesh_pipeline_merged_mirrored,
-                            ) {
-                                mesh_draws += 1;
-                            }
-                            // A new mesh run starts: flush the pending line run so the
-                            // mesh keeps its interleaved position among the lines.
-                            if flush_pending_arc(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending_arc,
-                                &self.uniforms,
-                                arc_slots,
-                                &self.arc_streams,
-                                unit_quad_buffer,
-                                arc_pipeline,
-                            ) {
-                                arc_draws += 1;
-                            }
-                            if flush_pending_run(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending,
-                                &self.uniforms,
-                                stream_slots,
-                                &self.instance_streams,
-                                unit_quad_buffer,
-                                line_instanced_pipeline,
-                            ) {
-                                instanced_draws += 1;
-                            }
-                            pending_mesh = Some((
-                                run.chunk as usize,
-                                run.index_offset,
-                                run.index_offset + run.index_count,
-                            ));
-                        }
-                    }
-                    if has_line {
-                        // Instanced batch: draw each of its runs in order. A batch
-                        // over the stream cap contributes several runs; a normal
-                        // batch one.
-                        for run in &batch.instanced {
-                            // Culled chunk: skip this run entirely. The next
-                            // visible run's offset is not contiguous with the
-                            // pending run across the gap, so no merge spans a
-                            // culled chunk.
-                            if !cull.stream_visible(run.stream as usize) {
-                                continue;
-                            }
-                            // Global instance index within the stream's buffer
-                            // (`base` is 0 on the universal tier, where each
-                            // stream owns its buffer).
-                            let base = self.instance_streams[run.stream as usize].base;
-                            let start = base + run.offset;
-                            let end = start + run.count;
-                            if let Some((stream, _, pending_end)) = pending {
-                                if stream == run.stream as usize && pending_end == start {
-                                    let start = pending.map_or(0, |pending| pending.1);
-                                    pending = Some((stream, start, end));
-                                    continue;
-                                }
-                            }
-                            // This line run cannot extend the pending run, so the
-                            // line-coalescing window ends here. If a line run is
-                            // actually pending (a draw is about to be issued), flush
-                            // the pending merged-mesh run *first* so a mesh that
-                            // would otherwise merge across this line batch keeps its
-                            // legacy position relative to it: legacy order for
-                            // `mesh A + overlay A`, line, `mesh B` is
-                            // `A.tri, A.overlay, line, B.tri`. Without this flush the
-                            // merged `A+B.tri` run would draw after the line. Exact
-                            // depth ties still resolve line-wins, but non-exact
-                            // coplanar fragments could flip on other vendors.
-                            // A pending SDF conic run precedes this line in plan
-                            // order: flush it before starting the line run.
-                            if flush_pending_arc(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending_arc,
-                                &self.uniforms,
-                                arc_slots,
-                                &self.arc_streams,
-                                unit_quad_buffer,
-                                arc_pipeline,
-                            ) {
-                                arc_draws += 1;
-                            }
-                            if pending.is_some()
-                                && flush_pending_mesh(
-                                    &mut pass,
-                                    &mut encode_state,
-                                    &mut pending_mesh,
-                                    &self.uniforms,
-                                    chunk_slots,
-                                    &self.mesh_chunks,
-                                    mesh_pipeline_merged,
-                                    mesh_pipeline_merged_mirrored,
-                                )
-                            {
-                                mesh_draws += 1;
-                            }
-                            if flush_pending_run(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending,
-                                &self.uniforms,
-                                stream_slots,
-                                &self.instance_streams,
-                                unit_quad_buffer,
-                                line_instanced_pipeline,
-                            ) {
-                                instanced_draws += 1;
-                            }
-                            pending = Some((run.stream as usize, start, end));
-                        }
-                    }
-                    if has_arc {
-                        // SDF conic runs coalesce only with adjacent conic runs in
-                        // the same stream. A non-contiguous run flushes the pending
-                        // conic run, then any pending mesh/line run, so plan order is
-                        // preserved (arcs and lines are both `LessEqual`+depth-write,
-                        // so an equal-depth arc-vs-line tie is decided by plan order).
-                        for run in &batch.arc_runs {
-                            // Culled chunk: skip this conic run entirely.
-                            if !cull.arc_visible(run.stream as usize) {
-                                continue;
-                            }
-                            let start = self.arc_streams[run.stream as usize].base + run.offset;
-                            let end = start + run.count;
-                            if let Some((stream, _, pending_end)) = pending_arc {
-                                if stream == run.stream as usize && pending_end == start {
-                                    let start = pending_arc.map_or(0, |pending| pending.1);
-                                    pending_arc = Some((stream, start, end));
-                                    continue;
-                                }
-                            }
-                            if flush_pending_arc(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending_arc,
-                                &self.uniforms,
-                                arc_slots,
-                                &self.arc_streams,
-                                unit_quad_buffer,
-                                arc_pipeline,
-                            ) {
-                                arc_draws += 1;
-                            }
-                            if flush_pending_mesh(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending_mesh,
-                                &self.uniforms,
-                                chunk_slots,
-                                &self.mesh_chunks,
-                                mesh_pipeline_merged,
-                                mesh_pipeline_merged_mirrored,
-                            ) {
-                                mesh_draws += 1;
-                            }
-                            if flush_pending_run(
-                                &mut pass,
-                                &mut encode_state,
-                                &mut pending,
-                                &self.uniforms,
-                                stream_slots,
-                                &self.instance_streams,
-                                unit_quad_buffer,
-                                line_instanced_pipeline,
-                            ) {
-                                instanced_draws += 1;
-                            }
-                            pending_arc = Some((run.stream as usize, start, end));
-                        }
-                    }
-                }
-                if flush_pending_mesh(
+                self.encode_universal_opaque(
                     &mut pass,
                     &mut encode_state,
-                    &mut pending_mesh,
-                    &self.uniforms,
+                    &mut counters,
+                    opaque,
+                    transient,
+                    cull,
+                    stream_slots,
                     chunk_slots,
-                    &self.mesh_chunks,
+                    arc_slots,
+                    unit_quad_buffer,
+                    line_pipeline,
+                    line_instanced_pipeline,
+                    arc_pipeline,
+                    mesh_pipeline,
+                    mesh_pipeline_mirrored,
                     mesh_pipeline_merged,
                     mesh_pipeline_merged_mirrored,
-                ) {
-                    mesh_draws += 1;
-                }
-                if flush_pending_arc(
-                    &mut pass,
-                    &mut encode_state,
-                    &mut pending_arc,
-                    &self.uniforms,
-                    arc_slots,
-                    &self.arc_streams,
-                    unit_quad_buffer,
-                    arc_pipeline,
-                ) {
-                    arc_draws += 1;
-                }
-                if flush_pending_run(
-                    &mut pass,
-                    &mut encode_state,
-                    &mut pending,
-                    &self.uniforms,
-                    stream_slots,
-                    &self.instance_streams,
-                    unit_quad_buffer,
-                    line_instanced_pipeline,
-                ) {
-                    instanced_draws += 1;
-                }
+                );
             }
             // Pass 2 — transparent, back-to-front. Depth writes are off so each
             // blended layer composites over the already-resolved opaque pass.
             for &i in transparent {
-                let (bind_group, offset) = self.uniforms.binding(self.frame_slots[i] as usize);
+                let (bind_group, offset) = self
+                    .arena
+                    .uniforms
+                    .binding(self.arena.frame_slots[i] as usize);
                 self.draw_resident_batch(
                     &mut pass,
                     &mut encode_state,
@@ -875,24 +348,27 @@ impl Renderer {
                     bind_group,
                     offset,
                     line_pipeline,
-                    if self.batches[i].mirrored {
+                    if self.scene.batches[i].mirrored {
                         mesh_pipeline_mirrored_transparent
                     } else {
                         mesh_pipeline_transparent
                     },
                     true,
-                    &mut mesh_texture_fallbacks,
+                    &mut counters.mesh_texture_fallbacks,
                 );
             }
             // Pass 3 — raster images, after opaque/transparent geometry. Full
             // draw-order interleaving with geometry batches is NOT implemented;
             // images are ordered among themselves by ascending draw_order.
             for &i in draw_images {
-                let (bind_group, offset) = self.uniforms.binding(self.image_slots[i] as usize);
+                let (bind_group, offset) = self
+                    .arena
+                    .uniforms
+                    .binding(self.arena.image_slots[i] as usize);
                 draw_image(
                     &mut pass,
                     &mut encode_state,
-                    &self.images[i],
+                    &self.scene.images[i],
                     bind_group,
                     offset,
                     image_pipeline,
@@ -918,20 +394,21 @@ impl Renderer {
         let encode_ms = encode_started.elapsed().as_secs_f64() * 1000.0;
 
         // Deterministic order for the surfaced fallback list.
+        let mut mesh_texture_fallbacks = counters.mesh_texture_fallbacks;
         mesh_texture_fallbacks.sort();
         mesh_texture_fallbacks.dedup();
 
         EncodeOutcome {
             encoder,
             encode_state,
-            instanced_draws,
-            instanced_batches,
-            mesh_draws,
-            merged_mesh_batches,
-            arc_draws,
-            arc_batches,
-            converted_batches,
-            transient_draws,
+            instanced_draws: counters.instanced_draws,
+            instanced_batches: counters.instanced_batches,
+            mesh_draws: counters.mesh_draws,
+            merged_mesh_batches: counters.merged_mesh_batches,
+            arc_draws: counters.arc_draws,
+            arc_batches: counters.arc_batches,
+            converted_batches: counters.converted_batches,
+            transient_draws: counters.transient_draws,
             mesh_texture_fallbacks,
             encode_ms,
         }
@@ -949,20 +426,20 @@ impl Renderer {
         encode_state: &mut EncodeState,
         mask_slots: &[(u32, Option<u32>)],
     ) {
-        if self.masks.is_empty() {
+        if self.scene.masks.is_empty() {
             return;
         }
-        let Some(mask_pipeline) = self.mask_pipeline.as_ref() else {
+        let Some(mask_pipeline) = self.pipelines.mask_pipeline.as_ref() else {
             return;
         };
-        for (mask, &(fill_slot, frame_slot)) in self.masks.iter().zip(mask_slots.iter()) {
-            let (bind_group, offset) = self.uniforms.binding(fill_slot as usize);
+        for (mask, &(fill_slot, frame_slot)) in self.scene.masks.iter().zip(mask_slots.iter()) {
+            let (bind_group, offset) = self.arena.uniforms.binding(fill_slot as usize);
             encode_state.set_pipeline(pass, mask_pipeline);
             masks::draw_mask(pass, encode_state, mask, bind_group, offset);
             if let (Some(frame_slot), Some(frame_pipeline)) =
-                (frame_slot, self.mask_frame_pipeline.as_ref())
+                (frame_slot, self.pipelines.mask_frame_pipeline.as_ref())
             {
-                let (bind_group, offset) = self.uniforms.binding(frame_slot as usize);
+                let (bind_group, offset) = self.arena.uniforms.binding(frame_slot as usize);
                 encode_state.set_pipeline(pass, frame_pipeline);
                 masks::draw_mask_frame(pass, encode_state, mask, bind_group, offset);
             }

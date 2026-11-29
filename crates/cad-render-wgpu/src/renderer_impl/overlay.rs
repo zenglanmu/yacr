@@ -61,7 +61,7 @@ impl Renderer {
     /// universal tier, 64 B on the accelerated tier (the same buffers double as
     /// pulled storage). The transient cursor's buffer/packing must match it.
     pub(super) fn transient_line_stride(&self) -> u32 {
-        if self.render_tier == RenderTier::Accelerated {
+        if self.scene.render_tier == RenderTier::Accelerated {
             plan::PULLED_LINE_STRIDE
         } else {
             plan::LINE_INSTANCE_STRIDE
@@ -80,19 +80,19 @@ impl Renderer {
     /// revisions or commits — it is the Phase 2a transient path (ADR 0028).
     pub fn set_cursor_transient(&mut self, cursor: Option<cad_scene::TransientCursor>) -> bool {
         let cursor = cursor.filter(|cursor| !cursor.segments.is_empty());
-        if self.cursor_transient == cursor {
+        if self.scene.cursor_transient == cursor {
             return false;
         }
         self.repack_cursor_transient(&cursor);
-        self.cursor_transient = cursor;
-        self.cursor_transient_dirty = true;
+        self.scene.cursor_transient = cursor;
+        self.scene.cursor_transient_dirty = true;
         true
     }
 
     /// Pack `cursor`'s instances at the live pipeline stride.
     fn repack_cursor_transient(&mut self, cursor: &Option<cad_scene::TransientCursor>) {
         let stride = self.transient_line_stride();
-        self.cursor_transient_packed = cursor
+        self.scene.cursor_transient_packed = cursor
             .as_ref()
             .map(|cursor| {
                 plan::transient_instance_bytes(&plan::pack_transient_cursor(cursor), stride)
@@ -102,7 +102,7 @@ impl Renderer {
 
     /// The transient cursor last set by [`Self::set_cursor_transient`].
     pub fn cursor_transient(&self) -> Option<&cad_scene::TransientCursor> {
-        self.cursor_transient.as_ref()
+        self.scene.cursor_transient.as_ref()
     }
 
     /// Ensure the transient cursor's fixed-size instance buffer exists and
@@ -114,26 +114,26 @@ impl Renderer {
     /// or rebuild drops the buffer but keeps the CPU cursor/packed bytes, so the
     /// next render recreates and re-uploads without a new producer input.
     pub(super) fn sync_cursor_transient_buffer(&mut self) {
-        if self.cursor_transient.is_none() {
-            self.cursor_transient_dirty = false;
+        if self.scene.cursor_transient.is_none() {
+            self.scene.cursor_transient_dirty = false;
             return;
         }
-        let (Some(device), Some(queue)) = (self.device.clone(), self.queue.clone()) else {
+        let (Some(device), Some(queue)) = (self.gpu.device.clone(), self.gpu.queue.clone()) else {
             return;
         };
         let stride = self.transient_line_stride();
         // A device generation change keeps the CPU cursor but marks it dirty: the
         // live tier's pipeline stride is only known after attach, so repack here
         // (56 B universal / 64 B accelerated) before uploading.
-        if self.cursor_transient_dirty {
-            let cursor = self.cursor_transient.clone();
+        if self.scene.cursor_transient_dirty {
+            let cursor = self.scene.cursor_transient.clone();
             self.repack_cursor_transient(&cursor);
         }
         let size = u64::from(stride) * cad_scene::MAX_TRANSIENT_CURSOR_SEGMENTS as u64;
-        let created = match self.cursor_transient_buffer.as_ref() {
+        let created = match self.scene.cursor_transient_buffer.as_ref() {
             Some(buffer) if buffer.size() >= size => false,
             _ => {
-                self.cursor_transient_buffer =
+                self.scene.cursor_transient_buffer =
                     Some(device.create_buffer(&wgpu::BufferDescriptor {
                         label: Some("cad-cursor-transient"),
                         size,
@@ -143,13 +143,13 @@ impl Renderer {
                 true
             }
         };
-        if created || self.cursor_transient_dirty {
-            if let Some(buffer) = self.cursor_transient_buffer.as_ref() {
-                if !self.cursor_transient_packed.is_empty() {
-                    queue.write_buffer(buffer, 0, &self.cursor_transient_packed);
+        if created || self.scene.cursor_transient_dirty {
+            if let Some(buffer) = self.scene.cursor_transient_buffer.as_ref() {
+                if !self.scene.cursor_transient_packed.is_empty() {
+                    queue.write_buffer(buffer, 0, &self.scene.cursor_transient_packed);
                 }
             }
-            self.cursor_transient_dirty = false;
+            self.scene.cursor_transient_dirty = false;
         }
     }
 
@@ -166,23 +166,25 @@ impl Renderer {
         camera_position: [f32; 3],
         transient: Option<&cad_scene::TransientCursor>,
     ) -> OverlayPlan {
-        let mut overlay: Vec<usize> = (self.base_end..self.batches.len()).collect();
+        let mut overlay: Vec<usize> = (self.scene.base_end..self.scene.batches.len()).collect();
         // Every resident overlay batch was staged legacy and admitted by the
         // commit's overlay-run rejection; the base-only `batch_facts` (built over
         // `[0, base_end)`) therefore describes no overlay batch, and the overlay
         // encode pass safely looks a missing class up as `0`.
         debug_assert!(
-            self.batches[self.base_end..].iter().all(|batch| {
-                batch.instanced.is_empty()
-                    && batch.mesh_runs.is_empty()
-                    && batch.arc_runs.is_empty()
-            }),
+            self.scene.batches[self.scene.base_end..]
+                .iter()
+                .all(|batch| {
+                    batch.instanced.is_empty()
+                        && batch.mesh_runs.is_empty()
+                        && batch.arc_runs.is_empty()
+                }),
             "overlay batches must be run-free (staged legacy)"
         );
         let mut entries: Vec<BatchOrderEntry> = overlay
             .iter()
             .map(|&index| {
-                let batch = &self.batches[index];
+                let batch = &self.scene.batches[index];
                 BatchOrderEntry {
                     draw_order: batch.draw_order,
                     alpha: batch.alpha,
@@ -281,20 +283,24 @@ impl Renderer {
     pub(super) fn copy_base_to_overlay(&self, encoder: &mut wgpu::CommandEncoder) {
         encoder.copy_texture_to_texture(
             wgpu::TexelCopyTextureInfo {
-                texture: self.target.as_ref().expect("base target"),
+                texture: self.targets.target.as_ref().expect("base target"),
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyTextureInfo {
-                texture: self.overlay_target.as_ref().expect("overlay target"),
+                texture: self
+                    .targets
+                    .overlay_target
+                    .as_ref()
+                    .expect("overlay target"),
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::Extent3d {
-                width: self.target_size.0.max(1),
-                height: self.target_size.1.max(1),
+                width: self.targets.target_size.0.max(1),
+                height: self.targets.target_size.1.max(1),
                 depth_or_array_layers: 1,
             },
         );
@@ -333,37 +339,49 @@ impl Renderer {
                 .iter()
                 .chain(plan.transparent.iter())
                 .filter(|&&index| index != plan::TRANSIENT_CURSOR)
-                .all(|&index| self.batches[index].texture.is_none()
-                    && self.batches[index].pbr.is_none()),
+                .all(|&index| self.scene.batches[index].texture.is_none()
+                    && self.scene.batches[index].pbr.is_none()),
             "overlay batches must stay untextured/solid"
         );
         // The overlay always draws at 1×. When MSAA is on, `ui_geometry` holds
         // the single-sample twin of the base set; when it is off, the base set is
         // already 1× and is reused.
-        let ui = self.ui_geometry.as_ref();
+        let ui = self.pipelines.ui_geometry.as_ref();
         let line_pipeline = ui.map_or_else(
-            || self.line_pipeline.as_ref().expect("line pipeline"),
+            || {
+                self.pipelines
+                    .line_pipeline
+                    .as_ref()
+                    .expect("line pipeline")
+            },
             |pipelines| &pipelines.line,
         );
         let line_instanced_pipeline = ui.map_or_else(
             || {
-                self.line_instanced_pipeline
+                self.pipelines
+                    .line_instanced_pipeline
                     .as_ref()
                     .expect("instanced line pipeline")
             },
             |pipelines| &pipelines.line_instanced,
         );
         let arc_pipeline = ui.map_or_else(
-            || self.arc_pipeline.as_ref().expect("arc pipeline"),
+            || self.pipelines.arc_pipeline.as_ref().expect("arc pipeline"),
             |pipelines| &pipelines.arc,
         );
         let mesh_pipeline = ui.map_or_else(
-            || self.mesh_pipeline.as_ref().expect("mesh pipeline"),
+            || {
+                self.pipelines
+                    .mesh_pipeline
+                    .as_ref()
+                    .expect("mesh pipeline")
+            },
             |pipelines| &pipelines.mesh,
         );
         let mesh_pipeline_mirrored = ui.map_or_else(
             || {
-                self.mesh_pipeline_mirrored
+                self.pipelines
+                    .mesh_pipeline_mirrored
                     .as_ref()
                     .expect("mirrored mesh pipeline")
             },
@@ -371,7 +389,8 @@ impl Renderer {
         );
         let mesh_pipeline_transparent = ui.map_or_else(
             || {
-                self.mesh_pipeline_transparent
+                self.pipelines
+                    .mesh_pipeline_transparent
                     .as_ref()
                     .expect("transparent mesh pipeline")
             },
@@ -379,7 +398,8 @@ impl Renderer {
         );
         let mesh_pipeline_mirrored_transparent = ui.map_or_else(
             || {
-                self.mesh_pipeline_mirrored_transparent
+                self.pipelines
+                    .mesh_pipeline_mirrored_transparent
                     .as_ref()
                     .expect("transparent mirrored mesh pipeline")
             },
@@ -387,7 +407,8 @@ impl Renderer {
         );
         let mesh_pipeline_merged = ui.map_or_else(
             || {
-                self.mesh_pipeline_merged
+                self.pipelines
+                    .mesh_pipeline_merged
                     .as_ref()
                     .expect("merged mesh pipeline")
             },
@@ -395,17 +416,23 @@ impl Renderer {
         );
         let mesh_pipeline_merged_mirrored = ui.map_or_else(
             || {
-                self.mesh_pipeline_merged_mirrored
+                self.pipelines
+                    .mesh_pipeline_merged_mirrored
                     .as_ref()
                     .expect("mirrored merged mesh pipeline")
             },
             |pipelines| &pipelines.mesh_merged_mirrored,
         );
         let image_pipeline = ui.map_or_else(
-            || self.image_pipeline.as_ref().expect("image pipeline"),
+            || {
+                self.pipelines
+                    .image_pipeline
+                    .as_ref()
+                    .expect("image pipeline")
+            },
             |pipelines| &pipelines.image,
         );
-        let unit_quad_buffer = self.unit_quad_buffer.as_ref().expect("unit quad");
+        let unit_quad_buffer = self.pipelines.unit_quad_buffer.as_ref().expect("unit quad");
         let outcome = self.encode_frame(
             device,
             overlay_view,

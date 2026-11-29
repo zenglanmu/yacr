@@ -60,7 +60,7 @@ impl EntityBatchIndex {
 
     /// Number of entities with a resident range.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(super) fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.ranges.len()
     }
 }

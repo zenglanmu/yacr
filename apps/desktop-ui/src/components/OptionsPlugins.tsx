@@ -37,23 +37,18 @@
 // never dropped at the top of the dialog. The native file input is visually
 // hidden but driven by the visible "Install plugin…" button.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, CSSProperties, KeyboardEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent } from 'react';
 import { invoke } from '../host/invoke.ts';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n } from '../context.ts';
 import {
-  canDisable,
-  canUninstall,
   pluginFileProblem,
   pluginFileProblemKey,
-  pluginRowDomId,
-  pluginState,
-  pluginStateKey,
   scanDiagnostics,
   vendorSettledSummary,
 } from '../options/plugins-view.ts';
-import type { PluginState, VendorSettledSummary } from '../options/plugins-view.ts';
+import type { VendorSettledSummary } from '../options/plugins-view.ts';
 import {
   installPluginFile,
   lastVendorSettled,
@@ -64,33 +59,31 @@ import {
 } from '../plugins/plugin-manager.ts';
 import type { PluginMutationResult, PluginRow, PluginStatusFrame } from '../plugins/types.ts';
 import {
-  OPTIONS_BADGE,
   OPTIONS_BANNER,
   OPTIONS_BANNER_TEXT,
-  OPTIONS_CONFIRM,
   OPTIONS_CONFIRM_TEXT,
   OPTIONS_DIAGNOSTICS,
   OPTIONS_DIAGNOSTICS_LIST,
   OPTIONS_HELP,
-  OPTIONS_PILL,
-  OPTIONS_PILL_ACTIVE,
-  OPTIONS_PILL_INVALID,
-  OPTIONS_PILL_PENDING,
-  OPTIONS_PLUGIN_ACTIONS,
-  OPTIONS_PLUGIN_BUTTONS,
   OPTIONS_PLUGIN_LIST,
-  OPTIONS_PLUGIN_META,
-  OPTIONS_PLUGIN_META_VALUE,
-  OPTIONS_PLUGIN_NAME,
-  OPTIONS_PLUGIN_NAME_TEXT,
-  OPTIONS_PLUGIN_ROW,
-  OPTIONS_PLUGIN_ROW_RULE,
   OPTIONS_SECTION_LABEL,
-  OPTIONS_STATE,
 } from '../popup/popup-layout.ts';
-
-/** The one radio group (one decoder at a time). */
-const DECODER_GROUP = 'options-plugin-decoder';
+import {
+  DIAGNOSTICS_LABEL,
+  EMPTY,
+  FILE_INPUT_ID,
+  FILE_NAME,
+  INSTALL_FILE_ID,
+  INSTALL_HINT_ID,
+  INSTALL_PANEL,
+  INSTALL_ROW,
+  INSTALL_WARNING_ID,
+  INTRO_ID,
+  REFUSAL,
+  ROOT,
+} from './options-plugins-styles.ts';
+import { PluginRowItem, rowIds } from './OptionsPluginRow.tsx';
+import { PluginsStatusView } from './OptionsPluginsStates.tsx';
 
 /**
  * Keys that move between rows.
@@ -102,14 +95,6 @@ const DECODER_GROUP = 'options-plugin-decoder';
  */
 const RADIO_FOCUS_KEYS = new Set(['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End']);
 
-/** The file input is driven by the visible install button. */
-const FILE_INPUT_ID = 'options-plugin-file';
-
-const INTRO_ID = 'options-plugins-intro';
-const INSTALL_HINT_ID = 'options-plugin-install-hint';
-const INSTALL_FILE_ID = 'options-plugin-install-file';
-const INSTALL_WARNING_ID = 'options-plugin-install-warning';
-
 /** The tab's load states; the frame itself is the fourth (ready). */
 type Phase =
   | { readonly kind: 'loading' }
@@ -120,107 +105,6 @@ type Phase =
 interface Refusal {
   readonly reason: string;
 }
-
-/** The four ids one row needs (a plugin id may contain dots, so it is stemmed). */
-function rowIds(id: string) {
-  const stem = pluginRowDomId(id);
-  return {
-    radio: `options-plugin-radio-${stem}`,
-    meta: `options-plugin-meta-${stem}`,
-    state: `options-plugin-state-${stem}`,
-    confirm: `options-plugin-uninstall-${stem}`,
-  };
-}
-
-/** The tint of one state pill; `disabled` keeps the shared neutral surface. */
-function pillStyle(state: PluginState): CSSProperties {
-  switch (state) {
-    case 'active':
-      return OPTIONS_PILL_ACTIVE;
-    case 'pendingRestart':
-      return OPTIONS_PILL_PENDING;
-    case 'invalid':
-      return OPTIONS_PILL_INVALID;
-    default:
-      return {};
-  }
-}
-
-/** The user-plugin badge is the only accented badge; built-in keeps the neutral one. */
-const USER_BADGE: CSSProperties = Object.freeze({
-  ...OPTIONS_BADGE,
-  color: 'var(--accent-text)',
-  borderColor: 'var(--accent-text)',
-});
-
-const RADIO: CSSProperties = Object.freeze({
-  width: 14,
-  height: 14,
-  margin: '2px 0 0',
-  accentColor: 'var(--accent)',
-});
-
-/** The install panel: the shared confirmation box, stacked. */
-const INSTALL_PANEL: CSSProperties = Object.freeze({
-  ...OPTIONS_CONFIRM,
-  marginTop: 0,
-  flexDirection: 'column',
-  alignItems: 'stretch',
-  gap: 8,
-});
-
-/** The refusal band: same box, danger edge. */
-const REFUSAL: CSSProperties = Object.freeze({
-  ...INSTALL_PANEL,
-  borderColor: 'var(--danger)',
-});
-
-const FILE_NAME: CSSProperties = Object.freeze({
-  margin: 0,
-  fontFamily: 'var(--font-mono)',
-  fontSize: 12,
-  lineHeight: 1.4,
-  color: 'var(--text)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-});
-
-/** The title/intro rows of the tab. */
-const ROOT: CSSProperties = Object.freeze({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 10,
-  minWidth: 0,
-});
-
-const INSTALL_ROW: CSSProperties = Object.freeze({
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  flexWrap: 'wrap',
-});
-
-const EMPTY: CSSProperties = Object.freeze({
-  margin: 0,
-  padding: '10px 12px',
-  border: '1px dashed var(--line-soft)',
-  borderRadius: 'var(--radius)',
-  fontSize: 11,
-  lineHeight: 1.5,
-  color: 'var(--text-muted)',
-  textAlign: 'center',
-});
-
-/** The mono line under a diagnostics list ("Plugin scan"). */
-const DIAGNOSTICS_LABEL: CSSProperties = Object.freeze({
-  margin: '7px 0 0',
-  fontFamily: 'var(--font-ui)',
-  fontSize: 10.5,
-  letterSpacing: '.4px',
-  textTransform: 'uppercase',
-  color: 'var(--text-muted)',
-});
 
 export function OptionsPlugins() {
   const { t } = useI18n();
@@ -425,65 +309,18 @@ export function OptionsPlugins() {
     </div>
   ) : null;
 
-  if (phase.kind === 'loading') {
+  if (phase.kind !== 'ready' || !frame || frame.supported !== true) {
     return (
-      <section aria-label={t('plugins.title')} aria-busy="true" style={ROOT}>
-        {banner}
-        <div style={OPTIONS_STATE} role="status" aria-live="polite">
-          <Icon name="spinner" size={20} className="spin" />
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-dim)' }}>{t('plugins.loading')}</p>
-        </div>
-      </section>
+      <PluginsStatusView
+        phase={phase}
+        frame={frame}
+        scan={scan}
+        banner={banner}
+        onRetry={() => { void load(); }}
+      />
     );
   }
 
-  if (phase.kind === 'failed') {
-    return (
-      <section aria-label={t('plugins.title')} style={ROOT}>
-        {banner}
-        <div style={OPTIONS_STATE}>
-          <Icon name="alert" size={22} style={{ color: 'var(--danger)' }} />
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-dim)' }} title={phase.error}>
-            {t('plugins.errorLoad')}
-          </p>
-          <Button icon="undo" onClick={() => { void load(); }}>{t('plugins.refresh')}</Button>
-        </div>
-      </section>
-    );
-  }
-
-  // `supported: false` is a carrier answer, not an error: name the carrier and
-  // offer no install/uninstall path that could only fail.
-  if (!frame || frame.supported !== true) {
-    return (
-      <section aria-label={t('plugins.title')} style={ROOT}>
-        {banner}
-        <div style={OPTIONS_STATE}>
-          <Icon name="alert" size={22} style={{ color: 'var(--text-muted)' }} />
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-dim)' }}>
-            {t('plugins.unsupported')}
-          </p>
-          {typeof frame?.carrier === 'string' && frame.carrier.trim().length > 0 ? (
-            <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-muted)' }}>
-              {frame.carrier}
-            </code>
-          ) : null}
-          {/* The registry's own refusal is the reason this carrier is unsupported;
-              naming the carrier alone would hide why. */}
-          {scan.length > 0 ? (
-            <ul style={{ ...OPTIONS_DIAGNOSTICS_LIST, textAlign: 'left', margin: 0 }}>
-              {scan.map((line, index) => (
-                <li key={`unsupported-${index}`} style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>
-                  {line}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <Button icon="undo" onClick={() => { void load(); }}>{t('plugins.refresh')}</Button>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section aria-label={t('plugins.title')} aria-busy={busy || undefined} style={ROOT}>
@@ -499,123 +336,21 @@ export function OptionsPlugins() {
           <p style={EMPTY}>{t('plugins.empty')}</p>
         ) : (
           <ul style={OPTIONS_PLUGIN_LIST}>
-            {rows.map((row, index) => {
-              const state = pluginState(row);
-              const ids = rowIds(row.id);
-              const userPlugin = canUninstall(row);
-              return (
-                <li
-                  key={row.id}
-                  style={index === 0 ? OPTIONS_PLUGIN_ROW : { ...OPTIONS_PLUGIN_ROW, ...OPTIONS_PLUGIN_ROW_RULE }}
-                >
-                  <input
-                    id={ids.radio}
-                    type="radio"
-                    name={DECODER_GROUP}
-                    style={RADIO}
-                    checked={row.enabled === true}
-                    disabled={busy}
-                    aria-describedby={`${ids.meta} ${ids.state}`}
-                    onChange={() => setEnabled(row, true)}
-                    onKeyDown={event => moveRadioFocus(event, row.id)}
-                  />
-                  <div style={{ minWidth: 0 }}>
-                    <div style={OPTIONS_PLUGIN_NAME}>
-                      <label
-                        htmlFor={ids.radio}
-                        style={OPTIONS_PLUGIN_NAME_TEXT}
-                        title={row.name}
-                      >
-                        {row.name}
-                      </label>
-                      <span
-                        style={userPlugin ? USER_BADGE : OPTIONS_BADGE}
-                        title={`${t('plugins.source')}: ${t(userPlugin ? 'plugins.userBadge' : 'plugins.builtinBadge')}`}
-                      >
-                        {t(userPlugin ? 'plugins.userBadge' : 'plugins.builtinBadge')}
-                      </span>
-                    </div>
-                    <div id={ids.meta} style={OPTIONS_PLUGIN_META}>
-                      <span>
-                        {t('plugins.id')}{' '}
-                        <span style={OPTIONS_PLUGIN_META_VALUE}>{row.id}</span>
-                      </span>
-                      <span>
-                        {t('plugins.version')}{' '}
-                        <span style={OPTIONS_PLUGIN_META_VALUE}>{row.version}</span>
-                      </span>
-                      <span>
-                        ABI <span style={OPTIONS_PLUGIN_META_VALUE}>{row.abi}</span>
-                      </span>
-                    </div>
-                  </div>
-                  <div style={OPTIONS_PLUGIN_ACTIONS}>
-                    {/* The host's exact manifest finding (`manifest_missing`,
-                        `manifest_invalid`, ...) stays in the tooltip; the pill
-                        itself carries the user-facing state. */}
-                    <span
-                      id={ids.state}
-                      style={{ ...OPTIONS_PILL, ...pillStyle(state) }}
-                      title={state === 'invalid' ? row.status : undefined}
-                    >
-                      {t(pluginStateKey(state))}
-                    </span>
-                    <div style={OPTIONS_PLUGIN_BUTTONS}>
-                      {canDisable(row) ? (
-                        <Button size="xs" disabled={busy} onClick={() => setEnabled(row, false)}>
-                          {t('plugins.disable')}
-                        </Button>
-                      ) : (
-                        <Button size="xs" disabled={busy} onClick={() => setEnabled(row, true)}>
-                          {t('plugins.enable')}
-                        </Button>
-                      )}
-                      {/* While the inline confirmation is open it owns the one
-                          Uninstall action; a second identical trigger in the
-                          same row would make the choice ambiguous. */}
-                      {userPlugin && confirmUninstall !== row.id ? (
-                        <Button
-                          size="xs"
-                          icon="trash"
-                          iconSize={12}
-                          disabled={busy}
-                          title={t('plugins.uninstallConfirm')}
-                          onClick={() => setConfirmUninstall(row.id)}
-                        >
-                          {t('plugins.uninstall')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                  {confirmUninstall === row.id ? (
-                    <div
-                      role="group"
-                      aria-label={`${t('plugins.uninstall')} ${row.name}`}
-                      style={{ ...OPTIONS_CONFIRM, gridColumn: '1 / -1' }}
-                    >
-                      <p id={ids.confirm} style={OPTIONS_CONFIRM_TEXT}>{t('plugins.uninstallConfirm')}</p>
-                      <Button
-                        size="xs"
-                        aria-describedby={ids.confirm}
-                        onClick={() => cancelUninstall(row)}
-                      >
-                        {t('plugins.cancel')}
-                      </Button>
-                      <Button
-                        ref={uninstallConfirmRef}
-                        size="xs"
-                        variant="chip"
-                        disabled={busy}
-                        aria-describedby={ids.confirm}
-                        onClick={() => remove(row)}
-                      >
-                        {t('plugins.uninstall')}
-                      </Button>
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
+            {rows.map((row, index) => (
+              <PluginRowItem
+                key={row.id}
+                row={row}
+                index={index}
+                busy={busy}
+                confirming={confirmUninstall === row.id}
+                uninstallConfirmRef={uninstallConfirmRef}
+                onSetEnabled={setEnabled}
+                onMoveFocus={moveRadioFocus}
+                onAskUninstall={entry => setConfirmUninstall(entry.id)}
+                onCancelUninstall={cancelUninstall}
+                onUninstall={remove}
+              />
+            ))}
           </ul>
         )}
       </fieldset>

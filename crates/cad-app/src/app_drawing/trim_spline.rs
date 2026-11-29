@@ -104,7 +104,7 @@ impl SplineTarget {
     /// `cad_geometry::expand_spline_source`). A failure here is
     /// `InvalidInput` — the stored definition is malformed, not an unsupported
     /// capability.
-    pub(super) fn new(
+    pub(crate) fn new(
         degree: u32,
         knots: &[f64],
         control_points: &[Point3],
@@ -131,7 +131,7 @@ impl SplineTarget {
     }
 
     /// The target's world length (a sampled polyline length; see the constant).
-    pub(super) fn length(&self) -> f64 {
+    pub(crate) fn length(&self) -> f64 {
         self.length
     }
 
@@ -142,7 +142,7 @@ impl SplineTarget {
     /// still recognised as closed by [`cad_domain::is_closed_spline`]. A closed
     /// curve has no free end, so TRIM/EXTEND/LENGTHEN refuse or split it by name
     /// instead of treating its seam as an ordinary endpoint.
-    pub(super) fn is_closed(&self, tol: f64) -> bool {
+    pub(crate) fn is_closed(&self, tol: f64) -> bool {
         cad_domain::is_closed_spline(self.closed, self.curve.control_points(), tol)
     }
 
@@ -154,7 +154,7 @@ impl SplineTarget {
     }
 
     /// The expanded geometry the cuts are resolved against.
-    pub(super) fn geometry(&self) -> SemanticGeometry {
+    pub(crate) fn geometry(&self) -> SemanticGeometry {
         self.geometry.clone()
     }
 
@@ -164,7 +164,7 @@ impl SplineTarget {
     /// `u` outside `[0, 1]` is clamped to the domain rather than extrapolated.
     /// Every caller here passes a parameter that is already inside it (a cut, a
     /// pick projection, or a window end).
-    pub(super) fn point_at(&self, u: f64) -> Point3 {
+    pub(crate) fn point_at(&self, u: f64) -> Point3 {
         self.curve.evaluate(self.parameter(u))
     }
 
@@ -175,7 +175,7 @@ impl SplineTarget {
     /// absorbs the sampled cut's own chord error, `2 × extent × 1e-4` on top of the
     /// caller's world tolerance. A hit farther away than that is rejected, never
     /// snapped onto the curve: a cut belongs on the target, not near it.
-    pub(super) fn param_of(&self, point: Point3, world_tol: f64) -> Option<f64> {
+    pub(crate) fn param_of(&self, point: Point3, world_tol: f64) -> Option<f64> {
         let tolerance = (self.extent * SAMPLED_CUT_CHORD_FRACTION).max(world_tol)
             * SAMPLED_CUT_TOLERANCE_MARGIN;
         let native = cad_geometry::invert_point(&self.curve, point, tolerance)?;
@@ -189,7 +189,7 @@ impl SplineTarget {
     /// perpendicular) and an ARC (own radial direction) follow. No distance bound
     /// applies, and `_world_tol` is unused for the same reason; a spline's nearest
     /// point is the one projection it has.
-    pub(super) fn project_param(&self, pick: Point3, _world_tol: f64) -> Option<f64> {
+    pub(crate) fn project_param(&self, pick: Point3, _world_tol: f64) -> Option<f64> {
         let (native, _) = nearest_point_parameter(&self.curve, pick)?;
         Some(self.normalised(native))
     }
@@ -200,7 +200,7 @@ impl SplineTarget {
     /// both ends are points of the original spline; a span that cannot keep
     /// `degree + 1` control points is refused by name instead of returning a
     /// degenerate curve.
-    pub(super) fn with_span(&self, u0: f64, fraction: f64) -> Result<SemanticGeometry, String> {
+    pub(crate) fn with_span(&self, u0: f64, fraction: f64) -> Result<SemanticGeometry, String> {
         if !u0.is_finite() || !fraction.is_finite() || fraction <= 0.0 {
             return Err(
                 "TRIM would reduce the target spline to nothing: the kept span is below the \

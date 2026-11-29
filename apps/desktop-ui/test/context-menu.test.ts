@@ -264,7 +264,8 @@ test('placement opens down-right, flips near an edge and clamps inside the windo
 
 test('App mounts the overlay, dispatches through the shared funnel and closes on Escape', async () => {
   const app = await readAppSource();
-  assert.ok(app.includes("import { ContextMenu } from './components/ContextMenu.tsx';"));
+  // The overlay is mounted by the rendered chrome (`shell/ShellChrome.tsx`).
+  assert.ok(app.includes("import { ContextMenu } from '../components/ContextMenu.tsx';"));
   assert.match(app, /<ContextMenu\b/);
   // One dispatch path: the same `runCommand` the ribbon and command line use.
   assert.match(app, /if \(item\.command\) shell\.runCommand\(item\.command\);/);

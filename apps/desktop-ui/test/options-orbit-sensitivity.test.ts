@@ -112,7 +112,13 @@ test('the orbit sensitivity is a generic real percentage row, written through ca
 
   // Rendered by the shared real (decimal) editor, not a bespoke control: the
   // same row, unit suffix and `step="any"` the snap spacing uses.
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The generic field editors split out of the dialog (`OptionControl.tsx`,
+  // re-exported through `OptionsFields.tsx`).
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(!dialog.includes('orbitSensitivity'), 'no special case for this field');
   assert.ok(dialog.includes("case 'real':"), 'the decimal editor renders this row');
   assert.ok(dialog.includes("step={decimal ? 'any' : undefined}"));

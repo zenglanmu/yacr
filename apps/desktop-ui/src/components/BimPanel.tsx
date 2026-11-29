@@ -46,6 +46,8 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { invoke } from '../host/invoke.ts';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
+import { ComponentRow, SKELETON_ROWS } from './BimPanelRows.tsx';
+import { BimPropertyBar } from './BimPanelFilter.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
   BIM_PAGE_SIZE,
@@ -53,8 +55,6 @@ import {
   bimFacetActive,
   bimFilterActive,
   bimPageInfo,
-  bimValueKindKey,
-  bimOperatorKey,
   bimDraftValueKind,
   buildBimPropertyFilter,
   bimPropertyDraft,
@@ -69,7 +69,6 @@ import {
   bimRowViews,
   bimTotalsView,
 } from '../bim/bim-view.ts';
-import type { BimRowView } from '../bim/bim-view.ts';
 import { createBimStore } from '../bim/bim-store.ts';
 import type { BimStore } from '../bim/bim-store.ts';
 import { closeBimPanel } from '../bim/panel.ts';
@@ -81,82 +80,6 @@ export interface BimPanelProps {
   readonly variant?: BimPanelVariant;
 }
 
-/** The skeleton's row bars. */
-const SKELETON_ROWS = [0, 1, 2, 3];
-
-/** One labelled field pair in a row's context column. */
-function RowField({ label, value }: { readonly label: string; readonly value: BimRowView['level'] }) {
-  const { t } = useI18n();
-  return (
-    <span className="bim__pair">
-      <span className="bim__pair-label">{label}</span>
-      <span className={['bim__pair-value', value.unset ? 'is-unset' : ''].filter(Boolean).join(' ')}>
-        {value.unset ? t(BIM_UNSET_KEY) : value.value}
-      </span>
-    </span>
-  );
-}
-
-/** One component row: a real button, so Tab reaches every row and Enter selects. */
-function ComponentRow({
-  row,
-  view,
-  onSelect,
-}: {
-  readonly row: { readonly entityIds: readonly number[] };
-  readonly view: BimRowView;
-  readonly onSelect: () => void;
-}) {
-  const { t } = useI18n();
-  const unset = t(BIM_UNSET_KEY);
-  const title = view.name.unset ? t('bim.row.select_hint') : `${view.name.value} — ${t('bim.row.select_hint')}`;
-  const hasTags = view.evidence.raw !== null || row.entityIds.length > 1 || view.properties.length > 0;
-  return (
-    <li className="bim__item">
-      <button
-        type="button"
-        className="bim__row"
-        title={title}
-        aria-disabled={view.selectable ? undefined : true}
-        onClick={() => { if (view.selectable) onSelect(); }}
-      >
-        <span className="bim__row-main">
-          <span className={['bim__category', view.category.unset ? 'is-unset' : ''].filter(Boolean).join(' ')}>
-            {view.category.unset ? unset : view.category.value}
-          </span>
-          <span className={['bim__name', view.name.unset ? 'is-unset' : ''].filter(Boolean).join(' ')}>
-            {view.name.unset ? unset : view.name.value}
-          </span>
-        </span>
-        <span className="bim__row-context">
-          <RowField label={t('bim.field.level')} value={view.level} />
-          <RowField label={t('bim.field.type')} value={view.type} />
-          <RowField label={t('bim.field.material')} value={view.material} />
-        </span>
-        {hasTags ? (
-          <span className="bim__row-tags">
-            {view.evidence.raw === null ? null : (
-              <span className={['bim__tag', view.evidence.key ? 'is-evidence' : 'is-raw'].filter(Boolean).join(' ')}>
-                {view.evidence.key ? t(view.evidence.key) : view.evidence.raw}
-              </span>
-            )}
-            {row.entityIds.length > 1 ? (
-              <span className="bim__tag is-parts" title={t('bim.row.parts_hint', { count: view.entityCount })}>
-                {t('bim.row.parts', { count: view.entityCount })}
-              </span>
-            ) : null}
-            {view.properties.length > 0 ? (
-              <span className="bim__tag is-props" title={view.properties.join('\n')}>
-                <Icon name="properties" size={11} />
-                <span>{view.properties.join(' · ')}</span>
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-      </button>
-    </li>
-  );
-}
 
 export function BimPanel({ variant = 'window' }: BimPanelProps) {
   const { t } = useI18n();
@@ -437,115 +360,21 @@ export function BimPanel({ variant = 'window' }: BimPanelProps) {
               </div>
             ) : null}
 
-            <div className="bim__property-bar">
-              <Button
-                ref={propertyTriggerRef}
-                variant="ghost"
-                size="xs"
-                icon="filter"
-                iconSize={13}
-                aria-expanded={propertyOpen}
-                onClick={toggleProperty}
-              >
-                {t('bim.property.title')}
-              </Button>
-              {applied ? (
-                <span className="bim__applied">
-                  <span className="bim__applied-text" title={t('bim.property.applied', {
-                    pset: applied.pset,
-                    property: applied.property,
-                    op: t(bimOperatorKey(applied.op)),
-                    value: String(applied.value.value),
-                  })}>
-                    {t('bim.property.applied', {
-                      pset: applied.pset,
-                      property: applied.property,
-                      op: t(bimOperatorKey(applied.op)),
-                      value: String(applied.value.value),
-                    })}
-                  </span>
-                  <IconButton
-                    icon="close"
-                    size="xs"
-                    iconSize={12}
-                    label={t('bim.property.remove')}
-                    onClick={removeProperty}
-                  />
-                </span>
-              ) : null}
-            </div>
-
-            {propertyOpen ? (
-              <form className="bim__form" aria-label={t('bim.property.title')} onKeyDown={onFormKeyDown} onSubmit={event => {
-                event.preventDefault();
-                applyProperty();
-              }}>
-                <label className="bim__field">
-                  <span className="bim__field-label">{t('bim.property.pset')}</span>
-                  <input
-                    ref={psetRef}
-                    type="text"
-                    className="bim__input"
-                    value={draft.pset}
-                    placeholder={t('bim.property.pset_placeholder')}
-                    aria-invalid={draftError ? true : undefined}
-                    autoComplete="off"
-                    spellCheck={false}
-                    onChange={event => { setDraftEntry({ pset: event.target.value }); }}
-                  />
-                </label>
-                <label className="bim__field">
-                  <span className="bim__field-label">{t('bim.property.name')}</span>
-                  <input
-                    type="text"
-                    className="bim__input"
-                    value={draft.property}
-                    placeholder={t('bim.property.name_placeholder')}
-                    aria-invalid={draftError ? true : undefined}
-                    autoComplete="off"
-                    spellCheck={false}
-                    onChange={event => { setDraftEntry({ property: event.target.value }); }}
-                  />
-                </label>
-                <div className="bim__field-row">
-                  <label className="bim__field bim__field--op">
-                    <span className="bim__field-label">{t('bim.property.op')}</span>
-                    <select
-                      className="bim__input bim__select"
-                      value={draft.op}
-                      onChange={event => { setDraftEntry({ op: event.target.value as BimPropertyDraft['op'] }); }}
-                    >
-                      <option value="eq">{t('bim.property.op.eq')}</option>
-                      <option value="ne">{t('bim.property.op.ne')}</option>
-                      <option value="contains">{t('bim.property.op.contains')}</option>
-                    </select>
-                  </label>
-                  <label className="bim__field bim__field--value">
-                    <span className="bim__field-label">
-                      {t('bim.property.value')}
-                      {propertyKind === null ? null : (
-                        <em className="bim__kind">{t(bimValueKindKey(propertyKind))}</em>
-                      )}
-                    </span>
-                    <input
-                      type="text"
-                      className="bim__input"
-                      value={draft.value}
-                      placeholder={t('bim.property.value_placeholder')}
-                      aria-invalid={draftError ? true : undefined}
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={event => { setDraftEntry({ value: event.target.value }); }}
-                    />
-                  </label>
-                </div>
-                {draftError ? <p className="bim__form-error" role="alert">{t(draftError)}</p> : null}
-                <div className="bim__form-actions">
-                  <Button variant="ghost" size="xs" onClick={closeProperty}>{t('tool.cancel')}</Button>
-                  <Button variant="solid" size="xs" type="submit">{t('bim.property.apply')}</Button>
-                </div>
-              </form>
-            ) : null}
+            <BimPropertyBar
+              open={propertyOpen}
+              triggerRef={propertyTriggerRef}
+              psetRef={psetRef}
+              draft={draft}
+              draftError={draftError}
+              kind={propertyKind}
+              applied={applied}
+              onToggle={toggleProperty}
+              onDraftEntry={setDraftEntry}
+              onApply={applyProperty}
+              onClose={closeProperty}
+              onRemove={removeProperty}
+              onFormKeyDown={onFormKeyDown}
+            />
           </div>
 
           <div className="bim__result">

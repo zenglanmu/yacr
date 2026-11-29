@@ -277,7 +277,7 @@ struct ParsedAssignments {
 }
 
 impl ParsedAssignments {
-    fn parse(
+    pub(crate) fn parse(
         drawing: &cad_db::DrawingDatabase,
         session: &SessionState,
         assignments: &[SysVarAssignment],

@@ -1,0 +1,158 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl ExtendedCommandId {
+    /// Whether the command needs Work mode.
+    pub fn requires_work_mode(self) -> bool {
+        matches!(
+            self,
+            Self::CenterMark
+                | Self::CenterLine
+                | Self::NCopy
+                | Self::CopyToLayer
+                | Self::DashCopyToLayer
+                | Self::CDOrder
+                | Self::Flatten
+                | Self::XPlode
+                | Self::BTrim
+                | Self::BExtend
+                | Self::Change
+                | Self::ChProp
+                | Self::Array
+                | Self::DashArray
+                | Self::ArrayClassic
+                | Self::Blend
+                | Self::BreakLine
+                // Wave 9's MULTILEADER edits and the TOLERANCE frame write rows;
+                // `MLEDIT`/`-MLEDIT` edit the two-LINE subset of a multiline.
+                | Self::MLeaderAlign
+                | Self::MLeaderEdit
+                | Self::MLeaderCollect
+                | Self::Tolerance
+                | Self::MlEdit
+                | Self::DashMlEdit
+                | Self::DashBlock
+                | Self::DashBoundary
+                | Self::DashInsert
+                | Self::DashHatch
+                | Self::DashHatchEdit
+                | Self::ExOffset
+                | Self::LayerStateSave
+                | Self::MView
+                | Self::PageSetup
+                | Self::DashPageSetup
+                | Self::PageSetupIn
+                | Self::DashPageSetupIn
+                // Wave 16 raster-image authoring writes one entity row (attach)
+                // or rewrites one selected image's clip or display transfer.
+                | Self::ImageAttach
+                | Self::ImageClip
+                | Self::ImageAdjust
+                | Self::DashImageAdjust
+                // TABLE / -TABLE insert one table row; TABLEDIT rewrites one
+                // selected table's cell text (or its merge spans); MATCHCELL
+                // copies a cell style and TABLESTYLE rewrites the table's style
+                // snapshot and re-resolves the inheriting cells.
+                | Self::TableCreate
+                | Self::DashTable
+                | Self::TableEdit
+                | Self::MatchCell
+                | Self::TableStyleList
+                // Wave 26 annotation writes: TXTEXP inserts outline polylines and
+                // deletes the text sources; ARCTEXT inserts per-character TEXT rows
+                // and consumes the selected text entities.
+                | Self::TextExplode
+                | Self::ArcText
+                // Wave 26 paper-space writes: per-viewport layer overrides, viewport
+                // grids, paper-relative block/text scaling.
+                | Self::MvSetup
+                | Self::PsbScale
+                | Self::PstScale
+                // Wave 28: CHSPACE rewrites the selected entities' geometry and
+                // space in one transaction, so it is a drawing write.
+                | Self::ChSpace
+                // Wave 26 viewport alignment writes one layout patch each.
+                | Self::AlignSpace
+                | Self::VpSync
+                // Wave 27: SHP2BLK defines blocks and rewrites entity rows,
+                // MINSERT inserts block references, ADDSELECTED inserts one
+                // entity. Every one is an entity/block-table write.
+                | Self::Shp2Blk
+                | Self::MInsert
+                | Self::AddSelected
+                // XCLIP writes one INSERT display attribute (the clip
+                // boundary) through the display-transaction path; CLIP/CLIPIT
+                // write the same image/block clip models from a boundary.
+                | Self::Xclip
+                | Self::Clip
+                | Self::ClipIt
+                // Wave 31: `BASE` and `LIMITS` are the two graduated
+                // vector-header writes (`$INSBASE`, `$LIMMIN`/`$LIMMAX`). Both
+                // are document mutations, so both are Work-only; their bare
+                // forms are the read-only reports (`cad_db::drawing::header_geometry`).
+                | Self::BasePoint
+                | Self::DrawingLimits
+                // ADR-0036 phase C1: the seven primitive families create one
+                // exact `Body3d` row (one transaction / one undo step), so they
+                // are drawing writes and no longer Viewer-legal refusals.
+                | Self::Box
+                | Self::Wedge
+                | Self::Pyramid
+                | Self::Cylinder
+                | Self::Sphere
+                | Self::Cone
+                | Self::Torus
+                // ADR-0036 phase C2: the three booleans replace selected bodies
+                // with one combined body (one transaction / one undo step), so
+                // they are drawing writes too.
+                | Self::Union
+                | Self::Subtract
+                | Self::Intersect
+                // ADR-0061 P-MESH-1b: MESHREPAIR/MESHREBUILD rewrite the one
+                // selected mesh (one transaction / one undo step).
+                | Self::MeshRepair
+                | Self::MeshRebuild
+                // ADR-0061 P-MESH-2/3: refine/smooth/cap rewrite mesh rows.
+                | Self::MeshRefine
+                | Self::MeshSmooth
+                | Self::MeshCap
+                // ADR-0036: CHAMFEREDGE and PRESSPULL rewrite one exact body in
+                // place (one transaction / one undo step), so they are drawing
+                // writes too.
+                | Self::ChamferEdge
+                | Self::Shell
+                | Self::GeomConstraint
+                | Self::ExtrudeCut
+                | Self::PressPull
+                // EXTRUDE inserts one new exact body from the selected profile.
+                | Self::Extrude
+                // FOLLOWME/RECTANGROTATED/PIE insert drawing rows.
+                | Self::FollowMe
+                | Self::RectangRotated | Self::Pie
+                // PAINT writes the table; MATERIALS is read-only.
+                | Self::Paint
+                // XEDGES inserts one LINE per stored display-edge segment (one
+                // transaction / one undo step), so it is a drawing write.
+                | Self::Xedges
+                // ADR-0055 M3: the block-attribute command family writes block
+                // definition members and/or INSERT value rows. BURST explodes
+                // and converts values to text. ATTDISP (a display setting) and
+                // BATTMAN (a report) are deliberately absent.
+                | Self::AttDef
+                | Self::DashAttDef
+                | Self::AttEdit
+                | Self::DashAttEdit
+                | Self::AttIpEdit
+                | Self::EAttEdit
+                | Self::Gatte
+                | Self::AttRedef
+                | Self::AttSync
+                | Self::BattOrder
+                | Self::Burst
+                // DIMREASSOC restores the measured value by clearing a dimension
+                // text override (one transaction / one undo step), so it is a
+                // drawing write. DIMREASSOCIATE stays a payload-free report.
+                | Self::DimReassoc
+        )
+    }
+}

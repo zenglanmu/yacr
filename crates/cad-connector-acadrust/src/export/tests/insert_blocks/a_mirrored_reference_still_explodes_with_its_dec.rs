@@ -1,0 +1,383 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+#[test]
+pub(crate) fn a_mirrored_reference_still_explodes_with_its_declared_reason() {
+    let mut builder = base_builder();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(1),
+            entities: vec![EntityId(2)],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(BlockId(1), "MIRRORED", p(0.0, 0.0, 0.0))
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            2,
+            SemanticGeometry::Line {
+                start: p(0.0, 0.0, 0.0),
+                end: p(1.0, 0.0, 0.0),
+            },
+            SpaceId::Block(BlockId(1)),
+            0,
+        ))
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            1,
+            SemanticGeometry::Insert {
+                block: BlockId(1),
+                transform: mirror_at(p(4.0, 0.0, 0.0)),
+                attributes: Vec::new(),
+            },
+            SpaceId::Model,
+            0,
+        ))
+        .unwrap();
+    let database = builder.finish().unwrap();
+
+    let (bytes, report) = export_db(&database);
+    let conversions: Vec<&crate::export::ExportDiagnostic> = report
+        .entries
+        .iter()
+        .filter(|entry| entry.code == "export.converted.insert")
+        .collect();
+    assert_eq!(
+        conversions.len(),
+        1,
+        "exactly one declared conversion: {:?}",
+        report.entries
+    );
+    assert!(
+        conversions[0].message.contains("mirrored"),
+        "the reason says what cannot be expressed: {}",
+        conversions[0].message
+    );
+
+    // The members are still exported (exploded), mirrored, as a real LINE.
+    let document = read_document(&bytes);
+    assert_eq!(count_records(&bytes, "INSERT"), 0);
+    assert!(
+        document.block_records.get("MIRRORED").is_none(),
+        "a reference that cannot be a record must not leave a dead definition behind"
+    );
+    let lines: Vec<&acadrust::entities::Line> = document
+        .entities()
+        .filter_map(|entity| match entity {
+            EntityType::Line(line) => Some(line),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 1);
+    assert!((lines[0].start - Vector3::new(4.0, 0.0, 0.0)).length() < 1e-9);
+    assert!((lines[0].end - Vector3::new(3.0, 0.0, 0.0)).length() < 1e-9);
+    // The reference was reached, so the definition is not also reported as an
+    // unrelated unreferenced block.
+    assert!(
+        report
+            .entries
+            .iter()
+            .all(|entry| entry.code != "export.dropped.unreferenced_block"),
+        "{:?}",
+        report.entries
+    );
+}
+#[test]
+pub(crate) fn a_definition_without_a_table_name_still_explodes_with_its_reason() {
+    let mut builder = base_builder();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(1),
+            entities: vec![EntityId(2)],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            2,
+            SemanticGeometry::Line {
+                start: p(0.0, 0.0, 0.0),
+                end: p(1.0, 0.0, 0.0),
+            },
+            SpaceId::Block(BlockId(1)),
+            0,
+        ))
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            1,
+            SemanticGeometry::Insert {
+                block: BlockId(1),
+                transform: placement(p(3.0, 0.0, 0.0), 0.0, [1.0; 3]),
+                attributes: Vec::new(),
+            },
+            SpaceId::Model,
+            0,
+        ))
+        .unwrap();
+    let database = builder.finish().unwrap();
+
+    let (bytes, report) = export_db(&database);
+    assert_eq!(count_records(&bytes, "INSERT"), 0);
+    let conversions: Vec<&crate::export::ExportDiagnostic> = report
+        .entries
+        .iter()
+        .filter(|entry| entry.code == "export.converted.insert")
+        .collect();
+    assert_eq!(conversions.len(), 1, "{:?}", report.entries);
+    assert!(
+        conversions[0].message.contains("no registered table name"),
+        "{}",
+        conversions[0].message
+    );
+    match &read_entities(&bytes)[0] {
+        EntityType::Line(line) => {
+            assert!((line.start - Vector3::new(3.0, 0.0, 0.0)).length() < 1e-9);
+        }
+        other => panic!("expected the exploded LINE, got {other:?}"),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// XCLIP
+// ---------------------------------------------------------------------------
+/// A database with a named block and one clipped model-space reference.
+pub(crate) fn clipped_database(clip: cad_domain::BlockClip) -> DrawingDatabase {
+    clipped_database_with_scale(clip, [1.0; 3])
+}
+/// The same, with an explicit reference scale (used by the depth-band tests).
+pub(crate) fn clipped_database_with_scale(
+    clip: cad_domain::BlockClip,
+    scale: [f64; 3],
+) -> DrawingDatabase {
+    let mut builder = base_builder();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(1),
+            entities: vec![EntityId(2)],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(BlockId(1), "WINDOW", p(0.0, 0.0, 0.0))
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            2,
+            SemanticGeometry::Line {
+                start: p(-5.0, -5.0, 0.0),
+                end: p(5.0, 5.0, 0.0),
+            },
+            SpaceId::Block(BlockId(1)),
+            0,
+        ))
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            1,
+            SemanticGeometry::Insert {
+                block: BlockId(1),
+                transform: placement(p(10.0, 20.0, 0.0), std::f64::consts::FRAC_PI_6, scale),
+                attributes: Vec::new(),
+            },
+            SpaceId::Model,
+            0,
+        ))
+        .unwrap();
+    builder
+        .set_entity_render_attributes(
+            EntityId(1),
+            EntityRenderAttributes {
+                clip: Some(clip),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    builder.finish().unwrap()
+}
+pub(crate) fn model_clip(database: &DrawingDatabase) -> Option<BlockClip> {
+    database
+        .entities()
+        .filter(|entity| entity.space == SpaceId::Model)
+        .find(|entity| matches!(entity.geometry, SemanticGeometry::Insert { .. }))
+        .and_then(|entity| database.entity_render_attributes(entity.id).clip)
+}
+#[test]
+pub(crate) fn a_rotated_clipped_reference_round_trips_its_block_local_boundary() {
+    let stored = BlockClip::new(vec![[-2.0, -1.0], [3.0, 4.0]], true, true);
+    let database = clipped_database(stored.clone());
+    let (bytes, report) = export_db(&database);
+    assert!(
+        report
+            .entries
+            .iter()
+            .all(|entry| entry.code != "export.xclip_clip_dropped"),
+        "the clip is written: {:?}",
+        report.entries
+    );
+    assert_eq!(count_records(&bytes, "SPATIAL_FILTER"), 1);
+    assert_eq!(count_records(&bytes, "INSERT"), 1);
+
+    let reimported = import_bytes(&bytes);
+    let restored = model_clip(&reimported).expect("the boundary comes back");
+    assert_vertices_close(&restored.vertices, &stored.vertices);
+    assert!(restored.inside);
+    assert!(restored.visible);
+    assert!(restored.is_active());
+}
+#[test]
+pub(crate) fn an_inverted_clip_is_declared_and_not_written() {
+    // The format has no clip-mode field, so an inverted region cannot be stored;
+    // the reference is still a real INSERT, and the boundary is refused by name.
+    let database = clipped_database(BlockClip::new(vec![[-2.0, -1.0], [3.0, 4.0]], false, true));
+    let (bytes, report) = export_db(&database);
+    let dropped: Vec<&crate::export::ExportDiagnostic> = report
+        .entries
+        .iter()
+        .filter(|entry| entry.code == "export.xclip_clip_dropped")
+        .collect();
+    assert_eq!(dropped.len(), 1, "{:?}", report.entries);
+    assert!(
+        dropped[0].message.contains("inverted"),
+        "the reason names the missing clip mode: {}",
+        dropped[0].message
+    );
+    assert_eq!(
+        count_records(&bytes, "INSERT"),
+        1,
+        "the reference itself is still written"
+    );
+    assert_eq!(count_records(&bytes, "SPATIAL_FILTER"), 0);
+    let reimported = import_bytes(&bytes);
+    assert!(
+        model_clip(&reimported).is_none(),
+        "an inverted boundary is not silently written as an inside one"
+    );
+}
+#[test]
+pub(crate) fn a_clip_on_an_exploded_reference_is_reported_with_the_explosion_reason() {
+    let mut builder = base_builder();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(1),
+            entities: vec![EntityId(2)],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(BlockId(1), "MIRRORED", p(0.0, 0.0, 0.0))
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            2,
+            SemanticGeometry::Line {
+                start: p(0.0, 0.0, 0.0),
+                end: p(1.0, 0.0, 0.0),
+            },
+            SpaceId::Block(BlockId(1)),
+            0,
+        ))
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            1,
+            SemanticGeometry::Insert {
+                block: BlockId(1),
+                transform: mirror_at(p(4.0, 0.0, 0.0)),
+                attributes: Vec::new(),
+            },
+            SpaceId::Model,
+            0,
+        ))
+        .unwrap();
+    builder
+        .set_entity_render_attributes(
+            EntityId(1),
+            EntityRenderAttributes {
+                clip: Some(BlockClip::new(vec![[-1.0, -1.0], [1.0, 1.0]], true, true)),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let database = builder.finish().unwrap();
+
+    let (_, report) = export_db(&database);
+    let dropped: Vec<&crate::export::ExportDiagnostic> = report
+        .entries
+        .iter()
+        .filter(|entry| entry.code == "export.xclip_clip_dropped")
+        .collect();
+    assert_eq!(dropped.len(), 1, "{:?}", report.entries);
+    assert!(
+        dropped[0].message.contains("exploded") && dropped[0].message.contains("mirrored"),
+        "the reason says the reference itself could not be written: {}",
+        dropped[0].message
+    );
+}
+
+// ---------------------------------------------------------------------------
+// real fixture
+// ---------------------------------------------------------------------------
+pub(crate) fn fixture_bytes(path: &str) -> Vec<u8> {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    std::fs::read(root.join(path)).expect("fixture readable")
+}
+#[test]
+pub(crate) fn a_real_fixture_keeps_its_block_instances_across_a_save() {
+    // `entities.dxf` (QCAD sample) references two named model-space blocks, so
+    // this is a real source file rather than a hand-built database.
+    let imported = import_bytes(&fixture_bytes("fixtures/dxf/qcad-examples/entities.dxf"));
+    let before = model_insert_geometries(&imported);
+    assert!(
+        !before.is_empty(),
+        "precondition: the fixture has model-space block references"
+    );
+    // The definitions the references name (anonymous, INSERT-unreferenced
+    // definitions such as a dimension's `*D` picture block are regenerated by the
+    // dimension writer, not preserved by name).
+    let names: Vec<String> = imported
+        .entities()
+        .filter(|entity| entity.space == SpaceId::Model)
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Insert { block, .. } => imported.block_name(*block),
+            _ => None,
+        })
+        .map(str::to_string)
+        .collect();
+    assert!(
+        !names.is_empty(),
+        "precondition: the fixture names its blocks"
+    );
+
+    let (bytes, report) = export_db(&imported);
+    assert!(
+        report
+            .entries
+            .iter()
+            .all(|entry| entry.code != "export.converted.insert"),
+        "every reference in the fixture is representable: {:?}",
+        report.entries
+    );
+
+    let reimported = import_bytes(&bytes);
+    let after = model_insert_geometries(&reimported);
+    assert_eq!(
+        before.len(),
+        after.len(),
+        "instance count survives the save"
+    );
+    for (index, (a, b)) in before.iter().zip(after.iter()).enumerate() {
+        assert_transform_close(b, a, &format!("fixture instance {index}"));
+    }
+    for name in names {
+        assert!(
+            reimported
+                .blocks()
+                .any(|block| reimported.block_name(block.id) == Some(name.as_str())),
+            "block definition '{name}' survives the save"
+        );
+    }
+}

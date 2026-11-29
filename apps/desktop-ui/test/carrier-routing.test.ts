@@ -27,6 +27,7 @@ import {
 import { SHELL_ONLY_COMMANDS, createInvoke, invokeRoute } from '../src/host/invoke.ts';
 
 const HOOK_TS = new URL('../src/commands/use-host-vocabulary.ts', import.meta.url);
+const SESSION_TS = new URL('../src/shell/use-shell-session.ts', import.meta.url);
 const APP_TSX = new URL('../src/App.tsx', import.meta.url);
 const EVENTS_TS = new URL('../src/cad/use-cad-events.ts', import.meta.url);
 const INVOKE_TS = new URL('../src/host/invoke.ts', import.meta.url);
@@ -394,7 +395,9 @@ test('a bridgeless android bundle cannot serve a command', async () => {
 // ---------------------------------------------------------------------------
 
 test('a carrier flip reloads the command vocabulary and the alias table', async () => {
-  const app = await readFile(APP_TSX, 'utf8');
+  // The subscription and the vocabulary hook moved into the session seam; the
+  // entry file only composes that hook.
+  const app = `${await readFile(APP_TSX, 'utf8')}\n${await readFile(SESSION_TS, 'utf8')}`;
   const events = await readFile(EVENTS_TS, 'utf8');
   const hook = await readFile(HOOK_TS, 'utf8');
 

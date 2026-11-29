@@ -1,0 +1,359 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ellipse_candidates(
+    center: Point3,
+    major_axis: Point3,
+    ratio: f64,
+    start: f64,
+    sweep: f64,
+    probe: Option<Point3>,
+    out: &mut Vec<Raw>,
+    prefix: &str,
+) {
+    let major_len = length(major_axis);
+    if !major_len.is_finite() || major_len < EPS || !ratio.is_finite() {
+        return;
+    }
+    let ratio = ratio.abs();
+    let u = scale(major_axis, 1.0 / major_len);
+    let minor_dir = ellipse_minor_dir(u);
+    let minor = scale(minor_dir, major_len * ratio);
+    let sweep = normalize_sweep(sweep);
+    if !start.is_finite() || sweep.abs() < EPS {
+        return;
+    }
+    let point_at = |t: f64| {
+        add(
+            center,
+            add(scale(major_axis, t.cos()), scale(minor, t.sin())),
+        )
+    };
+    let full = sweep.abs() >= TAU - 1e-9;
+    let in_sweep = move |theta: f64| {
+        full || {
+            let t = (theta - start) / sweep;
+            (0.0..=1.0).contains(&t)
+        }
+    };
+    push_point(out, SnapKind::Center, center, format!("{prefix}center"));
+    push_point(
+        out,
+        SnapKind::Endpoint,
+        point_at(start),
+        format!("{prefix}vertex:0"),
+    );
+    push_point(
+        out,
+        SnapKind::Endpoint,
+        point_at(start + sweep),
+        format!("{prefix}vertex:1"),
+    );
+    push_point(
+        out,
+        SnapKind::Midpoint,
+        point_at(start + sweep * 0.5),
+        format!("{prefix}ellipse"),
+    );
+    for k in 0..4 {
+        let q = k as f64 * FRAC_PI_2;
+        if in_sweep(q) {
+            push_point(
+                out,
+                SnapKind::Quadrant,
+                point_at(q),
+                format!("{prefix}quadrant:{k}"),
+            );
+        }
+    }
+    if let Some(p) = probe {
+        if let Some(t) = nearest_ellipse_param(p, center, major_axis, minor, start, sweep) {
+            push_point(
+                out,
+                SnapKind::Perpendicular,
+                point_at(t),
+                format!("{prefix}ellipse"),
+            );
+        }
+    }
+}
+/// Nearest parameter on an elliptic arc to `probe`, by a fixed-resolution scan
+/// plus a golden-section refinement. The resolution is independent of the
+/// display LOD so the snap does not move when the LOD changes.
+pub(crate) fn nearest_ellipse_param(
+    probe: Point3,
+    center: Point3,
+    major: Point3,
+    minor: Point3,
+    start: f64,
+    sweep: f64,
+) -> Option<f64> {
+    const SAMPLES: usize = 360;
+    let point_at = |t: f64| add(center, add(scale(major, t.cos()), scale(minor, t.sin())));
+    let dist2 = |t: f64| {
+        let d = sub(point_at(t), probe);
+        dot(d, d)
+    };
+    let mut best_t = start;
+    let mut best = f64::INFINITY;
+    for i in 0..=SAMPLES {
+        let t = start + sweep * (i as f64) / (SAMPLES as f64);
+        let d = dist2(t);
+        if d < best {
+            best = d;
+            best_t = t;
+        }
+    }
+    let step = sweep / (SAMPLES as f64);
+    let lo_bound = start.min(start + sweep);
+    let hi_bound = start.max(start + sweep);
+    let mut a = (best_t - step).clamp(lo_bound, hi_bound);
+    let mut b = (best_t + step).clamp(lo_bound, hi_bound);
+    // Golden-section search on the unimodal neighbourhood.
+    let gr = (5.0f64.sqrt() - 1.0) / 2.0;
+    let mut c = b - gr * (b - a);
+    let mut d = a + gr * (b - a);
+    for _ in 0..48 {
+        if dist2(c) < dist2(d) {
+            b = d;
+        } else {
+            a = c;
+        }
+        c = b - gr * (b - a);
+        d = a + gr * (b - a);
+        if (b - a).abs() < EPS {
+            break;
+        }
+    }
+    let best_t = 0.5 * (a + b);
+    (best_t.is_finite()).then_some(best_t)
+}
+pub(crate) fn ellipse_minor_dir(major_unit: Point3) -> Point3 {
+    let minor = cad_geometry::cross(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        major_unit,
+    );
+    if length(minor) < 1e-9 {
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        }
+    } else {
+        normalize(minor)
+    }
+}
+pub(crate) fn spline_candidates(
+    control_points: &[Point3],
+    knots: &[f64],
+    weights: &[f64],
+    degree: u32,
+    probe: Option<Point3>,
+    out: &mut Vec<Raw>,
+    prefix: &str,
+) {
+    if control_points.len() < 2 {
+        return;
+    }
+    let params = TessellationParams {
+        // The sample count is fixed; `tessellate_spline` ignores the tolerance
+        // and uses the source knots, so this is LOD-independent.
+        max_segments: 512,
+        min_segments: 32,
+        ..TessellationParams::default()
+    };
+    let samples = tessellate_spline(control_points, knots, weights, degree, params);
+    if samples.len() < 2 {
+        return;
+    }
+    push_point(
+        out,
+        SnapKind::Endpoint,
+        samples[0],
+        format!("{prefix}spline:start"),
+    );
+    push_point(
+        out,
+        SnapKind::Endpoint,
+        samples[samples.len() - 1],
+        format!("{prefix}spline:end"),
+    );
+    if let Some(mid) = sample_midpoint(&samples) {
+        push_point(out, SnapKind::Midpoint, mid, format!("{prefix}spline"));
+    }
+    if let Some(p) = probe {
+        if let Some(near) = samples.iter().copied().min_by(|a, b| {
+            distance(*a, p)
+                .partial_cmp(&distance(*b, p))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }) {
+            push_point(
+                out,
+                SnapKind::Perpendicular,
+                near,
+                format!("{prefix}spline"),
+            );
+        }
+    }
+}
+/// Point at half the polyline arc length.
+pub(crate) fn sample_midpoint(samples: &[Point3]) -> Option<Point3> {
+    let mut total = 0.0;
+    for w in samples.windows(2) {
+        total += distance(w[0], w[1]);
+    }
+    if !total.is_finite() || total < EPS {
+        return None;
+    }
+    let half = total * 0.5;
+    let mut walked = 0.0;
+    for w in samples.windows(2) {
+        let seg = distance(w[0], w[1]);
+        if walked + seg >= half {
+            let t = if seg > EPS {
+                (half - walked) / seg
+            } else {
+                0.0
+            };
+            return Some(add(w[0], scale(sub(w[1], w[0]), t)));
+        }
+        walked += seg;
+    }
+    samples.last().copied()
+}
+pub(crate) fn polyline_plane_normal(points: &[Point3]) -> Point3 {
+    let world_z = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: 1.0,
+    };
+    let n = points.len();
+    if n < 3 {
+        return world_z;
+    }
+    let mut acc = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    for i in 0..n {
+        let a = points[i];
+        let b = points[(i + 1) % n];
+        acc.x += (a.y - b.y) * (a.z + b.z);
+        acc.y += (a.z - b.z) * (a.x + b.x);
+        acc.z += (a.x - b.x) * (a.y + b.y);
+    }
+    if length(acc) < EPS {
+        world_z
+    } else if is_xy_parallel(points) {
+        // 2D data: `+Z`, never the winding (see `cad_geometry::is_xy_parallel`).
+        world_z
+    } else {
+        normalize(acc)
+    }
+}
+/// An arc reconstructed from an AutoCAD bulge, in the polyline's own plane.
+pub(crate) struct BulgeArc {
+    pub(crate) center: Point3,
+    ax: Point3,
+    ay: Point3,
+    radius: f64,
+    pub(crate) start: f64,
+    pub(crate) sweep: f64,
+}
+impl BulgeArc {
+    pub(crate) fn point_at(&self, t: f64) -> Point3 {
+        add(
+            self.center,
+            add(
+                scale(self.ax, t.cos() * self.radius),
+                scale(self.ay, t.sin() * self.radius),
+            ),
+        )
+    }
+
+    pub(crate) fn in_sweep(&self, theta: f64) -> bool {
+        let t = (theta - self.start) / self.sweep;
+        (0.0..=1.0).contains(&t)
+    }
+
+    pub(crate) fn nearest(&self, probe: Point3) -> Option<Point3> {
+        let d = sub(probe, self.center);
+        let angle = dot(d, self.ay).atan2(dot(d, self.ax));
+        for candidate in [angle, angle + std::f64::consts::PI] {
+            if self.in_sweep(candidate) {
+                return Some(self.point_at(candidate));
+            }
+        }
+        None
+    }
+}
+/// Reconstruct a bulge arc (`bulge = tan(theta/4)`) in the plane with normal
+/// `plane_normal`, mirroring the polyline tessellation convention.
+pub(crate) fn bulge_arc_params(
+    a: Point3,
+    b: Point3,
+    bulge: f64,
+    plane_normal: Point3,
+) -> Option<BulgeArc> {
+    let chord = sub(b, a);
+    let chord_len = length(chord);
+    if !chord_len.is_finite() || chord_len < EPS || !bulge.is_finite() {
+        return None;
+    }
+    let (ax, ay, _) = arbitrary_axis(plane_normal);
+    let d2 = [dot(chord, ax), dot(chord, ay)];
+    let chord2 = (d2[0] * d2[0] + d2[1] * d2[1]).sqrt();
+    if chord2 < EPS {
+        return None;
+    }
+    let theta = 4.0 * bulge.atan();
+    let half = theta * 0.5;
+    let half_chord = chord_len * 0.5;
+    let sagitta = bulge * half_chord;
+    if sagitta.abs() < EPS {
+        return None;
+    }
+    let radius = (half_chord * half_chord + sagitta * sagitta) / (2.0 * sagitta.abs());
+    let dir2 = [d2[0] / chord2, d2[1] / chord2];
+    let left2 = [-dir2[1], dir2[0]];
+    let u2 = if sagitta >= 0.0 {
+        left2
+    } else {
+        [-left2[0], -left2[1]]
+    };
+    let mid2 = [d2[0] * 0.5, d2[1] * 0.5];
+    // Same construction as the polyline tessellator: `+u2 * r * cos(theta/2)`.
+    let center2 = [
+        mid2[0] + u2[0] * radius * half.cos(),
+        mid2[1] + u2[1] * radius * half.cos(),
+    ];
+    let center = add(a, add(scale(ax, center2[0]), scale(ay, center2[1])));
+    let start = (-center2[1]).atan2(-center2[0]);
+    Some(BulgeArc {
+        center,
+        ax,
+        ay,
+        radius,
+        start,
+        sweep: theta,
+    })
+}
+/// Normalise an arc/ellipse sweep to a magnitude no larger than a full turn,
+/// keeping its sign.
+pub(crate) fn normalize_sweep(sweep: f64) -> f64 {
+    if sweep.abs() >= TAU - 1e-9 {
+        if sweep < 0.0 {
+            -TAU
+        } else {
+            TAU
+        }
+    } else {
+        sweep
+    }
+}

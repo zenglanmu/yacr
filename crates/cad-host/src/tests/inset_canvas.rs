@@ -11,7 +11,7 @@ struct InsetSurface {
 }
 
 impl InsetSurface {
-    fn new(metrics: SurfaceMetrics) -> Self {
+    pub(crate) fn new(metrics: SurfaceMetrics) -> Self {
         Self {
             metrics: Cell::new(metrics),
         }

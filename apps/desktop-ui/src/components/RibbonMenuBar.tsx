@@ -41,249 +41,24 @@
 // Windows/AutoCAD convention; hovering any other row (a sibling leaf, a caption,
 // another parent) retires the flyout that row did not own. A press outside, a
 // window blur or a window resize dismisses without consuming the press.
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
-import { itemEnabled, runItem, unavailable } from './Ribbon.tsx';
+import { itemEnabled, runItem } from './Ribbon.tsx';
+import { MenuSurface } from './RibbonMenuSurface.tsx';
+import { itemView, levelViews, rectOf, tabViews } from './ribbon-menu-views.ts';
+import type { AnchorRect, MenubarState, RowView } from './ribbon-menu-views.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { ShellValue } from '../context.ts';
 import type { Translator } from '../i18n.ts';
 import { RIBBON_TABS } from '../ribbon/ribbon-model.ts';
 import type { RibbonItem, RibbonTab } from '../ribbon/ribbon-model.ts';
-import { ribbonMenuEntriesFor, panelStartsGroup, placeRibbonMenuLevel, ribbonMenuFlyoutAnchor, ribbonMenuMaxHeight, RIBBON_MENU_HOVER_OPEN_MS } from '../ribbon/ribbon-menu.ts';
-import type { RibbonMenuEntry, RibbonMenuRow } from '../ribbon/ribbon-menu.ts';
+import { ribbonMenuEntriesFor, ribbonMenuFlyoutAnchor, ribbonMenuMaxHeight, RIBBON_MENU_HOVER_OPEN_MS } from '../ribbon/ribbon-menu.ts';
 import { edgeEnabledIndex, nextEnabledIndex } from '../commands/context-menu.ts';
 import type { MenuPlacement } from '../commands/context-menu.ts';
 
-/** One row rectangle the overlay hangs from (a trigger or a parent row). */
-interface AnchorRect {
-  readonly left: number;
-  readonly right: number;
-  readonly top: number;
-  readonly bottom: number;
-}
-
-/** The open menu state: which tab, and the chain of open submenus. */
-interface MenubarState {
-  /** Index into `RIBBON_TABS`. */
-  readonly tab: number;
-  /** Anchors, one per open level: the trigger, then each opened row. */
-  readonly anchors: readonly AnchorRect[];
-  /** The row index that opened each deeper level (length = levels - 1). */
-  readonly path: readonly number[];
-  /** The active row index per level (length = levels). */
-  readonly active: readonly number[];
-}
-
-/**
- * One rendered row of a menu level.
- *
- * `enabled` is **operable**, not "this command can run": a submenu parent whose
- * own command is refused stays reachable because its children are the point of
- * the row (the band keeps the caret live for the same reason). A leaf row is
- * operable exactly when `itemEnabled` admits it, so the arrow keys only ever
- * land on something the user can act on.
- */
-interface RowView {
-  /** Unique DOM id (the level is part of it, so `aria-activedescendant` is exact). */
-  readonly id: string;
-  readonly kind: 'caption' | 'item' | 'panel';
-  /** The catalog key of the label (item label, panel title, or caption). */
-  readonly labelKey: string;
-  /** Literal text from a plugin contribution; wins over `labelKey`. */
-  readonly label?: string;
-  readonly item?: RibbonItem;
-  /** Rows this row opens, when it is a submenu parent. */
-  readonly children: readonly RibbonMenuRow[];
-  readonly enabled: boolean;
-  readonly hasSubmenu: boolean;
-  /**
-   * Whether a separator rule belongs above this row: a caption starts a group,
-   * and so does the first row of a section whose caption was suppressed (see
-   * `RibbonMenuEntry.caption`), so dropping a header never glues two groups
-   * together. A `panel` row opens a group only when it follows an inline
-   * section — consecutive submenu rows are one block (see `panelStartsGroup`).
-   */
-  readonly startsGroup: boolean;
-}
-
-/** The layout facts a menu level needs from its parent row. */
-function rectOf(node: Element | null): AnchorRect {
-  if (!node || typeof node.getBoundingClientRect !== 'function') {
-    return { left: 0, right: 0, top: 0, bottom: 0 };
-  }
-  const rect = node.getBoundingClientRect();
-  return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
-}
-
-/** The row id for one position of one level. */
-function rowId(depth: number, index: number): string {
-  return `ribbon-menu-${depth}-${index}`;
-}
-
-/** An item as a row, with the item's own variants as its submenu. */
-function itemView(shell: ShellValue, row: RibbonMenuRow, depth: number, index: number, startsGroup = false): RowView {
-  const hasSubmenu = row.children.length > 0;
-  return {
-    id: rowId(depth, index),
-    kind: 'item',
-    labelKey: row.item.labelKey,
-    ...(row.item.label === undefined ? {} : { label: row.item.label }),
-    item: row.item,
-    children: row.children,
-    // A submenu parent stays operable even when its own command is refused: the
-    // refusal belongs to the one row, and its children keep their own gates.
-    enabled: itemEnabled(shell, row.item) || hasSubmenu,
-    hasSubmenu,
-    startsGroup,
-  };
-}
-
-/**
- * The rows of one menu level.
- *
- * A tab level interleaves inline panel sections (a caption, then their rows) and
- * submenu-parent rows for the big panels. Every deeper level is just item rows:
- * a panel's items, or an item's variants.
- */
-function levelViews(
-  shell: ShellValue,
-  tabs: readonly RibbonTab[],
-  tabIndex: number,
-  path: readonly number[],
-): RowView[][] {
-  const tab = tabs[tabIndex];
-  if (!tab) return [];
-  const entries = ribbonMenuEntriesFor(tab, shell.palettesAvailable);
-  const levels: RowView[][] = [tabViews(shell, entries, 0)];
-  for (const index of path) {
-    const view = levels[levels.length - 1][index];
-    if (!view?.hasSubmenu) break;
-    const depth = levels.length;
-    levels.push(view.children.map((row, position) => itemView(shell, row, depth, position)));
-  }
-  return levels;
-}
-
-/**
- * The top-level rows of one tab's menu: sections inline, big panels as submenus.
- *
- * A run of sibling panels is one visual block — a list of submenus — so only a
- * panel that follows an inline section opens a new group (`panelStartsGroup`);
- * hair-lining each of them would box three ordinary rows into three sections.
- */
-function tabViews(shell: ShellValue, entries: readonly RibbonMenuEntry[], depth: number): RowView[] {
-  const views: RowView[] = [];
-  entries.forEach((entry, entryIndex) => {
-    if (entry.kind === 'panel') {
-      views.push({
-        id: rowId(depth, views.length),
-        kind: 'panel',
-        labelKey: entry.titleKey,
-        ...(entry.title === undefined ? {} : { label: entry.title }),
-        children: entry.rows,
-        enabled: entry.rows.length > 0,
-        hasSubmenu: entry.rows.length > 0,
-        startsGroup: panelStartsGroup(entries, entryIndex),
-      });
-      return;
-    }
-    // A caption suppressed by the projection (it would repeat the menu title,
-    // or its first row already carries the panel's name) leaves its first row
-    // to open the group instead, so the separator rule still separates this
-    // section from the one before it.
-    if (entry.caption) {
-      views.push({
-        id: rowId(depth, views.length),
-        kind: 'caption',
-        labelKey: entry.titleKey,
-        ...(entry.title === undefined ? {} : { label: entry.title }),
-        children: [],
-        enabled: false,
-        hasSubmenu: false,
-        startsGroup: true,
-      });
-    }
-    entry.rows.forEach((row, position) => {
-      const startsGroup = !entry.caption && position === 0 && views.length > 0;
-      views.push(itemView(shell, row, depth, views.length, startsGroup));
-    });
-  });
-  return views;
-}
-
-/** The tooltip of one row: its own limit, or the shared refusal sentence. */
-function rowTitle(t: Translator, shell: ShellValue, view: RowView): string | undefined {
-  const item = view.item;
-  if (!item) return undefined;
-  if (itemEnabled(shell, item)) return item.hintKey ? t(item.hintKey) : undefined;
-  return unavailable(t, item, shell);
-}
-
-interface MenuSurfaceProps {
-  readonly anchor: AnchorRect;
-  readonly depth: number;
-  readonly label: string;
-  readonly activeId: string | undefined;
-  readonly rowsKey: string;
-  /** The inline height budget: the space below the anchor (see `ribbonMenuMaxHeight`). */
-  readonly maxHeight: number;
-  /** Only the deepest open menu holds the keyboard and the focused node. */
-  readonly takeFocus: boolean;
-  readonly children: ReactNode;
-}
-
-/**
- * One menu level: the positioned overlay.
- *
- * Measurement lives here (the menu must never flash at an unclamped position,
- * and its height budget is applied before that measurement so the placement can
- * never flip it upward), and the deepest level is the focused node — items are
- * driven by `aria-activedescendant`, so focus never leaves the menu and no row
- * can be tabbed out of order. `placeRibbonMenuLevel` owns all placement
- * arithmetic; this component only measures and applies its answer.
- */
-function MenuSurface({ anchor, depth, label, activeId, rowsKey, maxHeight, takeFocus, children }: MenuSurfaceProps) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const [placed, setPlaced] = useState<MenuPlacement | null>(null);
-  useLayoutEffect(() => {
-    const node = rootRef.current;
-    if (!node) return;
-    const rect = node.getBoundingClientRect();
-    const next = placeRibbonMenuLevel({
-      anchor,
-      depth,
-      size: { width: rect.width, height: rect.height },
-      viewport: { width: window.innerWidth, height: window.innerHeight },
-    });
-    setPlaced(previous => (previous && previous.left === next.left && previous.top === next.top ? previous : next));
-  }, [anchor, depth, rowsKey]);
-  useEffect(() => {
-    if (takeFocus) rootRef.current?.focus?.({ preventScroll: true });
-  }, [takeFocus]);
-  return (
-    <div
-      ref={rootRef}
-      className={['ribbon-menu', placed ? '' : 'is-unplaced'].filter(Boolean).join(' ')}
-      role="menu"
-      tabIndex={-1}
-      aria-label={label}
-      aria-activedescendant={activeId}
-      style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px`, maxHeight: `${maxHeight}px` }}
-      data-yacr-ribbon-menu="collapsed"
-      data-depth={depth}
-      // Which side of the parent a flyout opened on. Its elevation is biased
-      // away from that seam, so the shadow never darkens the parent's border or
-      // padding; a flipped flyout gets the mirror image of the same shadow.
-      // A top-level dropdown has no seam and keeps the symmetric one.
-      data-side={depth > 0 && placed ? (placed.left >= anchor.right ? 'right' : 'left') : undefined}
-    >
-      {children}
-    </div>
-  );
-}
 
 export interface RibbonMenuBarProps {
   /** Whether a menu is open, so the ribbon can lift its own stacking order. */
@@ -688,64 +463,14 @@ export function RibbonMenuBar({
             rowsKey={rows.map(row => row.id).join(',')}
             maxHeight={maxHeight}
             takeFocus={depth === levels.length - 1}
-          >
-            {rows.map((view, index) => {
-              // A group start gets a hairline above it, unless it is the first
-              // row. Captions, panel submenus and the first row of a section whose
-              // caption was suppressed all carry `startsGroup`.
-              const separator = index > 0 && view.startsGroup
-                ? <div className="ribbon-menu__separator" role="separator" />
-                : null;
-              if (view.kind === 'caption') {
-                return (
-                  <Fragment key={view.id}>
-                    {separator}
-                    <div
-                      className="ribbon-menu__caption"
-                      role="presentation"
-                      onMouseEnter={() => closeDeeper(depth)}
-                    >
-                      {view.label ?? t(view.labelKey)}
-                    </div>
-                  </Fragment>
-                );
-              }
-              const expanded = state.path[depth] === index;
-              return (
-                <Fragment key={view.id}>
-                  {separator}
-                  <button
-                    id={view.id}
-                    type="button"
-                    role="menuitem"
-                    tabIndex={-1}
-                    className={[
-                      'ribbon-menu__row',
-                      view.enabled ? '' : 'is-disabled',
-                      index === activeIndex ? 'is-active' : '',
-                      view.kind === 'panel' ? 'is-panel' : '',
-                    ].filter(Boolean).join(' ')}
-                    aria-disabled={view.enabled ? undefined : 'true'}
-                    aria-haspopup={view.hasSubmenu ? 'menu' : undefined}
-                    aria-expanded={view.hasSubmenu ? expanded : undefined}
-                    title={rowTitle(t, shell, view)}
-                    onMouseEnter={() => hoverRow(depth, index)}
-                    onMouseLeave={() => cancelHover()}
-                    onClick={() => activateRow(depth, index, false)}
-                  >
-                    {view.item
-                      ? <Icon name={view.item.icon as IconName} size={15} />
-                      : <span className="ribbon-menu__glyph" aria-hidden="true" />}
-                    <span className="ribbon-menu__label">{view.label ?? t(view.labelKey)}</span>
-                    {view.item?.command ? <span className="ribbon-menu__command">{view.item.command}</span> : null}
-                    <span className="ribbon-menu__chevron" aria-hidden="true">
-                      {view.hasSubmenu ? <Icon name="chevronRight" size={13} /> : null}
-                    </span>
-                  </button>
-                </Fragment>
-              );
-            })}
-          </MenuSurface>
+            rows={rows}
+            activeIndex={activeIndex}
+            openParent={state.path[depth]}
+            onCloseDeeper={closeDeeper}
+            onHoverRow={hoverRow}
+            onCancelHover={cancelHover}
+            onActivateRow={activateRow}
+          />
         );
       }) : null}
     </>

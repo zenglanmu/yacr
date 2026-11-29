@@ -145,7 +145,13 @@ test('a cancelled picker changes nothing, and a refusal is not a cancel', async 
 
   // Source contract: the dialog stages only a non-null answer, so a cancel keeps
   // the previous value exactly as it was.
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The row rendering split out of the dialog into `OptionsFields.tsx` /
+  // `OptionControl.tsx`.
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(dialog.includes('pickDirectory(invoke)'));
   assert.match(dialog, /picked === null\) return;/);
   assert.ok(dialog.includes("t('options.action.browse')"));
@@ -171,7 +177,13 @@ test('the editable row exists only where a directory picker can open', async () 
   // absence rule as every other optional status field).
   assert.equal(canPickDirectory({ status: {} }), true);
 
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The row rendering split out of the dialog into `OptionsFields.tsx` /
+  // `OptionControl.tsx`.
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(dialog.includes('surfaceModeFromShell({ status })'));
   assert.ok(dialog.includes('pickerAvailable(surfaceMode)'));
   // The row always renders; the gate decides whether it is an editor or the
@@ -207,7 +219,13 @@ test('the warning is the host flag alone, never a comparison of the two paths', 
 
   // The warning is inline on the row (a role=status line), never a modal, and it
   // uses the published catalog sentence.
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The row rendering split out of the dialog into `OptionsFields.tsx` /
+  // `OptionControl.tsx`.
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(dialog.includes('fontsDirMissing(settings)'));
   assert.ok(dialog.includes("t('options.status.fontsDirMissing')"));
   assert.ok(!/role="alertdialog"/.test(dialog), 'a missing directory is not a modal');
@@ -218,7 +236,13 @@ test('a carrier without a local directory renders the rows as unavailable', asyn
   // Web/`dom-canvas` omits both path keys and refuses the pick and the write, so
   // the editable row must be a disabled field with the "not reported" badge — not
   // an empty editable box, and not a missing Browse button on its own.
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The row rendering split out of the dialog into `OptionsFields.tsx` /
+  // `OptionControl.tsx`.
+  const dialog = [
+    await readModule('components/OptionsDialog.tsx'),
+    await readModule('components/OptionsFields.tsx'),
+    await readModule('components/OptionControl.tsx'),
+  ].join('\n');
   assert.ok(dialog.includes('const editable = canPick;'));
   assert.ok(dialog.includes('disabled={!editable}'));
   assert.ok(dialog.includes('{editable ? ('));

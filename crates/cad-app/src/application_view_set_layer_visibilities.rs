@@ -1,0 +1,396 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl Application {
+    /// Validate the complete batch before publishing a replacement override set.
+    /// Drawing data and history are untouched; unrelated overrides are retained.
+    pub(crate) fn set_layer_visibilities(
+        &self,
+        session: &mut SessionState,
+        document: DocumentId,
+        changes: &[(LayerId, bool)],
+    ) -> CadResult<CommandOutcome> {
+        let drawing = &self
+            .workspace
+            .documents
+            .get(&document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+            .drawing;
+        if changes.is_empty() {
+            return Err(CadError::InvalidInput(
+                "layer visibility batch must not be empty".into(),
+            ));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for (id, _) in changes {
+            if !seen.insert(*id) {
+                return Err(CadError::InvalidInput(format!(
+                    "duplicate layer id {} in visibility batch",
+                    id.0
+                )));
+            }
+            if drawing.layer(*id).is_none() {
+                return Err(CadError::InvalidInput(format!("unknown layer {}", id.0)));
+            }
+        }
+        let mut updated = session.layer_overrides.clone();
+        for (id, visible) in changes {
+            updated.set(*id, *visible);
+        }
+        // `LAYERP` records the **pre-change** state, and only when the batch really
+        // changes the override set: a re-published identical batch is a no-op with
+        // no phantom `LAYERP` step. The snapshot goes in before the assignment so
+        // `LAYERP` restores the state the user was looking at.
+        if updated != session.layer_overrides {
+            session.push_layer_override_snapshot(drawing.layer_pmode());
+            session.layer_overrides = updated;
+        }
+        Ok(CommandOutcome::none())
+    }
+
+    /// Toggle between the 2D plan view and a 3D perspective view.
+    ///
+    /// Entering 3D promotes the projection to perspective, frames the document
+    /// bounds ([`Camera::enter_3d`]) and snapshots the 2D camera; returning to
+    /// 2D restores that camera exactly (audit F13). This is pure camera state —
+    /// no GPU view or depth buffer is involved here.
+    pub(crate) fn switch_2d3d(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let bounds = self.document_bounds(command.document);
+        let viewport = self.viewport_mut(command)?;
+        // A discrete view change in both directions: record the pre-switch view
+        // first so `ZOOM PREVIOUS` can bring the observation back.
+        viewport.push_view_snapshot();
+        let message = match viewport.view_mode.kind() {
+            ProjectionKind::TwoD => {
+                let saved = viewport.camera;
+                viewport.set_view_mode(ViewMode2d3d::ThreeD { saved_2d: saved })?;
+                // Frame the model: the plan camera's eye offset says nothing
+                // about the model's size (the measured defect carried a
+                // one-unit offset), so without this the solid can sit at or
+                // behind the near plane and be clipped away.
+                viewport.camera = viewport
+                    .camera
+                    .enter_3d(bounds, camera::DEFAULT_PERSPECTIVE_FOV_RADIANS)?;
+                "已切换到三维视图（透视）"
+            }
+            ProjectionKind::ThreeD => {
+                let saved = viewport.view_mode.saved_2d_camera();
+                viewport.set_view_mode(ViewMode2d3d::TwoD { saved })?;
+                "已回到二维俯视图"
+            }
+        };
+        session.generation = session.generation.saturating_add(1);
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes: None,
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "view.mode".into(),
+                message: message.into(),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// Orbit the current view about its target (spec F13).
+    ///
+    /// Requires an `Orbit { yaw, pitch, pole }` payload; the camera must be in 3D mode
+    /// so an accidental orbit never disturbs the exact 2D view. The near-plane
+    /// guard lives in [`Camera::orbit_with_mode`].
+    pub(crate) fn orbit(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Orbit { yaw, pitch, pole } = command.payload else {
+            return Err(CadError::InvalidInput(
+                "Orbit needs a { yaw, pitch, pole } payload in radians".into(),
+            ));
+        };
+        let min_distance = self.min_3d_distance_for_command(command);
+        let viewport = self.viewport_mut(command)?;
+        if viewport.view_mode.kind() != ProjectionKind::ThreeD {
+            return Err(CadError::InvalidInput(
+                "Orbit is only defined in the three-dimensional view".into(),
+            ));
+        }
+        if yaw == 0.0 && pitch == 0.0 {
+            return Ok(CommandOutcome::none());
+        }
+        // Validate the rotation on a copy first: a refused orbit must not leave
+        // a phantom `ZOOM PREVIOUS` step. The model-relative floor also recovers
+        // a camera that somehow collapsed into the model in an older session.
+        let mut candidate = viewport.camera;
+        candidate.orbit_with_mode(yaw, pitch, pole, min_distance)?;
+        if session.begin_navigation_step(NavigationStepKind::Orbit) {
+            viewport.push_view_snapshot();
+        }
+        viewport.camera = candidate;
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes: None,
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "view.orbit".into(),
+                message: format!("轨道旋转 yaw={yaw:.4} pitch={pitch:.4}"),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// Model-space bounds of the open document, if it has any geometry.
+    ///
+    /// This is the same bounds source [`Self::fit_viewport`] frames in 2D; the
+    /// 3D fit uses it for the eye distance and target, `z` included.
+    pub(crate) fn document_bounds(&self, document: DocumentId) -> Option<(Point3, Point3)> {
+        self.workspace
+            .documents
+            .get(&document)
+            .and_then(|document| document.drawing.bounds())
+    }
+
+    /// The model-relative 3D zoom/orbit floor for one viewport's document.
+    ///
+    /// `document_bounds` is memoised per revision, so a wheel notch pays O(1)
+    /// after the first call. A document with no usable extent (or a command
+    /// whose viewport is unknown) keeps the absolute [`camera::MIN_3D_DISTANCE`]
+    /// rather than inventing a model size.
+    fn min_3d_distance_for_document(&self, document: DocumentId) -> f64 {
+        self.document_bounds(document)
+            .map(|(min, max)| {
+                camera::min_3d_distance_for_radius(camera::length3(camera::sub(max, min)) * 0.5)
+            })
+            .unwrap_or(camera::MIN_3D_DISTANCE)
+    }
+
+    /// [`Self::min_3d_distance_for_document`] for the command's own viewport.
+    pub(crate) fn min_3d_distance_for_command(&self, command: &Command) -> f64 {
+        self.workspace
+            .viewports
+            .get(&command.viewport)
+            .map(|viewport| self.min_3d_distance_for_document(viewport.document))
+            .unwrap_or(camera::MIN_3D_DISTANCE)
+    }
+
+    /// Whether the document is a **3D model** rather than a flat XY drawing.
+    ///
+    /// This is what decides the default observation after an open: a 3D model
+    /// must land in the 3D isometric view, everything else keeps the plan view.
+    ///
+    /// A document is 3D when either:
+    ///
+    /// * any model/block entity is a [`SemanticGeometry::Body3d`] — a solid,
+    ///   sheet or wire body is 3D by construction, even when its extent is flat
+    ///   in one axis; or
+    /// * the **tight** model/block geometry has a significant `z` extent
+    ///   (`extent_z > max(diagonal * 1e-6, 1e-9)`).
+    ///
+    /// The tight extent matters: [`DrawingDatabase::bounds`] is a culling bound
+    /// that inflates a circle/arc/ellipse to a **sphere** (`center ± radius`),
+    /// so a flat plan drawing containing one circle would look 1 600 mm deep.
+    /// Here a conic whose normal is vertical contributes only its centre `z`;
+    /// a tilted conic, a non-planar insert transform or a mesh/line/spline with
+    /// real `z` variation is 3D.
+    ///
+    /// A missing document is `false` (nothing to observe), never a panic.
+    pub(crate) fn document_is_3d(&self, document: DocumentId) -> bool {
+        let Some(document) = self.workspace.documents.get(&document) else {
+            return false;
+        };
+        let drawing = &document.drawing;
+
+        let mut tight = cad_geometry::BoundsAccumulator::new();
+        for entity in drawing.entities() {
+            if !matches!(entity.space, SpaceId::Model | SpaceId::Block(_)) {
+                continue;
+            }
+            if add_tight_geometry_z(&mut tight, &entity.geometry) {
+                return true;
+            }
+        }
+        let Some(bounds) = tight.finish() else {
+            return false;
+        };
+        let extent_z = (bounds.max.z - bounds.min.z).abs();
+        let diagonal = camera::length3(camera::sub(bounds.max, bounds.min));
+        if !extent_z.is_finite() || !diagonal.is_finite() {
+            return false;
+        }
+        extent_z > (diagonal * 1e-6).max(1e-9)
+    }
+
+    pub(crate) fn viewport_mut(&mut self, command: &Command) -> CadResult<&mut Viewport> {
+        self.workspace
+            .viewports
+            .get_mut(&command.viewport)
+            .ok_or_else(|| CadError::InvalidInput("unknown viewport".into()))
+    }
+
+    pub(crate) fn fit_drawing(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        match self.fit_active_space(session, &command.viewport, true)? {
+            FitResult::Framed => Ok(CommandOutcome::none()),
+            // Model space has nothing to frame: report an informational
+            // diagnostic instead of a generic success. `fit.empty` is the
+            // stable code the host resolves to its localized message; the CLI
+            // sees the same code, so the machine path is unchanged.
+            FitResult::EmptyModel => Ok(CommandOutcome {
+                objects: Vec::new(),
+                changes: None,
+                diagnostics: vec![Diagnostic {
+                    object: None,
+                    code: "fit.empty".into(),
+                    message: "fit.empty".into(),
+                }],
+                measurement: None,
+                point_report: None,
+            }),
+            // A paper sheet with no geometry and no usable paper size must not
+            // pretend it was framed. The layout id is part of the message so a
+            // host can point at the tab the user switched to.
+            FitResult::EmptyLayout(layout) => Ok(CommandOutcome {
+                objects: Vec::new(),
+                changes: None,
+                diagnostics: vec![Diagnostic {
+                    object: None,
+                    code: "layout.fit_empty".into(),
+                    message: format!(
+                        "layout {} has no drawable paper geometry and no usable paper size; the \
+                         camera is unchanged",
+                        layout.0
+                    ),
+                }],
+                measurement: None,
+                point_report: None,
+            }),
+        }
+    }
+
+    /// Record the viewport's current view as one `ZOOM PREVIOUS` step.
+    ///
+    /// Called **before** each recorded view change (FIT, a zoom factor/window,
+    /// `STANDARDVIEW`, `SWITCH2D3D`, `PROJECTION`, `RESETVIEW`, and the first
+    /// command of a continuous pan/orbit run); see [`crate::zoom_history`] for
+    /// the push and merge rules.
+    pub(crate) fn push_view_snapshot(&mut self, viewport_id: &ViewportId) -> CadResult<()> {
+        let viewport = self
+            .workspace
+            .viewports
+            .get_mut(viewport_id)
+            .ok_or_else(|| CadError::InvalidInput("unknown viewport".into()))?;
+        viewport.push_view_snapshot();
+        Ok(())
+    }
+
+    /// Whether a viewport is currently showing the 2D plan observation.
+    ///
+    /// `pub(crate)` because the `PLAN` view command (`app_zoom::plan_view`) makes
+    /// the same "already 2D is a no-op" decision the `STANDARDVIEW` arm makes.
+    pub(crate) fn view_state_is_2d(&self, viewport_id: &ViewportId) -> bool {
+        self.workspace
+            .viewports
+            .get(viewport_id)
+            .is_some_and(|viewport| viewport.view_mode.kind() == ProjectionKind::TwoD)
+    }
+
+    /// Pan the view by a world-space delta.
+    ///
+    /// Only the eye and target move; the projection and the orbit frame are
+    /// preserved. The 2D plan pan is the special case where `eye` and `target`
+    /// share an `x/y`, so this works unchanged in 3D.
+    pub(crate) fn pan(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Points(points) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "Pan needs a world-space delta point".into(),
+            ));
+        };
+        let delta = *points
+            .first()
+            .ok_or_else(|| CadError::InvalidInput("Pan delta missing".into()))?;
+        if !camera::is_finite_point(delta) {
+            return Err(CadError::InvalidInput("Pan delta must be finite".into()));
+        }
+        let viewport = self.viewport_mut(command)?;
+        if delta.x == 0.0 && delta.y == 0.0 {
+            return Ok(CommandOutcome::none());
+        }
+        // One continuous pan run is one `ZOOM PREVIOUS` step (pointer moves pass
+        // through here one per event). The zero delta above is a no-op and never
+        // records a step.
+        if session.begin_navigation_step(NavigationStepKind::Pan) {
+            viewport.push_view_snapshot();
+        }
+        // The delta is a screen-plane world offset; shift both eye and target so
+        // the view direction and distance are unchanged (audit F02 large coords).
+        let shift = Point3 {
+            x: -delta.x,
+            y: -delta.y,
+            z: 0.0,
+        };
+        viewport.camera.target = camera::add(viewport.camera.target, shift);
+        viewport.camera.eye = camera::add(viewport.camera.eye, shift);
+        // Keep a saved 2D camera in sync while in plan mode.
+        if let ViewMode2d3d::TwoD { .. } = viewport.view_mode {
+            viewport.view_mode = ViewMode2d3d::TwoD {
+                saved: viewport.camera,
+            };
+        }
+        Ok(CommandOutcome::none())
+    }
+
+    /// Zoom the view: five payloads are accepted, all view-only.
+    /// * [`CommandPayload::ZoomAt`] — a factor plus the logical cursor to anchor
+    ///   (the real zoom-to-cursor path used by both 2D and 3D, and the typed
+    ///   `ZOOM n` / `ZOOM nX` form anchored at the viewport centre).
+    /// * [`CommandPayload::Points`] — the legacy factor-only zoom (no cursor),
+    ///   retained for direct callers and the CLI.
+    /// * [`CommandPayload::ZoomWindow`] — `ZOOM WINDOW`, the exact two-corner fit
+    ///   (2D orthographic only; see [`Application::zoom_window`]).
+    /// * [`CommandPayload::ZoomPrevious`] — `ZOOM PREVIOUS`, the discrete view
+    ///   stack (see [`Application::zoom_previous`]).
+    /// * [`CommandPayload::ZoomObject`] — `ZOOM OBJECT`, the selection bounds fit
+    ///   (2D orthographic only; see [`Application::zoom_object`]).
+    ///
+    /// Every arm is a discrete view change except the new ones' refusals: the
+    /// factors record one `ZOOM PREVIOUS` step in `zoom_at`; the window, object
+    /// and previous restore record their own.
+    pub(crate) fn zoom(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        match &command.payload {
+            CommandPayload::ZoomAt { factor, cursor } => self.zoom_at(command, *factor, *cursor),
+            CommandPayload::ZoomWindow { .. } => self.zoom_window(command),
+            CommandPayload::ZoomPrevious => self.zoom_previous(command),
+            CommandPayload::ZoomObject => self.zoom_object(session, command),
+            CommandPayload::Points(points) => {
+                let factor = points
+                    .first()
+                    .map(|p| p.x)
+                    .ok_or_else(|| CadError::InvalidInput("Zoom factor missing".into()))?;
+                // Centre-of-canvas cursor for the legacy, anchor-free path.
+                let size = self.viewport_mut(command)?.logical_size;
+                self.zoom_at(command, factor, [size[0] * 0.5, size[1] * 0.5])
+            }
+            _ => Err(CadError::InvalidInput(
+                "Zoom needs a factor, a { factor, cursor } payload, a ZOOM WINDOW rectangle, ZOOM \
+                 OBJECT or ZOOM PREVIOUS"
+                    .into(),
+            )),
+        }
+    }
+}

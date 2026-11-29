@@ -1,0 +1,386 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl super::super::CadSession {
+    pub(crate) fn drawtitle_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let trimmed = argument.trim_start();
+        let end = trimmed.find(char::is_whitespace).unwrap_or(trimmed.len());
+        let (field, value) = trimmed.split_at(end);
+        if field.is_empty() {
+            return self.refuse_argument(format!(
+                "drawing.title_field: DRAWTITLE takes <title|sheet|scale> <text>; got {text}"
+            ));
+        }
+        let value = value.trim();
+        if value.len() > 256 {
+            return self.refuse_argument(
+                "drawing.title_too_long: title-block text is limited to 256 bytes".to_string(),
+            );
+        }
+        self.dispatch_typed_argument(
+            "DRAWTITLE",
+            CommandId::DrawTitle,
+            CommandPayload::DrawingTitle(DrawingTitleInput {
+                field: field.to_string(),
+                value: value.to_string(),
+            }),
+        )
+    }
+
+    pub(crate) fn drawdim_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        if parts.len() != 4 {
+            return self.refuse_argument(format!(
+                "drawdim.invalid: DRAWDIM takes four paper coordinates <x1> <y1> <x2> <y2>; got {text}"
+            ));
+        }
+        let mut values = [0.0f64; 4];
+        for (index, part) in parts.iter().enumerate() {
+            let Ok(value) = part.parse::<f64>() else {
+                return self.refuse_argument(format!(
+                    "drawdim.invalid: coordinate {:?} is not a number",
+                    part
+                ));
+            };
+            if !value.is_finite() {
+                return self
+                    .refuse_argument("drawdim.invalid: coordinates must be finite".to_string());
+            }
+            values[index] = value;
+        }
+        if values[0] == values[2] && values[1] == values[3] {
+            return self
+                .refuse_argument("drawdim.invalid: DRAWDIM needs two distinct points".to_string());
+        }
+        let points = vec![
+            Point3 {
+                x: values[0],
+                y: values[1],
+                z: 0.0,
+            },
+            Point3 {
+                x: values[2],
+                y: values[3],
+                z: 0.0,
+            },
+        ];
+        self.dispatch_typed_argument(
+            "DRAWDIM",
+            CommandId::DrawDim,
+            CommandPayload::Points(points),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `FEATUREEDIT <order> <distance>`: rebuild one applied EXTRUDE.
+    pub(crate) fn featureedit_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        if parts.len() != 2 {
+            return self.refuse_argument(format!(
+                "feature.edit_invalid: FEATUREEDIT takes <order> <distance>; got {text}"
+            ));
+        }
+        let order = parts[0]
+            .parse::<u32>()
+            .map_err(|_| "feature.edit_invalid: the order must be an unsigned integer".to_string());
+        let value = parts[1]
+            .parse::<f64>()
+            .map_err(|_| "feature.edit_invalid: the distance must be a number".to_string());
+        let (Ok(order), Ok(value)) = (order, value) else {
+            return self.refuse_argument(format!(
+                "feature.edit_invalid: FEATUREEDIT takes <order> <distance>; got {text}"
+            ));
+        };
+        if !(value.is_finite() && value != 0.0) {
+            return self.refuse_argument(
+                "feature.edit_invalid: the distance must be finite and non-zero".to_string(),
+            );
+        }
+        self.dispatch_typed_argument(
+            "FEATUREEDIT",
+            cad_app::CommandId::FeatureEdit,
+            cad_app::CommandPayload::FeatureEdit(cad_app::FeatureEditInput { order, value }),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `FEATURESUPPRESS <order>` / `FEATUREUNSUPPRESS <order>`.
+    pub(crate) fn feature_suppress_argument(
+        &self,
+        argument: &str,
+        text: &str,
+        suppress: bool,
+    ) -> Result<(), String> {
+        let token = argument.trim();
+        let Some(order) = token.parse::<u32>().ok() else {
+            return self.refuse_argument(format!(
+                "feature.suppress_invalid: FEATURESUPPRESS/FEATUREUNSUPPRESS take one unsigned \
+                 order; got {text}"
+            ));
+        };
+        self.dispatch_typed_argument(
+            if suppress {
+                "FEATURESUPPRESS"
+            } else {
+                "FEATUREUNSUPPRESS"
+            },
+            if suppress {
+                cad_app::CommandId::FeatureSuppress
+            } else {
+                cad_app::CommandId::FeatureUnsuppress
+            },
+            cad_app::CommandPayload::FeatureToggle {
+                order,
+                suppressed: suppress,
+            },
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `DRAWVIEW FRONT|RIGHT`: one projected orthographic view on the sheet.
+    pub(crate) fn drawview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let direction = argument.trim().to_ascii_uppercase();
+        if !matches!(direction.as_str(), "FRONT" | "RIGHT") {
+            return self.refuse_argument(format!(
+                "drawing.view_unsupported: DRAWVIEW supports FRONT and RIGHT; got {text}"
+            ));
+        }
+        self.dispatch_typed_argument(
+            "DRAWVIEW",
+            cad_app::CommandId::DrawView,
+            cad_app::CommandPayload::DrawingView(direction),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `BOMSET <item> QTY <n>` / `BOMSET <item> PART <name>`.
+    pub(crate) fn bomset_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.splitn(3, char::is_whitespace).collect();
+        if parts.len() < 3 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMSET takes <item> QTY <n> or <item> PART <name>; got {text}"
+            ));
+        }
+        let item = parts[0].parse::<u32>().ok().filter(|item| *item > 0);
+        let Some(item) = item else {
+            return self.refuse_argument(
+                "drawing.bom_argument: the item must be a positive integer".to_string(),
+            );
+        };
+        let field = parts[1].to_ascii_uppercase();
+        let value = parts[2].trim().to_string();
+        if field == "QTY" && value.parse::<u64>().is_err() {
+            return self.refuse_argument(
+                "drawing.bom_quantity: QTY needs an unsigned integer".to_string(),
+            );
+        }
+        if field != "QTY" && field != "PART" {
+            return self.refuse_argument(format!(
+                "drawing.bom_field: expected QTY or PART, got {field}"
+            ));
+        }
+        self.dispatch_typed_argument(
+            "BOMSET",
+            cad_app::CommandId::BomSet,
+            cad_app::CommandPayload::BomSet(cad_app::BomSetInput { item, field, value }),
+        )
+    }
+
+    /// `BOMDELETE <item>`.
+    pub(crate) fn bomdelete_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let item = argument.trim().parse::<u32>().ok().filter(|item| *item > 0);
+        let Some(item) = item else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMDELETE takes one positive item; got {text}"
+            ));
+        };
+        self.dispatch_typed_argument(
+            "BOMDELETE",
+            cad_app::CommandId::BomDelete,
+            cad_app::CommandPayload::BomDelete(item),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `BOMTEMPLATE HEADER <slot> <text>` / `WIDTH <slot> <mm>` / `HEIGHT <mm>` /
+    /// `RESET`.
+    pub(crate) fn bomtemplate_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        let Some(field) = parts.first() else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMTEMPLATE takes HEADER/WIDTH/HEIGHT/RESET; got {text}"
+            ));
+        };
+        let field = field.to_ascii_uppercase();
+        let (slot, value) = match field.as_str() {
+            "RESET" => {
+                if parts.len() != 1 {
+                    return self.refuse_argument(
+                        "drawing.bom_argument: RESET takes no further words".to_string(),
+                    );
+                }
+                (None, String::new())
+            }
+            "HEADER" | "WIDTH" => {
+                if parts.len() < 3 {
+                    return self.refuse_argument(format!(
+                        "drawing.bom_argument: {field} takes <ITEM|PART|QTY> <value>; got {text}"
+                    ));
+                }
+                let slot = parts[1].to_ascii_uppercase();
+                if !matches!(slot.as_str(), "ITEM" | "PART" | "QTY") {
+                    return self.refuse_argument(format!(
+                        "drawing.bom_slot: expected ITEM, PART or QTY; got {slot}"
+                    ));
+                }
+                let value = parts[2..].join(" ");
+                (Some(slot), value)
+            }
+            "HEIGHT" => {
+                if parts.len() < 2 {
+                    return self
+                        .refuse_argument("drawing.bom_argument: HEIGHT takes <mm>".to_string());
+                }
+                (None, parts[1].to_string())
+            }
+            other => {
+                return self.refuse_argument(format!(
+                "drawing.bom_template_field: expected HEADER, WIDTH, HEIGHT or RESET; got {other}"
+            ))
+            }
+        };
+        self.dispatch_typed_argument(
+            "BOMTEMPLATE",
+            cad_app::CommandId::BomTemplate,
+            cad_app::CommandPayload::BomTemplate(cad_app::BomTemplateInput { field, slot, value }),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `SECTIONVIEW x1 y1 x2 y2`: a straight model-space cut line.
+    pub(crate) fn sectionview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let numbers: Vec<f64> = argument
+            .split_whitespace()
+            .filter_map(|word| word.parse::<f64>().ok())
+            .collect();
+        if numbers.len() != 4 || !numbers.iter().all(|value| value.is_finite()) {
+            return self.refuse_argument(format!(
+                "drawing.section_argument: SECTIONVIEW takes four finite model coordinates \
+                 (x1 y1 x2 y2); got {text}"
+            ));
+        }
+        self.dispatch_typed_argument(
+            "SECTIONVIEW",
+            cad_app::CommandId::SectionView,
+            cad_app::CommandPayload::SectionView(cad_app::SectionViewInput {
+                start: [numbers[0], numbers[1]],
+                end: [numbers[2], numbers[3]],
+            }),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `DETAILVIEW cx cy r`: a circular detail boundary in model coordinates.
+    pub(crate) fn detailview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let numbers: Vec<f64> = argument
+            .split_whitespace()
+            .filter_map(|word| word.parse::<f64>().ok())
+            .collect();
+        if numbers.len() != 3 || !numbers.iter().all(|value| value.is_finite()) {
+            return self.refuse_argument(format!(
+                "drawing.detail_argument: DETAILVIEW takes three finite model values \
+                 (cx cy r); got {text}"
+            ));
+        }
+        self.dispatch_typed_argument(
+            "DETAILVIEW",
+            cad_app::CommandId::DetailView,
+            cad_app::CommandPayload::DetailView(cad_app::DetailViewInput {
+                center: [numbers[0], numbers[1]],
+                radius: numbers[2],
+            }),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `DRAWNOTE x y <text>`: paper coordinates plus the free-text remainder.
+    pub(crate) fn drawnote_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let mut words = argument.split_whitespace();
+        let (Some(x), Some(y)) = (words.next(), words.next()) else {
+            return self.refuse_argument(format!(
+                "drawing.note_argument: DRAWNOTE takes <x> <y> <text>; got {text}"
+            ));
+        };
+        let (Ok(x), Ok(y)) = (x.parse::<f64>(), y.parse::<f64>()) else {
+            return self.refuse_argument(
+                "drawing.note_position: x and y must be finite paper coordinates".to_string(),
+            );
+        };
+        if !(x.is_finite() && y.is_finite()) {
+            return self.refuse_argument(
+                "drawing.note_position: x and y must be finite paper coordinates".to_string(),
+            );
+        }
+        let note = words.collect::<Vec<_>>().join(" ");
+        if note.trim().is_empty() {
+            return self
+                .refuse_argument("drawing.note_empty: DRAWNOTE needs annotation text".to_string());
+        }
+        self.dispatch_typed_argument(
+            "DRAWNOTE",
+            cad_app::CommandId::DrawNote,
+            cad_app::CommandPayload::DrawNote(cad_app::DrawNoteInput { x, y, text: note }),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `BOMCOLUMN ADD <KEY> [HEADER]` / `BOMCOLUMN DELETE <KEY>`.
+    pub(crate) fn bomcolumn_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        let Some(action) = parts.first() else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMCOLUMN takes ADD/DELETE; got {text}"
+            ));
+        };
+        let action = action.to_ascii_uppercase();
+        match action.as_str() {
+            "ADD" => {
+                if parts.len() < 2 {
+                    return self.refuse_argument(format!(
+                        "drawing.bom_argument: BOMCOLUMN ADD needs <KEY> [HEADER]; got {text}"
+                    ));
+                }
+                let key = parts[1].to_ascii_uppercase();
+                let header = parts[2..].join(" ");
+                self.dispatch_typed_argument(
+                    "BOMCOLUMN",
+                    cad_app::CommandId::BomColumn,
+                    cad_app::CommandPayload::BomColumn(cad_app::BomColumnInput {
+                        action,
+                        key,
+                        header,
+                    }),
+                )
+            }
+            "DELETE" => {
+                if parts.len() != 2 {
+                    return self.refuse_argument(format!(
+                        "drawing.bom_argument: BOMCOLUMN DELETE needs exactly <KEY>; got {text}"
+                    ));
+                }
+                self.dispatch_typed_argument(
+                    "BOMCOLUMN",
+                    cad_app::CommandId::BomColumn,
+                    cad_app::CommandPayload::BomColumn(cad_app::BomColumnInput {
+                        action,
+                        key: parts[1].to_ascii_uppercase(),
+                        header: String::new(),
+                    }),
+                )
+            }
+            other => self.refuse_argument(format!(
+                "drawing.bom_column_action: expected ADD or DELETE; got {other}"
+            )),
+        }
+    }
+}

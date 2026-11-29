@@ -1,0 +1,49 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// The closed set of variables `SETVAR` reports or writes.
+pub(crate) const MODELLED_VARIABLES: &[&str] = &[
+    "PDMODE",
+    "PDSIZE",
+    "SNAPUNIT",
+    "LTSCALE",
+    "GRID",
+    "SNAP",
+    "ORTHO",
+    "TEXTSIZE",
+    "WIPEOUTFRAME",
+    // Wave 31: four values whose storage already existed but that `SETVAR` did
+    // not list. Each one writes through its ordinary command (one setter per
+    // value): `CVPORT` is session-only and writes **nothing** to the drawing,
+    // while `INSBASE`/`LIMMIN`/`LIMMAX` are drawing-header values written by
+    // `BASE`/`LIMITS`. The list mirrors the application's
+    // `MODELLED_SYSTEM_VARIABLES` closed set (the reader the reports use), so a
+    // variable is never writable here without being readable there.
+    "CVPORT",
+    "INSBASE",
+    "LIMMIN",
+    "LIMMAX",
+    // The two session tokens the create funnel and `FS` read: `ELEV` (the
+    // elevation new objects are created at) and `FSMODE` (the `FS` chain mode).
+    // Both are session-only: the write goes through the very command the typed
+    // `ELEV <height>` / `FSMODE ON|OFF` line dispatches and never touches the
+    // drawing.
+    "ELEV",
+    "FSMODE",
+    // `EXPLMODE` (spelled `EXPMODE` in the coverage docs and accepted as an
+    // alias) is the non-uniformly scaled block switch the EXPLODE path reads.
+    // Session-only, same storage the typed `EXPLODE MODE 0|1` line writes.
+    "EXPLMODE",
+    "EXPMODE",
+];
+/// The three shell settings `SETVAR` can **write** but not read.
+///
+/// They are persisted host preferences (`navvcubeDisplay`,
+/// `viewCubeIn2d`, `viewCubeIn3d`), not session/drawing sysvars, so
+/// `SETVAR <name>` (the report form) stays explicitly unmodelled: it returns a
+/// clear "use the setter" refusal rather than a fabricated value.
+pub(crate) const WRITE_ONLY_VARIABLES: &[&str] = &[
+    "NAVVCUBEDISPLAY",
+    "DISPLAYVIEWCUBEIN2D",
+    "DISPLAYVIEWCUBEIN3D",
+];

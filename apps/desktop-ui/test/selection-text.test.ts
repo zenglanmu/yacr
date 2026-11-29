@@ -33,7 +33,7 @@ import {
 import { POPUP_TEXT_KEYS, textEditKeyAction as popupTextEditKeyAction } from '../src/popup/popup-textedit.ts';
 import { TEXT_TOO_LONG_KEY, TOOL_TEXT_MAX_LENGTH, toolTextPrefill } from '../src/tools/text.ts';
 import { createTranslator } from '../src/i18n.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readModule, readShellSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -375,7 +375,8 @@ test('the edit mode comes from `text_multiline`, never from a display row type',
 
 test('the editor routes its keys and Apply through the shell, never through IPC or the canvas', async () => {
   const editor = await readModule('components/SelectionTextEditor.tsx');
-  const app = await readModule('App.tsx');
+  // The one text submit lives in the command funnel seam.
+  const app = await readShellSource();
   const palette = await readModule('components/PropertiesPalette.tsx');
   // IME-safe, mode-aware key path: a `block` still prevents the default, and
   // only `submit` applies.

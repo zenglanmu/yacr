@@ -45,6 +45,11 @@ mod popup;
 mod recent;
 mod release;
 mod tick;
+mod tick_batch;
+mod tick_frame;
+mod tick_layout;
+mod tick_session;
+mod tick_support;
 
 pub(crate) use cad_desktop_shell::state::lock;
 pub use cad_desktop_shell::state::new_shared;

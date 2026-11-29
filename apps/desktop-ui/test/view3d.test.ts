@@ -291,7 +291,8 @@ test('the renderer routes a standard view through the typed IPC, never through r
   assert.ok(typed !== -1, 'ribbon items must dispatch their standardView token');
   assert.ok(command !== -1, 'ribbon items keep dispatching their command token');
   assert.ok(typed < command, 'the payload branch must precede the name-only command branch');
-  const app = await readModule('App.tsx');
+  // The one standard-view entry point lives in the shell value.
+  const app = await readModule('shell/shell-value.ts');
   assert.ok(
     app.includes('submitStandardView({ invoke, view, t, report: setError })'),
     'the shell must surface a refused view through the error banner',

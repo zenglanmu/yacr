@@ -53,6 +53,10 @@ const CJK_BASELINE: &[&str] = &[
     "实例路径引用的实体 {} 已按整实体捕获（只读，不影响实例）",
     "实例路径引用的实体 {} 移动其块定义，影响所有实例",
     "就绪",
+    // Pre-existing demo-document status text (was after the `#[cfg(test)]`
+    // marker in `host/mod.rs`, so the scanner never saw it; the split moved it
+    // into `host/with_demo_document.rs`). Not new copy.
+    "就绪（内置演示几何，非兼容性声明）",
     "已切换到三维视图（透视）",
     "已剪切 {count} 个实体（已删除并移入剪贴板）",
     "已回到二维俯视图",

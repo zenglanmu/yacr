@@ -76,7 +76,7 @@ pub(super) struct CollectAdoption {
 }
 
 impl CollectAdoption {
-    pub(super) fn new(base: &MultiLeaderGeometry) -> Self {
+    pub(crate) fn new(base: &MultiLeaderGeometry) -> Self {
         CollectAdoption {
             base_style: base.style().clone(),
             base_text: base.text().clone(),

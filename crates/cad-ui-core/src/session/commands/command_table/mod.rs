@@ -1,0 +1,48 @@
+//! The `COMMAND_TABLE` rows, split by area for the code-size gate.
+//!
+//! `COMMAND_TABLE` itself stays in `commands.rs` with the exact public type
+//! `&[(&str, CommandId)]`; this module only concatenates the area arrays in
+//! their original order at compile time.
+
+use cad_app::CommandId;
+
+pub(super) type Row = (&'static str, CommandId);
+
+mod base;
+mod extended;
+mod extended_surfaces;
+mod io;
+
+const TOTAL: usize =
+    base::ROWS.len() + extended::ROWS.len() + extended_surfaces::ROWS.len() + io::ROWS.len();
+
+/// Copy every part into one fixed array. The seed row is overwritten; the
+/// concatenation is a pure const operation, so `TABLE` is still compile-time.
+const fn concat_into(out: &mut [Row], parts: &[&[Row]]) {
+    let mut output = 0;
+    let mut part_index = 0;
+    while part_index < parts.len() {
+        let part = parts[part_index];
+        let mut index = 0;
+        while index < part.len() {
+            out[output] = part[index];
+            output += 1;
+            index += 1;
+        }
+        part_index += 1;
+    }
+}
+
+pub(super) static TABLE: [Row; TOTAL] = {
+    let mut out: [Row; TOTAL] = [base::ROWS[0]; TOTAL];
+    concat_into(
+        &mut out,
+        &[
+            base::ROWS,
+            extended::ROWS,
+            extended_surfaces::ROWS,
+            io::ROWS,
+        ],
+    );
+    out
+};

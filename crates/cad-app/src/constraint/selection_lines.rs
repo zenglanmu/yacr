@@ -1,0 +1,396 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl Application {
+    /// Resolve selected refs into distinct line rows.
+    pub(crate) fn selection_lines(
+        &self,
+        document: DocumentId,
+        refs: &[SelectionRef],
+    ) -> CadResult<Vec<SelectedLine>> {
+        let drawing = self
+            .workspace
+            .documents
+            .get(&document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+            .drawing
+            .as_ref();
+        let mut lines: Vec<SelectedLine> = Vec::new();
+        for reference in refs {
+            if reference.document != document {
+                return Err(invalid(
+                    "constraint.selection_changed",
+                    "the selected row belongs to another document",
+                ));
+            }
+            if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
+                return Err(invalid(
+                    "constraint.not_addressable",
+                    "GEOMCONSTRAINT reads whole top-level lines, not block members or sub-elements",
+                ));
+            }
+            let entity = drawing.entity(reference.entity).ok_or_else(|| {
+                invalid(
+                    "constraint.selection_changed",
+                    format!("entity {} does not exist any more", reference.entity.0),
+                )
+            })?;
+            if entity.space != SpaceId::Model {
+                return Err(invalid(
+                    "constraint.not_model_space",
+                    format!("entity {} is not in model space", entity.id.0),
+                ));
+            }
+            if lines.iter().any(|line| line.entity.id == entity.id) {
+                continue;
+            }
+            let SemanticGeometry::Line { .. } = &entity.geometry else {
+                return Err(invalid(
+                    "constraint.not_a_line",
+                    format!(
+                        "entity {} is {}; this constraint slice supports LINE rows only",
+                        entity.id.0,
+                        crate::app_extrude::geometry_name(&entity.geometry)
+                    ),
+                ));
+            };
+            lines.push(SelectedLine {
+                entity: entity.clone(),
+                start: 0,
+                end: 0,
+            });
+        }
+        Ok(lines)
+    }
+
+    /// Build the point/radius model for `ids`, in the same order as the
+    /// relations see.
+    pub(crate) fn constraint_model(
+        &self,
+        document: DocumentId,
+        ids: &[EntityId],
+    ) -> CadResult<SolveModel> {
+        let drawing = self
+            .workspace
+            .documents
+            .get(&document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+            .drawing
+            .as_ref();
+        build_model(drawing, ids)
+    }
+}
+/// Build the solver model for `ids` from the authoritative drawing.
+pub(crate) fn build_model(drawing: &DrawingDatabase, ids: &[EntityId]) -> CadResult<SolveModel> {
+    let mut model = SolveModel {
+        points: Vec::with_capacity(ids.len() * 2),
+        radii: Vec::with_capacity(ids.len()),
+        lines: Vec::with_capacity(ids.len()),
+        radials: Vec::with_capacity(ids.len()),
+        point_entities: Vec::with_capacity(ids.len()),
+    };
+    for id in ids {
+        let entity = drawing.entity(*id).ok_or_else(|| {
+            invalid(
+                "constraint.selection_changed",
+                format!("constrained entity {} no longer exists", id.0),
+            )
+        })?;
+        if entity.space != SpaceId::Model {
+            return Err(invalid(
+                "constraint.not_model_space",
+                format!("entity {} is not in model space", id.0),
+            ));
+        }
+        match &entity.geometry {
+            SemanticGeometry::Line { start, end } => {
+                let start_index = model.points.len();
+                model.points.push([start.x, start.y]);
+                let end_index = model.points.len();
+                model.points.push([end.x, end.y]);
+                model.lines.push(SelectedLine {
+                    entity: entity.clone(),
+                    start: start_index,
+                    end: end_index,
+                });
+            }
+            SemanticGeometry::Point(position) => {
+                let index = model.points.len();
+                model.points.push([position.x, position.y]);
+                model.point_entities.push(SelectedPoint {
+                    entity: entity.clone(),
+                    point: index,
+                });
+            }
+            SemanticGeometry::Circle { center, radius, .. }
+            | SemanticGeometry::Arc { center, radius, .. } => {
+                if !(radius.is_finite() && *radius > 0.0) {
+                    return Err(invalid(
+                        "constraint.degenerate_radius",
+                        format!("entity {} has an invalid radius", id.0),
+                    ));
+                }
+                let center_index = model.points.len();
+                model.points.push([center.x, center.y]);
+                let radius_index = model.radii.len();
+                model.radii.push(*radius);
+                model.radials.push(SelectedRadial {
+                    entity: entity.clone(),
+                    center: center_index,
+                    radius: radius_index,
+                });
+            }
+            _ => {
+                return Err(invalid(
+                    "constraint.not_a_line_or_circle",
+                    format!(
+                        "entity {} is {}; this constraint slice supports LINE/CIRCLE/ARC rows",
+                        id.0,
+                        crate::app_extrude::geometry_name(&entity.geometry)
+                    ),
+                ))
+            }
+        }
+    }
+    Ok(model)
+}
+/// Build the solver constraint list from the session relations.
+pub(crate) fn relation_constraints(
+    relations: &[ConstraintRelation],
+    model: &SolveModel,
+) -> CadResult<Vec<Constraint>> {
+    let points = &model.points;
+    let lines = &model.lines;
+    let radials = &model.radials;
+    let point_entities = &model.point_entities;
+    let mut constraints = Vec::new();
+    for relation in relations {
+        let slots = |id: EntityId| -> CadResult<&SelectedLine> {
+            lines
+                .iter()
+                .find(|line| line.entity.id == id)
+                .ok_or_else(|| {
+                    invalid(
+                        "constraint.selection_changed",
+                        format!("relation target {} is not a line in the solve set", id.0),
+                    )
+                })
+        };
+        let point_slots = |id: EntityId| -> CadResult<&SelectedPoint> {
+            point_entities
+                .iter()
+                .find(|point| point.entity.id == id)
+                .ok_or_else(|| {
+                    invalid(
+                        "constraint.selection_changed",
+                        format!("relation target {} is not a POINT in the solve set", id.0),
+                    )
+                })
+        };
+        let radial_slots = |id: EntityId| -> CadResult<&SelectedRadial> {
+            radials
+                .iter()
+                .find(|radial| radial.entity.id == id)
+                .ok_or_else(|| {
+                    invalid(
+                        "constraint.selection_changed",
+                        format!(
+                            "relation target {} is not a circle/arc in the solve set",
+                            id.0
+                        ),
+                    )
+                })
+        };
+        match relation.kind {
+            SketchConstraint::Horizontal => {
+                let line = slots(relation.entities[0])?;
+                constraints.push(Constraint::Horizontal {
+                    a: line.start,
+                    b: line.end,
+                });
+            }
+            SketchConstraint::Vertical => {
+                let line = slots(relation.entities[0])?;
+                constraints.push(Constraint::Vertical {
+                    a: line.start,
+                    b: line.end,
+                });
+            }
+            SketchConstraint::Coincident => {
+                let first = slots(relation.entities[0])?;
+                let second = slots(relation.entities[1])?;
+                let (a, b) = nearest_endpoints(points, first, second);
+                constraints.push(Constraint::Coincident { a, b });
+            }
+            SketchConstraint::Parallel
+            | SketchConstraint::Perpendicular
+            | SketchConstraint::Equal => {
+                let first = slots(relation.entities[0])?;
+                let second = slots(relation.entities[1])?;
+                constraints.push(match relation.kind {
+                    SketchConstraint::Parallel => Constraint::Parallel {
+                        a1: first.start,
+                        b1: first.end,
+                        a2: second.start,
+                        b2: second.end,
+                    },
+                    SketchConstraint::Perpendicular => Constraint::Perpendicular {
+                        a1: first.start,
+                        b1: first.end,
+                        a2: second.start,
+                        b2: second.end,
+                    },
+                    _ => Constraint::EqualLength {
+                        a1: first.start,
+                        b1: first.end,
+                        a2: second.start,
+                        b2: second.end,
+                    },
+                });
+            }
+            SketchConstraint::Length => {
+                let line = slots(relation.entities[0])?;
+                let value = relation
+                    .value
+                    .unwrap_or_else(|| distance(points[line.start], points[line.end]));
+                constraints.push(Constraint::Distance {
+                    a: line.start,
+                    b: line.end,
+                    value,
+                });
+            }
+            SketchConstraint::Radius | SketchConstraint::Diameter => {
+                let radial = radial_slots(relation.entities[0])?;
+                let value = relation.value.ok_or_else(|| {
+                    invalid(
+                        "constraint.radius_missing",
+                        "RADIUS/DIAMETER relation has no driving value",
+                    )
+                })?;
+                if !(value.is_finite() && value > 0.0) {
+                    return Err(invalid(
+                        "constraint.radius_invalid",
+                        format!("RADIUS/DIAMETER value must be positive, got {value}"),
+                    ));
+                }
+                constraints.push(if relation.kind == SketchConstraint::Radius {
+                    Constraint::Radius {
+                        radius: radial.radius,
+                        value,
+                    }
+                } else {
+                    Constraint::Diameter {
+                        radius: radial.radius,
+                        value,
+                    }
+                });
+            }
+            SketchConstraint::HorizontalDistance | SketchConstraint::VerticalDistance => {
+                let line = slots(relation.entities[0])?;
+                let value = relation.value.ok_or_else(|| {
+                    invalid(
+                        "constraint.value_invalid",
+                        "HDIST/VDIST relation has no driving value",
+                    )
+                })?;
+                if !(value.is_finite() && value > 0.0) {
+                    return Err(invalid(
+                        "constraint.value_invalid",
+                        format!("HDIST/VDIST value must be positive, got {value}"),
+                    ));
+                }
+                let axis = usize::from(relation.kind == SketchConstraint::VerticalDistance);
+                let current = points[line.end][axis] - points[line.start][axis];
+                let signed = if current < 0.0 { -value } else { value };
+                constraints.push(Constraint::AxisDistance {
+                    a: line.start,
+                    b: line.end,
+                    axis,
+                    value: signed,
+                });
+            }
+            SketchConstraint::CoordinateXPoint | SketchConstraint::CoordinateYPoint => {
+                let point = point_slots(relation.entities[0])?;
+                let value = relation.value.ok_or_else(|| {
+                    invalid(
+                        "constraint.value_invalid",
+                        "POINT COORD relation has no driving value",
+                    )
+                })?;
+                if !value.is_finite() {
+                    return Err(invalid(
+                        "constraint.coordinate_invalid",
+                        format!("COORD value must be finite, got {value}"),
+                    ));
+                }
+                constraints.push(Constraint::Coordinate {
+                    point: point.point,
+                    axis: usize::from(relation.kind == SketchConstraint::CoordinateYPoint),
+                    value,
+                });
+            }
+            SketchConstraint::CoordinateX
+            | SketchConstraint::CoordinateY
+            | SketchConstraint::CoordinateXEnd
+            | SketchConstraint::CoordinateYEnd => {
+                let line = slots(relation.entities[0])?;
+                let value = relation.value.ok_or_else(|| {
+                    invalid(
+                        "constraint.value_invalid",
+                        "COORD relation has no driving value",
+                    )
+                })?;
+                if !value.is_finite() {
+                    return Err(invalid(
+                        "constraint.coordinate_invalid",
+                        format!("COORD value must be finite, got {value}"),
+                    ));
+                }
+                let endpoint = matches!(
+                    relation.kind,
+                    SketchConstraint::CoordinateXEnd | SketchConstraint::CoordinateYEnd
+                );
+                let axis = usize::from(matches!(
+                    relation.kind,
+                    SketchConstraint::CoordinateY | SketchConstraint::CoordinateYEnd
+                ));
+                constraints.push(Constraint::Coordinate {
+                    point: if endpoint { line.end } else { line.start },
+                    axis,
+                    value,
+                });
+            }
+            SketchConstraint::Angle => {
+                let first = slots(relation.entities[0])?;
+                let second = slots(relation.entities[1])?;
+                let degrees = relation.value.ok_or_else(|| {
+                    invalid(
+                        "constraint.angle_missing",
+                        "ANGULAR relation has no driving angle",
+                    )
+                })?;
+                if !(degrees.is_finite() && degrees > 0.0 && degrees < 180.0) {
+                    return Err(invalid(
+                        "constraint.angle_invalid",
+                        format!("ANGULAR value must be in (0, 180) degrees, got {degrees}"),
+                    ));
+                }
+                constraints.push(Constraint::Angle {
+                    a1: first.start,
+                    b1: first.end,
+                    a2: second.start,
+                    b2: second.end,
+                    value: degrees.to_radians(),
+                });
+            }
+        }
+    }
+    Ok(constraints)
+}
+pub(crate) fn line_length(entity: &DbEntity) -> Option<f64> {
+    let SemanticGeometry::Line { start, end } = &entity.geometry else {
+        return None;
+    };
+    let value = (end.x - start.x).hypot(end.y - start.y);
+    (value.is_finite() && value > 0.0).then_some(value)
+}

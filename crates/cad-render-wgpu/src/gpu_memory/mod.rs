@@ -118,7 +118,7 @@
 //! work will be measured.
 
 mod accounting;
-mod budget;
+pub(crate) mod budget;
 mod vram;
 
 pub(crate) use accounting::{texture_alloc_bytes, AllocatorFacts, GpuCharge, GpuMemoryLedger};

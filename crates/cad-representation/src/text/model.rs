@@ -10,7 +10,7 @@ pub struct TextFormatIssue {
 }
 
 impl TextFormatIssue {
-    pub(super) fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         TextFormatIssue {
             code,
             message: message.into(),

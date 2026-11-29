@@ -1,0 +1,183 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+pub(crate) fn transform_is_noop(transform: &Transform3) -> bool {
+    let identity = Transform3::identity().matrix;
+    (0..3).all(|row| {
+        (0..4).all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+    })
+}
+/// Solve every mate over the current placements.
+///
+/// Each mate moves its **second** component onto its **first**. A chain such as
+/// A-B then B-C needs more than one pass because the first pass can move B after
+/// a later mate already read it; the bounded fixed-point pass repeats until no
+/// component moves (or eight passes). Translation and orientation mates are
+/// idempotent within 1e-9, so a consistent document writes nothing.
+pub(crate) fn solved_mate_entities(
+    drawing: &DrawingDatabase,
+    mates: &[AssemblyMate],
+) -> cad_domain::CadResult<Vec<cad_db::DbEntity>> {
+    let mut placed: std::collections::HashMap<EntityId, cad_db::DbEntity> =
+        std::collections::HashMap::new();
+    for mate in mates {
+        for id in &mate.components {
+            if let Some(entity) = drawing.entity(*id) {
+                placed.entry(*id).or_insert_with(|| entity.clone());
+            }
+        }
+    }
+    for _pass in 0..8 {
+        let mut moved = false;
+        for mate in mates {
+            let Some(first) = placed.get(&mate.components[0]) else {
+                continue;
+            };
+            let Some(second) = placed.get(&mate.components[1]).cloned() else {
+                continue;
+            };
+            let sub_delta = if mate.sub_elements.len() == 2 {
+                let (Some(first_key), Some(second_key)) = (
+                    mate.sub_elements[0].as_deref(),
+                    mate.sub_elements[1].as_deref(),
+                ) else {
+                    continue;
+                };
+                let (Some(first_ref), Some(second_ref)) = (
+                    resolve_mate_ref(first, first_key),
+                    resolve_mate_ref(&second, second_key),
+                ) else {
+                    continue;
+                };
+                sub_element_delta(mate.kind, first_ref, second_ref)
+            } else {
+                None
+            };
+            let delta = if mate.sub_elements.len() == 2 {
+                let Some(delta) = sub_delta else {
+                    continue;
+                };
+                delta
+            } else {
+                match mate.kind {
+                    MateKind::Coincident => {
+                        let Some(target) = component_insertion(first) else {
+                            continue;
+                        };
+                        let Some(translation) = coincident_translation(&second, target) else {
+                            continue;
+                        };
+                        translation
+                    }
+                    MateKind::Distance => {
+                        let Some(value) = mate
+                            .value
+                            .filter(|value| value.is_finite() && *value >= 0.0)
+                        else {
+                            continue;
+                        };
+                        let Some(translation) = distance_translation(first, &second, value) else {
+                            continue;
+                        };
+                        translation
+                    }
+                    MateKind::Parallel => {
+                        let target = local_x(first);
+                        let current = local_x(&second);
+                        let angle = (target.y.atan2(target.x) - current.y.atan2(current.x))
+                            .rem_euclid(std::f64::consts::TAU);
+                        if angle < 1e-9 || (std::f64::consts::TAU - angle) < 1e-9 {
+                            continue;
+                        }
+                        let Some(rotation) = rotation_about(&second, angle) else {
+                            continue;
+                        };
+                        rotation
+                    }
+                }
+            };
+            if transform_is_noop(&delta) {
+                continue;
+            }
+            let mut after = second.clone();
+            after.geometry = cad_db::transform_geometry(&second.geometry, &delta)?;
+            placed.insert(after.id, after);
+            moved = true;
+        }
+        if !moved {
+            break;
+        }
+    }
+    let mut updates = Vec::new();
+    for (id, entity) in placed {
+        let Some(before) = drawing.entity(id) else {
+            continue;
+        };
+        if insert_placement_differs(before, &entity) {
+            updates.push(entity);
+        }
+    }
+    Ok(updates)
+}
+/// Whether two INSERTs differ in placement beyond the solver tolerance.
+pub(crate) fn insert_placement_differs(
+    before: &cad_db::DbEntity,
+    after: &cad_db::DbEntity,
+) -> bool {
+    let (
+        SemanticGeometry::Insert {
+            transform: a,
+            block: block_a,
+            ..
+        },
+        SemanticGeometry::Insert {
+            transform: b,
+            block: block_b,
+            ..
+        },
+    ) = (&before.geometry, &after.geometry)
+    else {
+        return before != after;
+    };
+    if block_a != block_b {
+        return true;
+    }
+    (0..3).any(|row| (0..4).any(|col| (a.matrix[row][col] - b.matrix[row][col]).abs() > 1e-9))
+}
+/// Re-apply every mate to the loaded drawing in one transaction.
+pub(crate) fn apply_mates_to_database(
+    drawing: &mut DrawingDatabase,
+    mates: &[AssemblyMate],
+) -> cad_domain::CadResult<()> {
+    let updates = solved_mate_entities(drawing, mates)?;
+    if updates.is_empty() {
+        return Ok(());
+    }
+    let transaction = crate::app_drawing::next_transaction_id();
+    let mut staged = drawing.begin_drawing_transaction("assembly mates", transaction)?;
+    for update in updates {
+        staged.update_entity(update)?;
+    }
+    staged.commit()?;
+    Ok(())
+}
+/// Whether a selected pair already carries this mate (order-insensitive).
+pub(crate) fn has_mate(
+    session: &SessionState,
+    kind: MateKind,
+    value: Option<f64>,
+    first: EntityId,
+    second: EntityId,
+    sub_elements: &[Option<String>],
+) -> bool {
+    session.assembly_mates.iter().any(|mate| {
+        mate.kind == kind
+            && mate.value.map_or(value.is_none(), |existing| {
+                value.is_some_and(|wanted| (existing - wanted).abs() < 1e-12)
+            })
+            && mate.components.len() == 2
+            && mate.components.contains(&first)
+            && mate.components.contains(&second)
+            && mate.sub_elements == sub_elements
+    })
+}

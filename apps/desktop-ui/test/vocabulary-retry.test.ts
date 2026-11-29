@@ -73,14 +73,15 @@ test('the chrome loads the vocabulary through the retrying loader', async () => 
   const hook = await readFile(new URL('../src/commands/use-host-vocabulary.ts', import.meta.url), 'utf8');
   assert.match(hook, /loadCommandVocabulary\(\(\) => invoke\('cad_commands'\)\)/);
   assert.equal(/await invoke\('cad_commands'\)/.test(hook), false, 'the hook still awaits the raw invoke');
-  // And the app consumes that hook rather than fetching on its own.
-  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  // And the shell seam consumes that hook rather than fetching on its own.
+  const app = await readFile(new URL('../src/shell/use-shell-session.ts', import.meta.url), 'utf8');
   assert.match(app, /useHostVocabulary\(setError\)/);
   assert.equal(/invoke\('cad_commands'\)/.test(app), false, 'App bypasses the retrying loader');
 });
 
 test('a failed bootstrap is not cached for the life of the page', async () => {
-  const source = await readFile(new URL('../src/cad/canvas-host.ts', import.meta.url), 'utf8');
+  // The module loader split out of the transport into `canvas-host-module.ts`.
+  const source = await readFile(new URL('../src/cad/canvas-host-module.ts', import.meta.url), 'utf8');
   const loader = source.slice(source.indexOf('export function loadCanvasModule'), source.indexOf('async function bootstrap'));
   assert.match(loader, /\.catch\(/);
   assert.match(loader, /bootstrapByEnv\.delete\(env\)/);

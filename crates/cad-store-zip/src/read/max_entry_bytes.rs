@@ -1,0 +1,411 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// The largest logical or stored entry this build will decode: 1 GiB.
+///
+/// The archive is untrusted input, so a manifest-declared length is refused before
+/// a buffer of that size is allocated. A modelled entry larger than this is not a
+/// document this build can represent; the limit is well above any real shard (the
+/// web budget is 256 MB for the whole archive, ADR-0037 D16).
+pub(crate) const MAX_ENTRY_BYTES: u64 = 1 << 30;
+/// The element shards plus the raw-model → paths map they imply.
+pub(crate) type ShardEntries = (Vec<ShardSnapshot>, BTreeMap<i64, Vec<String>>);
+/// The three resource views one decode fills, kept together so they cannot drift.
+pub(crate) type ResourceEntries = (
+    BTreeMap<(BundledKind, String), Arc<[u8]>>,
+    BTreeMap<(BundledKind, String), String>,
+    BTreeMap<(BundledKind, String), Option<String>>,
+);
+/// One successfully parsed archive.
+pub(crate) struct Parsed {
+    pub loaded: LoadedDocument,
+    /// `manifest.saved_at`, kept so a load → save cycle does not rewrite it.
+    pub saved_at: Option<String>,
+}
+/// The parse failures the format does not attribute to one entry.
+pub(crate) const ARCHIVE: &str = "archive";
+/// Parse `bytes` into a snapshot.
+pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
+    let mut archive = open(bytes)?;
+
+    // 1. The manifest, then the version gate — before anything else is read. The
+    // gate only needs `format.{read,write,minor}`, so it runs on a probe of the
+    // decoded JSON: an archive with a different entry codec is refused as an
+    // unsupported version, not as a malformed manifest.
+    let manifest = {
+        let raw = read_all(&mut archive, MANIFEST_ENTRY)?;
+        let value: Value =
+            serde_json::from_slice(&raw).map_err(|error| malformed(MANIFEST_ENTRY, error))?;
+        let format = probe_format(&value)?;
+        gate(&format)?;
+        Manifest::from_json_value(&value)?
+    };
+
+    // 2. Structural checks that need only the central directory.
+    let names = entry_names(&mut archive)?;
+    check_listed_entries(&mut archive, &manifest)?;
+    let foreign_entries = foreign_entries(&names, &manifest);
+    check_known_entries(&manifest)?;
+
+    // 3. Decode what this build models.
+    let header = parse_header(&mut archive, &manifest)?;
+    parse_classes(&mut archive, &manifest)?;
+    let models = parse_models(&mut archive, &manifest)?;
+    let tables = parse_tables(&mut archive, &manifest)?;
+    let (resources, resource_names, resource_sources) =
+        parse_resources(&mut archive, &manifest, &tables)?;
+    let textures = parse_textures(&mut archive, &manifest)?;
+    let (shards, shard_paths) = parse_shards(&mut archive, &manifest, &models)?;
+    check_shard_map(&manifest, &shard_paths)?;
+    let manifest_summary = manifest.summary(foreign_entries);
+    let snapshot = DocumentSnapshot {
+        header,
+        // D2: the archive's saved revision seeds the in-memory revision, so
+        // an edited-then-reopened document does not satisfy the L0 predicate.
+        revision: Revision(manifest.saved_revision),
+        models,
+        shards,
+        tables,
+        textures,
+        resources,
+        resource_names,
+        resource_sources,
+    };
+    Ok(Parsed {
+        // The two texture views are filled from one decode, so they cannot drift.
+        loaded: LoadedDocument {
+            textures: snapshot.textures.clone(),
+            snapshot,
+            manifest: manifest_summary,
+        },
+        saved_at: manifest.saved_at.clone(),
+    })
+}
+pub(crate) fn open(bytes: &[u8]) -> Result<ZipArchive<Cursor<&[u8]>>, StoreError> {
+    ZipArchive::new(Cursor::new(bytes)).map_err(|error| malformed(ARCHIVE, error))
+}
+/// D13: refuse what this build cannot represent faithfully.
+///
+/// `read` is an **equality** gate, not a minimum: version 2 changed the per-entry
+/// payload codec (JSON is now a zstd frame in a `Stored` zip entry, with
+/// `sha256_c`/`len_c` describing it). A version-1 archive is not unreadable in
+/// principle, but this build has no codec for its deflated payloads, and opening
+/// it only to refuse an entry mid-way would be worse than a clear version error.
+/// Re-importing the source document is the supported path.
+pub(crate) fn gate(format: &FormatVersion) -> Result<(), StoreError> {
+    if format.read != FORMAT_READ {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_VERSION,
+            format!(
+                "the archive requires format.read {}, but this build reads only \
+                 v{FORMAT_READ} zstd-frame archives; a document written before that \
+                 codec change must be re-imported",
+                format.read
+            ),
+        ));
+    }
+    if format.minor > FORMAT_MINOR {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive was written at minor {}, this build writes up to {} \
+                 (refusing rather than dropping the fields it does not model)",
+                format.minor, FORMAT_MINOR
+            ),
+        ));
+    }
+    Ok(())
+}
+/// Every entry name, refused if the archive repeats one.
+pub(crate) fn entry_names(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+) -> Result<Vec<String>, StoreError> {
+    let mut names = Vec::with_capacity(archive.len());
+    let mut seen = BTreeSet::new();
+    for name in archive.file_names() {
+        let name = name
+            .map_err(|error| malformed(ARCHIVE, error))?
+            .into_owned();
+        if !seen.insert(name.clone()) {
+            return Err(malformed(
+                ARCHIVE,
+                format!("{name:?} appears more than once in the archive"),
+            ));
+        }
+        names.push(name);
+    }
+    Ok(names)
+}
+/// Every listed entry exists and matches what the manifest records about its
+/// stored and logical bytes.
+pub(crate) fn check_listed_entries(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    manifest: &Manifest,
+) -> Result<(), StoreError> {
+    for record in &manifest.entries {
+        // The declared lengths are the allocation bounds a decode would use, so
+        // they are capped before anything is read.
+        if record.len > MAX_ENTRY_BYTES || record.len_c > MAX_ENTRY_BYTES {
+            return Err(malformed(
+                &record.path,
+                format!(
+                    "manifest.json declares {} logical / {} stored bytes, over the \
+                     {MAX_ENTRY_BYTES}-byte entry limit",
+                    record.len, record.len_c
+                ),
+            ));
+        }
+        let file = archive
+            .by_name(&record.path)
+            .map_err(|error| malformed(&record.path, error))?;
+        if file.crc32() != record.crc {
+            return Err(malformed(
+                &record.path,
+                "the archive's zip CRC does not match manifest.json",
+            ));
+        }
+        if file.compressed_size() != record.len_c {
+            return Err(malformed(
+                &record.path,
+                format!(
+                    "the archive stores {} bytes, manifest.json records {}",
+                    file.compressed_size(),
+                    record.len_c
+                ),
+            ));
+        }
+        match record.codec {
+            // A modelled payload is Stored, so the zip entry's bytes are exactly
+            // the payload `sha256_c`/`len_c` describe and `len_c == size`.
+            Codec::Zstd | Codec::Raw => {
+                if file.compression() != CompressionMethod::Stored {
+                    return Err(malformed(
+                        &record.path,
+                        format!(
+                            "a {} entry must be zip Stored, the archive has {:?}",
+                            record.codec.as_str(),
+                            file.compression()
+                        ),
+                    ));
+                }
+                if file.size() != record.len_c {
+                    return Err(malformed(
+                        &record.path,
+                        format!(
+                            "the stored entry is {} bytes, manifest.json records {}",
+                            file.size(),
+                            record.len_c
+                        ),
+                    ));
+                }
+            }
+            // A foreign entry may be deflated by another writer and is never
+            // decoded here, but its logical length is still a recorded claim.
+            Codec::Opaque => {
+                if file.size() != record.len {
+                    return Err(malformed(
+                        &record.path,
+                        format!(
+                            "the archive holds {} logical bytes, manifest.json records {}",
+                            file.size(),
+                            record.len
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+/// Entries this build must carry over untouched, sorted.
+pub(crate) fn foreign_entries(names: &[String], manifest: &Manifest) -> Vec<String> {
+    let mut foreign = BTreeSet::new();
+    for name in names {
+        if name == MANIFEST_ENTRY {
+            continue;
+        }
+        match manifest.entry(name) {
+            Some(record) if !record.foreign => {}
+            _ => {
+                foreign.insert(name.clone());
+            }
+        }
+    }
+    foreign.into_iter().collect()
+}
+pub(crate) fn parse_header(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    manifest: &Manifest,
+) -> Result<DocumentHeader, StoreError> {
+    let record = required_entry(manifest, DOCUMENT_ENTRY)?;
+    let value = read_json(archive, record)?;
+    DocumentHeader::from_json_value(&value).map_err(|error| malformed(DOCUMENT_ENTRY, error))
+}
+/// `schema/classes.json` must be present and structurally a class registry.
+///
+/// It is not compared field by field with this build's registry on purpose: the
+/// version gate already guarantees the same `minor`, and a byte-for-byte
+/// comparison would reject a re-serialization that is semantically identical. The
+/// shape check catches the failures that matter — a truncated registry, or one
+/// whose classes have no `type_key` — so a caller can trust the entry to describe
+/// the payloads it reads.
+pub(crate) fn parse_classes(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    manifest: &Manifest,
+) -> Result<(), StoreError> {
+    let record = required_entry(manifest, CLASSES_ENTRY)?;
+    let value = read_json(archive, record)?;
+    let mut reader = Reader::new(&value, CLASSES_ENTRY)?;
+    let classes = reader.array("classes")?;
+    reader.finish()?;
+    if classes.is_empty() {
+        return Err(malformed(CLASSES_ENTRY, "the class registry is empty"));
+    }
+    for class in &classes {
+        let mut class_reader = Reader::new(class, CLASSES_ENTRY)?;
+        let _ = class_reader.object("id")?;
+        let type_key = class_reader.string("type_key")?;
+        if type_key.is_empty() {
+            return Err(malformed(CLASSES_ENTRY, "a class has an empty type_key"));
+        }
+        let fields = class_reader.array("fields")?;
+        class_reader.finish()?;
+        for field in &fields {
+            let mut field_reader = Reader::new(field, CLASSES_ENTRY)?;
+            let _ = field_reader.string("name")?;
+            let _ = field_reader.string("kind")?;
+            field_reader.finish()?;
+        }
+    }
+    Ok(())
+}
+pub(crate) fn parse_models(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    manifest: &Manifest,
+) -> Result<Vec<ModelRecord>, StoreError> {
+    let record = required_entry(manifest, MODELS_ENTRY)?;
+    let value = read_json(archive, record)?;
+    let models = models_from_value(&value)?;
+    let mut seen = BTreeSet::new();
+    for model in &models {
+        if !seen.insert(model.key.persistent().raw()) {
+            return Err(malformed(
+                MODELS_ENTRY,
+                format!("model {} is listed twice", model.key.persistent().raw()),
+            ));
+        }
+    }
+    Ok(models)
+}
+pub(crate) fn parse_tables(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    manifest: &Manifest,
+) -> Result<TableSnapshot, StoreError> {
+    let mut tables = TableSnapshot::default();
+    for record in listed_live(manifest) {
+        let Some(kind) = table_kind_for_entry(&record.path) else {
+            continue;
+        };
+        let value = read_json(archive, record)?;
+        let Value::Array(rows) = value else {
+            return Err(malformed(
+                &record.path,
+                "a table entry must be a JSON array",
+            ));
+        };
+        tables.set(kind, rows);
+    }
+    Ok(tables)
+}
+/// Every table path this build models, and the kind it holds.
+///
+/// The list is a mirror of [`cad_db::table_entry`] and must be updated with it:
+/// `TableKind` has no `ALL` constant here on purpose (the enumeration belongs to
+/// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
+/// the reverse map is written out and a table missing from it is refused by
+/// [`unknown_live_entry`] rather than silently dropped.
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 44] = [
+    (TableKind::Layers, "tables/layers.json"),
+    (TableKind::Layouts, "tables/layouts.json"),
+    (TableKind::Styles, "tables/styles.json"),
+    (TableKind::DimStyles, "tables/dimstyles.json"),
+    (TableKind::MLeaderStyles, "tables/mleaderstyles.json"),
+    (TableKind::Linetypes, "tables/linetypes.json"),
+    (TableKind::Scales, "tables/scales.json"),
+    (TableKind::PlotSettings, "tables/plot-settings.json"),
+    (TableKind::ExternalReferences, "tables/xrefs.json"),
+    (TableKind::Blocks, "tables/blocks.json"),
+    // The resource name ⇄ key mapping (ADR-0040 D4). A row array like every
+    // other table; the payloads are the `resources/<kind>/<key>` entries.
+    (TableKind::Resources, "tables/resources.json"),
+    // Host-owned document metadata (ADR-0037 D11). Decoded as opaque rows: the
+    // store never interprets a report, it only carries it across a save.
+    (TableKind::Sources, "tables/sources.json"),
+    (TableKind::Compat, "tables/compat.json"),
+    // Shared BIM definitions (ADR-0042 D3). Opaque rows here too: `cad-db`'s
+    // snapshot codec owns their shape and their budget.
+    (TableKind::BimDefinitions, "tables/bim-definitions.json"),
+    // BIM relation edges (ADR-0042 D3 tail/D12). Opaque rows: the endpoints use
+    // the element `bim.source` key shape and the snapshot codec owns budgets.
+    (TableKind::BimRelations, "tables/bim-relations.json"),
+    // Document parameters (ADR-0043 D4). Opaque rows here: `cad-db`'s snapshot
+    // codec owns the expression shape and its budgets.
+    (TableKind::Parameters, "tables/parameters.json"),
+    // Named parameter configurations (ADR-0043 P1). Opaque rows here: the
+    // snapshot codec owns the overlay shape and its budgets.
+    (TableKind::Configurations, "tables/configurations.json"),
+    // P2 feature definitions and P3 in-context relations (opaque rows; the
+    // snapshot codec owns their shapes and budgets).
+    (TableKind::Features, "tables/features.json"),
+    (TableKind::Relations, "tables/relations.json"),
+    // Host-owned vendor semantics (ADR-0030 D7). Opaque rows here too: the host
+    // owns the row shape, the store only carries it across a save.
+    (TableKind::Vendor, "tables/vendor.json"),
+    // Persisted entity groups. Opaque rows: the snapshot codec owns the row
+    // shape and its member-identity rules.
+    (TableKind::Groups, "tables/groups.json"),
+    // Persisted named views (minor 18). Opaque rows like the other side tables:
+    // `cad-db`'s snapshot codec owns the row shape and its strictness.
+    (TableKind::Views, "tables/views.json"),
+    // Document materials (minor 19). Opaque rows: the snapshot codec owns the
+    // name/colour/assignment rules.
+    (TableKind::Materials, "tables/materials.json"),
+    (TableKind::Scenes, "tables/scenes.json"),
+    (TableKind::Display, "tables/display.json"),
+    // Persisted construction guides (minor 26). Opaque rows: the snapshot codec
+    // owns the point/direction shape and the cap.
+    (TableKind::Guides, "tables/guides.json"),
+    // The optional section plane (minor 32). Opaque row: `cad-db`'s snapshot
+    // codec owns the origin/normal/active shape.
+    (TableKind::Sections, "tables/sections.json"),
+    // Persisted 2D sketch constraints (minor 33; axis/coordinate rows minor 34). Opaque rows: `cad-app` owns
+    // the relation shape.
+    (TableKind::Constraints, "tables/constraints.json"),
+    (TableKind::Mates, "tables/mates.json"),
+    // Applied part-feature history (minor 38). Opaque rows: the session/`cad-app`
+    // owns the order/target/input shape.
+    (TableKind::FeatureHistory, "tables/feature-history.json"),
+    (TableKind::DrawingBom, "tables/drawing-bom.json"),
+    (
+        TableKind::DrawingBomTemplate,
+        "tables/drawing-bom-template.json",
+    ),
+    (
+        TableKind::DrawingBomColumns,
+        "tables/drawing-bom-columns.json",
+    ),
+    (TableKind::FeatureRollback, "tables/feature-rollback.json"),
+    (TableKind::BomRollup, "tables/bom-rollup.json"),
+    (TableKind::Weldment, "tables/weldment.json"),
+    (TableKind::WeldmentFeatures, "tables/weldment-features.json"),
+    (TableKind::WeldmentGussets, "tables/weldment-gussets.json"),
+    (TableKind::WeldmentWelds, "tables/weldment-welds.json"),
+    (TableKind::WeldmentProfiles, "tables/weldment-profiles.json"),
+    (TableKind::WeldmentCutList, "tables/weldment-cutlist.json"),
+    (
+        TableKind::DrawingBomDerived,
+        "tables/drawing-bom-derived.json",
+    ),
+    (TableKind::WeldmentSymbols, "tables/weldment-symbols.json"),
+    (TableKind::BomTemplates, "tables/bom-templates.json"),
+];

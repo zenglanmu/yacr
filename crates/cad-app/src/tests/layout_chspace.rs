@@ -19,7 +19,7 @@ fn chspace() -> Command {
     )
 }
 
-fn point(x: f64, y: f64) -> Point3 {
+pub(crate) fn point(x: f64, y: f64) -> Point3 {
     Point3 { x, y, z: 0.0 }
 }
 

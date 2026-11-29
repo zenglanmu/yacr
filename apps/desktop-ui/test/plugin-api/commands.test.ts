@@ -100,19 +100,22 @@ test('a failing handler is reported through the shared notice and never rethrown
 });
 
 test('App.tsx consults the plugin funnel before the host command queue', async () => {
-  const source = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8');
+  const entry = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8');
+  // The submit funnel moved to `shell/use-command-funnel.ts`; the ordering
+  // contract is asserted on its new home.
+  const source = await readFile(new URL('../../src/shell/use-command-funnel.ts', import.meta.url), 'utf8');
 
-  // The 1000-line gate is a repository rule; this file is the closest to it.
+  // The 1000-line gate is a repository rule; the entry file is the closest to it.
   // Count like `check-file-size.py` does (splitlines: a trailing newline is not a
   // line), not like `split('\n')`.
-  const lines = source.split('\n');
+  const lines = entry.split('\n');
   if (lines.at(-1) === '') lines.pop();
   assert.ok(lines.length <= 999, `App.tsx must stay under the gate, saw ${lines.length} lines`);
 
   const pluginCall = source.indexOf('pluginCommandFor(text)');
   const queueCall = source.indexOf('queueCadCommand(invoke');
-  assert.ok(pluginCall > 0, 'App.tsx must consult pluginCommandFor');
-  assert.ok(queueCall > 0, 'App.tsx must still queue host commands');
+  assert.ok(pluginCall > 0, 'the shell must consult pluginCommandFor');
+  assert.ok(queueCall > 0, 'the shell must still queue host commands');
   assert.ok(
     pluginCall < queueCall,
     'the plugin funnel must run before the host command is queued',

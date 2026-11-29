@@ -35,7 +35,7 @@ fn conic_overwrite_moves_and_resizes_an_arc_without_reuploading_a_stream() {
     commit(&mut renderer, &[circle_at(1, 0.0, 0.0, 0.2)]);
     let before_stats = render_frame(&mut renderer);
     assert!(
-        !renderer.batches[0].arc_runs.is_empty(),
+        !renderer.scene.batches[0].arc_runs.is_empty(),
         "an opaque conic batch converts to a conic stream"
     );
     assert_eq!(
@@ -47,13 +47,16 @@ fn conic_overwrite_moves_and_resizes_an_arc_without_reuploading_a_stream() {
     renderer
         .set_pick_key_flags(key, cad_scene::FLAG_SELECTED)
         .expect("select the batch");
-    let run = renderer.batches[0].arc_runs[0];
+    let run = renderer.scene.batches[0].arc_runs[0];
     let uploads = renderer.arc_stream_uploads();
     let stream_count = renderer.arc_stream_count();
     let instances = renderer.arc_instance_count();
-    let buffer_len = renderer.arc_streams[run.stream as usize].buffer.size();
+    let buffer_len = renderer.scene.arc_streams[run.stream as usize]
+        .buffer
+        .size();
     let batch_count = renderer.batch_count();
     let plan_before = renderer
+        .scene
         .draw_plan
         .as_ref()
         .map(|plan| plan.opaque().to_vec())
@@ -108,6 +111,7 @@ fn conic_overwrite_moves_and_resizes_an_arc_without_reuploading_a_stream() {
     );
     assert_eq!(
         renderer
+            .scene
             .draw_plan
             .as_ref()
             .map(|plan| plan.opaque().to_vec()),
@@ -130,13 +134,15 @@ fn conic_overwrite_moves_and_resizes_an_arc_without_reuploading_a_stream() {
         "the resident conic instance count is unchanged"
     );
     assert_eq!(
-        renderer.arc_streams[run.stream as usize].buffer.size(),
+        renderer.scene.arc_streams[run.stream as usize]
+            .buffer
+            .size(),
         buffer_len,
         "the stream's instance buffer is the same length"
     );
     assert_eq!(renderer.batch_overwrites(), 1);
     // AABB widening only: the old box is still covered and the new extent is too.
-    let aabb = renderer.arc_streams[run.stream as usize].aabb;
+    let aabb = renderer.scene.arc_streams[run.stream as usize].aabb;
     assert!(
         aabb.min[0] <= -0.2 + 1e-9 && aabb.max[0] >= 0.55 - 1e-9,
         "the stream AABB is widened by union, never shrunk: {aabb:?}"
@@ -231,8 +237,8 @@ fn conic_overwrite_refuses_an_origin_that_no_longer_bounds_the_geometry() {
     let before = renderer
         .read_target_rgba()
         .expect("read the presented frame");
-    let run = renderer.batches[0].arc_runs[0];
-    let origin = renderer.arc_streams[run.stream as usize].origin;
+    let run = renderer.scene.batches[0].arc_runs[0];
+    let origin = renderer.scene.arc_streams[run.stream as usize].origin;
 
     // Beyond `MAX_STREAM_RADIUS` (8192) from the stream's stored origin.
     let far = circle_at(1, 0.0, 9000.0, 0.2);
@@ -242,7 +248,7 @@ fn conic_overwrite_refuses_an_origin_that_no_longer_bounds_the_geometry() {
         "the stream origin is never rewritten"
     );
     assert_eq!(
-        renderer.arc_streams[run.stream as usize].origin, origin,
+        renderer.scene.arc_streams[run.stream as usize].origin, origin,
         "the refusal leaves the stream origin untouched"
     );
     assert_eq!(renderer.batch_overwrites(), 0);
@@ -293,12 +299,12 @@ fn conic_overwrite_writes_a_multi_run_split_in_batch_order() {
     render_frame(&mut renderer);
     assert_eq!(renderer.arc_stream_count(), 2, "the cap splits the batch");
     assert_eq!(
-        renderer.batches[0].arc_runs.len(),
+        renderer.scene.batches[0].arc_runs.len(),
         2,
         "one run per conic stream piece"
     );
     assert_eq!(
-        renderer.batches[0]
+        renderer.scene.batches[0]
             .arc_runs
             .iter()
             .map(|run| run.count)

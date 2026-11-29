@@ -4,9 +4,9 @@ impl Renderer {
     /// Opt-in bounded multipass accumulation. Opaque/transparent global order
     /// is preserved across pages, with color/depth retained between submissions.
     pub fn set_progressive_rendering(&mut self, enabled: bool) {
-        self.progressive = enabled;
-        self.progressive_frame = None;
-        self.preserve_color_on_restart = false;
+        self.scene.progressive = enabled;
+        self.scene.progressive_frame = None;
+        self.scene.preserve_color_on_restart = false;
     }
 
     /// Navigation-time display LOD: hide text-glyph geometry while the camera is
@@ -18,18 +18,18 @@ impl Renderer {
     /// the pick path plans with the identity (`all_visible`) cull whose
     /// `hide_text` is false, so hidden text remains pickable.
     pub fn set_navigation_lod(&mut self, hide_text: bool) -> bool {
-        if self.navigation_lod == hide_text {
+        if self.scene.navigation_lod == hide_text {
             return false;
         }
-        self.navigation_lod = hide_text;
-        self.progressive_frame = None;
-        self.preserve_color_on_restart = false;
+        self.scene.navigation_lod = hide_text;
+        self.scene.progressive_frame = None;
+        self.scene.preserve_color_on_restart = false;
         true
     }
 
     /// Whether navigation-time text hiding is active.
     pub fn navigation_lod(&self) -> bool {
-        self.navigation_lod
+        self.scene.navigation_lod
     }
 
     /// Override the adaptive page-budget target (`cpu_ms + wait_ms`, default
@@ -40,19 +40,19 @@ impl Renderer {
     /// were measured against the previous target; the scale and cost EMA (real
     /// scene knowledge) are kept.
     pub fn set_frame_budget_target_ms(&mut self, target_ms: f64) {
-        self.pacing.target_ms = pacing::sanitize_target_ms(target_ms);
-        self.pacing.over_streak = 0;
-        self.pacing.under_streak = 0;
+        self.state.pacing.target_ms = pacing::sanitize_target_ms(target_ms);
+        self.state.pacing.over_streak = 0;
+        self.state.pacing.under_streak = 0;
     }
 
     /// The adaptive page-budget target in milliseconds.
     pub fn frame_budget_target_ms(&self) -> f64 {
-        self.pacing.target_ms
+        self.state.pacing.target_ms
     }
 
     /// Current adaptive scale (`1.0` until the controller has adapted).
     pub fn pacing_scale(&self) -> f64 {
-        self.pacing.scale
+        self.state.pacing.scale
     }
 
     /// Raise the adaptive page scale to the un-paced ceiling for the settling
@@ -63,7 +63,7 @@ impl Renderer {
     /// shrinks again if a boosted page is over target (two consecutive
     /// over-budget observations).
     pub fn boost_pacing_scale(&mut self) {
-        self.pacing = pacing::boost_scale(self.pacing);
+        self.state.pacing = pacing::boost_scale(self.state.pacing);
     }
 
     /// Count the accepted batches that actually issue work this frame, using the
@@ -74,24 +74,24 @@ impl Renderer {
     pub(super) fn accepted_with_work(&self, accepted: &[usize]) -> usize {
         accepted
             .iter()
-            .filter(|&&i| self.encode_emit_mask.participates(i))
+            .filter(|&&i| self.scene.encode_emit_mask.participates(i))
             .count()
     }
 
     /// Diagnostics: camera/attachment-only progressive restarts that reused the
     /// retained base order/page index (no transparent batch to re-sort).
     pub fn progressive_order_reuses(&self) -> u64 {
-        self.progressive_order_reuses
+        self.state.progressive_order_reuses
     }
 
     /// Diagnostics: progressive restarts that rebuilt the base order/page index.
     pub fn progressive_order_rebuilds(&self) -> u64 {
-        self.progressive_order_rebuilds
+        self.state.progressive_order_rebuilds
     }
 
     /// Current cost EWMA in milliseconds (`0.0` before the first observation).
     pub fn pacing_cost_ema_ms(&self) -> f64 {
-        self.pacing.cost_ema_ms
+        self.state.pacing.cost_ema_ms
     }
 
     /// Test hook: force the "a completion signal exists" decision.
@@ -101,17 +101,18 @@ impl Renderer {
     /// budget is used. This override makes the disabled path assertable on a
     /// native test device.
     pub fn set_pacing_signal_override(&mut self, available: Option<bool>) {
-        self.pacing_signal_override = available;
+        self.state.pacing_signal_override = available;
     }
 
     /// The pacing regime for the current configuration.
     pub(super) fn pacing_mode(&self) -> pacing::PacingMode {
         let signal = self
+            .state
             .pacing_signal_override
             .unwrap_or(!cfg!(target_arch = "wasm32"));
         if !signal {
             pacing::PacingMode::DisabledNoCompletionSignal
-        } else if self.progressive {
+        } else if self.scene.progressive {
             pacing::PacingMode::Active
         } else {
             pacing::PacingMode::AtCeiling
@@ -125,7 +126,7 @@ impl Renderer {
     pub(super) fn active_frame_budget(&self) -> FrameBudget {
         match self.pacing_mode() {
             pacing::PacingMode::Active => {
-                pacing::apply_scale(&self.frame_budget, self.pacing.scale)
+                pacing::apply_scale(&self.frame_budget, self.state.pacing.scale)
             }
             pacing::PacingMode::DisabledNoCompletionSignal | pacing::PacingMode::AtCeiling => {
                 self.frame_budget
@@ -138,26 +139,28 @@ impl Renderer {
     /// change / device loss; **never** on camera motion or a suffix-only overlay
     /// commit (both preserve the cost model — see [`Renderer::commit_upload`]).
     pub(super) fn reset_pacing(&mut self) {
-        self.pacing = pacing::PacingState::new(self.pacing.target_ms);
-        self.pacing_restart_pending = true;
+        self.state.pacing = pacing::PacingState::new(self.state.pacing.target_ms);
+        self.state.pacing_restart_pending = true;
     }
 
     pub fn frame_pending(&self) -> bool {
-        self.progressive_frame
+        self.scene
+            .progressive_frame
             .as_ref()
             .is_some_and(|frame| frame.cursor < frame.ordered.len())
     }
 
     /// Submitted visible batches versus all ordered visible batches.
     pub fn frame_progress(&self) -> Option<(usize, usize)> {
-        self.progressive_frame
+        self.scene
+            .progressive_frame
             .as_ref()
             .map(|frame| (frame.cursor, frame.ordered.len()))
     }
 
     /// Identity of the actual offscreen attachment, not just its dimensions.
     pub fn texture_revision(&self) -> u64 {
-        self.texture_revision
+        self.state.texture_revision
     }
 
     /// Wall-clock milliseconds of the most recent [`Renderer::upload`] call.
@@ -165,12 +168,12 @@ impl Renderer {
     /// `None` until an upload has run. This is the real upload phase measured by
     /// the renderer, not a derived estimate.
     pub fn last_upload_ms(&self) -> Option<f64> {
-        self.last_upload_ms
+        self.state.last_upload_ms
     }
 
     /// Microsecond substage timings of the most recent [`Renderer::commit_upload`]
     /// (diagnostics only; `None` until a commit has run).
     pub fn last_commit_timing(&self) -> Option<CommitTiming> {
-        self.last_commit_timing
+        self.state.last_commit_timing
     }
 }

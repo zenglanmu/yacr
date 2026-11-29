@@ -80,7 +80,7 @@ fn undo_depth(app: &Application) -> usize {
         .unwrap_or(0)
 }
 
-fn geometry(app: &Application, id: u128) -> SemanticGeometry {
+pub(crate) fn geometry(app: &Application, id: u128) -> SemanticGeometry {
     app.workspace.documents[&DocumentId(1)]
         .drawing
         .entity(EntityId(id))

@@ -1,0 +1,186 @@
+// The shell's one keydown handler, split out of `App.tsx` so that file stays
+// under the code-file ceiling: Ctrl+0 clean screen, Ctrl+1 properties palette,
+// Ctrl+9 command line, F2 history, Esc, the document accelerators
+// (`commands/accelerators.ts`) and the drafting function keys, plus the tool's
+// own Enter/Escape and the panel-closing Escape.
+//
+// Nothing here decides admission: the accelerators resolve through the one pure
+// table and run the same `submitCommand` every other affordance runs, gated by
+// `canCommand` — a refused chord is neither dispatched nor prevented.
+import { useEffect } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
+import type { ChromeSurfaceState } from '../chrome/surfaces.ts';
+import { acceleratorDispatch } from '../commands/accelerators.ts';
+import { toolCommandForKey } from '../commands/commands.ts';
+import { draftingAcceleratorCommand } from '../cad/cad.ts';
+import { isErrorReportVisible } from '../errors/error-report.ts';
+import { isTextEntryTarget } from '../defaults.ts';
+import { createShortcutRunner } from '../layout/shell-shortcuts.ts';
+import type { LayoutMode } from '../layout/layout-mode.ts';
+
+export interface ShellShortcutsContext {
+  /** True while the host reports a live dialog: it owns every key. */
+  readonly popupOpen: boolean;
+  /** The resolved width-based layout (Ctrl+0 has no clean screen on mobile). */
+  readonly layout: LayoutMode;
+  /** The active tool's terminal text step (its Enter/Escape are the tool's). */
+  readonly textStep: boolean;
+  readonly toolActive: boolean;
+  /** An armed grip drag owns Enter/Escape as `CANCEL` even though it is no tool. */
+  readonly gripDragActive: boolean;
+  /** A pending plugin prompt owns Enter/Escape like a tool does. */
+  readonly pluginPromptPending: boolean;
+  /** The same admission the ribbon and command line use. */
+  readonly canCommand: (id: string) => boolean;
+  /** The one command funnel (`App`'s `submitCommand`). */
+  readonly submitCommand: (text: string) => Promise<void> | void;
+  /** The embed question owns Escape while it is open. */
+  readonly saveGatePending: () => boolean;
+  /** The open chrome-local surfaces (a modal owns every key, a float only Escape). */
+  readonly chromeSurfaces: ChromeSurfaceState;
+  readonly setCleanScreen: Dispatch<SetStateAction<boolean>>;
+  readonly setPropertiesOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setCommandLineOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setFileInfoOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setDiagnosticsOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setReferencesOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setFontsOpen: Dispatch<SetStateAction<boolean>>;
+}
+
+export function useShellShortcuts({
+  popupOpen,
+  layout,
+  textStep,
+  toolActive,
+  gripDragActive,
+  pluginPromptPending,
+  canCommand,
+  submitCommand,
+  saveGatePending,
+  chromeSurfaces,
+  setCleanScreen,
+  setPropertiesOpen,
+  setCommandLineOpen,
+  setHistoryOpen,
+  setFileInfoOpen,
+  setDiagnosticsOpen,
+  setReferencesOpen,
+  setFontsOpen,
+}: ShellShortcutsContext) {
+  // Global shortcuts: Ctrl+0 clean screen, Ctrl+1 properties palette, Ctrl+9
+  // command line, F2 history, Esc, plus the document accelerators from
+  // `commands/accelerators.ts` (Ctrl+A/C/X/V/Z/Y/Home/O/N/S/Shift+S/P).
+  // While a CAD tool is active (and the keyboard is not in a field) Enter/Escape
+  // are the tool's confirm/cancel instead.
+  useEffect(() => {
+    const isTyping = (target: unknown): target is HTMLElement => target instanceof HTMLElement
+      && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
+    // One dispatch for the four chrome shortcuts: `layout-surfaces.ts` decides
+    // what each one means in the running layout, so this handler can never flip
+    // a flag whose surface is not rendered. `false` means "the shell takes no
+    // action" — it does not promise the platform acts either: WebKit's Ctrl+0
+    // zoom reset is separately suppressed in every layout (`defaults.ts`), so
+    // the compact layout's Ctrl+0 is deliberately inert rather than half-handled.
+    const runShortcut = createShortcutRunner(layout, textStep, {
+      setCleanScreen, setPropertiesOpen, setCommandLineOpen, setHistoryOpen,
+    });
+    const onKeyDown = (event: KeyboardEvent) => {
+      // A popup owns its own Escape, and the global error dialog is portalled
+      // from its own root (it survives an App crash), so it is not part of
+      // `popupOpen`; both gate the shell's shortcuts the same way.
+      if (popupOpen || isErrorReportVisible()) return;
+      // A modal chrome dialog owns every key; a floating panel owns only Escape.
+      if (chromeSurfaces.quickCalc || chromeSurfaces.workspaceSettings !== null) return;
+      if (event.key === 'Escape'
+        && (chromeSurfaces.quickView !== null || chromeSurfaces.workspaceSelector
+          || chromeSurfaces.toolPalettes || chromeSurfaces.performanceAnalyzer)) return;
+      if (saveGatePending()) return; // the embed question owns Escape while it is open
+      // Ctrl+0 is both the app's clean-screen toggle and WebKit's zoom reset.
+      // Handle it before the `defaultPrevented` check: the webview-default guard
+      // also prevents the browser action, and listener order must not decide
+      // whether clean screen works. The compact layout has no clean screen, so
+      // the shell does not claim clean-screen there; the browser zoom reset is
+      // suppressed separately in every layout (`defaults.ts`) because page zoom
+      // desyncs the host composite rect.
+      if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === '0') {
+        if (runShortcut('cleanScreen')) event.preventDefault();
+        return;
+      }
+      // The document accelerators resolve through the one pure table, and they
+      // run the same command every other affordance runs (`submitCommand`) only
+      // when `canCommand` admits it — the same admission the ribbon, the QAT and
+      // the command line use, including the host's own `canOpen`/`canNew`/
+      // `canSave`/`canPlot` booleans. `acceleratorDispatch` is that gate, so a
+      // refused chord is neither dispatched nor prevented: the webview keeps its
+      // key and the explicit path (ribbon/command line) stays the authority.
+      //
+      // They sit before the `defaultPrevented` check for the same reason Ctrl+0
+      // does: `bindBrowserDefaults` below claims Ctrl+P for the webview's print
+      // action and is installed *after* this effect, so listener order between
+      // the two must not decide whether PLOT works. That guard only ever
+      // prevents the six WebKit commands (reload/print/zoom), and no other
+      // listener here prevents a Ctrl chord on a non-text target, so this
+      // exception does not widen what the app intercepts.
+      //
+      // `typing` is the union of the two text-entry predicates the app already
+      // has: `isTyping` (input/select/textarea) and the shared
+      // `isTextEntryTarget` (which adds `contentEditable`). Native editing — the
+      // webview's copy/paste/undo/select-all and every IME — keeps working in the
+      // command line, the property fields, the text dialogs and the layer panels.
+      const accelerator = acceleratorDispatch(event, {
+        typing: isTyping(event.target) || isTextEntryTarget(event.target),
+        popupOpen,
+        toolActive,
+        textStep,
+        gripDragActive,
+      }, canCommand);
+      if (accelerator) { event.preventDefault(); void submitCommand(accelerator); return; }
+      if (event.defaultPrevented || event.metaKey || event.altKey) return;
+      // An active tool owns Enter/Escape: Enter confirms, Escape cancels, and
+      // that Escape does not also close a panel. An armed grip drag is not a
+      // tool, but it owns the pointer too, so Escape reaches the host as `CANCEL`
+      // there as well (Enter stays tool-only). With neither, the branches below
+      // are exactly as before.
+      const toolCommand = toolCommandForKey(event.key, {
+        toolActive,
+        gripDragActive,
+        promptPending: pluginPromptPending,
+        typing: isTyping(event.target),
+        composing: event.isComposing,
+        repeat: event.repeat,
+      });
+      if (toolCommand) {
+        event.preventDefault();
+        void submitCommand(toolCommand);
+        return;
+      }
+      if (event.ctrlKey && event.key === '9') { if (runShortcut('commandLine')) event.preventDefault(); return; }
+      // Ctrl+1 is AutoCAD's properties-palette toggle. It sits with Ctrl+9,
+      // after the `defaultPrevented`/modifier guard, so a webview default that
+      // already claimed the chord wins and no plain key is hijacked.
+      if (event.ctrlKey && event.key === '1') { if (runShortcut('properties')) event.preventDefault(); return; }
+      if (event.key === 'F2') { if (runShortcut('history')) event.preventDefault(); return; }
+      // The drafting function keys (F3 object snap, F7 grid, F8 ortho) flip
+      // session switches through the same command funnel every other affordance
+      // uses; the mapping table lives in `cad.ts` so the status-bar chips and
+      // these accelerators can never disagree. `preventDefault` keeps the webview
+      // from consuming the key itself. Like F2 these are global accelerators that
+      // a focused text field does not swallow, and they never collide with a
+      // tool's Enter/Escape (handled above only for those two keys).
+      const draftingCommand = draftingAcceleratorCommand(event.key);
+      if (draftingCommand) { event.preventDefault(); void submitCommand(draftingCommand); return; }
+      if (event.key === 'Escape') {
+        setHistoryOpen(false);
+        if (isTyping(event.target)) event.target.blur();
+        else {
+          setFileInfoOpen(false); setDiagnosticsOpen(false);
+          setReferencesOpen(false);
+          setFontsOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, layout, chromeSurfaces]);
+}

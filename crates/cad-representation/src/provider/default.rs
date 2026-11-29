@@ -4,13 +4,14 @@ use super::registry::RepresentationProvider;
 
 mod attribute;
 mod fragments;
+mod geometry_arms;
 mod raster;
 mod table;
 mod text;
 
 pub(crate) use attribute::attribute_value_fragments;
 pub(crate) use fragments::chord_tessellation_params;
-use fragments::{body_fragment, conic_from_geometry, push_chord_fragment, push_mesh_fragment};
+use fragments::{body_fragment, push_chord_fragment};
 use raster::{image_fragment, ImageGeometry};
 use text::{shape_fragment, text_fragment, ShapeGeometry, TextGeometry};
 
@@ -234,55 +235,14 @@ impl DefaultRepresentationProvider {
         let geometry_source = GeometrySource::Analytic;
 
         match geometry {
-            SemanticGeometry::Mesh(mesh) => {
-                // `FILL OFF` draws a 2D SOLID as its outline. The type key is
-                // what tells a 2D SOLID apart from every other mesh (a kernel
-                // display mesh, a dimension arrowhead, a vendor proxy): only
-                // `AcDbSolid` is one of the filled areas AutoCAD's `FILL`
-                // governs, and it is the only mesh this build stores with a
-                // derivable area boundary. See `display_modes` for the rule and
-                // for the meshes that stay filled by design.
-                let outline = (!context.fill && entity.object.type_key == "AcDbSolid")
-                    .then(|| super::display_modes::solid_outline_primitive(mesh))
-                    .flatten();
-                if let Some(primitive) = outline {
-                    representation.fragments.push(DisplayFragment {
-                        source,
-                        geometry_source,
-                        precision: Precision::Analytic,
-                        alpha: 1.0,
-                        draw_order: entity.draw_order,
-                        color: DEFAULT_RENDER_COLOR,
-                        color_unresolved: true,
-                        lineweight: DEFAULT_LINEWEIGHT_MM,
-                        lineweight_unresolved: true,
-                        linetype: LinetypePattern::continuous(),
-                        linetype_unresolved: true,
-                        linetype_scale: 1.0,
-                        primitive,
-                    });
-                } else {
-                    representation.fragments.push(DisplayFragment {
-                        source,
-                        geometry_source,
-                        precision: Precision::Analytic,
-                        alpha: 1.0,
-                        draw_order: entity.draw_order,
-                        color: DEFAULT_RENDER_COLOR,
-                        color_unresolved: true,
-                        lineweight: DEFAULT_LINEWEIGHT_MM,
-                        lineweight_unresolved: true,
-                        linetype: LinetypePattern::continuous(),
-                        linetype_unresolved: true,
-                        linetype_scale: 1.0,
-                        primitive: DisplayPrimitive::Mesh(Arc::new(mesh.clone())),
-                    });
-                }
-                if mesh.triangles.is_empty() {
-                    representation.completeness =
-                        Completeness::Partial(vec!["mesh has no triangles".into()]);
-                }
-            }
+            SemanticGeometry::Mesh(mesh) => geometry_arms::mesh_primitive(
+                entity,
+                mesh,
+                context,
+                source,
+                geometry_source,
+                &mut representation,
+            ),
             // ADR-0055: attribute text rendering is a later lane; the block
             // instance primitive is unchanged here.
             SemanticGeometry::Insert {
@@ -453,78 +413,21 @@ impl DefaultRepresentationProvider {
             ),
             SemanticGeometry::Circle { .. }
             | SemanticGeometry::Arc { .. }
-            | SemanticGeometry::Ellipse { .. } => {
-                match conic_from_geometry(geometry) {
-                    Some(conic) => {
-                        representation.fragments.push(DisplayFragment {
-                            source,
-                            geometry_source,
-                            precision: Precision::Analytic,
-                            alpha: 1.0,
-                            draw_order: entity.draw_order,
-                            color: DEFAULT_RENDER_COLOR,
-                            color_unresolved: true,
-                            lineweight: DEFAULT_LINEWEIGHT_MM,
-                            lineweight_unresolved: true,
-                            linetype: LinetypePattern::continuous(),
-                            linetype_unresolved: true,
-                            linetype_scale: 1.0,
-                            primitive: DisplayPrimitive::Conic(Arc::new(conic)),
-                        });
-                    }
-                    None => {
-                        // Degenerate or non-finite axes: keep the legacy chord
-                        // path so the draw is unchanged. A non-finite source is
-                        // reported rather than silently tessellated to NaN.
-                        if !cad_geometry::geometry_is_finite(geometry) {
-                            representation.completeness =
-                                representation
-                                    .completeness
-                                    .combine(Completeness::Partial(vec![
-                                        "conic has non-finite axes; drawn as chords".into(),
-                                    ]));
-                            representation.diagnostics.push(Diagnostic {
-                                object: Some(ObjectId(entity.id.0)),
-                                code: "representation.conic_degenerate".into(),
-                                message: "conic has non-finite axes; falling back to the chord \
-                                          tessellation"
-                                    .into(),
-                            });
-                        }
-                        push_chord_fragment(
-                            entity,
-                            geometry,
-                            context,
-                            source,
-                            geometry_source,
-                            &mut representation,
-                        );
-                    }
-                }
-            }
+            | SemanticGeometry::Ellipse { .. } => geometry_arms::conic_primitive(
+                entity,
+                geometry,
+                context,
+                source,
+                geometry_source,
+                &mut representation,
+            ),
             // A POINT has no base-scene geometry. The chord tessellator would
             // degenerate it to a zero-length `[p, p]` segment (invisible), so
             // skip it here and record honestly that the overlay marker draws it.
             // `cad_geometry::tessellate_geometry` is deliberately unchanged: its
             // `[p, p]` output is what picking, bounds and snapping consume.
             SemanticGeometry::Point(_) => {
-                // Compose like every sibling branch (rather than assigning a
-                // fresh `Partial`): harmless today because a fresh
-                // representation starts `Complete`, but it keeps the arm correct
-                // if it ever composes with another verdict.
-                representation.completeness =
-                    representation
-                        .completeness
-                        .combine(Completeness::Partial(vec![
-                            "point is drawn by the overlay marker, not by base-scene geometry"
-                                .into(),
-                        ]));
-                representation.diagnostics.push(Diagnostic {
-                    object: Some(ObjectId(entity.id.0)),
-                    code: "representation.point_overlay".into(),
-                    message: "POINT has no base-scene geometry; it is drawn by the overlay marker"
-                        .into(),
-                });
+                geometry_arms::point_primitive(entity, &mut representation)
             }
             // A WIPEOUT renders as a colourless mask polygon (ADR 0022): the
             // renderer fills it with its own clear colour in a final
@@ -533,118 +436,30 @@ impl DefaultRepresentationProvider {
             // boundary, an `inverted` one (DXF clip mode Inside) fills the
             // complement, which the renderer expresses by adding a
             // viewport-covering ring to the same even-odd fill (no stencil).
-            SemanticGeometry::Mask { boundary, inverted } => {
-                if boundary.len() < 3 {
-                    // A boundary with fewer than three vertices has no area, so
-                    // there is nothing to fill: keep the polyline and say why.
-                    representation.completeness = representation
-                        .completeness
-                        .combine(Completeness::Partial(vec![MASK_BOUNDARY_DEGENERATE.into()]));
-                    representation.diagnostics.push(Diagnostic {
-                        object: Some(ObjectId(entity.id.0)),
-                        code: "representation.mask_degenerate".into(),
-                        message: MASK_BOUNDARY_DEGENERATE.into(),
-                    });
-                    push_chord_fragment(
-                        entity,
-                        geometry,
-                        context,
-                        source,
-                        geometry_source,
-                        &mut representation,
-                    );
-                } else {
-                    representation.fragments.push(DisplayFragment {
-                        source,
-                        geometry_source,
-                        precision: Precision::Analytic,
-                        alpha: 1.0,
-                        draw_order: entity.draw_order,
-                        color: DEFAULT_RENDER_COLOR,
-                        color_unresolved: true,
-                        lineweight: DEFAULT_LINEWEIGHT_MM,
-                        lineweight_unresolved: true,
-                        linetype: LinetypePattern::continuous(),
-                        linetype_unresolved: true,
-                        linetype_scale: 1.0,
-                        primitive: DisplayPrimitive::Mask {
-                            boundary: Arc::from(boundary.clone().into_boxed_slice()),
-                            inverted: *inverted,
-                            frame: context.wipeout_frames,
-                        },
-                    });
-                }
-            }
+            SemanticGeometry::Mask { boundary, inverted } => geometry_arms::mask_primitive(
+                entity,
+                geometry,
+                context,
+                boundary,
+                *inverted,
+                source,
+                geometry_source,
+                &mut representation,
+            ),
             // A polyline with a real uniform width is drawn as a filled stroke
             // band (see `super::stroke`). Width `0.0` keeps the byte-identical
             // centreline `Lines` path below; a degenerate band falls back to it
             // too, so a wide polyline can never disappear.
             SemanticGeometry::Polyline { width, .. } if width.is_finite() && *width > 0.0 => {
-                // `FILL OFF` (and only then) draws the band's outline: the same
-                // offsets the filled band is built from, joined into one closed
-                // loop. A hundred-percent shared rule, so the outline can never
-                // disagree with the fill about where the stroke is.
-                if !context.fill {
-                    if let Some(points) = super::display_modes::wide_polyline_outline(
-                        geometry,
-                        chord_tessellation_params(context),
-                        *width,
-                    ) {
-                        representation.fragments.push(DisplayFragment {
-                            source,
-                            geometry_source,
-                            precision: Precision::Analytic,
-                            alpha: 1.0,
-                            draw_order: entity.draw_order,
-                            color: DEFAULT_RENDER_COLOR,
-                            color_unresolved: true,
-                            lineweight: DEFAULT_LINEWEIGHT_MM,
-                            lineweight_unresolved: true,
-                            linetype: LinetypePattern::continuous(),
-                            linetype_unresolved: true,
-                            linetype_scale: 1.0,
-                            primitive: DisplayPrimitive::Lines(points.into_boxed_slice().into()),
-                        });
-                        return Ok(representation);
-                    }
-                }
-                match super::stroke::wide_polyline_mesh(
+                geometry_arms::wide_polyline(
+                    entity,
                     geometry,
-                    chord_tessellation_params(context),
+                    context,
                     *width,
-                ) {
-                    Some(mesh) => push_mesh_fragment(
-                        entity,
-                        mesh,
-                        source,
-                        geometry_source,
-                        &mut representation,
-                    ),
-                    None => {
-                        representation.completeness = weaker_completeness(
-                            &representation.completeness,
-                            &Completeness::Partial(vec![
-                                "polyline width stroke is degenerate; drawn as its centreline"
-                                    .into(),
-                            ]),
-                        );
-                        representation.diagnostics.push(Diagnostic {
-                            object: Some(ObjectId(entity.id.0)),
-                            code: "representation.polyline_stroke_degenerate".into(),
-                            message: "the wide polyline centreline has fewer than two distinct \
-                                      finite vertices; the centreline is kept"
-                                .into(),
-                        });
-                        push_chord_fragment(
-                            entity,
-                            geometry,
-                            context,
-                            source,
-                            geometry_source,
-                            &mut representation,
-                        );
-                    }
-                }
+                    source,
+                    geometry_source,
+                    &mut representation,
+                )
             }
             SemanticGeometry::Body3d(b) => {
                 body_fragment(entity, b, context, source, &mut representation, soften)

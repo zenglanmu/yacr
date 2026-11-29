@@ -28,7 +28,7 @@ pub(super) enum SelectionQuery {
 }
 
 impl SelectionQuery {
-    pub(super) fn matches(&self, database: &DrawingDatabase, entity: &DbEntity) -> bool {
+    pub(crate) fn matches(&self, database: &DrawingDatabase, entity: &DbEntity) -> bool {
         match self {
             SelectionQuery::Predicate {
                 object_type,
@@ -145,7 +145,7 @@ fn key(property: SelectionProperty) -> &'static str {
 }
 
 impl SelectionPredicate {
-    fn matches(&self, database: &DrawingDatabase, entity: &DbEntity) -> bool {
+    pub(crate) fn matches(&self, database: &DrawingDatabase, entity: &DbEntity) -> bool {
         if self.operator == SelectionOperator::SelectAll {
             return true;
         }

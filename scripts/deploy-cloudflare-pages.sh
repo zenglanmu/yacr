@@ -30,7 +30,7 @@
 #   DIST               bundle to deploy (default: <repo>/apps/app-web/dist)
 #   BUNDLE_KIND        which bundle contract `DIST` must satisfy (default: harness)
 #                        harness — `scripts/build-web.sh`: index.html, main.js,
-#                                  worker.js, style.css, pkg/app_web.js|wasm
+#                                  session.js, worker.js, style.css, pkg/app_web.js|wasm
 #                        ui      — `scripts/build-web-ui.sh`: index.html,
 #                                  assets/*.js, canvas/app_web.js|wasm, bootstrap,
 #                                  plugins/tch.js
@@ -103,6 +103,7 @@ fi
 required=(
   index.html
   main.js
+  session.js
   worker.js
   style.css
   pkg/app_web.js

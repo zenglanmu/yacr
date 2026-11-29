@@ -80,379 +80,37 @@
 // without `'wasm-unsafe-eval'`, a rejected init) still gets a loud
 // `web-adapter: canvas module unavailable: …`, never a fabricated status.
 
-import {
-  CANVAS_GLOBAL, CANVAS_ID, CANVAS_STEP_UNCLASSIFIED, canvasCssSize, loadCanvasModule, parseCanvasStatus,
-} from '../cad/canvas-host.ts';
+import { CANVAS_GLOBAL, CANVAS_STEP_UNCLASSIFIED, loadCanvasModule } from '../cad/canvas-host.ts';
 import type { CanvasEnv } from '../cad/canvas-host.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
-import { rectFromElement } from '../cad/metrics.ts';
 import { RELEASE_PAGE_URL } from '../update/config.ts';
 import { withTransportCapabilities } from './transport-capabilities.ts';
-
-/** The session exports this transport calls, after validation. */
-export interface WebShellModule {
-  /** The wasm session's init promise (published by the bootstrap). */
-  readonly ready?: unknown;
-  /** JSON `cad_status` snapshot (already `camelCase`, carrier fields included). */
-  shell_status(): string;
-  /** JSON array of command names this carrier can execute. */
-  shell_commands(): string;
-  /** JSON array of `{alias, command}` rows this carrier resolves. */
-  shell_aliases(): string;
-  /**
-   * The one wire entry: serve a Tauri command name in-process.
-   *
-   * Answers the `{"ok":true,"value":…}` / `{"ok":false,"error":…}` envelope as a
-   * JSON string (`apps/app-web/src/direct.rs`). The name set is the desktop's, so
-   * this transport needs no table of its own.
-   */
-  invoke(name: string, argsJson: string): unknown;
-  /**
-   * Feed one wire pointer input (the desktop `probe_input` body: the `ProbeInput`
-   * object itself, not an envelope).
-   *
-   * Answers a JSON ack; a *refusal* is an answer (`accepted: false` with a stable
-   * reason), and only a malformed argument object throws.
-   */
-  probe_input(argsJson: string): unknown;
-  /**
-   * Open caller-supplied DWG bytes, replacing the session's document.
-   *
-   * Not part of the wire command set: this is the canvas transport's own open
-   * (the `OPEN` command is served here, on top of it). Absent on a module that
-   * never got that far, which is why it is optional and checked per call.
-   */
-  open_bytes?(canvasId: string, label: string, cssW: number, cssH: number, dpr: number, bytes: Uint8Array): unknown;
-  /**
-   * Push-status event bridge (P3). `cad_subscribe(cb)` returns the initial
-   * `status-changed` frame as JSON and forwards every later frame to `cb`;
-   * `cad_unsubscribe()` stops it. Optional because an older artifact has none -
-   * the event source then reports the missing export instead of faking events.
-   */
-  cad_subscribe?(callback: (json: string) => void): unknown;
-  cad_unsubscribe?(): unknown;
-
-  // -- the vendor pass (see `vendor/vendor-pass.ts`) -------------------------
-  //
-  // `token`/`generation` are `u64` on the session side, and wasm-bindgen maps a
-  // `u64` parameter to a JS `bigint` (the WebAssembly `i64` rule). The wire
-  // events carry plain numbers, so the transport converts at this boundary
-  // (`passNumber`); a module that never got that far simply has no export and
-  // is refused by name.
-
-  /** The ABI v1 records frame (`Uint8Array`/`ArrayBuffer`), or a `vendor.*` rejection. */
-  vendor_records?(token: number | bigint): unknown;
-  /** Settle one pass; answers the JSON `VendorAck`, or a `vendor.*` rejection. */
-  vendor_apply?(
-    token: number | bigint,
-    generation: number | bigint,
-    payload: string,
-    semantics?: string,
-  ): unknown;
-  /** The active pass descriptor as JSON (`{token, generation, entities}`, nulls allowed). */
-  vendor_status?(): unknown;
-}
-
-/** The page global the bootstrap publishes the module on. */
-export interface WebModuleEnv {
-  readonly __YACR_CANVAS_MODULE__?: unknown;
-}
-
-/** The export names, in the order a missing one is reported. */
-export const WEB_SHELL_EXPORTS: readonly string[] = [
-  'shell_status', 'shell_commands', 'shell_aliases', 'invoke', 'probe_input',
-];
-
-/** The command names this transport serves, spelled as the chrome sends them. */
-export const WEB_STATUS_COMMAND = 'cad_status';
-export const WEB_COMMANDS_COMMAND = 'cad_commands';
-export const WEB_ALIASES_COMMAND = 'cad_command_aliases';
-export const WEB_COMMAND_COMMAND = 'cad_command';
-/** One wire pointer input; the session's own `probe_input` export answers it. */
-export const WEB_INPUT_COMMAND = 'probe_input';
-/** A report the chrome sends; this carrier has nobody to relay it to. */
-export const WEB_SESSION_COMMAND = 'canvas_session_status';
-/** A failure report the chrome sends; printed and remembered, never answered. */
-export const WEB_FAILURE_COMMAND = 'canvas_runtime_failed';
-
-/**
- * Open the download page: an action the **transport** performs.
- *
- * A page has no shell to hand the URL to, so the browser transport opens a new
- * tab itself (`window.open`). Like `OPEN`, this is not a fabricated CAD answer:
- * the command asks the carrier to perform an action, and a blocked popup is a
- * named refusal (`update.popup_blocked: …`), never a silent success.
- */
-export const WEB_OPEN_RELEASE_COMMAND = 'cad_open_release_page';
-
-/**
- * The two recent-drawings commands.
- *
- * They are **host file capabilities**: a page cannot reopen a past file without
- * a new user gesture (no persistent handle, no grant), so this carrier tracks no
- * recents. `cad_recent_files` therefore answers the contract's explicit
- * unsupported shape (never an empty *supported* list, which would read as
- * "nothing was ever opened") and `cad_open_recent` refuses by name. Neither is
- * forwarded to the wasm session, which owns no filesystem either.
- */
-export const WEB_RECENT_FILES_COMMAND = 'cad_recent_files';
-export const WEB_OPEN_RECENT_COMMAND = 'cad_open_recent';
-
-/**
- * The three vendor-pass commands (`vendor/vendor-pass.ts`).
- *
- * The carrier-neutral state machine is `cad_ui_core::session::vendor`; on this
- * carrier the wasm session owns it (`apps/app-web/src/vendor.rs`), so the adapter
- * forwards to the session's exports instead of a Tauri command. The names are
- * identical to the native hosts' `#[tauri::command]`s, which is what lets one
- * chrome run the same pass on every carrier.
- */
-export const WEB_VENDOR_RECORDS_COMMAND = 'cad_vendor_records';
-export const WEB_VENDOR_APPLY_COMMAND = 'cad_vendor_apply';
-export const WEB_VENDOR_STATUS_COMMAND = 'cad_vendor_status';
-
-/**
- * The five shell plugin-registry commands.
- *
- * The registry belongs to the **native shell** (it owns the config directory
- * and the installed files), so a page carrier has nothing to forward them to.
- * They are refused by name below, never answered with an empty plugin list that
- * would look like "no plugins installed".
- */
-export const WEB_PLUGIN_COMMANDS: readonly string[] = [
-  'cad_plugin_status',
-  'cad_plugin_install',
-  'cad_plugin_enable',
-  'cad_plugin_uninstall',
-  'cad_plugin_read_entry',
-];
-
-/**
- * The command the **transport** implements, on top of the wasm session's own
- * vocabulary.
- *
- * Opening needs a DOM file picker and the file's bytes, neither of which a wasm
- * session can produce; the session's `open_bytes` then does the import. So `OPEN`
- * is advertised by this adapter (and `cad_status.canOpen` is lifted here) while
- * the session keeps reporting `canOpen: false`, which is the truth about the
- * session.
- */
-export const WEB_OPEN_COMMAND = 'OPEN';
-
-/** The host-implemented commands added to the session's vocabulary, in order. */
-export const WEB_HOST_COMMANDS: readonly string[] = [WEB_OPEN_COMMAND];
-
-/**
- * The file extensions this carrier's picker advertises, and the gate it applies
- * to the selected file.
- *
- * The browser bundle is compiled with **only** the DWG/DXF connector tail: the
- * `app-web` → `cad-app` edge is `default-features = false` and names no
- * `formats-*` feature, so the wasm session cannot read the formats a native
- * carrier still imports. This list therefore tracks the compiled connector set,
- * not the importer's full set; `packaging/mime/formats.json` records it as
- * `webOpenExtensions` and the file-association gate compares the two.
- *
- * `.ymodel` is kept deliberately. It is Yacr's native zip+JSON document, not a
- * connector format, and the wasm session decodes it through its own archive
- * adapter (`apps/app-web/src/ymodel_archive.rs`) — the same `cad-store-zip`
- * container every native carrier links. Filtering it out here would make the
- * page claim it cannot even attempt Yacr's own document.
- *
- * Every other format (STEP, IFC, RVT, SKP, glTF, the mesh formats, DGN, …) is
- * refused here before a byte is read — the picker must not advertise a format
- * this bundle cannot import, and the registry's answer for an uncompiled
- * connector is `unsupported-runtime: import.<id>`.
- *
- * Used **after** the picker returns, never as an `accept` filter (see
- * [`pickDrawingFile`]).
- */
-export const WEB_OPEN_EXTENSIONS: readonly string[] = Object.freeze([
-  '.ymodel',
-  '.dwg', '.dxf',
-]);
-
-/** The stable prefix of every module-unavailable failure. */
-export const WEB_UNAVAILABLE_PREFIX = 'web-adapter: canvas module unavailable';
-
-/** The stable marker line a failed session prints (`yacr: unsupported-runtime: <step>`). */
-export const WEB_MARKER_PREFIX = 'yacr: unsupported-runtime: ';
-
-/** The lower-cased extension of `name` (including the dot), or `''`. */
-function fileExtension(name: unknown): string {
-  if (typeof name !== 'string') return '';
-  const dot = name.lastIndexOf('.');
-  return dot <= 0 ? '' : name.slice(dot).toLowerCase();
-}
-
-/**
- * Whether `name` is a file this carrier's bundle may hand to the session.
- *
- * Checked on the **selected** file's name, because the picker deliberately does
- * not filter by type: the browser's `accept` list would otherwise decide the
- * intent, and on Android it decides the *wrong* one (see [`pickDrawingFile`]).
- */
-export function isDrawingFileName(name: unknown): boolean {
-  return WEB_OPEN_EXTENSIONS.includes(fileExtension(name));
-}
-
-/**
- * The stable refusal for a selected file this carrier cannot read.
- *
- * The extension list is interpolated, never spelled out separately, so the
- * message cannot drift from [`WEB_OPEN_EXTENSIONS`]: one refusal, naming the
- * exact set this carrier accepts.
- */
-export function drawingFileRefusal(name: unknown): string {
-  return `web-adapter: ${WEB_COMMAND_COMMAND}: OPEN refused ${JSON.stringify(String(name ?? ''))}:`
-    + ` only ${WEB_OPEN_EXTENSIONS.join(' / ')} files can be opened on this carrier`;
-}
-
-/**
- * The vocabulary the chrome should load: the session's names **plus** the
- * transport's own ([`WEB_HOST_COMMANDS`]), deduped, first occurrence winning.
- *
- * Order is the session's order first, then the host command, so the list is stable
- * across polls and the session's own vocabulary keeps its published order. Every
- * name is trimmed and upper-cased exactly like `setCommandCatalog` normalises it,
- * so two spellings of one selector cannot both be advertised.
- */
-export function commandVocabulary(names: readonly unknown[]): string[] {
-  const merged: string[] = [];
-  const seen = new Set<string>();
-  for (const raw of [...names, ...WEB_HOST_COMMANDS]) {
-    if (typeof raw !== 'string') {
-      throw new Error(`web-adapter: ${WEB_COMMANDS_COMMAND}: the canvas module reported a non-string command name`);
-    }
-    const name = raw.trim().toUpperCase();
-    if (!name || seen.has(name)) continue;
-    seen.add(name);
-    merged.push(name);
-  }
-  return merged;
-}
-
-/** The device pixel ratio the picker flow sizes the session with (1 when absent). */
-function documentDpr(doc: Document | null): number {
-  const ratio = doc?.defaultView?.devicePixelRatio
-    ?? (globalThis as { readonly devicePixelRatio?: number }).devicePixelRatio;
-  return typeof ratio === 'number' && Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
-}
-
-/**
- * Ask the user for a drawing file, resolving `null` when the dialog is dismissed.
- *
- * A hidden `<input type="file">` is created, appended, clicked **inside the user
- * gesture** (the command line's Enter) and removed once it settles:
- *
- * * `change` with a selection -> that file;
- * * `change` with an empty list, or `cancel` (the dismissed dialog, Chromium
- *   113+/WebKit) -> `null`.
- *
- * `cancel` is what keeps a dismissed dialog from hanging the promise forever.
- *
- * # No `accept` filter, deliberately
- *
- * The Chrome/Android intent resolver maps an `accept` list onto MIME types, so
- * `accept=".dwg,.dxf"` becomes `image/vnd.dwg` + `image/vnd.dxf` — both
- * registered **image** types. Android then routes `ACTION_GET_CONTENT` to the
- * media **Photo Picker** ("No photos or videos"), where a drawing saved to
- * `/sdcard/Download` cannot be selected at all. With no `accept` attribute the
- * intent carries no type filter and the system opens the **document** picker
- * (Files/Downloads), which is the only picker that can see a `.dwg` there.
- *
- * The format is therefore validated on the selected file's name
- * ([`isDrawingFileName`], in [`openThroughHost`]), so dropping the filter does not
- * widen what the importer is handed: a wrong type is refused with a named error
- * instead of being passed on. `multiple` stays off: opening replaces the one
- * document this session carries.
- */
-function pickDrawingFile(doc: Document): Promise<File | null> {
-  return new Promise<File | null>((resolve, reject) => {
-    const input = doc.createElement('input');
-    input.type = 'file';
-    input.multiple = false;
-    input.style.display = 'none';
-    let settled = false;
-    const finish = (file: File | null): void => {
-      if (settled) return;
-      settled = true;
-      input.remove();
-      resolve(file);
-    };
-    input.addEventListener('change', () => finish(input.files?.[0] ?? null));
-    input.addEventListener('cancel', () => finish(null));
-    (doc.body ?? doc.documentElement).appendChild(input);
-    try {
-      input.click();
-    } catch (error) {
-      input.remove();
-      reject(new Error(`web-adapter: ${WEB_COMMAND_COMMAND}: the file picker could not open: ${String(error)}`, { cause: error }));
-    }
-  });
-}
-
-/**
- * The host `OPEN` flow: pick a file, check it is a drawing, read its bytes, hand
- * them to the session.
- *
- * Resolves `{accepted: true}` on a completed open **and** on a cancelled dialog: the
- * command was accepted and executed either way, and a cancelled picker is not a
- * failure (the chrome would otherwise paint an error for a deliberate cancel, and
- * nothing about the document changed). A selected file that is not a drawing is a
- * real failure and rejects with [`drawingFileRefusal`] before any byte is read —
- * the picker no longer filters by type (see [`pickDrawingFile`]), so this is the
- * one place that keeps an unreadable format away from the session. Every other
- * real failure — no canvas, no `open_bytes`, an unreadable file, a refused import
- * — rejects with the real message instead.
- */
-async function openThroughHost(module: WebShellModule, doc: Document | null): Promise<unknown> {
-  if (doc === null) {
-    throw new Error(`web-adapter: ${WEB_COMMAND_COMMAND}: no document to open a file from on this carrier`);
-  }
-  const canvas = doc.getElementById(CANVAS_ID);
-  if (canvas === null) {
-    throw new Error(`web-adapter: ${WEB_COMMAND_COMMAND}: no #${CANVAS_ID} element to size the open session from`);
-  }
-  const size = canvasCssSize(rectFromElement(canvas, documentDpr(doc)));
-  if (size === null) {
-    throw new Error(`web-adapter: ${WEB_COMMAND_COMMAND}: #${CANVAS_ID} has no usable size to open into`);
-  }
-  if (typeof module.open_bytes !== 'function') {
-    throw new Error(`web-adapter: ${WEB_COMMAND_COMMAND}: the canvas module has no open_bytes export`);
-  }
-  const file = await pickDrawingFile(doc);
-  if (file === null) return { accepted: true };
-  // The picker shows every file the document provider offers, so the format gate
-  // lives here: a format this bundle cannot read is named and refused, never
-  // handed to the session.
-  if (!isDrawingFileName(file.name)) throw new Error(drawingFileRefusal(file.name));
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let status: unknown;
-  try {
-    status = await module.open_bytes(CANVAS_ID, file.name, size.width, size.height, size.dpr, bytes);
-  } catch (error) {
-    // A wasm `Result<_, JsValue>` rejects with a bare string; normalise it so the
-    // caller's `String(error)` shows the session's sentence, not `<object>`.
-    throw error instanceof Error ? error : new Error(String(error), { cause: error });
-  }
-  // `open_bytes` answers with the session's own status JSON. A non-`ok` answer
-  // would mean the document was not installed, which must not look accepted.
-  const parsed = parseCanvasStatus(status);
-  if (parsed !== null && parsed.ok === false) {
-    const step = typeof parsed.step === 'string' ? parsed.step : 'open';
-    const detail = typeof parsed.error === 'string' ? parsed.error : String(status);
-    throw new Error(`web-adapter: ${WEB_COMMAND_COMMAND}: ${step}: ${detail}`);
-  }
-  return { accepted: true };
-}
-
-/** A plain JSON object, or `null` for anything else (arrays included). */
-function plainRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
+import { openThroughHost } from './web-adapter-open.ts';
+import {
+  WEB_ALIASES_COMMAND,
+  WEB_COMMANDS_COMMAND,
+  WEB_COMMAND_COMMAND,
+  WEB_FAILURE_COMMAND,
+  WEB_INPUT_COMMAND,
+  WEB_MARKER_PREFIX,
+  WEB_OPEN_COMMAND,
+  WEB_OPEN_RECENT_COMMAND,
+  WEB_OPEN_RELEASE_COMMAND,
+  WEB_POPUP_BLOCKED,
+  WEB_RECENT_FILES_COMMAND,
+  WEB_SESSION_COMMAND,
+  WEB_SHELL_EXPORTS,
+  WEB_STATUS_COMMAND,
+  WEB_UNAVAILABLE_PREFIX,
+  WEB_VENDOR_APPLY_COMMAND,
+  WEB_VENDOR_RECORDS_COMMAND,
+  WEB_VENDOR_STATUS_COMMAND,
+} from './web-adapter-contract.ts';
+import type { WebModuleEnv, WebShellModule } from './web-adapter-contract.ts';
+import { argRecord, commandArgs, commandVocabulary, invokeVendor, parseJson, plainRecord } from './web-adapter-wire.ts';
+export * from './web-adapter-contract.ts';
+export * from './web-adapter-open.ts';
+export * from './web-adapter-wire.ts';
 
 /**
  * Await the published module and hand back its validated call surface.
@@ -496,131 +154,6 @@ export async function loadWebShellModule(env: WebModuleEnv = globalThis): Promis
     }
   }
   return published as WebShellModule;
-}
-
-/**
- * One command's JSON answer, parsed.
- *
- * `shape` is the JSON kind the wire contract promises (`object` for the status and
- * for every command envelope, `array` for the two vocabularies). A non-string
- * answer, unparsable JSON or the wrong kind is a `web-adapter: <command>: …`
- * error - the chrome never receives a coerced or guessed payload.
- */
-function parseJson(command: string, raw: unknown, shape: 'object' | 'array'): unknown {
-  if (typeof raw !== 'string') {
-    throw new Error(`web-adapter: ${command}: expected a JSON string from the canvas module`);
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (error) {
-    throw new Error(`web-adapter: ${command}: ${String(error)}`, { cause: error });
-  }
-  const ok = shape === 'array'
-    ? Array.isArray(parsed)
-    : parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
-  if (!ok) throw new Error(`web-adapter: ${command}: expected a JSON ${shape} from the canvas module`);
-  return parsed;
-}
-
-/** One argument object as the JSON string the session's `invoke` takes. */
-function commandArgs(args: unknown): string {
-  if (args === undefined || args === null) return '{}';
-  try {
-    return JSON.stringify(args) ?? '{}';
-  } catch (error) {
-    throw new Error(`web-adapter: the arguments are not JSON: ${String(error)}`, { cause: error });
-  }
-}
-
-/**
- * One vendor pass number (`token`/`generation`) as the `bigint` the wasm export
- * takes.
- *
- * The wire event carries a plain JSON number, and the export signature is `u64` -
- * which wasm-bindgen maps to JS `bigint` (the WebAssembly `i64` rule, not a
- * choice). A non-number, a negative value or a value outside the safe-integer
- * range is refused here instead of being rounded into a token the host never
- * issued.
- */
-function passNumber(command: string, field: string, value: unknown): bigint {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    throw new Error(`web-adapter: ${command}: ${field} must be a non-negative safe integer`);
-  }
-  return BigInt(value);
-}
-
-/**
- * The vendor records frame as an `ArrayBuffer`.
- *
- * The session answers a `Uint8Array` (wasm-bindgen's `Vec<u8>`), but the plugin
- * contract is `ArrayBuffer`, and a test double (or an older artifact) may hand
- * back a view, an `ArrayBuffer` or a plain byte array. Anything else is a named
- * failure: a refused or stale token must never look like an empty frame.
- */
-function asBinary(command: string, value: unknown): ArrayBuffer {
-  if (value instanceof ArrayBuffer) return value;
-  if (ArrayBuffer.isView(value)) {
-    const view = value as ArrayBufferView;
-    return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
-  }
-  if (Array.isArray(value)) {
-    const bytes = value as unknown[];
-    if (!bytes.every(byte => typeof byte === 'number' && Number.isInteger(byte) && byte >= 0 && byte <= 255)) {
-      throw new Error(`web-adapter: ${command}: the record frame is not a byte array`);
-    }
-    return Uint8Array.from(bytes as number[]).buffer;
-  }
-  throw new Error(`unsupported-runtime: ${command}: the canvas module answered with ${typeof value}, not binary records`);
-}
-
-/**
- * The `vendor_records` / `vendor_apply` / `vendor_status` cases.
- *
- * Split out of the `switch` only to keep `invoke` readable; it is the same code
- * path. A module without the export refuses **by name** (`unsupported-runtime:
- * <command>: …`), never with an empty frame or an invented ack - that would turn
- * "the pass cannot run here" into a fake settled pass.
- */
-async function invokeVendor(module: WebShellModule, command: string, args: unknown): Promise<unknown> {
-  switch (command) {
-    case WEB_VENDOR_RECORDS_COMMAND: {
-      const token = passNumber(command, 'token', argRecord(args).token);
-      if (typeof module.vendor_records !== 'function') {
-        throw new Error(`unsupported-runtime: ${command}: the canvas module has no vendor_records export`);
-      }
-      return asBinary(command, await module.vendor_records(token));
-    }
-    case WEB_VENDOR_APPLY_COMMAND: {
-      const record = argRecord(args);
-      const token = passNumber(command, 'token', record.token);
-      const generation = passNumber(command, 'generation', record.generation);
-      const payload = record.payload;
-      if (typeof payload !== 'string') {
-        throw new Error(`web-adapter: ${command}: payload must be the base64 result frame`);
-      }
-      const semantics = record.semantics;
-      if (semantics !== undefined && typeof semantics !== 'string') {
-        throw new Error(`web-adapter: ${command}: semantics must be the base64 YANE frame`);
-      }
-      if (typeof module.vendor_apply !== 'function') {
-        throw new Error(`unsupported-runtime: ${command}: the canvas module has no vendor_apply export`);
-      }
-      return parseJson(
-        command,
-        await module.vendor_apply(token, generation, payload, semantics),
-        'object',
-      );
-    }
-    case WEB_VENDOR_STATUS_COMMAND: {
-      if (typeof module.vendor_status !== 'function') {
-        throw new Error(`unsupported-runtime: ${command}: the canvas module has no vendor_status export`);
-      }
-      return parseJson(command, module.vendor_status(), 'object');
-    }
-    default:
-      throw new Error(`web-adapter: ${command}: not a vendor command`);
-  }
 }
 
 /**
@@ -682,19 +215,10 @@ export interface WebAdapter {
   /** The last `canvas_runtime_failed` report, or `null`. */
   readonly lastFailure: CanvasRuntimeFailure | null;
 }
-
 /** A non-negative safe integer, or `null` (never a rounded or coerced count). */
 function canvasCount(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
-
-/** The argument record of a report command (`{}` for anything else). */
-function argRecord(args: unknown): Record<string, unknown> {
-  return plainRecord(args) ?? {};
-}
-
-/** The stable refusal when the browser will not open a new tab. */
-export const WEB_POPUP_BLOCKED = 'update.popup_blocked: the browser blocked the download page';
 
 /**
  * The page's `window.open`, called with its global receiver (some browsers throw
@@ -866,3 +390,7 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
     },
   };
 }
+
+
+
+

@@ -95,7 +95,8 @@ test('the catalog exposes LAYERCLOSE exactly once, appended, with layers.close',
 });
 
 test('the layers palette closes through the one command', async () => {
-  const palette = await readModule('components/LayersPalette.tsx');
+  // The header tools moved to their own component; the palette family is both.
+  const palette = `${await readModule('components/LayersPalette.tsx')}\n${await readModule('components/LayersPaletteTools.tsx')}`;
   assert.ok(
     palette.includes("shell.runCommand('LAYERCLOSE')"),
     'the palette dispatches the close command',

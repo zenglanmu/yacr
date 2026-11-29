@@ -146,24 +146,24 @@ fn row_error(row: &Value, detail: impl std::fmt::Display) -> SnapshotError {
 /// That is the crate's rule for table rows: this writer re-serializes whole
 /// rows, so a field it does not model would be dropped by the next save.
 struct Reader {
-    map: Map<String, Value>,
+    pub(crate) map: Map<String, Value>,
 }
 
 impl Reader {
-    fn new(value: &Value) -> Result<Self, String> {
+    pub(crate) fn new(value: &Value) -> Result<Self, String> {
         match value {
             Value::Object(map) => Ok(Reader { map: map.clone() }),
             _ => Err("resource: expected a JSON object".to_string()),
         }
     }
 
-    fn take(&mut self, field: &str) -> Result<Value, String> {
+    pub(crate) fn take(&mut self, field: &str) -> Result<Value, String> {
         self.map
             .remove(field)
             .ok_or_else(|| format!("resource: required field `{field}` is missing"))
     }
 
-    fn string(&mut self, field: &str) -> Result<String, String> {
+    pub(crate) fn string(&mut self, field: &str) -> Result<String, String> {
         let value = self.take(field)?;
         value
             .as_str()
@@ -186,7 +186,7 @@ impl Reader {
         }
     }
 
-    fn finish(self) -> Result<(), String> {
+    pub(crate) fn finish(self) -> Result<(), String> {
         match self.map.keys().next() {
             Some(key) => Err(format!("resource: unknown field `{key}`")),
             None => Ok(()),

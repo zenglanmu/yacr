@@ -56,15 +56,14 @@ fn cursor(draw_order: i64) -> cad_scene::TransientCursor {
 }
 
 fn renderer_with_overlay() -> Renderer {
-    Renderer {
-        batches: vec![
-            overlay_batch(2_000_000), // preview
-            overlay_batch(3_000_000), // snap hints
-        ],
-        // Everything resident is overlay (no base prefix).
-        base_end: 0,
-        ..Renderer::default()
-    }
+    let mut renderer = Renderer::default();
+    renderer.scene.batches = vec![
+        overlay_batch(2_000_000), // preview
+        overlay_batch(3_000_000), // snap hints
+    ];
+    // Everything resident is overlay (no base prefix).
+    renderer.scene.base_end = 0;
+    renderer
 }
 
 #[test]
@@ -188,22 +187,22 @@ fn transient_instance_bytes_match_the_pipeline_stride() {
 #[test]
 fn setter_packs_and_marks_dirty_only_on_change() {
     let mut renderer = Renderer::default();
-    assert!(renderer.cursor_transient.is_none());
-    assert!(!renderer.cursor_transient_dirty);
+    assert!(renderer.scene.cursor_transient.is_none());
+    assert!(!renderer.scene.cursor_transient_dirty);
 
     let cursor = cursor(2_500_000);
     assert!(renderer.set_cursor_transient(Some(cursor.clone())));
-    assert!(renderer.cursor_transient_dirty);
+    assert!(renderer.scene.cursor_transient_dirty);
     assert_eq!(
-        renderer.cursor_transient_packed.len(),
+        renderer.scene.cursor_transient_packed.len(),
         2 * plan::LINE_INSTANCE_STRIDE as usize
     );
     assert_eq!(renderer.cursor_transient(), Some(&cursor));
 
     // A repeated identical value is not a change (no dirty, no rewrite).
-    renderer.cursor_transient_dirty = false;
+    renderer.scene.cursor_transient_dirty = false;
     assert!(!renderer.set_cursor_transient(Some(cursor)));
-    assert!(!renderer.cursor_transient_dirty);
+    assert!(!renderer.scene.cursor_transient_dirty);
 
     // A moved cursor is a change and repacks.
     let moved = cad_scene::TransientCursor {
@@ -211,16 +210,16 @@ fn setter_packs_and_marks_dirty_only_on_change() {
         ..cursor_for_move()
     };
     assert!(renderer.set_cursor_transient(Some(moved)));
-    assert!(renderer.cursor_transient_dirty);
+    assert!(renderer.scene.cursor_transient_dirty);
     assert_eq!(
-        renderer.cursor_transient_packed.len(),
+        renderer.scene.cursor_transient_packed.len(),
         plan::LINE_INSTANCE_STRIDE as usize
     );
 
     // Clearing is a change once, then a no-op; an empty list normalises to None.
     assert!(renderer.set_cursor_transient(None));
-    assert!(renderer.cursor_transient.is_none());
-    assert!(renderer.cursor_transient_packed.is_empty());
+    assert!(renderer.scene.cursor_transient.is_none());
+    assert!(renderer.scene.cursor_transient_packed.is_empty());
     assert!(!renderer.set_cursor_transient(None));
     let empty = cad_scene::TransientCursor {
         segments: Vec::new(),
@@ -228,11 +227,11 @@ fn setter_packs_and_marks_dirty_only_on_change() {
         draw_order: 2_500_000,
     };
     assert!(!renderer.set_cursor_transient(Some(empty)));
-    assert!(renderer.cursor_transient.is_none());
+    assert!(renderer.scene.cursor_transient.is_none());
 
     // The setter never touches scene state: no batches, no dirty plan.
-    assert!(renderer.batches.is_empty());
-    assert!(renderer.draw_plan.is_none());
+    assert!(renderer.scene.batches.is_empty());
+    assert!(renderer.scene.draw_plan.is_none());
 }
 
 fn cursor_for_move() -> cad_scene::TransientCursor {

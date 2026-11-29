@@ -24,7 +24,8 @@ test('the catalog names SOFTENEDGES once with a real label', () => {
 });
 
 test('the panel validates 0..=180 and dispatches the typed SCENE-like line', async () => {
-  const source = await readModule('domains/ui/DomainTray.tsx');
+  // The soften body moved to the display-bodies module.
+  const source = await readModule('domains/ui/tray-display-bodies.tsx');
   assert.match(source, /shell\.canCommand\('SOFTENEDGES'\)/);
   assert.match(source, /parsed >= 0 && parsed <= 180/);
   assert.match(source, /SOFTENEDGES \$\{parsed\}/);

@@ -1,0 +1,136 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+#[test]
+pub(crate) fn pagesetup_pagesetupin_and_mview_dispatch_their_real_writes() {
+    let session = session_with_layouts(&[(2, "SheetOne", None), (3, "SheetTwo", None)]);
+
+    session
+        .command("PAGESETUP SheetOne A4 210 297 1:2 90")
+        .expect("PAGESETUP writes the page setup");
+    session
+        .command("PSETUPIN SheetOne SheetTwo")
+        .expect("PSETUPIN copies the stored page setup");
+    let recorded: Vec<String> = session
+        .snapshot(None, None, 0)
+        .command_log
+        .iter()
+        .filter_map(|entry| entry.command.clone())
+        .collect();
+    assert!(recorded.contains(&"PAGESETUP".to_string()), "{recorded:?}");
+    assert!(recorded.contains(&"PSETUPIN".to_string()), "{recorded:?}");
+
+    session
+        .command("LAYOUT SET SheetOne")
+        .expect("switch to the paper layout");
+    session
+        .command("MVIEW 0 0 100 50")
+        .expect("MVIEW writes one rectangular viewport");
+    let status = session.snapshot(None, None, 0);
+    let sheet = status
+        .layouts
+        .iter()
+        .find(|layout| layout.id == 2)
+        .expect("the paper layout tab");
+    assert_eq!(sheet.viewport_count, 1, "one real viewport was appended");
+
+    let degenerate = session
+        .command("MVIEW 10 10 10 50")
+        .expect_err("a degenerate rectangle is refused");
+    assert!(degenerate.contains("mview.invalid_rect"), "{degenerate}");
+    assert_eq!(
+        session
+            .snapshot(None, None, 0)
+            .layouts
+            .iter()
+            .find(|layout| layout.id == 2)
+            .expect("the paper layout tab")
+            .viewport_count,
+        1,
+        "the refusal changes nothing"
+    );
+}
+#[test]
+pub(crate) fn dash_psetupin_copies_the_same_stored_record_in_one_step() {
+    // `-PSETUPIN` is the command-line spelling of the same copy: the typed line
+    // must parse into the same `Layout(PageSetupIn)` payload and reach the same
+    // write path, so the target layout really stores a copy of the source row in
+    // exactly one revision.
+    let session = session_with_layouts(&[(2, "SheetOne", None), (3, "SheetTwo", None)]);
+    session
+        .command("-PAGESETUP SheetOne A3 420 297")
+        .expect("-PAGESETUP writes the source page setup");
+    let revision_before = session
+        .core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("the document")
+        .revision();
+    session
+        .command("-PSETUPIN SheetOne SheetTwo")
+        .expect("-PSETUPIN copies the stored page setup");
+
+    let (paper, revision_after) = {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        (
+            drawing
+                .plot_settings(cad_domain::LayoutId(3))
+                .map(|record| record.paper_size_name.clone()),
+            drawing.revision(),
+        )
+    };
+    assert_eq!(
+        paper.as_deref(),
+        Some("A3"),
+        "the target layout stores the source paper size"
+    );
+    assert_eq!(
+        revision_after.0,
+        revision_before.0 + 1,
+        "one revision / one undo step for the copy"
+    );
+
+    let recorded: Vec<String> = session
+        .snapshot(None, None, 0)
+        .command_log
+        .iter()
+        .filter_map(|entry| entry.command.clone())
+        .collect();
+    assert!(
+        recorded.contains(&"-PSETUPIN".to_string()),
+        "the command-line spelling echoes its own selector: {recorded:?}"
+    );
+}
+#[test]
+pub(crate) fn bare_pagesetup_stays_a_report_while_bare_psetupin_and_mview_need_a_payload() {
+    let session = session_with_layouts(&[(2, "SheetOne", None)]);
+    session
+        .command("PAGESETUP")
+        .expect("bare PAGESETUP keeps the read-only report");
+    session
+        .command("-PAGESETUP")
+        .expect("bare -PAGESETUP keeps the same report");
+
+    let psetupin = session
+        .command("PSETUPIN")
+        .expect_err("bare PSETUPIN needs a Layout(PageSetupIn) payload");
+    assert!(
+        psetupin.contains("needs a Layout(PageSetupIn) payload"),
+        "{psetupin}"
+    );
+
+    session
+        .command("LAYOUT SET SheetOne")
+        .expect("switch to the paper layout");
+    let mview = session
+        .command("MVIEW")
+        .expect_err("bare MVIEW needs its two corners");
+    assert!(mview.contains("mview.invalid_rect"), "{mview}");
+
+    let no_source = session
+        .command("PSETUPIN SheetOne SheetOne")
+        .expect_err("the fixture stores no page setup to copy");
+    assert!(no_source.contains("psetupin.no_source"), "{no_source}");
+}

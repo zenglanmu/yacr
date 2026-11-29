@@ -32,7 +32,7 @@ import {
   vendorSettledSummary,
 } from '../src/options/plugins-view.ts';
 import { createTranslator } from '../src/i18n.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readModule, readShellSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -55,6 +55,19 @@ function row(overrides = {}) {
 
 // --- tab registration ------------------------------------------------------
 
+// The Plugins tab split into the tab body, its row, its non-ready states and the
+// shared style tokens; a contract on "the tab" reads the whole family.
+const PLUGINS_MODULES = [
+  'components/OptionsPlugins.tsx',
+  'components/OptionsPluginRow.tsx',
+  'components/OptionsPluginsStates.tsx',
+  'components/options-plugins-styles.ts',
+];
+async function readPluginsSource() {
+  const parts = await Promise.all(PLUGINS_MODULES.map(name => readModule(name)));
+  return parts.join('\n');
+}
+
 test('the Plugins tab is registered last, self-rendered and owns no settings field', () => {
   assert.deepEqual(OPTIONS_TABS.map(tab => tab.id), ['display', 'drafting', 'plot', 'files', 'user', 'plugins']);
   const tab = tabById('plugins');
@@ -69,7 +82,8 @@ test('the Plugins tab is registered last, self-rendered and owns no settings fie
 });
 
 test('the dialog renders the self-contained section for the Plugins tab only', async () => {
-  const dialog = await readModule('components/OptionsDialog.tsx');
+  // The Apply/OK buttons moved to the footer component.
+  const dialog = `${await readModule('components/OptionsDialog.tsx')}\n${await readModule('components/OptionsFooter.tsx')}`;
   assert.ok(dialog.includes("from './OptionsPlugins.tsx'"));
   assert.ok(dialog.includes('<OptionsPlugins />'));
   assert.ok(dialog.includes("const pluginsTab = tab === 'plugins';"));
@@ -117,7 +131,7 @@ test('File > Plugins hands the next Options mount its page exactly once', async 
   assert.ok(opener.includes('requestOptionsTab(tab);'), 'the one opener owns the handoff');
   assert.ok(opener.includes("requestOpenPopup('options')"));
 
-  const app = await readModule('App.tsx');
+  const app = await readShellSource();
   // The handler sets the page and opens the one existing Options popup; it never
   // requests a second popup kind.
   const handler = app.indexOf("action === 'plugins'");
@@ -169,11 +183,11 @@ test('only a user plugin offers uninstall, and only a saved-on row offers disabl
   assert.equal(canDisable(row({ enabled: true })), true);
   assert.equal(canDisable(row({ enabled: false })), false);
 
-  const component = await readModule('components/OptionsPlugins.tsx');
+  const component = await readPluginsSource();
   // The uninstall button is behind the one predicate; a built-in row therefore
   // has no uninstall action at all (not a disabled one).
   assert.ok(component.includes('const userPlugin = canUninstall(row);'));
-  assert.ok(component.includes('{userPlugin && confirmUninstall !== row.id ? ('));
+  assert.ok(component.includes('{userPlugin && !confirming ? ('));
   assert.equal(
     /\{userPlugin \? \(\s*<Button/.test(component),
     false,
@@ -185,7 +199,7 @@ test('only a user plugin offers uninstall, and only a saved-on row offers disabl
 });
 
 test('a decoder is one radio group, and arrows move focus instead of writing', async () => {
-  const component = await readModule('components/OptionsPlugins.tsx');
+  const component = await readPluginsSource();
   assert.ok(component.includes('const DECODER_GROUP ='));
   assert.ok(component.includes('type="radio"'));
   assert.ok(component.includes('name={DECODER_GROUP}'));
@@ -194,10 +208,10 @@ test('a decoder is one radio group, and arrows move focus instead of writing', a
   // press: the arrows are intercepted and only focus the next row.
   assert.ok(component.includes('RADIO_FOCUS_KEYS'));
   assert.ok(component.includes('event.preventDefault()'));
-  assert.ok(component.includes('onKeyDown={event => moveRadioFocus(event, row.id)}'));
+  assert.ok(component.includes('onKeyDown={event => onMoveFocus(event, row.id)}'));
   assert.equal(/onKeyDown=\{[^}]*setEnabled/.test(component), false);
   // Space/click still commits through the radio's own change event.
-  assert.ok(component.includes('onChange={() => setEnabled(row, true)}'));
+  assert.ok(component.includes('onChange={() => onSetEnabled(row, true)}'));
 });
 
 // --- the picked file -------------------------------------------------------
@@ -258,7 +272,7 @@ test('scan diagnostics are read defensively from the status frame', () => {
 // --- copy and interaction rules -------------------------------------------
 
 test('the tab subscribes to the last pass and never claims a live change', async () => {
-  const component = await readModule('components/OptionsPlugins.tsx');
+  const component = await readPluginsSource();
   assert.ok(component.includes('subscribeVendorSettled'));
   assert.ok(component.includes('lastVendorSettled'));
   assert.ok(component.includes("t('plugins.restart')"), 'the persistent banner copy is rendered');
@@ -289,7 +303,7 @@ test('the tab subscribes to the last pass and never claims a live change', async
 });
 
 test('install is confirmed inline with the filename and the trust warning', async () => {
-  const component = await readModule('components/OptionsPlugins.tsx');
+  const component = await readPluginsSource();
   assert.ok(component.includes("type=\"file\""));
   assert.ok(component.includes('accept=".js,.mjs"'));
   assert.ok(component.includes('hidden'));
@@ -305,7 +319,7 @@ test('install is confirmed inline with the filename and the trust warning', asyn
 });
 
 test('the unsupported carrier is named instead of showing an empty list', async () => {
-  const component = await readModule('components/OptionsPlugins.tsx');
+  const component = await readPluginsSource();
   assert.ok(component.includes('frame.supported !== true'));
   assert.ok(component.includes('frame.carrier'));
   assert.ok(component.includes("t('plugins.unsupported')"));
@@ -317,7 +331,7 @@ test('the unsupported carrier is named instead of showing an empty list', async 
 });
 
 test('the component carries no hardcoded CJK', async () => {
-  const component = await readModule('components/OptionsPlugins.tsx');
+  const component = await readPluginsSource();
   const view = await readModule('options/plugins-view.ts');
   for (const [name, source] of [['OptionsPlugins.tsx', component], ['plugins-view.ts', view]]) {
     assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(source), false, name);

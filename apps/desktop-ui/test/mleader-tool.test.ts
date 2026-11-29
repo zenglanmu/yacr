@@ -38,7 +38,7 @@ import {
 } from '../src/commands/gating.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { RIBBON_TABS, ribbonCommandIds } from '../src/ribbon/ribbon-model.ts';
-import { readAppSource, readCatalog, readModule } from './helpers.ts';
+import { readAppSource, readCatalog, readModule, readShellSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -250,7 +250,8 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
 
   // The submit path is the shared one: the shell's text channel, never
   // `cad_command` with a text payload; and no leader-specific branch in the app.
-  const app = await readModule('App.tsx');
+  // The text submit lives in the command funnel seam.
+  const app = await readShellSource();
   assert.ok(app.includes('submitToolText'), 'the shared text submit is wired');
   assert.ok(app.includes('setToolText(invoke, text)'));
   assert.equal(app.includes("invoke('cad_command', { text"), false);
@@ -267,11 +268,19 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     .map(([, path]) => path.split('/').pop())
     .sort();
   assert.deepEqual(owners, [
+    // The argument grammars of the separate MLEDIT/MLEADER* commands.
     'argument-commands.ts', 'argument-mleader-grammar.ts',
-    'cad.ts', 'catalog-extended.ts', 'catalog.ts', 'gating.ts', 'icons.tsx', 'panel-items.ts',
+    // The display catalog, split by group (`MLEADER` in draw, `MLEADERSTYLE` in
+    // the read-only table reports) and the document-scoped capability list.
+    'catalog-draw-annotate.ts', 'catalog-extended.ts', 'catalog-view-file.ts',
+    'gating-document-scoped.ts',
+    'icons.tsx', 'panel-items.ts',
     // The BIM domain ribbon lists the generic MLEADER/QLEADER commands in its
     // annotation panel; it is a listing, not a leader-specific code path.
     'ribbon.ts',
+    // The tool's two free points and its terminal text step (the prompt tables
+    // split out of `cad.ts`).
+    'tool-prompt-steps.ts', 'tool-ready-prompts.ts',
   ]);
 });
 

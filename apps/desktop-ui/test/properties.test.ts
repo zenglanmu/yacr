@@ -7,7 +7,7 @@
 // locally-until-commit instead of writing per keystroke.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { parseSelection } from '../src/cad/selection-wire.ts';
 import { propertyGroupLabel, propertyRowLabel } from '../src/properties/property-labels.ts';
 import { propertyRowView } from '../src/properties/properties-view.ts';
@@ -16,7 +16,7 @@ import { admitCommandText, isSupportedCommand } from '../src/commands/commands.t
 import { createTranslator } from '../src/i18n.ts';
 import { isPropertiesCommand } from '../src/properties/properties.ts';
 import { RIBBON_TABS } from '../src/ribbon/ribbon-model.ts';
-import { readCatalog, readCss, readMobileCss, readModule } from './helpers.ts';
+import { readCatalog, readCss, readMobileCss, readModule, readShellSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -197,11 +197,14 @@ test('parseSelection rejects genuinely malformed selection payloads', () => {
 
 test('every machine key emitted by cad-app::selection has a label in both catalogs', async () => {
   // Read the Rust sources of truth so a new row key cannot silently ship
-  // unlabeled. `selection.rs` keeps the identity/geometry/display rows; the
-  // fixed BIM rows live in `selection_bim.rs`, so both files are scanned — the
-  // split must not let a `bim_*` key escape this guard.
+  // unlabeled. The selection rows live in the `selection/` module directory
+  // (identity/geometry/display) and the fixed BIM rows in `selection_bim.rs`, so
+  // every file in both places is scanned — a further split must not let a key
+  // escape this guard.
+  const selectionDir = new URL('../../../crates/cad-app/src/selection/', import.meta.url);
+  const selectionFiles = (await readdir(selectionDir)).filter(name => name.endsWith('.rs'));
   const sources = await Promise.all([
-    readFile(new URL('../../../crates/cad-app/src/selection.rs', import.meta.url), 'utf8'),
+    ...selectionFiles.map(name => readFile(new URL(name, selectionDir), 'utf8')),
     readFile(new URL('../../../crates/cad-app/src/selection_bim.rs', import.meta.url), 'utf8'),
   ]);
   const keys = new Set(sources.flatMap(source => [...source.matchAll(/PropertyRow::new\(\s*"([a-z0-9_]+)"/g)].map(match => match[1])));
@@ -242,7 +245,8 @@ test('the properties palette renders the real status block through the pure view
 });
 
 test('a read-only row is a plain value, so no disabled input stands in for it', async () => {
-  const source = await readModule('components/PropertiesPalette.tsx');
+  // The row editor (read-only value, inputs, select) is its own component.
+  const source = await readModule('components/PropertiesRowEditor.tsx');
   const readonly = source.slice(
     source.indexOf("if (row.editor === 'value')"),
     source.indexOf("if (row.editor === 'select')"),
@@ -263,7 +267,8 @@ test('a read-only row is a plain value, so no disabled input stands in for it', 
 });
 
 test('editors stage a local draft and commit only on Enter, blur or select change', async () => {
-  const source = await readModule('components/PropertiesPalette.tsx');
+  // The row editor (read-only value, inputs, select) is its own component.
+  const source = await readModule('components/PropertiesRowEditor.tsx');
   // Typing only writes the draft; the two field kinds use the same handler.
   const staged = 'onChange={event => onChange(row, event.target.value)}';
   assert.equal(source.split(staged).length - 1, 2, 'number and text fields stage only');
@@ -298,7 +303,12 @@ test('a refusal is catalog copy with the raw code kept in the title', async () =
 });
 
 test('a multi-selection says above the sections that a change applies to all objects', async () => {
-  const source = await readModule('components/PropertiesPalette.tsx');
+  // The section-level hint stays in the palette, the per-row tooltip/placeholder
+  // in the row editor.
+  const source = [
+    await readModule('components/PropertiesPalette.tsx'),
+    await readModule('components/PropertiesRowEditor.tsx'),
+  ].join('\n');
   assert.ok(source.includes('view.mixedHelp ? <p className="properties__hint">{view.mixedHelp}</p> : null'));
   // Each mixed editor repeats the same sentence as its tooltip.
   assert.ok(source.includes('const mixedTitle = row.mixed ? row.mixedHelp : null;'));
@@ -357,7 +367,8 @@ test('the typed PROPERTIES selector is chrome-local and never reaches the router
 });
 
 test('Ctrl+1 toggles the palette after the defaultPrevented guard', async () => {
-  const app = await readModule('App.tsx');
+  // The keydown handler moved to the shortcuts seam.
+  const app = await readModule('shell/use-shell-shortcuts.ts');
   const runner = await readModule('layout/shell-shortcuts.ts');
   assert.ok(app.includes("event.key === '1'"));
   assert.ok(app.includes("runShortcut('properties')"));
@@ -369,7 +380,7 @@ test('Ctrl+1 toggles the palette after the defaultPrevented guard', async () => 
 });
 
 test('typed PROPERTIES is intercepted before the in-flight command guard', async () => {
-  const app = await readModule('App.tsx');
+  const app = await readShellSource();
   const selectors = await readModule('commands/local-selectors.ts');
   assert.ok(selectors.includes('isPropertiesCommand(text)'));
   assert.ok(app.indexOf('runLocalSelector(text') < app.indexOf('submitting.current = true'), 'a second Enter must still open the palette');
@@ -378,7 +389,7 @@ test('typed PROPERTIES is intercepted before the in-flight command guard', async
 });
 
 test('the shell exposes the one property write and the palette action', async () => {
-  const app = await readModule('App.tsx');
+  const app = await readShellSource();
   assert.ok(app.includes('applySelectedProperty: (key, value) => setSelectedProperty(invoke, key, value)'));
   assert.ok(app.includes("action === 'properties'"));
   assert.ok(app.includes('setPropertiesOpen(true)'));

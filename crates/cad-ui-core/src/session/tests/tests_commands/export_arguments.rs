@@ -19,7 +19,7 @@ struct PickerFiles {
 }
 
 impl PickerFiles {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             calls: RefCell::new(Vec::new()),
         }

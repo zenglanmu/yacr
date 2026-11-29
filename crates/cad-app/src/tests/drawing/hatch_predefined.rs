@@ -42,7 +42,13 @@ fn rect(id: u128, x0: f64, x1: f64, y0: f64, y1: f64, z: f64) -> (u128, Semantic
 
 /// Configure a predefined pattern: type code `2`, the 1-based index, spacing
 /// (the pattern scale / `HPSCALE`), hatch angle in degrees and the double flag.
-fn predefined(session: &mut SessionState, index: f64, spacing: f64, angle: f64, double: bool) {
+pub(crate) fn predefined(
+    session: &mut SessionState,
+    index: f64,
+    spacing: f64,
+    angle: f64,
+    double: bool,
+) {
     set_number(
         session,
         ToolParameter::HatchPatternType,

@@ -1,0 +1,103 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// One command-level constraint kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SketchConstraint {
+    Coincident,
+    Horizontal,
+    Vertical,
+    Parallel,
+    Perpendicular,
+    Equal,
+    /// One driving length, fixed at the length current when the relation was
+    /// created.
+    Length,
+    /// The driving angle between two LINEs (degrees, `(0, 180)`).
+    Angle,
+    /// A driving circle/arc radius.
+    Radius,
+    /// A driving circle/arc diameter.
+    Diameter,
+    /// The horizontal span of one LINE.
+    HorizontalDistance,
+    /// The vertical span of one LINE.
+    VerticalDistance,
+    /// The X coordinate of one LINE's start point.
+    CoordinateX,
+    /// The Y coordinate of one LINE's start point.
+    CoordinateY,
+    /// The X coordinate of one LINE's end point.
+    CoordinateXEnd,
+    /// The Y coordinate of one LINE's end point.
+    CoordinateYEnd,
+    /// The X coordinate of one POINT entity.
+    CoordinateXPoint,
+    /// The Y coordinate of one POINT entity.
+    CoordinateYPoint,
+}
+impl SketchConstraint {
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Coincident => "COINCIDENT",
+            Self::Horizontal => "HORIZONTAL",
+            Self::Vertical => "VERTICAL",
+            Self::Parallel => "PARALLEL",
+            Self::Perpendicular => "PERPENDICULAR",
+            Self::Equal => "EQUAL",
+            Self::Length => "LENGTH",
+            Self::Angle => "ANGULAR",
+            Self::Radius => "RADIUS",
+            Self::Diameter => "DIAMETER",
+            Self::HorizontalDistance => "HDIST",
+            Self::VerticalDistance => "VDIST",
+            Self::CoordinateX => "COORDX",
+            Self::CoordinateY => "COORDY",
+            Self::CoordinateXEnd => "COORDXEND",
+            Self::CoordinateYEnd => "COORDYEND",
+            Self::CoordinateXPoint => "COORDXPOINT",
+            Self::CoordinateYPoint => "COORDYPOINT",
+        }
+    }
+
+    pub(crate) fn needs_two(self) -> bool {
+        matches!(
+            self,
+            Self::Coincident | Self::Parallel | Self::Perpendicular | Self::Equal | Self::Angle
+        )
+    }
+}
+/// One session-only relation, stored as entity ids so every later solve can
+/// rebuild the point vector after the geometry has moved.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConstraintRelation {
+    pub kind: SketchConstraint,
+    pub entities: Vec<EntityId>,
+    /// The driving value for `Length`.
+    pub value: Option<f64>,
+}
+/// One line and its two point slots in the current solver vector.
+pub(crate) struct SelectedLine {
+    pub(crate) entity: DbEntity,
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+}
+/// One CIRCLE/ARC and its center point / radius variable slots.
+pub(crate) struct SelectedRadial {
+    pub(crate) entity: DbEntity,
+    pub(crate) center: usize,
+    pub(crate) radius: usize,
+}
+/// One POINT entity and its point slot.
+pub(crate) struct SelectedPoint {
+    pub(crate) entity: DbEntity,
+    pub(crate) point: usize,
+}
+/// The point/radius model one relation set is solved over.
+pub(crate) struct SolveModel {
+    pub(crate) points: Vec<[f64; 2]>,
+    pub(crate) radii: Vec<f64>,
+    pub(crate) lines: Vec<SelectedLine>,
+    pub(crate) radials: Vec<SelectedRadial>,
+    pub(crate) point_entities: Vec<SelectedPoint>,
+}

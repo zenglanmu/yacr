@@ -210,7 +210,8 @@ test('every word resolves to a chrome-local result on desktop and mobile', () =>
 
 test('every selector is admitted by the chrome with no document and no vocabulary', async () => {
   // The one interceptor runs before the in-flight guard and before `cad_command`.
-  const app = await readModule('App.tsx');
+  // Both live in the command funnel seam.
+  const app = await readModule('shell/use-command-funnel.ts');
   assert.ok(app.includes('if (runLocalSelector(text, options.fromInput === true)) return;'));
   assert.ok(app.indexOf('runLocalSelector(text') < app.indexOf('submitting.current = true'));
   assert.equal((app.match(/queueCadCommand\(/g) ?? []).length, 1, 'one router lane only');
@@ -291,7 +292,8 @@ test('visibility is one value and every word is an explicit set, never a toggle'
 });
 
 test('the shell wires the visibility value, the toolbar strip and the palette close', async () => {
-  const app = await readModule('App.tsx');
+  // The value is wired in `App.tsx`; the two gated regions render in `ShellChrome`.
+  const app = `${await readModule('App.tsx')}\n${await readModule('shell/ShellChrome.tsx')}`;
   assert.ok(app.includes('setRibbonVisible: (value: boolean) => setChromeVisibility(current => withRibbon(current, value))'));
   assert.ok(app.includes('setFileTabsVisible: (value: boolean) => setChromeVisibility(current => withFileTabs(current, value))'));
   assert.ok(app.includes('setPaletteChrome: (value: boolean) =>'));

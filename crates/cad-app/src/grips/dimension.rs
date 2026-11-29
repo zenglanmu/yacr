@@ -10,6 +10,49 @@
 //! Everything here is a pure function of one stored [`DimensionGeometry`]: no
 //! drawing, no session, no transaction, no marker.
 
+//! ### `DIMENSION` definition points
+//!
+//! A dimension exposes one [`GripKind::DefinitionPoint`] grip per stored DXF
+//! definition point, in the documented per-subtype order, plus **one final**
+//! handle for the stored text middle point (group 11). `index` is the position in
+//! that order, so the handle set is fully described by the stored definition:
+//!
+//! | subtype | `index` → slot |
+//! |---|---|
+//! | `Linear { rotation }` and `Aligned` | `0` `first` (13), `1` `second` (14), `2` `dimension_line` (10), `3` `text_middle` (11) |
+//! | `Radius` / `Diameter` (`DimensionPoints::Radial`) | `0` `center` (10), `1` `point_on_arc` (15), `2` `text_middle` (11) |
+//! | `Angular2Ln` | `0` `line1_start` (13), `1` `line1_end` (14), `2` `line2_start` (15), `3` `line2_end` (10), `4` `arc_point` (16), `5` `text_middle` (11) |
+//! | `Angular3Pt` | `0` `vertex` (15), `1` `first` (13), `2` `second` (14), `3` `arc_point` (10), `4` `text_middle` (11) |
+//! | `Ordinate { x_ordinate }` | `0` `feature` (13), `1` `leader_end` (14), `2` `base` (10), `3` `text_middle` (11) |
+//!
+//! `text_middle` is always the last index, i.e. the subtype's definition-point
+//! count, so it can never be confused with a point slot. Every handle position is
+//! the **stored** point verbatim (bit for bit, all three coordinates): nothing is
+//! derived, offset or projected, so the marker sits exactly on the stored DXF slot
+//! even when the drawn display puts the text elsewhere (a stored `text_middle` of
+//! `(0, 0, 0)` means "derive the text position", and the handle still marks the
+//! stored zero slot — it does not pretend to be the drawn text anchor).
+//!
+//! **Not a grip**: `leader_length` (group 40, a scalar), `text_rotation` (group
+//! 53, a scalar), every resolved style value (`DimensionStyleValues`: arrow size,
+//! text height/gap, extension-line offsets, `DIMLFAC`/`DIMDEC`/`DIMPOST`/
+//! `DIMZIN`/`DIMDSEP`, …), the subtype scalars (`Linear { rotation }`,
+//! `Ordinate { x_ordinate }`) and the extrusion `normal`. They are carried through
+//! every drag verbatim; a length/rotation/style grip is **NOT IMPLEMENTED**, and no
+//! [`GripKind`] variant is invented for one.
+//!
+//! A `DefinitionPoint` variant (rather than reusing [`GripKind::Endpoint`] or
+//! [`GripKind::Insertion`]) is deliberate: a dimension's handles *are* its DXF
+//! definition points plus the text middle point, and sharing another kind would
+//! leave [`REASON_STALE_HANDLE`] unable to tell a dimension's handle from a
+//! `LINE`'s endpoint or a text's insertion point.
+//!
+//! [`grips_for_entity`] returns an **empty** vector for every other geometry, and
+//! [`grip_hit`] therefore never hits one. No marker is invented, no index is
+//! guessed and no geometry is silently translated instead: an entity with no
+//! grips is simply not grip-editable in this build.
+//!
+
 use cad_domain::{
     CadError, CadResult, DimensionDefinition, DimensionGeometry, DimensionKind, DimensionPoints,
     EntityId, Point3, SemanticGeometry,

@@ -57,7 +57,7 @@ struct LeaderSpec<'a> {
 }
 
 impl<'a> LeaderSpec<'a> {
-    fn new(id: u128, text: &'a str, text_position: Point3) -> Self {
+    pub(crate) fn new(id: u128, text: &'a str, text_position: Point3) -> Self {
         LeaderSpec {
             id,
             text,

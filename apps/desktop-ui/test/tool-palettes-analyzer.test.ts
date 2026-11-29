@@ -40,7 +40,7 @@ import {
   documentCountRows,
   performanceMetricRows,
 } from '../src/performance/analyzer.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readModule, readShellSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -104,7 +104,8 @@ test('no line of this family is forwarded to the router', async () => {
     assert.notEqual(localSelectorFor(line, 'desktop'), null, line);
     assert.notEqual(localSelectorFor(line, 'mobile'), null, line);
   }
-  const app = await readModule('App.tsx');
+  // The interceptor and the router lane are the command funnel seam.
+  const app = await readModule('shell/use-command-funnel.ts');
   const interceptor = app.indexOf('if (runLocalSelector(text, options.fromInput === true)) return;');
   const router = app.indexOf('queueCadCommand(invoke, text, status, false,');
   assert.ok(interceptor > 0, 'the one local interceptor runs in the submit path');
@@ -260,7 +261,8 @@ test('the surfaces renderer mounts both floats, and the shell stands down from E
   assert.ok(surfaces.includes('focusRevision={state.toolPalettesFocus}'), 'a repeat open re-focuses the panel');
   assert.ok(surfaces.includes('onClose={closeToolPalettes}'));
   assert.ok(surfaces.includes('<PerformanceAnalyzerPanel onClose={closePerformanceAnalyzer} />'));
-  const app = await readModule('App.tsx');
+  // The wiring split: entry file -> selector props, shortcuts seam -> Escape.
+  const app = await readShellSource();
   assert.ok(app.includes('openToolPalettes, closeToolPalettes,'));
   assert.ok(app.includes('setPerformanceAnalyzer: (open: boolean) =>'));
   // The floats own Escape (their own listener closes them), so the shell's

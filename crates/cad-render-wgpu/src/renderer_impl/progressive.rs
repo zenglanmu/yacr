@@ -13,7 +13,7 @@ impl Renderer {
     /// has already restarted the walk to `cursor == 0`, so a paused frame still
     /// draws page 1 under the new camera.
     pub(super) fn retained_page_plan(&self) -> Option<(plan::GpuPlan, usize)> {
-        let frame = self.progressive_frame.as_ref()?;
+        let frame = self.scene.progressive_frame.as_ref()?;
         if frame.cursor == 0 {
             return None;
         }
@@ -39,8 +39,9 @@ impl Renderer {
         frame_key: FrameKey,
         camera_position: [f32; 3],
     ) -> u64 {
-        if !self.progressive
+        if !self.scene.progressive
             || self
+                .scene
                 .progressive_frame
                 .as_ref()
                 .is_some_and(|frame| frame.key == frame_key)
@@ -55,11 +56,12 @@ impl Renderer {
         // plan and restart only the cursor, instead of re-collecting `ordered` and
         // rebuilding the O(total batches) page index on every pan/zoom frame.
         let opaque_only = self
+            .scene
             .draw_plan
             .as_ref()
             .is_some_and(|cache| cache.transparent().is_empty());
-        let fact_len = self.batch_facts.upload_bytes.len();
-        if let Some(frame) = self.progressive_frame.as_mut() {
+        let fact_len = self.scene.batch_facts.upload_bytes.len();
+        if let Some(frame) = self.scene.progressive_frame.as_mut() {
             if frame.key != frame_key && opaque_only {
                 debug_assert_eq!(
                     frame.opaque_count,
@@ -78,8 +80,8 @@ impl Renderer {
                 );
                 frame.key = frame_key;
                 frame.cursor = 0;
-                self.preserve_color_on_restart = false;
-                self.progressive_order_reuses += 1;
+                self.scene.preserve_color_on_restart = false;
+                self.state.progressive_order_reuses += 1;
                 return 1;
             }
         }
@@ -88,23 +90,25 @@ impl Renderer {
         // may preserve it; a `None` frame already had the flag cleared by
         // whichever mutation dropped it (commit/clear/toggle).
         if self
+            .scene
             .progressive_frame
             .as_ref()
             .is_some_and(|frame| frame.key != frame_key)
         {
-            self.preserve_color_on_restart = false;
+            self.scene.preserve_color_on_restart = false;
         }
         // Reuse the previous frame's `ordered` and page-index allocations: the
         // restart replaces them, so the old Vecs are cleared and refilled instead
         // of freshly collected per camera move.
         let (mut ordered, mut page_index) = self
+            .scene
             .progressive_frame
             .take()
             .map(|frame| (frame.ordered, frame.page_index))
             .unwrap_or_default();
-        let cache = self.draw_plan.as_mut().expect("draw plan cache");
+        let cache = self.scene.draw_plan.as_mut().expect("draw plan cache");
         cache.sort_transparent(Some(camera_position));
-        let base_end = self.base_end;
+        let base_end = self.scene.base_end;
         let opaque_count = cache
             .opaque()
             .iter()
@@ -127,8 +131,8 @@ impl Renderer {
         // Fuse the segmented planner's per-`ordered` index into the same sweep
         // that (re)builds `ordered`, so it is derived from that one truth and
         // rebuilt exactly when the order is.
-        page_index.rebuild(&self.batch_facts.upload_bytes, &ordered);
-        self.progressive_frame = Some(ProgressiveFrame {
+        page_index.rebuild(&self.scene.batch_facts.upload_bytes, &ordered);
+        self.scene.progressive_frame = Some(ProgressiveFrame {
             key: frame_key,
             ordered,
             opaque_count,
@@ -136,7 +140,7 @@ impl Renderer {
             cursor: 0,
             page_index,
         });
-        self.progressive_order_rebuilds += 1;
+        self.state.progressive_order_rebuilds += 1;
         1
     }
 }

@@ -65,7 +65,7 @@ pub struct DrawingTransaction<'a> {
 impl<'a> DrawingTransaction<'a> {
     /// `pub(super)`: called only by [`DrawingDatabase::begin_drawing_transaction`]
     /// in the sibling `edit` module of this same directory.
-    pub(super) fn new(
+    pub(crate) fn new(
         database: &'a mut DrawingDatabase,
         reason: &str,
         transaction: TransactionId,

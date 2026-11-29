@@ -25,7 +25,7 @@ pub(super) struct ShapedLine {
     pub(super) height: f64,
 }
 
-pub(super) struct MeasuredRun {
+pub(crate) struct MeasuredRun {
     pub(super) geometry: (Vec<Vec<[f64; 2]>>, f64),
     pub(super) missing_glyphs: Vec<char>,
 }

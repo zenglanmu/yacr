@@ -1,0 +1,195 @@
+//! The document/view/selection projection behind `CadSession::snapshot`.
+//!
+//! Split out of `snapshot.rs` for the code-size gate. This is the same
+//! controller read: it clones the authoritative drawing handle and projects the
+//! current camera, selection, paper layouts, active space, drawing BOM and view
+//! orientation. No state is stored or mutated here.
+
+use std::sync::Arc;
+
+use cad_db::DrawingDatabase;
+
+use super::super::status::{CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom};
+use super::super::*;
+
+/// Everything the status snapshot reads from the controller in one borrow.
+pub(super) struct DrawingStatus {
+    pub(super) drawing: Option<Arc<DrawingDatabase>>,
+    pub(super) label: String,
+    pub(super) camera: Option<CadCamera>,
+    pub(super) selection: CadSelection,
+    pub(super) layouts: Vec<CadLayoutTab>,
+    pub(super) active_space: CadActiveSpace,
+    pub(super) drawing_bom: Option<CadDrawingBom>,
+    pub(super) view: Option<CadViewOrientation>,
+}
+
+impl CadSession {
+    pub(super) fn drawing_status(&self) -> DrawingStatus {
+        let c = self.core.controller.borrow();
+        let drawing = c.drawing();
+        let label = c.document_name_hint.clone();
+        let camera = c
+            .application
+            .workspace
+            .viewports
+            .get(&c.viewport_id)
+            .and_then(|viewport| viewport.camera.camera2d_params().ok())
+            .and_then(camera_status);
+        // The real current selection, read from the authoritative
+        // controller each time the snapshot is built. Without a document
+        // there is no property source, so only the real ref count travels
+        // (never an omitted block and never fabricated rows).
+        let selection = c
+            .selection_properties()
+            .map(|properties| CadSelection::from_properties(&properties))
+            .unwrap_or_else(|_| CadSelection::refs_only(c.selection().len()));
+        // One tab per **paper-space** layout, in the authoritative
+        // descriptor order. The synthetic `LayoutId(0)` "Model" descriptor
+        // is filtered out: model space is its own tab, represented by
+        // `CadActiveSpace::Model`, not a paper sheet.
+        let layouts: Vec<CadLayoutTab> = drawing
+            .as_ref()
+            .map(|database| {
+                cad_app::render_scene::layout_descriptors(database.as_ref())
+                    .into_iter()
+                    .filter(|descriptor| descriptor.id.0 != 0)
+                    .map(|descriptor| {
+                        let title_fields =
+                            cad_app::drawing_title_fields(database.as_ref(), descriptor.id)
+                                .into_iter()
+                                .map(|value| CadTitleField {
+                                    field: value.field,
+                                    value: value.value,
+                                })
+                                .collect();
+                        CadLayoutTab::new(
+                            descriptor.id.0,
+                            descriptor.name,
+                            descriptor.supported,
+                            descriptor.reason,
+                            descriptor.viewport_count,
+                        )
+                        .with_title_fields(title_fields)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        // The session's real active space through the controller's pure
+        // getter — the one projection point, never a UI-side "current tab".
+        let active_space = CadActiveSpace::from_space_id(&c.active_space());
+        let active_layout = match c.active_space() {
+            cad_domain::SpaceId::Paper(layout) => Some(layout),
+            _ => None,
+        };
+        let drawing_bom = c
+            .session
+            .drawing_bom
+            .iter()
+            .find(|table| Some(table.sheet) == active_layout)
+            .map(|table| CadDrawingBom {
+                sheet: table.sheet.0,
+                rows: table
+                    .rows
+                    .iter()
+                    .map(|row| CadBomRow {
+                        item: row.item,
+                        part: row.part.clone(),
+                        quantity: row.quantity,
+                        derived: c
+                            .session
+                            .bom_derived
+                            .iter()
+                            .filter_map(|column| {
+                                column
+                                    .value(row)
+                                    .map(|value| (column.key.clone(), format!("{value:.2}")))
+                            })
+                            .collect(),
+                        values: row.values.clone(),
+                    })
+                    .collect(),
+                headers: table.template.headers.clone(),
+                widths: table.template.widths,
+                text_height: table.template.text_height,
+                templates: c
+                    .session
+                    .bom_templates
+                    .iter()
+                    .map(|preset| preset.name.clone())
+                    .collect(),
+                derived_columns: c
+                    .session
+                    .bom_derived
+                    .iter()
+                    .map(|column| CadBomDerivedColumn {
+                        key: column.key.clone(),
+                        header: column.header.clone(),
+                        width: cad_app::DEFAULT_DERIVED_WIDTH,
+                        source: column.source.clone(),
+                    })
+                    .collect(),
+                extra_columns: c
+                    .session
+                    .bom_columns
+                    .iter()
+                    .map(|column| CadBomColumn {
+                        key: column.key.clone(),
+                        header: column.header.clone(),
+                        width: table
+                            .template
+                            .extra_widths
+                            .get(&column.key)
+                            .copied()
+                            .unwrap_or(cad_app::DEFAULT_EXTRA_WIDTH),
+                    })
+                    .collect(),
+                rollup: table.rollup,
+                sources: table.sources.len(),
+            });
+        // The current view's real orientation: the host's observation mode,
+        // the camera's real projection and its world basis. Only a fully
+        // finite basis is reported; otherwise `null` (never a fabricated
+        // orientation). A 2D plan view is a real orthographic camera, so it
+        // reports its basis like any other view.
+        let view = c
+            .application
+            .workspace
+            .viewports
+            .get(&c.viewport_id)
+            .and_then(|viewport| {
+                let finite = |point: cad_domain::Point3| {
+                    point.x.is_finite() && point.y.is_finite() && point.z.is_finite()
+                };
+                let camera = viewport.camera;
+                if !(finite(camera.eye) && finite(camera.target) && finite(camera.up)) {
+                    return None;
+                }
+                let mode = match viewport.view_mode.kind() {
+                    cad_app::ProjectionKind::TwoD => "2d",
+                    cad_app::ProjectionKind::ThreeD => "3d",
+                };
+                let projection = match camera.projection {
+                    cad_app::Projection::Orthographic { .. } => "orthographic",
+                    cad_app::Projection::Perspective { .. } => "perspective",
+                };
+                Some(CadViewOrientation {
+                    mode: mode.to_string(),
+                    projection: projection.to_string(),
+                    eye: [camera.eye.x, camera.eye.y, camera.eye.z],
+                    target: [camera.target.x, camera.target.y, camera.target.z],
+                    up: [camera.up.x, camera.up.y, camera.up.z],
+                })
+            });
+        DrawingStatus {
+            drawing,
+            label,
+            camera,
+            selection,
+            layouts,
+            active_space,
+            drawing_bom,
+            view,
+        }
+    }
+}

@@ -116,7 +116,7 @@ pub struct MacroCodecError {
 }
 
 impl MacroCodecError {
-    fn new(reason: impl Into<String>) -> Self {
+    pub(crate) fn new(reason: impl Into<String>) -> Self {
         Self {
             reason: reason.into(),
         }

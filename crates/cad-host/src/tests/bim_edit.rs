@@ -122,7 +122,7 @@ struct BimEditArchive {
 }
 
 impl BimEditArchive {
-    fn writes(&self) -> Vec<CapturedWrite> {
+    pub(crate) fn writes(&self) -> Vec<CapturedWrite> {
         self.writes.lock().unwrap().clone()
     }
 }

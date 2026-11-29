@@ -280,3 +280,4 @@ impl CadRenderRuntime {
 mod frame;
 mod observation;
 mod upload;
+mod upload_overwrites;

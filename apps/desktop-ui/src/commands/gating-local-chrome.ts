@@ -1,0 +1,88 @@
+// Selectors the chrome answers itself, before the router.
+import {
+  ABOUT_COMMAND,
+  CLEANSCREENOFF_COMMAND,
+  CLEANSCREENON_COMMAND,
+  LAYERCLOSE_COMMAND,
+  PROPERTIESCLOSE_COMMAND,
+} from './chrome-commands.ts';
+import { DOMAIN_COMMAND } from '../domains/domains.ts';
+import { PARAMETERS_CLOSE_COMMAND, PARAMETERS_COMMAND } from '../params/params.ts';
+
+/**
+ * Selectors the **chrome** answers itself, before the router. They have a real
+ * command-line entry (typing the word works) but no reason to reach a router
+ * selector: `PROPERTIES` opens the properties window, `LAYER` opens the layers
+ * palette, `FONTS` opens the read-only Font Manager, `RESOURCES` opens
+ * the References panel, `ABOUT` opens the existing About dialog (the same
+ * `requestOpenPopup('about')` path as the File tab's action) and
+ * `CLEANSCREENON` sets the chrome's existing clean-screen state (the same state
+ * the File tab's `cleanScreen` toggle flips; it sets, never toggles).
+ * `CLEANSCREENOFF` clears that same state and is likewise an explicit set, never
+ * a toggle. `PROPERTIESCLOSE` closes the properties window (an idempotent
+ * success when it is already closed), so it is not gated by layout either.
+ * `LAYERCLOSE` does the same for the layers palette: the palette's own close
+ * control and the typed word close the one window, and a second close is still
+ * a success, so no layout gate applies.
+ *
+ * They are deliberately admitted regardless of the loaded host vocabulary (and
+ * of whether a drawing is open): they touch no CAD state, exactly like the
+ * `OPTIONS` dialog the command line already intercepts locally. `LAYER` is not a
+ * router name at all — the router knows the layer *operations*
+ * (`TOGGLELAYER`/`SETLAYERS`/`RESTORELAYERS`/`SETACTIVELAYER`), which the palette
+ * drives through its own dedicated commands (`cad_layers` and friends).
+ * `RESOURCES` is a router name (it builds a host-side report), but the References
+ * panel reads the references the status already carries, so the UI selector
+ * opens that panel and sends nothing: no second source and no fabricated load.
+ * `FONTS` owns its own report command (`cad_fonts`), which the panel reads
+ * directly; the selector only opens the panel. `ABOUT` sends nothing at all: the
+ * host-owned dialog already exists, and the selector only opens it.
+ * `CLEANSCREENON` likewise sends nothing: it only sets the chrome's own
+ * clean-screen state. `CLEANSCREENOFF` sends nothing either: it only clears that
+ * same state. `PROPERTIESCLOSE` sends nothing: it only closes the chrome's own
+ * properties window. `LAYERCLOSE` sends nothing either: it only closes the
+ * chrome's own layers palette.
+ */
+export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
+  'PROPERTIES', 'LAYER', 'FONTS', 'RESOURCES', ABOUT_COMMAND, CLEANSCREENON_COMMAND,
+  CLEANSCREENOFF_COMMAND, PROPERTIESCLOSE_COMMAND, LAYERCLOSE_COMMAND,
+  'DSETTINGS',
+  'QUICKPROPERTIES',
+  'CLASSICLAYER',
+  'COMMANDLINE',
+  'COMMANDLINEHIDE',
+  // The 2026-11-12 interface wave: every name is chrome-owned and reaches no
+  // router selector. `RIBBON`/`RIBBONCLOSE`, `FILETAB`/`FILETABCLOSE` and
+  // `HIDEPALETTES`/`SHOWPALETTES` set the chrome's own visibility value (an
+  // explicit set, never a toggle); the Quick View pairs open/close a floating
+  // panel (a repeat close is a success); `QUICKCALC` opens the calculator; and
+  // `WORKSPACE`/`WSSAVE`/`WSSETTINGS` drive the in-memory workspace presets.
+  'RIBBON', 'RIBBONCLOSE', 'HIDEPALETTES', 'SHOWPALETTES',
+  'PMTOGGLE', 'CLASSICXREF',
+  // The classic block/group/image panels: each reads the status projection the
+  // host already publishes and arms or lists only authoritative data.
+  'CLASSICINSERT', 'CLASSICGROUP', 'CLASSICIMAGE',
+  'FILETAB', 'FILETABCLOSE',
+  'QVDRAWING', 'QVDRAWINGCLOSE', 'QVLAYOUT', 'QVLAYOUTCLOSE',
+  'QUICKCALC',
+  // `QCCLOSE` is the calculator's idempotent close word;
+  // `UPDATETHUMBSNOW` recomputes the Quick View preview cards in place (no file
+  // writes); `TOOLBAR`/`-TOOLBAR` set the quick-access strip's visibility.
+  'QCCLOSE', 'UPDATETHUMBSNOW', 'TOOLBAR', '-TOOLBAR',
+  'WORKSPACE', 'WSSAVE', 'WSSETTINGS',
+  // The 2026-11-12 floats: `TOOLPALETTES`/`TOOLPALETTESCLOSE` and
+  // `PERFANALYZER`/`PERFANALYZERCLOSE` open/close one chrome-owned panel each (a
+  // repeat close is a success), and `TPNAVIGATE` names a Tool Palettes tab. Every
+  // name is answered before `cad_command`; a tab this build does not have is
+  // refused in words, never forwarded as a command.
+  'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'PERFANALYZER', 'PERFANALYZERCLOSE',
+  // `DOMAIN` is chrome-owned: bare opens the switcher, `DOMAIN <token>` writes
+  // `cad_set_application_domain` (or previews with no document). No router word
+  // is involved, so it is admitted without the host vocabulary.
+  DOMAIN_COMMAND,
+  // `PARAMETERS` opens the chrome-owned Parameters Manager panel and
+  // `PARAMETERSCLOSE` closes it (idempotent). Neither is a router word; the
+  // panel's writes are the dashed `-PARAMETERS` command, which *is* a router
+  // selector and is admitted through the loaded host vocabulary like any other.
+  PARAMETERS_COMMAND, PARAMETERS_CLOSE_COMMAND,
+]);

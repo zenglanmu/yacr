@@ -1,0 +1,319 @@
+//! Pure creation-intent mapping for [`HostController::command_for_draw_intent`].
+//!
+//! Split out of `host/draw_intent_map.rs` so each intent family stays in a file
+//! below the line limit. These are the same inherent `HostController` methods;
+//! no public path changed.
+
+use super::*;
+
+impl HostController {
+    pub(super) fn create_intent_payload(
+        &self,
+        intent: DrawIntent,
+        selection: &[SelectionRef],
+    ) -> CadResult<(crate::CommandId, crate::CommandPayload)> {
+        Ok(match intent {
+            DrawIntent::Line { start, end } => (
+                crate::CommandId::CreateLine,
+                crate::CommandPayload::Points(vec![start, end]),
+            ),
+            // XLINE/RAY: the two captured points (base, through) travel on the
+            // dedicated payload; the clip box, span and finite-segment reduction
+            // are the command layer's, so the payload never carries a length.
+            DrawIntent::XLine { base, through } => (
+                crate::CommandId::CreateXLine,
+                crate::CommandPayload::XLine { base, through },
+            ),
+            DrawIntent::Ray { base, through } => (
+                crate::CommandId::CreateRay,
+                crate::CommandPayload::Ray { base, through },
+            ),
+            DrawIntent::Circle { center, edge } => (
+                crate::CommandId::CreateCircle,
+                crate::CommandPayload::Points(vec![center, edge]),
+            ),
+            // The three CIRCLE construction options travel as `Points` (the same
+            // construction-input shape CreateCircle reads); the handler derives the
+            // midpoint/circumcentre/half-distance radius, so the payload carries
+            // exactly the clicks and nothing derived.
+            DrawIntent::Circle2P { first, second } => (
+                crate::CommandId::CreateCircle2P,
+                crate::CommandPayload::Points(vec![first, second]),
+            ),
+            DrawIntent::Circle3P {
+                first,
+                second,
+                third,
+            } => (
+                crate::CommandId::CreateCircle3P,
+                crate::CommandPayload::Points(vec![first, second, third]),
+            ),
+            DrawIntent::CircleDiameter { center, diameter } => (
+                crate::CommandId::CreateCircleDiameter,
+                crate::CommandPayload::Points(vec![center, diameter]),
+            ),
+            DrawIntent::Arc { points } => (
+                crate::CommandId::CreateArc,
+                crate::CommandPayload::Points(points.to_vec()),
+            ),
+            // PLINE: the captured vertices travel as `Points` (the payload the
+            // create path already reads), so the handler builds the
+            // `SemanticGeometry::Polyline` from exactly the points the user saw.
+            DrawIntent::Polyline { points } => (
+                crate::CommandId::CreatePolyline,
+                crate::CommandPayload::Points(points),
+            ),
+            // FREEHAND: the sampled stroke travels as `Points` to the existing
+            // `SKETCH` write (one open polyline, one transaction/undo step).
+            DrawIntent::Freehand { points } => (
+                crate::CommandId::Sketch,
+                crate::CommandPayload::Points(points),
+            ),
+            // POSITION CAMERA: the two captured points are the whole input.
+            DrawIntent::PositionCamera { eye, target } => (
+                crate::CommandId::PositionCamera,
+                crate::CommandPayload::PositionCamera { eye, target },
+            ),
+            // WALK / LOOK AROUND: one captured point each.
+            DrawIntent::Walk { destination } => (
+                crate::CommandId::Walk,
+                crate::CommandPayload::Walk(crate::WalkCommand::To(destination)),
+            ),
+            DrawIntent::LookAround { target } => (
+                crate::CommandId::LookAround,
+                crate::CommandPayload::LookAround(crate::LookAroundCommand::At(target)),
+            ),
+            // WIPEOUT: every captured boundary vertex travels as `Points` (the
+            // closed implicit ring). The plane/duplicate/area validation and the
+            // `AcDbWipeout` mask construction are the command layer's, so the
+            // payload carries exactly the clicks and nothing derived.
+            DrawIntent::Wipeout { points } => (
+                crate::CommandId::Wipeout,
+                crate::CommandPayload::Points(points),
+            ),
+            // RECTANG: the two captured corners travel in click order as `Points`
+            // (the payload the create path already reads); the handler canonicalises
+            // the winding and builds the closed four-vertex polyline.
+            DrawIntent::Rect { corner1, corner2 } => (
+                crate::CommandId::CreateRectangle,
+                crate::CommandPayload::Points(vec![corner1, corner2]),
+            ),
+            // ELLIPSE: the three captured axis-endpoint picks travel in click
+            // order as `Points`; the handler builds the ellipse frame.
+            DrawIntent::Ellipse { p1, p2, p3 } => (
+                crate::CommandId::CreateEllipse,
+                crate::CommandPayload::Points(vec![p1, p2, p3]),
+            ),
+            // POLYGON: the centre and radius point travel as `Points` (the
+            // construction input the create path already reads); the side count
+            // is the session sysvar the handler reads, so it never rides the
+            // payload.
+            DrawIntent::Polygon {
+                center,
+                radius_point,
+            } => (
+                crate::CommandId::CreatePolygon,
+                crate::CommandPayload::Points(vec![center, radius_point]),
+            ),
+            // POLYGON CIRCUMSCRIBED: the centre and the **tangent-circle** point
+            // travel as `Points` (the construction input the create path reads);
+            // the side count is the session sysvar the handler reads, so it never
+            // rides the payload. The vertex radius and the half-step rotation are
+            // derived by the command layer.
+            DrawIntent::PolygonCircumscribed {
+                center,
+                radius_point,
+            } => (
+                crate::CommandId::CreatePolygonCircumscribed,
+                crate::CommandPayload::Points(vec![center, radius_point]),
+            ),
+            // POINT: the single captured position travels as `Points`.
+            DrawIntent::Point { position } => (
+                crate::CommandId::CreatePoint,
+                crate::CommandPayload::Points(vec![position]),
+            ),
+            // SPLINE: the captured fit points travel as `Points`; the handler runs
+            // the interpolation and stores one Spline entity.
+            DrawIntent::Spline { fit_points } => (
+                crate::CommandId::CreateSpline,
+                crate::CommandPayload::Points(fit_points),
+            ),
+            // INSERT: the captured insertion point and the block name travel on
+            // the payload; the command resolves the name against the drawing's
+            // block metadata and composes the base-point transform. No block-table
+            // write and no selection are involved.
+            DrawIntent::InsertBlock { insertion, name } => (
+                crate::CommandId::InsertBlock,
+                crate::CommandPayload::InsertBlock { insertion, name },
+            ),
+            // TEXT: the insertion point and the terminal text travel on the
+            // payload; the height is the session typed channel
+            // (`ToolParameter::TextHeight`), read here so the intent never carries
+            // a session value of its own. The text was validated at capture time
+            // (non-empty, at most `MAX_TOOL_TEXT_CHARS` characters) and is
+            // re-validated by the command.
+            DrawIntent::Text { position, text } => (
+                crate::CommandId::CreateText,
+                crate::CommandPayload::Text {
+                    position,
+                    text,
+                    height: self
+                        .session
+                        .tool_parameter(crate::ToolParameter::TextHeight)
+                        .number()
+                        .unwrap_or(crate::draw_tool::TEXT_DEFAULT_HEIGHT),
+                },
+            ),
+            // MTEXT: the two captured corners and the terminal text. This is the
+            // only place the payload's **two-corner model** is applied: the wrap
+            // width is `|opposite.x − first.x|` (finite, `> 0`, refused by name
+            // otherwise), and the height, rotation and attachment come from the
+            // session typed channel — the same `textHeight` TEXT uses, plus
+            // `textRotation` (degrees → radians, converted once here) and
+            // `mtextAttachment` (AutoCAD code `1..=9` → the domain alignment
+            // pair). The payload's documented defaults are therefore reproduced
+            // exactly when the parameters are untouched: `0` rad, Left/Top.
+            // Nothing is fabricated: a degenerate or non-plan pair, an
+            // unrepresentable rotation or an attachment code outside the closed
+            // set is an explicit refusal that opens no transaction.
+            DrawIntent::MText {
+                first,
+                opposite,
+                text,
+            } => {
+                let width = mtext_wrap_width(first, opposite)?;
+                let (h_align, v_align) = crate::app_drawing::mtext_attachment_align(&self.session)?;
+                (
+                    crate::CommandId::CreateMText,
+                    crate::CommandPayload::MText {
+                        position: first,
+                        width: Some(width),
+                        text,
+                        height: self
+                            .session
+                            .tool_parameter(crate::ToolParameter::TextHeight)
+                            .number()
+                            .unwrap_or(crate::draw_tool::TEXT_DEFAULT_HEIGHT),
+                        // The domain stores radians; the channel carries degrees.
+                        rotation: crate::app_drawing::text_rotation_radians(&self.session)?,
+                        h_align,
+                        v_align,
+                    },
+                )
+            }
+            // TEXTEDIT: the pick resolved at capture time plus the replacement
+            // text. The command re-reads the entity at apply time (never a stale
+            // retarget) and preserves every field but the string.
+            DrawIntent::TextEdit { target, text } => (
+                crate::CommandId::TextEdit,
+                crate::CommandPayload::TextEdit { target, text },
+            ),
+            // MLEADER: the two captured points and the terminal text. The style
+            // values are resolved by the command from the drawing's
+            // `MLeaderStyle` table, so nothing style-shaped travels here; the
+            // creation options (`STYLE`/`DOGLEG`/`DOGLEGANGLE`/`ATTACH`/
+            // `TEXTANGLE`) are typed-line only, so the interactive path keeps the
+            // session style and the derived defaults.
+            DrawIntent::MLeader {
+                arrow,
+                landing,
+                text,
+            } => (
+                crate::CommandId::MLeader,
+                crate::CommandPayload::MLeader {
+                    arrow,
+                    landing,
+                    text,
+                    style_name: None,
+                    dogleg_length: None,
+                    dogleg_angle: None,
+                    attachment: None,
+                    text_angle: None,
+                    // The interactive tool captures points and text only, so the
+                    // content kind is the text-driven default (MText / none).
+                    content: None,
+                },
+            ),
+            // EXTRUDE: the selection snapshot is the profile; the signed distance
+            // is the session typed channel read by the command layer.
+            DrawIntent::Extrude => (
+                crate::CommandId::Extended(crate::ExtendedCommandId::Extrude),
+                crate::CommandPayload::ExtrudeProfile(selection.to_vec()),
+            ),
+            // FOLLOWME: the selection snapshot carries both the profile and the
+            // path; the command partitions and validates it. There is no
+            // parameter, so nothing else travels.
+            DrawIntent::FollowMe => (
+                crate::CommandId::Extended(crate::ExtendedCommandId::FollowMe),
+                crate::CommandPayload::FollowMeProfile(selection.to_vec()),
+            ),
+            // RECTANGROTATED/PIE: the clicks are the whole input and travel as
+            // `Points`, exactly as captured.
+            DrawIntent::RectangRotated {
+                corner,
+                edge_end,
+                width_point,
+            } => (
+                crate::CommandId::Extended(crate::ExtendedCommandId::RectangRotated),
+                crate::CommandPayload::Points(vec![corner, edge_end, width_point]),
+            ),
+            DrawIntent::Pie { center, start, end } => (
+                crate::CommandId::Extended(crate::ExtendedCommandId::Pie),
+                crate::CommandPayload::Points(vec![center, start, end]),
+            ),
+            // ARRAYRECT/ARRAYPOLAR: the selection snapshot travels as the refs;
+            // the row/column/item parameters and the fill angle are the session
+            // typed channel the command layer reads, so they never ride the
+            // payload. ARRAYPOLAR additionally carries the one captured centre.
+            DrawIntent::ArrayRect => (
+                crate::CommandId::ArrayRectangular,
+                crate::CommandPayload::ArrayRect {
+                    refs: selection.to_vec(),
+                },
+            ),
+            DrawIntent::ArrayPolar { center } => (
+                crate::CommandId::ArrayPolar,
+                crate::CommandPayload::ArrayPolar {
+                    refs: selection.to_vec(),
+                    center,
+                },
+            ),
+            // HATCH: the selection snapshot is the boundary (the tool captures no
+            // points); the pattern type/spacing/angle/double/style are the session
+            // typed channel the command layer reads, so they never ride the
+            // payload.
+            DrawIntent::Hatch => (
+                crate::CommandId::Hatch,
+                crate::CommandPayload::Hatch {
+                    refs: selection.to_vec(),
+                },
+            ),
+            // HATCHPOINT: the one captured internal point travels on the payload;
+            // the boundary discovery, islands and the same HATCH parameter channel
+            // are the command layer's, so no selection is sent.
+            DrawIntent::HatchPoint { seed } => (
+                crate::CommandId::HatchPoint,
+                crate::CommandPayload::HatchPoint { seed },
+            ),
+            // BOUNDARY: the one captured internal point travels on the payload;
+            // the shared boundary discovery, the island set and the loop-to-world
+            // conversion are the command layer's, so no selection is sent.
+            DrawIntent::Boundary { seed } => (
+                crate::CommandId::Boundary,
+                crate::CommandPayload::BoundaryPoint(crate::command_id::boundary::BoundaryInput {
+                    seed,
+                    // The interactive capture prompts no `-BOUNDARY` option: the
+                    // documented default (whole drawing, island detection on) is the
+                    // interactive behaviour, exactly like AutoCAD's initial values.
+                    // Options ride the payload for programmatic callers.
+                    options: crate::command_id::boundary::BoundaryOptions::default(),
+                }),
+            ),
+            _ => {
+                return Err(CadError::Invariant(
+                    "draw intent routed to the wrong creation mapper".into(),
+                ))
+            }
+        })
+    }
+}

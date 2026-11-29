@@ -51,7 +51,8 @@ test('close and Escape survive a body that fails to render', async () => {
 });
 
 test('the shell accelerator stands down while the overlay owns Escape', async () => {
-  const app = await readModule('App.tsx');
+  // The handler moved to the shortcuts seam.
+  const app = await readModule('shell/use-shell-shortcuts.ts');
   // Only the parameter annotation is new: the shell handler still owns the shared
   // keydown hook, and the popup guard must sit before its plain-key branches.
   const shellShortcut = /const onKeyDown = \(event(?:: [\w.]+)?\) => \{/.exec(app);
@@ -62,7 +63,7 @@ test('the shell accelerator stands down while the overlay owns Escape', async ()
   const guard = /if \(popupOpen(?:\s*\|\|\s*isErrorReportVisible\(\))?\) return;/.exec(app.slice(shellShortcutAt));
   assert.ok(guard !== null && guard.index < 400,
     'the shell handler must return before any plain-key branch while a popup or the error dialog is open');
-  assert.ok(app.includes('[popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, layout, t, chromeSurfaces]'),
+  assert.ok(app.includes('[popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, layout, chromeSurfaces]'),
     'the guard must re-install when the popup, tool, armed-drag, prompt, text-step or layout state changes');
 });
 

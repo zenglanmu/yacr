@@ -46,10 +46,11 @@ test('App dispatches the shell action to the panel store, not to a router comman
   // The panel entries live in `chrome/panel-actions.ts` (App is at the code
   // gate); App consults that table, and the table names the store directly.
   const actions = await readModule('chrome/panel-actions.ts');
-  const app = await readModule('App.tsx');
+  // The action table is consulted by the shell value, not the entry file.
+  const app = await readModule('shell/shell-value.ts');
   assert.match(actions, /import \{ openBimPanel \} from '\.\.\/bim\/panel\.ts';/);
   assert.match(actions, /bim: openBimPanel/);
-  assert.match(app, /import \{ PANEL_ACTIONS \} from '\.\/chrome\/panel-actions\.ts';/);
+  assert.match(app, /import \{ PANEL_ACTIONS \} from '\.\.\/chrome\/panel-actions\.ts';/);
   assert.match(app, /else if \(PANEL_ACTIONS\[action\]\) PANEL_ACTIONS\[action\]\(\);/);
   // The action is chrome-local: nothing about it rides `cad_command`.
   assert.doesNotMatch(app, /PANEL_ACTIONS[^\n]*runCommand/);
@@ -68,7 +69,11 @@ test('Workspace mounts one panel per layout: palette window on desktop, sheet on
 });
 
 test('the panel owns every state the task names, plus Escape and the raw marker', async () => {
-  const panel = await readModule('components/BimPanel.tsx');
+  // The row component moved to its own module; the panel still owns the states.
+  const panel = [
+    await readModule('components/BimPanel.tsx'),
+    await readModule('components/BimPanelRows.tsx'),
+  ].join('\n');
   // First read skeleton, later busy bar, both driven by the store phase.
   assert.match(panel, /bim__skeleton/);
   assert.match(panel, /bim__progress/);

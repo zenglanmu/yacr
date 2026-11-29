@@ -22,7 +22,7 @@
 // Nothing here mounts React: these are plain-Node assertions, not a DOM test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCss, readCatalog, readModule } from './helpers.ts';
+import { readCss, readCatalog, readModule, readShellSource } from './helpers.ts';
 import {
   COMMAND_HISTORY_LIMIT,
   appendCommand,
@@ -255,7 +255,9 @@ test('the shell keeps one log: commands for recall, entries for the panels', asy
   // The dead surface is gone: there is no shell value for a rendered message.
   assert.equal(context.includes('commandMessage'), false, 'no message line state is exposed to the views');
 
-  const app = await readModule('App.tsx');
+  // The log's writer moved into the shell seams; the entry file still composes
+  // the one `useCommandHistory` hook.
+  const app = await readShellSource();
   assert.ok(app.includes('useCommandHistory()'), 'App owns no history rule of its own');
   assert.ok(app.includes('commandMessageFor(commandResult, t)'), 'the log reads the one builder');
   assert.ok(app.includes('commandHistory.appendCommand(result.command)'), 'an admitted line is stored');
@@ -301,8 +303,8 @@ test('one submitted refusal is exactly one history row', async () => {
   // text in one effect, and the controller records a text-step refusal in one
   // function; neither has a second call site that could append the same
   // sentence again.
-  const app = await readModule('App.tsx');
-  assert.equal(app.split('recordHistoryError(commandMessage.text)').length - 1, 1, 'one recording site in App');
+  const app = await readShellSource();
+  assert.equal(app.split('recordHistoryError(commandMessage.text)').length - 1, 1, 'one recording site in the shell');
   const hook = await readModule('commands/use-command-line.ts');
   const refuseBody = hook.slice(hook.indexOf('function refuse('), hook.indexOf('function submitText('));
   assert.equal(refuseBody.split('recordHistoryError(').length - 1, 1, 'a refusal is written exactly once');

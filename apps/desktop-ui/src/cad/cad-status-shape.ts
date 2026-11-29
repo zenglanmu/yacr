@@ -1,0 +1,193 @@
+// The status snapshot and the tolerant readers the chrome calls.
+import type { CadImportProgress, CadOpenProgress, CadOpenSummary } from './open-progress.ts';
+import type { CadNavigationSettings } from './navigation.ts';
+import { parseCadUnits } from './units-format.ts';
+import type {
+  CadCamera,
+  CadCommandLogEntry,
+  CadPendingPrompt,
+  CadPopup,
+  CadSelection,
+  CadTool,
+  CadViewOrientation,
+  WorldPoint,
+} from './cad-status-types.ts';
+import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-status.ts';
+import type {
+  CadBlockStatus,
+  CadGroupStatus,
+  CadHostProfile,
+  CadImageStatus,
+  CadPerformance,
+  CadReferenceStatus,
+} from './cad-status-drawing.ts';
+
+/**
+ * The `cad_status` snapshot consumed by the chrome.
+ *
+ * Every field the validator below enforces is required; the additive blocks an
+ * older host may omit (`hoverPreview`, `snapEnabled`, `snapKind`, `crosshair`,
+ * `commandLog`, `popup`, `gripDrag`, `hostProfile`) are optional, and the
+ * consumers already read them tolerantly (`?? []`, `!= null`, `Boolean(...)`).
+ */
+export interface CadStatus {
+  readonly documentLabel: string | null;
+  /** Effective document domain (`cad2d|bim|concept|mechanical`; null with no document). */
+  readonly applicationDomain?: string | null;
+  readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
+  readonly constraintCount?: number;
+  /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */
+  readonly visualStyle?: string | null;
+  readonly bodyEdges?: boolean | null; readonly bodyEdgeColor?: readonly [number, number, number] | null;
+  /** Shared construction-guide style (`GUIDE STYLE`); absent without a document. */
+  readonly guideStyle?: { readonly color: readonly [number, number, number]; readonly dashed: boolean } | null;
+  readonly entityCount: number | null;
+  readonly loading: boolean;
+  readonly importProgress: CadImportProgress | null;
+  /** One live open pipeline (import → vendor → representations), or `null`. */
+  readonly openProgress?: CadOpenProgress | null;
+  /** Whether the current document finished its open pipeline (SAVE gate). */
+  readonly documentReady?: boolean;
+  /** The terminal summary of the last successful open, or `null`. */
+  readonly openSummary?: CadOpenSummary | null;
+  readonly error: string | null;
+  readonly canNew: boolean;
+  readonly canOpen: boolean;
+  readonly canSave: boolean;
+  readonly canPlot: boolean;
+  readonly canFit: boolean;
+  readonly backend: string | null;
+  readonly adapter: string | null;
+  readonly camera: CadCamera | null;
+  /** Persisted UI theme (`"dark"`/`"light"`); absent pre-theme (readers default `"dark"`). */
+  readonly theme?: string;
+  /**
+   * The real view orientation for the ViewCube, or `null` when the host has no
+   * authoritative camera (no document, or a non-finite basis). Optional for an
+   * older host; absent means "cannot report" and disables cube rotation.
+   */
+  readonly view?: CadViewOrientation | null;
+  /**
+   * The host's navigation-chrome switches, or absent on an older host (the
+   * readers then apply the AutoCAD defaults: navbar on, ViewCube display 3,
+   * 2D gate off, 3D gate on, orbit sensitivity 100 %).
+   */
+  readonly navigation?: CadNavigationSettings;
+  readonly selection: CadSelection;
+  readonly tool?: CadTool | null;
+  readonly hoverPreview?: boolean;
+  readonly snapEnabled?: boolean;
+  readonly gridEnabled: boolean;
+  readonly snapGridEnabled: boolean;
+  /** Session grid-snap spacing in drawing units (finite, strictly positive). */
+  readonly snapSpacing: number;
+  readonly orthoEnabled: boolean;
+  /** Additive host session surfaces: text screen open (`TEXTSCR`) and status-bar tray shown (`TRAYSETTINGS`); absent = closed / shown. */
+  readonly textScreen?: boolean; readonly traySettings?: boolean;
+  /**
+   * Whether the renderer applies image-based lighting to PBR meshes
+   * (`cad_status.iblEnabled`, set by the `IBL` command). Required: the View tab's
+   * IBL toggle reads exactly this flag, so a guessed value would show a wrong
+   * checked state.
+   */
+  readonly iblEnabled: boolean;
+  readonly snapKind?: string | null;
+  readonly crosshair?: boolean;
+  readonly cursorWorld: WorldPoint | null;
+  readonly importCount: number;
+  readonly frameCount: number;
+  readonly commandLog?: readonly CadCommandLogEntry[];
+  readonly popup?: CadPopup | null;
+  /**
+   * The pending plugin `Editor` prompt, or `null`/absent when none is open.
+   *
+   * Additive: an older host sends no field at all, which reads as "no prompt"
+   * (`pendingPromptOf`). When present, `null` is the host's own "nothing is
+   * pending" answer and an object must be well-formed — an unknown `kind` is a
+   * parse refusal, never a coerced prompt.
+   */
+  readonly pendingPrompt?: CadPendingPrompt | null;
+  /**
+   * Whether a grip drag is armed (`cad_ui_core::session::CadStatus::grip_drag`).
+   *
+   * Additive, optional for an older host. It is **not** an active tool: `tool`
+   * stays `null` while it is `true`; the chrome reads it only to route Escape to
+   * `CANCEL`, which the host answers by dropping the armed drag (nothing was
+   * written before the release). A `dom-canvas` carrier never arms a drag and
+   * therefore always reports `false`.
+   */
+  readonly gripDrag?: boolean;
+  /**
+   * The carrier profile: which surface runs this chrome, who owns the CAD
+   * document, and the carrier's palette / standard-view capabilities.
+   *
+   * Optional **only** so a pre-P1 payload still parses (see [`CadHostProfile`]);
+   * the current Rust wire always sends it. When a key is absent the readers apply
+   * the historical defaults — never a guessed capability.
+   */
+  readonly hostProfile?: CadHostProfile;
+  /** Layout tabs of the open drawing; absent on an older host means `[]`. */
+  readonly layouts?: readonly CadLayoutTab[];
+  /** The active drawing space; absent on an older host means model space. */
+  readonly activeSpace?: CadActiveSpace;
+  /** Editable BOM rows of the active sheet, omitted when none is inserted. */
+  readonly drawingBom?: CadDrawingBom | null;
+  /** External references of the open drawing; absent means `[]`. */
+  readonly references?: readonly CadReferenceStatus[];
+  /** Drawing block definitions; absent means `[]`. */
+  readonly blocks?: readonly CadBlockStatus[];
+  /** Session-only entity groups; absent means `[]`. */
+  readonly groups?: readonly CadGroupStatus[];
+  /** Raster IMAGE entities in every space; absent means `[]`. */
+  readonly images?: readonly CadImageStatus[];
+  /**
+   * Host-reported performance metrics, or `null`/absent when the host does not
+   * publish them. Absence is an explicit "not measured", never a fabricated
+   * zero: the panel renders an em dash for each missing value.
+   */
+  readonly performance?: CadPerformance | null;
+  /** Stored `UNITS` readout settings, or `null`/absent. */ readonly units?: ReturnType<typeof parseCadUnits>;
+}
+
+/** The open drawing's layout tabs; an older host's omission is an empty list. */
+export function layoutTabsOf(status: Partial<CadStatus> | null | undefined): readonly CadLayoutTab[] {
+  return status?.layouts ?? [];
+}
+
+/** The active space; an older host's omission means model space. */
+export function activeSpaceOf(status: Partial<CadStatus> | null | undefined): CadActiveSpace {
+  return status?.activeSpace ?? { kind: 'model' };
+}
+
+/** The open drawing's external references; an omission is an empty list. */
+export function referencesOf(status: Partial<CadStatus> | null | undefined): readonly CadReferenceStatus[] {
+  return status?.references ?? [];
+}
+
+/** The drawing's block definitions; an omission is an empty list. */
+export function blocksOf(status: Partial<CadStatus> | null | undefined): readonly CadBlockStatus[] {
+  return status?.blocks ?? [];
+}
+
+/** The session's entity groups; an omission is an empty list. */
+export function groupsOf(status: Partial<CadStatus> | null | undefined): readonly CadGroupStatus[] {
+  return status?.groups ?? [];
+}
+
+/** The drawing's raster IMAGE entities; an omission is an empty list. */
+export function imagesOf(status: Partial<CadStatus> | null | undefined): readonly CadImageStatus[] {
+  return status?.images ?? [];
+}
+
+/**
+ * The pending plugin prompt, or `null` when none is open.
+ *
+ * The one reader for the block: the `native-below` and `dom-canvas` carriers
+ * both report it on `cad_status`, and an older host without the field means "no
+ * prompt" — never a guessed one. The parser has already validated it.
+ */
+export function pendingPromptOf(
+  status: Partial<CadStatus> | null | undefined,
+): CadPendingPrompt | null {
+  return status?.pendingPrompt ?? null;
+}

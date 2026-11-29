@@ -14,14 +14,16 @@
 // live host. The suite therefore asserts the ordering in the real source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readModule } from './helpers.ts';
+import { readModule, readShellSource } from './helpers.ts';
 
-const source = await readModule('App.tsx');
+// The wiring was split into `shell/`: the entry file keeps the state, the
+// funnel/shortcut/shell-value seams own the writes. Read the whole seam.
+const source = await readShellSource();
 
 /** The offset of `needle` at or after `from`; fails loudly when it is missing. */
 function at(needle: string, from = 0): number {
   const offset = source.indexOf(needle, from);
-  assert.notEqual(offset, -1, `App.tsx must still contain: ${needle}`);
+  assert.notEqual(offset, -1, `the shell seam must still contain: ${needle}`);
   return offset;
 }
 

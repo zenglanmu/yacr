@@ -18,7 +18,7 @@ import {
   storedLocale,
   systemLocaleFor,
 } from '../src/i18n.ts';
-import { readModule } from './helpers.ts';
+import { readModule, readShellSource } from './helpers.ts';
 
 /** A document stand-in with a (shared) storage object. */
 function fakeDocument(storage) {
@@ -195,7 +195,8 @@ test('storeLocale validates before writing and reports whether it wrote', () => 
 });
 
 test('the shell persists the choice and keeps writing document.lang', async () => {
-  const app = await readModule('App.tsx');
+  // The persistence and the `<html lang>` write live in the effects seam.
+  const app = await readShellSource();
   assert.ok(app.includes('storeLocale(locale)'));
   assert.ok(app.includes('document.documentElement.lang = localeTag(locale)'));
   // The popup overlay shares the shell's i18n context, so it cannot diverge.

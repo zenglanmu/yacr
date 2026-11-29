@@ -1,0 +1,409 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+/// A key outside the closed writable set. Stable, locale-neutral error code.
+pub const SETTINGS_UNKNOWN_KEY: &str = "settings.unknown_key";
+/// A value whose JSON/typed shape does not match the key (for example a string
+/// for a boolean setting). Stable, locale-neutral error code.
+pub const SETTINGS_INVALID_VALUE: &str = "settings.invalid_value";
+/// A plot format other than the two the CPU vector path can produce.
+pub const SETTINGS_INVALID_PLOT_FORMAT: &str = "settings.invalid_plot_format";
+/// The host accepted the key/value but could not make it durable (no preference
+/// path, a read-only file, a failing write). Stable, locale-neutral prefix; the
+/// host appends the underlying reason after `: ` for diagnostics.
+///
+/// A write with this refusal is **rolled back** in memory too, so neither the
+/// snapshot nor the Options dialog reports a value that would disappear on the
+/// next start.
+pub const SETTINGS_NOT_PERSISTED: &str = "settings.not_persisted";
+/// The documented 3D orbit sensitivity: `100` means the host's base rate
+/// (`0.0035` rad per logical pixel). A percentage, never a raw radians value.
+pub const DEFAULT_ORBIT_SENSITIVITY_PERCENT: f64 = 100.0;
+/// The closed set of settings the Options dialog may write.
+///
+/// Everything else AutoCAD's Options dialog exposes has no behavioural backing
+/// in this repository and is deliberately not representable: an unknown key is
+/// refused with [`SETTINGS_UNKNOWN_KEY`], never silently ignored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CadSettingKey {
+    Grid,
+    Axes,
+    SelectionHighlight,
+    SnapHints,
+    PlotFormat,
+    /// ACIS payload version for a Save-As (`ui.export.acisVersion`): the token
+    /// `"7.0"` (SAT/SAB header 700, default) or `"21.0"` (ASM 21800).
+    AcisVersion,
+    /// DXF container version for a Save-As (`ui.export.dxfVersion`): `"2010"`
+    /// (AC1024, default), `"2013"` (AC1027) or `"2018"` (AC1032). A DWG is
+    /// always AC1032 because the DWG writer's version comes from the document.
+    DxfVersion,
+    SnapEnabled,
+    HoverPreview,
+    /// `SNAP` grid-snap session switch (`interaction.gridSnapEnabled`).
+    GridSnapEnabled,
+    /// `ORTHO` drafting-constraint session switch (`interaction.orthoEnabled`).
+    OrthoEnabled,
+    /// `SNAPUNIT` session spacing in drawing units (`interaction.snapSpacing`).
+    SnapSpacing,
+    /// 2D input scheme: a primary-button drag pans instead of box-selecting
+    /// (`interaction.leftDragPans`).
+    LeftDragPans,
+    /// 3D orbit sensitivity as a percentage of the base rate
+    /// (`interaction.orbitSensitivityPercent`, default `100`).
+    OrbitSensitivityPercent,
+    /// 3D orbit pole policy (`interaction.orbitPoleMode`): the tokens `clamp`
+    /// (default), `free` or `roll`. Read per gesture, so a write is live on the
+    /// next drag.
+    OrbitPoleMode,
+    BackgroundModel,
+    BackgroundPaper,
+    CrosshairSize,
+    PickboxSize,
+    ApertureSize,
+    /// GPU memory budget: an integer percentage of the graphics card's memory
+    /// (`view.gpuBudget.percent`).
+    GpuBudgetPercent,
+    /// Accelerated GPU storage opt-out (`view.gpuStorage.disabled`): `true`
+    /// (the default) keeps the universal per-run renderer and allocates no
+    /// vertex-stage storage copy of the scene; `false` lets a capable device
+    /// build the pulled accelerated organisation. The tier is chosen once per
+    /// device, so a change takes effect at the next device attach.
+    GpuStorageDisabled,
+    /// Renderer graphics backend (`auto`/`vulkan`/`dx12`).
+    WgpuBackend,
+    /// UI theme (`dark`/`light`): a root preference leaf that also selects the
+    /// model/paper canvas backgrounds.
+    Theme,
+    /// Navigation-bar visibility (root `navbarVisible` leaf).
+    NavbarVisible,
+    /// ViewCube display bitmask `0..=3` (root `navvcubeDisplay` leaf):
+    /// bit 1 = the 3D view class, bit 2 = the 2D view class.
+    NavvcubeDisplay,
+    /// ViewCube visibility in 2D views (root `viewCubeIn2d` leaf).
+    ViewCubeIn2d,
+    /// ViewCube visibility in 3D views (root `viewCubeIn3d` leaf).
+    ViewCubeIn3d,
+    /// Drawing unit of the document's coordinates (`ui.units.drawingUnit`):
+    /// the token `drawing` (default), `mm`, `cm`, `m`, `in` or `ft`.
+    DrawingUnit,
+    /// Unit lengths are displayed in (`ui.units.displayUnit`): the same tokens.
+    /// The schema refuses a typed display unit over the untyped `drawing`
+    /// source.
+    DisplayUnit,
+    /// Decimal places the display uses (`ui.units.decimalPlaces`): `0..=8`.
+    UnitPrecision,
+    /// Recovery-snapshot write interval in seconds
+    /// (`ui.recovery.intervalSeconds`): `0` disables the snapshot writes,
+    /// `3600` is the accepted ceiling.
+    RecoveryInterval,
+    /// CAD font directory (`ui.paths.fontsDir`): an **absolute** path to an
+    /// existing directory, or `""` to clear the override and fall back to the
+    /// host's discovery order. A relative or missing directory is refused with
+    /// [`SETTINGS_INVALID_VALUE`]; nothing is normalized.
+    FontsDir,
+    /// Reverse-engineered-format notice (root `formatNoticeEnabled` leaf): `true`
+    /// (the default) shows the "imported from a reverse-engineered format" hint
+    /// after such a document is opened; `false` silences it. The React shell
+    /// reads the leaf from [`HostSettings`]/`CadSettings` and owns the rendering.
+    FormatNoticeEnabled,
+    /// Canvas anti-aliasing (`view.msaa.mode`): the tokens `off`, `2x`, `4x`
+    /// (default `4x`). Applies live through the next `ViewSnapshot`, whose
+    /// `msaa_samples` the host resolves from this choice (`1`/`2`/`4`); the
+    /// renderer clamps the request to the device and reports the effective count.
+    MsaaMode,
+}
+impl CadSettingKey {
+    /// Every writable key, in a stable order.
+    pub const ALL: [Self; 35] = [
+        Self::Grid,
+        Self::Axes,
+        Self::SelectionHighlight,
+        Self::SnapHints,
+        Self::PlotFormat,
+        Self::AcisVersion,
+        Self::DxfVersion,
+        Self::SnapEnabled,
+        Self::HoverPreview,
+        Self::GridSnapEnabled,
+        Self::OrthoEnabled,
+        Self::SnapSpacing,
+        Self::LeftDragPans,
+        Self::OrbitSensitivityPercent,
+        Self::OrbitPoleMode,
+        Self::BackgroundModel,
+        Self::BackgroundPaper,
+        Self::CrosshairSize,
+        Self::PickboxSize,
+        Self::ApertureSize,
+        Self::GpuBudgetPercent,
+        Self::GpuStorageDisabled,
+        Self::WgpuBackend,
+        Self::Theme,
+        Self::NavbarVisible,
+        Self::NavvcubeDisplay,
+        Self::ViewCubeIn2d,
+        Self::ViewCubeIn3d,
+        Self::DrawingUnit,
+        Self::DisplayUnit,
+        Self::UnitPrecision,
+        Self::RecoveryInterval,
+        Self::FontsDir,
+        Self::FormatNoticeEnabled,
+        Self::MsaaMode,
+    ];
+
+    /// The stable camelCase wire key (also the `cad_set_setting` key).
+    ///
+    /// Every key but [`Self::WgpuBackend`], [`Self::GpuBudgetPercent`],
+    /// [`Self::GpuStorageDisabled`], [`Self::MsaaMode`] and the six
+    /// [`ROOT_PREFERENCE_KEYS`] leaves is the final segment of a camelCase
+    /// `ViewerConfig` path. The backend and the appearance/navigation/notice keys
+    /// are root-level host preferences, so their wire key, `cad_set_setting` key
+    /// and persisted key are identical; the GPU budget is persisted under
+    /// `view.gpuBudget.percent` and the storage opt-out under
+    /// `view.gpuStorage.disabled`, whose leaves are `percent`/`disabled`; the
+    /// MSAA choice is persisted under `view.msaa.mode`, whose leaf is `mode` while
+    /// the wire key names the option.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Grid => "grid",
+            Self::Axes => "axes",
+            Self::SelectionHighlight => "selectionHighlight",
+            Self::SnapHints => "snapHints",
+            Self::PlotFormat => "plotFormat",
+            Self::AcisVersion => "acisVersion",
+            Self::DxfVersion => "dxfVersion",
+            Self::SnapEnabled => "snapEnabled",
+            Self::HoverPreview => "hoverPreview",
+            Self::GridSnapEnabled => "gridSnapEnabled",
+            Self::OrthoEnabled => "orthoEnabled",
+            Self::SnapSpacing => "snapSpacing",
+            Self::LeftDragPans => "leftDragPans",
+            Self::OrbitSensitivityPercent => "orbitSensitivityPercent",
+            Self::OrbitPoleMode => "orbitPoleMode",
+            Self::BackgroundModel => "backgroundModel",
+            Self::BackgroundPaper => "backgroundPaper",
+            Self::CrosshairSize => "crosshairSize",
+            Self::PickboxSize => "pickboxSize",
+            Self::ApertureSize => "apertureSize",
+            Self::GpuBudgetPercent => "gpuBudgetPercent",
+            Self::GpuStorageDisabled => "gpuStorageDisabled",
+            Self::WgpuBackend => WGPU_BACKEND_PREFERENCE_KEY,
+            Self::Theme => "theme",
+            Self::NavbarVisible => "navbarVisible",
+            Self::NavvcubeDisplay => "navvcubeDisplay",
+            Self::ViewCubeIn2d => "viewCubeIn2d",
+            Self::ViewCubeIn3d => "viewCubeIn3d",
+            Self::DrawingUnit => "drawingUnit",
+            Self::DisplayUnit => "displayUnit",
+            Self::UnitPrecision => "unitPrecision",
+            Self::RecoveryInterval => "recoveryInterval",
+            Self::FontsDir => "fontsDir",
+            Self::FormatNoticeEnabled => "formatNoticeEnabled",
+            Self::MsaaMode => "msaaMode",
+        }
+    }
+
+    /// Parse an exact wire key. `None` means the key is outside the closed set.
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|candidate| candidate.key() == key)
+    }
+
+    /// Validate a typed value for this key.
+    ///
+    /// Returns the stable refusal code on mismatch. `plotFormat` accepts only its
+    /// two representable vector formats, `wgpu_backend` only the three
+    /// [`WGPU_BACKEND_VALUES`] tokens (any other string, and any non-string, is
+    /// [`SETTINGS_INVALID_VALUE`] — never coerced to `auto`), the two backgrounds
+    /// accept only a canonical `#rrggbb` colour, `crosshairSize` accepts only an
+    /// integer percentage in `1..=100`, `pickboxSize` an integer pixel count in
+    /// `1..=50`, `apertureSize` an integer pixel count in `1..=50`,
+    /// `gpuBudgetPercent` an integer percentage of the graphics card's memory in
+    /// `10..=80` (all four rejected, never clamped), `msaaMode` only the three
+    /// canvas-anti-aliasing tokens (`off`/`2x`/`4x`), `snapSpacing` a finite
+    /// spacing greater than zero drawing units (an integer or a real; `0`,
+    /// negative, non-finite and a wrong shape are rejected, never defaulted),
+    /// `orbitSensitivityPercent` a finite percentage in `25..=200` (again an
+    /// integer or a real, rejected rather than clamped), `orbitPoleMode` only the
+    /// three pole-policy tokens (`clamp`/`free`/`roll`), and
+    /// every switch (including `gridSnapEnabled`, `orthoEnabled` and
+    /// `leftDragPans`) is a boolean.
+    pub fn validate(self, value: &CadSettingValue) -> Result<(), &'static str> {
+        match self {
+            Self::WgpuBackend => match value {
+                CadSettingValue::Text(token) if WGPU_BACKEND_VALUES.contains(&token.as_str()) => {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The UI theme is one of the two tokens this build draws. An unknown
+            // token is refused, never normalized to the default.
+            Self::Theme => match value {
+                CadSettingValue::Text(token) if THEME_VALUES.contains(&token.as_str()) => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The ViewCube display bitmask is exactly `0..=3` (bit 1 = 3D class,
+            // bit 2 = 2D class). Out of range is refused, never clamped.
+            Self::NavvcubeDisplay => match value {
+                CadSettingValue::Number(display) if *display <= 3 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::PlotFormat => match value {
+                CadSettingValue::Text(format) if format == "svg" || format == "pdf" => Ok(()),
+                CadSettingValue::Text(_) => Err(SETTINGS_INVALID_PLOT_FORMAT),
+                CadSettingValue::Bool(_)
+                | CadSettingValue::Number(_)
+                | CadSettingValue::Real(_) => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The Save-As payload/container tokens. An unknown token is refused
+            // with `settings.invalid_value`, never normalized to a default.
+            Self::AcisVersion => crate::settings_export::acis_version_setting(value),
+            Self::DxfVersion => crate::settings_export::dxf_version_setting(value),
+            // The `SNAPUNIT` spacing: finite and strictly positive, the same rule
+            // the session setter and the config validator enforce. An integer
+            // wire number and a fractional one are both accepted, and neither is
+            // silently clamped or truncated.
+            Self::SnapSpacing => match value {
+                CadSettingValue::Number(spacing) if *spacing > 0 => Ok(()),
+                CadSettingValue::Real(spacing) if cad_app::snap_spacing_is_valid(*spacing) => {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The 3D orbit sensitivity: a percentage of the host's base rate,
+            // refused outside `25..=200` rather than clamped. Both an integer wire
+            // number and a fractional one are accepted; a non-finite real is
+            // refused (the parser already rejects it, this is the table's own
+            // guarantee).
+            Self::OrbitSensitivityPercent => match value {
+                CadSettingValue::Number(percent) if (25..=200).contains(percent) => Ok(()),
+                CadSettingValue::Real(percent)
+                    if percent.is_finite() && (25.0..=200.0).contains(percent) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The 3D orbit pole policy: exactly the schema's three tokens
+            // (`clamp`/`free`/`roll`). An unknown token or a non-string is the
+            // generic invalid value, never a default.
+            Self::OrbitPoleMode => match value {
+                CadSettingValue::Text(token) if cad_app::OrbitPoleMode::parse(token).is_some() => {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::BackgroundModel | Self::BackgroundPaper => match value {
+                CadSettingValue::Text(text) if HexColor::parse(text).is_some() => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::CrosshairSize => match value {
+                CadSettingValue::Number(percent) if (1..=100).contains(percent) => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // AutoCAD's own option ranges, in pixels (the same unit the schema
+            // documents). Out-of-range values are refused, never clamped.
+            Self::PickboxSize => match value {
+                CadSettingValue::Number(pixels)
+                    if cad_app::viewer_config::ViewPickbox::RANGE.contains(pixels) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::ApertureSize => match value {
+                CadSettingValue::Number(pixels)
+                    if cad_app::viewer_config::ViewAperture::RANGE.contains(pixels) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The share of the graphics card's memory CAD may use. The renderer
+            // lane reads the effective config; this table only refuses values
+            // outside `10..=80`, never clamps them.
+            Self::GpuBudgetPercent => match value {
+                CadSettingValue::Number(percent)
+                    if cad_app::viewer_config::ViewGpuBudget::RANGE.contains(percent) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The drawing/display unit tokens are the schema's stable lowercase
+            // set; an unknown token is refused with the generic invalid value,
+            // never normalized to `drawing`.
+            Self::DrawingUnit | Self::DisplayUnit => match value {
+                CadSettingValue::Text(token)
+                    if cad_app::viewer_config::UnitToken::parse(token).is_some() =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // Unit precision: `0..=8` decimal places, the schema's own ceiling.
+            Self::UnitPrecision => match value {
+                CadSettingValue::Number(places)
+                    if *places
+                        <= u32::from(cad_app::viewer_config::UnitsConfig::MAX_DECIMAL_PLACES) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The recovery interval in seconds: `0` disables the writes, `3600`
+            // is the accepted ceiling. Out of range is refused, never clamped.
+            Self::RecoveryInterval => match value {
+                CadSettingValue::Number(seconds)
+                    if *seconds <= cad_app::viewer_config::RecoveryConfig::MAX_INTERVAL_SECONDS =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The persisted font directory: `""` clears the override, otherwise
+            // the path must be absolute **and** an existing directory. A
+            // relative path, a file, a missing directory and any non-string are
+            // refused with the generic code — never trimmed, canonicalized or
+            // silently replaced with the default.
+            Self::FontsDir => match value {
+                CadSettingValue::Text(path) if path.is_empty() => Ok(()),
+                CadSettingValue::Text(path) if paths::fonts_dir_is_usable(path) => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // Canvas anti-aliasing: exactly the schema's three tokens. A number
+            // such as `4` is not a token and `8x` is not a choice, so both are
+            // refused with the generic code — never clamped to a neighbour.
+            Self::MsaaMode => match value {
+                CadSettingValue::Text(token)
+                    if cad_app::viewer_config::MsaaMode::parse(token).is_some() =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::Grid
+            | Self::Axes
+            | Self::SelectionHighlight
+            | Self::SnapHints
+            | Self::SnapEnabled
+            | Self::HoverPreview
+            | Self::GridSnapEnabled
+            | Self::OrthoEnabled
+            | Self::LeftDragPans
+            | Self::NavbarVisible
+            | Self::ViewCubeIn2d
+            | Self::ViewCubeIn3d
+            | Self::GpuStorageDisabled
+            | Self::FormatNoticeEnabled => match value {
+                CadSettingValue::Bool(_) => Ok(()),
+                CadSettingValue::Text(_)
+                | CadSettingValue::Number(_)
+                | CadSettingValue::Real(_) => Err(SETTINGS_INVALID_VALUE),
+            },
+        }
+    }
+}

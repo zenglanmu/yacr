@@ -1,0 +1,441 @@
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+impl Application {
+    /// Dispatch one `CommandPayload::Layout` input.
+    pub(crate) fn layout_command(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Layout(payload) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "layout.invalid_payload: the command needs a Layout payload".into(),
+            ));
+        };
+        match payload.as_ref() {
+            LayoutPayload::List => {
+                let rows = self.layout_rows(command.document)?;
+                Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: None,
+                    diagnostics: if rows.is_empty() {
+                        vec![Diagnostic {
+                            object: None,
+                            code: "layout.list.empty".into(),
+                            message: "LAYOUT LIST: the drawing has no paper layouts".into(),
+                        }]
+                    } else {
+                        rows.iter()
+                            .map(|(id, name, viewports)| Diagnostic {
+                                object: None,
+                                code: "layout.list".into(),
+                                message: format!(
+                                    "layout {}: {} ({viewports} viewport(s))",
+                                    id.0, name
+                                ),
+                            })
+                            .collect()
+                    },
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            LayoutPayload::New { name } => {
+                let name = validate_layout_name(name)?;
+                self.create_layout_with_name(command, &name, "layout-new", "layout.created")
+            }
+            LayoutPayload::Rename { old, new } => {
+                let document_id = command.document;
+                let drawing = self.drawing(document_id)?.clone();
+                let (id, resolved, _) = resolve_layout_name(&drawing, old)?;
+                let new = validate_layout_name(new)?;
+                if find_layout_named(&drawing, &new, Some(id)).is_some() {
+                    return Err(CadError::InvalidInput(format!(
+                        "layout.duplicate_name: a layout named {:?} already exists",
+                        new
+                    )));
+                }
+                let before = layout_row(&drawing, id);
+                let transaction = next_transaction_id();
+                let mut candidate = drawing;
+                let change_set = candidate.rename_layout(id, &new, transaction, "rename layout")?;
+                let after = layout_row(&candidate, id);
+                self.publish_layout_record(
+                    document_id,
+                    candidate,
+                    transaction,
+                    "layout-rename",
+                    vec![layout_patch(id, before, after)],
+                )?;
+                Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: Some(Arc::new(change_set)),
+                    diagnostics: vec![Diagnostic {
+                        object: None,
+                        code: "layout.renamed".into(),
+                        message: format!(
+                            "LAYOUT RENAME: renamed layout {} from {:?} to {:?}",
+                            id.0, resolved, new
+                        ),
+                    }],
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            LayoutPayload::Delete { name } => {
+                let document_id = command.document;
+                let drawing = self.drawing(document_id)?.clone();
+                let rows = crate::render_scene::layout_descriptors(&drawing);
+                let (id, resolved, _) = resolve_layout_name(&drawing, name)?;
+                if rows.len() <= 1 {
+                    return Err(CadError::InvalidInput(format!(
+                        "layout.last_layout: cannot delete layout {} ({:?}); it is the only \
+                         paper layout",
+                        id.0, resolved
+                    )));
+                }
+                let before = layout_row(&drawing, id);
+                let transaction = next_transaction_id();
+                let mut candidate = drawing;
+                let change_set = candidate.delete_layout(id, transaction, "delete layout")?;
+                // The session may not stay on a space the delete removed. The
+                // first remaining paper layout (id order is tab order) is the
+                // fallback; model space is the fallback when none remains.
+                let switch_target = if session.active_space == SpaceId::Paper(id) {
+                    let remaining = candidate.layouts().map(|layout| layout.id).next();
+                    Some(remaining.map(SpaceId::Paper).unwrap_or(SpaceId::Model))
+                } else {
+                    None
+                };
+                let cleared_maximized = session
+                    .maximized_viewport()
+                    .is_some_and(|viewport| viewport.layout == id);
+                if cleared_maximized {
+                    session.clear_maximized_viewport();
+                    // The pre-`VPMAX` view belonged to the deleted sheet; it is
+                    // no longer restorable, so the reserved slot goes with it.
+                    session.view_states.remove(VPMAX_RESTORE_VIEW);
+                }
+                // The deleted layout's `CVPORT` marker names a viewport that no
+                // longer exists; forget it so a later `CVPORT` report can never
+                // resurrect a dead layout's selection. Session state only.
+                session.forget_viewport_marker(id);
+                self.publish_layout_record(
+                    document_id,
+                    candidate,
+                    transaction,
+                    "layout-delete",
+                    vec![layout_patch(id, before, None)],
+                )?;
+                let mut diagnostics = vec![Diagnostic {
+                    object: None,
+                    code: "layout.deleted".into(),
+                    message: format!(
+                        "LAYOUT DELETE: deleted layout {} ({:?}) and its plot settings",
+                        id.0, resolved
+                    ),
+                }];
+                if let Some(target) = switch_target {
+                    let previous = session.active_space.clone();
+                    if self.switch_space_command(session, command, target).is_err() {
+                        // A remaining layout this build cannot draw must not
+                        // leave the session on the deleted space: fall back to
+                        // model space through the same validated switch path.
+                        session.active_space = previous;
+                        self.switch_space_command(session, command, SpaceId::Model)?;
+                        diagnostics.push(Diagnostic {
+                            object: None,
+                            code: "layout.deleted.no_drawable_fallback".into(),
+                            message: "LAYOUT DELETE: the remaining paper layout is not drawable \
+                                      by this build; switched to model space"
+                                .into(),
+                        });
+                    }
+                }
+                Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: Some(Arc::new(change_set)),
+                    diagnostics,
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            LayoutPayload::Set { name } => {
+                let id = {
+                    let drawing = self.drawing(command.document)?;
+                    resolve_layout_name(drawing, name)?.0
+                };
+                self.switch_space_command(session, command, SpaceId::Paper(id))
+            }
+            LayoutPayload::Copy { source, name } => {
+                // The write forms of `LAYOUT` gate themselves: `CommandId::Layout`
+                // stays Viewer-legal because LIST/SET are reads.
+                crate::app_layout::paper_writes::require_work(session)?;
+                self.copy_layout(command, source, name)
+            }
+            LayoutPayload::Merge { source, target } => {
+                let document_id = command.document;
+                let drawing = self.drawing(document_id)?.clone();
+                let (source_id, source_name, _) = resolve_layout_name(&drawing, source)?;
+                let (target_id, target_name, _) = resolve_layout_name(&drawing, target)?;
+                if source_id == target_id {
+                    return Err(CadError::InvalidInput(format!(
+                        "layoutmerge.same_layout: {:?} and {:?} are the same layout {}",
+                        source_name, target_name, source_id.0
+                    )));
+                }
+                let moved: Vec<cad_db::DbEntity> = drawing
+                    .entities()
+                    .filter(|entity| entity.space == SpaceId::Paper(source_id))
+                    .cloned()
+                    .collect();
+                let before_row = layout_row(&drawing, source_id);
+                let transaction = next_transaction_id();
+                let mut candidate = drawing;
+                let entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = moved
+                    .iter()
+                    .map(|before| {
+                        let mut after = before.clone();
+                        after.space = SpaceId::Paper(target_id);
+                        (before.id, Some(after))
+                    })
+                    .collect();
+                // One combined write: entity spaces move and the source layout
+                // row is deleted in the same revision and `ChangeSet`; delete
+                // safety counts the post-batch entity view, so moving the last
+                // paper entity out and deleting the row is one legal batch.
+                let change_set = candidate
+                    .apply_drawing_changes_with_blocks_display_layers_and_layouts(
+                        "layoutmerge",
+                        transaction,
+                        &[],
+                        entity_changes,
+                        &[],
+                        &[],
+                        &[(source_id, None)],
+                    )?;
+                let mut patches = Vec::with_capacity(moved.len());
+                let mut objects = Vec::with_capacity(moved.len());
+                for before in moved {
+                    let id = before.id;
+                    let after = candidate.entity(id).cloned().ok_or_else(|| {
+                        CadError::Invariant("LAYOUTMERGE: moved entity vanished".into())
+                    })?;
+                    patches.push(drawing_patch(id, Some(before), Some(after)));
+                    objects.push(ObjectId(id.0));
+                }
+                let moved_count = patches.len();
+                if session.active_space == SpaceId::Paper(source_id) {
+                    session.active_space = SpaceId::Paper(target_id);
+                }
+                if session
+                    .maximized_viewport()
+                    .is_some_and(|viewport| viewport.layout == source_id)
+                {
+                    session.clear_maximized_viewport();
+                    session.view_states.remove(VPMAX_RESTORE_VIEW);
+                }
+                self.publish_candidate(
+                    document_id,
+                    candidate,
+                    DrawingUndoRecord {
+                        transaction,
+                        label: "layoutmerge".to_string(),
+                        patches,
+                        block_patches: Vec::new(),
+                        layer_patches: Vec::new(),
+                        style_patches: Vec::new(),
+                        dim_style_patches: Vec::new(),
+                        mleader_style_patches: Vec::new(),
+                        layout_patches: vec![layout_patch(source_id, before_row, None)],
+                        merge_key: None,
+                    },
+                )?;
+                Ok(CommandOutcome {
+                    objects,
+                    changes: Some(Arc::new(change_set)),
+                    diagnostics: vec![Diagnostic {
+                        object: None,
+                        code: "layoutmerge.applied".into(),
+                        message: format!(
+                            "LAYOUTMERGE: moved {moved_count} paper entities from layout {} \
+                             ({:?}) into layout {} ({:?}) and deleted the source layout; \
+                             one transaction / one undo step",
+                            source_id.0, source_name, target_id.0, target_name
+                        ),
+                    }],
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            LayoutPayload::Wizard {
+                name,
+                paper,
+                arrangement,
+                unavailable,
+            } => {
+                let name = validate_layout_name(name)?;
+                let document_id = command.document;
+                let drawing = self.drawing(document_id)?.clone();
+                if find_layout_named(&drawing, &name, None).is_some() {
+                    return Err(CadError::InvalidInput(format!(
+                        "layout.duplicate_name: a layout named {:?} already exists",
+                        name
+                    )));
+                }
+                let transaction = next_transaction_id();
+                let mut candidate = drawing;
+                // The typed set is the only authority: a spelling outside it is
+                // refused here, before anything is written (no default fallback).
+                let arrangement = match arrangement {
+                    Some(spelling) => {
+                        Some(WizardArrangement::from_name(spelling).ok_or_else(|| {
+                            CadError::InvalidInput(WizardArrangement::unknown_name_refusal(
+                                spelling,
+                            ))
+                        })?)
+                    }
+                    None => None,
+                };
+                // Allocate the same monotonic id `create_layout` would, then
+                // install the row, its optional authored page setup and its
+                // optional arrangement viewports in a **single** revision
+                // through the validated batch entry, so a wizard run with a
+                // paper setup and a viewport arrangement is still one undo
+                // step.
+                let id = LayoutId(candidate.next_layout_id().0.max(1));
+                let plot = match paper {
+                    Some(paper) => Some(authored_plot_record(
+                        id,
+                        paper,
+                        None,
+                        PlotRotation::None,
+                        "layoutwizard",
+                    )?),
+                    None => None,
+                };
+                // The arrangement is the same equal-cell grid `VPORTS` writes,
+                // built on the sheet this run is about to author (or the
+                // documented A4 default page when no paper setup is supplied).
+                let viewports = match arrangement {
+                    Some(arrangement) => {
+                        let (rows, cols) = arrangement.grid();
+                        let (width, height) = match paper {
+                            Some(paper) => (paper.width, paper.height),
+                            None => sheet_size(&candidate, id),
+                        };
+                        grid_viewports_on_sheet(width, height, rows, cols, rows * cols)
+                    }
+                    None => Vec::new(),
+                };
+                let row = cad_db::LayoutRow {
+                    layout: cad_db::Layout {
+                        id,
+                        name: name.clone(),
+                        viewports,
+                    },
+                    plot,
+                };
+                let change_set = candidate.apply_layout_changes(
+                    "layoutwizard",
+                    transaction,
+                    &[(id, Some(row))],
+                )?;
+                let after = layout_row(&candidate, id);
+                self.publish_layout_record(
+                    document_id,
+                    candidate,
+                    transaction,
+                    "layoutwizard",
+                    vec![layout_patch(id, None, after)],
+                )?;
+                let mut diagnostics = vec![Diagnostic {
+                    object: None,
+                    code: "layout.created".into(),
+                    message: format!("LAYOUT: created layout {} ({:?})", id.0, name),
+                }];
+                if let Some(paper) = paper {
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "layoutwizard.paper_applied".into(),
+                        message: format!(
+                            "LAYOUTWIZARD: applied authored page setup {} ({} x {} mm, scale \
+                             1:1, rotation 0) to layout {}",
+                            paper.name, paper.width, paper.height, id.0
+                        ),
+                    });
+                }
+                if let Some(arrangement) = arrangement {
+                    let (rows, cols) = arrangement.grid();
+                    let count = rows * cols;
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "layoutwizard.arrangement_applied".into(),
+                        message: format!(
+                            "LAYOUTWIZARD: created {count} viewport(s) for arrangement {} \
+                             ({rows} x {cols} equal cells) in layout {}; each cell is a \
+                             declared simple layout with the model origin at its centre, not an \
+                             AutoCAD asymmetric Standard configuration",
+                            arrangement.name(),
+                            id.0
+                        ),
+                    });
+                }
+                // Printer/plot device, plot style table and title block are not
+                // modelled by this build. The layout above is real and keeps the
+                // authored paper settings; each requested-but-unavailable step is
+                // named here with its own stable code and is never applied.
+                for step in unavailable {
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: step.code().into(),
+                        message: format!(
+                            "LAYOUTWIZARD: {} {:?} was NOT applied — this build has no plot \
+                             devices, plot-style tables or title-block insertion; layout {} was \
+                             created with the supported wizard steps only",
+                            step.step(),
+                            step.value(),
+                            id.0
+                        ),
+                    });
+                }
+                Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: Some(Arc::new(change_set)),
+                    diagnostics,
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            LayoutPayload::Viewports { rows, cols } => {
+                self.write_vports_grid(session, command, *rows, *cols, None)
+            }
+            LayoutPayload::ViewportsConfiguration { configuration } => {
+                let (rows, cols) = configuration.grid();
+                self.write_vports_grid(session, command, rows, cols, Some(*configuration))
+            }
+            LayoutPayload::ClipRect { min, max, viewport } => {
+                self.clip_rect(session, command, *min, *max, *viewport)
+            }
+            LayoutPayload::Scale { name, viewport } => {
+                self.vp_scale(session, command, name, *viewport)
+            }
+            LayoutPayload::FreezeViewportLayers { layers } => {
+                self.freeze_viewport_layers(session, command, layers)
+            }
+            LayoutPayload::ClipPolygon { points, viewport } => {
+                self.clip_polygon(session, command, points, *viewport)
+            }
+            LayoutPayload::FreezeViewportLayersIn { layers, viewport } => {
+                self.freeze_viewport_layers_at(session, command, layers, *viewport)
+            }
+            // Page setup has its own handler (`page_setup_write`), routed by the
+            // extended dispatch; these arms keep the enum match exhaustive
+            // without inventing a second behaviour here.
+            LayoutPayload::PageSetup { .. } | LayoutPayload::PageSetupIn { .. } => {
+                self.page_setup_write(command, payload.as_ref())
+            }
+        }
+    }
+}
