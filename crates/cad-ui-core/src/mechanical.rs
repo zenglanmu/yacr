@@ -2,8 +2,9 @@
 //! stage): the camelCase answer of the one `cad_mechanical_tree` read.
 //!
 //! The backend (`cad_host::HostCore::mechanical_tree`) owns the projection: the
-//! feature table in evaluation order, then the body rows, both bounded. This
-//! module is only the transport shape; it never re-orders, filters or evaluates.
+//! aggregate sketch node (model-space LINEs), the feature table in evaluation
+//! order, then the body rows, all bounded. This module is only the transport
+//! shape; it never re-orders, filters or evaluates.
 //!
 //! # Named for what it is
 //!
@@ -32,8 +33,10 @@
 //! // cad_mechanical_tree — no arguments
 //! { "revision": 42,
 //!   "rows": [
-//!     { "kind": "feature", "id": 7, "token": "extrude", "status": "schema_only",
-//!       "order": 0, "inputs": 1, "parameters": 2 },
+//!     { "kind": "feature", "id": 7, "token": "extrude", "status": "applied",
+//!       "order": 0, "inputs": 4, "parameters": 1, "value": 18.0 },
+//!     { "kind": "sketch", "id": 3, "token": "sketch", "status": "ready",
+//!       "order": null, "inputs": 4, "parameters": 10, "members": [3, 4, 5, 6] },
 //!     { "kind": "body", "id": 9, "token": "solid", "status": "ready",
 //!       "order": null, "inputs": 0, "parameters": 0 }
 //!   ],
@@ -52,10 +55,10 @@ pub const MECHANICAL_TREE_KIND: &str = "mechanicalTree";
 pub const MECHANICAL_TREE_UNSUPPORTED: &str = "unsupported-runtime: mechanicalTree";
 
 /// One row of the FeatureManager tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MechanicalTreeRow {
-    /// `feature` | `body`.
+    /// `sketch` | `feature` | `body`.
     pub kind: String,
     /// The element row the node projects (a persistent entity id).
     pub id: u64,
@@ -70,10 +73,16 @@ pub struct MechanicalTreeRow {
     pub inputs: usize,
     /// Bound parameter-slot count on the projecting element.
     pub parameters: usize,
+    /// The applied operation's scalar (extrude distance / cut reach / wall).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// Entity ids of a `sketch` row's model-space LINEs; omitted for other rows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<u64>,
 }
 
 /// The whole bounded tree answer.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MechanicalTreeResponse {
     /// The document revision the rows were read from (`0` with no document).
@@ -104,6 +113,8 @@ impl MechanicalTreeResponse {
                     order: row.order,
                     inputs: row.inputs,
                     parameters: row.parameters,
+                    value: row.value,
+                    members: row.members,
                 })
                 .collect(),
         }

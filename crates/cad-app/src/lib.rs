@@ -170,6 +170,10 @@ pub use app_drawing_detail::DetailViewInput;
 pub use app_drawing_note::DrawNoteInput;
 pub use app_drawing_section::SectionViewInput;
 pub use app_extended_scale_list::ScaleListCommand;
+pub use app_weldment::{
+    weldment_cut_rows, WeldProfile, WeldProfileInput, WeldSymbol, WeldmentCutRow, WeldmentEndCap,
+    WeldmentGusset, WeldmentMember, WeldmentWeld,
+};
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{AssemblyInsertComponent, SketchDimensionKind};
 pub use constraint::{ConstraintRelation, SketchConstraint};
@@ -730,6 +734,7 @@ mod app_measure;
 mod app_measure_object;
 mod app_measure_vendor;
 mod app_shell;
+mod app_weldment;
 mod application;
 mod assembly;
 mod constraint;

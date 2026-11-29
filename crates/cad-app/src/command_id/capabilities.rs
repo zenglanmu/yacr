@@ -163,7 +163,14 @@ impl CommandId {
                 | Self::Rollback
                 | Self::RollForward
                 | Self::BomRollup
+                | Self::StructuralMember
+                | Self::EndCap
+                | Self::Gusset
+                | Self::WeldBead
+                | Self::WeldProfile
                 | Self::BomDerived
+                | Self::EndTrim
+                | Self::WeldSymbol
                 | Self::BomTemplateSave
                 | Self::BomTemplateApply
                 | Self::BomTemplateDelete

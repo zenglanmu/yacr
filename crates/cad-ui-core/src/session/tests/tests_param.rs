@@ -139,6 +139,31 @@ fn the_session_lists_the_active_configuration_statuses() {
 }
 
 #[test]
+fn the_typed_config_line_switches_the_active_configuration_and_the_base_table() {
+    let session = param_session();
+    assert_eq!(
+        session.param_list().expect("list").active.as_deref(),
+        Some("mix")
+    );
+    session
+        .command("-PARAMETERS CONFIG")
+        .expect("the base table is a real switch");
+    assert_eq!(session.param_list().expect("list").active, None);
+    session
+        .command("-PARAMETERS CONFIG mix")
+        .expect("the named configuration is a real switch");
+    let list = session.param_list().expect("list");
+    assert_eq!(list.active.as_deref(), Some("mix"));
+    assert_eq!(list.configurations.len(), 1);
+    assert_eq!(list.configurations[0].name, "mix");
+    assert!(list.configurations[0].active);
+    let refused = session
+        .command("-PARAMETERS CONFIG missing")
+        .expect_err("an unknown configuration is refused");
+    assert!(refused.contains("param.unknown_config"), "{refused}");
+}
+
+#[test]
 fn the_generic_host_read_answers_the_same_parameter_list() {
     let session = param_session();
     let answer = session
@@ -308,6 +333,16 @@ fn the_dash_parameters_grammar_parses_every_option() {
         parse_dash_parameters_argument("delete a", names).expect("DELETE"),
         DashParametersOps::Delete {
             target: ParamTarget::Seq(3),
+        }
+    );
+    assert_eq!(
+        parse_dash_parameters_argument("CONFIG", names).expect("CONFIG base"),
+        DashParametersOps::Config { name: None }
+    );
+    assert_eq!(
+        parse_dash_parameters_argument("CONFIG \"Thin wall\"", names).expect("CONFIG name"),
+        DashParametersOps::Config {
+            name: Some("Thin wall".into()),
         }
     );
 }

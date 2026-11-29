@@ -48,10 +48,16 @@ fn the_session_projects_the_tree_and_the_generic_seam_answers_the_same_rows() {
     assert!(!response.truncated);
     for row in &response.rows {
         assert!(
-            row.kind == "feature" || row.kind == "body",
+            row.kind == "sketch" || row.kind == "feature" || row.kind == "body",
             "row kind is the closed vocabulary"
         );
         assert!(!row.status.is_empty());
+        if row.kind == "sketch" {
+            assert!(
+                !row.members.is_empty(),
+                "a sketch names the lines it selects"
+            );
+        }
     }
 }
 

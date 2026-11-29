@@ -51,7 +51,9 @@ pub use host_read::{
 pub use mechanical::{
     MechanicalTreeResponse, MechanicalTreeRow, MECHANICAL_TREE_KIND, MECHANICAL_TREE_UNSUPPORTED,
 };
-pub use param::{ParamListResponse, ParamListRow, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED};
+pub use param::{
+    ParamConfigRow, ParamListResponse, ParamListRow, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED,
+};
 
 pub use i18n::{
     format_message, locale_from_env, placeholders, resolve_locale, supported_locale_for,
@@ -70,6 +72,7 @@ pub use protocol::{
     InputKind, InputTracker, ProbeInput, ProbeInputAck, ProbeStatus, BUTTON_MIDDLE, BUTTON_PRIMARY,
     BUTTON_SECONDARY,
 };
+pub use session::CadTitleField;
 pub use session::{
     canonical_command_name, command_name, invalid_justifytext_argument_reason,
     invalid_layerpmode_argument_reason, invalid_layerstate_argument_reason,

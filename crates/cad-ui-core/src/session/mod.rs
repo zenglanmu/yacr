@@ -35,6 +35,7 @@ mod display_arguments;
 mod dist_arguments;
 mod document_archive;
 mod draw2_arguments;
+mod drawing_arguments;
 mod edge_color_arguments;
 pub mod events;
 mod flip_arguments;
@@ -236,7 +237,7 @@ pub use self::status::{
     unsupported_status, CadActiveSpace, CadBlockStatus, CadCamera, CadGroupMember, CadGroupStatus,
     CadGuideStyle, CadImageClipStatus, CadImageStatus, CadImportProgress, CadLayoutTab,
     CadNavigation, CadPopup, CadReferenceStatus, CadSelection, CadSelectionRow, CadSpecVisibility,
-    CadStatus, CadTool, CadToolParams, CadUnits, CadViewOrientation, OpenedSource,
+    CadStatus, CadTitleField, CadTool, CadToolParams, CadUnits, CadViewOrientation, OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

@@ -114,6 +114,13 @@ fn a_parameter_list_request_serializes_as_just_its_kind() {
 fn a_parameter_list_answer_round_trips_with_its_kind() {
     let response = ParamListResponse {
         active: Some("mix".to_string()),
+        configurations: vec![crate::param::ParamConfigRow {
+            name: "mix".to_string(),
+            parent: None,
+            active: true,
+            overrides: 1,
+            suppressed: 0,
+        }],
         rows: vec![ParamListRow {
             seq: 1,
             name: "r".to_string(),
@@ -131,6 +138,8 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
     assert_eq!(value["total"], 1);
     assert_eq!(value["rows"][0]["status"], "overridden");
     assert_eq!(value["rows"][0]["seq"], 1);
+    assert_eq!(value["configurations"][0]["name"], "mix");
+    assert_eq!(value["configurations"][0]["active"], true);
     let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
     assert_eq!(decoded, answer);
 }
@@ -229,6 +238,17 @@ fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
         revision: 4,
         rows: vec![
             MechanicalTreeRow {
+                kind: "sketch".into(),
+                id: 3,
+                token: "sketch".into(),
+                status: "ready".into(),
+                order: None,
+                inputs: 4,
+                parameters: 10,
+                value: None,
+                members: vec![3, 4, 5, 6],
+            },
+            MechanicalTreeRow {
                 kind: "feature".into(),
                 id: 7,
                 token: "extrude".into(),
@@ -236,6 +256,8 @@ fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
                 order: Some(0),
                 inputs: 1,
                 parameters: 2,
+                value: None,
+                members: Vec::new(),
             },
             MechanicalTreeRow {
                 kind: "body".into(),
@@ -245,17 +267,22 @@ fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
                 order: None,
                 inputs: 0,
                 parameters: 0,
+                value: None,
+                members: Vec::new(),
             },
         ],
-        total: 2,
+        total: 3,
         truncated: false,
     });
     let value = serde_json::to_value(&answer).expect("serialize");
     assert_eq!(value["kind"], MECHANICAL_TREE_KIND);
-    assert_eq!(value["rows"][0]["status"], "schema_only");
-    assert_eq!(value["rows"][0]["order"], 0);
-    assert_eq!(value["rows"][1]["order"], serde_json::Value::Null);
-    assert_eq!(value["rows"][1]["token"], "solid");
+    assert_eq!(value["rows"][0]["kind"], "sketch");
+    assert_eq!(value["rows"][0]["members"][2], 5);
+    assert_eq!(value["rows"][1]["status"], "schema_only");
+    assert_eq!(value["rows"][1]["order"], 0);
+    assert!(value["rows"][1].get("members").is_none());
+    assert_eq!(value["rows"][2]["order"], serde_json::Value::Null);
+    assert_eq!(value["rows"][2]["token"], "solid");
     assert_eq!(value["truncated"], false);
     let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
     assert_eq!(decoded, answer);

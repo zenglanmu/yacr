@@ -309,6 +309,7 @@ mod detail;
 mod multisheet;
 mod note;
 mod section;
+mod weldment;
 // ADR-0043: the `PARAM` command and the `param.<name>` value write.
 mod param;
 mod param_value;

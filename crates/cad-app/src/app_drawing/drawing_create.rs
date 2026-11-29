@@ -60,7 +60,14 @@ impl Application {
             CommandId::BomTemplate => self.bom_template(session, command),
             CommandId::BomColumn => self.bom_column(session, command),
             CommandId::BomRollup => self.bom_rollup(session, command),
+            CommandId::StructuralMember => self.structural_member(session, command),
+            CommandId::EndCap => self.end_cap(session, command),
+            CommandId::Gusset => self.gusset(session, command),
+            CommandId::WeldBead => self.weld_bead(session, command),
+            CommandId::WeldProfile => self.weld_profile(session, command),
             CommandId::BomDerived => self.bom_derived(session, command),
+            CommandId::EndTrim => self.end_trim(session, command),
+            CommandId::WeldSymbol => self.weld_symbol(session, command),
             CommandId::BomTemplateSave
             | CommandId::BomTemplateApply
             | CommandId::BomTemplateDelete => self.bom_template_preset(session, command),

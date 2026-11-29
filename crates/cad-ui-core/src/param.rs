@@ -23,6 +23,10 @@
 //! // HostReadAnswer
 //! { "kind": "paramList",
 //!   "active": "Small",           // null when the base table is in force
+//!   "configurations": [          // every named configuration, name order
+//!     { "name": "Small", "parent": null, "active": true,
+//!       "overrides": 2, "suppressed": 1 }
+//!   ],
 //!   "rows": [
 //!     { "seq": 1, "name": "r", "kind": "length", "unit": "mm",
 //!       "value": 5.0, "status": "overridden" },
@@ -63,6 +67,21 @@ pub struct ParamListRow {
     pub status: String,
 }
 
+/// One named configuration on the wire (the ConfigurationManager rows).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParamConfigRow {
+    /// The exact stored name.
+    pub name: String,
+    /// The parent configuration this overlay extends, or `null`.
+    pub parent: Option<String>,
+    /// Whether this configuration is the one currently applied.
+    pub active: bool,
+    /// How many parameter slots this row's own overlay replaces.
+    pub overrides: usize,
+    /// How many parameter slots this row's own overlay suppresses.
+    pub suppressed: usize,
+}
 
 /// The whole document parameter list under the active configuration.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -70,6 +89,9 @@ pub struct ParamListRow {
 pub struct ParamListResponse {
     /// The configuration currently applied, or `null` for the base table.
     pub active: Option<String>,
+    /// Every named configuration, in the table's name order.
+    #[serde(default)]
+    pub configurations: Vec<ParamConfigRow>,
     /// Base rows in ascending sequence order.
     pub rows: Vec<ParamListRow>,
     /// `rows.len()`; kept explicit for the BIM page's `total` convention.
@@ -81,6 +103,17 @@ impl ParamListResponse {
     pub fn from_host(list: cad_host::ParamList) -> Self {
         Self {
             active: list.active,
+            configurations: list
+                .configurations
+                .into_iter()
+                .map(|row| ParamConfigRow {
+                    name: row.name,
+                    parent: row.parent,
+                    active: row.active,
+                    overrides: row.overrides,
+                    suppressed: row.suppressed,
+                })
+                .collect(),
             total: list.total,
             rows: list
                 .rows

@@ -66,6 +66,16 @@ pub struct SessionState {
     pub bom_templates: Vec<crate::BomTemplatePreset>,
     /// Rollback marker (`tables/feature-rollback.json`, minor 42).
     pub feature_rollback: Vec<crate::FeatureRollbackMark>,
+    /// Weldment rows (`tables/weldment*.json`).
+    pub weldment_members: Vec<crate::WeldmentMember>,
+    pub weldment_caps: Vec<crate::WeldmentEndCap>,
+    pub weldment_gussets: Vec<crate::WeldmentGusset>,
+    /// Weldment weld beads (`tables/weldment-welds.json`, minor 47).
+    pub weldment_welds: Vec<crate::WeldmentWeld>,
+    /// Weldment catalog (minor 48).
+    pub weld_profiles: Vec<crate::WeldProfile>,
+    /// Weld symbols (`tables/weldment-symbols.json`, minor 53).
+    pub weld_symbols: Vec<crate::WeldSymbol>,
     /// Applied history (`tables/feature-history.json`, minor 38).
     pub feature_history: Vec<crate::feature_history::FeatureHistoryRow>,
     /// Temporary layer visibility. Never the drawing's layer table (F03).
@@ -296,6 +306,12 @@ impl SessionState {
             bom_derived: Vec::new(),
             bom_templates: Vec::new(),
             feature_rollback: Vec::new(),
+            weldment_members: Vec::new(),
+            weldment_caps: Vec::new(),
+            weldment_gussets: Vec::new(),
+            weldment_welds: Vec::new(),
+            weld_profiles: Vec::new(),
+            weld_symbols: Vec::new(),
             feature_history: Vec::new(),
             layer_overrides: LayerOverrideSet::new(),
             hidden_entities: SelectionSet::new(),

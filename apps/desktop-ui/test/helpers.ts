@@ -222,7 +222,7 @@ export const HOST_NAMES = [
   // insertion point, then the block name travels on the same terminal text step
   // (`cad_set_tool_text`). It is a canonical selector of its own — never an alias
   // of anything — so admitting it admits exactly this capture.
-  'INSERT',
+  'INSERT', 'INSERTCOMPONENT', 'MATE', 'DELMATE', 'MAKEDRAWING', 'DRAWTITLE', 'DRAWDIM', 'DRAWBOM', 'FEATUREEDIT', 'FEATURESUPPRESS', 'FEATUREUNSUPPRESS', 'DRAWVIEW', 'SECTIONVIEW', 'DETAILVIEW', 'DRAWNOTE', 'NEWSHEET', 'BOMCOLUMN', 'ROLLBACK', 'ROLLFORWARD', 'BOMROLLUP', 'STRUCTURALMEMBER', 'ENDCAP', 'GUSSET', 'WELDBEAD', 'WELDPROFILE', 'BOMDERIVED', 'ENDTRIM', 'WELDSYMBOL', 'BOMTEMPLATESAVE', 'BOMTEMPLATEAPPLY', 'BOMTEMPLATEDELETE', 'BOMSET', 'BOMDELETE', 'BOMTEMPLATE',
   // BLOCK (2026-11-01): the block **definition** command. It starts from the
   // current selection (the host begins it only with a non-empty selection), takes
   // one base-point pick, then the new block name on the same terminal text step

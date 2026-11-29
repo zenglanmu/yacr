@@ -812,7 +812,14 @@ impl Application {
             | CommandId::Rollback
             | CommandId::RollForward
             | CommandId::BomRollup
+            | CommandId::StructuralMember
+            | CommandId::EndCap
+            | CommandId::Gusset
+            | CommandId::WeldBead
+            | CommandId::WeldProfile
             | CommandId::BomDerived
+            | CommandId::EndTrim
+            | CommandId::WeldSymbol
             | CommandId::BomTemplateSave
             | CommandId::BomTemplateApply
             | CommandId::BomTemplateDelete

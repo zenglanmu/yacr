@@ -610,8 +610,22 @@ pub enum CommandId {
     RollForward,
     /// `BOMROLLUP` (Work-only): aggregate every sheet's BOM onto this sheet.
     BomRollup,
+    /// `STRUCTURALMEMBER` (Work-only): weld selected vertical lines into members.
+    StructuralMember,
+    /// `ENDCAP` (Work-only): close the top of selected welded members.
+    EndCap,
+    /// `GUSSET` (Work-only): plate between two welded members.
+    Gusset,
+    /// `WELDBEAD` (Work-only): fillet bead between two welded members.
+    WeldBead,
+    /// `WELDPROFILE` (Work-only): edit the weldment section catalog.
+    WeldProfile,
     /// `BOMDERIVED` (Work-only): define/delete a derived BOM column.
     BomDerived,
+    /// `ENDTRIM` (Work-only): fixed-angle end cut on welded members.
+    EndTrim,
+    /// `WELDSYMBOL` (Work-only): typed weld symbol + drawing annotation.
+    WeldSymbol,
     /// `BOMTEMPLATESAVE` (Work-only): capture the active sheet's BOM template.
     BomTemplateSave,
     /// `BOMTEMPLATEAPPLY` (Work-only): apply a named BOM template.

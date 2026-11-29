@@ -4,11 +4,19 @@
 //! design tree. The tree is a **projection of the document**, never a second
 //! model: the authority stays in `cad-db`
 //!
-//! * `tables/features.json` — the ordered feature definitions attached to
-//!   element rows (ADR-0043 P2). This build has the **schema half** only:
+//! * the session's **applied feature history** — one row per successful
+//!   `EXTRUDE`/`EXTRUDECUT`/`SHELL`, in command order, with its target body and
+//!   inputs. These project as `applied`; a row whose target body is gone (an
+//!   undone feature) is filtered, so the tree never shows a dead operation. The
+//!   rows persist as `tables/feature-history.json` (minor 38);
+//! * `tables/features.json` — the ordered **parametric definitions** attached to
+//!   element rows (ADR-0043 P2). This build has the schema half only:
 //!   [`cad_db::DrawingDatabase::evaluate_feature`] refuses every operation with
-//!   `rel.not_implemented`, so every feature row projects as `schema_only`
-//!   rather than pretending it produced geometry;
+//!   `rel.not_implemented`, so these rows project as `schema_only` rather than
+//!   pretending they produced geometry;
+//! * the model-space LINE set — one aggregate `sketch` node whose `members` are
+//!   exactly those lines (the mechanical part's first sketch; named sketch
+//!   features are not modelled yet);
 //! * the element rows whose geometry is a [`cad_domain::Body3d`] — the part's
 //!   bodies. A row reports its topology token and whether the exact B-rep is
 //!   present, which is exactly what the display cache does or does not show.
@@ -27,7 +35,7 @@
 //! open" is its real answer.
 
 use cad_db::FeatureOperation;
-use cad_domain::{BodyKind, SemanticGeometry};
+use cad_domain::{BodyKind, SemanticGeometry, SpaceId};
 
 use crate::HostCore;
 
@@ -38,9 +46,9 @@ use crate::HostCore;
 pub const MECHANICAL_TREE_MAX_ROWS: usize = 1024;
 
 /// One row of the FeatureManager tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MechanicalTreeRow {
-    /// `"feature"` or `"body"`.
+    /// `"sketch"`, `"feature"` or `"body"`.
     pub kind: &'static str,
     /// The element row the node projects (a persistent entity id).
     pub id: u64,
@@ -54,11 +62,16 @@ pub struct MechanicalTreeRow {
     pub inputs: usize,
     /// Bound parameter-slot count on the projecting element.
     pub parameters: usize,
+    /// The applied operation's scalar (extrude distance / cut reach / wall),
+    /// when the row carries one.
+    pub value: Option<f64>,
+    /// Model-space LINE ids owned by a `sketch` row; empty for feature/body rows.
+    pub members: Vec<u64>,
 }
 
 /// The document's mechanical tree, bounded to the first
 /// [`MECHANICAL_TREE_MAX_ROWS`] rows.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MechanicalTree {
     /// The revision the rows were read from (`0` with no document).
     pub revision: u64,
@@ -97,13 +110,157 @@ impl HostCore {
             return MechanicalTree::default();
         };
         let features = database.features();
+        let history = cad_app::live_feature_history(&controller.session, database.as_ref());
+        let rollback = &controller.session.feature_rollback;
+        let suppressed_targets: std::collections::BTreeSet<u64> = history
+            .iter()
+            .filter(|row| row.suppressed)
+            .map(|row| row.target.0 as u64)
+            .collect();
         let body_count = database
             .entities()
-            .filter(|entity| matches!(entity.geometry, SemanticGeometry::Body3d(_)))
+            .filter(|entity| {
+                matches!(entity.geometry, SemanticGeometry::Body3d(_))
+                    && !suppressed_targets.contains(&(entity.id.0 as u64))
+            })
             .count();
-        let total = features.len() + body_count;
+        let components: Vec<&cad_db::DbEntity> = database
+            .entities()
+            .filter(|entity| {
+                entity.space == SpaceId::Model
+                    && matches!(entity.geometry, SemanticGeometry::Insert { .. })
+            })
+            .take(MECHANICAL_TREE_MAX_ROWS)
+            .collect();
+        let mates = &controller.session.assembly_mates;
+        // The mechanical part's 2D sketch is the model-space LINE/CIRCLE/ARC set.
+        // It is one aggregate node (this slice does not model named sketch
+        // features): the node's `members` are exactly the entities it projects,
+        // so selecting it selects that geometry and never a guessed subset.
+        let is_sketch_entity = |entity: &cad_db::DbEntity| {
+            matches!(entity.space, SpaceId::Model)
+                && matches!(
+                    entity.geometry,
+                    SemanticGeometry::Line { .. }
+                        | SemanticGeometry::Circle { .. }
+                        | SemanticGeometry::Arc { .. }
+                        | SemanticGeometry::Point(_)
+                )
+        };
+        let sketch_entity_count = database
+            .entities()
+            .filter(|entity| is_sketch_entity(entity))
+            .count();
+        // `members` is a selection payload, so it is bounded like the page; the
+        // node's `inputs` still reports the true entity count.
+        let sketch_entities: Vec<u64> = database
+            .entities()
+            .filter(|entity| is_sketch_entity(entity))
+            .take(MECHANICAL_TREE_MAX_ROWS)
+            .map(|entity| entity.id.0 as u64)
+            .collect();
+        let sketch_count = usize::from(!sketch_entities.is_empty());
+        let weldments = &controller.session.weldment_members;
+        let caps = &controller.session.weldment_caps;
+        let gussets = &controller.session.weldment_gussets;
+        let welds = &controller.session.weldment_welds;
+        let symbols = &controller.session.weld_symbols;
+        let trims = weldments
+            .iter()
+            .filter(|member| member.end_trim.is_some())
+            .count();
+        let cut_rows = cad_app::weldment_cut_rows(weldments, database.as_ref());
+        let total = components.len()
+            + mates.len()
+            + sketch_count
+            + features.len()
+            + history.len()
+            + weldments.len()
+            + trims
+            + caps.len()
+            + gussets.len()
+            + welds.len()
+            + symbols.len()
+            + cut_rows.len()
+            + body_count;
         let mut rows = Vec::with_capacity(total.min(MECHANICAL_TREE_MAX_ROWS));
-        // Features in evaluation order: the reference design tree is
+        for entity in &components {
+            let name = match &entity.geometry {
+                SemanticGeometry::Insert { block, .. } => database
+                    .block_name(*block)
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or("component")
+                    .to_string(),
+                _ => "component".to_string(),
+            };
+            rows.push(MechanicalTreeRow {
+                kind: "component",
+                id: entity.id.0 as u64,
+                token: name,
+                status: "ready",
+                order: None,
+                inputs: 0,
+                parameters: 0,
+                value: None,
+                members: Vec::new(),
+            });
+        }
+        for (index, mate) in mates.iter().enumerate() {
+            rows.push(MechanicalTreeRow {
+                kind: "mate",
+                id: index as u64,
+                token: mate.kind.token().to_string(),
+                status: "ready",
+                order: None,
+                inputs: mate.components.len(),
+                parameters: 0,
+                value: None,
+                members: mate.components.iter().map(|id| id.0 as u64).collect(),
+            });
+        }
+        if let Some(first) = sketch_entities.first() {
+            rows.push(MechanicalTreeRow {
+                kind: "sketch",
+                id: *first,
+                token: "sketch".to_string(),
+                status: "ready",
+                order: None,
+                inputs: sketch_entity_count,
+                parameters: controller.session.constraint_relations.len(),
+                value: None,
+                members: sketch_entities.clone(),
+            });
+        }
+        // Applied part-feature history first: this is the part's real operation
+        // stack (EXTRUDE/EXTRUDECUT/SHELL), in the order the commands ran. Rows
+        // whose target body is gone (an undone feature) are already filtered.
+        for feature in &history {
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "feature",
+                id: feature.target.0 as u64,
+                token: feature.operation.as_token().to_string(),
+                status: if rollback
+                    .iter()
+                    .find(|mark| mark.target == feature.target)
+                    .is_some_and(|mark| feature.order > mark.order)
+                {
+                    "rolled_back"
+                } else if feature.suppressed {
+                    "suppressed"
+                } else {
+                    "applied"
+                },
+                order: Some(feature.order),
+                inputs: feature.inputs.len(),
+                parameters: usize::from(feature.value.is_some()),
+                value: feature.value,
+                members: Vec::new(),
+            });
+        }
+        // Parametric definitions in evaluation order: the reference design tree is
         // chronological, and `ordered()` is the table's own total order.
         for feature in features.ordered() {
             if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
@@ -119,6 +276,124 @@ impl HostCore {
                 order: Some(feature.order),
                 inputs: feature.inputs.len(),
                 parameters: feature.parameters.len(),
+                value: None,
+                members: Vec::new(),
+            });
+        }
+        // Weldment structural members sit between the features and the bodies.
+        for member in weldments {
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "weldment",
+                id: member.entity.0 as u64,
+                token: "structural_member".to_string(),
+                status: "ready",
+                order: None,
+                inputs: 0,
+                parameters: 1,
+                value: Some(member.size),
+                members: vec![member.line.0 as u64],
+            });
+        }
+        for member in weldments {
+            let Some(angle) = member.end_trim else {
+                continue;
+            };
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "weldment",
+                id: member.entity.0 as u64,
+                token: "end_trim".to_string(),
+                status: "ready",
+                order: None,
+                inputs: 0,
+                parameters: 1,
+                value: Some(angle),
+                members: vec![member.entity.0 as u64],
+            });
+        }
+        for cap in caps {
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "weldment",
+                id: cap.entity.0 as u64,
+                token: "end_cap".to_string(),
+                status: "ready",
+                order: None,
+                inputs: 0,
+                parameters: 1,
+                value: Some(cap.thickness),
+                members: vec![cap.member.0 as u64],
+            });
+        }
+        for gusset in gussets {
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "weldment",
+                id: gusset.entity.0 as u64,
+                token: "gusset".to_string(),
+                status: "ready",
+                order: None,
+                inputs: 0,
+                parameters: 2,
+                value: Some(gusset.height),
+                members: vec![gusset.member_a.0 as u64, gusset.member_b.0 as u64],
+            });
+        }
+        for weld in welds {
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "weldment",
+                id: weld.entity.0 as u64,
+                token: "weld_bead".to_string(),
+                status: "ready",
+                order: None,
+                inputs: 0,
+                parameters: 2,
+                value: Some(weld.leg),
+                members: vec![weld.member_a.0 as u64, weld.member_b.0 as u64],
+            });
+        }
+        for symbol in symbols {
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "weldment",
+                id: symbol.member.0 as u64,
+                token: "weld_symbol".to_string(),
+                status: "ready",
+                order: None,
+                inputs: 0,
+                parameters: 2,
+                value: Some(symbol.length),
+                members: vec![symbol.member.0 as u64],
+            });
+        }
+        for (index, row) in cut_rows.iter().enumerate() {
+            if rows.len() >= MECHANICAL_TREE_MAX_ROWS {
+                break;
+            }
+            rows.push(MechanicalTreeRow {
+                kind: "cutlist",
+                id: index as u64,
+                token: row.section.clone(),
+                status: "ready",
+                order: None,
+                inputs: row.quantity as usize,
+                parameters: 0,
+                value: Some(row.length),
+                members: Vec::new(),
             });
         }
         // Then the bodies, by entity id. Feature rows above already own their
@@ -132,6 +407,9 @@ impl HostCore {
             let SemanticGeometry::Body3d(body) = &entity.geometry else {
                 continue;
             };
+            if suppressed_targets.contains(&(entity.id.0 as u64)) {
+                continue;
+            }
             let exact = body.is_exact();
             rows.push(MechanicalTreeRow {
                 kind: "body",
@@ -144,6 +422,8 @@ impl HostCore {
                     .param_bindings(entity.id)
                     .map(|bindings| bindings.len())
                     .unwrap_or(0),
+                value: None,
+                members: Vec::new(),
             });
         }
         MechanicalTree {

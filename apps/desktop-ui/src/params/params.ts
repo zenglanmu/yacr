@@ -64,12 +64,25 @@ export interface ParamRow {
 }
 
 /** One normalised named configuration. */
+export interface ParamConfigRow {
+  /** The exact stored name. */
+  readonly name: string;
+  /** The parent configuration this overlay extends, or `null`. */
+  readonly parent: string | null;
+  /** Whether this configuration is the one currently applied. */
+  readonly active: boolean;
+  /** How many slots this row's own overlay replaces. */
+  readonly overrides: number;
+  /** How many slots this row's own overlay suppresses. */
+  readonly suppressed: number;
+}
 
 /** One normalised `cad_param_list` answer. */
 export interface ParamListAnswer {
   /** The active configuration, or `null` when the base table is in force. */
   readonly active: string | null;
   /** Every named configuration, in the host's name order. */
+  readonly configurations: readonly ParamConfigRow[];
   readonly rows: readonly ParamRow[];
   /** The host's own total. */
   readonly total: number;
@@ -146,6 +159,8 @@ export function parseParamListAnswer(answer: unknown): ParamListAnswer {
     });
   }
   const rawConfigs: unknown[] = Array.isArray(source?.configurations) ? source.configurations : [];
+  const configurations: ParamConfigRow[] = [];
+  const seenConfigs = new Set<string>();
   for (const raw of rawConfigs) {
     const fields = recordOf(raw);
     if (!fields) continue;

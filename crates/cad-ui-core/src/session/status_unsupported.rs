@@ -1,0 +1,101 @@
+//! The explicit "no CAD capability" status used by probe or failed sessions.
+
+use super::*;
+
+/// A `cad_status` snapshot that advertises no CAD capability (probe mode or a
+/// failed session): an explicit error, never a fabricated document/count.
+///
+/// The selection block is present and honest: no session means nothing is
+/// selected (`count: 0`), never an omitted key.
+pub fn unsupported_status(error: Option<String>) -> CadStatus {
+    CadStatus {
+        document_label: None,
+        entity_count: None,
+        loading: false,
+        import_progress: None,
+        // No session runs no open pipeline: no progress, nothing ready and no
+        // terminal summary are invented.
+        open_progress: None,
+        document_ready: false,
+        open_summary: None,
+        // No session means no opened connector: absent, never a fabricated object.
+        opened_source: None,
+        // No session means no document, hence no interface domain or style token.
+        application_domain: None,
+        visual_style: None,
+        guide_style: None,
+        body_edges: None,
+        body_edge_color: None,
+        error,
+        // No session means no document/command capability at all.
+        can_new: false,
+        can_open: false,
+        can_save: false,
+        can_plot: false,
+        can_fit: false,
+        backend: None,
+        adapter: None,
+        camera: None,
+        selection: CadSelection::empty(),
+        constraint_glyphs: Vec::new(),
+        constraint_count: 0,
+        // No authoritative document means no paper layouts at all, and the only
+        // honest space is model space (never an invented "current" tab).
+        layouts: Vec::new(),
+        active_space: CadActiveSpace::Model,
+        drawing_bom: None,
+        pending_prompt: None,
+        // A session without a document declares no xrefs: the honest empty
+        // block, never an omitted key.
+        references: Vec::new(),
+        blocks: Vec::new(),
+        groups: Vec::new(),
+        images: Vec::new(),
+        tool: None,
+        hover_preview: false,
+        snap_enabled: false,
+        grid_enabled: false,
+        // No session means no installed grid-snap switch to advertise…
+        snap_grid_enabled: false,
+        // …but the spacing field must still be a real, usable number for the
+        // frozen wire shape (the frontend requires a finite value > 0). The
+        // documented session default is reported instead of a meaningless 0/NaN;
+        // `snap_grid_enabled: false` keeps it clear that nothing is snapping.
+        snap_spacing: cad_app::DEFAULT_SNAP_SPACING,
+        ortho_enabled: false,
+        // No session means no text screen and no status-bar tray to hide: the
+        // documented session defaults (text screen closed, tray shown) are
+        // reported rather than a fabricated open window.
+        text_screen: false,
+        tray_settings: true,
+        // No session means no render switch is installed, so it cannot be
+        // reported as image-based. The session default (on) is `assemble_status`'s
+        // business, not the probe snapshot's.
+        ibl_enabled: false,
+        snap_kind: None,
+        // No CAD session draws no crosshair, so the system cursor is never
+        // hidden: nothing is left pointerless.
+        crosshair: false,
+        // …and no session has a cursor, so there is no world coordinate to show.
+        cursor_world: None,
+        import_count: 0,
+        frame_count: 0,
+        // No host log exists for an unsupported/probe snapshot.
+        command_log: Vec::new(),
+        // No host builds a popup for an unsupported/probe snapshot; the host
+        // projection fills the real value when one is open.
+        popup: None,
+        // No session means no pointer and therefore no grip drag to cancel.
+        grip_drag: false,
+        // No host sampler produced metrics for a probe/unsupported snapshot:
+        // explicit `None`, never an invented zero.
+        performance: None,
+        // No host preference was read for a probe/unsupported snapshot: the
+        // documented theme default is reported rather than an empty string.
+        theme: cad_host::THEME_VALUES[0].to_string(),
+        // …and no session camera exists, so there is no orientation to report.
+        view: None,
+        units: None,
+        navigation: CadNavigation::default(),
+    }
+}
