@@ -54,6 +54,8 @@ pub struct SessionState {
     pub selection: SelectionSet,
     /// Session 2D constraint relations (ADR-0054); cleared on New/Open/Close.
     pub constraint_relations: Vec<ConstraintRelation>,
+    /// Session assembly mates; persisted in `tables/mates.json`.
+    pub assembly_mates: Vec<crate::AssemblyMate>,
     /// Editable BOM table per paper sheet.
     pub drawing_bom: Vec<crate::DrawingBomTable>,
     /// Extra BOM columns.
@@ -288,6 +290,7 @@ impl SessionState {
             active_space: SpaceId::Model,
             selection: SelectionSet::new(),
             constraint_relations: Vec::new(),
+            assembly_mates: Vec::new(),
             drawing_bom: Vec::new(),
             bom_columns: Vec::new(),
             bom_derived: Vec::new(),

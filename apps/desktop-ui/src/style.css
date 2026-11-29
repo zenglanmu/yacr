@@ -191,7 +191,8 @@
    domain work keeps that split until the renderer gains preset backgrounds. */
 :root[data-domain="bim"],
 :root[data-domain="concept"],
-:root[data-domain="mechanical"] {
+:root[data-domain="mechanical"],
+:root[data-domain="assembly"] {
   color-scheme: light;
 
   --chrome: #eceff3;
@@ -4191,6 +4192,59 @@ button, input, select { font: inherit; color: inherit; }
 .sw-tree__row.is-suppressed { opacity: 0.55; }
 .sw-tree__row.is-suppressed .sw-tree__name { text-decoration: line-through; }
 .sw-tree__empty { padding-left: 12px; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
+.assembly-mates__apply {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  margin: 4px 0 2px;
+}
+.assembly-mates__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.assembly-mates__field input {
+  width: 64px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+.assembly-mates__apply-button {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+.assembly-mates__apply-button:hover { background: var(--hover); }
+.assembly-mates__select,
+.assembly-mates__delete {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.assembly-mates__select { text-align: left; }
+.assembly-mates__select:hover { text-decoration: underline; }
+.assembly-mates__delete {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  color: var(--text-dim);
+}
+.assembly-mates__delete:hover { color: var(--text); }
 .configuration-manager__row { padding-left: 0; }
 .configuration-manager__row.is-active { background: var(--row-hover); }
 .configuration-manager__select {
@@ -4250,9 +4304,26 @@ button, input, select { font: inherit; color: inherit; }
    The commands the rail carried remain in the View/Tools tabs and the heads-up
    toolbar; nothing is removed from the command set. */
 :root[data-domain="mechanical"] .navdock,
+:root[data-domain="assembly"] .navdock {
+  width: 44px;
+  background: transparent;
+  border-left: 0;
+  pointer-events: none;
+}
 :root[data-domain="mechanical"] .navdock__head,
+:root[data-domain="assembly"] .navdock__head {
+  pointer-events: auto;
+  margin-top: 6px;
+  padding: 2px;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(31, 42, 58, .2);
+}
 :root[data-domain="mechanical"] .navdock__toggle,
 :root[data-domain="mechanical"] .navrail,
+:root[data-domain="assembly"] .navdock__toggle,
+:root[data-domain="assembly"] .navrail { display: none; }
 
 /* Sketch constraint glyphs (mechanical). The host sends normalized viewport
    anchors; the badges are decoration and never intercept a drawing press. */

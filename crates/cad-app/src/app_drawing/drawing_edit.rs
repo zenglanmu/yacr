@@ -328,6 +328,7 @@ impl Application {
                 .iter()
                 .all(|id| drawing.entity(*id).is_some())
         });
+        crate::assembly::retain_valid_mates(&mut session.assembly_mates, drawing);
     }
 
     /// Clone every selected entity with a fresh id, translating its geometry.

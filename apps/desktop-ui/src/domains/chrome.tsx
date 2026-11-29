@@ -23,6 +23,7 @@ import { useRenderedDomain } from './ui/use-domain.ts';
 import './bim/register.ts';
 import './concept/register.ts';
 import './mechanical/register.ts';
+import './assembly/register.ts';
 import './drawing/register.ts';
 
 /** The ribbon band or menubar, only when the current profile draws one. */

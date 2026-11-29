@@ -144,6 +144,9 @@ impl CommandId {
                 // INSERT writes one new block-reference entity; the block table
                 // itself is read-only here (no BLOCK/WBLOCK).
                 | Self::InsertBlock
+                | Self::InsertComponent
+                | Self::Mate
+                | Self::DelMate
                 | Self::MakeDrawing
                 | Self::DrawTitle
                 | Self::DrawDim

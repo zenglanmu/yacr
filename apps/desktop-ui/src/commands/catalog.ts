@@ -104,6 +104,10 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // The glyph is the shared `copy` mark, like INSERT: the icon set has no
   // block-specific name, and the output is a reference to the block definition.
   { id: 'BLOCK', labelKey: 'draw.kind.blockdefine', icon: 'copy', group: 'draw' },
+  // Assembly slice (Work-only): INSERT block reference, coincident mate, DELMATE.
+  { id: 'INSERTCOMPONENT', labelKey: 'draw.kind.insertcomponent', icon: 'copy', group: 'draw' },
+  { id: 'MATE', labelKey: 'draw.kind.mate', icon: 'align', group: 'modify' },
+  { id: 'DELMATE', labelKey: 'draw.kind.delmate', icon: 'erase', group: 'modify' },
   // Single-line TEXT (ADR 0019 decision A): a point and then its text, which is
   // the command's terminal step and travels on `cad_set_tool_text`.
   { id: 'TEXT', labelKey: 'draw.kind.text', icon: 'text', group: 'draw' },

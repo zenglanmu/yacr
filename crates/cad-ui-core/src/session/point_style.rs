@@ -255,6 +255,8 @@ impl CadSession {
             "GEOMCONSTRAINT" => self.geomconstraint_argument(argument, text),
             // `DIMCONSTRAINT <length>`: one driving dimension.
             "DIMCONSTRAINT" => self.dimconstraint_argument(argument, text),
+            "INSERTCOMPONENT" => self.insertcomponent_argument(argument, text),
+            "MATE" => self.mate_argument(argument, text),
             // `EDGECOLOR DEFAULT|<r> <g> <b>`: session body edge colour.
             super::commands::EDGECOLOR_SELECTOR => self.edge_color_argument(argument, text),
             // `CAMERA TWO-POINT|WALK`: named refusals (the bare selector is a

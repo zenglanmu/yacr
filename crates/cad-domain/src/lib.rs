@@ -3,6 +3,7 @@ use std::fmt;
 
 pub mod appearance;
 pub mod application;
+pub mod assembly;
 pub mod attribute;
 mod block_clip;
 pub mod body;
@@ -36,6 +37,7 @@ pub use appearance::{
     LinetypePattern,
 };
 pub use application::ApplicationDomain;
+pub use assembly::{MateKind, MateRow, MateTable, MATE_CAP};
 pub use attribute::{
     AttributeAppearance, AttributeDefinition, AttributeFlags, AttributeText, AttributeValue,
 };

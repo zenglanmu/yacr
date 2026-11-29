@@ -1,0 +1,358 @@
+//! Bounded assembly commands: component insert and component-origin mates.
+//!
+//! Components are ordinary block references, so INSERTCOMPONENT reuses the
+//! existing block-table read and INSERT path. MATE solves the selected pair in
+//! one transaction and then records the session mate (persisted at the snapshot
+//! boundary).
+
+use crate::assembly::{has_mate, AssemblyMate, AssemblyMateSpec};
+use crate::*;
+use cad_domain::assembly::MateKind;
+use cad_domain::{SelectionRef, SemanticGeometry, SpaceId};
+use cad_history::{drawing_patch, DrawingUndoRecord};
+
+impl Application {
+    pub(crate) fn insert_component(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let (name, insertion) = match &command.payload {
+            CommandPayload::InsertComponent(component) => {
+                (component.name.clone(), component.insertion)
+            }
+            CommandPayload::None => (
+                None,
+                cad_domain::Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            ),
+            _ => {
+                return Err(CadError::InvalidInput(
+                    "INSERTCOMPONENT needs an InsertComponent { name, insertion } payload".into(),
+                ))
+            }
+        };
+        let document = self
+            .workspace
+            .documents
+            .get(&command.document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        let block = match name.as_deref() {
+            Some(name) => document.drawing.block_by_name(name),
+            None => document.drawing.blocks().next(),
+        }
+        .ok_or_else(|| {
+            CadError::InvalidInput(
+                "insertcomponent.no_block: the document has no such component block".into(),
+            )
+        })?;
+        let block_name = document
+            .drawing
+            .block_name(block.id)
+            .filter(|name| !name.trim().is_empty())
+            .ok_or_else(|| {
+                CadError::InvalidInput(
+                    "insertcomponent.unnamed_block: the component block has no name".into(),
+                )
+            })?
+            .to_string();
+        let inner = Command {
+            schema_version: command.schema_version,
+            id: CommandId::InsertBlock,
+            document: command.document,
+            viewport: command.viewport,
+            payload: CommandPayload::InsertBlock {
+                insertion,
+                name: block_name,
+            },
+        };
+        self.insert_block(session, &inner)
+    }
+
+    pub(crate) fn apply_mate(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let spec = match &command.payload {
+            CommandPayload::Mate(spec) => *spec,
+            CommandPayload::None => AssemblyMateSpec {
+                kind: MateKind::Coincident,
+                value: None,
+            },
+            _ => {
+                return Err(CadError::InvalidInput(
+                    "MATE needs an AssemblyMateSpec { kind, value } payload".into(),
+                ))
+            }
+        };
+        let kind = spec.kind;
+        let value = match (kind, spec.value) {
+            (MateKind::Distance, Some(value)) if value.is_finite() && value >= 0.0 => Some(value),
+            (MateKind::Distance, _) => {
+                return Err(CadError::InvalidInput(
+                    "assembly.mate.invalid_value: a distance mate needs a finite, non-negative value"
+                        .into(),
+                ));
+            }
+            (_, Some(_)) => {
+                return Err(CadError::InvalidInput(
+                    "assembly.mate.value: only a distance mate takes a value".into(),
+                ));
+            }
+            (_, None) => None,
+        };
+        let refs = session.selection.refs().to_vec();
+        let mut selected: Vec<(cad_db::DbEntity, SelectionRef, Option<String>)> = Vec::new();
+        {
+            let document = self
+                .workspace
+                .documents
+                .get(&command.document)
+                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+            for reference in refs {
+                if reference.document != command.document {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.foreign_document: a mate needs two elements of this document"
+                            .into(),
+                    ));
+                }
+                let key = match (&reference.sub_element, &reference.entity) {
+                    (Some(sub), _) => Some(sub.source_key.clone()),
+                    _ => None,
+                };
+                if selected
+                    .iter()
+                    .any(|(entity, _, existing)| entity.id == reference.entity && existing == &key)
+                {
+                    continue;
+                }
+                let entity = document
+                    .drawing
+                    .entity(reference.entity)
+                    .ok_or_else(|| {
+                        CadError::InvalidInput(format!(
+                            "assembly.mate.missing: element {} does not exist",
+                            reference.entity.0
+                        ))
+                    })?
+                    .clone();
+                if entity.space != SpaceId::Model {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.not_component: MATE needs model-space components or body faces/edges"
+                            .into(),
+                    ));
+                }
+                match (&entity.geometry, &key) {
+                    (SemanticGeometry::Insert { .. }, None) => {}
+                    (SemanticGeometry::Body3d(_), Some(sub)) => {
+                        if crate::assembly::canonical_sub_element(&entity, sub).is_none() {
+                            return Err(CadError::InvalidInput(
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face or a linear mesh edge"
+                                    .into(),
+                            ));
+                        }
+                    }
+                    (SemanticGeometry::Insert { .. }, Some(_)) => {
+                        return Err(CadError::InvalidInput(
+                            "assembly.mate.sub_element: a block component reference has no face/edge sub-element"
+                                .into(),
+                        ));
+                    }
+                    (SemanticGeometry::Body3d(_), None) => {
+                        return Err(CadError::InvalidInput(
+                            "assembly.mate.sub_element: select a face or edge of the body, not the whole body"
+                                .into(),
+                        ));
+                    }
+                    _ => {
+                        return Err(CadError::InvalidInput(
+                            "assembly.mate.not_component: MATE needs two INSERT components or two body faces/edges"
+                                .into(),
+                        ));
+                    }
+                }
+                let key = match key {
+                    Some(key) => Some(
+                        crate::assembly::canonical_sub_element(&entity, &key).ok_or_else(|| {
+                            CadError::InvalidInput(
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face or a linear mesh edge"
+                                    .into(),
+                            )
+                        })?,
+                    ),
+                    None => None,
+                };
+                selected.push((entity, reference, key));
+            }
+        }
+        if selected.len() != 2 {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.needs_two_components: select exactly two components, faces or edges"
+                    .into(),
+            ));
+        }
+        let sub_mode = selected[0].2.is_some();
+        if selected[1].2.is_some() != sub_mode {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.reference_mix: select either two whole components or two faces/edges"
+                    .into(),
+            ));
+        }
+        let sub_elements: Vec<Option<String>> = if sub_mode {
+            selected.iter().map(|(_, _, key)| key.clone()).collect()
+        } else {
+            Vec::new()
+        };
+        if sub_mode {
+            if kind == MateKind::Distance {
+                return Err(CadError::InvalidInput(
+                    "assembly.mate.distance_origin_only: a distance mate is defined on whole components"
+                        .into(),
+                ));
+            }
+            let first_ref = selected[0]
+                .2
+                .as_deref()
+                .and_then(|key| crate::assembly::resolve_mate_ref(&selected[0].0, key));
+            let second_ref = selected[1]
+                .2
+                .as_deref()
+                .and_then(|key| crate::assembly::resolve_mate_ref(&selected[1].0, key));
+            let same_kind = matches!(
+                (first_ref, second_ref),
+                (
+                    Some(crate::assembly::MateRef::Face { .. }),
+                    Some(crate::assembly::MateRef::Face { .. })
+                ) | (
+                    Some(crate::assembly::MateRef::Edge { .. }),
+                    Some(crate::assembly::MateRef::Edge { .. })
+                )
+            );
+            if !same_kind {
+                return Err(CadError::InvalidInput(
+                    "assembly.mate.reference_mix: a face mate needs two faces and an edge mate two edges"
+                        .into(),
+                ));
+            }
+        }
+        let (first, _, _) = &selected[0];
+        let (second, second_ref, _) = &selected[1];
+        let already = has_mate(session, kind, value, first.id, second.id, &sub_elements);
+        let mut relations = session.assembly_mates.clone();
+        if !already {
+            relations.push(AssemblyMate {
+                kind,
+                components: vec![first.id, second.id],
+                value,
+                sub_elements: sub_elements.clone(),
+            });
+        }
+        let document = self
+            .workspace
+            .documents
+            .get(&command.document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        let updated = crate::assembly::solved_mate_entities(&document.drawing, &relations)?;
+        let mut outcome = if updated.is_empty() {
+            CommandOutcome::none()
+        } else {
+            let mut candidate = document.drawing.as_ref().clone();
+            let transaction = crate::app_drawing::next_transaction_id();
+            let mut patches = Vec::with_capacity(updated.len());
+            let mut objects = Vec::with_capacity(updated.len());
+            {
+                let mut staged =
+                    candidate.begin_drawing_transaction("assembly mate", transaction)?;
+                for after in updated {
+                    let before = document.drawing.entity(after.id).cloned().ok_or_else(|| {
+                        CadError::Invariant(format!(
+                            "assembly.mate: component {} vanished",
+                            after.id.0
+                        ))
+                    })?;
+                    staged.update_entity(after.clone())?;
+                    patches.push(drawing_patch(after.id, Some(before), Some(after.clone())));
+                    objects.push(ObjectId(after.id.0));
+                }
+                let change_set = staged.commit()?;
+                self.publish_candidate(
+                    command.document,
+                    candidate,
+                    DrawingUndoRecord::entity_only(transaction, "assembly mate", patches),
+                )?;
+                CommandOutcome {
+                    objects,
+                    changes: Some(Arc::new(change_set)),
+                    diagnostics: Vec::new(),
+                    measurement: None,
+                    point_report: None,
+                }
+            }
+        };
+        session.assembly_mates = relations;
+        let _ = second_ref;
+        outcome.diagnostics.push(Diagnostic {
+            object: None,
+            code: "assembly.mate.applied".into(),
+            message: format!(
+                "{} mate recorded between components {} and {} ({} session mate(s))",
+                kind.token().to_ascii_uppercase(),
+                first.id.0,
+                second.id.0,
+                session.assembly_mates.len()
+            ),
+        });
+        Ok(outcome)
+    }
+}
+
+impl Application {
+    /// `DELMATE`: drop every mate that names a selected component.
+    ///
+    /// Session metadata only: placements are not moved back, no revision or
+    /// history entry is written, and the next save persists the shorter table.
+    pub(crate) fn delete_mates(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        if !matches!(command.payload, CommandPayload::None) {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.delete_takes_no_argument: DELMATE uses the current selection".into(),
+            ));
+        }
+        let refs = session.selection.refs().to_vec();
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.selection_required: DELMATE needs selected components".into(),
+            ));
+        }
+        let targets: Vec<EntityId> = refs.iter().map(|reference| reference.entity).collect();
+        let before = session.assembly_mates.len();
+        session.assembly_mates.retain(|mate| {
+            !mate
+                .components
+                .iter()
+                .any(|component| targets.contains(component))
+        });
+        let removed = before - session.assembly_mates.len();
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes: None,
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "assembly.mate.deleted".into(),
+                message: format!(
+                    "DELMATE removed {removed} mate(s); {} remain, saved with the document",
+                    session.assembly_mates.len()
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+}

@@ -18,6 +18,7 @@ mod api_prompt;
 mod api_selection;
 mod api_submit;
 mod application_domain;
+mod assembly_arguments;
 mod attribute_arguments;
 mod bim;
 mod block_arguments;

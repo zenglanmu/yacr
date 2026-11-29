@@ -793,6 +793,9 @@ impl Application {
             | CommandId::MLeader
             | CommandId::TextEdit
             | CommandId::InsertBlock
+            | CommandId::InsertComponent
+            | CommandId::Mate
+            | CommandId::DelMate
             | CommandId::MakeDrawing
             | CommandId::DrawTitle
             | CommandId::DrawDim

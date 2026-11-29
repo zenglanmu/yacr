@@ -790,6 +790,7 @@ pub enum CommandPayload {
     /// The requested driving dimension of `DIMCONSTRAINT`.
     SketchDimension(crate::SketchDimensionKind, f64),
     InsertComponent(crate::AssemblyInsertComponent),
+    Mate(crate::AssemblyMateSpec),
     DrawingTitle(crate::DrawingTitleInput),
     FeatureEdit(crate::FeatureEditInput),
     FeatureToggle {

@@ -109,6 +109,7 @@ test('all six domains are wired profiles; none is a placeholder', () => {
     },
     { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
   );
+  assert.equal(DOMAIN_PROFILES.assembly.traySide, 'left');
   // Drawing follows the SolidWorks drawing document: a CommandManager band and
   // a left sheet tray, without a command line.
   assert.deepEqual(

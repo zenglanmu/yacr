@@ -1,0 +1,90 @@
+//! Typed `INSERTCOMPONENT` and `MATE` command-line forms.
+
+use cad_app::{AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload};
+use cad_domain::assembly::MateKind;
+use cad_domain::Point3;
+
+impl super::CadSession {
+    /// `INSERTCOMPONENT [<name>] <x> <y>`: place a component block.
+    pub(super) fn insertcomponent_argument(
+        &self,
+        argument: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        if parts.len() < 2 {
+            return self.refuse_argument(format!(
+                "insertcomponent.invalid: INSERTCOMPONENT takes [<name>] <x> <y>; got {text}"
+            ));
+        }
+        let y = parts[parts.len() - 1].parse::<f64>().map_err(|_| {
+            "insertcomponent.invalid: the last two tokens must be x and y".to_string()
+        });
+        let x = parts[parts.len() - 2].parse::<f64>();
+        let (Ok(x), Ok(y)) = (x, y) else {
+            return self.refuse_argument(format!(
+                "insertcomponent.invalid: INSERTCOMPONENT takes [<name>] <x> <y>; got {text}"
+            ));
+        };
+        if !(x.is_finite() && y.is_finite()) {
+            return self.refuse_argument(
+                "insertcomponent.invalid: the insertion point must be finite".to_string(),
+            );
+        }
+        let name = (parts.len() > 2).then(|| parts[..parts.len() - 2].join(" "));
+        self.dispatch_typed_argument(
+            "INSERTCOMPONENT",
+            CommandId::InsertComponent,
+            CommandPayload::InsertComponent(AssemblyInsertComponent {
+                name,
+                insertion: Point3 { x, y, z: 0.0 },
+            }),
+        )
+    }
+
+    /// `MATE COINCIDENT|PARALLEL` or `MATE DISTANCE <value>` between two
+    /// selected components.
+    pub(super) fn mate_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        let spec = match parts.as_slice() {
+            [kind] if kind.eq_ignore_ascii_case("COINCIDENT")
+                || kind.eq_ignore_ascii_case("COINCIDENCE") =>
+            {
+                AssemblyMateSpec {
+                    kind: MateKind::Coincident,
+                    value: None,
+                }
+            }
+            [kind] if kind.eq_ignore_ascii_case("PARALLEL") => AssemblyMateSpec {
+                kind: MateKind::Parallel,
+                value: None,
+            },
+            [kind, value] if kind.eq_ignore_ascii_case("DISTANCE") => {
+                let value = value.parse::<f64>().map_err(|_| {
+                    "assembly.mate.invalid_value: MATE DISTANCE takes a number".to_string()
+                });
+                let Ok(value) = value else {
+                    return self.refuse_argument(format!(
+                        "assembly.mate.invalid_value: MATE DISTANCE takes a number; got {text}"
+                    ));
+                };
+                if !value.is_finite() || value < 0.0 {
+                    return self.refuse_argument(
+                        "assembly.mate.invalid_value: the distance must be finite and non-negative"
+                            .to_string(),
+                    );
+                }
+                AssemblyMateSpec {
+                    kind: MateKind::Distance,
+                    value: Some(value),
+                }
+            }
+            _ => {
+                return self.refuse_argument(format!(
+                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL or DISTANCE <value>; got {text}"
+                ))
+            }
+        };
+        self.dispatch_typed_argument("MATE", CommandId::Mate, CommandPayload::Mate(spec))
+    }
+}

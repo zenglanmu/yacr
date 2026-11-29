@@ -1,0 +1,237 @@
+//! Persisted assembly mates (`tables/mates.json`, format minor 37).
+//!
+//! One row names **whole component entities** (the `INSERT` block references),
+//! the mate kind and, for a distance mate, its value. The solved placement is
+//! ordinary `INSERT` transform data; this table only records the relationship,
+//! so a later move can re-apply it. Absent table = no mates.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// Most mate rows one document may carry.
+pub const MATE_CAP: usize = 256;
+
+/// The stable mate vocabulary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MateKind {
+    /// Two component insertion points occupy the same location.
+    Coincident,
+    /// The insertion points keep a fixed non-negative distance; the direction is
+    /// the current one (or the first component's local X when they coincide).
+    Distance,
+    /// The second component's local X axis matches the first's.
+    Parallel,
+}
+
+impl MateKind {
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Coincident => "coincident",
+            Self::Distance => "distance",
+            Self::Parallel => "parallel",
+        }
+    }
+}
+
+/// One persisted mate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MateRow {
+    pub kind: MateKind,
+    pub components: Vec<u128>,
+    /// The positive separation for [`MateKind::Distance`]; absent for the other
+    /// kinds, which carry no scalar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// Optional sub-element keys (`brep:face:<shell>/<face>` or
+    /// `mesh:edge:<bits>`) for a face/edge mate. Absent/empty = component-origin
+    /// mate; otherwise exactly two non-empty keys.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_elements: Vec<Option<String>>,
+}
+
+/// The whole table, in creation order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MateTable {
+    rows: Vec<MateRow>,
+}
+
+impl MateTable {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn from_rows(rows: Vec<MateRow>) -> Result<Self, String> {
+        let table = Self { rows };
+        table.validate()?;
+        Ok(table)
+    }
+
+    pub fn rows(&self) -> &[MateRow] {
+        &self.rows
+    }
+
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.rows.len() > MATE_CAP {
+            return Err(format!(
+                "assembly.mate.cap: {} rows exceed the {MATE_CAP} budget",
+                self.rows.len()
+            ));
+        }
+        for (index, row) in self.rows.iter().enumerate() {
+            if row.components.len() != 2 {
+                return Err(format!(
+                    "assembly.mate.arity: row {index} needs 2 component ids, got {}",
+                    row.components.len()
+                ));
+            }
+            if row.components.contains(&0) {
+                return Err(format!(
+                    "assembly.mate.entity: row {index} names component id 0"
+                ));
+            }
+            if row.components[0] == row.components[1] {
+                return Err(format!(
+                    "assembly.mate.duplicate_entity: row {index} names the same component twice"
+                ));
+            }
+            if !row.sub_elements.is_empty()
+                && (row.sub_elements.len() != 2
+                    || row.sub_elements.iter().any(|key| {
+                        key.as_deref()
+                            .is_none_or(|key| key.trim().is_empty() || key.len() > 256)
+                    }))
+            {
+                return Err(format!(
+                    "assembly.mate.sub_element: row {index} needs two non-empty sub-element keys"
+                ));
+            }
+            match (row.kind, row.value) {
+                (MateKind::Distance, Some(value)) if value.is_finite() && value >= 0.0 => {}
+                (MateKind::Distance, Some(_)) => {
+                    return Err(format!(
+                        "assembly.mate.value: row {index} needs a finite, non-negative distance"
+                    ));
+                }
+                (MateKind::Distance, None) => {
+                    return Err(format!(
+                        "assembly.mate.value: row {index} is a distance mate without a value"
+                    ));
+                }
+                (_, Some(_)) => {
+                    return Err(format!(
+                        "assembly.mate.value: row {index} is not a distance mate but carries a value"
+                    ));
+                }
+                (_, None) => {}
+            }
+        }
+        Ok(())
+    }
+
+    pub fn to_json(&self) -> Vec<Value> {
+        self.rows
+            .iter()
+            .filter_map(|row| serde_json::to_value(row).ok())
+            .collect()
+    }
+
+    pub fn from_json(rows: &[Value]) -> Result<Self, String> {
+        if rows.len() > MATE_CAP {
+            return Err(format!(
+                "assembly.mate.cap: {} rows exceed the {MATE_CAP} budget",
+                rows.len()
+            ));
+        }
+        let mut decoded = Vec::with_capacity(rows.len());
+        for (index, row) in rows.iter().enumerate() {
+            let parsed: MateRow = serde_json::from_value(row.clone())
+                .map_err(|error| format!("assembly.mate.row: row {index}: {error}"))?;
+            decoded.push(parsed);
+        }
+        Self::from_rows(decoded)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(kind: MateKind, value: Option<f64>) -> MateRow {
+        MateRow {
+            kind,
+            components: vec![1, 2],
+            value,
+            sub_elements: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_kind_tokens_are_the_persisted_spelling() {
+        assert_eq!(MateKind::Coincident.token(), "coincident");
+        assert_eq!(MateKind::Distance.token(), "distance");
+        assert_eq!(MateKind::Parallel.token(), "parallel");
+    }
+
+    #[test]
+    fn a_distance_row_needs_a_finite_non_negative_value() {
+        assert!(MateTable::from_rows(vec![row(MateKind::Distance, Some(12.5))]).is_ok());
+        assert!(MateTable::from_rows(vec![row(MateKind::Distance, Some(0.0))]).is_ok());
+        for value in [None, Some(-1.0), Some(f64::NAN), Some(f64::INFINITY)] {
+            let error = MateTable::from_rows(vec![row(MateKind::Distance, value)])
+                .expect_err("invalid distance");
+            assert!(error.contains("assembly.mate.value"), "{error}");
+        }
+    }
+
+    #[test]
+    fn orientation_mates_carry_no_scalar() {
+        assert!(MateTable::from_rows(vec![row(MateKind::Coincident, None)]).is_ok());
+        assert!(MateTable::from_rows(vec![row(MateKind::Parallel, None)]).is_ok());
+        let error = MateTable::from_rows(vec![row(MateKind::Parallel, Some(3.0))])
+            .expect_err("parallel cannot carry a value");
+        assert!(error.contains("assembly.mate.value"), "{error}");
+    }
+
+    #[test]
+    fn a_sub_element_row_needs_two_non_empty_keys() {
+        let mut face = row(MateKind::Coincident, None);
+        face.sub_elements = vec![Some("brep:face:0/2".into()), Some("brep:face:0/0".into())];
+        assert!(MateTable::from_rows(vec![face]).is_ok());
+        for bad in [
+            vec![Some("brep:face:0/2".into())],
+            vec![Some("a".into()), None],
+            vec![Some("a".into()), Some("".into())],
+            vec![None, None],
+        ] {
+            let mut row = row(MateKind::Coincident, None);
+            row.sub_elements = bad;
+            assert!(MateTable::from_rows(vec![row]).is_err());
+        }
+    }
+
+    #[test]
+    fn json_omits_the_absent_scalar_and_decodes_both_forms() {
+        let table = MateTable::from_rows(vec![
+            row(MateKind::Distance, Some(7.0)),
+            row(MateKind::Parallel, None),
+        ])
+        .expect("table");
+        let json = table.to_json();
+        assert_eq!(json[0]["value"], serde_json::json!(7.0));
+        assert!(json[1].get("value").is_none(), "{}", json[1]);
+        assert_eq!(MateTable::from_json(&json).expect("decode"), table);
+        let legacy = serde_json::json!({ "kind": "parallel", "components": [3, 4] });
+        let decoded = MateTable::from_json(&[legacy]).expect("legacy row");
+        assert_eq!(decoded.rows()[0].kind, MateKind::Parallel);
+    }
+}

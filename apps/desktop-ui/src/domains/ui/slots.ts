@@ -41,6 +41,7 @@ export type TrayPanelKind =
   | 'instructor'
   | 'bimQuery'
   | 'mechanicalTree'
+  | 'assemblyMates'
   | 'configurations'
   | 'drawingSheets'
   | 'drawingFields'

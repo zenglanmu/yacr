@@ -170,6 +170,7 @@ pub use app_drawing_detail::DetailViewInput;
 pub use app_drawing_note::DrawNoteInput;
 pub use app_drawing_section::SectionViewInput;
 pub use app_extended_scale_list::ScaleListCommand;
+pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{AssemblyInsertComponent, SketchDimensionKind};
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{
@@ -710,6 +711,7 @@ pub trait Tool {
 
 mod app_drawing;
 
+mod app_assembly;
 mod app_drawing_bom;
 mod app_drawing_bom_columns;
 mod app_drawing_bom_derived;
@@ -729,6 +731,7 @@ mod app_measure_object;
 mod app_measure_vendor;
 mod app_shell;
 mod application;
+mod assembly;
 mod constraint;
 mod drawing_bom;
 mod drawing_title;

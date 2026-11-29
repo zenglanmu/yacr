@@ -26,6 +26,7 @@ export const DOMAIN_IDS: readonly DomainId[] = Object.freeze([
   'bim',
   'concept',
   'mechanical',
+  'assembly',
   'drawing',
 ]);
 

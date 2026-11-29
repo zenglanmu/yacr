@@ -571,6 +571,12 @@ pub enum CommandId {
     Lengthen,
     /// `INSERT` (Work-only): place an existing named block at one picked point; no block-table write. See `crate::app_drawing::insert_block`.
     InsertBlock,
+    /// `INSERTCOMPONENT` (Work-only): assembly component insert through the block path.
+    InsertComponent,
+    /// `MATE` (Work-only): one assembly mate between two component INSERTs.
+    Mate,
+    /// `DELMATE` (Work-only): delete mates touching the selected components.
+    DelMate,
     /// `MAKEDRAWING` (Work-only): create one drawing sheet with a title block
     /// and one projected model view.
     MakeDrawing,
