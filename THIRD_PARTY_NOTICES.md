@@ -88,6 +88,13 @@
   `utils`/`names`/`extras`（`extras` 只读 `rvt` 材质的 `colourSource`/`alphaSource`
   来源字段），因此不引入 `image` 及其编解码依赖；版本在 workspace 中**精确固定**（`=1.4.1`），
   **未修改上游源码**（未打补丁、未复制其源码）。
+- draco-oxide（`draco-oxide-decoder` / `draco-oxide-core` 0.1.0-alpha.12）：纯 Rust 的
+  Draco 几何解码器，**MIT OR Apache-2.0**，上游
+  <https://github.com/reearth/draco-oxide>。仅由 `cad-connector-gltf` 依赖，用于
+  `KHR_draco_mesh_compression` 的**解码**（`default-features = false` + `dequantize`，
+  不含编码器、点云与 `image`/OBJ 依赖）；版本在 workspace 中**精确固定**（`=0.1.0-alpha.12`），
+  **未修改上游源码、未打补丁、未做 vendoring**。它是 alpha 预发布版本：API 可能随 alpha 变动，
+  升级时必须重新跑 Draco 契约夹具（`fixtures/gltf/draco-triangle.glb`）。
 - base64 0.22.1：Base64 编解码，**MIT OR Apache-2.0**，上游
   <https://github.com/marshallpierce/rust-base64>。由 `cad-connector-gltf` 依赖
   （`.gltf` 的 `data:` buffer 解码与 JSON `.gltf` 的 buffer 内嵌为 base64 data URI）；

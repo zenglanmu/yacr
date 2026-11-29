@@ -16,7 +16,8 @@ use gltf::{
 
 use crate::buffers::ResolvedBuffer;
 use crate::geometry::{
-    apply, is_zero_area, local_matrix, multiply, normal_matrix, to_cad_frame, transform_normals,
+    apply, check_mesh_limits, is_zero_area, local_matrix, multiply, normal_matrix, to_cad_frame,
+    transform_normals,
 };
 use crate::pbr::{PbrChannels, PbrLosses};
 use crate::texture::{
@@ -46,6 +47,9 @@ pub(crate) const IDENTITY: [[f64; 4]; 4] = [
 /// Walks one scene and inserts one entity per triangle primitive.
 pub(crate) struct SceneWalker<'a> {
     document: &'a gltf::Document,
+    /// The same document as JSON, used for extensions the `gltf` crate does not
+    /// type (`KHR_draco_mesh_compression`).
+    json: &'a serde_json::Value,
     buffers: &'a [ResolvedBuffer<'a>],
     limits: &'a ImportLimits,
     cancelled: &'a dyn Fn() -> bool,
@@ -66,8 +70,10 @@ pub(crate) struct SceneWalker<'a> {
 }
 
 impl<'a> SceneWalker<'a> {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         document: &'a gltf::Document,
+        json: &'a serde_json::Value,
         buffers: &'a [ResolvedBuffer<'a>],
         limits: &'a ImportLimits,
         cancelled: &'a dyn Fn() -> bool,
@@ -77,6 +83,7 @@ impl<'a> SceneWalker<'a> {
     ) -> Self {
         SceneWalker {
             document,
+            json,
             buffers,
             limits,
             cancelled,
@@ -177,8 +184,17 @@ impl<'a> SceneWalker<'a> {
             }
         }
 
+        let draco = crate::draco::geometry(
+            self.json,
+            self.buffers,
+            mesh_index,
+            primitive.index(),
+            &label,
+            import,
+        )?;
         let mut build = build_primitive(
             primitive,
+            draco.as_ref(),
             world,
             self.buffers,
             self.limits,
@@ -510,6 +526,7 @@ fn record_losses(
 #[allow(clippy::too_many_arguments)]
 fn build_primitive(
     primitive: &Primitive<'_>,
+    draco: Option<&crate::draco::DracoGeometry>,
     world: &[[f64; 4]; 4],
     buffers: &[ResolvedBuffer<'_>],
     limits: &ImportLimits,
@@ -593,17 +610,34 @@ fn build_primitive(
         return Ok(build);
     }
     let reader = primitive.reader(|buffer| buffers.get(buffer.index()).map(|b| b.as_slice()));
-    let Some(positions) = reader.read_positions() else {
-        build.missing_positions = true;
-        return Ok(build);
+    let local: Vec<Point3> = match draco {
+        Some(geometry) if !geometry.positions.is_empty() => geometry
+            .positions
+            .iter()
+            .map(|position| Point3 {
+                x: f64::from(position[0]),
+                y: f64::from(position[1]),
+                z: f64::from(position[2]),
+            })
+            .collect(),
+        Some(_) => {
+            build.missing_positions = true;
+            return Ok(build);
+        }
+        None => {
+            let Some(positions) = reader.read_positions() else {
+                build.missing_positions = true;
+                return Ok(build);
+            };
+            positions
+                .map(|position| Point3 {
+                    x: f64::from(position[0]),
+                    y: f64::from(position[1]),
+                    z: f64::from(position[2]),
+                })
+                .collect()
+        }
     };
-    let local: Vec<Point3> = positions
-        .map(|position| Point3 {
-            x: f64::from(position[0]),
-            y: f64::from(position[1]),
-            z: f64::from(position[2]),
-        })
-        .collect();
     if local.len() > u32::MAX as usize {
         return Err(CadError::InvalidInput(format!(
             "a glTF primitive has {} vertices, over the u32 mesh index range",
@@ -622,25 +656,28 @@ fn build_primitive(
         vertices.push(to_cad_frame(world_point));
     }
 
-    let indices = match primitive.indices() {
-        Some(_) => match reader.read_indices() {
-            Some(indices) => indices.into_u32().collect::<Vec<u32>>(),
+    let indices = match draco {
+        Some(geometry) => geometry.indices.clone(),
+        None => match primitive.indices() {
+            Some(_) => match reader.read_indices() {
+                Some(indices) => indices.into_u32().collect::<Vec<u32>>(),
+                None => {
+                    return Err(CadError::CorruptData(format!(
+                        "{DIAG_TRIANGLE_INDEX_COUNT}: an index accessor is not an unsigned scalar"
+                    )));
+                }
+            },
             None => {
-                return Err(CadError::CorruptData(format!(
-                    "{DIAG_TRIANGLE_INDEX_COUNT}: an index accessor is not an unsigned scalar"
-                )));
+                if !vertices.len().is_multiple_of(3) {
+                    return Err(CadError::CorruptData(format!(
+                        "{DIAG_TRIANGLE_INDEX_COUNT}: a non-indexed triangle primitive has {} \
+                         vertices, not a multiple of 3",
+                        vertices.len()
+                    )));
+                }
+                (0..vertices.len() as u32).collect()
             }
         },
-        None => {
-            if !vertices.len().is_multiple_of(3) {
-                return Err(CadError::CorruptData(format!(
-                    "{DIAG_TRIANGLE_INDEX_COUNT}: a non-indexed triangle primitive has {} \
-                     vertices, not a multiple of 3",
-                    vertices.len()
-                )));
-            }
-            (0..vertices.len() as u32).collect()
-        }
     };
     if !indices.len().is_multiple_of(3) {
         return Err(CadError::CorruptData(format!(
@@ -672,15 +709,28 @@ fn build_primitive(
 
     let mut normals = Vec::new();
     if primitive.get(&Semantic::Normals).is_some() {
-        match reader.read_normals() {
-            Some(read) => {
-                let raw: Vec<Point3> = read
+        let raw: Option<Vec<Point3>> = match draco {
+            Some(geometry) => geometry.normals.as_ref().map(|normals| {
+                normals
+                    .iter()
                     .map(|normal| Point3 {
                         x: f64::from(normal[0]),
                         y: f64::from(normal[1]),
                         z: f64::from(normal[2]),
                     })
-                    .collect();
+                    .collect()
+            }),
+            None => reader.read_normals().map(|read| {
+                read.map(|normal| Point3 {
+                    x: f64::from(normal[0]),
+                    y: f64::from(normal[1]),
+                    z: f64::from(normal[2]),
+                })
+                .collect()
+            }),
+        };
+        match raw {
+            Some(raw) => {
                 let usable = if raw.len() == vertices.len() {
                     normal_matrix(world).and_then(|matrix| transform_normals(&raw, &matrix))
                 } else {
@@ -697,9 +747,14 @@ fn build_primitive(
 
     let mut colors = Vec::new();
     if primitive.get(&Semantic::Colors(0)).is_some() {
-        match reader.read_colors(0) {
-            Some(read) => {
-                let rgba: Vec<[f32; 4]> = read.into_rgba_f32().collect();
+        let rgba: Option<Vec<[f32; 4]>> = match draco {
+            Some(geometry) => geometry.colors.clone(),
+            None => reader
+                .read_colors(0)
+                .map(|read| read.into_rgba_f32().collect()),
+        };
+        match rgba {
+            Some(rgba) => {
                 if rgba.len() != vertices.len()
                     || rgba.iter().flatten().any(|value| !value.is_finite())
                 {
@@ -751,11 +806,18 @@ fn build_primitive(
                 }
             }
         }
-        let values: Option<Vec<[f64; 2]>> = reader.read_tex_coords(set).map(|read| {
-            read.into_f32()
-                .map(|uv| [f64::from(uv[0]), f64::from(uv[1])])
-                .collect()
-        });
+        let values: Option<Vec<[f64; 2]>> = match draco {
+            Some(geometry) => geometry.uvs.get(&set).map(|uvs| {
+                uvs.iter()
+                    .map(|uv| [f64::from(uv[0]), f64::from(uv[1])])
+                    .collect()
+            }),
+            None => reader.read_tex_coords(set).map(|read| {
+                read.into_f32()
+                    .map(|uv| [f64::from(uv[0]), f64::from(uv[1])])
+                    .collect()
+            }),
+        };
         // The whole set is kept or dropped: a partial list or a `NaN` component
         // would put the texture somewhere the document never authored it.
         match values {
@@ -922,24 +984,4 @@ pub(crate) fn linear_to_srgb_byte(linear: f32) -> u8 {
         1.055 * clamped.powf(1.0 / 2.4) - 0.055
     };
     (encoded * 255.0).round().clamp(0.0, 255.0) as u8
-}
-
-fn check_mesh_limits(limits: &ImportLimits, triangles: usize) -> CadResult<()> {
-    if let Some(max) = limits.max_mesh_faces {
-        if triangles > max {
-            return Err(CadError::InvalidInput(format!(
-                "a glTF primitive has {triangles} triangle(s), over the {max} face import limit"
-            )));
-        }
-    }
-    let indices = triangles.saturating_mul(3);
-    if let Some(max) = limits.max_mesh_face_indices {
-        if indices > max {
-            return Err(CadError::InvalidInput(format!(
-                "a glTF primitive has {indices} face corner indices, over the {max} face-index \
-                 import limit"
-            )));
-        }
-    }
-    Ok(())
 }

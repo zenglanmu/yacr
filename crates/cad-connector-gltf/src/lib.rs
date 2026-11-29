@@ -11,6 +11,14 @@
 //! world transforms are applied first (column-major composition).
 //!
 //! Losses are never silent:
+//! * `KHR_draco_mesh_compression` primitives are decoded with `draco-oxide`
+//!   before entering the same neutral-mesh pipeline. The extension is only
+//!   claimed when a primitive names it; a malformed stream is a named refusal
+//!   ([`DIAG_DRACO_DECODE`] / [`DIAG_DRACO_BUFFER`] /
+//!   [`DIAG_DRACO_ATTRIBUTE_MISSING`]), and an attribute with no neutral channel
+//!   (`JOINTS_0`, `WEIGHTS_0`, ...) is reported with
+//!   [`DIAG_DRACO_ATTRIBUTE_UNSUPPORTED`]. The document is still validated by
+//!   the `gltf` crate after only the Draco placeholders are filled in;
 //! * strip/fan primitives are skipped with [`DIAG_PRIMITIVE_MODE_UNSUPPORTED`]
 //!   (points/lines with [`DIAG_PRIMITIVE_MODE_IGNORED`]), both `Partial`;
 //! * a primitive without `POSITION` is [`DIAG_MESH_WITHOUT_POSITIONS`]; a file
@@ -79,6 +87,7 @@
 //! [`GltfContainer`] are re-exported at the crate root for the registry.
 
 mod buffers;
+mod draco;
 mod geometry;
 mod pbr;
 mod scene;
@@ -187,6 +196,14 @@ pub const DIAG_ANIMATION_IGNORED: &str = "import.gltf.animation_ignored";
 pub const DIAG_CAMERA_IGNORED: &str = "import.gltf.camera_ignored";
 /// Stable diagnostic code: a mesh is referenced by no node in the scene.
 pub const DIAG_UNREFERENCED_MESH: &str = "import.gltf.unreferenced_mesh";
+/// Stable refusal code: a `KHR_draco_mesh_compression` stream failed to decode.
+pub const DIAG_DRACO_DECODE: &str = "import.gltf.draco_decode";
+/// Stable refusal code: the extension names a Draco attribute the stream lacks.
+pub const DIAG_DRACO_ATTRIBUTE_MISSING: &str = "import.gltf.draco_attribute_missing";
+/// Stable diagnostic code: a Draco attribute has no neutral-mesh channel.
+pub const DIAG_DRACO_ATTRIBUTE_UNSUPPORTED: &str = "import.gltf.draco_attribute_unsupported";
+/// Stable refusal code: a Draco bufferView is missing or out of range.
+pub const DIAG_DRACO_BUFFER: &str = "import.gltf.draco_buffer";
 
 /// The glTF connector descriptor.
 ///
@@ -314,7 +331,7 @@ impl Importer for GltfImporter {
         // its getters answer with spec defaults, so the authored keys are read
         // from this value.
         let json = document_json(&request.bytes)?;
-        let json: serde_json::Value = serde_json::from_slice(&json)
+        let mut json: serde_json::Value = serde_json::from_slice(&json)
             .map_err(|error| CadError::CorruptData(format!("{DIAG_PARSE}: {error}")))?;
         check_asset_version(&json)?;
         let transformed_materials = texture::transform_materials(&json);
@@ -325,7 +342,13 @@ impl Importer for GltfImporter {
         // than silently reinterpreted.
         let wrap_declarations = texture::wrap_declarations(&json);
 
-        let gltf = gltf::Gltf::from_slice(&request.bytes)
+        // A Draco primitive's accessors have no bufferView and its required
+        // extension is unknown to the `gltf` crate. Rewrite only those two facts
+        // so the crate's ordinary validator still checks everything else; the
+        // geometry itself is decoded from the extension's compressed bytes.
+        let prepared = draco::prepare_document(&mut json, &request.bytes)?;
+        let gltf_bytes = prepared.as_deref().unwrap_or(&request.bytes);
+        let gltf = gltf::Gltf::from_slice(gltf_bytes)
             .map_err(|error| CadError::CorruptData(format!("{DIAG_PARSE}: {error}")))?;
         if cancelled() {
             return Err(CadError::Cancelled);
@@ -346,6 +369,7 @@ impl Importer for GltfImporter {
         let mut import = MeshImport::new(request, GLTF_MESH_TYPE_KEY)?;
         let mut walker = SceneWalker::new(
             &gltf.document,
+            &json,
             &buffers,
             &request.limits,
             cancelled,

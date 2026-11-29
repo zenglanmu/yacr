@@ -325,6 +325,67 @@ fn only_style(drawing: &ImportedDrawing) -> cad_db::EntityRenderAttributes {
 }
 
 #[test]
+fn draco_compressed_glb_decodes_into_a_mesh() {
+    // `fixtures/gltf/draco-triangle.glb` is one triangle whose POSITION,
+    // NORMAL and TEXCOORD_0 attributes and indices live only in a
+    // `KHR_draco_mesh_compression` stream; the glTF accessors carry no
+    // bufferView. It is the end-to-end contract for the Draco path.
+    let bytes = include_bytes!("../../../fixtures/gltf/draco-triangle.glb").to_vec();
+    let drawing = import(bytes).expect("a Draco-compressed GLB imports");
+    let meshes = meshes(&drawing);
+    assert_eq!(meshes.len(), 1, "one Draco primitive becomes one entity");
+    let mesh = meshes[0];
+    assert_eq!(mesh.triangles.len(), 1);
+    assert_eq!(mesh.vertices.len(), 3);
+    assert_eq!(mesh.normals.len(), 3);
+    assert!(
+        mesh.uvs.is_empty(),
+        "a material with no texture samples no UV set, exactly as in the uncompressed path"
+    );
+    assert!(mesh.texture.is_none());
+    assert!(
+        mesh.pbr.is_some(),
+        "the authored metallic/roughness factors apply"
+    );
+    let mut xyz: Vec<[f64; 3]> = mesh
+        .vertices
+        .iter()
+        .map(|point| [point.x, point.y, point.z])
+        .collect();
+    xyz.sort_by(|left, right| left.partial_cmp(right).expect("finite vertices"));
+    assert_eq!(
+        xyz,
+        vec![[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]],
+        "Draco positions are transformed into the CAD +Z-up frame like any other primitive"
+    );
+    assert_eq!(drawing.report.completeness, Completeness::Complete);
+    assert!(
+        !codes(&drawing)
+            .iter()
+            .any(|code| code.starts_with("import.gltf.draco")),
+        "a valid Draco stream reports no Draco loss"
+    );
+}
+
+#[test]
+fn draco_json_gltf_with_an_embedded_buffer_decodes() {
+    // The same Draco primitive as `draco-triangle.glb`, but as a JSON `.gltf`
+    // whose BIN chunk is an embedded base64 data URI. This is the branch where
+    // `prepare_document` re-serializes the document instead of rebuilding a GLB.
+    let bytes = include_bytes!("../../../fixtures/gltf/draco-triangle.glb");
+    let glb = gltf::binary::Glb::from_slice(bytes).expect("fixture is a GLB");
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&glb.json).expect("fixture JSON parses");
+    let bin = glb.bin.as_ref().expect("fixture has a BIN chunk");
+    let payload = base64::engine::general_purpose::STANDARD.encode(bin);
+    json["buffers"][0]["uri"] =
+        serde_json::Value::String(format!("data:application/octet-stream;base64,{payload}"));
+    let document = serde_json::to_vec(&json).expect("JSON .gltf is serialized");
+    let drawing = import(document).expect("a Draco JSON .gltf imports");
+    assert_eq!(meshes(&drawing)[0].triangles.len(), 1);
+}
+
+#[test]
 fn glb_triangle_imports_in_the_cad_frame() {
     let bytes = glb(
         &triangle_json(TRIANGLE_PRIMITIVE, r#"{"byteLength":42}"#),

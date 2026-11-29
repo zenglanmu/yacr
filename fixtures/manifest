@@ -645,6 +645,28 @@
       ]
     },
     {
+      "id": "synthetic-gltf-draco-triangle",
+      "path": "fixtures/gltf/draco-triangle.glb",
+      "sha256": "b7e5cd5b387b65da67e4e388696fd15c4e6acadad7fd5835d047b4952f97d039",
+      "dwg_version": "n/a (binary glTF 2.0)",
+      "source": "synthetic, authored in this repository (draco-oxide 0.1.0-alpha.12 encoder)",
+      "provenance": {
+        "origin": "yacr repository",
+        "authorization": "synthetic; authored for this repository, no vendor data",
+        "licence": "same as the repository"
+      },
+      "authorized": true,
+      "synthetic": true,
+      "entity_types": [
+        "MESH"
+      ],
+      "expected": "success",
+      "known_limits": [
+        "One Draco-compressed triangle with KHR_draco_mesh_compression in extensionsRequired; it exercises the Draco decode path only.",
+        "No textures, units or animations. Contract fixture only, not compatibility evidence."
+      ]
+    },
+    {
       "id": "cadmpeg-step-ap214-sheet",
       "path": "fixtures/step/ap214-sheet.p21",
       "sha256": "386b95e5abf75a121aac57546cae90fda35d7408e38ee7650e3407268d24f2ed",

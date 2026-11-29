@@ -337,3 +337,99 @@ fn placement_normal_matrix_handles_translation_and_scale() {
         Some([[0.5, 0.0, 0.0], [0.0, 0.5, 0.0], [0.0, 0.0, 0.5],])
     );
 }
+
+/// Assert the common outcome of a salvaged AP214 sheet: one triangle, Partial,
+/// with the repair diagnostic and without the no-B-rep refusal.
+fn assert_salvaged_sheet(drawing: &cad_connector_core::ImportedDrawing) {
+    let meshes = meshes(drawing);
+    assert_eq!(meshes.len(), 1, "one B-rep body becomes one entity");
+    assert_eq!(triangle_total(&meshes), 1, "the sheet is one triangle");
+    assert!(
+        matches!(drawing.report.completeness, Completeness::Partial(_)),
+        "a salvaged loop cannot be a complete import: {:?}",
+        drawing.report.completeness
+    );
+    let codes = diagnostic_codes(drawing);
+    assert!(
+        codes.contains(&LOOP_ORDER_REPAIRED),
+        "the repair is recorded, got {codes:?}"
+    );
+    assert!(
+        !codes.contains(&NO_BREP_FACES),
+        "the salvaged import must not refuse, got {codes:?}"
+    );
+}
+
+#[test]
+fn a_loop_with_its_oriented_edges_out_of_sequence_is_salvaged() {
+    let text = fixture_text("ap214-sheet.p21").replace(
+        "#25=EDGE_LOOP('',(#22,#23,#24));",
+        "#25=EDGE_LOOP('',(#22,#24,#23));",
+    );
+    let drawing = StepImporter::new()
+        .import(&request_bytes(text.into_bytes()), &|| false)
+        .expect("the reordered loop is repaired and imports");
+    assert_salvaged_sheet(&drawing);
+}
+
+#[test]
+fn a_loop_with_its_closing_edge_reversed_is_salvaged() {
+    let text = fixture_text("ap214-sheet.p21").replace(
+        "#24=ORIENTED_EDGE('',*,*,#21,.T.);",
+        "#24=ORIENTED_EDGE('',*,*,#21,.F.);",
+    );
+    let drawing = StepImporter::new()
+        .import(&request_bytes(text.into_bytes()), &|| false)
+        .expect("the reversed closing edge is repaired and imports");
+    assert_salvaged_sheet(&drawing);
+}
+
+#[test]
+fn a_clockwise_loop_with_a_broken_sequence_is_reoriented() {
+    // Reverse the first oriented edge so the repaired traversal runs clockwise,
+    // and list the loop out of sequence so the continuity salvage still fires.
+    let text = fixture_text("ap214-sheet.p21")
+        .replace(
+            "#22=ORIENTED_EDGE('',*,*,#19,.T.);",
+            "#22=ORIENTED_EDGE('',*,*,#19,.F.);",
+        )
+        .replace(
+            "#25=EDGE_LOOP('',(#22,#23,#24));",
+            "#25=EDGE_LOOP('',(#22,#24,#23));",
+        );
+    let (_, repair) = salvage::normalize(text.as_bytes()).expect("the loop is repaired");
+    assert!(
+        repair.oriented >= 1,
+        "the clockwise traversal is reversed: {repair:?}"
+    );
+    let drawing = StepImporter::new()
+        .import(&request_bytes(text.into_bytes()), &|| false)
+        .expect("the re-oriented sheet imports");
+    assert_salvaged_sheet(&drawing);
+}
+
+#[test]
+fn a_valid_loop_is_not_reported_as_repaired() {
+    let drawing = StepImporter::new()
+        .import(&request_bytes(fixture("ap214-sheet.p21")), &|| false)
+        .expect("AP214 sheet imports");
+    let codes = diagnostic_codes(&drawing);
+    assert!(
+        !codes.contains(&LOOP_ORDER_REPAIRED),
+        "a valid loop must not be edited, got {codes:?}"
+    );
+}
+
+#[test]
+fn a_loop_that_is_not_a_single_cycle_is_left_untouched() {
+    // Break the triangle: edge #19 collapses to a self-loop, so no closed
+    // traversal uses all three edges and the normalizer must not rewrite them.
+    let text = fixture_text("ap214-sheet.p21").replace(
+        "#19=EDGE_CURVE('',#6,#7,#57,.T.);",
+        "#19=EDGE_CURVE('',#6,#6,#57,.T.);",
+    );
+    assert!(
+        salvage::normalize(text.as_bytes()).is_none(),
+        "a non-cycle loop is not rewritten"
+    );
+}

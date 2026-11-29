@@ -231,6 +231,12 @@ cadkit-core = { version = "=0.5.4" }
 # `image` importer, which this lane never needs, and keeps `utils`/`names`.
 rvt = "=0.25.0"
 gltf = { version = "=1.4.1", default-features = false, features = ["utils", "names", "extras"] }
+# `KHR_draco_mesh_compression` decoder for the glTF importer: pure-Rust
+# (MIT OR Apache-2.0), wasm-safe, mesh-only (no encoder, no point-cloud tier).
+# The glTF crate does not decode Draco, and a required Draco extension is a
+# hard parse failure otherwise.
+draco-oxide-decoder = { version = "=0.1.0-alpha.12", default-features = false, features = ["dequantize"] }
+draco-oxide-core = "=0.1.0-alpha.12"
 
 # SketchUp `.skp` connector (`cad-connector-skp`). **GPL-3.0-only**, pure Rust with a
 # single `miniz_oxide` dependency (sha-free, wasm-safe). The workspace licence is

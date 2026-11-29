@@ -9,6 +9,7 @@
 //! file inside the repository's line ceiling; they are also the only place the
 //! column-major/row-major conversion appears, so a frame bug has one home.
 
+use cad_connector_core::ImportLimits;
 use cad_domain::{CadError, CadResult, Point3};
 use gltf::Node;
 
@@ -138,4 +139,24 @@ pub(crate) fn transform_normals(normals: &[Point3], matrix: &[[f64; 3]; 3]) -> O
         });
     }
     Some(out)
+}
+
+pub(crate) fn check_mesh_limits(limits: &ImportLimits, triangles: usize) -> CadResult<()> {
+    if let Some(max) = limits.max_mesh_faces {
+        if triangles > max {
+            return Err(CadError::InvalidInput(format!(
+                "a glTF primitive has {triangles} triangle(s), over the {max} face import limit"
+            )));
+        }
+    }
+    let indices = triangles.saturating_mul(3);
+    if let Some(max) = limits.max_mesh_face_indices {
+        if indices > max {
+            return Err(CadError::InvalidInput(format!(
+                "a glTF primitive has {indices} face corner indices, over the {max} face-index \
+                 import limit"
+            )));
+        }
+    }
+    Ok(())
 }

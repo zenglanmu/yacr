@@ -22,6 +22,21 @@
 //! * A file whose every face is refused is a [`CadError::Unsupported`], never an
 //!   empty success.
 //!
+//! **Bounded loop-order salvage.** Some AP214 producers emit `EDGE_LOOP`
+//! records whose `ORIENTED_EDGE` members are out of sequence (and sometimes
+//! with a reversed `.T.`/`.F.` flag) even though each loop's undirected edge
+//! set is a single closed cycle; cadmpeg then rejects every topology root with
+//! `topology.root-rejected: ... edge loop continuity ...` and transfers no
+//! face. When the report carries such a continuity rejection, [`salvage`]
+//! reorders each repairable loop in the Part 21 text and flips only the flags
+//! it must, then decodes again. It also reverses a repaired loop whose Newell
+//! normal disagrees with its `PLANE` surface and `FACE_OUTER_BOUND`/
+//! `FACE_BOUND` role: cadmpeg classifies a clockwise loop as a hole and refuses
+//! a face that has only holes. Coordinates, curves and face ids are never
+//! edited. A successful repair records [`LOOP_ORDER_REPAIRED`] and makes the
+//! import `Partial`; if the reordered text still yields no face, the original
+//! decode result is kept and [`NO_BREP_FACES`] fires exactly as before.
+//!
 //! Two facts come from the verified `cadmpeg-ir` 0.6.12 source, not from
 //! guesses:
 //!
@@ -58,9 +73,9 @@
 //! cannot decode IFC as AP203/AP214/AP242 either.
 
 mod placement;
+mod salvage;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Cursor;
 
 use cad_connector_core::{
     compute_identity, ifc_schema, ConnectorDescriptor, ImportCapability, ImportLimits, ImportPhase,
@@ -69,13 +84,11 @@ use cad_connector_core::{
 };
 use cad_db::EntityColor;
 use cad_domain::{CadError, CadResult, Diagnostic, Mesh, Point3, Unit, UnitContext};
-use cadmpeg_codec_step::StepCodec;
 use cadmpeg_ir::document::CadIr;
 use cadmpeg_ir::ids::FaceId;
 use cadmpeg_ir::report::decode::DecodeReport;
 use cadmpeg_ir::report::Severity;
 use cadmpeg_ir::topology::{Body, Region, Shell};
-use cadmpeg_ir::{Codec, DecodeOptions};
 use cadmpeg_tessellate::{Options as TessellationOptions, Tessellator};
 
 use placement::{placements_of, resolve_body_placements, Affine, PlacementPlan};
@@ -98,6 +111,8 @@ pub const DIAG_BODY_UNINSTANTIATED: &str = "import.step.body_uninstantiated";
 pub const DIAG_UNITS_CANONICALISED: &str = "import.step.units_canonicalised";
 /// Stable diagnostic code: the decode could not resolve the length unit.
 pub const DIAG_UNITS_UNKNOWN: &str = "import.step.units_unknown";
+/// Stable diagnostic code: `EDGE_LOOP` members were reordered to close the loop.
+pub const LOOP_ORDER_REPAIRED: &str = "import.step.loop_order_repaired";
 /// Stable refusal code: a body placement could not be resolved honestly.
 pub const ASSEMBLY_PLACEMENT_UNSUPPORTED: &str = "import.step.assembly_placement_unsupported";
 /// Stable refusal code: the file holds no B-rep face to tessellate.
@@ -213,11 +228,7 @@ impl Importer for StepImporter {
             message: None,
         });
 
-        let decoded = StepCodec::default()
-            .decode(
-                &mut Cursor::new(request.bytes.as_ref()),
-                &DecodeOptions::default(),
-            )
+        let (decoded, repair) = salvage::decode(&request.bytes)
             .map_err(|error| CadError::CorruptData(format!("STEP decode failed: {error}")))?;
         if cancelled() {
             return Err(CadError::Cancelled);
@@ -285,6 +296,26 @@ impl Importer for StepImporter {
         ));
 
         let mut import = MeshImport::new(request, STEP_MESH_TYPE_KEY)?;
+        if let Some(repair) = &repair {
+            let detail = format!(
+                "{} EDGE_LOOP record(s) were reordered, {} orientation flag(s) flipped, and \
+                 {} loop traversal(s) reversed so each loop is a single closed cycle with the \
+                 orientation its FACE_OUTER_BOUND/FACE_BOUND requires; coordinates, curves and \
+                 face ids were not changed",
+                repair.loops, repair.flips, repair.oriented
+            );
+            import.record(
+                Diagnostic {
+                    object: None,
+                    code: LOOP_ORDER_REPAIRED.into(),
+                    message: format!(
+                        "the source listed consecutive ORIENTED_EDGE members out of sequence \
+                         and/or with a reversed orientation flag: {detail}"
+                    ),
+                },
+                Some(detail),
+            );
+        }
         if length_unit_unresolved {
             import.record(
                 Diagnostic {
