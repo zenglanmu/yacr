@@ -790,6 +790,17 @@ pub enum CommandPayload {
     /// The requested driving dimension of `DIMCONSTRAINT`.
     SketchDimension(crate::SketchDimensionKind, f64),
     InsertComponent(crate::AssemblyInsertComponent),
+    DrawingTitle(crate::DrawingTitleInput),
+    DrawingView(String),
+    SectionView(crate::SectionViewInput),
+    DetailView(crate::DetailViewInput),
+    DrawNote(crate::DrawNoteInput),
+    BomColumn(crate::BomColumnInput),
+    BomDerived(crate::BomDerivedInput),
+    BomTemplatePreset(crate::BomTemplatePresetInput),
+    BomSet(crate::BomSetInput),
+    BomTemplate(crate::BomTemplateInput),
+    BomDelete(u32),
     EdgeColor(EdgeColorCommand),
     /// The typed `SHADOWS`/`FOG` line.
     Display(DisplayCommand),

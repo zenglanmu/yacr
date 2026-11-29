@@ -54,6 +54,14 @@ pub struct SessionState {
     pub selection: SelectionSet,
     /// Session 2D constraint relations (ADR-0054); cleared on New/Open/Close.
     pub constraint_relations: Vec<ConstraintRelation>,
+    /// Editable BOM table per paper sheet.
+    pub drawing_bom: Vec<crate::DrawingBomTable>,
+    /// Extra BOM columns.
+    pub bom_columns: Vec<crate::BomColumn>,
+    /// Derived BOM columns (minor 50).
+    pub bom_derived: Vec<crate::BomDerivedColumn>,
+    /// Named BOM templates (minor 54).
+    pub bom_templates: Vec<crate::BomTemplatePreset>,
     /// Temporary layer visibility. Never the drawing's layer table (F03).
     pub layer_overrides: LayerOverrideSet,
     /// Session hidden set (`HIDEOBJECTS`/`ISOLATEOBJECTS`); never persisted; filtered from picking and published as `OverlayInputs.hidden`.
@@ -98,10 +106,8 @@ pub struct SessionState {
     pub backend: BackendChoice,
     /// The session's active layer for new drawing entities (spec F-EDIT).
     ///
-    /// Purely session state: it selects where [`CommandId::CreateLine`] /
-    /// [`CommandId::CreateCircle`] place a new entity and never mutates the
-    /// drawing's layer table. The default is layer `0`, which every drawing is
-    /// required to have; a create naming a layer the database does not contain
+    /// Purely session state: it selects where [`CommandId::CreateLine`] / [`CommandId::CreateCircle`] place a new entity and never mutates the
+    /// drawing's layer table. The default is layer `0`, which every drawing is required to have; a create naming a layer the database does not contain
     /// is an explicit `InvalidInput` rather than a silent fallback.
     pub active_layer: LayerId,
     /// The session's current **dimension style name** (`DIMSTYLE SET <name>`).
@@ -278,6 +284,10 @@ impl SessionState {
             active_space: SpaceId::Model,
             selection: SelectionSet::new(),
             constraint_relations: Vec::new(),
+            drawing_bom: Vec::new(),
+            bom_columns: Vec::new(),
+            bom_derived: Vec::new(),
+            bom_templates: Vec::new(),
             layer_overrides: LayerOverrideSet::new(),
             hidden_entities: SelectionSet::new(),
             refedit: RefEditSession::default(),

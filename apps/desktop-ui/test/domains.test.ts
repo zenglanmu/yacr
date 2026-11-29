@@ -46,8 +46,8 @@ test('a status token is read verbatim and anything else stays drafting', () => {
   assert.equal(domainOf(null), DEFAULT_DOMAIN);
 });
 
-test('all four domains are wired profiles; none is a placeholder', () => {
-  assert.deepEqual([...DOMAIN_IDS], ['cad2d', 'bim', 'concept', 'mechanical']);
+test('all six domains are wired profiles; none is a placeholder', () => {
+  assert.deepEqual([...DOMAIN_IDS], ['cad2d', 'bim', 'concept', 'mechanical', 'assembly', 'drawing']);
   for (const id of DOMAIN_IDS) assert.equal(DOMAIN_PROFILES[id].id, id);
   assert.deepEqual(
     {
@@ -98,6 +98,18 @@ test('all four domains are wired profiles; none is a placeholder', () => {
     { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'SolidWorks docks its tree on the left');
+  // Drawing follows the SolidWorks drawing document: a CommandManager band and
+  // a left sheet tray, without a command line.
+  assert.deepEqual(
+    {
+      ribbon: DOMAIN_PROFILES.drawing.ribbon,
+      surface: DOMAIN_PROFILES.drawing.surface,
+      commandLine: DOMAIN_PROFILES.drawing.commandLine,
+      placeholder: DOMAIN_PROFILES.drawing.placeholder,
+    },
+    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
+  );
+  assert.equal(DOMAIN_PROFILES.drawing.traySide, 'left');
   for (const id of DOMAIN_IDS) {
     assert.equal(DOMAIN_PROFILES[id].placeholder, false, `${id} must be a wired profile`);
   }

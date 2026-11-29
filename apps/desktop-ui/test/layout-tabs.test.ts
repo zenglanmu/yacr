@@ -63,7 +63,80 @@ test('one layout adds one paper tab in drawing order', () => {
   assert.equal(tabs[1].command, 'SPACE #3');
 });
 
+test('the title-block fields travel on each layout and malformed rows are refused', () => {
+  const titled = status({
+    layouts: [layout({
+      titleFields: [
+        { field: 'title', value: 'ACCEPTANCE PART' },
+        { field: 'sheet', value: 'SHEET 1/1' },
+        { field: 'scale', value: 'SCALE 1:2.00' },
+      ],
+    })],
+    activeSpace: { kind: 'paper', id: 3 },
+  });
+  const parsed = parseCadStatus(titled);
+  assert.equal(parsed.layouts?.[0].titleFields?.[0].value, 'ACCEPTANCE PART');
+  assert.equal(parsed.layouts?.[0].titleFields?.[2].field, 'scale');
+  assert.throws(
+    () => parseCadStatus(status({
+      layouts: [layout({ titleFields: [{ field: 'title', value: 3 }] })],
+      activeSpace: { kind: 'paper', id: 3 },
+    })),
+    /CAD_STATUS_INVALID/,
+  );
+});
 
+test('editable BOM rows travel on the status and are validated', () => {
+  const withBom = status({
+    drawingBom: {
+      sheet: 3,
+      rows: [
+        { item: 1, part: 'PART_A', quantity: 5, derived: { TOTAL: '10.00' } },
+        { item: 2, part: 'PART_B', quantity: 1 },
+      ],
+      headers: ['ITEM', 'PART NAME', 'QTY'],
+      widths: [20, 95, 30],
+      textHeight: 4.5,
+      extraColumns: [{ key: 'MATERIAL', header: 'MATERIAL', width: 35 }],
+      derivedColumns: [{ key: 'TOTAL', header: 'TOTAL', width: 30, source: 'MATERIAL' }],
+      templates: ['WELD-STD'],
+      rollup: false,
+      sources: 0,
+    },
+    layouts: [layout()],
+    activeSpace: { kind: 'paper', id: 3 },
+  });
+  const parsed = parseCadStatus(withBom);
+  assert.equal(parsed.drawingBom?.rows[0].quantity, 5);
+  assert.equal(parsed.drawingBom?.rows[1].part, 'PART_B');
+  assert.equal(parsed.drawingBom?.headers[1], 'PART NAME');
+  assert.equal(parsed.drawingBom?.widths[2], 30);
+  assert.equal(parsed.drawingBom?.textHeight, 4.5);
+  assert.equal(parsed.drawingBom?.extraColumns[0].key, 'MATERIAL');
+  assert.equal(parsed.drawingBom?.rollup, false);
+  assert.equal(parsed.drawingBom?.derivedColumns[0].source, 'MATERIAL');
+  assert.deepEqual(parsed.drawingBom?.templates, ['WELD-STD']);
+  assert.equal(parsed.drawingBom?.rows[0].derived?.TOTAL, '10.00');
+  assert.throws(
+    () => parseCadStatus(status({ drawingBom: { sheet: 3, rows: [{ item: 0, part: 'A', quantity: 1 }] } })),
+    /CAD_STATUS_INVALID/,
+  );
+  assert.throws(
+    () =>
+      parseCadStatus(
+        status({
+          drawingBom: {
+            sheet: 3,
+            rows: [{ item: 1, part: 'A', quantity: 1 }],
+            headers: ['ITEM', 'PART', 'QTY'],
+            widths: [20, 95, 0],
+            textHeight: 4,
+          },
+        }),
+      ),
+    /CAD_STATUS_INVALID/,
+  );
+});
 
 test('many layouts keep the host order and each keeps its own command', () => {
   const rows = [

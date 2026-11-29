@@ -799,6 +799,12 @@ function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'instructor': return <InstructorBody />;
     case 'bimQuery': return <BimQueryBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;
+    case 'drawingSheets': return <DrawingSheetsBody />;
+    case 'drawingFields': return <DrawingFieldsBody />;
+    case 'drawingSection': return <DrawingSectionBody />;
+    case 'drawingDetail': return <DrawingDetailBody />;
+    case 'drawingNote': return <DrawingNoteBody />;
+    case 'drawingBom': return <DrawingBomBody />;
     case 'materials': return <MaterialsBody />;
     case 'scenes': return <ScenesBody />;
     case 'soften': return <SoftenBody />;

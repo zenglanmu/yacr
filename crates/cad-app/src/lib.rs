@@ -165,9 +165,21 @@ pub mod view_states;
 pub use api::{
     ApiOutcome, ApiRequest, ApiTarget, EntityEdit, NewEntity, RawCommandTrace, TracedCommandOutcome,
 };
+pub use app_drawing_bom_columns::BomColumnInput;
+pub use app_drawing_detail::DetailViewInput;
+pub use app_drawing_note::DrawNoteInput;
+pub use app_drawing_section::SectionViewInput;
 pub use app_extended_scale_list::ScaleListCommand;
 pub use command_payload::{AssemblyInsertComponent, SketchDimensionKind};
 pub use constraint::{ConstraintRelation, SketchConstraint};
+pub use drawing_bom::{
+    BomColumn, BomDerivedColumn, BomDerivedInput, BomRow, BomSetInput, BomTemplate,
+    BomTemplateInput, BomTemplatePreset, BomTemplatePresetInput, DrawingBomTable,
+    DEFAULT_DERIVED_WIDTH, DEFAULT_EXTRA_WIDTH,
+};
+pub use drawing_title::{
+    title_fields as drawing_title_fields, DrawingTitleInput, DrawingTitleValue,
+};
 
 pub use app_extended_w9_reports::install_outline_fonts;
 pub use app_measure_object::FULL_TURN_TOLERANCE_RADIANS;
@@ -695,6 +707,17 @@ pub trait Tool {
 
 mod app_drawing;
 
+mod app_drawing_bom;
+mod app_drawing_bom_columns;
+mod app_drawing_bom_derived;
+mod app_drawing_bom_edit;
+mod app_drawing_bom_rollup;
+mod app_drawing_bom_templates;
+mod app_drawing_detail;
+mod app_drawing_note;
+mod app_drawing_section;
+mod app_drawing_sheet;
+mod app_drawing_view;
 mod app_history;
 mod app_massprop;
 mod app_measure;
@@ -702,6 +725,8 @@ mod app_measure_object;
 mod app_measure_vendor;
 mod application;
 mod constraint;
+mod drawing_bom;
+mod drawing_title;
 mod layers_isolate;
 
 #[cfg(not(target_arch = "wasm32"))]

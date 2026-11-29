@@ -1,0 +1,225 @@
+//! `BOMROLLUP`: aggregate every sheet's BOM rows into a read-only table on the
+//! active sheet.
+//!
+//! The aggregate sums `QTY` per part name across the non-roll-up tables and
+//! renumbers items by part name. Extra columns (DESCRIPTION/MATERIAL/…) are
+//! deliberately **not** rolled up: the resulting table is read-only and only
+//! carries ITEM/PART/QTY, documented as a pending derived-column slice. The
+//! table persists as `tables/bom-rollup.json` (minor 43) with its source sheets
+//! so a reopen keeps the provenance; re-running the command refreshes it.
+
+use crate::app_drawing::next_transaction_id;
+use crate::*;
+
+use cad_db::DbEntity;
+use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
+
+fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
+    CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// One roll-up grid row on the wire (`sources` is per table).
+pub(crate) fn rollup_to_json(table: &crate::DrawingBomTable) -> serde_json::Value {
+    serde_json::json!({
+        "sheet": table.sheet.0,
+        "sources": table.sources.iter().map(|layout| layout.0).collect::<Vec<_>>(),
+        "rows": table
+            .rows
+            .iter()
+            .map(|row| serde_json::json!({
+                "item": row.item,
+                "part": row.part,
+                "quantity": row.quantity,
+            }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+pub(crate) fn rollup_from_json(row: &serde_json::Value) -> Result<crate::DrawingBomTable, String> {
+    let object = row
+        .as_object()
+        .ok_or_else(|| "drawing.bom_rollup_row: the row is not an object".to_string())?;
+    let sheet = object
+        .get("sheet")
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| "drawing.bom_rollup_row: the row has no sheet".to_string())?
+        as u128;
+    let sources = object
+        .get("sources")
+        .and_then(serde_json::Value::as_array)
+        .map(|sources| {
+            sources
+                .iter()
+                .filter_map(serde_json::Value::as_u64)
+                .map(|id| LayoutId(id as u128))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let rows = object
+        .get("rows")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "drawing.bom_rollup_row: the row has no rows".to_string())?;
+    let mut bom_rows = Vec::with_capacity(rows.len());
+    for (index, entry) in rows.iter().enumerate() {
+        let item = entry
+            .get("item")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|value| u32::try_from(value).ok())
+            .ok_or_else(|| format!("drawing.bom_rollup_row: row {index} has no item"))?;
+        let part = entry
+            .get("part")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| format!("drawing.bom_rollup_row: row {index} has no part"))?
+            .to_string();
+        let quantity = entry
+            .get("quantity")
+            .and_then(serde_json::Value::as_u64)
+            .ok_or_else(|| format!("drawing.bom_rollup_row: row {index} has no quantity"))?;
+        bom_rows.push(crate::BomRow {
+            item,
+            part,
+            quantity,
+            values: Default::default(),
+        });
+    }
+    let mut table = crate::DrawingBomTable::new(LayoutId(sheet), bom_rows)?;
+    table.rollup = true;
+    table.sources = sources;
+    Ok(table)
+}
+
+impl Application {
+    /// `BOMROLLUP`: aggregate every other sheet's rows onto the active sheet.
+    pub(crate) fn bom_rollup(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        crate::app_utility::require_none_payload(command, "BOMROLLUP")?;
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "BOMROLLUP writes onto the active paper sheet; switch to a sheet first",
+            ));
+        };
+        if session
+            .drawing_bom
+            .iter()
+            .any(|table| table.sheet == layout)
+        {
+            return Err(invalid(
+                "drawing.bom_exists",
+                "the active sheet already has a BOM table; add a new sheet for the roll-up",
+            ));
+        }
+        let sources: Vec<LayoutId> = session
+            .drawing_bom
+            .iter()
+            .filter(|table| !table.rollup && table.sheet != layout)
+            .map(|table| table.sheet)
+            .collect();
+        if sources.is_empty() {
+            return Err(invalid(
+                "drawing.bom_rollup_sources",
+                "BOMROLLUP needs at least one other sheet with an inserted BOM",
+            ));
+        }
+        let mut totals: std::collections::BTreeMap<String, u64> = Default::default();
+        for table in session
+            .drawing_bom
+            .iter()
+            .filter(|table| !table.rollup && table.sheet != layout)
+        {
+            for row in &table.rows {
+                let total = totals.entry(row.part.clone()).or_insert(0);
+                *total = total.saturating_add(row.quantity);
+            }
+        }
+        if totals.len() > crate::drawing_bom::BOM_CAP {
+            return Err(invalid(
+                "drawing.bom_cap",
+                format!(
+                    "the roll-up has {} parts, over the {} row budget",
+                    totals.len(),
+                    crate::drawing_bom::BOM_CAP
+                ),
+            ));
+        }
+        let rows: Vec<crate::BomRow> = totals
+            .into_iter()
+            .enumerate()
+            .map(|(index, (part, quantity))| crate::BomRow {
+                item: index as u32 + 1,
+                part,
+                quantity,
+                values: Default::default(),
+            })
+            .collect();
+        let mut table = crate::DrawingBomTable::new(layout, rows).map_err(CadError::Unsupported)?;
+        table.rollup = true;
+        table.sources = sources.clone();
+        table.validate().map_err(CadError::Unsupported)?;
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        let mut candidate = drawing;
+        let transaction = next_transaction_id();
+        // Roll-ups are aggregate-only: the document's extra columns are not
+        // applied here (derived/roll-up columns stay pending).
+        let entities: Vec<DbEntity> = crate::app_drawing_bom::render_rows(
+            &mut candidate,
+            layout,
+            &table.rows,
+            &table.template,
+            &[],
+            &[],
+        );
+        let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
+            "bomrollup",
+            transaction,
+            &[],
+            entities
+                .iter()
+                .map(|entity| (entity.id, Some(entity.clone())))
+                .collect::<Vec<_>>(),
+            &[],
+            &[],
+            &[],
+        )?;
+        let patches: Vec<DrawingPatch> = entities
+            .iter()
+            .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
+            .collect();
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord::entity_only(transaction, "bomrollup", patches),
+        )?;
+        session.drawing_bom.push(table);
+        Ok(CommandOutcome {
+            objects: entities
+                .iter()
+                .map(|entity| ObjectId(entity.id.0))
+                .collect(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.bom_rollup_created".into(),
+                message: format!(
+                    "BOMROLLUP: aggregated {} source sheet(s) into {} read-only rows on layout {}; \
+                     derived columns, extra-column roll-up and per-source quantities are NOT \
+                     IMPLEMENTED",
+                    sources.len(),
+                    session
+                        .drawing_bom
+                        .iter()
+                        .find(|table| table.sheet == layout)
+                        .map(|table| table.rows.len())
+                        .unwrap_or(0),
+                    layout.0
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+}

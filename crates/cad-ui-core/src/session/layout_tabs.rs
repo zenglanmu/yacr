@@ -29,7 +29,19 @@ pub struct CadLayoutTab {
     /// The real number of viewports in the layout (0 for a paper sheet with no
     /// windows).
     pub viewport_count: u64,
+    /// The drawing title block's editable text fields present in this layout,
+    /// in `title`/`sheet`/`scale` order (empty when the sheet has no title block).
+    pub title_fields: Vec<CadTitleField>,
+}
 
+/// One title-block text field on the status wire.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTitleField {
+    /// `title` | `sheet` | `scale`.
+    pub field: String,
+    /// The current stored text.
+    pub value: String,
 }
 
 impl CadLayoutTab {
@@ -50,9 +62,15 @@ impl CadLayoutTab {
             // technical code for a supported layout.
             reason: (!reason.is_empty()).then_some(reason),
             viewport_count: viewport_count as u64,
+            title_fields: Vec::new(),
         }
     }
 
+    /// Attach the real title-block values read from the layout.
+    pub(super) fn with_title_fields(mut self, fields: Vec<CadTitleField>) -> Self {
+        self.title_fields = fields;
+        self
+    }
 }
 
 /// The session's active drawing space on the frozen wire.

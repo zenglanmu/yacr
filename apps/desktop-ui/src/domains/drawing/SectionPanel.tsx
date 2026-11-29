@@ -1,0 +1,64 @@
+// The section-view panel: a straight model-space cut line, applied as a real
+// `SECTIONVIEW` command. The host refuses diagonal lines, cuts outside the body
+// and sheets that already carry a second view.
+import React, { useState } from 'react';
+import { useI18n } from '../../context.ts';
+import { invoke } from '../../host/invoke.ts';
+import { sectionViewCommand } from './section.ts';
+
+const COORDS = ['x1', 'y1', 'x2', 'y2'] as const;
+
+export function DrawingSectionBody() {
+  const { t } = useI18n();
+  const [values, setValues] = useState<Record<(typeof COORDS)[number], string>>({
+    x1: '0',
+    y1: '30',
+    x2: '100',
+    y2: '30',
+  });
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const apply = async () => {
+    setError('');
+    setNotice('');
+    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2);
+    if (command === null) {
+      setError(t('drawing.section_panel.invalid'));
+      return;
+    }
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        throw new Error(command);
+      }
+      setNotice(command);
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  return (
+    <div className="drawing-section">
+      <p className="concept-panel__hint">{t('drawing.section_panel.hint')}</p>
+      {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
+      {notice !== '' ? <p className="concept-panel__hint">{notice}</p> : null}
+      <div className="drawing-fields__coords">
+        {COORDS.map(key => (
+          <label key={key} className="drawing-fields__coord">
+            <span>{key.toUpperCase()}</span>
+            <input
+              type="number"
+              step="any"
+              value={values[key]}
+              onChange={event => setValues(current => ({ ...current, [key]: event.currentTarget.value }))}
+            />
+          </label>
+        ))}
+      </div>
+      <button type="button" className="assembly-mates__apply-button" onClick={() => void apply()}>
+        {t('drawing.section_panel.add')}
+      </button>
+    </div>
+  );
+}

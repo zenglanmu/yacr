@@ -571,6 +571,43 @@ pub enum CommandId {
     Lengthen,
     /// `INSERT` (Work-only): place an existing named block at one picked point; no block-table write. See `crate::app_drawing::insert_block`.
     InsertBlock,
+    /// `MAKEDRAWING` (Work-only): create one drawing sheet with a title block
+    /// and one projected model view.
+    MakeDrawing,
+    /// `DRAWTITLE` (Work-only): rewrite one title-block text field.
+    DrawTitle,
+    /// `DRAWDIM` (Work-only): one linear dimension annotation on the active view.
+    DrawDim,
+    /// `DRAWBOM` (Work-only): derived bill-of-materials table on the active sheet.
+    DrawBom,
+    /// `DRAWVIEW` (Work-only): add one FRONT/RIGHT projected drawing view.
+    DrawView,
+    /// `SECTIONVIEW` (Work-only): add one planar section view from a cut line.
+    SectionView,
+    /// `DETAILVIEW` (Work-only): add one circular detail view.
+    DetailView,
+    /// `DRAWNOTE` (Work-only): write one free-text paper annotation.
+    DrawNote,
+    /// `NEWSHEET` (Work-only): append another paper sheet and switch to it.
+    NewSheet,
+    /// `BOMCOLUMN` (Work-only): define/delete an extra BOM column.
+    BomColumn,
+    /// `BOMROLLUP` (Work-only): aggregate every sheet's BOM onto this sheet.
+    BomRollup,
+    /// `BOMDERIVED` (Work-only): define/delete a derived BOM column.
+    BomDerived,
+    /// `BOMTEMPLATESAVE` (Work-only): capture the active sheet's BOM template.
+    BomTemplateSave,
+    /// `BOMTEMPLATEAPPLY` (Work-only): apply a named BOM template.
+    BomTemplateApply,
+    /// `BOMTEMPLATEDELETE` (Work-only): delete a named BOM template.
+    BomTemplateDelete,
+    /// `BOMSET` (Work-only): edit one inserted BOM row.
+    BomSet,
+    /// `BOMDELETE` (Work-only): delete one inserted BOM row.
+    BomDelete,
+    /// `BOMTEMPLATE` (Work-only): reformat the BOM columns (headers/widths/height).
+    BomTemplate,
     /// `SCALETEXT` (Work-only): scale the glyph height of the selected Text/MText; see `crate::app_drawing::scale_text`.
     ScaleText,
     /// `BLOCK` (Work-only): define a named block from the selection at a picked base point. Full contract: [`crate::command_id::block_define`].

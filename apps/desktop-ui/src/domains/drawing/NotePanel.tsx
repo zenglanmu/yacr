@@ -1,0 +1,64 @@
+// The note panel: free-text paper annotations placed by paper coordinates.
+import React, { useState } from 'react';
+import { useI18n } from '../../context.ts';
+import { invoke } from '../../host/invoke.ts';
+import { drawNoteCommand } from './note.ts';
+
+export function DrawingNoteBody() {
+  const { t } = useI18n();
+  const [x, setX] = useState('35');
+  const [y, setY] = useState('200');
+  const [text, setText] = useState('ROUGH MACHINED FINISH');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const apply = async () => {
+    setError('');
+    setNotice('');
+    const command = drawNoteCommand(x, y, text);
+    if (command === null) {
+      setError(t('drawing.note_panel.invalid'));
+      return;
+    }
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        throw new Error(command);
+      }
+      setNotice(command);
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  return (
+    <div className="drawing-note">
+      <p className="concept-panel__hint">{t('drawing.note_panel.hint')}</p>
+      {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
+      {notice !== '' ? <p className="concept-panel__hint">{notice}</p> : null}
+      <div className="drawing-fields__coords">
+        {([
+          ['X', x, setX],
+          ['Y', y, setY],
+        ] as const).map(([key, value, setter]) => (
+          <label key={key} className="drawing-fields__coord">
+            <span>{key}</span>
+            <input type="number" step="any" value={value} onChange={event => setter(event.currentTarget.value)} />
+          </label>
+        ))}
+      </div>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.note_panel.text')}</span>
+        <input
+          type="text"
+          maxLength={256}
+          value={text}
+          onChange={event => setText(event.currentTarget.value)}
+        />
+      </label>
+      <button type="button" className="assembly-mates__apply-button" onClick={() => void apply()}>
+        {t('drawing.note_panel.add')}
+      </button>
+    </div>
+  );
+}

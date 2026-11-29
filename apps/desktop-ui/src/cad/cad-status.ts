@@ -175,24 +175,9 @@ export interface CadPopup {
   readonly modal: boolean;
 }
 
-/** One layout tab the drawing exposes (`cad_status.layouts[]`). */
-export interface CadLayoutTab {
-  /** The stable `LayoutId` the host resolves `SPACE #<id>` against. */
-  readonly id: number;
-  /** The drawing's own layout name (never invented for an unnamed layout). */
-  readonly name: string;
-  /** Whether this build can draw the layout's viewports. */
-  readonly supported: boolean;
-  /** `"<stable-code>: <message>"` when unsupported, `null` when supported. */
-  readonly reason: string | null;
-  /** Real viewport count from the layout table. */
-  readonly viewportCount: number;
-}
-
-/** The drawing space the host is currently showing (`cad_status.activeSpace`). */
-export type CadActiveSpace =
-  | { readonly kind: 'model' }
-  | { readonly kind: 'paper'; readonly id: number };
+import { isActiveSpace, isDrawingBom, isLayoutTab } from './drawing-status.ts';
+import type { CadActiveSpace, CadDrawingBom, CadLayoutTab, CadTitleField } from './drawing-status.ts';
+export type { CadActiveSpace, CadBomRow, CadDrawingBom, CadLayoutTab, CadTitleField } from './drawing-status.ts';
 
 /** The closed set of external-reference states the host can report. */
 export type CadReferenceKind =
@@ -452,6 +437,8 @@ export interface CadStatus {
   readonly layouts?: readonly CadLayoutTab[];
   /** The active drawing space; absent on an older host means model space. */
   readonly activeSpace?: CadActiveSpace;
+  /** Editable BOM rows of the active sheet, omitted when none is inserted. */
+  readonly drawingBom?: CadDrawingBom | null;
   /** External references of the open drawing; absent means `[]`. */
   readonly references?: readonly CadReferenceStatus[];
   /** Drawing block definitions; absent means `[]`. */
@@ -606,17 +593,6 @@ export function parseCadPendingPrompt(value: unknown): CadPendingPrompt {
     throw Error('CAD_STATUS_INVALID');
   }
   return value as CadPendingPrompt;
-}
-
-/** Whether `value` is one well-formed `layouts[]` row. */
-function isLayoutTab(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const tab = value as Record<string, unknown>;
-  return nonNegativeInteger(tab.id)
-    && typeof tab.name === 'string'
-    && typeof tab.supported === 'boolean'
-    && (tab.reason === null || typeof tab.reason === 'string')
-    && nonNegativeInteger(tab.viewportCount);
 }
 
 /** Whether `value` is one well-formed `references[]` row. */
@@ -836,16 +812,11 @@ export function parseCadStatus(value: unknown): CadStatus {
     && (!Array.isArray(status.layouts) || !status.layouts.every(isLayoutTab))) {
     throw Error('CAD_STATUS_INVALID');
   }
-  if (status.activeSpace !== undefined) {
-    const space = status.activeSpace;
-    if (!space || typeof space !== 'object' || Array.isArray(space)) {
-      throw Error('CAD_STATUS_INVALID');
-    }
-    const kind = (space as Record<string, unknown>).kind;
-    if (kind !== 'model' && kind !== 'paper') throw Error('CAD_STATUS_INVALID');
-    if (kind === 'paper' && !nonNegativeInteger((space as Record<string, unknown>).id)) {
-      throw Error('CAD_STATUS_INVALID');
-    }
+  if (status.drawingBom !== undefined && status.drawingBom !== null && !isDrawingBom(status.drawingBom)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.activeSpace !== undefined && !isActiveSpace(status.activeSpace)) {
+    throw Error('CAD_STATUS_INVALID');
   }
   if (status.references !== undefined
     && (!Array.isArray(status.references) || !status.references.every(isReferenceStatus))) {

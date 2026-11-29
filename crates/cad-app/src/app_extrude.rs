@@ -344,6 +344,66 @@ impl Application {
     }
 
 
+    /// Split the current selection into profile refs and the one exact body.
+    fn split_extrude_cut_selection(
+        &self,
+        document: DocumentId,
+        refs: &[SelectionRef],
+    ) -> CadResult<(Vec<SelectionRef>, Vec<SelectionRef>)> {
+        let drawing = self
+            .workspace
+            .documents
+            .get(&document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+            .drawing
+            .as_ref();
+        let mut profile = Vec::new();
+        let mut bodies: Vec<SelectionRef> = Vec::new();
+        for reference in refs {
+            if reference.document != document {
+                return Err(invalid(
+                    "extrudecut.selection_changed",
+                    "the selected row belongs to another document",
+                ));
+            }
+            let entity = drawing.entity(reference.entity).ok_or_else(|| {
+                invalid(
+                    "extrudecut.selection_changed",
+                    format!("entity {} does not exist any more", reference.entity.0),
+                )
+            })?;
+            if matches!(entity.geometry, SemanticGeometry::Body3d(_)) {
+                if !bodies.iter().any(|body| body.entity == reference.entity) {
+                    bodies.push(reference.clone());
+                }
+            } else {
+                profile.push(reference.clone());
+            }
+        }
+        if profile.is_empty() {
+            return Err(invalid(
+                "extrudecut.profile_required",
+                "EXTRUDECUT needs the closed planar profile in the selection as well as the \
+                 target body",
+            ));
+        }
+        if bodies.is_empty() {
+            return Err(invalid(
+                "extrudecut.target_required",
+                "EXTRUDECUT needs one exact solid body in the selection as well as the profile",
+            ));
+        }
+        if bodies.len() > 1 {
+            return Err(invalid(
+                "extrudecut.target_multiple",
+                format!(
+                    "EXTRUDECUT cuts one target body per run; {} distinct bodies are selected",
+                    bodies.len()
+                ),
+            ));
+        }
+        Ok((profile, bodies))
+    }
 }
 
 /// The validated profile and the word the success diagnostic uses for it.

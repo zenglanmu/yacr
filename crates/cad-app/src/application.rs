@@ -785,6 +785,24 @@ impl Application {
             | CommandId::MLeader
             | CommandId::TextEdit
             | CommandId::InsertBlock
+            | CommandId::MakeDrawing
+            | CommandId::DrawTitle
+            | CommandId::DrawDim
+            | CommandId::DrawBom
+            | CommandId::DrawView
+            | CommandId::SectionView
+            | CommandId::DetailView
+            | CommandId::DrawNote
+            | CommandId::NewSheet
+            | CommandId::BomColumn
+            | CommandId::BomRollup
+            | CommandId::BomDerived
+            | CommandId::BomTemplateSave
+            | CommandId::BomTemplateApply
+            | CommandId::BomTemplateDelete
+            | CommandId::BomSet
+            | CommandId::BomDelete
+            | CommandId::BomTemplate
             | CommandId::DefineBlock
             // The 2026-11-07 draw/modify batch.
             | CommandId::Donut

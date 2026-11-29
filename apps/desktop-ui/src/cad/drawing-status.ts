@@ -1,0 +1,139 @@
+// Drawing-space status rows: layout tabs, title-block fields and active space.
+//
+// Split from `cad-status.ts` to keep that module under the file-size ceiling; the
+// public types are re-exported there so callers keep one import site.
+export interface CadLayoutTab {
+  readonly id: number;
+  readonly name: string;
+  readonly supported: boolean;
+  readonly reason: string | null;
+  readonly viewportCount: number;
+  readonly titleFields?: readonly CadTitleField[];
+}
+
+export interface CadTitleField {
+  readonly field: string;
+  readonly value: string;
+}
+
+export type CadActiveSpace =
+  | { readonly kind: 'model' }
+  | { readonly kind: 'paper'; readonly id: number };
+
+function nonNegativeInteger(raw: unknown): boolean {
+  return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0;
+}
+
+function isTitleField(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const fields = value as Record<string, unknown>;
+  return typeof fields['field'] === 'string' && fields['field'] !== ''
+    && typeof fields['value'] === 'string';
+}
+
+export function isLayoutTab(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const tab = value as Record<string, unknown>;
+  return nonNegativeInteger(tab.id)
+    && typeof tab.name === 'string'
+    && typeof tab.supported === 'boolean'
+    && (tab.reason === null || typeof tab.reason === 'string')
+    && nonNegativeInteger(tab.viewportCount)
+    && (tab.titleFields === undefined
+      || (Array.isArray(tab.titleFields) && tab.titleFields.every(isTitleField)));
+}
+
+export function isActiveSpace(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const space = value as Record<string, unknown>;
+  if (space.kind !== 'model' && space.kind !== 'paper') return false;
+  return space.kind !== 'paper' || nonNegativeInteger(space.id);
+}
+
+export interface CadBomRow {
+  readonly item: number;
+  readonly part: string;
+  readonly quantity: number;
+  readonly values?: Readonly<Record<string, string>>;
+  readonly derived?: Readonly<Record<string, string>>;
+}
+
+export interface CadBomDerivedColumn {
+  readonly key: string;
+  readonly header: string;
+  readonly width: number;
+  readonly source: string;
+}
+
+export interface CadBomColumn {
+  readonly key: string;
+  readonly header: string;
+  readonly width: number;
+}
+
+export interface CadDrawingBom {
+  readonly sheet: number;
+  readonly rows: readonly CadBomRow[];
+  readonly headers: readonly [string, string, string];
+  readonly widths: readonly [number, number, number];
+  readonly textHeight: number;
+  readonly extraColumns: readonly CadBomColumn[];
+  readonly derivedColumns: readonly CadBomDerivedColumn[];
+  readonly templates: readonly string[];
+  readonly rollup: boolean;
+  readonly sources: number;
+}
+
+function isBomRow(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.item === 'number' && Number.isSafeInteger(row.item) && row.item > 0
+    && typeof row.part === 'string' && row.part !== ''
+    && typeof row.quantity === 'number' && Number.isSafeInteger(row.quantity) && row.quantity >= 0;
+}
+
+function isBomValues(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.entries(value as Record<string, unknown>).every(
+    ([key, text]) => /^[A-Z][A-Z0-9_]{0,15}$/.test(key) && typeof text === 'string',
+  );
+}
+
+function isBomDerivedColumn(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const column = value as Record<string, unknown>;
+  return typeof column.key === 'string' && /^[A-Z][A-Z0-9_]{0,15}$/.test(column.key)
+    && typeof column.header === 'string' && column.header !== ''
+    && typeof column.width === 'number' && Number.isFinite(column.width) && column.width > 0
+    && typeof column.source === 'string' && column.source !== '';
+}
+
+function isBomColumn(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const column = value as Record<string, unknown>;
+  return typeof column.key === 'string' && /^[A-Z][A-Z0-9_]{0,15}$/.test(column.key)
+    && typeof column.header === 'string' && column.header !== ''
+    && typeof column.width === 'number' && Number.isFinite(column.width) && column.width > 0;
+}
+
+function isTriple(value: unknown, ok: (item: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.length === 3 && value.every(ok);
+}
+
+export function isDrawingBom(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const bom = value as Record<string, unknown>;
+  return typeof bom.sheet === 'number' && Number.isSafeInteger(bom.sheet) && bom.sheet >= 0
+    && Array.isArray(bom.rows) && bom.rows.every(isBomRow)
+    && isTriple(bom.headers, header => typeof header === 'string' && header !== '')
+    && isTriple(bom.widths, width => typeof width === 'number' && Number.isFinite(width) && width > 0)
+    && typeof bom.textHeight === 'number' && Number.isFinite(bom.textHeight) && bom.textHeight > 0
+    && Array.isArray(bom.extraColumns) && bom.extraColumns.every(isBomColumn)
+    && Array.isArray(bom.derivedColumns) && bom.derivedColumns.every(isBomDerivedColumn)
+    && Array.isArray(bom.templates) && bom.templates.every(name => typeof name === 'string' && name !== '')
+    && typeof bom.rollup === 'boolean'
+    && typeof bom.sources === 'number' && Number.isSafeInteger(bom.sources) && bom.sources >= 0
+    && bom.rows.every((row: unknown) =>
+      row !== null && typeof row === 'object' && isBomValues((row as { values?: unknown }).values));
+}

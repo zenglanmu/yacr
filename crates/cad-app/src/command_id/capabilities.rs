@@ -144,6 +144,24 @@ impl CommandId {
                 // INSERT writes one new block-reference entity; the block table
                 // itself is read-only here (no BLOCK/WBLOCK).
                 | Self::InsertBlock
+                | Self::MakeDrawing
+                | Self::DrawTitle
+                | Self::DrawDim
+                | Self::DrawBom
+                | Self::DrawView
+                | Self::SectionView
+                | Self::DetailView
+                | Self::DrawNote
+                | Self::NewSheet
+                | Self::BomColumn
+                | Self::BomRollup
+                | Self::BomDerived
+                | Self::BomTemplateSave
+                | Self::BomTemplateApply
+                | Self::BomTemplateDelete
+                | Self::BomSet
+                | Self::BomDelete
+                | Self::BomTemplate
                 // SCALETEXT rewrites the selected text entities' glyph height.
                 | Self::ScaleText
                 // SOFTENEDGES writes per-entity display state (`render_attributes.soften`).

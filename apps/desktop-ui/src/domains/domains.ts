@@ -16,7 +16,7 @@
 import type { Invoke } from '../host/invoke.ts';
 
 /** The stable domain tokens, in the order the switcher lists them. */
-export type DomainId = 'cad2d' | 'bim' | 'concept' | 'mechanical';
+export type DomainId = 'cad2d' | 'bim' | 'concept' | 'mechanical' | 'assembly' | 'drawing';
 
 /** Every domain this build models. */
 export const DOMAIN_IDS: readonly DomainId[] = Object.freeze([
@@ -24,6 +24,7 @@ export const DOMAIN_IDS: readonly DomainId[] = Object.freeze([
   'bim',
   'concept',
   'mechanical',
+  'drawing',
 ]);
 
 /** The domain-less default: drafting (the reference `cad2d` profile). */
@@ -100,6 +101,9 @@ export const DOMAIN_PROFILES: Readonly<Record<DomainId, DomainProfile>> = Object
   // status bar's tool-parameter controls (the same host-projected parameters),
   // as in the reference's PropertyManager fields.
   mechanical: profile('mechanical', true, false, false, 'domain-ribbon', 'left'),
+  // Drawing mirrors SolidWorks' drawing document: a CommandManager ribbon for
+  // sheet/annotation tools and a left FeatureManager-style sheet tray.
+  drawing: profile('drawing', true, false, false, 'domain-ribbon', 'left'),
 });
 
 /** A `cad_status.applicationDomain` value, but only for a known token. */

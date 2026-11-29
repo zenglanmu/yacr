@@ -1,0 +1,266 @@
+//! `SECTIONVIEW`: a straight cut line produces a flattened, hatched section
+//! view on its own layer and paper viewport.
+
+use super::*;
+use crate::tests::inquiry::app_from_builder;
+
+fn box_body(id: u128) -> DbEntity {
+    let mut mesh = Mesh::default();
+    for x in [0.0, 100.0] {
+        for y in [0.0, 60.0] {
+            for z in [0.0, 40.0] {
+                mesh.vertices.push(p3(x, y, z));
+            }
+        }
+    }
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDb3dSolid".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Body3d(Box::new(Body3d {
+            kind: BodyKind::Unknown,
+            exact: BodyExact::Unavailable {
+                reason: "display-only section fixture".into(),
+            },
+            display: BodyDisplay {
+                mesh,
+                edges: Vec::new(),
+                tolerance: None,
+                precision: Precision::Approximate { error_bound: None },
+                completeness: Completeness::Partial(vec!["display-only section fixture".into()]),
+            },
+        })),
+        draw_order: id as i64,
+    }
+}
+
+fn section_app(with_body: bool) -> (Application, SessionState) {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    for entity in [
+        ent(
+            1,
+            SemanticGeometry::Line {
+                start: point(0.0, 0.0),
+                end: point(100.0, 0.0),
+            },
+            1,
+        ),
+        ent(
+            2,
+            SemanticGeometry::Line {
+                start: point(100.0, 0.0),
+                end: point(100.0, 60.0),
+            },
+            2,
+        ),
+        ent(
+            3,
+            SemanticGeometry::Line {
+                start: point(100.0, 60.0),
+                end: point(0.0, 60.0),
+            },
+            3,
+        ),
+        ent(
+            4,
+            SemanticGeometry::Line {
+                start: point(0.0, 60.0),
+                end: point(0.0, 0.0),
+            },
+            4,
+        ),
+    ] {
+        b.insert_entity(entity).unwrap();
+    }
+    if with_body {
+        b.insert_entity(box_body(10)).unwrap();
+    }
+    let (app, session, _) = app_from_builder(b);
+    (app, session)
+}
+
+fn execute(app: &mut Application, session: &mut SessionState, id: CommandId) {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::None,
+        },
+    )
+    .expect("command");
+}
+
+fn cut(
+    app: &mut Application,
+    session: &mut SessionState,
+    start: [f64; 2],
+    end: [f64; 2],
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::SectionView,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::SectionView(crate::SectionViewInput { start, end }),
+        },
+    )
+}
+
+fn layout(app: &Application) -> LayoutId {
+    app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .layouts()
+        .next()
+        .expect("sheet")
+        .id
+}
+
+#[test]
+fn sectionview_along_x_draws_the_body_cut_and_undoes_in_one_step() {
+    let (mut app, mut session) = section_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let layout_id = layout(&app);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    cut(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0]).expect("section");
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let sheet = drawing.layout(layout_id).expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + section viewports");
+    let section = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("SECTION_"))
+        .expect("section layer");
+    let entities: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == section.id)
+        .collect();
+    assert!(
+        entities.len() >= 8,
+        "outline + hatch, got {}",
+        entities.len()
+    );
+    assert!(
+        entities.len() <= 44,
+        "hatch stays bounded, got {}",
+        entities.len()
+    );
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for entity in &entities {
+        let SemanticGeometry::Line { start, end } = &entity.geometry else {
+            panic!("section geometry must be lines");
+        };
+        for point in [start, end] {
+            min_x = min_x.min(point.x);
+            min_y = min_y.min(point.y);
+            max_x = max_x.max(point.x);
+            max_y = max_y.max(point.y);
+        }
+    }
+    assert!(
+        (min_x - 0.0).abs() < 1e-9 && (max_x - 100.0).abs() < 1e-9,
+        "x span {min_x}..{max_x}"
+    );
+    assert!(
+        (min_y - 0.0).abs() < 1e-9 && (max_y - 40.0).abs() < 1e-9,
+        "z span {min_y}..{max_y}"
+    );
+    assert!(
+        drawing.entities().any(|entity| matches!(
+            &entity.geometry,
+            SemanticGeometry::Text { text, .. } if text == "SECTION A-A"
+        )),
+        "the sheet carries the section label"
+    );
+    // The parent viewport keeps only the model: it freezes the section layer.
+    assert_eq!(
+        sheet.viewports[0].layer_overrides.get(&section.id),
+        Some(&true)
+    );
+    assert_eq!(sheet.viewports[1].layer_overrides.get(&section.id), None);
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 1)
+    );
+    execute(&mut app, &mut session, CommandId::Undo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    assert_eq!(drawing.layout(layout_id).expect("sheet").viewports.len(), 1);
+    assert!(!drawing
+        .layers()
+        .any(|layer| layer.name.starts_with("SECTION_")));
+}
+
+#[test]
+fn sectionview_refuses_diagonal_lines_outside_cuts_and_missing_bodies() {
+    let (mut app, mut session) = section_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    for (start, end) in [
+        ([0.0, 0.0], [100.0, 60.0]),
+        ([0.0, 70.0], [100.0, 70.0]),
+        ([0.0, 30.0], [0.0, 30.0]),
+    ] {
+        let error = cut(&mut app, &mut session, start, end).expect_err("refused");
+        assert!(
+            format!("{error}").contains("drawing.section_miss"),
+            "{error}"
+        );
+    }
+    let (mut empty, mut session) = section_app(false);
+    execute(&mut empty, &mut session, CommandId::MakeDrawing);
+    let error = cut(&mut empty, &mut session, [0.0, 30.0], [100.0, 30.0]).expect_err("no body");
+    assert!(
+        format!("{error}").contains("drawing.section_body"),
+        "{error}"
+    );
+}
+
+#[test]
+fn sectionview_refuses_a_second_section_or_a_side_view_sheet() {
+    let (mut app, mut session) = section_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    cut(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0]).expect("first section");
+    let error = cut(&mut app, &mut session, [0.0, 10.0], [100.0, 10.0]).expect_err("second");
+    assert!(
+        format!("{error}").contains("drawing.section_exists"),
+        "{error}"
+    );
+
+    let (mut app, mut session) = section_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    app.execute(
+        &mut session,
+        Command {
+            schema_version: 1,
+            id: CommandId::DrawView,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::DrawingView("FRONT".into()),
+        },
+    )
+    .expect("side view");
+    let error = cut(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0]).expect_err("no space");
+    assert!(
+        format!("{error}").contains("drawing.section_limit"),
+        "{error}"
+    );
+}

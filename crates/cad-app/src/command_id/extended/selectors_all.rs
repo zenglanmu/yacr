@@ -39,6 +39,7 @@ impl ExtendedCommandId {
         Self::DashInputSearchOptions,
         Self::SigValidate,
         Self::BasePoint,
+        Self::DrawingLimits,
         Self::ViewPlotDetails,
         Self::VPlayer,
         Self::MView,
