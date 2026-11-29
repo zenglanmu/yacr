@@ -41,7 +41,7 @@
 
 > **2026-11-24 增补（命名视图补全）**：`NEWVIEW` 按严格口径升为**完整实现**：新增 typed `NEWVIEW <name>`（保存当前显示）与 `NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>`（按世界矩形取景并保存，复用 `ZOOM WINDOW` 的 `framing_rect`/`plan_camera`，不改当前相机），两者都写入 `tables/views.json`，一条事务/一步撤销；无参数仍报告 `newview.needs_name`，对话框属构建级全局范围。`VIEWBACK`/`VIEWFORWARD` 现把 pan/orbit 连续手势按每次手势记入同一个每视口历史（首个命令记录，后续合并；指针抬起/`cancel_tool` 结束；离散命令开启新段），`VIEWFORWARD` 与 `ZOOM PREVIOUS` 共用同一后退/前进历史，不再有独立引擎；二者仍**部分实现**，剩余缺口是：ViewCube 的 `cad_orbit` 拖拽没有结束信号（连续两次拖拽之间若无其它命令会合并），以及 pinch 多点手势没有起止边界、按连续导航不记录。该批计入 **280 完整 + 699 部分 / 979 已实现**；无 GUI/GPU/像素/真机证据。
 
-> **2026-11-24 增补（命名视图持久化）**：`VIEW`/`-VIEW`/`VIEWGO` 三个官方名字按严格口径升为**完整实现**。命名视图从会话内存迁入文档表 `tables/views.json`（`.ymodel` minor **18**，位于块属性 14、`Text.mirrored` 15、二维约束 16、GROUP 17 之后；本批不改写任何既有档位），行内保存相机、2D/3D 模式、切回 2D 的相机、工作平面与活动空间；`VIEW SAVE`/`DELETE` 是一条事务/一步撤销，恢复仍只应用会话相机/空间。DXF/DWG 的 `VIEW` 表经 acadrust 导入导出：源只存世界高度，正交比例按 `height/1000` 显式转换并逐行报告 `import/export.view_camera_approximated`，无布局名的 paper-space 行按 `import.view_paper_space_unresolved` 跳过。`NEWVIEW` 与 `VIEWBACK`/`VIEWFORWARD` 的后续补全见上一条“命名视图补全”。该批计入 **274 完整 + 705 部分 / 979 已实现**；证据仅 Linux Rust 契约，GUI/GPU/像素/真机 NOT VERIFIED。
+> **2026-11-24 增补（命名视图持久化）**：`VIEW`/`-VIEW`/`VIEWGO` 三个官方名字按严格口径升为**完整实现**。命名视图从会话内存迁入文档表 `tables/views.json`（`.ymodel` minor **18**，位于块属性 14、`Text.mirrored` 15、GROUP 17 之后（16 现为未用档；二维约束最终落 33）；本批不改写任何既有档位），行内保存相机、2D/3D 模式、切回 2D 的相机、工作平面与活动空间；`VIEW SAVE`/`DELETE` 是一条事务/一步撤销，恢复仍只应用会话相机/空间。DXF/DWG 的 `VIEW` 表经 acadrust 导入导出：源只存世界高度，正交比例按 `height/1000` 显式转换并逐行报告 `import/export.view_camera_approximated`，无布局名的 paper-space 行按 `import.view_paper_space_unresolved` 跳过。`NEWVIEW` 与 `VIEWBACK`/`VIEWFORWARD` 的后续补全见上一条“命名视图补全”。该批计入 **274 完整 + 705 部分 / 979 已实现**；证据仅 Linux Rust 契约，GUI/GPU/像素/真机 NOT VERIFIED。
 
 > **2026-11-24 增补（严格读收口：时间戳/UNITS 读数）**：`document.json` → `variables.document_times` 新增可选的持久化创建/最后更新时间（Unix 秒；未保存或旧档不写键，逐字节兼容）。`SAVE` 的 `.ymodel` 写路径做**一次**时钟读取：快照编码与该次写入相同的实例，写入成功后 live 文档才记录它（失败不推进时间）；打开时由 `cad-db` 读回。`TIME`/`EDITTIME` 报告真实存储值，未保存/旧档按 `time.not_stored`/`edittime.not_stored` 明说；elapsed command time/elapsed timer/活跃编辑时长与本地时区仍具名 NOT TRACKED，因此两者**不晋升**，继续部分实现。`UNITS`/`-UNITS`：存储的 `units_display`（长度格式、角度格式/精度/基准角/旋向）与 `Document.units.decimal_places` 现在真正驱动状态栏坐标、命令窗口回显/日志与测量诊断的排版（Rust 单一 `UnitsDisplay::format_length/format_angle`，React `cad_status.units` + 同一镜像 helper），不再是固定 4 位；`$INSUNITS` 插入缩放与 UNITS 对话框仍是**全局范围**（命令报告按名声明）⇒ 两者按严格口径晋升**完整实现**。计入 **282 完整 + 697 部分 / 979 已实现**；证据仅 Linux Rust/前端契约，GUI/GPU/像素/真机 NOT VERIFIED。
 
@@ -84,7 +84,7 @@
 >
 > **2026-11-24 增补（严格 2D 收口 IV，`XPLODE`）**：`XPLODE` 按严格口径升为**完整实现**。在既有 EXPLODE 一级块分解之上补齐 AutoCAD 的 `All/Color/LAyer/LType/LWeight/Inherit from parent block/Explode` 控制：`layer`/`color`/`linetype`/`lineweight` 经与 `CHPROP`/`SETENTITYPROPERTY` 共用的 `plan_entity` 属性应用器写入每个子实体；`Inherit` 把块成员 layer 0 归到参照图层，并把 `ByBlock` 颜色/线型/线宽/透明度按参照的实际值（显式或参照图层的表行）解析；块属性值按 AutoCAD 的 XPLODE/EXPLODE 行为丢弃，块定义的 `ATTDEF` 作为普通实体产出（`BURST` 才是保值命令），成功诊断报告丢弃数量。块参照是唯一输入域（与 `BURST` 相同的一级块范围）；`transparency`/`ltscale`/`thickness`/`material`/plot style 按名拒绝，`Inherit` 与显式属性列表互斥；非均匀放置/冻结层/XREF 按名拒绝；`Individually` 交互提示不提供（全局交互范围）。一条事务/一步撤销。`TOLERANCE` **不晋升**：其分解本身是声明式表示，但单元格语法仍是 `|` 分隔的 ≤6 个纯文本格，未实现 AutoCAD 对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）与 GDT 符号字体、`%%v`、`^J` 语法（新增 `tolerance.gdt_symbol`/`tolerance.multiline`/`tolerance.dxf_separator` 具名拒绝），故保持部分。上述批次合计计入 **267 完整 + 712 部分 / 979 已实现**；证据仅 Linux Rust 契约，GUI/GPU/像素/真机 NOT VERIFIED。
 
-> **2026-11-24 增补（严格编组持久化，`GROUP`/`-GROUP`/`UNGROUP`/`GROUPEDIT`）**：编组不再只存在于会话，`cad-db` 新增持久表 `tables/groups.json`（行序列号、名字、描述、DXF selectable 标志、有序成员实体 id），`FORMAT_MINOR` **17**（14 = 块属性、15 = `Text.mirrored`、16 = 二维约束；不改旧档号）。`GROUP`/`-GROUP`/`UNGROUP`/`GROUPEDIT` 的 create/delete/rename/add/remove/list 全部走 `DrawingDatabase::apply_group_changes`：一条事务、一次 revision、一步撤销，`ChangeScope.tables = {Groups}`；名字大小写不敏感与 64 上限拒绝保留。DXF/DWG 按 `AcDbGroup` 导入/导出，名字经 `ACAD_GROUP` 字典往返，描述/selectable 保留；未写出的成员（v1 图纸空间延后）按 `export.group_member_not_written` 具名报告，组本身不丢。上述批次合计计入 **271 完整 + 708 部分 / 979 已实现**；`CLASSICGROUP` 面板仍只读（列出持久编组与成员 id，无面板内 create/delete/rename/add/remove 控件，按组替换选择无宿主通道），保持部分实现。证据仅 Linux Rust 契约（cad-app/cad-db/cad-store-zip/cad-connector-acadrust），GUI/GPU/像素/真机 NOT VERIFIED。
+> **2026-11-24 增补（严格编组持久化，`GROUP`/`-GROUP`/`UNGROUP`/`GROUPEDIT`）**：编组不再只存在于会话，`cad-db` 新增持久表 `tables/groups.json`（行序列号、名字、描述、DXF selectable 标志、有序成员实体 id），`FORMAT_MINOR` **17**（14 = 块属性、15 = `Text.mirrored`；16 现为未用档，二维约束最终落 33；不改旧档号）。`GROUP`/`-GROUP`/`UNGROUP`/`GROUPEDIT` 的 create/delete/rename/add/remove/list 全部走 `DrawingDatabase::apply_group_changes`：一条事务、一次 revision、一步撤销，`ChangeScope.tables = {Groups}`；名字大小写不敏感与 64 上限拒绝保留。DXF/DWG 按 `AcDbGroup` 导入/导出，名字经 `ACAD_GROUP` 字典往返，描述/selectable 保留；未写出的成员（v1 图纸空间延后）按 `export.group_member_not_written` 具名报告，组本身不丢。上述批次合计计入 **271 完整 + 708 部分 / 979 已实现**；`CLASSICGROUP` 面板仍只读（列出持久编组与成员 id，无面板内 create/delete/rename/add/remove 控件，按组替换选择无宿主通道），保持部分实现。证据仅 Linux Rust 契约（cad-app/cad-db/cad-store-zip/cad-connector-acadrust），GUI/GPU/像素/真机 NOT VERIFIED。
 >
 > **2026-11-24 增补（严格单位/信息文件收口）**：`UNITS`/`-UNITS` 在既有 `<unit> <precision>` 之外补齐 Units 对话框里可存放的文档级设置：长度 *format*（`LENGTH scientific|decimal|engineering|architectural|fractional`）、角度格式/精度（`ANGLE decimal|dms|gradians|radians|surveyors <0..=8>`）与方向/基准角/旋向（`ANGLE DIRECTION east|north|west|south|other [<degrees>] [CW|CCW]`）。设置写入 `document.json` → `variables.units_display`（仅非默认值写出，旧档逐字节不变），与声明单位同命令时只升 **一条 revision / header-only `ChangeSet` / 无 undo patch**；空补丁、越界精度与非有限基准角在写入前按名拒绝。两者仍为**部分实现**：设置已落库并报告，但坐标/测量读数仍用固定小数位、尚未按存储的长度/角度格式重排，`$INSUNITS` 插入缩放语义与 UNITS 对话框（宿主 UI）未建模。`ACADINFO` 新增 `ACADINFO <file.json>`，经宿主 named-file 桥写出 **版本化 `yacr.acadinfo` v1 JSON**（产品/版本/构建/目标 OS/架构 + 文档 id/修订/实体数/单位/精度/应用域；`notCollected` 明列许可证/硬件/模块），非 `.json` 目标与无文件 sink 的宿主按 `acadinfo.*` 拒绝，裸命令报告同一快照 ⇒ 晋升**完整实现**（许可证/硬件/模块枚举属全局范围；不写任何时间戳）。`TIME`/`EDITTIME` **不晋升**：`document.json` 没有创建/更新时间字段，新增字段属新持久化 schema 且每次 revision 都需要写路径时钟，本轮不发明值，两者继续显式 `time.not_tracked`/`edittime.not_tracked`。
 >
@@ -227,8 +227,9 @@
 > 约束求解器”整体排除；`GEOMCONSTRAINT`/`DIMCONSTRAINT`/`DC*`/`DELCONSTRAINT`/
 > `AUTOCONSTRAIN`/`CONSTRAINTBAR`/`CONSTRAINTSETTINGS` 进入有界二维约束的支持域（3D 装配/配合、
 > 全局优先级、特征历史仍是非目标）。块属性模型（ATTDEF/ATTRIB）也由 ADR-0055 从全局排除移到
-> 支持域。在这些命令真正实现并补齐事务/DXF/渲染契约之前，表中状态仍是 `部分实现`；不得因为范围
-> 放开而改状态。
+> 支持域。`GEOMCONSTRAINT` 的 LINE 首片已实现（共享 `cad-constraint`；关系集写入
+> `tables/constraints.json`，minor 33，打开时重解并装回会话；机械视图渲染徽标）；
+> 其余约束命令在实现并补齐事务/DXF/渲染契约之前仍是 `部分实现`；不得因为范围放开而改状态。
 
 > **这不是验收，是排期与口径。** 目标是把 50 条已经存在的 `部分实现` 命令在**支持域内**补到
 > `完整实现`。晋升后该命令行不再写任何「界」；做不到的保留 `部分实现` 并缩小界，绝不把缺口
@@ -304,7 +305,7 @@
 | M1f 2D 小缺口 | `TEXTALIGN`/`TCIRCLE`/`DONUT`/`HATCHGENERATEBOUNDARY`/`ADDSELECTED`/`GETSEL`/`MEASUREGEOM`/`CENTERMARK`/`CENTERLINE` | **已合并**（+9 complete；CENTERMARK/CENTERLINE 的普通 LINE 非关联模型是声明边界） |
 | M1g 2D 严格收口 II | `CHPROP`（typed 属性列表）、`BREAKATPOINT`（CIRCLE/整椭圆/椭圆弧/开放 SPLINE/闭合 LWPOLYLINE）；`CHANGE`/`FLATTEN` 扩写但仍有具名缺口 | **已合并**（+2 complete；`CHANGE` 的 change-point 与 `FLATTEN` 的 3D/派生显示缺口见各行） |
 | M2 块属性 | ADR-0055：ATTDEF/ATTRIB 模型、minor 14、DXF/渲染/命令/面板 | **已合并**（+13 complete；ATTIN/ATTOUT/ATTEXT/EATTEXT 文件 lane 仍 partial） |
-| M3 约束 | ADR-0054：有界二维几何/尺寸约束求解器、minor **16**（mirrored text 占 15）、DXF 节点 | ADR 已接受；P0 未开始，命令仍 partial |
+| M3 约束 | ADR-0054：有界二维几何约束求解器、minor **33**/轴坐标 **34**/终点坐标 **35**/POINT **36**（16 未用）、DXF 节点 | P0/P1、长度/角度/半径/直径/轴向/坐标尺寸与 DXF/DWG 导入导出已接线；其它尺寸仍 partial |
 | M4 动作录制器 | ADR-0056：ACTRECORD/ACTSTOP/ACTUSERINPUT/ACTUSERMESSAGE/ACTMANAGER | **已合并**（+7 complete + Manage 面板；无真实文件对话框/GUI 证据） |
 | M1h 填充/底图/视口 | `HATCH`/`-HATCH` 支持域闭合（关联性/预览为全局范围）、`IMAGEATTACH` 旋转 + 图纸布局、`VPSYNC` 可选主视口、`HATCHEDIT` 索引对账 | **已合并**（+5 complete；`HATCHEDIT` 的 `ORIGIN`/`PATTERNFILE` 早已实现，索引 stale 本次修正） |
 | M1i 报告/会话 | `BCOUNT`（整图/选择集）、`DBLIST`（块成员+三空间）、`JULIAN <date>`、`ALIASEDIT` 持久化、`PAGESETUP`/`-PAGESETUP` | **已合并**（+6 complete；`SYSVARMONITOR` 因无后台通知/持久化仍 partial） |
@@ -657,7 +658,7 @@
 | `DCRADIUS` | 部分实现 | 具名拒绝（`dcradius.unsupported: this build has no dimensional-constraint model`）。 |
 | `DCVERTICAL` | 部分实现 | 具名拒绝（`dcvertical.unsupported: this build has no dimensional-constraint model`）。 |
 | `DELAY` | 部分实现 | 具名拒绝（`delay.unsupported: this build has no script runner, so a timed pause has no effect`）。 |
-| `DELCONSTRAINT` | 部分实现 | 具名拒绝（`delconstraint.unsupported`）：本构建无几何约束模型。 |
+| `DELCONSTRAINT` | 部分实现 | 删除当前选择引用的会话关系；几何不变、无 revision/撤销步，下一次保存写入更短的关系表。 |
 | `DETACHURL` | 部分实现 | 具名拒绝（`detachurl.unsupported: this build has no hyperlink storage model`）。 |
 | `DETECTCLOSE` | 部分实现 | 具名拒绝（`detectclose.unsupported: this build has no object-detection model`）。 |
 | `DETECTCONVERT` | 部分实现 | 具名拒绝（`detectconvert.unsupported: this build has no object-detection model`）。 |
@@ -680,7 +681,7 @@
 | `DIMBASELINE` | 已实现 | — |
 | `DIMBREAK` | 部分实现 | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
 | `DIMCENTER` | 已实现 | — |
-| `DIMCONSTRAINT` | 部分实现 | 具名拒绝（`dimconstraint.unsupported`）：本构建无尺寸约束模型。 |
+| `DIMCONSTRAINT` | 部分实现 | `[<length>]` 给一条 LINE 写驱动长度；`ANGULAR <deg>` 给两条 LINE 写 `(0,180)` 度夹角；`RADIUS|DIAMETER <value>` 给一个 CIRCLE/ARC 写半径/直径；`HDIST|VDIST <value>` 写一条 LINE 的水平/竖直跨度；`COORDX|COORDY <value>` 写起点 X/Y、`COORDXEND|COORDYEND <value>` 写终点、`COORDXPOINT|COORDYPOINT <value>` 写 POINT 实体坐标。随 `tables/constraints.json` 持久化（轴/起点 34、终点 35、POINT 36），机械视图显示对应标签；其它尺寸类型具名拒绝。 |
 | `DIMCONTINUE` | 已实现 | — |
 | `DIMDIAMETER` | 已实现 | — |
 | `DIMDISASSOCIATE` | 完整实现 | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimdisassociate.already_non_associative` 且不改变任何状态；无关联可删即该命令语义的全部 |
@@ -785,7 +786,7 @@
 | `GEOMARKME` | 部分实现 | 具名拒绝（`geomarkme.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | `GEOMARKPOINT` | 部分实现 | 具名拒绝（`geomarkpoint.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | `GEOMARKPOSITION` | 部分实现 | 具名拒绝（`geomarkposition.unsupported: this build has no geographic/GIS or online-map model`）。 |
-| `GEOMCONSTRAINT` | 部分实现 | 具名拒绝（`geomconstraint.unsupported`）：本构建无几何约束模型。 |
+| `GEOMCONSTRAINT` | 部分实现 | `GEOMCONSTRAINT <kind>` 支持 LINE 上的重合/水平/竖直/平行/垂直/等长与锁定长度；共享 `cad-constraint` 求解器，一事务/一步撤销。关系集写入 `tables/constraints.json`（minor 33）并打开时重解；圆弧/圆/样条/块成员具名拒绝。 |
 | `GEOREMOVE` | 部分实现 | 具名拒绝（`georemove.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | `GEOREORIENTMARKER` | 部分实现 | 具名拒绝（`georeorientmarker.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | `GETSEL` | 完整实现 | `GETSEL LAYER\|TYPE\|COLOR\|LINETYPE\|SPACE <value>`；替换选择；只读（不写库/不升修订/不入历史） |
@@ -1578,7 +1579,7 @@
 | 258 | `DCRADIUS` | 部分实现 | Constrains the radius of a circle or an arc. | 具名拒绝（`dcradius.unsupported: this build has no dimensional-constraint model`）。 |
 | 259 | `DCVERTICAL` | 部分实现 | Constrains the Y distance between points on an object, or between two points on different objects. | 具名拒绝（`dcvertical.unsupported: this build has no dimensional-constraint model`）。 |
 | 260 | `DELAY` | 部分实现 | Provides a timed pause within a script. | 具名拒绝（`delay.unsupported: this build has no script runner, so a timed pause has no effect`）。 |
-| 261 | `DELCONSTRAINT` | 部分实现 | Removes all geometric and dimensional constraints from a selection set of objects. | 具名拒绝（`delconstraint.unsupported`）：本构建无几何约束模型。 |
+| 261 | `DELCONSTRAINT` | 部分实现 | Removes all geometric and dimensional constraints from a selection set of objects. | 删除当前选择引用的会话关系；几何不变、无 revision/撤销步，下一次保存写入更短的关系表。 |
 | 262 | `DETACHURL` | 部分实现 | Removes hyperlinks in a drawing. | 具名拒绝（`detachurl.unsupported: this build has no hyperlink storage model`）。 |
 | 263 | `DETECTCLOSE` | 部分实现 | Ends the detection review. | 具名拒绝（`detectclose.unsupported: this build has no object-detection model`）。 |
 | 264 | `DETECTCONVERT` | 部分实现 | Displays the Convert dialog box, which provides options to convert the detected objects and instances into blocks. | 具名拒绝（`detectconvert.unsupported: this build has no object-detection model`）。 |
@@ -1604,7 +1605,7 @@
 | 284 | `DIMBASELINE` | 已实现 | Creates a linear, angular, or ordinate dimension from the baseline of the previous or selected dimension. | — |
 | 285 | `DIMBREAK` | 部分实现 | Breaks or restores dimension and extension lines where they cross other objects. | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
 | 286 | `DIMCENTER` | 已实现 | Creates the non-associative center mark or the centerlines of circles and arcs. | — |
-| 287 | `DIMCONSTRAINT` | 部分实现 | Applies dimensional constraints to selected objects or points on objects, or converts associative dimensions to dimensional constraints. | 具名拒绝（`dimconstraint.unsupported`）：本构建无尺寸约束模型。 |
+| 287 | `DIMCONSTRAINT` | 部分实现 | Applies dimensional constraints to selected objects or points on objects, or converts associative dimensions to dimensional constraints. | `[<length>]`/`ANGULAR`/`RADIUS|DIAMETER`/`HDIST|VDIST`/`COORDX|COORDY` 驱动对应尺寸；轴/坐标行持久化于 `tables/constraints.json`（minor 34），机械视图显示标签；其它尺寸类型具名拒绝。 |
 | 288 | `DIMCONTINUE` | 已实现 | Creates a dimension that starts from an extension line of the previous or selected dimension. | — |
 | 289 | `DIMDIAMETER` | 已实现 | Creates a diameter dimension for a circle or an arc. | — |
 | 290 | `DIMDISASSOCIATE` | 完整实现 | Removes associativity from selected dimensions. | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimdisassociate.already_non_associative` 且不改变任何状态；无关联可删即该命令语义的全部 |
@@ -1716,7 +1717,7 @@
 | 396 | `GEOMARKME` | 部分实现 | Places a position marker in the drawing area at the coordinates corresponding to your current position. | 具名拒绝（`geomarkme.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | 397 | `GEOMARKPOINT` | 部分实现 | Places a position marker at a specified point in model space. | 具名拒绝（`geomarkpoint.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | 398 | `GEOMARKPOSITION` | 部分实现 | Places a position marker at a location you specify. | 具名拒绝（`geomarkposition.unsupported: this build has no geographic/GIS or online-map model`）。 |
-| 399 | `GEOMCONSTRAINT` | 部分实现 | Applies or persists geometric relationships between objects or points on objects. | 具名拒绝（`geomconstraint.unsupported`）：本构建无几何约束模型。 |
+| 399 | `GEOMCONSTRAINT` | 部分实现 | Applies or persists geometric relationships between objects or points on objects. | `GEOMCONSTRAINT <kind>` 支持 LINE 上的重合/水平/竖直/平行/垂直/等长与锁定长度；关系集写入 `tables/constraints.json`（minor 33），打开时重解并装回会话，机械视图渲染徽标。 |
 | 400 | `GEOREMOVE` | 部分实现 | Removes all geographic location information from the drawing file. | 具名拒绝（`georemove.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | 401 | `GEOREORIENTMARKER` | 部分实现 | Changes the north direction and position of the geographic marker in model space, without changing its latitude and longitude. | 具名拒绝（`georeorientmarker.unsupported: this build has no geographic/GIS or online-map model`）。 |
 | 402 | `GETSEL` | 完整实现 | Creates a selection set of objects based on layer and object type filters. | `GETSEL LAYER\|TYPE\|COLOR\|LINETYPE\|SPACE <value>`；替换选择；只读（不写库/不升修订/不入历史） |

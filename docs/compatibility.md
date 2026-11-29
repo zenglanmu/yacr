@@ -26,9 +26,77 @@ dark/light。有文档时切换写文档（`cad_set_application_domain`，一个
 官方单键表与 Measurements 框；阶段 4：`bim` 接线为 Revit 式域 ribbon（`ribbon` 槽）+右侧属性/
 浏览托盘，无命令行；同阶段新增 typed `cad_set_view`（绝对相机或宿主拟合的 overview/plan/
 立面）与 BIM“视图”面板 6 个拟合预设（ADR-0059）。阶段 5：`mechanical` 接线为 SolidWorks 式
-CommandManager ribbon + 左侧 FeatureManager/PropertyManager 托盘（无命令行）；其设计树读新增的
-`cad_mechanical_tree`（`mechanicalTree` host read，特征按求值顺序且标 `schema_only`，实体标
-`ready`/`unavailable`，1024 行上限）。四个已知域均已接线，只有未知 token 回退 `cad2d`；未实现的
+CommandManager ribbon + 左侧 FeatureManager/PropertyManager/ConfigurationManager 托盘（无命令行；
+配置列表与激活已接线，创建/编辑仍 pending）；`assembly` 复用同一托盘并只保留插入零部件/重合配合/
+平行配合/移动 ribbon；
+其设计树读新增的
+`cad_mechanical_tree`（`mechanicalTree` host read；模型空间 `LINE`/`CIRCLE`/`ARC` 集合先投影一个 `sketch` 节点
+（`members` 为线段 id），特征按求值顺序且标 `schema_only`，实体标 `ready`/`unavailable`，
+1024 行上限）。`EXTRUDE`/`EXTRUDECUT`/`SHELL` 成功后在会话记录一条“已应用特征历史”
+（`tables/feature-history.json`，minor 38：order/operation/target/inputs/value），设计树按顺序投影为
+`applied` 行并显示 value；target 被撤销/删除时投影与保存都过滤该行（redo 恢复同一 id 时复现）。
+`FEATUREEDIT <order> <value>` 重放目标 body 的 base Extrude + 下游 EXTRUDECUT/SHELL：编辑 cut 会
+重跑 base 与 cutter（贯穿距离从当前 body 重算），编辑 shell 会重算 cavity（仅轴对齐盒）；最终 body
+与所有行 value 同步更新（一 revision/一步撤销）。其它特征仍 `feature.rebuild_unsupported` 拒绝。
+`FEATURESUPPRESS/FEATUREUNSUPPRESS <order>` 通过目标 body 的完全透明显示状态抑制/恢复一条特征，
+行标志写入 `tables/feature-history.json`（`suppressed`），树标记 suppressed 并过滤同一 target 的
+后续行/body；撤销/重开按透明度回写标志。
+`drawing` 域由 `MAKEDRAWING` 创建一张 A4 图纸（14 条 paper 线 + 3 条标题栏 TEXT/Standard 样式）和
+一个真实 `PaperViewport` 投影视图（一个 revision/一个撤销步；图纸面板读 `cad_status.layouts`，
+含 `titleFields`）。`DRAWTITLE <title|sheet|scale> <text>` 改写标题栏字段；`DRAWDIM x1 y1 x2 y2`
+在视图内写一条按模型距离显示的 paper 线性尺寸（越界/无图纸按名拒绝）；`DRAWBOM` 按模型空间 INSERT
+的块名分组计数，在活动图纸写 ITEM/PART/QTY 表（重复/空/超预算按名拒绝）；插入后
+`BOMSET <item> QTY <n>|PART <name>` 改行、`BOMDELETE <item>` 删行并重编号，表格几何按行集在一
+个事务内重建，行集随 `tables/drawing-bom.json`（minor **39**）保存/重开。`BOMTEMPLATE
+HEADER|WIDTH|HEIGHT|RESET` 改三个表头文字、列宽（8–200 mm，总宽 ≤400）与字高（1.5–12 mm），
+表格按模板重排；非默认模板写入 `tables/drawing-bom-template.json`（minor **40**，旧档无该表即默认）。
+`BOMCOLUMN ADD <KEY> [HEADER]` / `BOMCOLUMN DELETE <KEY>` 定义**文档级额外列**（最多 4 个，
+键 1–16 位大写/数字/下划线，不能占用 ITEM/PART/QTY），写 `tables/drawing-bom-columns.json`
+（minor **41**）；`BOMSET <item> <KEY> <value>` 写行值（值随行保存，删列后保留为休眠值），
+`BOMTEMPLATE WIDTH <KEY> <mm>` 给额外列设本图纸宽度（默认 35 mm）；列变化会在同一事务里重排
+**所有图纸**的表格。有额外列时表格锚在标题栏上方（`BOM_Y_WIDE`），避免与标题栏重叠。
+`BOMROLLUP` 在**没有 BOM 的活动图纸**上把所有其它图纸的行按零件名汇总（数量相加、按零件名排序重编号），
+生成只读表格并写 `tables/bom-rollup.json`（minor **43**，含来源 sheet）；`BOMSET`/`BOMDELETE`/
+`BOMTEMPLATE` 对汇总表按 `drawing.bom_rollup` 拒绝。汇总只含 ITEM/PART/QTY：派生列、额外列汇总与
+逐源数量仍未实现。`DRAWVIEW FRONT|RIGHT`
+把模型线框旋转到投影平面、在 `VIEW_TOP`/`VIEW_<DIR>` 图层写扁平副本并增加第二个 paper viewport
+（静态副本，不随模型更新；圆/弧/实体投影仍 pending）。`SECTIONVIEW x1 y1 x2 y2`
+用模型坐标中一条沿 X 或 Y 的直线作剖切平面，对**单个实体体的显示包围盒**取剖：在 `SECTION_<id>`
+图层写剖面矩形轮廓 + 固定 45° 线状剖面线，加第二个 paper viewport 和 `SECTION A-A` 纸张标签，
+父视图冻结该图层；每次一个 revision/一步撤销。只切一个实体、只画外轮廓（空腔/阶梯/偏移/局部剖
+未实现），父视图不画剖切线/箭头，剖面视图不随模型更新，每张图纸最多一个额外视图（已有侧视图时
+`drawing.section_limit` 拒绝）。`DETAILVIEW cx cy r` 用模型坐标圆形边界裁剪顶部视图的
+LINE/POLYLINE 副本，写到 `DETAIL_<id>` 图层（含边界 CIRCLE 与 `DETAIL A` 纸张标签），新增一个
+paper viewport（已有第二个视图时把该视图收到右上带、局部视图放右下带）；圆内/圆外交点按线段裁剪，
+一个 revision/一步撤销，几何随 `.ymodel` 持久化。父视图局部圆圈/标记、非圆形边界、从侧视/剖视取
+局部、关联更新未实现。`DRAWNOTE x y <text>` 在活动图纸写一条 3.5 mm 的纸张 TEXT（layer 0、
+`draw_order` 800、一个 revision/一步撤销，随 `.ymodel` 保存）；引线/背景遮罩/符号/关联附着未实现。
+`NEWSHEET` 追加一张 A4 图纸（同样的 frame/title/基础 viewport，命名 `SheetN`）并切到新图纸，
+`SPACE #<id>` 或图纸面板切换；BOM 行集/列模板按图纸保存（行带 `sheet`，模板表每张图纸一行），
+`BOMSET`/`BOMDELETE`/`BOMTEMPLATE` 只改活动图纸；`SECTION_*`/`DETAIL_*`/`VIEW_*` 图层只对所属图纸
+可见（新图纸的基础 viewport 冻结既有副本图层，新建副本图层也会冻结到其它图纸的 viewport）。撤销只
+回滚文档，不恢复会话活动空间（与 `MAKEDRAWING` 相同）。
+工程图智能尺寸、引线注释、模板文件导入导出与焊件符号仍是显式 pending。焊件域只有纵向
+`STRUCTURALMEMBER <size>`（选中任意 **直线** → 垂直截面的方截面拉伸实体，存 `tables/weldment.json`/minor 44，
+FeatureManager 显示“焊件/结构件”节点）；`ENDCAP <thickness>` 给选中的结构件顶部加同截面
+实心盖板（0.5–50，存 `tables/weldment-features.json`/minor **45**，树显示“端盖”行，一个
+revision/一步撤销）。`GUSSET <height> <thickness>` 选两根起点同高的结构件，在两者竖直平面内
+生成三角板（沿平面法向居中拉伸厚度，高度 ≤ 较短构件），存 `tables/weldment-gussets.json`
+（minor **46**），树显示“角撑板”行；一 revision/一步撤销。`WELDBEAD <leg> <length>` 选两根同底
+结构件，沿两者连线在底面生成直角三角截面焊缝（长度 ≤ 中心距，焊脚 1–50），存
+`tables/weldment-welds.json`（minor **47**），树显示“焊缝”行（value=焊脚）与成员引用。
+`WELDPROFILE ADD <name> RECT <w> <h>` / `ADD <name> TUBE <size> <wall>` / `RENAME <old> <new>` /
+`DELETE <name>` 维护**文档级型材目录**（≤32 条，写 `tables/weldment-profiles.json`/minor **48**）；
+`STRUCTURALMEMBER PROFILE <name>` 用目录截面建构件（方管按外截面拉伸后减去内腔，端部开口），
+`STRUCTURALMEMBER <size>` 仍是方形实截面。`ENDTRIM <angle>` 选中方形实截面构件，用倾斜平面切割**远端**端面（1–60°，每次仅一次，
+`end_trim` 随成员行保存/打开，minor **51**），树显示“端部修剪”行；型材（管/矩形）构件、近端、
+多次修剪仍 pending。`WELDSYMBOL <FILLET|SQUARE|V|BEVEL|U|J> <length> <angle>` 选中一条焊缝，
+记录类型/长度/角度写 `tables/weldment-symbols.json`（minor **53**），并在首张图纸左上写
+`FILLET L40.00 A45` 之类 paper TEXT（树显示“焊缝符号”行）；引线/箭头/符号库仍 pending。切割清单由已应用成员派生（按型材目录名或
+`SQUARE <size>` 分组，源线长度求和、数量计数），在保存时写 `tables/weldment-cutlist.json`
+（minor **49**），FeatureManager 显示“切割清单”节点（打开时按成员重新派生，不信任陈旧表）。
+ConfigurationManager 读 `cad_param_list` 的 `configurations`，点行经
+`-PARAMETERS CONFIG [<name>]` 切换（活动配置是会话态，不随文档保存）。六个已知域（含 `assembly`、`drawing`）均已接线，只有未知 token 回退 `cad2d`；未实现的
 参考工具保持显式 disabled/pending。所有域共用一棵 React 树与共享准入，视觉/真机/非 Linux 运行仍
 **NOT VERIFIED**。详见
 `docs/application-domains.md` 与 [ADR-0053](adr/0053-application-domains.md)。
@@ -400,9 +468,11 @@ RVT 那份样本计数是**契约观察，不是验收**。
 **仍明确未实现**：`Insert.scale`（缺少 transform/base 拆分，按 `param.no_evaluator` 拒绝）、文本模板
 （`cad:Text.text` 的 `{name}` 占位）、文档级参数面板的 React 消费者、P2 的特征求值器（solidcore 内核
 接入）、`voids`/`fills` 的 `(host,hosted)` 传播规则、P3 的几何 in-context 传播与 `cad-dependencies`
-统一调度。**二维几何/尺寸约束求解器**已由 ADR-0054（2026-11-24）放开为有界支持域；在实现与契约
-测试落地前，`GEOMCONSTRAINT`/`DIMCONSTRAINT`/`DC*`/`DELCONSTRAINT`/`AUTOCONSTRAIN`/
-`CONSTRAINTBAR`/`CONSTRAINTSETTINGS` 仍是具名拒绝。三维配合/装配求解、全局优先级、特征历史
+统一调度。**二维几何/尺寸约束求解器**已由 ADR-0054 放开为有界支持域；首片（2026-11-28）已实现
+`GEOMCONSTRAINT HORIZONTAL|VERTICAL|COINCIDENT|PARALLEL|PERPENDICULAR|EQUAL|LENGTH`（共享
+`cad-constraint`，LINE/圆/弧；关系集写入 `tables/constraints.json`（minor 33；轴/坐标尺寸行 34），打开时解码/重解并
+装回 `SessionState`，`cad_status.constraintGlyphs` 供机械视图渲染徽标）。`DIMCONSTRAINT`/`DC*`/`DELCONSTRAINT`/
+`AUTOCONSTRAIN`/`CONSTRAINTBAR`/`CONSTRAINTSETTINGS` 与其它选择/实体类型仍是具名拒绝。三维配合/装配求解、全局优先级、特征历史
 rollback、跨文档外部参考仍是**非目标**（ADR-0043 D14 由 ADR-0054 收窄）。
 
 **证据边界**：见 `docs/validation-parametric-2026-11-21.md`。只有库层/命令层契约与单元测试、
@@ -1799,9 +1869,10 @@ underlay、OLE2 嵌入对象、CoordinationModel/Navisworks NWD、**超出 ACIS 
 | `BVSHOW` | **部分实现（具名拒绝）**：`bvshow.unsupported: no per-visibility-state entity show API` | 同上 |
 | `RESETBLOCK` | **部分实现（具名拒绝）**：`resetblock.unsupported: no dynamic-block parameter reset API` | 同上 |
 | `AUTOCONSTRAIN` | **部分实现（具名拒绝）**：`autoconstrain.unsupported: this build has no geometric-constraint model` | 同上 |
-| `DELCONSTRAINT` | **部分实现（具名拒绝）**：`delconstraint.unsupported: this build has no geometric-constraint model` | 同上 |
-| `DIMCONSTRAINT` | **部分实现（具名拒绝）**：`dimconstraint.unsupported: this build has no dimensional-constraint model` | 同上 |
-| `GEOMCONSTRAINT` | **部分实现（具名拒绝）**：`geomconstraint.unsupported: this build has no geometric-constraint model` | 同上 |
+| `DELCONSTRAINT` | **部分实现**：删除当前选择引用的会话关系（几何不变、无 revision/撤销步；下次保存写入更短的关系表）；关系编辑本身不可撤销 | Rust 契约；无 GUI 交互证据 |
+| `DIMCONSTRAINT` | **部分实现（驱动长度/角度/半径/直径/轴向/坐标）**：`[<length>]` 对一条 `LINE` 写 `length`；`ANGULAR <deg>` 对两条 `LINE` 写 `(0,180)` 度 `angular`；`RADIUS|DIAMETER <value>` 对一个 `CIRCLE`/`ARC` 写 `radius`/`diameter`（互相替换）；`HDIST|VDIST <value>` 驱动一条 `LINE` 的水平/竖直跨度；`COORDX|COORDY <value>` 驱动其**起点** X/Y、`COORDXEND|COORDYEND <value>` 驱动**终点** X/Y、`COORDXPOINT|COORDYPOINT <value>` 驱动 **POINT** 实体坐标（可负）。随 `tables/constraints.json` 持久化（轴/起点 **34**、终点 **35**、POINT **36**），机械视图显示 `9`/`90°`/`R2`/`H20`/`V15`/`X10`/`Y10`；其它尺寸类型按名拒绝 | Rust 契约 + 软件 Web 截图；GPU/真机 NOT VERIFIED |
+| DXF/DWG 约束节点导入/导出 | **部分实现**：`AcDbAssoc2dConstraintGroup` 的显式 `Distance`（单 LINE 长度；`direction_type` 1/2 的横向/纵向距离；Point 节点的 X/Y 坐标）、`Angle`（两 LINE，内部弧度→度）、`RadiusDiameter`（`mode` 0/1）以及 `ACPARALLEL`/`ACHORIZONTAL`/`ACVERTICAL`/`ACPERPENDICULAR`/`ACEQUALLENGTH`/`ACPOINTCOINCIDENCE` 映射为 `tables/constraints.json` 行（轴/坐标行 minor 34）；隐含/未激活、未覆盖几何、不可解析节点按 `import.constraint.*` 具名。导出反向写同一组对象并做 DXF/DWG export→import 相等测试；实体/几何/值缺失按 `export.constraint.*` 具名丢弃。`direction_type`/Point 节点的坐标语义是本项目约定，**未用 vendor 文件核实**；其它格式按 `export.constraint.not_implemented` 明示 | DXF + DWG 合成 writer→reader 契约；真实 vendor 文件 NOT VERIFIED |
+| `GEOMCONSTRAINT` | **部分实现（共享求解器首片）**：`GEOMCONSTRAINT HORIZONTAL|VERTICAL|COINCIDENT|PERPENDICULAR|PARALLEL|EQUAL|LENGTH` 对选中的 `LINE` 用 `cad-constraint` 求解并一事务写回；关系集写入 `tables/constraints.json`（minor 33）并在打开时重解/装回会话，`cad_status.constraintGlyphs` 供机械视图渲染徽标；圆弧/圆/样条/块成员及其它选项按名拒绝 | `cad-constraint` 13 项 + `cad-app` 5 项 + 往返 7 项 + `app-web` 3 项契约；视觉仅软件 Web 截图（含长度/角度/`R2` 数值与“草图1”树节点），GPU/像素/真机 NOT VERIFIED |
 | `DCALIGNED` | **部分实现（具名拒绝）**：`dcaligned.unsupported: this build has no dimensional-constraint model` | 同上 |
 | `DCANGULAR` | **部分实现（具名拒绝）**：`dcangular.unsupported: this build has no dimensional-constraint model` | 同上 |
 | `DCCONVERT` | **部分实现（具名拒绝）**：`dcconvert.unsupported: this build has no dimensional-constraint model` | 同上 |

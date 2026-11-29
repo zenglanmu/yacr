@@ -16,6 +16,10 @@
  * Usage:
  *   node scripts/ui-golden.cjs --url http://127.0.0.1:8090/ --out /tmp/ui-golden
  *   node scripts/ui-golden.cjs --url ... --update     # rewrite the baselines
+ *   node scripts/ui-golden.cjs --url ... --out DIR --open fixtures/dwg/synthetic-four-lines.dwg
+ *       # acceptance capture with a live document; never compares/rewrites baselines
+ *   node scripts/ui-golden.cjs ... --open <file> --menu 3
+ *       # also capture `mechanical-menu.png` with the fourth menu bar menu open
  *
  * Requires a Chromium build. `CHROME_BIN` wins; otherwise the newest
  * `~/.cache/ms-playwright/chromium_headless_shell-<build>/chrome-headless-shell-linux64/chrome-headless-shell`
@@ -27,7 +31,7 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { existsSync, readdirSync, mkdirSync, writeFileSync, readFileSync } = require('node:fs');
 const { tmpdir, homedir } = require('node:os');
-const { join } = require('node:path');
+const { join, basename } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { setTimeout: sleep } = require('node:timers/promises');
 
@@ -38,7 +42,9 @@ const DOMAINS = [
   { id: 'cad2d', row: 0, label: '2D drafting (AutoCAD profile)' },
   { id: 'bim', row: 1, label: 'BIM ribbon (Revit profile)' },
   { id: 'concept', row: 2, label: 'Concept domain (SketchUp profile)' },
-  { id: 'mechanical', row: 3, label: 'Mechanical placeholder' },
+  { id: 'mechanical', row: 3, label: 'Mechanical CommandManager (SolidWorks profile)' },
+  { id: 'assembly', row: 4, label: 'Assembly CommandManager (SolidWorks profile)' },
+  { id: 'drawing', row: 5, label: 'Drawing sheet (SolidWorks profile)' },
 ];
 // A pixel is "different" when any channel moves more than this. Anti-aliasing
 // and font hinting move a few pixels around glyph edges; the ratio gate below is
@@ -47,12 +53,31 @@ const PIXEL_DELTA = 12;
 const MAX_DIFF_RATIO = 0.02;
 
 function parseArgs(argv) {
-  const options = { update: false, url: 'http://127.0.0.1:8090/', out: null };
+  const options = { update: false, url: 'http://127.0.0.1:8090/', out: null, open: null, menu: null, background: null, manager: null, managerRow: null, trayScroll: null, view: null, commands: [], postCommands: [], layoutTab: null, tab: null, variants: false, status: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--update') options.update = true;
     else if (arg === '--url') options.url = argv[++i];
     else if (arg === '--out') options.out = argv[++i];
+    // Acceptance capture: open one fixture in the live wasm session, then take
+    // the four profile shots with a document. This mode never compares or
+    // rewrites the checked-in baselines (they are the document-less layout
+    // baseline); it is explicit evidence, not a golden update.
+    else if (arg === '--open') options.open = argv[++i];
+    else if (arg === '--menu') options.menu = Number.parseInt(argv[++i], 10);
+    else if (arg === '--background') options.background = argv[++i];
+    else if (arg === '--manager') options.manager = Number.parseInt(argv[++i], 10);
+    // Optional follow-up click inside the opened manager panel (a real row button).
+    else if (arg === '--manager-row') options.managerRow = Number.parseInt(argv[++i], 10);
+    // Optional scroll of the left tray (so a capture can show a lower panel).
+    else if (arg === '--tray-scroll') options.trayScroll = Number.parseInt(argv[++i], 10);
+    else if (arg === '--view') options.view = argv[++i];
+    else if (arg === '--command') options.commands.push(argv[++i]);
+    else if (arg === '--layout-tab') options.layoutTab = Number.parseInt(argv[++i], 10);
+    else if (arg === '--post-command') options.postCommands.push(argv[++i]);
+    else if (arg === '--tab') options.tab = Number.parseInt(argv[++i], 10);
+    else if (arg === '--variants') options.variants = true;
+    else if (arg === '--status') options.status = true;
     else throw new Error(`unknown argument ${arg}`);
   }
   if (!options.out) options.out = join(tmpdir(), 'yacr-ui-golden');
@@ -161,6 +186,50 @@ async function chooseDomain(client, row) {
   await sleep(350);
 }
 
+/**
+ * Open one drawing file in the live wasm session (acceptance capture only).
+ *
+ * The page's `OPEN` uses a file input; CDP can drive that, but the session's own
+ * `open_bytes` export is the same entry that input reaches, so this calls it
+ * directly with the fixture's bytes. It is not a command shortcut: the label and
+ * entity count still come from the session's status after the open.
+ */
+async function openFixture(client, file) {
+  const label = basename(file);
+  const encoded = readFileSync(file).toString('base64');
+  const answer = await evaluate(client, `(async () => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (!module || typeof module.open_bytes !== 'function') throw new Error('no open_bytes export');
+    const canvas = document.getElementById('cad-canvas');
+    if (!canvas) throw new Error('no #cad-canvas element');
+    const rect = canvas.getBoundingClientRect();
+    const binary = atob(${JSON.stringify(encoded)});
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return String(await module.open_bytes(
+      'cad-canvas', ${JSON.stringify(label)}, rect.width, rect.height,
+      window.devicePixelRatio || 1, bytes,
+    ));
+  })()`);
+  await waitFor(client, `(() => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (!module || typeof module.shell_status !== 'function') return false;
+    try {
+      const status = JSON.parse(module.shell_status());
+      return typeof status.documentLabel === 'string' && status.documentLabel.length > 0;
+    } catch (error) { return false; }
+  })()`, 'the opened document');
+  // The provenance card is a real notice, not chrome; dismiss it so the
+  // acceptance shot shows the shell rather than the one-time card.
+  await evaluate(client, `(() => {
+    const button = document.querySelector('.format-notice__actions button');
+    if (button) button.click();
+    return true;
+  })()`);
+  await sleep(900);
+  return answer;
+}
+
 async function compare(actual, expected) {
   const { decodePng } = await import(pathToFileURL(join(ROOT, 'scripts', 'web-pixels.mjs')).href);
   const a = decodePng(actual);
@@ -201,13 +270,112 @@ async function main() {
     await waitFor(client, `Boolean(document.querySelector('.domain-switcher__button'))`, 'the domain switcher');
     await evaluate(client, `document.fonts ? document.fonts.ready.then(() => true) : true`);
     await sleep(600);
+    if (options.open) {
+      await openFixture(client, options.open);
+      console.log(`opened ${basename(options.open)} in the live session`);
+      if (options.background) {
+        const answer = await evaluate(client, `(() => {
+          const module = window.__YACR_CANVAS_MODULE__;
+          return String(module.invoke('cad_set_setting', JSON.stringify({
+            key: 'backgroundModel', value: ${JSON.stringify(options.background)},
+          })));
+        })()`);
+        if (/"ok"\s*:\s*false/.test(answer)) throw new Error(`background write refused: ${answer}`);
+        console.log(`model background: ${options.background}`);
+        await sleep(400);
+      }
+      if (options.view) {
+        const answer = await evaluate(client, `(() => {
+          const module = window.__YACR_CANVAS_MODULE__;
+          return String(module.invoke('cad_standard_view', JSON.stringify({ view: ${JSON.stringify(options.view)} })));
+        })()`);
+        if (/"ok"\s*:\s*false/.test(answer)) throw new Error(`standard view refused: ${answer}`);
+        console.log(`standard view: ${options.view}`);
+        await sleep(900);
+      }
+      if (options.status) {
+        const status = await evaluate(client, `window.__YACR_CANVAS_MODULE__.shell_status()`);
+        const parsed = JSON.parse(status);
+        console.log(`constraintGlyphs: ${JSON.stringify(parsed.constraintGlyphs ?? null)} count=${parsed.constraintCount ?? 0}`);
+      }
+      for (const command of options.commands) {
+        const answer = await evaluate(client, `(async () => {
+          const module = window.__YACR_CANVAS_MODULE__;
+          return String(await module.invoke('cad_command', JSON.stringify({ command: ${JSON.stringify(command)} })));
+        })()`);
+        if (/"ok"\s*:\s*false/.test(answer)) throw new Error(`command refused: ${answer}`);
+        console.log(`command: ${command}`);
+        await sleep(900);
+      }
+    }
 
     for (const domain of DOMAINS) {
-      if (domain.row > 0) await chooseDomain(client, domain.row);
+      const before = await evaluate(client, `document.documentElement.dataset.domain`);
+      if (before !== domain.id) await chooseDomain(client, domain.row);
       const current = await evaluate(client, `document.documentElement.dataset.domain`);
       if (current !== domain.id) throw new Error(`${domain.id}: rendered domain is ${current}`);
+      if (Number.isInteger(options.layoutTab)) {
+        await evaluate(client, `document.querySelectorAll('.layout-tab')[${options.layoutTab}].click()`);
+        await sleep(900);
+        console.log(`layout tab (${domain.id}): ${options.layoutTab}`);
+        for (const command of options.postCommands) {
+          const answer = await evaluate(client, `(async () => {
+            const module = window.__YACR_CANVAS_MODULE__;
+            return String(await module.invoke('cad_command', JSON.stringify({ command: ${JSON.stringify(command)} })));
+          })()`);
+          if (/"ok"\s*:\s*false/.test(answer)) throw new Error(`post command refused: ${answer}`);
+          console.log(`post command (${domain.id}): ${command}`);
+          await sleep(900);
+        }
+      }
+      if ((domain.id === 'mechanical' || domain.id === 'assembly' || domain.id === 'drawing') && Number.isInteger(options.tab)) {
+        await evaluate(client, `document.querySelectorAll('.ribbon-tab')[${options.tab}].click()`);
+        await sleep(250);
+      }
+      if (Number.isInteger(options.trayScroll)) {
+        await evaluate(client, `(() => {
+          const tray = document.querySelector('.concept-tray');
+          if (!tray) return false;
+          tray.scrollTop = ${options.trayScroll};
+          return true;
+        })()`);
+        await sleep(300);
+      }
+      if (domain.id === 'mechanical' && options.variants) {
+        await evaluate(client, `(() => {
+          const carets = [...document.querySelectorAll('.ribbon-item__caret')];
+          const target = carets.find(button => (button.getAttribute('aria-label') || '').includes('几何关系'))
+            ?? carets[carets.length - 1];
+          if (target) target.click();
+          return Boolean(target);
+        })()`);
+        await sleep(200);
+      }
       const shot = join(options.out, `${domain.id}.png`);
       await capture(client, shot);
+      if (options.open) {
+        console.log(`capture ${domain.id}: ${shot} (acceptance run: no baseline comparison)`);
+        if ((domain.id === 'mechanical' || domain.id === 'drawing') && Number.isInteger(options.manager)) {
+          await evaluate(client, `document.querySelectorAll('.sw-tray__tab')[${options.manager}].click()`);
+          await sleep(350);
+          if (Number.isInteger(options.managerRow)) {
+            await evaluate(client, `document.querySelectorAll('.configuration-manager__select')[${options.managerRow}].click()`);
+            await sleep(1200);
+          }
+          const managerShot = join(options.out, 'mechanical-manager.png');
+          await capture(client, managerShot);
+          console.log(`capture mechanical manager: ${managerShot}`);
+        }
+        if (domain.id === 'mechanical' && Number.isInteger(options.menu)) {
+          await evaluate(client, `document.querySelectorAll('.ribbon-menubar__item')[${options.menu}].click()`);
+          await waitFor(client, `Boolean(document.querySelector('[data-yacr-ribbon-menu]'))`, 'the mechanical menu');
+          await sleep(250);
+          const menuShot = join(options.out, 'mechanical-menu.png');
+          await capture(client, menuShot);
+          console.log(`capture mechanical menu: ${menuShot}`);
+        }
+        continue;
+      }
       const baseline = join(BASELINE_DIR, `${domain.id}.png`);
       if (options.update || !existsSync(baseline)) {
         writeFileSync(baseline, readFileSync(shot));

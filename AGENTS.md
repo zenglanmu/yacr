@@ -223,13 +223,13 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   **4/5/7**，minor 6 为只读档）；参数化 ADR-0043 P0–P3 再升到 **11**（P0 参数表 + 元素 `params` 块 →
   8；P1 `neg/pow/fn/if` + `tables/configurations.json` → 9；P2 `tables/features.json` → 10；
   P3 `tables/relations.json` → 11；ADR-0030 D7 host-owned `tables/vendor.json` → 12；
-  ADR-0053 应用域 `document.json` `application_domain` → 13；ADR-0055 块属性（14）、`Text.mirrored`（15）、ADR-0054 二维约束（16，取 mirrored text 之后的下一档）、GROUP 持久化（17）、VIEW 持久化（18）、文档材质 `tables/materials.json`（19，ADR-0062）、场景 `tables/scenes.json`（20，ADR-0063）、per-entity 柔化角度 `render_attributes.soften`（21，ADR-0064）、文档显示记录 `tables/display.json`（22，ADR-0065：Shadows 太阳 + Fog）、场景可见标签快照
+  ADR-0053 应用域 `document.json` `application_domain` → 13；ADR-0055 块属性（14）、`Text.mirrored`（15）、GROUP 持久化（17）、VIEW 持久化（18）、文档材质 `tables/materials.json`（19，ADR-0062）、场景 `tables/scenes.json`（20，ADR-0063）、per-entity 柔化角度 `render_attributes.soften`（21，ADR-0064）、文档显示记录 `tables/display.json`（22，ADR-0065：Shadows 太阳 + Fog）、场景可见标签快照
   （`tables/scenes.json` 行的 `tags`，23，ADR-0078）、场景阴影/雾快照（同行 `display`，24，
   ADR-0080）、逐面材质涂刷（`tables/materials.json` 行的 `faces`，25，ADR-0081）、构造参考线
   `tables/guides.json`（26，ADR-0084）、point 参考线（同行 point-only 行，27，ADR-0085）、场景显式柔化快照（`tables/scenes.json`
   行的 `soften`，28，ADR-0090）、场景柔化清除表（`soften_cleared`，29，ADR-0094）、guide 样式行（`tables/guides.json` 的
-  `style`，30，ADR-0101）、场景隐藏实体快照（`hidden`，31，ADR-0102）、剖面（`tables/sections.json` 与场景 `section`，32，ADR-0103）；写入按文档取
-  **4/5/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32**，未产生的档位不抬高普通文档）。条目压缩自 ADR-0046 起是
+  `style`，30，ADR-0101）、场景隐藏实体快照（`hidden`，31，ADR-0102）、剖面（`tables/sections.json` 与场景 `section`，32，ADR-0103）、二维约束（`tables/constraints.json`，33，ADR-0054 P2 首片）、轴/坐标尺寸（同行，34）、终点坐标（同行，35）、POINT 坐标（同行，36）、装配配合（`tables/mates.json`，37）、已应用特征历史（`tables/feature-history.json`，38；`FEATUREEDIT` 可重跑 extrude 并重算下游 cut/shell 链，`FEATURESUPPRESS/UNSUPPRESS` 抑制/恢复并按 target 过滤下游，`ROLLBACK <order>`/`ROLLFORWARD` 截断/恢复已应用链并持久化标记，支持多 target body 各自重建）、可编辑工程图 BOM 行集（`tables/drawing-bom.json`，39）、BOM 列模板（`tables/drawing-bom-template.json`，40）、额外 BOM 列（`tables/drawing-bom-columns.json`，41）、特征回滚标记（`tables/feature-rollback.json`，42）、跨图纸 BOM 汇总（`tables/bom-rollup.json`，43）、焊件结构件（`tables/weldment.json`，44）、焊件端盖（`tables/weldment-features.json`，45）、焊件角撑板（`tables/weldment-gussets.json`，46）、焊件焊缝（`tables/weldment-welds.json`，47）、焊件型材库（`tables/weldment-profiles.json`，48）、焊件切割清单（`tables/weldment-cutlist.json`，49）、BOM 派生列（`tables/drawing-bom-derived.json`，50）、焊件端部修剪（`tables/weldment.json` 行 `end_trim`，51）、多体回滚标记（`tables/feature-rollback.json` 行 `{target,order}`，52）、焊缝符号（`tables/weldment-symbols.json`，53）、命名 BOM 模板（`tables/bom-templates.json`，54）；写入按文档取
+  **4/5/7/8/9/10/11/12/13/14/15/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/34/35/36/37/38/39/40/41/42/43/44/45/46/47/48/49/50/51/52/53/54**，未产生的档位不抬高普通文档）。条目压缩自 ADR-0046 起是
   标准 zstd 帧（zip `Stored` + `structured-zstd =0.4.3`，level 6），`FORMAT_READ/WRITE = 2`；
   `read != 2` 的归档以 `unsupported_version` 拒绝，`sha256_c`/`len_c` 已写入并在解压前校验。`PARAM` 的 create/delete/
   rename/bind/unbind/config 与 `SETENTITYPROPERTY param.<name>` 是**命令层**实现（尚无 payload producer /
@@ -246,10 +246,23 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （`cad_ui_core::host_read`：`HostReadRequest{kind:"bimQuery"}` → `HostReadAnswer`，
   `cad-desktop-shell` 只提供 `HostReadFn` 闭包适配），**新增 kind 不得再新增每载体文件**；未知 kind
   按 `unsupported-runtime: hostRead.kind` 拒绝。
-  **二维约束**：ADR-0054（2026-11-24）放开有界二维几何/尺寸约束求解器（`GEOMCONSTRAINT`/
-  `DIMCONSTRAINT`/`DC*`/`DELCONSTRAINT`/`AUTOCONSTRAIN`/`CONSTRAINTBAR`/`CONSTRAINTSETTINGS`）；
-  实现前这些命令仍是具名拒绝，三维装配/配合、全局优先级、特征历史仍非目标。计划新增
-  `tables/constraints.json`，minor 取 **16**（块属性 14、`Text.mirrored` 15）。
+  **二维约束**：ADR-0054（2026-11-24）放开有界二维几何约束求解器。`GEOMCONSTRAINT <kind>`
+  已接线（LINE 上的 coincident/horizontal/vertical/parallel/perpendicular/equal/length）；
+  `DIMCONSTRAINT [<length>]` 是驱动长度（裸命令按当前长度），`DIMCONSTRAINT ANGULAR <deg>`
+  是两条 LINE 的驱动夹角（短弧 `(0,180)` 度），`DIMCONSTRAINT RADIUS|DIAMETER <value>` 是
+  一个 `CIRCLE`/`ARC` 的驱动半径/直径，`DIMCONSTRAINT HDIST|VDIST <value>` 驱动一条 LINE 的
+  水平/竖直跨度，`DIMCONSTRAINT COORDX|COORDY <value>` 驱动其起点 X/Y 坐标、`COORDXEND|COORDYEND` 驱动终点
+  X/Y 坐标、`COORDXPOINT|COORDYPOINT` 驱动 POINT 实体坐标，`DELCONSTRAINT`
+  删除当前选择引用的关系。关系集随 `.ymodel` 写入 `tables/constraints.json`（minor **33**；
+  轴/坐标尺寸行取 **34**，终点坐标行取 **35**，POINT 坐标行取 **36**），打开时解码/重解后装回 `SessionState`；`cad_status.constraintGlyphs`
+  供机械视图渲染徽标，`length`/`angular`/`radius`/`diameter`/`hdist`/`vdist`/`coordx`/`coordy`/`coordxend`/
+  `coordyend`/`coordxpoint`/`coordypoint` 行分别带对应标签。机械 FeatureManager 在模型空间
+  `LINE`/`CIRCLE`/`ARC`/`POINT` 集合上投影一个 `sketch` 节点（`members` 是图元 id）。`DC*`/`AUTOCONSTRAIN`/`CONSTRAINTBAR`/`CONSTRAINTSETTINGS` 仍是
+  具名拒绝；三维装配/配合、全局优先级、特征历史仍非目标。DXF/DWG 导入的
+  `AcDbAssoc2dConstraintGroup` 映射 `Distance`/`Angle`/`RadiusDiameter` 与显式
+  parallel/horizontal/vertical/perpendicular/equal/coincident 节点到既有关系行，其它节点按
+  `import.constraint.*` 具名报告；DXF/DWG 约束可反向写为同一组 `AcDbAssoc2dConstraintGroup`（export→import 有相等契约），
+  其它格式导出仍按 `export.constraint.not_implemented` 明示丢弃。
   **块属性**：ADR-0055（2026-11-24）把 ATTDEF/ATTRIB/值编辑/提取从全局排除移到支持域；
   实现前 `ATTDEF`/`ATTEDIT`/`ATTEXT`/`BATTMAN`/`ATTDISP`/`ATTSYNC`/`ATTREDEF`/`BURST` 等仍是
   具名拒绝/只读报告。定义是块成员实体、值是 INSERT 行内 `attributes`，计划 minor 14；
@@ -270,10 +283,31 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   数据命令走 Tauri/native；`dom-canvas` 走 wasm adapter。Android 是 `native-below`，不要按
   `__YACR_RUNTIME__=android` 把 CAD 命令送到 wasm。
 - 应用域（ADR-0053）：`application_domain` 是**文档属性**（`document.json`，minor 13），profile 在
-  `src/domains/`（纯数据 + store + `domains/ui/` 数据槽）。`cad2d`、`bim`、`concept`、`mechanical`
+  `src/domains/`（纯数据 + store + `domains/ui/` 数据槽）。`cad2d`、`bim`、`concept`、`mechanical`、`assembly`、`drawing`
   均已接线：`bim` 是 Revit 式域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘且无命令行，`concept` 是
   菜单栏+左工具栏+右托盘，`mechanical` 是 SolidWorks 式域 ribbon + 左侧 FeatureManager/
-  PropertyManager 托盘且无命令行（数值走状态栏工具参数），`cad2d` 是 ribbon+命令行。只有**未知
+  PropertyManager/ConfigurationManager 托盘且无命令行（数值走状态栏工具参数；配置列表+激活已接线，
+  创建/编辑仍 pending），`assembly` 复用同一 FeatureManager
+  托盘并只保留插入零部件/重合配合/平行配合/移动的域 ribbon（组件是 INSERT 块引用；重合/平行也接受
+  精确体平面或网格边子元素，面/边键随 `tables/mates.json` 持久化；托盘含距离输入与可逐行删除的
+  配合列表），`drawing` 是 SolidWorks 式域 ribbon + 左侧图纸托盘（`MAKEDRAWING`
+  建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
+  显示的线性尺寸、`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 改行、
+  `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
+  `tables/drawing-bom-template.json`/minor 40），`BOMCOLUMN ADD|DELETE` 定义文档级额外列
+  （`tables/drawing-bom-columns.json`/minor 41；行值走 `BOMSET`，列变化重排所有图纸）、`BOMROLLUP`
+  汇总所有图纸到活动空表图纸（只读、只含 ITEM/PART/QTY，存 `tables/bom-rollup.json`/minor 43），`BOMDERIVED ADD|DELETE`
+  定义 `QTY×额外列` 派生列（存 `tables/drawing-bom-derived.json`/minor 50，只读单元格），`BOMTEMPLATESAVE|APPLY|DELETE`
+  管理文档级命名模板（存 `tables/bom-templates.json`/minor 54）；`DRAWVIEW FRONT|RIGHT`
+  在专用图层写扁平投影副本并加第二个 paper viewport（静态、仅线/折线/点），`SECTIONVIEW x1 y1 x2 y2`
+  对单个实体体的显示包围盒取轴对齐直剖：`SECTION_<id>` 图层写剖面矩形 + 固定 45° 剖面线、第二个
+  paper viewport 与 `SECTION A-A` 标签（空腔/阶梯/局部剖、父视图剖切线/箭头、关联更新未实现；
+  每张图纸最多一个额外视图）；`DETAILVIEW cx cy r` 用模型坐标圆裁剪顶部模型线副本，写 `DETAIL_<id>`
+  图层（边界 CIRCLE + `DETAIL A` 标签）并加 paper viewport（有第二个视图时收到右上/右下两带；
+  父视图圆圈、非圆形边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y <text>` 写 3.5 mm
+  纸张 TEXT（layer 0、draw_order 800、一步撤销；引线/遮罩/符号未实现）；`NEWSHEET` 追加 A4 图纸并切换
+  （BOM 行集/列模板按 sheet 保存，`SECTION_*`/`DETAIL_*`/`VIEW_*` 副本图层只在所属图纸可见），
+  `cad2d` 是 ribbon+命令行。只有**未知
   token** 回退到 `cad2d` 界面（`renderedDomain()`），画面顶部提示条命名该 token，文档域值与数据
   不变；不得把参考软件的原生工具摆成可点假按钮。插件公开面是 `@yacr/plugin-api` 的
   `api.ui.register`（声明式贡献 + 字面标签 + `deactivate` 自动卸载，client-local 无描述符行）；
