@@ -8,9 +8,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  drawCube,
   drawSphere,
   FRONT_DEPTH_EPSILON,
+  pickCube,
   pickSphere,
+  projectCube,
   projectSphere,
   projectSphereGrid,
   readSpherePalette,
@@ -251,4 +254,43 @@ test('the six standard directions keep their panel order and ASCII glyphs', () =
   assert.deepEqual(SPHERE_DIRECTIONS.map(direction => direction.id), ['front', 'back', 'right', 'left', 'top', 'bottom']);
   assert.deepEqual(SPHERE_DIRECTIONS.map(direction => direction.short), ['FRT', 'BCK', 'RGT', 'LFT', 'TOP', 'BOT']);
   assert.deepEqual(SPHERE_DIRECTIONS.map(direction => direction.view), SPHERE_DIRECTIONS.map(direction => direction.id));
+});
+
+
+// --- SolidWorks-style cube -------------------------------------------------
+
+test('the cube culls back faces and keeps three labelled front faces in a skew view', () => {
+  const faces = projectCube(SKEW, SIZE);
+  assert.equal(faces.length, 6, 'all six faces are projected');
+  const visible = faces.filter(face => face.visible);
+  assert.equal(visible.length, 3, 'an isometric view sees exactly three faces');
+  assert.deepEqual(visible.map(face => face.id).sort(), ['front', 'right', 'top']);
+  for (const face of visible) {
+    assert.equal(face.polygon.length, 4);
+    assert.ok(face.label.length >= 3);
+    assert.ok(Number.isFinite(face.center.x) && Number.isFinite(face.center.y));
+  }
+  // Top view sees only the top face.
+  assert.deepEqual(projectCube(TOP, SIZE).filter(face => face.visible).map(face => face.id), ['top']);
+});
+
+test('a point inside a projected face picks that face; outside the cube picks nothing', () => {
+  for (const id of ['front', 'right', 'top']) {
+    const face = projectCube(SKEW, SIZE).find(candidate => candidate.id === id && candidate.visible);
+    assert.ok(face, `${id} is visible`);
+    assert.equal(pickCube(SKEW, face.center, SIZE), id);
+  }
+  assert.equal(pickCube(SKEW, { x: 1, y: 1 }, SIZE), null);
+  assert.equal(pickCube(SKEW, { x: Number.NaN, y: HALF }, SIZE), null);
+});
+
+test('the cube painter fills every visible face and paints upright labels', () => {
+  const { ctx, fills, labels } = recorder();
+  drawCube(ctx, SKEW, SIZE, palette, { fontFamily: 'sans-serif' });
+  assert.ok(fills.length >= 3, 'three visible faces are filled');
+  for (const text of ['FRONT', 'RIGHT', 'TOP']) {
+    const label = labels.find(entry => entry.text === text);
+    assert.ok(label, `${text} label`);
+    assert.deepEqual(label.matrix, { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, 'upright screen space');
+  }
 });

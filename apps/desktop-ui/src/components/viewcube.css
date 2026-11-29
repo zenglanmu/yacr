@@ -78,6 +78,18 @@
 /* Home/isometric target at the card's bottom-right, below the sphere (never over
  * a cap). A real button, 24px on the desktop; the compact stylesheet grows it to
  * the 44px touch minimum. */
+/* The mechanical profile paints SolidWorks' cube instead of the ball. The
+   square canvas is only clipped near its corners so the cube's projected
+   corners are never cut; the remaining transparent margin still gets pointer
+   input (the cube is the larger target). */
+.viewcube[data-shape="cube"] { --viewball-size: 128px; }
+
+.viewcube[data-shape="cube"] .viewcube__canvas {
+  clip-path: inset(4% round 8px);
+  border-radius: 0;
+  cursor: grab;
+}
+
 .viewcube__home {
   display: grid;
   place-items: center;

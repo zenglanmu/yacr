@@ -180,6 +180,9 @@ pub use drawing_bom::{
 pub use drawing_title::{
     title_fields as drawing_title_fields, DrawingTitleInput, DrawingTitleValue,
 };
+pub use feature_edit::FeatureEditInput;
+pub use feature_history::{live_feature_history, FeatureHistoryRow, FeatureRollbackMark};
+pub(crate) use feature_history::{reconcile_extrude_values, reconcile_suppression};
 
 pub use app_extended_w9_reports::install_outline_fonts;
 pub use app_measure_object::FULL_TURN_TOLERANCE_RADIANS;
@@ -718,15 +721,21 @@ mod app_drawing_note;
 mod app_drawing_section;
 mod app_drawing_sheet;
 mod app_drawing_view;
+mod app_feature_rollback;
 mod app_history;
 mod app_massprop;
 mod app_measure;
 mod app_measure_object;
 mod app_measure_vendor;
+mod app_shell;
 mod application;
 mod constraint;
 mod drawing_bom;
 mod drawing_title;
+mod feature_edit;
+mod feature_history;
+mod feature_rebuild;
+mod feature_suppress;
 mod layers_isolate;
 
 #[cfg(not(target_arch = "wasm32"))]

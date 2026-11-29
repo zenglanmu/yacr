@@ -827,6 +827,11 @@ pub enum ExtendedCommandId {
     /// `CHAMFEREDGE`: cuts one edge of the selected exact solid body with the
     /// P2.0 planar chamfer (Work-only; ADR-0036).
     ChamferEdge,
+    /// `SHELL`: hollows one axis-aligned exact box (open top; exact booleans).
+    Shell,
+    /// `EXTRUDECUT`: extrudes the selected closed planar profile through the
+    /// selected exact solid and subtracts the exact cutter (Work-only).
+    ExtrudeCut,
     /// `FILLETEDGE`: no 3D edge fillet model.
     FilletEdge,
     /// `EDGE`: no 3D face-edge visibility model.

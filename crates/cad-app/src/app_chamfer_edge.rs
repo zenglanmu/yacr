@@ -87,7 +87,15 @@ const PRESS_PULL_WORDS: FaceEditWords = FaceEditWords {
     command: "PRESSPULL",
 };
 
+const SHELL_WORDS: FaceEditWords = FaceEditWords {
+    code: "shell",
+    command: "SHELL",
+};
 
+const EXTRUDECUT_WORDS: FaceEditWords = FaceEditWords {
+    code: "extrudecut",
+    command: "EXTRUDECUT",
+};
 
 /// Resolve the one body `CHAMFEREDGE` operates on.
 ///
@@ -128,7 +136,26 @@ pub fn press_pull_target(
     solid_face_edit_target(app, document, references, PRESS_PULL_WORDS)
 }
 
+/// Resolve the one body `SHELL` hollows (same body rules as CHAMFEREDGE, with
+/// `shell.*` refusals). The shape check (axis-aligned box) happens in
+/// [`crate::app_shell`] because it is a geometric capability of this slice, not a
+/// selection rule.
+pub fn shell_target(
+    app: &Application,
+    document: DocumentId,
+    references: &[SelectionRef],
+) -> CadResult<SolidEditTarget> {
+    solid_face_edit_target(app, document, references, SHELL_WORDS)
+}
 
+/// Resolve the one body `EXTRUDECUT` subtracts its exact cutter from.
+pub fn extrude_cut_target(
+    app: &Application,
+    document: DocumentId,
+    references: &[SelectionRef],
+) -> CadResult<SolidEditTarget> {
+    solid_face_edit_target(app, document, references, EXTRUDECUT_WORDS)
+}
 
 fn solid_face_edit_target(
     app: &Application,

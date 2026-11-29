@@ -2,8 +2,8 @@
   "note": "Preliminary mechanical-domain structure. SolidWorks' CommandManager is contextual; this fixture pins the fixed subset this build models (tabs/panels/tray/pending set), not the whole reference product.",
   "ribbonOrder": [
     "mechanical.file",
-    "mechanical.sketch",
     "mechanical.features",
+    "mechanical.sketch",
     "mechanical.assembly",
     "mechanical.drawing",
     "mechanical.evaluate",
@@ -52,24 +52,61 @@
       "mechanical.options.inquiry"
     ]
   },
+  "menuOrder": [
+    "mechanical.menu.file",
+    "mechanical.menu.edit",
+    "mechanical.menu.view",
+    "mechanical.menu.insert",
+    "mechanical.menu.tools",
+    "mechanical.menu.window",
+    "mechanical.menu.help"
+  ],
+  "menus": {
+    "mechanical.menu.file": [
+      "mechanical.menu.file"
+    ],
+    "mechanical.menu.edit": [
+      "mechanical.menu.edit_clipboard",
+      "mechanical.menu.edit_selection"
+    ],
+    "mechanical.menu.view": [
+      "mechanical.menu.view_display",
+      "mechanical.menu.view_standard",
+      "mechanical.menu.view_zoom"
+    ],
+    "mechanical.menu.insert": [
+      "mechanical.menu.insert_sketch",
+      "mechanical.menu.insert_feature",
+      "mechanical.menu.insert_reference",
+      "mechanical.menu.insert_annotate"
+    ],
+    "mechanical.menu.tools": [
+      "mechanical.menu.tools_evaluate",
+      "mechanical.menu.tools_manage",
+      "mechanical.menu.tools_inquiry"
+    ],
+    "mechanical.menu.window": [
+      "mechanical.menu.window_document"
+    ],
+    "mechanical.menu.help": [
+      "mechanical.menu.help_app"
+    ]
+  },
   "tray": [
     "mechanical.tree",
     "mechanical.properties",
     "mechanical.configurations",
+    "mechanical.appearance",
     "mechanical.instructor"
   ],
   "pendingTools": [
     "mechanical.slot",
-    "mechanical.smart_dimension",
-    "mechanical.add_relation",
     "mechanical.pierce",
     "mechanical.revolve",
     "mechanical.sweep",
     "mechanical.loft",
     "mechanical.thicken",
-    "mechanical.extrude_cut",
     "mechanical.filletedge",
-    "mechanical.mirror3d",
     "mechanical.datum_plane",
     "mechanical.datum_axis",
     "mechanical.insert_component",
@@ -82,8 +119,6 @@
     "mechanical.standard_3_view",
     "mechanical.section_props",
     "mechanical.interference_check",
-    "mechanical.draft_check",
-    "mechanical.material",
-    "mechanical.appearance"
+    "mechanical.draft_check"
   ]
 }

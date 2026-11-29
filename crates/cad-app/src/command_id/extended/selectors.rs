@@ -353,6 +353,8 @@ impl ExtendedCommandId {
             Self::Imprint => "IMPRINT",
             Self::OffsetEdge => "OFFSETEDGE",
             Self::ChamferEdge => "CHAMFEREDGE",
+            Self::Shell => "SHELLBOX",
+            Self::ExtrudeCut => "EXTRUDECUT",
             Self::FilletEdge => "FILLETEDGE",
             Self::Edge => "EDGE",
             Self::Xedges => "XEDGES",
@@ -542,7 +544,9 @@ impl ExtendedCommandId {
                 // place (one transaction / one undo step), so they are drawing
                 // writes too.
                 | Self::ChamferEdge
+                | Self::Shell
                 | Self::GeomConstraint
+                | Self::ExtrudeCut
                 | Self::PressPull
                 // EXTRUDE inserts one new exact body from the selected profile.
                 | Self::Extrude

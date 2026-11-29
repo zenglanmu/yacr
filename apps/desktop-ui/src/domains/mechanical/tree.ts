@@ -1,10 +1,10 @@
 // The mechanical FeatureManager tree wire: its normalisation and the one read.
 //
 // The host owns the projection (`cad_mechanical_tree` → `mechanicalTree`): the
-// feature table in evaluation order, then the body rows, already bounded. This
-// module only validates the answer and maps its stable machine tokens onto the
-// catalog. It never re-orders, filters for looks, or turns a feature into a
-// claim that geometry exists.
+// aggregate sketch node, the feature table in evaluation order, then the body
+// rows, already bounded. This module only validates the answer and maps its
+// stable machine tokens onto the catalog. It never re-orders, filters for
+// looks, or turns a feature into a claim that geometry exists.
 //
 // Wire shape (frozen):
 //
@@ -34,7 +34,7 @@ export interface MechanicalRow {
   readonly id: number;
   /** `extrude`/… for a feature; `solid`/`sheet`/`wire`/`unknown` for a body. */
   readonly token: string;
-  /** `schema_only` (feature), `ready` or `unavailable` (body). */
+  /** `applied`/`schema_only` (feature), `ready` or `unavailable` (body). */
   readonly status: string;
   /** Evaluation order for a feature; `null` for a body. */
   readonly order: number | null;
@@ -42,6 +42,10 @@ export interface MechanicalRow {
   readonly inputs: number;
   /** Bound parameter-slot count on the projecting element. */
   readonly parameters: number;
+  /** The applied operation's scalar (extrude distance / cut reach / wall). */
+  readonly value: number | null;
+  /** Entity ids of one sketch row's lines; empty for feature/body rows. */
+  readonly members: readonly number[];
 }
 
 /** One normalised answer. */
@@ -88,6 +92,12 @@ export function parseMechanicalTreeAnswer(answer: unknown): MechanicalTreeAnswer
     const order = typeof fields.order === 'number' && Number.isSafeInteger(fields.order) && fields.order >= 0
       ? fields.order
       : null;
+    const rawMembers = Array.isArray(fields.members) ? fields.members : [];
+    const members = rawMembers.filter((value): value is number =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+    const value = typeof fields.value === 'number' && Number.isFinite(fields.value)
+      ? fields.value
+      : null;
     rows.push({
       kind,
       id,
@@ -96,6 +106,8 @@ export function parseMechanicalTreeAnswer(answer: unknown): MechanicalTreeAnswer
       order,
       inputs: countOf(fields.inputs),
       parameters: countOf(fields.parameters),
+      value,
+      members,
     });
   }
   const reported = source?.total;
@@ -143,6 +155,9 @@ export function bodyKindKey(token: string): string | null {
 export function mechanicalStatusKey(status: string): string | null {
   switch (status) {
     case 'schema_only': return 'mechanical.status.schema_only';
+    case 'applied': return 'mechanical.status.applied';
+    case 'suppressed': return 'mechanical.status.suppressed';
+    case 'rolled_back': return 'mechanical.status.rolled_back';
     case 'ready': return 'mechanical.status.ready';
     case 'unavailable': return 'mechanical.status.unavailable';
     default: return null;
@@ -152,4 +167,37 @@ export function mechanicalStatusKey(status: string): string | null {
 /** Read the tree once through the one IPC seam. */
 export async function readMechanicalTree(invoke: Invoke): Promise<MechanicalTreeAnswer> {
   return parseMechanicalTreeAnswer(await invoke(MECHANICAL_TREE_COMMAND));
+}
+
+/**
+ * The one `FEATUREEDIT` line for an order + signed distance, or `null` when
+ * either input is not a usable number (the host would refuse it by name).
+ */
+export function featureEditCommand(order: string | number, value: string | number): string | null {
+  const parsedOrder = typeof order === 'number' ? order : Number(order);
+  const parsedValue = typeof value === 'number' ? value : Number(value);
+  if (!Number.isSafeInteger(parsedOrder) || parsedOrder < 0) return null;
+  if (!Number.isFinite(parsedValue) || parsedValue === 0) return null;
+  return `FEATUREEDIT ${parsedOrder} ${parsedValue}`;
+}
+
+/** The suppress/unsuppress line for one applied feature order, or `null`. */
+export function featureSuppressCommand(
+  order: string | number,
+  suppressed: boolean,
+): string | null {
+  const parsed = typeof order === 'number' ? order : Number(order);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) return null;
+  return `${suppressed ? 'FEATURESUPPRESS' : 'FEATUREUNSUPPRESS'} ${parsed}`;
+}
+
+/** `ROLLBACK <order>` or `null` for an unusable order. */
+export function featureRollbackCommand(order: string | number): string | null {
+  const parsed = typeof order === 'number' ? order : Number(order);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? `ROLLBACK ${parsed}` : null;
+}
+
+/** `ROLLFORWARD`, the one marker-clearing command. */
+export function featureRollforwardCommand(): string {
+  return 'ROLLFORWARD';
 }

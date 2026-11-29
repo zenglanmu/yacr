@@ -1,6 +1,6 @@
 //! Wave 7 **named refusals** over the dynamic-block and constraint surfaces.
 //!
-//! Twenty-eight AutoCAD 2026 names describe features this build has no model or
+//! Twenty-five AutoCAD 2026 names describe features this build has no model or
 //! API for: dynamic-block actions (`BACTION`, `BACTIONBAR`, `BACTIONSET`,
 //! `BACTIONTOOL`, `BASSOCIATE`), the block authoring palette (`BAUTHORPALETTE`,
 //! `BAUTHORPALETTECLOSE`), construction geometry (`BCONSTRUCTION`), parameters

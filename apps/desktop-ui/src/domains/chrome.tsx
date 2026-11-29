@@ -12,13 +12,13 @@
 import React from 'react';
 import { useShell } from '../context.ts';
 import { DOMAIN_PROFILES } from './domains.ts';
-import { renderedDomain } from './store.ts';
 import { CommandLine } from '../components/CommandLine.tsx';
 import { Ribbon } from '../components/Ribbon.tsx';
 import { MobileCommandSurface } from '../components/MobileCommandSurface.tsx';
 import { DomainMenuBar } from './ui/DomainMenuBar.tsx';
 import { DomainRibbonBand } from './ui/DomainRibbonBand.tsx';
 import { useDomainUi } from './ui/use-ui-layout.ts';
+import { useRenderedDomain } from './ui/use-domain.ts';
 // Side-effects: each wired profile registers its own slot data.
 import './bim/register.ts';
 import './concept/register.ts';
@@ -28,10 +28,10 @@ import './drawing/register.ts';
 /** The ribbon band or menubar, only when the current profile draws one. */
 export function DomainRibbon() {
   const shell = useShell();
-  // `renderedDomain` includes the document-less preview and sends an unwired
-  // profile back to drafting, so the whole top region matches the rendered
-  // interface (the fallback notice names the requested domain).
-  const domain = renderedDomain(shell.status);
+  // `useRenderedDomain` subscribes to the document-less preview too, so the
+  // whole top region matches the rendered interface (the fallback notice names
+  // the requested domain) without waiting for a host status poll.
+  const domain = useRenderedDomain(shell.status);
   const profile = DOMAIN_PROFILES[domain];
   const layout = useDomainUi(domain);
   if (profile.surface === 'menu') return <DomainMenuBar />;
@@ -52,13 +52,15 @@ export function DomainRibbon() {
 /** The typing command line, only when the rendered profile includes one. */
 export function DomainCommandLine() {
   const shell = useShell();
-  if (!DOMAIN_PROFILES[renderedDomain(shell.status)].commandLine) return null;
+  const domain = useRenderedDomain(shell.status);
+  if (!DOMAIN_PROFILES[domain].commandLine) return null;
   return <CommandLine />;
 }
 
 /** The compact command surface, only when the rendered profile includes one. */
 export function DomainMobileCommandSurface() {
   const shell = useShell();
-  if (!DOMAIN_PROFILES[renderedDomain(shell.status)].commandLine) return null;
+  const domain = useRenderedDomain(shell.status);
+  if (!DOMAIN_PROFILES[domain].commandLine) return null;
   return <MobileCommandSurface />;
 }

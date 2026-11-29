@@ -293,101 +293,6 @@ function BimQueryBody() {
   );
 }
 
-/** One tree read's state; `tree` is kept across a failed refresh so the last
- * good projection stays visible (never silently blanked). */
-type TreeState =
-  | { readonly phase: 'ready'; readonly tree: MechanicalTreeAnswer | null; readonly reason: '' }
-  | { readonly phase: 'loading'; readonly tree: MechanicalTreeAnswer | null; readonly reason: '' }
-  | { readonly phase: 'error'; readonly tree: MechanicalTreeAnswer | null; readonly reason: string };
-
-/**
- * The FeatureManager design tree.
- *
- * It reads the host's `cad_mechanical_tree` projection — never the drawing
- * itself. A row is labelled from the catalog when the build knows its token and
- * shown raw otherwise; a feature's `schema_only` status is the honest statement
- * that this build stores feature definitions but has no evaluator (ADR-0043 P2).
- * The read refreshes when the document changes, when the entity count changes
- * and after each command, plus the explicit refresh button.
- */
-function MechanicalTreeBody() {
-  const { t } = useI18n();
-  const shell = useShell();
-  const documentLabel = shell.status?.documentLabel ?? null;
-  const entityCount = shell.status?.entityCount ?? null;
-  const commandCount = shell.status?.commandLog?.length ?? 0;
-  const [nonce, setNonce] = useState(0);
-  const [state, setState] = useState<TreeState>({ phase: 'ready', tree: null, reason: '' });
-  // A tree belongs to one document: a refresh keeps the last good projection,
-  // but another document must not show the previous one's rows while loading.
-  const labelRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const sameDocument = labelRef.current === documentLabel;
-    labelRef.current = documentLabel;
-    if (documentLabel === null) {
-      setState({ phase: 'ready', tree: null, reason: '' });
-      return undefined;
-    }
-    let live = true;
-    setState(previous => ({
-      phase: 'loading',
-      tree: sameDocument ? previous.tree : null,
-      reason: '',
-    }));
-    readMechanicalTree(invoke).then(tree => {
-      if (live) setState({ phase: 'ready', tree, reason: '' });
-    }).catch((error: unknown) => {
-      if (!live) return;
-      const reason = error instanceof Error ? error.message : String(error);
-      setState(previous => ({ phase: 'error', tree: previous.tree, reason }));
-    });
-    return () => { live = false; };
-  }, [documentLabel, entityCount, commandCount, nonce]);
-
-  if (documentLabel === null) {
-    return <p className="concept-panel__hint">{t('mechanical.tree.empty')}</p>;
-  }
-
-  const tree = state.tree;
-  const rows = tree?.rows ?? [];
-  return (
-    <>
-      <div className="concept-panel__styles">
-        <button type="button" className="concept-panel__action" onClick={() => setNonce(value => value + 1)}>
-          {t('mechanical.tree.refresh')}
-        </button>
-      </div>
-      {state.phase === 'error' ? (
-        <p className="concept-panel__hint" role="alert">{t('mechanical.tree.error', { reason: state.reason })}</p>
-      ) : null}
-      {rows.length === 0 ? (
-        <p className="concept-panel__hint">
-          {state.phase === 'loading' ? t('mechanical.tree.loading') : t('mechanical.tree.no_rows')}
-        </p>
-      ) : (
-        <ul className="concept-rows">
-          {rows.map(row => {
-            const labelKey = row.kind === 'feature' ? featureOperationKey(row.token) : row.kind === 'body' ? bodyKindKey(row.token) : null;
-            const statusKey = mechanicalStatusKey(row.status);
-            return (
-              <li key={`${row.kind}:${row.id}`}>
-                <span className="concept-rows__label">{labelKey === null ? row.token : t(labelKey)}</span>
-                <span className="concept-rows__value" title={statusKey === null ? row.status : undefined}>
-                  {statusKey === null ? row.status : t(statusKey)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {tree !== null && tree.total > rows.length ? (
-        <p className="concept-panel__hint">{t('mechanical.tree.truncated', { shown: rows.length, total: tree.total })}</p>
-      ) : null}
-    </>
-  );
-}
-
 /**
  * The built-in material palette: one swatch per flat material.
  *
@@ -799,6 +704,7 @@ function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'instructor': return <InstructorBody />;
     case 'bimQuery': return <BimQueryBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;
+    case 'configurations': return <ConfigurationManagerBody />;
     case 'drawingSheets': return <DrawingSheetsBody />;
     case 'drawingFields': return <DrawingFieldsBody />;
     case 'drawingSection': return <DrawingSectionBody />;
@@ -859,7 +765,65 @@ export function DomainTray({ side }: DomainTrayProps) {
   );
   const domain = currentDomain(status);
   const layout = useDomainUi(domain);
+  // SolidWorks shows one manager at a time (FeatureManager / PropertyManager /
+  // ConfigurationManager tabs), not three stacked collapsible sections. The
+  // selected manager is chrome-local state; the panel data and its body are the
+  // same registered ones the generic tray renders.
+  const [manager, setManager] = useState('mechanical.tree');
   if (hidden || !layout.tray || layout.tray.length === 0) return null;
+  if (domain === 'mechanical' && side === 'left') {
+    const managers = [
+      { id: 'mechanical.tree', labelKey: 'mechanical.manager.feature', icon: 'view' as const },
+      { id: 'mechanical.properties', labelKey: 'mechanical.manager.property', icon: 'properties' as const },
+      { id: 'mechanical.configurations', labelKey: 'mechanical.manager.configuration', icon: 'layers' as const },
+      { id: 'mechanical.appearance', labelKey: 'mechanical.manager.appearance', icon: 'palette' as const },
+    ].filter(entry => layout.tray?.some(panel => panel.id === entry.id));
+    const activeId = managers.some(entry => entry.id === manager) ? manager : managers[0]?.id;
+    const active = layout.tray.find(panel => panel.id === activeId)
+      ?? layout.tray.find(panel => panel.id !== 'mechanical.instructor');
+    const instructor = layout.tray.find(panel => panel.id === 'mechanical.instructor');
+    return (
+      <aside className="concept-tray concept-tray--left sw-tray" aria-label={t('mechanical.panel.tree')}>
+        <div className="sw-tray__tabs" role="tablist" aria-label={t('domain.tray_label')}>
+          {managers.map(entry => (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              aria-selected={entry.id === activeId}
+              className={['sw-tray__tab', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
+              title={t(entry.labelKey)}
+              onClick={() => setManager(entry.id)}
+            >
+              <Icon name={entry.icon} size={14} />
+            </button>
+          ))}
+          <span className="sw-tray__spacer" />
+          <button
+            type="button"
+            className="concept-tray__hide"
+            aria-label={t('domain.tray_hide')}
+            title={t('domain.tray_hide')}
+            onClick={toggleTray}
+          >
+            <Icon name="close" size={13} />
+          </button>
+        </div>
+        {active ? (
+          <div className="sw-tray__panel" role="tabpanel" aria-label={t(active.titleKey)}>
+            <div className="sw-tray__panel-title">{t(active.titleKey)}</div>
+            <Body panel={active} />
+          </div>
+        ) : null}
+        {instructor ? (
+          <section className="sw-tray__instructor" aria-label={t(instructor.titleKey)}>
+            <div className="sw-tray__panel-title">{t(instructor.titleKey)}</div>
+            <Body panel={instructor} />
+          </section>
+        ) : null}
+      </aside>
+    );
+  }
   return (
     <aside
       className={['concept-tray', side === 'left' ? 'concept-tray--left' : ''].filter(Boolean).join(' ')}

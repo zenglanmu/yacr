@@ -62,6 +62,10 @@ pub struct SessionState {
     pub bom_derived: Vec<crate::BomDerivedColumn>,
     /// Named BOM templates (minor 54).
     pub bom_templates: Vec<crate::BomTemplatePreset>,
+    /// Rollback marker (`tables/feature-rollback.json`, minor 42).
+    pub feature_rollback: Vec<crate::FeatureRollbackMark>,
+    /// Applied history (`tables/feature-history.json`, minor 38).
+    pub feature_history: Vec<crate::feature_history::FeatureHistoryRow>,
     /// Temporary layer visibility. Never the drawing's layer table (F03).
     pub layer_overrides: LayerOverrideSet,
     /// Session hidden set (`HIDEOBJECTS`/`ISOLATEOBJECTS`); never persisted; filtered from picking and published as `OverlayInputs.hidden`.
@@ -288,6 +292,8 @@ impl SessionState {
             bom_columns: Vec::new(),
             bom_derived: Vec::new(),
             bom_templates: Vec::new(),
+            feature_rollback: Vec::new(),
+            feature_history: Vec::new(),
             layer_overrides: LayerOverrideSet::new(),
             hidden_entities: SelectionSet::new(),
             refedit: RefEditSession::default(),

@@ -40,6 +40,8 @@
 //! Nothing here is GPU, pixel, carrier or performance evidence.
 
 use super::*;
+use cad_db::DbEntity;
+use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
     execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
     MAX_EXTRUDE_DISTANCE,
@@ -142,6 +144,17 @@ impl Application {
             "extrude profile",
         )?;
         outcome.diagnostics.extend(kernel_diagnostics);
+        if let Some(object) = outcome.objects.first() {
+            let inputs: Vec<cad_domain::EntityId> =
+                refs.iter().map(|reference| reference.entity).collect();
+            crate::feature_history::record(
+                &mut session.feature_history,
+                cad_db::FeatureOperation::Extrude,
+                cad_domain::EntityId(object.0),
+                inputs,
+                Some(distance),
+            );
+        }
         outcome.diagnostics.push(Diagnostic {
             object: outcome.objects.first().copied(),
             code: "extrude.applied".into(),
@@ -343,6 +356,231 @@ impl Application {
         })
     }
 
+    /// `EXTRUDECUT`: extrude the selected closed profile through the selected
+    /// exact solid and subtract the exact cutter, in one transaction.
+    ///
+    /// The profile comes from the non-body half of the selection and the target
+    /// from the one `Body3d` half. The cut is **through-all**: the distance and
+    /// direction are computed from the target's display bounds and the profile
+    /// plane, so no depth field is needed for this first slice. The result
+    /// replaces the target row in place (same id/layer/space/draw order), one
+    /// revision and one undo entry. Every refusal happens before the kernel or
+    /// the transaction.
+    pub(crate) fn extrude_cut_selected(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        crate::app_utility::require_none_payload(command, "EXTRUDECUT")?;
+        let refs = session.selection.refs().to_vec();
+        let (profile_refs, body_refs) =
+            self.split_extrude_cut_selection(command.document, &refs)?;
+        let profile = self.profile_from_refs(command.document, &profile_refs)?;
+        let target =
+            crate::app_chamfer_edge::extrude_cut_target(self, command.document, &body_refs)?;
+        let (min, max) = body_display_bounds(&target.entity).ok_or_else(|| {
+            invalid(
+                "extrudecut.target_empty",
+                "the selected target body has no display vertices to bound a through-all cut",
+            )
+        })?;
+        let profile_z = profile_plane_z(&profile).ok_or_else(|| {
+            invalid(
+                "extrudecut.profile_unsupported",
+                "the selected profile has no XY-parallel plane this command can place",
+            )
+        })?;
+        let center_z = (min.z + max.z) * 0.5;
+        let up = profile_z <= center_z;
+        let reach = if up {
+            (max.z - profile_z).abs()
+        } else {
+            (profile_z - min.z).abs()
+        };
+        let margin = ((max.z - min.z).abs() * 0.25).max(1.0);
+        let distance = reach + margin;
+        if !(distance.is_finite() && distance > 0.0 && distance <= MAX_EXTRUDE_DISTANCE) {
+            return Err(invalid(
+                "extrudecut.distance_invalid",
+                format!(
+                    "the through-all distance {distance} is outside (0, {MAX_EXTRUDE_DISTANCE}]"
+                ),
+            ));
+        }
+        let direction = Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: if up { 1.0 } else { -1.0 },
+        };
+        let Some(modeler) = self.solid_modeler.clone() else {
+            return Err(CadError::Unsupported(
+                crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into(),
+            ));
+        };
+        if self.solid_boolean_running() {
+            return Err(CadError::Unsupported(
+                "extrudecut.kernel_busy: a solid boolean is running; wait for it to settle                  before cutting"
+                    .into(),
+            ));
+        }
+
+        let extrusion = execute_solid(
+            modeler.as_ref(),
+            &SolidRequest {
+                stamp: TaskStamp::new(command.document, session.generation),
+                operation: SolidOperation::ExtrudeProfile {
+                    profile: &profile.curves,
+                    direction,
+                    distance,
+                },
+            },
+            &|| false,
+        )?;
+        let (cutter, mut diagnostics) = match extrusion.outcome {
+            SolidOutcome::Success(SolidProduct::Body { brep, diagnostics }) => (brep, diagnostics),
+            SolidOutcome::Success(SolidProduct::Mass(_)) => {
+                return Err(CadError::Invariant(
+                    "extrudecut.unexpected_mass: the modeler answered an extrusion with mass \
+                     properties"
+                        .into(),
+                ))
+            }
+            SolidOutcome::Unsupported { reason } => {
+                return Err(CadError::Unsupported(format!(
+                    "{}: {}",
+                    reason.code, reason.detail
+                )))
+            }
+            SolidOutcome::Failed { diagnostics } => {
+                return Err(CadError::Unsupported(format!(
+                    "solid.kernel_failed: {}",
+                    crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+                )))
+            }
+        };
+
+        let subtraction = execute_solid(
+            modeler.as_ref(),
+            &SolidRequest {
+                stamp: TaskStamp::new(command.document, session.generation),
+                operation: SolidOperation::Boolean {
+                    op: BooleanOp::Subtract,
+                    left: &target.brep,
+                    right: &cutter,
+                },
+            },
+            &|| false,
+        )?;
+        let result = match subtraction.outcome {
+            SolidOutcome::Success(SolidProduct::Body {
+                brep,
+                diagnostics: extra,
+            }) => {
+                diagnostics.extend(extra);
+                brep
+            }
+            SolidOutcome::Success(SolidProduct::Mass(_)) => {
+                return Err(CadError::Invariant(
+                    "extrudecut.unexpected_mass: the modeler answered the subtract with mass \
+                     properties"
+                        .into(),
+                ))
+            }
+            SolidOutcome::Unsupported { reason } => {
+                return Err(CadError::Unsupported(format!(
+                    "{}: {}",
+                    reason.code, reason.detail
+                )))
+            }
+            SolidOutcome::Failed { diagnostics } => {
+                return Err(CadError::Unsupported(format!(
+                    "solid.kernel_failed: {}",
+                    crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+                )))
+            }
+        };
+
+        let after_body =
+            crate::app_drawing::solids::solid_body(result, self.solid_tessellator.as_deref())?;
+        let document_id = command.document;
+        let mut candidate = {
+            let document = self
+                .workspace
+                .documents
+                .get(&document_id)
+                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+            document.drawing.as_ref().clone()
+        };
+        let (change_set, before, stored, id) = {
+            let drawing = &mut candidate;
+            let before = drawing.entity(target.entity.id).cloned().ok_or_else(|| {
+                invalid(
+                    "extrudecut.selection_changed",
+                    format!(
+                        "entity {} vanished before the cut could be committed",
+                        target.entity.id.0
+                    ),
+                )
+            })?;
+            let id = before.id;
+            let mut after = before.clone();
+            after.geometry = SemanticGeometry::Body3d(Box::new(after_body));
+            let transaction = crate::app_drawing::next_transaction_id();
+            let change_set = {
+                let mut staged = drawing.begin_drawing_transaction("extrude cut", transaction)?;
+                staged.update_entity(after)?;
+                staged.commit()?
+            };
+            let stored = drawing.entity(id).cloned().ok_or_else(|| {
+                CadError::Invariant(format!("EXTRUDECUT: entity {} vanished after commit", id.0))
+            })?;
+            (change_set, before, stored, id)
+        };
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord {
+                transaction: change_set.transaction,
+                label: "extrude cut".into(),
+                patches: vec![drawing_patch(id, Some(before), Some(stored))],
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+        )?;
+
+        crate::feature_history::record(
+            &mut session.feature_history,
+            cad_db::FeatureOperation::BooleanSubtract,
+            cad_domain::EntityId(id.0),
+            profile_refs
+                .iter()
+                .map(|reference| reference.entity)
+                .collect(),
+            Some(distance),
+        );
+        diagnostics.push(Diagnostic {
+            object: Some(ObjectId(id.0)),
+            code: "extrudecut.applied".into(),
+            message: format!(
+                "EXTRUDECUT: extruded the selected {} profile through the target ({distance} \
+                 along {}) and subtracted it in place",
+                profile.description,
+                if up { "+Z" } else { "-Z" }
+            ),
+        });
+        Ok(CommandOutcome {
+            objects: vec![ObjectId(id.0)],
+            changes: Some(Arc::new(change_set)),
+            diagnostics,
+            measurement: None,
+            point_report: None,
+        })
+    }
 
     /// Split the current selection into profile refs and the one exact body.
     fn split_extrude_cut_selection(
@@ -529,5 +767,161 @@ pub(crate) fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
 
+/// The display-mesh bounds of one stored body, or `None` when it has no vertices.
+fn body_display_bounds(entity: &DbEntity) -> Option<(Point3, Point3)> {
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        return None;
+    };
+    let vertices = &body.display.mesh.vertices;
+    let first = *vertices.first()?;
+    let mut min = first;
+    let mut max = first;
+    for vertex in vertices {
+        min.x = min.x.min(vertex.x);
+        min.y = min.y.min(vertex.y);
+        min.z = min.z.min(vertex.z);
+        max.x = max.x.max(vertex.x);
+        max.y = max.y.max(vertex.y);
+        max.z = max.z.max(vertex.z);
+    }
+    Some((min, max))
+}
 
+/// The Z plane of a validated XY-parallel profile.
+fn profile_plane_z(profile: &ExtrudeProfile) -> Option<f64> {
+    match profile.curves.first()? {
+        BrepCurve::Line { start, .. } => Some(start.z),
+        BrepCurve::Circle { center, .. } => Some(center.z),
+        _ => None,
+    }
+}
 
+impl Application {
+    /// `FEATUREEDIT <order> <value>`: rebuild one applied chain row.
+    ///
+    /// The target body's applied history is replayed from its base EXTRUDE with
+    /// the edited value, then every downstream EXTRUDECUT/SHELL row is re-run
+    /// (cut reach recomputed from the current body, shell wall from the row). One
+    /// revision, one undo step; the row values are updated from the rebuild.
+    pub(crate) fn feature_edit(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::FeatureEdit(input) => *input,
+            _ => {
+                return Err(invalid(
+                    "feature.edit_payload",
+                    "FEATUREEDIT takes a FeatureEdit { order, value } payload",
+                ))
+            }
+        };
+        let row = session
+            .feature_history
+            .iter()
+            .find(|row| row.order == input.order)
+            .cloned()
+            .ok_or_else(|| {
+                invalid(
+                    "feature.edit_missing",
+                    format!("there is no applied feature at order {}", input.order),
+                )
+            })?;
+        let value = match row.operation {
+            cad_db::FeatureOperation::Extrude => validate_extrude_distance(input.value)?,
+            cad_db::FeatureOperation::BooleanSubtract | cad_db::FeatureOperation::Shell => {
+                if !(input.value.is_finite() && input.value > 0.0) {
+                    return Err(invalid(
+                        "feature.edit_value",
+                        "the cut reach / shell wall must be a positive finite length",
+                    ));
+                }
+                input.value
+            }
+            other => {
+                return Err(CadError::Unsupported(format!(
+                    "feature.edit_unsupported: {} has no rebuild evaluator",
+                    other.as_token()
+                )))
+            }
+        };
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        if drawing.entity(row.target).is_none() {
+            return Err(invalid(
+                "feature.edit_missing",
+                format!("the target body {} no longer exists", row.target.0),
+            ));
+        }
+        let rebuilt = self.rebuild_feature_chain(
+            document_id,
+            row.target,
+            &session.feature_history,
+            Some((row.order, value)),
+            None,
+            session.generation,
+        )?;
+        let body = crate::app_drawing::solids::solid_body(
+            rebuilt.brep,
+            self.solid_tessellator.as_deref(),
+        )?;
+        let mut candidate = drawing;
+        let (before, id) = {
+            let before = candidate
+                .entity(row.target)
+                .cloned()
+                .ok_or_else(|| invalid("feature.edit_missing", "the target body vanished"))?;
+            let id = before.id;
+            (before, id)
+        };
+        let mut after = before.clone();
+        after.geometry = SemanticGeometry::Body3d(Box::new(body));
+        let transaction = crate::app_drawing::next_transaction_id();
+        let change_set = {
+            let mut staged = candidate.begin_drawing_transaction("feature edit", transaction)?;
+            staged.update_entity(after.clone())?;
+            staged.commit()?
+        };
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord {
+                transaction,
+                label: "feature edit".into(),
+                patches: vec![drawing_patch(id, Some(before), Some(after))],
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+        )?;
+        for (order, new_value) in rebuilt.values {
+            if let Some(stored) = session
+                .feature_history
+                .iter_mut()
+                .find(|stored| stored.order == order)
+            {
+                stored.value = new_value;
+            }
+        }
+        Ok(CommandOutcome {
+            objects: vec![ObjectId(id.0)],
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "feature.edited".into(),
+                message: format!(
+                    "FEATUREEDIT: rebuilt {} order {} at {value} and re-ran downstream rows                      (one revision)",
+                    row.operation.as_token(),
+                    row.order
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+}

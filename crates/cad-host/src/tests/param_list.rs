@@ -134,12 +134,18 @@ fn the_base_table_lists_every_row_as_inherited() {
         .rows
         .iter()
         .all(|row| row.unit.as_deref() == Some("mm")));
+    assert_eq!(list.configurations.len(), 1);
+    assert_eq!(list.configurations[0].name, "mix");
+    assert!(!list.configurations[0].active);
+    assert_eq!(list.configurations[0].overrides, 1);
+    assert_eq!(list.configurations[0].suppressed, 1);
 }
 
 #[test]
 fn the_active_configuration_marks_overridden_inherited_and_suppressed_rows() {
     let list = param_core(true).param_list().expect("the host answers");
     assert_eq!(list.active.as_deref(), Some("mix"));
+    assert!(list.configurations[0].active);
     assert_eq!(list.total, 3);
     let rows: Vec<(&str, &str, f64)> = list
         .rows

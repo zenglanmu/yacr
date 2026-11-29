@@ -429,6 +429,7 @@ mod massprop_solid;
 // ADR-0036 phase C1: the seven primitive create commands (fake modeler).
 mod mesh_edit;
 mod mesh_solids;
+mod shell;
 mod solids;
 // ADR-0036 phase C2: the three boolean commands (validation + job start).
 mod solids_bool;

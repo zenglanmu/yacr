@@ -38,7 +38,23 @@ pub struct ParamListRow {
     pub status: String,
 }
 
-/// The whole base table plus the active configuration's status.
+/// One named parameter configuration (the ConfigurationManager's rows).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParamConfigRow {
+    /// The exact stored name.
+    pub name: String,
+    /// The parent configuration this overlay extends, if any.
+    pub parent: Option<String>,
+    /// Whether this configuration is the one currently applied.
+    pub active: bool,
+    /// How many parameter slots this row's own overlay replaces.
+    pub overrides: usize,
+    /// How many parameter slots this row's own overlay suppresses.
+    pub suppressed: usize,
+}
+
+/// The whole base table plus the active configuration's status and every
+/// named configuration.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParamList {
     /// The configuration currently applied, or `None` for the base table.
@@ -47,6 +63,8 @@ pub struct ParamList {
     pub rows: Vec<ParamListRow>,
     /// `rows.len()`.
     pub total: usize,
+    /// Every named configuration, in the table's name order.
+    pub configurations: Vec<ParamConfigRow>,
 }
 
 impl HostCore {
@@ -62,6 +80,18 @@ impl HostCore {
         };
         let status = database.param_config_status()?;
         let effective = database.param_values()?;
+        let active = database.active_configuration();
+        let configurations: Vec<ParamConfigRow> = database
+            .param_configs()
+            .rows()
+            .map(|config| ParamConfigRow {
+                name: config.name.clone(),
+                parent: config.parent.clone(),
+                active: active == Some(config.name.as_str()),
+                overrides: config.overrides.len(),
+                suppressed: config.suppressed.len(),
+            })
+            .collect();
         // A suppressed row is absent from `effective`. Its base value is the
         // honest fallback; only evaluate the base table when a suppressed row
         // actually needs it.
@@ -107,6 +137,7 @@ impl HostCore {
             active: status.name,
             total: rows.len(),
             rows,
+            configurations,
         })
     }
 }

@@ -352,6 +352,10 @@ impl Application {
                 // dangles.
                 let outcome = self.undo(&command)?;
                 self.reconcile_selection(session);
+                if let Ok(drawing) = self.drawing(command.document) {
+                    crate::reconcile_extrude_values(&mut session.feature_history, drawing);
+                    crate::reconcile_suppression(&mut session.feature_history, drawing);
+                }
                 // Undoing a REFEDIT removes its extracted clones; the derived
                 // session must not outlive them.
                 self.reconcile_refedit(session);
@@ -362,6 +366,10 @@ impl Application {
                 // original edit did.
                 let outcome = self.redo(&command)?;
                 self.reconcile_selection(session);
+                if let Ok(drawing) = self.drawing(command.document) {
+                    crate::reconcile_extrude_values(&mut session.feature_history, drawing);
+                    crate::reconcile_suppression(&mut session.feature_history, drawing);
+                }
                 self.reconcile_refedit(session);
                 Ok(outcome)
             }
@@ -789,12 +797,17 @@ impl Application {
             | CommandId::DrawTitle
             | CommandId::DrawDim
             | CommandId::DrawBom
+            | CommandId::FeatureEdit
+            | CommandId::FeatureSuppress
+            | CommandId::FeatureUnsuppress
             | CommandId::DrawView
             | CommandId::SectionView
             | CommandId::DetailView
             | CommandId::DrawNote
             | CommandId::NewSheet
             | CommandId::BomColumn
+            | CommandId::Rollback
+            | CommandId::RollForward
             | CommandId::BomRollup
             | CommandId::BomDerived
             | CommandId::BomTemplateSave

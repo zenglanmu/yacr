@@ -53,9 +53,10 @@ import { closeRecorderPanel } from '../recorder/panel.ts';
 import { useRecorderPanelOpen } from '../recorder/use-recorder-panel.ts';
 import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
 import { DomainTray } from '../domains/ui/DomainTray.tsx';
+import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
-import { renderedDomain } from '../domains/store.ts';
+import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
 
 export function Workspace() {
@@ -136,7 +137,8 @@ export function Workspace() {
   // `concept` keeps SketchUp's right-hand default tray. A profile with no tray
   // slot renders `null` either way, so the value is inert for drafting/the
   // placeholder.
-  const traySide = DOMAIN_PROFILES[renderedDomain(shell.status)].traySide;
+  const renderedDomainId = useRenderedDomain(shell.status);
+  const traySide = DOMAIN_PROFILES[renderedDomainId].traySide;
   const slotsDesktop = !shell.mobile;
   return (
     <div className="region region--workspace workspace app-region">
@@ -182,6 +184,7 @@ export function Workspace() {
         {/* SolidWorks floats its view toolbar over the graphics area. The
             component gates itself on the rendered profile and a visible
             document, so no other domain carries the row. */}
+        <MechanicalHeadsUpToolbar />
         {/* Floating palettes: an overlay sibling *after* `.native-input`, so it
             paints above the CAD surface and takes no layout space. The layer
             itself is pointer-transparent; each window re-enables input. DOM order

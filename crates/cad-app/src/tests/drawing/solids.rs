@@ -288,6 +288,52 @@ fn an_untessellatable_body_reports_the_structured_tessellation_reason() {
 // ---- contracts ------------------------------------------------------------
 
 #[test]
+fn mirror_entities_copies_a_solid_body_across_a_vertical_plane() {
+    let (mut app, mut session, _) = app_with_modeler(Answer::Body);
+    let created = execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::Box),
+        CommandPayload::Points(vec![p(0.0, 0.0, 0.0), p(1.0, 1.0, 1.0)]),
+    )
+    .expect("BOX");
+    let source = created.objects[0].0;
+    let before = entity_count(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::MirrorEntities,
+        CommandPayload::Mirror {
+            refs: vec![ref_of(source)],
+            axis_start: p(0.0, 0.0, 0.0),
+            axis_end: p(0.0, 1.0, 0.0),
+        },
+    )
+    .expect("MIRROR of a solid body");
+    assert_eq!(
+        entity_count(&app),
+        before + 1,
+        "one reflected copy is added"
+    );
+    let copy = EntityId(outcome.objects[0].0);
+    let entity = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(copy)
+        .expect("the copy exists");
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        panic!("expected a Body3d copy, got {:?}", entity.geometry);
+    };
+    assert!(
+        matches!(body.exact, cad_domain::BodyExact::Exact(_)),
+        "the reflected body keeps its exact B-rep"
+    );
+    assert!(
+        body.display.mesh.vertices.iter().all(|v| v.x <= 1e-9),
+        "the reflected copy lies on the -X side of the YZ plane"
+    );
+}
+
+#[test]
 fn box_creates_one_exact_solid_body_with_display_and_one_undo_step() {
     let (mut app, mut session, specs) = app_with_modeler(Answer::Body);
     let before = revision(&app);

@@ -31,8 +31,8 @@ function panel(id: string, titleKey: string, items: readonly RibbonItem[]): Ribb
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
 }
 
-function tab(id: string, labelKey: string, panels: readonly RibbonPanel[]): RibbonTab {
-  return Object.freeze({ id, labelKey, panels: Object.freeze([...panels]) });
+function tab(id: string, labelKey: string, panels: readonly RibbonPanel[], icon?: string): RibbonTab {
+  return Object.freeze({ id, labelKey, ...(icon ? { icon } : {}), panels: Object.freeze([...panels]) });
 }
 
 /** A mechanical tool this build cannot run; the row says so and is disabled. */
@@ -60,8 +60,6 @@ const NO_CONSTRAINT = 'mechanical.pending.constraint';
 const NO_ASSEMBLY = 'mechanical.pending.assembly';
 /** The shared "no drawing/sheet model" sentence. */
 const NO_DRAWING = 'mechanical.pending.drawing';
-/** The shared "no material/appearance model" sentence. */
-const NO_MATERIAL = 'mechanical.pending.material';
 
 /** The seven standard views, shared with the drafting band (same typed IPC). */
 function standardViewItems(): readonly RibbonItem[] {
@@ -110,9 +108,29 @@ const SKETCH_MODIFY = panel('mechanical.sketch.modify', 'mechanical.panel.sketch
   { id: 'mechanical.erase', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
 ]);
 
+const constraintItem = (
+  id: string,
+  labelKey: string,
+  icon: string,
+  kind: string,
+): RibbonItem => ({ id, labelKey, icon, command: `GEOMCONSTRAINT ${kind}` });
+
+// The six geometric relations and the length relation are separate small
+// buttons so every kind is visible at once (the generic variant popover is
+// clipped by the fixed band height). All seven dispatch the one
+// `GEOMCONSTRAINT <kind>` command through the shared argument grammar; the
+// `cad-constraint` solver owns the projection.
 const SKETCH_RELATIONS = panel('mechanical.sketch.relations', 'mechanical.panel.sketch_relations', [
-  pending('mechanical.smart_dimension', 'mechanical.item.smart_dimension', 'dimlinear', NO_CONSTRAINT, true),
-  pending('mechanical.add_relation', 'mechanical.item.add_relation', 'align', NO_CONSTRAINT),
+  // Smart Dimension: bare `DIMCONSTRAINT` pins the selected line at its current
+  // length (the typed `DIMCONSTRAINT <length>` sets a new driving value).
+  { id: 'mechanical.smart_dimension', labelKey: 'mechanical.item.smart_dimension', icon: 'dimlinear', command: 'DIMCONSTRAINT' },
+  constraintItem('mechanical.constraint_coincident', 'constraint.kind.coincident', 'dot', 'COINCIDENT'),
+  constraintItem('mechanical.constraint_horizontal', 'constraint.kind.horizontal', 'align', 'HORIZONTAL'),
+  constraintItem('mechanical.constraint_vertical', 'constraint.kind.vertical', 'align', 'VERTICAL'),
+  constraintItem('mechanical.constraint_parallel', 'constraint.kind.parallel', 'align', 'PARALLEL'),
+  constraintItem('mechanical.constraint_perpendicular', 'constraint.kind.perpendicular', 'align', 'PERPENDICULAR'),
+  constraintItem('mechanical.constraint_equal', 'constraint.kind.equal', 'scale', 'EQUAL'),
+  constraintItem('mechanical.constraint_length', 'constraint.kind.length', 'dimlinear', 'LENGTH'),
   pending('mechanical.pierce', 'mechanical.item.pierce', 'dot', NO_CONSTRAINT),
 ]);
 
@@ -131,18 +149,22 @@ const FEATURE_CUT = panel('mechanical.feature.cut', 'mechanical.panel.feature_cu
   { id: 'mechanical.union', labelKey: 'draw.kind.union', icon: 'dot', command: 'UNION', hintKey: 'draw.kind.union.hint' },
   { id: 'mechanical.intersect', labelKey: 'draw.kind.intersect', icon: 'dot', command: 'INTERSECT', hintKey: 'draw.kind.intersect.hint' },
   { id: 'mechanical.presspull', labelKey: 'draw.kind.presspull', icon: 'move', command: 'PRESSPULL', hintKey: 'draw.kind.presspull.hint' },
-  pending('mechanical.extrude_cut', 'mechanical.item.extrude_cut', 'trim', NO_KERNEL),
+  { id: 'mechanical.extrude_cut', labelKey: 'mechanical.item.extrude_cut', icon: 'trim', command: 'EXTRUDECUT', hintKey: 'draw.kind.extrudecut.hint', large: true },
 ]);
 
 const FEATURE_FILLET = panel('mechanical.feature.fillet', 'mechanical.panel.feature_fillet', [
   { id: 'mechanical.chamferedge', labelKey: 'draw.kind.chamferedge', icon: 'chamfer', command: 'CHAMFEREDGE', hintKey: 'draw.kind.chamferedge.hint', large: true },
+  { id: 'mechanical.shell', labelKey: 'draw.kind.shell', icon: 'offset', command: 'SHELLBOX', hintKey: 'draw.kind.shell.hint', large: true },
   pending('mechanical.filletedge', 'mechanical.item.filletedge', 'fillet', NO_KERNEL, true),
 ]);
 
 const FEATURE_PATTERN = panel('mechanical.feature.pattern', 'mechanical.panel.feature_pattern', [
   { id: 'mechanical.arrayrect', labelKey: 'draw.kind.arrayrect', icon: 'arrayrect', command: 'ARRAYRECT', large: true },
   { id: 'mechanical.arraypolar', labelKey: 'draw.kind.arraypolar', icon: 'arraypolar', command: 'ARRAYPOLAR' },
-  pending('mechanical.mirror3d', 'mechanical.item.mirror3d', 'mirror', NO_KERNEL),
+  // SolidWorks' Mirror feature: this build's real `MIRROR` reflects selected
+  // bodies (and curves) across the vertical plane through the two picked axis
+  // points. The separate pure-3D `MIRROR3D` selector stays an explicit refusal.
+  { id: 'mechanical.mirror3d', labelKey: 'mechanical.item.mirror3d', icon: 'mirror', command: 'MIRROR' },
 ]);
 
 const FEATURE_REFERENCE = panel('mechanical.feature.reference', 'mechanical.panel.feature_reference', [
@@ -214,7 +236,7 @@ const VIEW_DISPLAY = panel('mechanical.view.display', 'mechanical.panel.view_dis
   { id: 'mechanical.projection', labelKey: 'view.projection', icon: 'axes', command: 'PROJECTION' },
   { id: 'mechanical.grid_toggle', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
   { id: 'mechanical.clean_screen', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: SHELL_ACTIONS.cleanScreen },
-  pending('mechanical.material', 'mechanical.item.material', 'palette', NO_MATERIAL),
+  { id: 'mechanical.material', labelKey: 'mechanical.item.material', icon: 'palette', command: 'MATERIALS' },
 ]);
 
 const VIEW_STANDARD = panel('mechanical.view.standard', 'mechanical.panel.view_standard', standardViewItems());
@@ -244,7 +266,7 @@ const OPTIONS_APP = panel('mechanical.options.app', 'mechanical.panel.options_ap
 const OPTIONS_REFERENCES = panel('mechanical.options.references', 'mechanical.panel.options_references', [
   { id: 'mechanical.layers', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
   { id: 'mechanical.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'dimlinear', command: 'DIMSTYLE' },
-  pending('mechanical.appearance', 'mechanical.item.appearance', 'palette', NO_MATERIAL),
+  { id: 'mechanical.appearance', labelKey: 'mechanical.item.appearance', icon: 'palette', command: 'MATERIALS' },
 ]);
 
 const OPTIONS_INQUIRY = panel('mechanical.options.inquiry', 'mechanical.panel.options_inquiry', [
@@ -255,12 +277,14 @@ const OPTIONS_INQUIRY = panel('mechanical.options.inquiry', 'mechanical.panel.op
 
 /** The eight fixed tabs, in the reference order (File first, accent). */
 export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
-  { id: 'mechanical.file', labelKey: 'mechanical.tab.file', accent: true, panels: [FILE, DOMAIN_PANEL] },
-  tab('mechanical.sketch', 'mechanical.tab.sketch', [SKETCH_DRAW, SKETCH_MODIFY, SKETCH_RELATIONS]),
-  tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE]),
-  tab('mechanical.assembly', 'mechanical.tab.assembly', [ASSEMBLY_COMPONENTS, ASSEMBLY_MATES, ASSEMBLY_MOVE]),
-  tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE]),
-  tab('mechanical.evaluate', 'mechanical.tab.evaluate', [EVALUATE_MASS, EVALUATE_MEASURE, EVALUATE_CHECK]),
-  tab('mechanical.view', 'mechanical.tab.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_WINDOW]),
-  tab('mechanical.options', 'mechanical.tab.options', [OPTIONS_APP, OPTIONS_REFERENCES, OPTIONS_INQUIRY]),
+  { id: 'mechanical.file', labelKey: 'mechanical.tab.file', accent: true, icon: 'new', panels: [FILE, DOMAIN_PANEL] },
+  // SolidWorks opens a part on Features, not Sketch: the CommandManager's first
+  // working tab is the feature history. The rest keeps the reference order.
+  tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull'),
+  tab('mechanical.sketch', 'mechanical.tab.sketch', [SKETCH_DRAW, SKETCH_MODIFY, SKETCH_RELATIONS], 'pencil'),
+  tab('mechanical.assembly', 'mechanical.tab.assembly', [ASSEMBLY_COMPONENTS, ASSEMBLY_MATES, ASSEMBLY_MOVE], 'copy'),
+  tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE], 'drawing'),
+  tab('mechanical.evaluate', 'mechanical.tab.evaluate', [EVALUATE_MASS, EVALUATE_MEASURE, EVALUATE_CHECK], 'properties'),
+  tab('mechanical.view', 'mechanical.tab.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_WINDOW], 'view'),
+  tab('mechanical.options', 'mechanical.tab.options', [OPTIONS_APP, OPTIONS_REFERENCES, OPTIONS_INQUIRY], 'settings'),
 ]);

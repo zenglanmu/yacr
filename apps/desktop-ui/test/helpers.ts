@@ -566,6 +566,8 @@ export const HOST_NAMES = [
   'IMPRINT',
   'OFFSETEDGE',
   'CHAMFEREDGE',
+  'SHELLBOX',
+  'EXTRUDECUT',
   'FILLETEDGE',
   'EDGE',
   'MIRROR3D',

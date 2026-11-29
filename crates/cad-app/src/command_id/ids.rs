@@ -580,6 +580,12 @@ pub enum CommandId {
     DrawDim,
     /// `DRAWBOM` (Work-only): derived bill-of-materials table on the active sheet.
     DrawBom,
+    /// `FEATUREEDIT` (Work-only): rebuild one applied EXTRUDE at a new distance.
+    FeatureEdit,
+    /// `FEATURESUPPRESS` (Work-only): hide one applied feature and its target.
+    FeatureSuppress,
+    /// `FEATUREUNSUPPRESS` (Work-only): restore one suppressed feature.
+    FeatureUnsuppress,
     /// `DRAWVIEW` (Work-only): add one FRONT/RIGHT projected drawing view.
     DrawView,
     /// `SECTIONVIEW` (Work-only): add one planar section view from a cut line.
@@ -592,6 +598,10 @@ pub enum CommandId {
     NewSheet,
     /// `BOMCOLUMN` (Work-only): define/delete an extra BOM column.
     BomColumn,
+    /// `ROLLBACK` (Work-only): cap the applied feature history at an order.
+    Rollback,
+    /// `ROLLFORWARD` (Work-only): clear the rollback marker and rebuild all.
+    RollForward,
     /// `BOMROLLUP` (Work-only): aggregate every sheet's BOM onto this sheet.
     BomRollup,
     /// `BOMDERIVED` (Work-only): define/delete a derived BOM column.

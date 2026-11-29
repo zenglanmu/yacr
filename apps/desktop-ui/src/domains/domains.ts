@@ -10,8 +10,10 @@
 // Revit-style ribbon band from the `ribbon` slot; `concept` renders a
 // SketchUp-style menubar/tool column/tray from the same slot registry;
 // `mechanical` renders a SolidWorks-style CommandManager ribbon and a left
-// FeatureManager / PropertyManager tray. No commands are added by a
-// profile; enablement stays a document-capability fact (ADR-0053 D5).
+// FeatureManager / PropertyManager tray; `assembly` is the same SolidWorks
+// shell narrowed to insert-component/mate/move; `drawing` is the SolidWorks
+// drawing sheet/view surface. No commands are added by a profile; enablement
+// stays a document-capability fact (ADR-0053 D5).
 
 import type { Invoke } from '../host/invoke.ts';
 
@@ -101,6 +103,9 @@ export const DOMAIN_PROFILES: Readonly<Record<DomainId, DomainProfile>> = Object
   // status bar's tool-parameter controls (the same host-projected parameters),
   // as in the reference's PropertyManager fields.
   mechanical: profile('mechanical', true, false, false, 'domain-ribbon', 'left'),
+  // Assembly reuses the SolidWorks CommandManager surface with a component /
+  // mate ribbon and the same left FeatureManager tray.
+  assembly: profile('assembly', true, false, false, 'domain-ribbon', 'left'),
   // Drawing mirrors SolidWorks' drawing document: a CommandManager ribbon for
   // sheet/annotation tools and a left FeatureManager-style sheet tray.
   drawing: profile('drawing', true, false, false, 'domain-ribbon', 'left'),

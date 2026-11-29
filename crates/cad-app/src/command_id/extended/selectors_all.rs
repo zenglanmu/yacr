@@ -353,6 +353,8 @@ impl ExtendedCommandId {
         Self::Imprint,
         Self::OffsetEdge,
         Self::ChamferEdge,
+        Self::Shell,
+        Self::ExtrudeCut,
         Self::FilletEdge,
         Self::Edge,
         Self::Xedges,

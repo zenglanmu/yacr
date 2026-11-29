@@ -11,15 +11,34 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog } from './helpers.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
+import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import {
   MECHANICAL_TREE_COMMAND,
   bodyKindKey,
+  featureEditCommand,
   featureOperationKey,
+  featureRollbackCommand,
+  featureRollforwardCommand,
+  featureSuppressCommand,
   mechanicalStatusKey,
   parseMechanicalTreeAnswer,
   readMechanicalTree,
 } from '../src/domains/mechanical/tree.ts';
+import {
+  endCapCommand,
+  endTrimCommand,
+  gussetCommand,
+  structuralMemberCommand,
+  structuralMemberProfileCommand,
+  weldBeadCommand,
+  weldSymbolCommand,
+  weldProfileAddRectCommand,
+  weldProfileAddTubeCommand,
+  weldProfileDeleteCommand,
+  weldProfileRenameCommand,
+} from '../src/domains/mechanical/weldment.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -56,6 +75,24 @@ test('the eight tabs and their panel order follow the fixture', async () => {
   }
 });
 
+test('the seven menus and their sections follow the fixture', async () => {
+  const expected = await fixture();
+  assert.deepEqual(MECHANICAL_MENU.map(tab => tab.id), expected.menuOrder);
+  for (const menu of MECHANICAL_MENU) {
+    assert.deepEqual(menu.panels.map(panel => panel.id), expected.menus[menu.id], `${menu.id} menu sections drifted`);
+  }
+});
+
+test('the heads-up toolbar rows carry one real view token each', () => {
+  const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
+  for (const item of MECHANICAL_HEADSUP_ITEMS) {
+    const tokens = [item.command ?? null, item.standardView ?? null].filter(value => value !== null);
+    assert.equal(tokens.length, 1, `${item.id} must carry exactly one token`);
+    if (item.command) assert.ok(knownCommands.has(item.command), `${item.id}: unknown command ${item.command}`);
+    if (item.standardView) assert.ok(STANDARD_VIEW_KEYS.includes(item.standardView), `${item.id}: unknown view`);
+  }
+});
+
 test('the File tab leads the band and reaches every file command', () => {
   const file = MECHANICAL_RIBBON_TABS[0];
   assert.equal(file.id, 'mechanical.file');
@@ -74,11 +111,19 @@ test('the View tab owns showing/hiding the FeatureManager tray', () => {
   assert.equal(item?.pendingKey, undefined);
 });
 
+test('an applied feature row has its own status label', () => {
+  assert.equal(mechanicalStatusKey('applied'), 'mechanical.status.applied');
+  assert.equal(mechanicalStatusKey('schema_only'), 'mechanical.status.schema_only');
+  assert.equal(mechanicalStatusKey('suppressed'), 'mechanical.status.suppressed');
+  assert.equal(mechanicalStatusKey('rolled_back'), 'mechanical.status.rolled_back');
+});
+
 test('the tray carries the FeatureManager, PropertyManager and the honest pending panels', async () => {
   const expected = await fixture();
   assert.deepEqual(MECHANICAL_TRAY.map(panel => panel.id), expected.tray);
   assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'mechanicalTree').length, 1);
   assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'entityInfo').length, 1);
+  assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'configurations').length, 1);
   for (const panel of MECHANICAL_TRAY.filter(entry => entry.kind === 'pending')) {
     assert.ok(panel.pendingKey, `${panel.id} needs its own sentence`);
   }
@@ -89,7 +134,7 @@ test('every item is either exactly one dispatch token or an explicit pending sen
   for (const id of ['CUTCLIP', 'COPYCLIP', 'PASTECLIP']) knownCommands.add(id);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   const actions = new Set<string>(Object.values(SHELL_ACTIONS));
-  for (const item of allItems(MECHANICAL_RIBBON_TABS)) {
+  for (const item of [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)]) {
     const tokens = [
       typeof item.command === 'string' ? item.command : null,
       typeof item.standardView === 'string' ? item.standardView : null,
@@ -103,7 +148,13 @@ test('every item is either exactly one dispatch token or an explicit pending sen
       continue;
     }
     if (typeof item.command === 'string') {
-      assert.ok(knownCommands.has(item.command) || local.has(item.command), `${item.id}: unknown command ${item.command}`);
+      // An argument form (`GEOMCONSTRAINT HORIZONTAL`) is admitted by its base
+      // selector plus the shared argument grammar; it is not a catalog row.
+      const base = item.command.split(/\s+/)[0];
+      assert.ok(
+        knownCommands.has(item.command) || local.has(item.command) || knownCommands.has(base),
+        `${item.id}: unknown command ${item.command}`,
+      );
     }
     if (typeof item.standardView === 'string') {
       assert.ok(STANDARD_VIEW_KEYS.includes(item.standardView), `${item.id}: unknown standard view`);
@@ -124,19 +175,21 @@ test('the pending tool set is exactly the mechanical tools this kernel cannot ru
 
 test('every label, title and pending sentence resolves in both catalogs', async () => {
   const keys = new Set<string>();
-  for (const tab of MECHANICAL_RIBBON_TABS) keys.add(tab.labelKey);
-  for (const panel of allPanels(MECHANICAL_RIBBON_TABS)) keys.add(panel.titleKey);
-  for (const item of allItems(MECHANICAL_RIBBON_TABS)) {
+  for (const tab of [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_MENU]) keys.add(tab.labelKey);
+  for (const panel of [...allPanels(MECHANICAL_RIBBON_TABS), ...allPanels(MECHANICAL_MENU)]) keys.add(panel.titleKey);
+  for (const item of [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)]) {
     keys.add(item.labelKey);
     if (item.hintKey) keys.add(item.hintKey);
     if (item.pendingKey) keys.add(item.pendingKey);
   }
+  for (const item of MECHANICAL_HEADSUP_ITEMS) keys.add(item.labelKey);
   for (const panel of MECHANICAL_TRAY) {
     keys.add(panel.titleKey);
     if (panel.pendingKey) keys.add(panel.pendingKey);
   }
   for (const key of ['mechanical.tree.empty', 'mechanical.tree.refresh', 'mechanical.tree.loading',
-    'mechanical.tree.no_rows', 'mechanical.tree.error', 'mechanical.tree.truncated']) keys.add(key);
+    'mechanical.tree.no_rows', 'mechanical.tree.error', 'mechanical.tree.truncated',
+    'mechanical.sketch.node', 'mechanical.tree.sketch_meta']) keys.add(key);
   for (const locale of ['zh-CN', 'en']) {
     const catalog = await readCatalog(locale);
     for (const key of keys) assert.ok(catalog[key], `${locale} is missing ${key}`);
@@ -176,7 +229,9 @@ test('the tree answer is normalised without inventing rows or a complete page', 
   const answer = parseMechanicalTreeAnswer({
     revision: 7,
     rows: [
+      { kind: 'sketch', id: 3, token: 'sketch', status: 'ready', order: null, inputs: 2, parameters: 1, members: [3, 4] },
       { kind: 'feature', id: 7, token: 'extrude', status: 'schema_only', order: 0, inputs: 1, parameters: 2 },
+      { kind: 'feature', id: 8, token: 'extrude', status: 'applied', order: 1, inputs: 4, parameters: 1, value: 9.0 },
       { kind: 'body', id: 9, token: 'solid', status: 'ready', order: null, inputs: 0, parameters: 0 },
       { kind: 'body', id: '9', token: 'solid', status: 'ready' },
       { kind: 'body', id: 10, token: '', status: 'ready' },
@@ -186,15 +241,34 @@ test('the tree answer is normalised without inventing rows or a complete page', 
     truncated: true,
   });
   assert.equal(answer.revision, 7);
-  assert.equal(answer.rows.length, 2, 'structurally unusable rows are dropped');
+  assert.equal(answer.rows.length, 4, 'structurally unusable rows are dropped');
   assert.equal(answer.total, 12, 'the host total survives a short page');
   assert.equal(answer.truncated, true);
   assert.deepEqual(answer.rows[0], {
-    kind: 'feature', id: 7, token: 'extrude', status: 'schema_only', order: 0, inputs: 1, parameters: 2,
+    kind: 'sketch', id: 3, token: 'sketch', status: 'ready', order: null, inputs: 2, parameters: 1, value: null, members: [3, 4],
   });
-  assert.equal(answer.rows[1].order, null);
+  assert.deepEqual(answer.rows[1], {
+    kind: 'feature', id: 7, token: 'extrude', status: 'schema_only', order: 0, inputs: 1, parameters: 2, value: null, members: [],
+  });
+  assert.equal(answer.rows[2].value, 9);
+  assert.equal(answer.rows[3].order, null);
   // A missing/empty payload is an empty answer, never a guessed tree.
   assert.deepEqual(parseMechanicalTreeAnswer(null), { revision: 0, rows: [], total: 0, truncated: false });
+});
+
+test('suppress and unsuppress lines name one applied order', () => {
+  assert.equal(featureSuppressCommand(0, true), 'FEATURESUPPRESS 0');
+  assert.equal(featureSuppressCommand('2', false), 'FEATUREUNSUPPRESS 2');
+  assert.equal(featureSuppressCommand(-1, true), null);
+  assert.equal(featureSuppressCommand('x', false), null);
+});
+
+test('a feature rebuild line is formed only from a usable order and distance', () => {
+  assert.equal(featureEditCommand(0, 18), 'FEATUREEDIT 0 18');
+  assert.equal(featureEditCommand('2', '3.5'), 'FEATUREEDIT 2 3.5');
+  for (const [order, value] of [['-1', 3], ['1.5', 3], ['0', 0], ['0', 'x'], ['0', '']] as const) {
+    assert.equal(featureEditCommand(order, value), null, `${order}/${value}`);
+  }
 });
 
 test('the tree token maps name only what this build knows', () => {
@@ -204,6 +278,8 @@ test('the tree token maps name only what this build knows', () => {
   assert.equal(bodyKindKey('solid'), 'mechanical.body.solid');
   assert.equal(bodyKindKey('future_body'), null);
   assert.equal(mechanicalStatusKey('schema_only'), 'mechanical.status.schema_only');
+  assert.equal(mechanicalStatusKey('suppressed'), 'mechanical.status.suppressed');
+  assert.equal(mechanicalStatusKey('rolled_back'), 'mechanical.status.rolled_back');
   assert.equal(mechanicalStatusKey('future_status'), null);
 });
 
@@ -215,4 +291,100 @@ test('the tree read goes through the one IPC command', async () => {
   });
   assert.deepEqual(calls, [MECHANICAL_TREE_COMMAND]);
   assert.equal(answer.revision, 1);
+});
+
+test('rollback/rollforward write lines are exact', () => {
+  assert.equal(featureRollbackCommand(0), 'ROLLBACK 0');
+  assert.equal(featureRollbackCommand('2'), 'ROLLBACK 2');
+  assert.equal(featureRollbackCommand(-1), null);
+  assert.equal(featureRollbackCommand('x'), null);
+  assert.equal(featureRollforwardCommand(), 'ROLLFORWARD');
+});
+
+test('weldment structural-member write line is exact and bounded', () => {
+  assert.equal(structuralMemberCommand(5), 'STRUCTURALMEMBER 5');
+  assert.equal(structuralMemberCommand('12.5'), 'STRUCTURALMEMBER 12.5');
+  assert.equal(structuralMemberCommand(0), null);
+  assert.equal(structuralMemberCommand(201), null);
+  assert.equal(structuralMemberCommand('x'), null);
+});
+
+test('weldment end-cap write line is exact and bounded', () => {
+  assert.equal(endCapCommand(3), 'ENDCAP 3');
+  assert.equal(endCapCommand('0.5'), 'ENDCAP 0.5');
+  assert.equal(endCapCommand(0), null);
+  assert.equal(endCapCommand(51), null);
+  assert.equal(endCapCommand('x'), null);
+});
+
+test('weldment gusset write line is exact and bounded', () => {
+  assert.equal(gussetCommand(40, 4), 'GUSSET 40 4');
+  assert.equal(gussetCommand('40', '0.5'), 'GUSSET 40 0.5');
+  assert.equal(gussetCommand(0, 4), null);
+  assert.equal(gussetCommand(40, 0), null);
+  assert.equal(gussetCommand(40, 51), null);
+  assert.equal(gussetCommand('x', 4), null);
+});
+
+test('weld bead write line is exact and bounded', () => {
+  assert.equal(weldBeadCommand(6, 40), 'WELDBEAD 6 40');
+  assert.equal(weldBeadCommand('0.5', '40'), null);
+  assert.equal(weldBeadCommand(6, 0), null);
+  assert.equal(weldBeadCommand(51, 40), null);
+  assert.equal(weldBeadCommand('x', 40), null);
+});
+
+test('weldment profile catalog write lines are exact and bounded', () => {
+  assert.equal(weldProfileAddRectCommand('R20x30', 20, 30), 'WELDPROFILE ADD R20x30 RECT 20 30');
+  assert.equal(weldProfileAddTubeCommand('T40x4', 40, 4), 'WELDPROFILE ADD T40x4 TUBE 40 4');
+  assert.equal(weldProfileAddTubeCommand('T40x4', 40, 20), null);
+  assert.equal(weldProfileAddRectCommand('bad name', 20, 30), null);
+  assert.equal(weldProfileAddRectCommand('R', 0, 30), null);
+  assert.equal(weldProfileRenameCommand('A', 'B'), 'WELDPROFILE RENAME A B');
+  assert.equal(weldProfileRenameCommand('A', 'bad name'), null);
+  assert.equal(weldProfileDeleteCommand('A'), 'WELDPROFILE DELETE A');
+  assert.equal(weldProfileDeleteCommand(''), null);
+  assert.equal(structuralMemberProfileCommand('T40x4'), 'STRUCTURALMEMBER PROFILE T40x4');
+  assert.equal(structuralMemberProfileCommand('bad name'), null);
+});
+
+test('a cut-list row keeps its section token, quantity and length', () => {
+  const parsed = parseMechanicalTreeAnswer({
+    revision: 1,
+    rows: [
+      {
+        kind: 'cutlist',
+        id: 0,
+        token: 'T40x4',
+        status: 'ready',
+        order: null,
+        inputs: 2,
+        parameters: 0,
+        value: 160,
+        members: [],
+      },
+    ],
+    total: 1,
+    truncated: false,
+  });
+  assert.equal(parsed.rows[0].kind, 'cutlist');
+  assert.equal(parsed.rows[0].token, 'T40x4');
+  assert.equal(parsed.rows[0].inputs, 2);
+  assert.equal(parsed.rows[0].value, 160);
+});
+
+test('weldment end-trim write line is exact and bounded', () => {
+  assert.equal(endTrimCommand(20), 'ENDTRIM 20');
+  assert.equal(endTrimCommand('1'), 'ENDTRIM 1');
+  assert.equal(endTrimCommand(0), null);
+  assert.equal(endTrimCommand(61), null);
+  assert.equal(endTrimCommand('x'), null);
+});
+
+test('weld symbol write line is exact and bounded', () => {
+  assert.equal(weldSymbolCommand('fillet', 40, 45), 'WELDSYMBOL FILLET 40 45');
+  assert.equal(weldSymbolCommand('V', '10', '0'), 'WELDSYMBOL V 10 0');
+  assert.equal(weldSymbolCommand('BAD', 40, 45), null);
+  assert.equal(weldSymbolCommand('FILLET', 0, 45), null);
+  assert.equal(weldSymbolCommand('FILLET', 40, 91), null);
 });

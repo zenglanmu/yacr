@@ -35,9 +35,10 @@ import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
 import { navigationSettings, viewCubeBasis, viewCubeVisible } from '../cad/viewcube.ts';
+import { currentDomain } from '../domains/store.ts';
 import type { ViewCubeBasis } from '../cad/viewcube.ts';
 import type { CadViewOrientation } from '../cad/cad-status.ts';
-import { drawSphere, pickSphere, readSpherePalette, SPHERE_DIRECTIONS } from '../cad/viewcube-canvas.ts';
+import { drawCube, drawSphere, pickCube, pickSphere, readSpherePalette, SPHERE_DIRECTIONS } from '../cad/viewcube-canvas.ts';
 import type { SphereDirectionId, SpherePalette, SpherePoint } from '../cad/viewcube-canvas.ts';
 import { OrbitDrag, orbitAvailable, orbitDelta, orbitRadiansPerPixel, orbitUnavailableReasonKey, ORBIT_NEEDS_3D_KEY } from '../cad/orbit.ts';
 import { standardViewAvailable, standardViewUnavailableReasonKey } from '../cad/view3d.ts';
@@ -136,7 +137,10 @@ export function ViewCube() {
       </div>
     );
   }
-  return <SphereStage basis={basis} view={view} />;
+  // SolidWorks shows a labelled cube; the drafting/BIM/concept profiles keep
+  // the AutoCAD-style orientation ball. Both use the same standard-view IPC.
+  const shape = currentDomain(shell.status) === 'mechanical' ? 'cube' : 'ball';
+  return <SphereStage basis={basis} view={view} shape={shape} />;
 }
 
 /**
@@ -145,7 +149,11 @@ export function ViewCube() {
  * A separate component so the render/resize/theme hooks always run in the same
  * order: the parent returns early for the unavailable states.
  */
-function SphereStage({ basis, view }: { readonly basis: ViewCubeBasis; readonly view: CadViewOrientation }) {
+function SphereStage({ basis, view, shape }: {
+  readonly basis: ViewCubeBasis;
+  readonly view: CadViewOrientation;
+  readonly shape: 'ball' | 'cube';
+}) {
   const { t } = useI18n();
   const shell = useShell();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -215,7 +223,12 @@ function SphereStage({ basis, view }: { readonly basis: ViewCubeBasis; readonly 
     read();
     if (typeof MutationObserver === 'undefined') return;
     const observer = new MutationObserver(read);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: [THEME_ATTRIBUTE] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      // The mechanical domain supplies its own ball/cube palette; a domain switch
+      // is a colour change the canvas must read, exactly like a theme switch.
+      attributeFilter: [THEME_ATTRIBUTE, 'data-domain'],
+    });
     return () => observer.disconnect();
   }, []);
 
@@ -241,8 +254,12 @@ function SphereStage({ basis, view }: { readonly basis: ViewCubeBasis; readonly 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawSphere(ctx, basis, size, palette, { hover, focus, disabled, fontFamily });
-  }, [basis, size, palette, fontFamily, hover, focus, disabledKey]);
+    if (shape === 'cube') {
+      drawCube(ctx, basis, size, palette, { hover, focus, disabled, fontFamily });
+    } else {
+      drawSphere(ctx, basis, size, palette, { hover, focus, disabled, fontFamily });
+    }
+  }, [basis, size, palette, fontFamily, hover, focus, disabledKey, shape]);
 
   // An unmount mid-drag (the layer hides the ball, the view switches to 2D) must
   // stop the coalescer: no queued frame may fire against a gone canvas.
@@ -282,7 +299,9 @@ function SphereStage({ basis, view }: { readonly basis: ViewCubeBasis; readonly 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) {
-      const next = pickSphere(basis, localPoint(event), size);
+      const next = shape === 'cube'
+        ? pickCube(basis, localPoint(event), size)
+        : pickSphere(basis, localPoint(event), size);
       setHover(current => (current === next ? current : next));
       return;
     }
@@ -312,7 +331,9 @@ function SphereStage({ basis, view }: { readonly basis: ViewCubeBasis; readonly 
       gesture.orbit.end();
     }
     if (gesture.dragging) return;
-    const id = pickSphere(basis, localPoint(event), size);
+    const id = shape === 'cube'
+      ? pickCube(basis, localPoint(event), size)
+      : pickSphere(basis, localPoint(event), size);
     if (!id) return;
     const direction = DIRECTION_BY_ID.get(id);
     if (!direction) return;
@@ -329,7 +350,7 @@ function SphereStage({ basis, view }: { readonly basis: ViewCubeBasis; readonly 
   };
 
   return (
-    <div className="viewcube" role="group" aria-label={title} title={groupTitle}>
+    <div className="viewcube" role="group" aria-label={title} title={groupTitle} data-shape={shape}>
       {failed || (themeRead && !palette) ? (
         <Fallback message={t('viewcube.render_unavailable')} />
       ) : (

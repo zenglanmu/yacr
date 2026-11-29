@@ -123,6 +123,10 @@ export function StatusBar() {
   // tool the host exposes no parameter for shows its real next-step prompt
   // instead of an input that would accept a value the host cannot use.
   const concept = currentDomain(shell.status) === 'concept';
+  // SolidWorks' status bar names the editing context ("Editing Part"), not the
+  // drafting profile's generic "Ready". The word is presentation only; the
+  // document capability stays the host's own report.
+  const mechanical = currentDomain(shell.status) === 'mechanical';
   const parameterControls = toolParameters.map(view => {
     if (view.kind === 'flag') return <ParameterFlag key={`${tool?.key}:${view.key}`} view={view} onToggle={shell.toggleToolParameter} />;
     if (view.choiceLayout === 'grid') return <ParameterGridChoices key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
@@ -137,7 +141,9 @@ export function StatusBar() {
     : shell.pollError ? t('diagnostics.severity.error')
       : progress ? progress.phase
         : shell.loading ? t('import.panel')
-          : shell.documentVisible ? t('status.ready') : t('plot.no_document');
+          : shell.documentVisible
+            ? t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')
+            : t('plot.no_document');
   return (
     <div className="region region--status statusbar app-region" role="contentinfo">
       {/* The bar's left anchor. The state word and the drafting toggles are the

@@ -104,6 +104,29 @@ test('the list answer is normalised without inventing a row or a value', () => {
   assert.equal(answer.total, 3);
 });
 
+test('the configuration rows are normalised and the activation lines are exact', () => {
+  const answer = parseParamListAnswer({
+    active: 'Thin',
+    configurations: [
+      { name: 'Thin', parent: null, active: true, overrides: 2, suppressed: 1 },
+      { name: 'Wide wall', parent: 'Thin', active: false, overrides: 0, suppressed: 0 },
+      // Dropped: no name.
+      { name: '', active: false, overrides: 0, suppressed: 0 },
+      // Dropped: a repeated name is one row.
+      { name: 'Thin', active: false, overrides: 9, suppressed: 9 },
+    ],
+    rows: [],
+    total: 0,
+  });
+  assert.equal(answer.active, 'Thin');
+  assert.deepEqual(
+    answer.configurations.map(row => [row.name, row.parent, row.active, row.overrides]),
+    [['Thin', null, true, 2], ['Wide wall', 'Thin', false, 0]],
+  );
+  assert.equal(configActivationCommand(null), '-PARAMETERS CONFIG');
+  assert.equal(configActivationCommand('Thin'), '-PARAMETERS CONFIG Thin');
+  assert.equal(configActivationCommand('Wide wall'), '-PARAMETERS CONFIG "Wide wall"');
+});
 
 test('an unusable number renders as a dash, never as a made-up value', () => {
   const [row] = parseParamListAnswer({

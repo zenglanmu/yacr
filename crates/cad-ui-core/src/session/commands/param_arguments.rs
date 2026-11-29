@@ -77,6 +77,9 @@ pub enum DashParametersOps {
     Rename { target: ParamTarget, name: String },
     /// `DELETE <target>`.
     Delete { target: ParamTarget },
+    /// `CONFIG [<name>]`: activate one configuration, or the base table with no
+    /// name. Runtime evaluation mode, not a parameter-table edit.
+    Config { name: Option<String> },
 }
 
 /// A refusal carrying one stable `param.*` marker.
@@ -124,7 +127,7 @@ pub fn parse_dash_parameters_argument(
     let text = argument.trim();
     if text.is_empty() {
         return Err(ParamArgumentError::invalid(
-            "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME or DELETE",
+            "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME, DELETE or CONFIG",
         ));
     }
     let (keyword, rest) = take_token(text)
@@ -183,6 +186,10 @@ pub fn parse_dash_parameters_argument(
                 name,
             })
         }
+        "CONFIG" if rest.trim().is_empty() => Ok(DashParametersOps::Config { name: None }),
+        "CONFIG" => Ok(DashParametersOps::Config {
+            name: Some(take_name(rest)?),
+        }),
         "DELETE" | "D" => {
             let (target, rest) = take_token(rest)
                 .ok_or_else(|| ParamArgumentError::invalid("DELETE needs a target"))?;
@@ -196,7 +203,7 @@ pub fn parse_dash_parameters_argument(
             })
         }
         other => Err(ParamArgumentError::invalid(format!(
-            "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME or DELETE)"
+            "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME, DELETE or CONFIG)"
         ))),
     }
 }
@@ -205,9 +212,9 @@ pub fn parse_dash_parameters_argument(
 pub fn invalid_dash_parameters_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (-PARAMETERS takes ?/LIST or one option: \
-         NEW <name> <length|number|angle> <expr>, SET <target> <expr>, RENAME <target> <name> \
-         or DELETE <target>; <target> is an exact name or a sequence and <expr> is a number or \
-         an arithmetic expression over parameter names)",
+         NEW <name> <length|number|angle> <expr>, SET <target> <expr>, RENAME <target> <name>, \
+         DELETE <target> or CONFIG [<name>]; <target> is an exact name or a sequence and <expr> is \
+         a number or an arithmetic expression over parameter names)",
         text.trim()
     )
 }

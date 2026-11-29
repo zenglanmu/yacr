@@ -476,9 +476,16 @@ impl Application {
             // solid in place (one transaction / one undo step). The host builds
             // the body+seed payload from the one-pick capture.
             ExtendedCommandId::ChamferEdge => self.chamfer_solid_edge(session, command)?,
+            // SHELL hollows one selected axis-aligned exact box in place. The
+            // exact boolean path composes the kernel's box primitive with a
+            // subtract; no mesh fill and no new kernel capability are claimed.
+            ExtendedCommandId::Shell => self.shell_selected_box(session, command)?,
             ExtendedCommandId::GeomConstraint => self.apply_sketch_constraint(session, command)?,
             ExtendedCommandId::DimConstraint => self.apply_sketch_dimension(session, command)?,
             ExtendedCommandId::DelConstraint => self.delete_sketch_constraints(session, command)?,
+            // EXTRUDECUT extrudes the selected closed profile through the selected
+            // exact body and subtracts the cutter in place (one transaction).
+            ExtendedCommandId::ExtrudeCut => self.extrude_cut_selected(session, command)?,
             // PRESSPULL moves one face of the selected exact solid in place
             // (same capture shape and in-place rewrite as CHAMFEREDGE; the
             // signed distance is the session typed channel).

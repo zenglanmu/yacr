@@ -98,6 +98,17 @@ test('all six domains are wired profiles; none is a placeholder', () => {
     { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'SolidWorks docks its tree on the left');
+  // Assembly keeps the SolidWorks shell (ribbon band + left FeatureManager) and
+  // drops the command line; it adds no commands of its own.
+  assert.deepEqual(
+    {
+      ribbon: DOMAIN_PROFILES.assembly.ribbon,
+      surface: DOMAIN_PROFILES.assembly.surface,
+      commandLine: DOMAIN_PROFILES.assembly.commandLine,
+      placeholder: DOMAIN_PROFILES.assembly.placeholder,
+    },
+    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
+  );
   // Drawing follows the SolidWorks drawing document: a CommandManager band and
   // a left sheet tray, without a command line.
   assert.deepEqual(
@@ -224,7 +235,7 @@ test('the write seam reports acceptance and the host refusal verbatim', async ()
 
 test('the chrome regions and theme read the rendered (fallback) domain', async () => {
   const chrome = await readModule('domains/chrome.tsx');
-  assert.ok(chrome.includes('renderedDomain(shell.status)'), 'ribbon/command line must use the fallback');
+  assert.ok(chrome.includes('useRenderedDomain(shell.status)'), 'ribbon/command line must use the fallback and subscribe to a preview');
   const switcher = await readModule('components/DomainSwitcher.tsx');
   assert.ok(switcher.includes('applyDomainAttribute(rendered)'), 'the theme follows the rendered domain');
   const surface = await readModule('components/DomainSurface.tsx');
@@ -234,7 +245,8 @@ test('the chrome regions and theme read the rendered (fallback) domain', async (
 
 test('the workspace places the tray on the profile-side of the canvas', async () => {
   const workspace = await readModule('components/Workspace.tsx');
-  assert.match(workspace, /DOMAIN_PROFILES\[renderedDomain\(shell\.status\)\]\.traySide/);
+  assert.match(workspace, /const renderedDomainId = useRenderedDomain\(shell\.status\)/);
+  assert.match(workspace, /DOMAIN_PROFILES\[renderedDomainId\]\.traySide/);
   const left = workspace.indexOf("traySide === 'left'");
   const canvas = workspace.indexOf('className="workspace__canvas"');
   const right = workspace.indexOf("traySide === 'right'");

@@ -244,9 +244,12 @@ test('a canvas session replaces the start panel in the existing label slot', asy
   const doctabs = await readModule('components/DocTabs.tsx');
   assert.ok(doctabs.includes('const label = shell.documentLabel;'));
   assert.ok(doctabs.includes('<span className="doc-tab__label">{label}</span>'));
-  // The status bar keeps its existing state words for the same fact.
+  // The status bar keeps its existing state words for the same fact; the
+  // mechanical profile names its editing context, still keyed off the same
+  // `documentVisible` fact.
   const status = await readModule('components/StatusBar.tsx');
-  assert.ok(status.includes("shell.documentVisible ? t('status.ready') : t('plot.no_document')"));
+  assert.ok(status.includes("t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')"));
+  assert.ok(status.includes("t('plot.no_document')"));
 });
 
 test('a visible canvas drawing never becomes a host document for admission', async () => {

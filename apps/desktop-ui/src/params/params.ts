@@ -19,6 +19,8 @@
 //
 // ```jsonc
 // { "active": "Small" | null,
+//   "configurations": [{ "name": "Small", "parent": null, "active": true,
+//                        "overrides": 2, "suppressed": 1 }],
 //   "rows": [{ "seq": 1, "name": "r", "kind": "length", "unit": "mm",
 //              "value": 5.0, "status": "overridden" }],
 //   "total": 1 }
@@ -61,16 +63,28 @@ export interface ParamRow {
   readonly status: string;
 }
 
+/** One normalised named configuration. */
 
 /** One normalised `cad_param_list` answer. */
 export interface ParamListAnswer {
   /** The active configuration, or `null` when the base table is in force. */
   readonly active: string | null;
+  /** Every named configuration, in the host's name order. */
   readonly rows: readonly ParamRow[];
   /** The host's own total. */
   readonly total: number;
 }
 
+/**
+ * The `-PARAMETERS CONFIG` line that activates one configuration (`null` is the
+ * base table). A name with whitespace is quoted; a name carrying a quote is sent
+ * verbatim because the grammar has no escape form.
+ */
+export function configActivationCommand(name: string | null): string {
+  if (name === null) return `${DASH_PARAMETERS_COMMAND} CONFIG`;
+  const token = /\s/.test(name) && !name.includes('"') ? `"${name}"` : name;
+  return `${DASH_PARAMETERS_COMMAND} CONFIG ${token}`;
+}
 
 /** Whether typed text is the bare `PARAMETERS` selector (`parameters` included). */
 export function isParametersCommand(text: unknown): boolean {
@@ -131,12 +145,27 @@ export function parseParamListAnswer(answer: unknown): ParamListAnswer {
       status: typeof fields.status === 'string' && fields.status !== '' ? fields.status : 'unknown',
     });
   }
+  const rawConfigs: unknown[] = Array.isArray(source?.configurations) ? source.configurations : [];
+  for (const raw of rawConfigs) {
+    const fields = recordOf(raw);
+    if (!fields) continue;
+    const name = typeof fields.name === 'string' ? fields.name : '';
+    if (name === '' || seenConfigs.has(name)) continue;
+    seenConfigs.add(name);
+    configurations.push({
+      name,
+      parent: typeof fields.parent === 'string' && fields.parent !== '' ? fields.parent : null,
+      active: fields.active === true,
+      overrides: countOf(fields.overrides),
+      suppressed: countOf(fields.suppressed),
+    });
+  }
   const active = typeof source?.active === 'string' && source.active !== '' ? source.active : null;
   const reported = source?.total;
   const total = typeof reported === 'number' && Number.isSafeInteger(reported) && reported >= 0
     ? reported
     : rows.length;
-  return { active, rows, total };
+  return { active, configurations, rows, total };
 }
 
 /** The catalog key naming one kind, or `null` for a token this build cannot name. */

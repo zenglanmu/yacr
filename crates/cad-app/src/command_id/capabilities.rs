@@ -148,12 +148,17 @@ impl CommandId {
                 | Self::DrawTitle
                 | Self::DrawDim
                 | Self::DrawBom
+                | Self::FeatureEdit
+                | Self::FeatureSuppress
+                | Self::FeatureUnsuppress
                 | Self::DrawView
                 | Self::SectionView
                 | Self::DetailView
                 | Self::DrawNote
                 | Self::NewSheet
                 | Self::BomColumn
+                | Self::Rollback
+                | Self::RollForward
                 | Self::BomRollup
                 | Self::BomDerived
                 | Self::BomTemplateSave
