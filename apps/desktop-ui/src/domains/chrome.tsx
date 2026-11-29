@@ -35,7 +35,14 @@ export function DomainRibbon() {
   const layout = useDomainUi(domain);
   if (profile.surface === 'menu') return <DomainMenuBar />;
   if (profile.surface === 'domain-ribbon') {
-    return layout.ribbon && layout.ribbon.length > 0 ? <DomainRibbonBand tabs={layout.ribbon} /> : null;
+    // A domain-ribbon profile may also register a `menu` slot: SolidWorks keeps
+    // a real menu bar (File/Edit/View/Insert/Tools/Window/Help) **above** its
+    // CommandManager. The menubar is the same shared renderer and the band is
+    // unchanged, so this is one extra row, not a second chrome model.
+    const band = layout.ribbon && layout.ribbon.length > 0 ? <DomainRibbonBand tabs={layout.ribbon} /> : null;
+    const menu = layout.menu && layout.menu.length > 0 ? <DomainMenuBar /> : null;
+    if (!menu) return band;
+    return <>{menu}{band}</>;
   }
   if (!profile.ribbon) return null;
   return <Ribbon />;

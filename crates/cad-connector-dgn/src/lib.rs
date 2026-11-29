@@ -215,6 +215,7 @@ impl Importer for DgnImporter {
             report,
             // DGN has no Tianzheng records and no CAD external references; the
             // import contract's xref policy is ignored.
+            constraint_rows: Vec::new(),
             vendor_records: Vec::new(),
         })
     }

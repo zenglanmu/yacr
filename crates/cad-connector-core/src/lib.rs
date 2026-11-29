@@ -335,6 +335,12 @@ pub struct ImportedDrawing {
     pub database: DrawingDatabase,
     pub units: UnitContext,
     pub report: ImportReport,
+    /// Imported driving constraints (`tables/constraints.json` rows).
+    ///
+    /// Empty when the source carries none or the connector has no constraint
+    /// model. The host installs these into the session after publication; an
+    /// invalid/conflicting graph is reported and skipped, never silently applied.
+    pub constraint_rows: Vec<cad_domain::constraint::ConstraintRow>,
     /// `TCH_*` / TCH-proxy records copied for the WebView vendor pass.
     ///
     /// Empty when the drawing carries no Tianzheng objects. These bytes are not

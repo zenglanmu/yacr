@@ -15,7 +15,7 @@
 
 use std::fmt;
 
-/// The four domains this build models.
+/// The six domains this build models.
 ///
 /// `Cad2d` is the only fully implemented profile; the other three are explicit
 /// interface placeholders (ADR-0053 D8), which is why no token is "unknown" at
@@ -30,11 +30,22 @@ pub enum ApplicationDomain {
     Concept,
     /// Mechanical design (SolidWorks-style CommandManager and feature tree).
     Mechanical,
+    /// Assembly modelling (SolidWorks-style component tree and mates).
+    Assembly,
+    /// Drawing production (SolidWorks-style sheet, title block and model views).
+    Drawing,
 }
 
 impl ApplicationDomain {
     /// Every token, in the order the UI switcher lists them.
-    pub const ALL: [Self; 4] = [Self::Cad2d, Self::Bim, Self::Concept, Self::Mechanical];
+    pub const ALL: [Self; 6] = [
+        Self::Cad2d,
+        Self::Bim,
+        Self::Concept,
+        Self::Mechanical,
+        Self::Assembly,
+        Self::Drawing,
+    ];
 
     /// The stable file/UI token (`document.json` and the `DOMAIN` command).
     pub const fn as_str(self) -> &'static str {
@@ -43,6 +54,8 @@ impl ApplicationDomain {
             Self::Bim => "bim",
             Self::Concept => "concept",
             Self::Mechanical => "mechanical",
+            Self::Assembly => "assembly",
+            Self::Drawing => "drawing",
         }
     }
 
@@ -53,6 +66,8 @@ impl ApplicationDomain {
             "bim" => Some(Self::Bim),
             "concept" => Some(Self::Concept),
             "mechanical" => Some(Self::Mechanical),
+            "assembly" => Some(Self::Assembly),
+            "drawing" => Some(Self::Drawing),
             _ => None,
         }
     }

@@ -175,6 +175,8 @@ impl<'a> ImporterBuilder<'a> {
             v
         };
         let mut diagnostics = std::mem::take(&mut self.diagnostics);
+        let constraint_rows =
+            constraints::read_constraints(self.acad, &self.entity_by_handle, &mut diagnostics);
         let dropped = self.dropped;
         let stream_completed = self.stats.stream_completed;
         let model_render = self.model_render;
@@ -224,6 +226,7 @@ impl<'a> ImporterBuilder<'a> {
                 parse_ms: None,
                 object_xdata,
             },
+            constraint_rows,
             vendor_records: Vec::new(),
         })
     }

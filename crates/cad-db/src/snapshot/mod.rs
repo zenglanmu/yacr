@@ -216,6 +216,25 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::Display => "tables/display.json",
         TableKind::Guides => "tables/guides.json",
         TableKind::Sections => "tables/sections.json",
+        TableKind::Constraints => "tables/constraints.json",
+        TableKind::Mates => "tables/mates.json",
+        // Applied part-feature history (minor 38). Written only when the session
+        // recorded at least one operation whose target still exists.
+        TableKind::FeatureHistory => "tables/feature-history.json",
+        TableKind::DrawingBom => "tables/drawing-bom.json",
+        TableKind::DrawingBomTemplate => "tables/drawing-bom-template.json",
+        TableKind::DrawingBomColumns => "tables/drawing-bom-columns.json",
+        TableKind::FeatureRollback => "tables/feature-rollback.json",
+        TableKind::BomRollup => "tables/bom-rollup.json",
+        TableKind::Weldment => "tables/weldment.json",
+        TableKind::WeldmentFeatures => "tables/weldment-features.json",
+        TableKind::WeldmentGussets => "tables/weldment-gussets.json",
+        TableKind::WeldmentWelds => "tables/weldment-welds.json",
+        TableKind::WeldmentProfiles => "tables/weldment-profiles.json",
+        TableKind::WeldmentCutList => "tables/weldment-cutlist.json",
+        TableKind::DrawingBomDerived => "tables/drawing-bom-derived.json",
+        TableKind::WeldmentSymbols => "tables/weldment-symbols.json",
+        TableKind::BomTemplates => "tables/bom-templates.json",
     }
 }
 
@@ -582,6 +601,201 @@ impl DocumentSnapshot {
                     .is_some_and(|row| !row.contains_key("direction"))
             })
         })
+    }
+
+    /// Whether this document carries persisted 2D constraints
+    /// (`tables/constraints.json`, minor 33).
+    pub fn has_constraints(&self) -> bool {
+        self.tables
+            .get(TableKind::Constraints)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether the constraint table uses the axis/coordinate dimension kinds
+    /// (`.ymodel` minor 34).
+    pub fn has_coordinate_dimensions(&self) -> bool {
+        self.tables.get(TableKind::Constraints).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                matches!(
+                    row.get("kind").and_then(serde_json::Value::as_str),
+                    Some(
+                        "horizontal_distance"
+                            | "vertical_distance"
+                            | "coordinate_x"
+                            | "coordinate_y"
+                    )
+                )
+            })
+        })
+    }
+
+    /// Whether the constraint table drives a LINE end-point coordinate
+    /// (`.ymodel` minor 35).
+    pub fn has_endpoint_coordinate_dimensions(&self) -> bool {
+        self.tables.get(TableKind::Constraints).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                matches!(
+                    row.get("kind").and_then(serde_json::Value::as_str),
+                    Some("coordinate_x_end" | "coordinate_y_end")
+                )
+            })
+        })
+    }
+
+    /// Whether the constraint table drives a POINT entity's coordinate
+    /// (`.ymodel` minor 36).
+    pub fn has_point_coordinate_dimensions(&self) -> bool {
+        self.tables.get(TableKind::Constraints).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                matches!(
+                    row.get("kind").and_then(serde_json::Value::as_str),
+                    Some("coordinate_x_point" | "coordinate_y_point")
+                )
+            })
+        })
+    }
+
+    /// Whether this document carries assembly mates (`tables/mates.json`,
+    /// minor 37).
+    pub fn has_mates(&self) -> bool {
+        self.tables
+            .get(TableKind::Mates)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether this document carries applied part-feature history
+    /// (`tables/feature-history.json`, minor 38).
+    /// Whether this document carries an editable drawing BOM
+    /// (`tables/drawing-bom.json`, minor 39).
+    /// Whether this document carries a non-default BOM column template
+    /// (`tables/drawing-bom-template.json`, minor 40).
+    /// Whether this document defines extra BOM columns
+    /// (`tables/drawing-bom-columns.json`, minor 41).
+    /// Whether this document carries an applied-history rollback marker
+    /// (`tables/feature-rollback.json`, minor 42).
+    /// Whether this document carries a cross-sheet BOM roll-up
+    /// (`tables/bom-rollup.json`, minor 43).
+    /// Whether this document carries weldment members
+    /// (`tables/weldment.json`, minor 44).
+    /// Whether this document carries weldment end caps
+    /// (`tables/weldment-features.json`, minor 45).
+    /// Whether this document carries weldment gussets
+    /// (`tables/weldment-gussets.json`, minor 46).
+    /// Whether this document carries weld beads
+    /// (`tables/weldment-welds.json`, minor 47).
+    /// Whether this document carries a weldment profile catalog
+    /// (`tables/weldment-profiles.json`, minor 48).
+    /// Whether this document carries a derived weldment cut list
+    /// (`tables/weldment-cutlist.json`, minor 49).
+    /// Whether this document defines derived BOM columns
+    /// (`tables/drawing-bom-derived.json`, minor 50).
+    /// Whether this document carries weld symbols
+    /// (`tables/weldment-symbols.json`, minor 53).
+    /// Whether this document carries named BOM templates
+    /// (`tables/bom-templates.json`, minor 54).
+    pub fn has_bom_templates(&self) -> bool {
+        self.tables
+            .get(TableKind::BomTemplates)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_weldment_symbols(&self) -> bool {
+        self.tables
+            .get(TableKind::WeldmentSymbols)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_drawing_bom_derived(&self) -> bool {
+        self.tables
+            .get(TableKind::DrawingBomDerived)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether any persisted weldment member carries an end trim
+    /// (`tables/weldment.json` rows with `end_trim`, minor 51).
+    pub fn has_weldment_end_trim(&self) -> bool {
+        self.tables
+            .get(TableKind::Weldment)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("end_trim").is_some()))
+    }
+
+    pub fn has_weldment_cutlist(&self) -> bool {
+        self.tables
+            .get(TableKind::WeldmentCutList)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_weldment_profiles(&self) -> bool {
+        self.tables
+            .get(TableKind::WeldmentProfiles)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_weldment_welds(&self) -> bool {
+        self.tables
+            .get(TableKind::WeldmentWelds)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_weldment_gussets(&self) -> bool {
+        self.tables
+            .get(TableKind::WeldmentGussets)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_weldment_features(&self) -> bool {
+        self.tables
+            .get(TableKind::WeldmentFeatures)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_weldment(&self) -> bool {
+        self.tables
+            .get(TableKind::Weldment)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_bom_rollup(&self) -> bool {
+        self.tables
+            .get(TableKind::BomRollup)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether the rollback rows carry per-target `target` keys (minor 52).
+    pub fn feature_rollback_has_targets(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureRollback)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("target").is_some()))
+    }
+
+    pub fn has_feature_rollback(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureRollback)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_drawing_bom_columns(&self) -> bool {
+        self.tables
+            .get(TableKind::DrawingBomColumns)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_drawing_bom_template(&self) -> bool {
+        self.tables
+            .get(TableKind::DrawingBomTemplate)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_drawing_bom(&self) -> bool {
+        self.tables
+            .get(TableKind::DrawingBom)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
+    pub fn has_feature_history(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureHistory)
+            .is_some_and(|rows| !rows.is_empty())
     }
 
     /// Whether this document carries construction guides (`tables/guides.json`,

@@ -384,6 +384,7 @@ impl Importer for RvtImporter {
             report,
             // Revit projects carry no Tianzheng records and the import contract
             // has no xref source; `ImportRequest::xref` is ignored.
+            constraint_rows: Vec::new(),
             vendor_records: Vec::new(),
         })
     }

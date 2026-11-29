@@ -469,6 +469,7 @@ impl Importer for StepImporter {
             units,
             report,
             // STEP has no xrefs and no vendor (Tianzheng) records.
+            constraint_rows: Vec::new(),
             vendor_records: Vec::new(),
         })
     }

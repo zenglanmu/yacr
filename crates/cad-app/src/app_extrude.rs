@@ -41,7 +41,8 @@
 
 use super::*;
 use cad_kernel_adapter::{
-    execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
+    execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
+    MAX_EXTRUDE_DISTANCE,
 };
 
 /// One straight profile edge in the order it is traversed.
@@ -55,7 +56,7 @@ impl Application {
     /// `EXTRUDE`: extrude the selected closed profile into a new exact solid.
     pub(crate) fn extrude_selected_profile(
         &mut self,
-        session: &SessionState,
+        session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let refs =
@@ -169,7 +170,7 @@ impl Application {
     }
 
     /// Build the one closed XY-parallel profile the selected rows describe.
-    fn profile_from_refs(
+    pub(crate) fn profile_from_refs(
         &self,
         document: DocumentId,
         refs: &[SelectionRef],
@@ -341,12 +342,14 @@ impl Application {
             description: format!("{count}-segment"),
         })
     }
+
+
 }
 
 /// The validated profile and the word the success diagnostic uses for it.
-struct ExtrudeProfile {
-    curves: Vec<BrepCurve>,
-    description: String,
+pub(crate) struct ExtrudeProfile {
+    pub(crate) curves: Vec<BrepCurve>,
+    pub(crate) description: String,
 }
 
 /// Order `edges` into one closed traversal, reversing individual edges as needed.
@@ -430,7 +433,7 @@ fn close_chain(mut edges: Vec<Edge>) -> CadResult<Vec<Edge>> {
 }
 
 /// The command's distance rule, mirroring the seam's bound.
-fn validate_extrude_distance(value: f64) -> CadResult<f64> {
+pub(crate) fn validate_extrude_distance(value: f64) -> CadResult<f64> {
     if value.is_finite() && value != 0.0 && value.abs() <= MAX_EXTRUDE_DISTANCE {
         return Ok(value);
     }
@@ -465,3 +468,6 @@ pub(crate) fn geometry_name(geometry: &SemanticGeometry) -> &'static str {
 pub(crate) fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
+
+
+

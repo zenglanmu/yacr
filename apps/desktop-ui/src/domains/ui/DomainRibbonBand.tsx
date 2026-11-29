@@ -24,6 +24,8 @@ import {
 import { offeredPanels, tabLabel } from '../../ribbon/ribbon-model.ts';
 import { ribbonCueReserve } from '../../ribbon/ribbon-overflow.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
+import { Icon } from '../../icons.tsx';
+import type { IconName } from '../../icons.tsx';
 
 export interface DomainRibbonBandProps {
   readonly tabs: readonly RibbonTab[];
@@ -80,7 +82,8 @@ export function DomainRibbonBand({ tabs }: DomainRibbonBandProps) {
             className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
             onClick={() => { setOpenMenu(null); setActiveId(entry.id); }}
           >
-            {tabLabel(t, entry)}
+            {entry.icon ? <Icon name={entry.icon as IconName} size={14} /> : null}
+            <span>{tabLabel(t, entry)}</span>
           </button>
         ))}
         <div className="ribbon__tabs-spacer" />

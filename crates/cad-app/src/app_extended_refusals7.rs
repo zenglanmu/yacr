@@ -6,9 +6,8 @@
 //! `BAUTHORPALETTECLOSE`), construction geometry (`BCONSTRUCTION`), parameters
 //! (`BCPARAMETER`, `-BCPARAMETER`, `BPARAMETER`, and `RESETBLOCK`'s reset API),
 //! lookup tables (`BLOOKUPTABLE`, `BTABLE`), per-visibility-state hide/show
-//! (`BVHIDE`, `BVSHOW`), and geometric/dimensional constraints
-//! (`AUTOCONSTRAIN`, `DELCONSTRAINT`, `DIMCONSTRAINT`, `GEOMCONSTRAINT`, and the
-//! `DC*` family).
+//! (`BVHIDE`, `BVSHOW`), and the remaining constraint names (`AUTOCONSTRAIN` and
+//! the `DC*` family); `DELCONSTRAINT`/`DIMCONSTRAINT` are real commands now.
 //!
 //! Each name is admitted by the vocabulary and then refused with
 //! `CadError::Unsupported` carrying a **stable** reason string. A refusal writes
@@ -92,9 +91,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         }
         ExtendedCommandId::DimConstraint => {
             "dimconstraint.unsupported: this build has no dimensional-constraint model"
-        }
-        ExtendedCommandId::GeomConstraint => {
-            "geomconstraint.unsupported: this build has no geometric-constraint model"
         }
         ExtendedCommandId::DcAligned => {
             "dcaligned.unsupported: this build has no dimensional-constraint model"

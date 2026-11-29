@@ -265,6 +265,7 @@ impl Importer for StlImporter {
             database: outcome.database,
             units: UnitContext::drawing_units(),
             report,
+            constraint_rows: Vec::new(),
             vendor_records: Vec::new(),
         })
     }

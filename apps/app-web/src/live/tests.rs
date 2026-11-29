@@ -76,6 +76,10 @@ pub(crate) fn fixture_session() -> CadSession {
     live().session
 }
 
+/// A persisted constrained sketch (four LINEs + `tables/constraints.json`).
+pub(crate) const CONSTRAINED: &[u8] =
+    include_bytes!("../../../desktop-ui/test/fixtures/mechanical-constrained-sketch.ymodel");
+
 /// The presenter facts of a host test (no GPU: the numbers are injected, and the
 /// adapter name says so).
 fn facts() -> PresenterFacts {
@@ -653,4 +657,88 @@ fn the_metrics_are_validated_like_the_viewer_does() {
     assert!(tiny.physical().is_err());
     assert_eq!(metrics().physical().expect("800x600"), (800, 600));
     assert_eq!(metrics().centre(), [400.0, 300.0]);
+}
+
+#[test]
+fn a_persisted_constraint_graph_is_visible_in_the_status_after_open() {
+    let live = Live::install(
+        RenderSessionHandle::new(BackendPreference::WebGl2),
+        monotonic_clock(),
+        "mechanical-constrained-sketch.ymodel",
+        CONSTRAINED,
+        metrics(),
+        &small_heap,
+    )
+    .expect("the constrained archive installs through the production path");
+    let status = live.cad_status(&facts());
+    assert_eq!(
+        status.constraint_count, 13,
+        "the session reloaded the graph"
+    );
+    assert_eq!(
+        status.constraint_glyphs.len(),
+        13,
+        "one anchor per relation"
+    );
+    assert!(
+        status
+            .constraint_glyphs
+            .iter()
+            .all(|glyph| (0.0..=1.0).contains(&glyph.x) && (0.0..=1.0).contains(&glyph.y)),
+        "glyph anchors are normalized viewport fractions"
+    );
+    let dimension = status
+        .constraint_glyphs
+        .iter()
+        .find(|glyph| glyph.kind == "LENGTH")
+        .expect("the persisted driving dimension is projected");
+    assert_eq!(
+        dimension.text.as_deref(),
+        Some("9"),
+        "the label is the saved driving value, not a re-measured guess"
+    );
+    let angle = status
+        .constraint_glyphs
+        .iter()
+        .find(|glyph| glyph.kind == "ANGULAR")
+        .expect("the persisted angular dimension is projected");
+    assert_eq!(angle.text.as_deref(), Some("90°"));
+    let radius = status
+        .constraint_glyphs
+        .iter()
+        .find(|glyph| glyph.kind == "RADIUS")
+        .expect("the persisted radial dimension is projected");
+    assert_eq!(radius.text.as_deref(), Some("R2"));
+}
+
+#[test]
+fn the_constrained_fixture_archive_contains_the_relation_table() {
+    use cad_platform::DocumentArchive;
+    let loaded = crate::ymodel_archive::ZipArchive::new()
+        .read(CONSTRAINED)
+        .expect("archive reads");
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(cad_db::TableKind::Constraints)
+        .expect("constraint table");
+    assert_eq!(rows.len(), 13);
+}
+
+#[test]
+fn the_archive_snapshot_installs_the_graph_into_a_controller() {
+    use cad_platform::DocumentArchive;
+    let loaded = crate::ymodel_archive::ZipArchive::new()
+        .read(CONSTRAINED)
+        .expect("archive reads");
+    let mut controller =
+        cad_app::host::HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    controller
+        .install_snapshot(
+            &loaded.snapshot,
+            cad_app::PersistenceState::untitled(),
+            Some("constrained".into()),
+        )
+        .expect("install");
+    assert_eq!(controller.session.constraint_relations.len(), 13);
 }

@@ -1,0 +1,11 @@
+[package]
+name = "cad-constraint"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Carrier-neutral 2D sketch constraint graph and bounded least-squares solver."
+
+[dependencies]

@@ -215,6 +215,49 @@ pub enum TableKind {
     /// Document content like [`TableKind::Display`]; contributes the minor-32
     /// tier and a write is one revision and one undo step.
     Sections,
+    /// Persisted 2D sketch constraint relations (`tables/constraints.json`):
+    /// entity-id relations solved by the shared `cad-constraint` crate.
+    ///
+    /// Session metadata written at the snapshot boundary; contributes the
+    /// minor-33/34/35/36 tier. The solved geometry remains ordinary element rows.
+    Constraints,
+    /// Persisted assembly mates (`tables/mates.json`): component INSERT ids and
+    /// the mate kind. The solved placements remain ordinary INSERT transforms.
+    Mates,
+    /// Editable drawing bill-of-materials rows (`tables/drawing-bom.json`).
+    DrawingBom,
+    /// The BOM column template (`tables/drawing-bom-template.json`).
+    DrawingBomTemplate,
+    /// Document-defined extra BOM columns (`tables/drawing-bom-columns.json`).
+    DrawingBomColumns,
+    /// The applied-history rollback marker (`tables/feature-rollback.json`).
+    FeatureRollback,
+    /// Cross-sheet BOM roll-up tables (`tables/bom-rollup.json`).
+    BomRollup,
+    /// Weldment members (`tables/weldment.json`).
+    Weldment,
+    /// Weldment end caps (`tables/weldment-features.json`).
+    WeldmentFeatures,
+    /// Weldment gussets (`tables/weldment-gussets.json`).
+    WeldmentGussets,
+    /// Weldment weld beads (`tables/weldment-welds.json`).
+    WeldmentWelds,
+    /// Weldment section catalog (`tables/weldment-profiles.json`).
+    WeldmentProfiles,
+    /// Derived weldment cut list (`tables/weldment-cutlist.json`).
+    WeldmentCutList,
+    /// Derived BOM columns (`tables/drawing-bom-derived.json`).
+    DrawingBomDerived,
+    /// Weld symbols (`tables/weldment-symbols.json`).
+    WeldmentSymbols,
+    /// Named BOM templates (`tables/bom-templates.json`).
+    BomTemplates,
+    /// Applied part-feature history (`tables/feature-history.json`): the ordered
+    /// EXTRUDE / EXTRUDECUT / SHELL operations a part actually ran, with their
+    /// target body and input elements. This is history, not a parametric
+    /// definition table: the geometry is already committed and the rows are only
+    /// projected (never re-evaluated).
+    FeatureHistory,
 }
 
 /// The set of persisted rows one commit made stale.

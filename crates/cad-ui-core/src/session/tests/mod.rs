@@ -21,6 +21,7 @@ mod tests_block_names;
 mod tests_camera;
 mod tests_command_log;
 mod tests_commands;
+mod tests_constraint_arguments;
 mod tests_display;
 mod tests_explode;
 mod tests_flip;

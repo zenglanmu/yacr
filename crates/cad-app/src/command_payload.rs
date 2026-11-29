@@ -49,60 +49,24 @@ pub enum CommandPayload {
         factor: f64,
         cursor: [f64; 2],
     },
-    /// `ZOOM WINDOW`: frame the picked two-corner rectangle exactly (margin 1.0).
-    ///
-    /// `rect_logical` is the two opposite corners in **canvas logical pixels**,
-    /// the same convention as [`CommandPayload::ZoomAt`] and
-    /// [`CommandPayload::BoxSelect`]; the corners may arrive in any order and are
-    /// canonicalised to `[min, max]` by the command (one rule, every producer).
-    /// A non-finite corner is `zoom.window.invalid_rect` and a rectangle with no
-    /// extent on either axis is `zoom.window.degenerate_rect` — both are
-    /// `InvalidInput` before any camera change, never a clamped fit.
-    /// **2D orthographic only**: a 3D observation refuses by name
-    /// (`zoom.window.requires_2d`); view-only, no write/revision/history/generation.
+    /// `ZOOM WINDOW`: frame the picked two-corner rectangle exactly (margin 1.0). `rect_logical` is the two opposite corners in **canvas logical pixels**, the same convention as [`CommandPayload::ZoomAt`] and [`CommandPayload::BoxSelect`]; the corners may arrive in any order and are canonicalised to `[min, max]` by the command (one rule, every producer). A non-finite corner is `zoom.window.invalid_rect` and a rectangle with no extent on either axis is `zoom.window.degenerate_rect` — both are `InvalidInput` before any camera change, never a clamped fit. **2D orthographic only**: a 3D observation refuses by name (`zoom.window.requires_2d`); view-only, no write/revision/history/generation.
     ZoomWindow {
         rect_logical: [[f64; 2]; 2],
     },
-    /// `ZOOM PREVIOUS`: restore this viewport's last **discrete** view.
-    ///
-    /// Pops the per-viewport bounded view history (`cad_app::zoom_history`, cap
-    /// 16) and restores the camera, the 2D/3D mode and the plan work plane
-    /// exactly. Pans, wheel zooms and orbit drags never record a step — an
-    /// explicit divergence from AutoCAD, documented in that module.
-    ///
-    /// An empty history is **not an error**: the command changes nothing and
-    /// reports the `zoom.previous.empty` diagnostic. View-only; no database
-    /// write, no history entry, no generation bump.
+    /// `ZOOM PREVIOUS`: restore this viewport's last **discrete** view (bounded history; pans/zooms/orbits never record a step). An empty history reports `zoom.previous.empty`; view-only, no write.
     ZoomPrevious,
     ZoomObject,
     /// Target mode for [`CommandId::SetMode`] (audit U02).
     Mode(AppMode),
-    /// The session grid-snap spacing for [`CommandId::SetSnapSpacing`] (the typed
-    /// `SNAPUNIT <value>` line). Must be finite and strictly positive; the
-    /// session setter validates it and refuses anything else explicitly.
+    /// Session grid-snap spacing (`SNAPUNIT <value>`); finite and positive.
     SnapSpacing(f64),
-    /// The raw `$PDMODE` value for [`CommandId::SetPointDisplayMode`] (the typed
-    /// `PDMODE <n>` line), stored verbatim in the drawing header. The display
-    /// layer interprets the base glyph and the `32`/`64`/`96` shape bits.
+    /// Raw `$PDMODE` for [`CommandId::SetPointDisplayMode`] (typed `PDMODE <n>`); the display layer maps the glyph/shape bits.
     PointDisplayMode(i16),
-    /// The raw `$PDSIZE` value for [`CommandId::SetPointDisplaySize`] (the typed
-    /// `PDSIZE <n>` line), stored verbatim. Must be finite; the sign and the
-    /// magnitude are the display layer's contract (`> 0` absolute drawing units,
-    /// `0` viewport-relative, `< 0` a percentage of the viewport height).
+    /// Raw `$PDSIZE`.
     PointDisplaySize(f64),
-    /// Replace the current selection with these refs (read-only; never writes
-    /// the DWG). An empty list clears the selection.
+    /// Replace the current selection with these refs (read-only; never writes the DWG). An empty list clears the selection.
     Selection(Vec<SelectionRef>),
-    /// Select every visible model-space item whose geometry satisfies a
-    /// window/crossing rectangle (ADR 0014 B).
-    ///
-    /// `rect_logical` is two opposite corners in **canvas logical pixels**, the
-    /// same convention as [`CommandPayload::ZoomAt`]; the command maps them to
-    /// the active viewport's work plane. `crossing == false` is a WINDOW
-    /// selection (fully inside only); `crossing == true` is a CROSSING
-    /// selection (intersect or contain), i.e. the right-to-left drag semantic.
-    /// `mode` is the merge mode applied to the current selection. Read-only: no
-    /// ChangeSet, no revision change, no history entry.
+    /// Select visible model-space items in a window/crossing rectangle (ADR 0014 B); `rect_logical` is two opposite corners in canvas logical pixels, the selection (fully inside only); `crossing == true` is a CROSSING selection (intersect or contain), i.e. the right-to-left drag semantic. `mode` is the merge mode applied to the current selection. Read-only: no ChangeSet, no revision change, no history entry.
     BoxSelect {
         rect_logical: [[f64; 2]; 2],
         crossing: bool,
@@ -113,21 +77,18 @@ pub enum CommandPayload {
         refs: Vec<SelectionRef>,
         delta: Point3,
     },
-    /// Clone a set of selected refs with fresh ids, translating each copy by a
-    /// world delta (COPY, spec F-EDIT). Same interaction shape as `Move`.
+    /// Clone a set of selected refs with fresh ids, translating each copy by a world delta (COPY, spec F-EDIT). Same interaction shape as `Move`.
     Copy {
         refs: Vec<SelectionRef>,
         delta: Point3,
     },
-    /// Rotate a set of selected refs about `base` by `angle` radians in the XY
-    /// plane (ROTATE, spec F-EDIT).
+    /// Rotate a set of selected refs about `base` by `angle` radians in the XY plane (ROTATE, spec F-EDIT).
     Rotate {
         refs: Vec<SelectionRef>,
         base: Point3,
         angle: f64,
     },
-    /// Scale a set of selected refs uniformly about `base` by `factor` (SCALE,
-    /// spec F-EDIT). `factor` must be positive and finite.
+    /// Scale a set of selected refs uniformly about `base` by `factor` (SCALE, spec F-EDIT). `factor` must be positive and finite.
     Scale {
         refs: Vec<SelectionRef>,
         base: Point3,
@@ -536,8 +497,7 @@ pub enum CommandPayload {
     /// BOUNDARY from one internal point plus the `-BOUNDARY` options; see
     /// [`crate::command_id::boundary`].
     BoundaryPoint(crate::command_id::boundary::BoundaryInput),
-    /// `COPYBASE`: capture the refs plus the picked base into the in-process
-    /// clipboard (read-only: no transaction, no history).
+    /// `COPYBASE`: capture the refs plus the picked base into the in-process clipboard (read-only: no transaction, no history).
     ///
     /// `refs` is the selection snapshot taken when the tool started (the
     /// [`crate::draw_tool::DrawToolKind::CopyBase`] capture is the one-point
@@ -648,8 +608,7 @@ pub enum CommandPayload {
         h_align: TextAlignH,
         v_align: TextAlignV,
     },
-    /// MLEADER: one straight-line multileader with text or no content (ADR 0019
-    /// decision F.2, P7c).
+    /// MLEADER: one straight-line multileader with text or no content (ADR 0019 decision F.2, P7c).
     ///
     /// `arrow` is the captured arrow position (the first leader vertex `10`),
     /// `landing` the captured landing/content-connection point (the root's
@@ -827,6 +786,10 @@ pub enum CommandPayload {
     /// The typed `SCENE <option>` line.
     Scene(SceneCommand),
     Section(SectionCommand),
+    SketchConstraint(crate::SketchConstraint),
+    /// The requested driving dimension of `DIMCONSTRAINT`.
+    SketchDimension(crate::SketchDimensionKind, f64),
+    InsertComponent(crate::AssemblyInsertComponent),
     EdgeColor(EdgeColorCommand),
     /// The typed `SHADOWS`/`FOG` line.
     Display(DisplayCommand),

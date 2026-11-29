@@ -1,0 +1,36 @@
+//! Carrier-neutral 2D sketch constraints and a bounded least-squares solver.
+//!
+//! This crate is deliberately **pure**: no database, GPU, IO, clock or kernel.
+//! It projects a small point vector onto the constraint set with a
+//! finite-difference Gauss-Newton/Levenberg-Marquardt loop. The caller owns the
+//! mapping from document entities to points and writes the solved geometry back
+//! through its own transaction.
+//!
+//! First slice: straight line segments (two points each) plus a radius variable
+//! for circles/arcs (see [`solve_with_radii`]). Supported constraints: coincident,
+//! horizontal, vertical, parallel, perpendicular, equal length, driving
+//! distance/length, two-line angle and radius/diameter. Splines and 3D mates are
+//! out of scope; the application layer refuses them by name rather than
+//! approximating.
+//!
+//! # Status
+//!
+//! * `Solved` — residual within tolerance and the Jacobian has full column rank.
+//! * `UnderConstrained` — residual within tolerance but rank-deficient (the
+//!   remaining degrees of freedom are reported as `variables - rank`).
+//! * `Conflict` — the iteration ended above tolerance; the caller must write
+//!   nothing. `NotConverged` is returned when the iteration budget is exhausted.
+//!
+//! There is no claim of global convergence: this is a local projection from the
+//! supplied starting geometry.
+
+mod solve;
+#[cfg(test)]
+mod tests;
+
+pub use solve::{
+    solve, solve_with_radii, Constraint, Solution, SolveError, SolveOptions, SolveStatus,
+};
+
+/// One 2D point variable.
+pub type Point = [f64; 2];

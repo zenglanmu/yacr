@@ -3,7 +3,7 @@
 //! The table is document data, so the format contract is two-fold:
 //!
 //! * a document that carries a group stamps minor **17** (15 is mirrored text,
-//!   16 is the 2D constraint table), and a document without one stays at its
+//!   16 is an unused gap), and a document without one stays at its
 //!   lower tier;
 //! * the row (name, description, selectable flag and ordered member ids) comes
 //!   back byte-faithfully through a real archive and `from_snapshot`.
@@ -118,7 +118,7 @@ fn a_group_document_is_minor_sixteen_and_round_trips() {
     assert_eq!(
         minor_of(&bytes),
         17,
-        "15 is mirrored text, 16 is constraints"
+        "15 is mirrored text and 16 is unused, so groups land at 17"
     );
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_groups());

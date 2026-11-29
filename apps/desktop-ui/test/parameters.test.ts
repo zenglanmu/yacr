@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   PARAMETERS_CLOSE_COMMAND,
   PARAMETERS_COMMAND,
+  configActivationCommand,
   createParamCommand,
   deleteParamCommand,
   formatParamNumber,
@@ -102,6 +103,7 @@ test('the list answer is normalised without inventing a row or a value', () => {
   assert.equal(answer.rows[1].status, 'suppressed');
   assert.equal(answer.total, 3);
 });
+
 
 test('an unusable number renders as a dash, never as a made-up value', () => {
   const [row] = parseParamListAnswer({

@@ -9,6 +9,27 @@
 //!
 //! | the document has | minor | what a minor-4 reader misses |
 //! |---|---|---|
+//! | applied feature history (`tables/feature-history.json`) | `38` | the part history |
+//! | editable drawing BOM (`tables/drawing-bom.json`) | `39` | the BOM rows |
+//! | BOM column template (`tables/drawing-bom-template.json`) | `40` | the headers/widths/height |
+//! | extra BOM columns (`tables/drawing-bom-columns.json`) | `41` | the key/header rows |
+//! | rollback marker (`tables/feature-rollback.json`) | `42` | the applied-history cap |
+//! | BOM roll-up (`tables/bom-rollup.json`) | `43` | the cross-sheet aggregate |
+//! | weldment members (`tables/weldment.json`) | `44` | the member rows |
+//! | weldment end caps (`tables/weldment-features.json`) | `45` | the cap rows |
+//! | weldment gussets (`tables/weldment-gussets.json`) | `46` | the plate rows |
+//! | weld beads (`tables/weldment-welds.json`) | `47` | the bead rows |
+//! | weldment profiles (`tables/weldment-profiles.json`) | `48` | the section catalog |
+//! | weldment cut list (`tables/weldment-cutlist.json`) | `49` | the derived rows |
+//! | derived BOM columns (`tables/drawing-bom-derived.json`) | `50` | the formula rows |
+//! | weldment end trims (`tables/weldment.json` rows with `end_trim`) | `51` | the angled ends |
+//! | weld symbols (`tables/weldment-symbols.json`) | `53` | the symbol rows |
+//! | named BOM templates (`tables/bom-templates.json`) | `54` | the preset rows |
+//! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
+//! | POINT coordinate rows (`tables/constraints.json`) | `36` | the point drives |
+//! | end-point coordinate rows (`tables/constraints.json`) | `35` | the end-point drives |
+//! | axis/coordinate dimension rows (`tables/constraints.json`) | `34` | the drives |
+//! | persisted 2D sketch constraints (`tables/constraints.json`) | `33` | the relation graph |
 //! | section planes (`tables/sections.json`, scene `section`) | `32` | the cut plane |
 //! | scene hidden-entity snapshots (`hidden` in `tables/scenes.json`) | `31` | the session-hidden ids |
 //! | guide styling (`style` row in `tables/guides.json`) | `30` | the colour/dash style |
@@ -35,9 +56,9 @@
 //! | only bundled resources | `5` | `resources/<kind>/<key>`, `tables/resources.json`, the flag |
 //! | neither | `4` | — |
 //!
-//! `15` (`cad:Text.mirrored`), `16` (2D constraints) and `17` (GROUP
-//! persistence) are reserved tiers owned by other lanes; this build does not
-//! produce them, and named views take the next free tier, `18`.
+//! `15` (`cad:Text.mirrored`) and `17` (GROUP persistence) are owned by other
+//! lanes; `16` stayed unused when 2D constraints finally landed at `33`, and
+//! named views take `18`.
 //!
 //! `6` is the **read-only legacy** BIM tier: this build opens a minor-6 archive
 //! (the writer that produced it had no relation table), but a resave stamps `7`.
@@ -150,9 +171,81 @@ pub(crate) const FORMAT_MINOR_SCENE_HIDDEN: u32 = 31;
 /// A document with a section plane or a scene section capture (minor 32).
 pub(crate) const FORMAT_MINOR_SECTION: u32 = 32;
 
+/// A document with persisted 2D sketch constraints (minor 33); axis/coordinate
+/// dimensions take minor 34.
+pub(crate) const FORMAT_MINOR_CONSTRAINTS: u32 = 33;
+
+/// Axis/coordinate driving dimensions in the constraint table (minor 34).
+pub(crate) const FORMAT_MINOR_COORDINATE_DIMENSIONS: u32 = 34;
+
+/// End-point coordinate dimensions in the constraint table (minor 35).
+pub(crate) const FORMAT_MINOR_ENDPOINT_COORDINATES: u32 = 35;
+
+/// POINT-entity coordinate dimensions (minor 36).
+pub(crate) const FORMAT_MINOR_POINT_COORDINATES: u32 = 36;
+
+/// Persisted assembly mates (minor 37).
+pub(crate) const FORMAT_MINOR_MATES: u32 = 37;
+
+/// Applied part-feature history (minor 38).
+pub(crate) const FORMAT_MINOR_FEATURE_HISTORY: u32 = 38;
+
+/// Editable drawing BOM rows (minor 39).
+pub(crate) const FORMAT_MINOR_DRAWING_BOM: u32 = 39;
+
+/// A non-default BOM column template (minor 40).
+pub(crate) const FORMAT_MINOR_DRAWING_BOM_TEMPLATE: u32 = 40;
+
+/// Document-defined extra BOM columns (minor 41).
+pub(crate) const FORMAT_MINOR_DRAWING_BOM_COLUMNS: u32 = 41;
+
+/// The applied-history rollback marker (minor 42).
+pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK: u32 = 42;
+
+/// Cross-sheet BOM roll-up tables (minor 43).
+pub(crate) const FORMAT_MINOR_BOM_ROLLUP: u32 = 43;
+
+/// Weldment structural members (minor 44).
+pub(crate) const FORMAT_MINOR_WELDMENT: u32 = 44;
+
+/// Weldment end caps (minor 45).
+pub(crate) const FORMAT_MINOR_WELDMENT_FEATURES: u32 = 45;
+
+/// Weldment gussets (minor 46).
+pub(crate) const FORMAT_MINOR_WELDMENT_GUSSETS: u32 = 46;
+
+/// Weldment weld beads (minor 47).
+pub(crate) const FORMAT_MINOR_WELDMENT_WELDS: u32 = 47;
+
+/// Weldment section catalog (minor 48).
+pub(crate) const FORMAT_MINOR_WELDMENT_PROFILES: u32 = 48;
+
+/// Derived weldment cut list (minor 49).
+pub(crate) const FORMAT_MINOR_WELDMENT_CUTLIST: u32 = 49;
+
+/// Derived BOM columns (minor 50).
+pub(crate) const FORMAT_MINOR_DRAWING_BOM_DERIVED: u32 = 50;
+
+/// Weldment member end trims (minor 51).
+pub(crate) const FORMAT_MINOR_WELDMENT_END_TRIM: u32 = 51;
+
+/// Weld symbols (minor 53).
+pub(crate) const FORMAT_MINOR_WELDMENT_SYMBOLS: u32 = 53;
+
+/// Named BOM templates (minor 54).
+pub(crate) const FORMAT_MINOR_BOM_TEMPLATES: u32 = 54;
+
+/// Per-target feature rollback markers (minor 52).
+pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
+const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
+const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
+const _: () = assert!(FORMAT_MINOR_MATES + 1 == FORMAT_MINOR_FEATURE_HISTORY);
+const _: () = assert!(FORMAT_MINOR_CONSTRAINTS + 1 == FORMAT_MINOR_COORDINATE_DIMENSIONS);
+const _: () = assert!(FORMAT_MINOR_COORDINATE_DIMENSIONS + 1 == FORMAT_MINOR_ENDPOINT_COORDINATES);
+
 // The chain is a compile-time fact, not a convention: a future tier inserted in
-// the middle cannot silently leave the constants out of order. `16` (constraints)
-// is reserved by another lane, so the top tiers are checked by explicit offsets.
+// the middle cannot silently leave the constants out of order. `16` is an unused
+// gap, so the top tiers are checked by explicit offsets.
 const _: () = assert!(FORMAT_MINOR_BLOCK_ATTRIBUTES + 1 == FORMAT_MINOR_TEXT_MIRROR);
 const _: () = assert!(FORMAT_MINOR_GROUPS == FORMAT_MINOR_BLOCK_ATTRIBUTES + 3);
 const _: () = assert!(FORMAT_MINOR_NAMED_VIEWS == FORMAT_MINOR_BLOCK_ATTRIBUTES + 4);
@@ -170,6 +263,7 @@ const _: () = assert!(FORMAT_MINOR_SCENE_SOFTEN_CLEARED == FORMAT_MINOR_SCENE_SO
 const _: () = assert!(FORMAT_MINOR_GUIDE_STYLE == FORMAT_MINOR_SCENE_SOFTEN_CLEARED + 1);
 const _: () = assert!(FORMAT_MINOR_SCENE_HIDDEN == FORMAT_MINOR_GUIDE_STYLE + 1);
 const _: () = assert!(FORMAT_MINOR_SECTION == FORMAT_MINOR_SCENE_HIDDEN + 1);
+const _: () = assert!(FORMAT_MINOR_CONSTRAINTS == FORMAT_MINOR_SECTION + 1);
 const _: () = assert!(FORMAT_MINOR_APPLICATION_DOMAIN + 1 == FORMAT_MINOR_BLOCK_ATTRIBUTES);
 const _: () = assert!(FORMAT_MINOR_VENDOR + 1 == FORMAT_MINOR_APPLICATION_DOMAIN);
 const _: () = assert!(FORMAT_MINOR_RELATIONS + 1 == FORMAT_MINOR_VENDOR);
@@ -189,7 +283,78 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // A section plane (or a scene's section capture) is the newest tier.
+    if snapshot.has_bom_templates() {
+        return FORMAT_MINOR_BOM_TEMPLATES;
+    }
+    if snapshot.has_weldment_symbols() {
+        return FORMAT_MINOR_WELDMENT_SYMBOLS;
+    }
+    if snapshot.has_feature_rollback() && snapshot.feature_rollback_has_targets() {
+        return FORMAT_MINOR_FEATURE_ROLLBACK_MULTI;
+    }
+    if snapshot.has_weldment_end_trim() {
+        return FORMAT_MINOR_WELDMENT_END_TRIM;
+    }
+    if snapshot.has_drawing_bom_derived() {
+        return FORMAT_MINOR_DRAWING_BOM_DERIVED;
+    }
+    if snapshot.has_weldment_cutlist() {
+        return FORMAT_MINOR_WELDMENT_CUTLIST;
+    }
+    if snapshot.has_weldment_profiles() {
+        return FORMAT_MINOR_WELDMENT_PROFILES;
+    }
+    if snapshot.has_weldment_welds() {
+        return FORMAT_MINOR_WELDMENT_WELDS;
+    }
+    if snapshot.has_weldment_gussets() {
+        return FORMAT_MINOR_WELDMENT_GUSSETS;
+    }
+    if snapshot.has_weldment_features() {
+        return FORMAT_MINOR_WELDMENT_FEATURES;
+    }
+    if snapshot.has_weldment() {
+        return FORMAT_MINOR_WELDMENT;
+    }
+    if snapshot.has_bom_rollup() {
+        return FORMAT_MINOR_BOM_ROLLUP;
+    }
+    if snapshot.has_feature_rollback() {
+        return FORMAT_MINOR_FEATURE_ROLLBACK;
+    }
+    if snapshot.has_drawing_bom_columns() {
+        return FORMAT_MINOR_DRAWING_BOM_COLUMNS;
+    }
+    if snapshot.has_drawing_bom_template() {
+        return FORMAT_MINOR_DRAWING_BOM_TEMPLATE;
+    }
+    if snapshot.has_drawing_bom() {
+        return FORMAT_MINOR_DRAWING_BOM;
+    }
+    if snapshot.has_feature_history() {
+        return FORMAT_MINOR_FEATURE_HISTORY;
+    }
+    if snapshot.has_mates() {
+        return FORMAT_MINOR_MATES;
+    }
+    if snapshot.has_point_coordinate_dimensions() {
+        return FORMAT_MINOR_POINT_COORDINATES;
+    }
+    // End-point coordinates are the next tier.
+    if snapshot.has_endpoint_coordinate_dimensions() {
+        return FORMAT_MINOR_ENDPOINT_COORDINATES;
+    }
+    // Axis/coordinate dimensions are the next tier: a minor-33 reader would
+    // refuse the unknown row kinds rather than silently dropping the drive.
+    if snapshot.has_coordinate_dimensions() {
+        return FORMAT_MINOR_COORDINATE_DIMENSIONS;
+    }
+    // Persisted constraints are the next tier: a minor-32 reader refuses the
+    // unknown `tables/constraints.json` path rather than dropping the graph.
+    if snapshot.has_constraints() {
+        return FORMAT_MINOR_CONSTRAINTS;
+    }
+    // A section plane (or a scene's section capture) is the next tier.
     if snapshot.has_sections() || snapshot.has_scene_section() {
         return FORMAT_MINOR_SECTION;
     }
@@ -341,7 +506,74 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_SECTION, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_BOM_TEMPLATES, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(
+            FORMAT_MINOR_WELDMENT_SYMBOLS,
+            FORMAT_MINOR_BOM_TEMPLATES - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_FEATURE_ROLLBACK_MULTI,
+            FORMAT_MINOR_WELDMENT_SYMBOLS - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_WELDMENT_END_TRIM,
+            FORMAT_MINOR_FEATURE_ROLLBACK_MULTI - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_DRAWING_BOM_DERIVED,
+            FORMAT_MINOR_WELDMENT_END_TRIM - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_WELDMENT_CUTLIST,
+            FORMAT_MINOR_DRAWING_BOM_DERIVED - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_WELDMENT_PROFILES,
+            FORMAT_MINOR_WELDMENT_CUTLIST - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_WELDMENT_WELDS,
+            FORMAT_MINOR_WELDMENT_PROFILES - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_WELDMENT_GUSSETS,
+            FORMAT_MINOR_WELDMENT_WELDS - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_WELDMENT_FEATURES,
+            FORMAT_MINOR_WELDMENT_GUSSETS - 1
+        );
+        assert_eq!(FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_FEATURES - 1);
+        assert_eq!(FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_WELDMENT - 1);
+        assert_eq!(FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_BOM_ROLLUP - 1);
+        assert_eq!(
+            FORMAT_MINOR_DRAWING_BOM_COLUMNS,
+            FORMAT_MINOR_FEATURE_ROLLBACK - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_DRAWING_BOM_TEMPLATE,
+            FORMAT_MINOR_DRAWING_BOM_COLUMNS - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_DRAWING_BOM,
+            FORMAT_MINOR_DRAWING_BOM_TEMPLATE - 1
+        );
+        assert_eq!(FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_DRAWING_BOM - 1);
+        assert_eq!(FORMAT_MINOR_MATES, FORMAT_MINOR_FEATURE_HISTORY - 1);
+        assert_eq!(FORMAT_MINOR_POINT_COORDINATES, FORMAT_MINOR_MATES - 1);
+        assert_eq!(
+            FORMAT_MINOR_ENDPOINT_COORDINATES,
+            FORMAT_MINOR_POINT_COORDINATES - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_COORDINATE_DIMENSIONS,
+            FORMAT_MINOR_ENDPOINT_COORDINATES - 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_CONSTRAINTS,
+            FORMAT_MINOR_COORDINATE_DIMENSIONS - 1
+        );
+        assert_eq!(FORMAT_MINOR_SECTION, FORMAT_MINOR_CONSTRAINTS - 1);
         assert_eq!(FORMAT_MINOR_SCENE_HIDDEN, FORMAT_MINOR_SECTION - 1);
         assert_eq!(
             FORMAT_MINOR_SCENE_SOFTEN,

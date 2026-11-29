@@ -17,6 +17,7 @@ members = [
     "crates/cad-kernel-solidcore",
     "crates/cad-kernel-manifold",
     "crates/cad-mesh-edit",
+    "crates/cad-constraint",
     "crates/cad-representation",
     "crates/cad-spatial",
     "crates/cad-scene",
@@ -81,6 +82,7 @@ cad-kernel-adapter = { path = "crates/cad-kernel-adapter" }
 cad-kernel-solidcore = { path = "crates/cad-kernel-solidcore" }
 cad-kernel-manifold = { path = "crates/cad-kernel-manifold" }
 cad-mesh-edit = { path = "crates/cad-mesh-edit" }
+cad-constraint = { path = "crates/cad-constraint" }
 cad-representation = { path = "crates/cad-representation" }
 cad-spatial = { path = "crates/cad-spatial" }
 cad-scene = { path = "crates/cad-scene" }

@@ -61,6 +61,7 @@ export interface ParamRow {
   readonly status: string;
 }
 
+
 /** One normalised `cad_param_list` answer. */
 export interface ParamListAnswer {
   /** The active configuration, or `null` when the base table is in force. */
@@ -70,6 +71,7 @@ export interface ParamListAnswer {
   readonly total: number;
 }
 
+
 /** Whether typed text is the bare `PARAMETERS` selector (`parameters` included). */
 export function isParametersCommand(text: unknown): boolean {
   return normalize(text) === PARAMETERS_COMMAND;
@@ -78,6 +80,10 @@ export function isParametersCommand(text: unknown): boolean {
 /** Whether typed text is the bare `PARAMETERSCLOSE` selector. */
 export function isParametersCloseCommand(text: unknown): boolean {
   return normalize(text) === PARAMETERS_CLOSE_COMMAND;
+}
+
+function countOf(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
 function normalize(text: unknown): string {

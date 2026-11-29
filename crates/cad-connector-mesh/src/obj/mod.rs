@@ -284,6 +284,7 @@ impl Importer for ObjImporter {
             // OBJ is unitless: never assume millimetres.
             units: UnitContext::drawing_units(),
             report,
+            constraint_rows: Vec::new(),
             vendor_records: Vec::new(),
         })
     }

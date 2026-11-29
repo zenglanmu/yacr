@@ -53,6 +53,7 @@ import { closeRecorderPanel } from '../recorder/panel.ts';
 import { useRecorderPanelOpen } from '../recorder/use-recorder-panel.ts';
 import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
 import { DomainTray } from '../domains/ui/DomainTray.tsx';
+import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { renderedDomain } from '../domains/store.ts';
 import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
@@ -177,6 +178,10 @@ export function Workspace() {
         {/* The placeholder domain card: a note over the partition, not a second
             UI. It disappears for the drafting profile. */}
         <DomainSurface />
+        <ConstraintGlyphs />
+        {/* SolidWorks floats its view toolbar over the graphics area. The
+            component gates itself on the rendered profile and a visible
+            document, so no other domain carries the row. */}
         {/* Floating palettes: an overlay sibling *after* `.native-input`, so it
             paints above the CAD surface and takes no layout space. The layer
             itself is pointer-transparent; each window re-enables input. DOM order

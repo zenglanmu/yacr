@@ -193,6 +193,7 @@ pub(crate) fn publish(
         // PLY and OFF carry no standard unit declaration this reader trusts.
         units: UnitContext::drawing_units(),
         report,
+        constraint_rows: Vec::new(),
         vendor_records: Vec::new(),
     })
 }

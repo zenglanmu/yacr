@@ -19,6 +19,7 @@ mod view_extras;
 // The session `CVPORT` marker (one current viewport per paper layout), split
 // out so this file stays inside the code-size gate.
 mod viewport_marker;
+use crate::constraint::ConstraintRelation;
 use crate::draw_tool::{
     DrawIntent, DrawPreview, DrawTool, DrawToolKind, ToolParameter, ToolParameterStore, ToolValue,
     DEFAULT_POLYGON_SIDES,
@@ -51,60 +52,43 @@ pub struct SessionState {
     mode: AppMode,
     pub active_space: SpaceId,
     pub selection: SelectionSet,
+    /// Session 2D constraint relations (ADR-0054); cleared on New/Open/Close.
+    pub constraint_relations: Vec<ConstraintRelation>,
     /// Temporary layer visibility. Never the drawing's layer table (F03).
     pub layer_overrides: LayerOverrideSet,
-    /// Entity-level **session** hidden set (`HIDEOBJECTS` / `ISOLATEOBJECTS`).
-    ///
-    /// Session view state only — never a database write, revision bump, undo
-    /// entry or persisted preference. Hidden refs are filtered out of picking by
-    /// the shared visibility walk and published to the renderer as
-    /// `OverlayInputs.hidden` (`FLAG_HIDDEN`). `UNISOLATEOBJECTS` clears it.
+    /// Session hidden set (`HIDEOBJECTS`/`ISOLATEOBJECTS`); never persisted; filtered from picking and published as `OverlayInputs.hidden`.
     pub hidden_entities: SelectionSet,
-    /// The bounded session-only in-place block edit (`REFEDIT`), if one is
-    /// active. Session state only: the drawing and its block table stay
-    /// authoritative. Contract: [`crate::app_refedit`].
+    /// Bounded session-only in-place block edit (`REFEDIT`); contract: [`crate::app_refedit`].
     pub refedit: RefEditSession,
-    /// The `SSX` Express-Tool selection filter being edited (one value per
-    /// criterion). Session editor state only: it is never written to the
-    /// drawing, and applying it only replaces [`Self::selection`].
+    /// The `SSX` Express-Tool selection filter being edited; session-only and applied by replacing [`Self::selection`].
     pub ssx_filter: crate::ssx::SsxFilter,
-    /// Bounded history of layer-state snapshots for `LAYERP`
-    /// ([`crate::layer_history`]): session overrides plus pre-change layer attributes; session only.
+    /// Bounded `LAYERP` layer-state history; session only.
     pub layer_history: LayerOverrideHistory,
-    /// Named layer states (`LAYERSTATE`), session only. The `LAYERPMODE` gate is
-    /// a document header value, not part of this store.
+    /// Named layer states (`LAYERSTATE`); session only.
     pub layer_states: LayerStates,
     /// Session-only named views (`VIEW` / `VIEWGO`), at most 32.
     pub view_states: ViewStates,
-    /// The continuous pan/orbit run currently open for one `ZOOM PREVIOUS`
-    /// step; session state only (see [`NavigationStepKind`]).
+    /// The open pan/orbit run for `ZOOM PREVIOUS`; session only.
     navigation_step: Option<NavigationStepKind>,
-    /// Session-only `TEXTMASK` text/mask pairs. **Not** the entity-group
-    /// authority: `GROUP` data lives in the document (`tables/groups.json`).
+    /// Session-only `TEXTMASK` pairs; group data lives in the document.
     pub textmask_groups: EntityGroups,
     /// Document-wide `REGEN` stamp. REDRAW uses `generation` instead.
     pub regen_generation: u64,
     /// `VPMAX`/`VPMIN` session marker; never drawing data.
     maximized_viewport: Option<LayoutViewportRef>,
-    /// The session `CVPORT` markers: one zero-based current viewport index per
-    /// paper layout. Session state only — never a database write, revision
-    /// bump, `cad-history` entry, undo step or `ChangeSet`; see
-    /// [`crate::session_state::ViewportMarkers`].
+    /// Session `CVPORT` markers per paper layout; never persisted.
     viewport_markers: ViewportMarkers,
     /// Session-only `VIEWRES` percentage and `VSCURRENT` style token.
     pub view_extras: ViewExtras,
-    /// Session-only drafting flags toggled by the extended command batch
-    /// (`QTEXT`, `FILL`, `TFRAMES`, `REGENAUTO`, `ISODRAFT`).
+    /// Session-only drafting flags (`QTEXT`, `FILL`, `TFRAMES`, ...).
     pub drafting_extras: DraftingExtras,
-    /// Session-only stored MIRROR/OFFSET capture options (`MIRRTEXT`, erase,
-    /// OFFSET distance/layer). Defaults keep the legacy payloads exactly.
+    /// Session-only stored MIRROR/OFFSET capture options (`MIRRTEXT`, erase, OFFSET distance/layer). Defaults keep the legacy payloads exactly.
     pub modify_options: ModifyOptions,
 
     pub tool: ToolState,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.
     ///
-    /// Applied as the capture's terminal text as soon as its point complement is
-    /// complete (one click then places/defines the named block); cleared on every
+    /// Applied as the capture's terminal text as soon as its point complement is complete (one click then places/defines the named block); cleared on every
     /// tool lifecycle transition, so it can never leak into another capture.
     pending_tool_text: Option<String>,
     /// Generation incremented whenever an active tool lifecycle is replaced.
@@ -293,6 +277,7 @@ impl SessionState {
             mode,
             active_space: SpaceId::Model,
             selection: SelectionSet::new(),
+            constraint_relations: Vec::new(),
             layer_overrides: LayerOverrideSet::new(),
             hidden_entities: SelectionSet::new(),
             refedit: RefEditSession::default(),

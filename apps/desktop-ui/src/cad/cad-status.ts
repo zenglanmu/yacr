@@ -6,7 +6,6 @@
 // **narrower** than the type: it enforces exactly the fields the chrome cannot
 // proceed without, and tolerates the additive blocks an older host may omit, so
 // those are typed optional; a malformed payload throws `CAD_STATUS_INVALID`.
-
 import { parseSelection } from './selection-wire.ts';
 import { parseOrbitCapability } from './host-profile.ts';
 import { parseCadUnits } from './units-format.ts';
@@ -24,7 +23,6 @@ import type {
   CadOpenSummary,
   ImportProgressView,
 } from './open-progress.ts';
-
 export type {
   CadImportProgress,
   CadOpenProgress,
@@ -358,6 +356,8 @@ export interface CadStatus {
   readonly documentLabel: string | null;
   /** Effective document domain (`cad2d|bim|concept|mechanical`; null with no document). */
   readonly applicationDomain?: string | null;
+  readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
+  readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */
   readonly visualStyle?: string | null;
   readonly bodyEdges?: boolean | null; readonly bodyEdgeColor?: readonly [number, number, number] | null;

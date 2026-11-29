@@ -313,6 +313,7 @@ mod circle_options;
 mod clipboard;
 mod concept_shapes;
 mod construction_line;
+mod coordinate_dimensions;
 mod create_color;
 mod create_draw_order;
 mod create_polyline;

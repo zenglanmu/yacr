@@ -2,8 +2,8 @@
 //
 // Thirty names are wired into the chrome so the command line can complete them:
 // two **read-only reports** (BVSTATE, -BVSTATE) of each selected INSERT's active
-// dynamic-block visibility state and twenty-eight **named refusals** (BACTION
-// through DCLINEAR). The Rust lane is the behaviour authority; this suite pins
+// dynamic-block visibility state, twenty-five **named refusals** (BACTION through
+// DCLINEAR) and the three wired 2D-constraint commands. The Rust lane is the behaviour authority; this suite pins
 // only the user-facing surface: one catalog row each, real label and hint keys
 // in both catalogs, membership in the host vocabulary mirror, and the "needs an
 // open drawing" rule with no capability gate.
@@ -22,12 +22,15 @@ const REFUSALS = [
   'BACTION', 'BACTIONBAR', 'BACTIONSET', 'BACTIONTOOL', 'BASSOCIATE',
   'BAUTHORPALETTE', 'BAUTHORPALETTECLOSE', 'BCONSTRUCTION', 'BCPARAMETER',
   '-BCPARAMETER', 'BPARAMETER', 'BLOOKUPTABLE', 'BTABLE', 'BVHIDE', 'BVSHOW',
-  'RESETBLOCK', 'AUTOCONSTRAIN', 'DELCONSTRAINT', 'DIMCONSTRAINT',
-  'GEOMCONSTRAINT', 'DCALIGNED', 'DCANGULAR', 'DCCONVERT', 'DCDIAMETER',
+  'RESETBLOCK', 'AUTOCONSTRAIN', 'DCALIGNED', 'DCANGULAR', 'DCCONVERT', 'DCDIAMETER',
   'DCDISPLAY', 'DCFORM', 'DCHORIZONTAL', 'DCLINEAR',
 ];
 
-const BATCH = [...REPORTS, ...REFUSALS];
+// Wired in the same batch (not refusals): the 2D relation and driving-dimension
+// commands with their real hints.
+const WIRED = ['GEOMCONSTRAINT', 'DIMCONSTRAINT', 'DELCONSTRAINT'];
+
+const BATCH = [...REPORTS, ...REFUSALS, ...WIRED];
 
 const DOC = { documentLabel: 'drawing.dwg', loading: false };
 const NO_DOC = { documentLabel: null, loading: false };
@@ -80,13 +83,22 @@ test('the two visibility reports state their read-only boundaries', async () => 
   }
 });
 
-test('the twenty-eight refusals say they are named refusals and promise no effect', async () => {
+test('the twenty-five refusals say they are named refusals and promise no effect', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   for (const id of REFUSALS) {
     const key = `${labelSlug(id)}.hint`;
     assert.match(en[key], /named refusal/i, `${id} hint must say it is a refusal: ${en[key]}`);
     assert.ok(zh[key].length > 10, `zh ${key}`);
+  }
+});
+
+test('the wired constraint commands state their real effect', async () => {
+  const en = await readCatalog('en');
+  for (const id of WIRED) {
+    const hint = en[`${labelSlug(id)}.hint`];
+    assert.doesNotMatch(hint, /named refusal/i, `${id} is wired, not a refusal`);
+    assert.match(hint, /relation|dimension|constraint/i, `${id} names its real effect`);
   }
 });
 

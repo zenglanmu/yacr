@@ -1,0 +1,422 @@
+//! `AcDbAssoc2dConstraintGroup` → `tables/constraints.json` rows.
+//!
+//! The importer maps the **dimensional** nodes this build models (line length,
+//! two-line angle, circle/arc radius or diameter) onto the shared constraint
+//! rows. Geometry relations (`ACPARALLELCONSTRAINT`, …), implied/inactive nodes
+//! and nodes whose geometry cannot be resolved are counted and named; they are
+//! never guessed into a different relation.
+//!
+//! Value semantics come from the source's `AcDbAssocValueDependency`:
+//! * `Distance` and `RadiusDiameter` values are drawing units;
+//! * `Angle` values are radians internally and are stored as degrees;
+//! * `RadiusDiameter.mode` is 0/1 for radius/diameter (the AutoCAD internal
+//!   spelling); any other mode is a named refusal.
+//!
+//! The host re-solves the graph after publication; a conflicting or invalid
+//! graph is reported (`import.constraint.conflict`) and not installed.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+
+use acadrust::objects::{
+    AssocConstraintNode, AssocConstraintNodeData, AssocEvalValue, AssociativeData, ObjectType,
+};
+use acadrust::types::Handle;
+use cad_domain::constraint::{ConstraintKind, ConstraintRow};
+use cad_domain::{Diagnostic, EntityId};
+
+/// Extract the driving constraint rows from every constraint group.
+pub(crate) fn read_constraints(
+    acad: &acadrust::CadDocument,
+    entity_by_handle: &HashMap<u64, EntityId>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Vec<ConstraintRow> {
+    let mut rows = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut mapped = 0usize;
+    let mut unsupported = 0usize;
+    let mut unresolved = 0usize;
+    let mut skipped = 0usize;
+    for object in acad.objects.values() {
+        let ObjectType::Associative(associative) = object else {
+            continue;
+        };
+        let AssociativeData::ConstraintGroup(group) = &associative.data else {
+            continue;
+        };
+        let nodes: HashMap<i32, &AssocConstraintNode> = group
+            .nodes
+            .iter()
+            .map(|node| (node.node_id, node))
+            .collect();
+        for node in &group.nodes {
+            match &node.data {
+                AssocConstraintNodeData::Distance {
+                    is_implied,
+                    is_active,
+                    value_dependency,
+                    direction_type,
+                    ..
+                } => {
+                    if *is_implied || !*is_active {
+                        skipped += 1;
+                        continue;
+                    }
+                    let Some(ids) = geometry_entities(acad, node, &nodes, entity_by_handle) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    if ids.len() != 1 {
+                        unresolved += 1;
+                        continue;
+                    }
+                    let Some(value) = real_value(acad, *value_dependency) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    let (kind, valid) = match (*direction_type, ids[0].0) {
+                        (0, Geometry::Line) => (ConstraintKind::Length, value > 0.0),
+                        (1, Geometry::Line) => (ConstraintKind::HorizontalDistance, value > 0.0),
+                        (2, Geometry::Line) => (ConstraintKind::VerticalDistance, value > 0.0),
+                        (1, Geometry::Point) => (ConstraintKind::CoordinateX, true),
+                        (2, Geometry::Point) => (ConstraintKind::CoordinateY, true),
+                        (3, Geometry::Point) => (ConstraintKind::CoordinateXEnd, true),
+                        (4, Geometry::Point) => (ConstraintKind::CoordinateYEnd, true),
+                        (5, Geometry::Point) => (ConstraintKind::CoordinateXPoint, true),
+                        (6, Geometry::Point) => (ConstraintKind::CoordinateYPoint, true),
+                        _ => {
+                            unresolved += 1;
+                            continue;
+                        }
+                    };
+                    if !value.is_finite() || !valid {
+                        unresolved += 1;
+                        continue;
+                    }
+                    push_row(
+                        &mut rows,
+                        &mut seen,
+                        ConstraintRow {
+                            kind,
+                            entities: vec![ids[0].1 .0],
+                            value: Some(value),
+                        },
+                        &mut mapped,
+                    );
+                }
+                AssocConstraintNodeData::Angle {
+                    is_implied,
+                    is_active,
+                    value_dependency,
+                    ..
+                } => {
+                    if *is_implied || !*is_active {
+                        skipped += 1;
+                        continue;
+                    }
+                    let Some(ids) = geometry_entities(acad, node, &nodes, entity_by_handle) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    if ids.len() != 2 || ids.iter().any(|(kind, _)| *kind != Geometry::Line) {
+                        unresolved += 1;
+                        continue;
+                    }
+                    let Some(radians) = real_value(acad, *value_dependency) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    let degrees = radians.to_degrees();
+                    if !(degrees.is_finite() && degrees > 0.0 && degrees < 180.0) {
+                        unresolved += 1;
+                        continue;
+                    }
+                    push_row(
+                        &mut rows,
+                        &mut seen,
+                        ConstraintRow {
+                            kind: ConstraintKind::Angular,
+                            entities: vec![ids[0].1 .0, ids[1].1 .0],
+                            value: Some(degrees),
+                        },
+                        &mut mapped,
+                    );
+                }
+                AssocConstraintNodeData::RadiusDiameter {
+                    is_implied,
+                    is_active,
+                    value_dependency,
+                    mode,
+                    ..
+                } => {
+                    if *is_implied || !*is_active {
+                        skipped += 1;
+                        continue;
+                    }
+                    let Some(ids) = geometry_entities(acad, node, &nodes, entity_by_handle) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    if ids.len() != 1 || ids[0].0 != Geometry::Circle {
+                        unresolved += 1;
+                        continue;
+                    }
+                    let Some(value) = real_value(acad, *value_dependency) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    let kind = match mode {
+                        0 => ConstraintKind::Radius,
+                        1 => ConstraintKind::Diameter,
+                        _ => {
+                            unsupported += 1;
+                            continue;
+                        }
+                    };
+                    if !(value.is_finite() && value > 0.0) {
+                        unresolved += 1;
+                        continue;
+                    }
+                    push_row(
+                        &mut rows,
+                        &mut seen,
+                        ConstraintRow {
+                            kind,
+                            entities: vec![ids[0].1 .0],
+                            value: Some(value),
+                        },
+                        &mut mapped,
+                    );
+                }
+                AssocConstraintNodeData::Parallel {
+                    is_implied,
+                    is_active,
+                    ..
+                } => {
+                    if *is_implied || !*is_active {
+                        skipped += 1;
+                        continue;
+                    }
+                    let Some(ids) = geometry_entities(acad, node, &nodes, entity_by_handle) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    let class = node.class_name.to_ascii_uppercase();
+                    let kind = match class.as_str() {
+                        "ACPARALLELCONSTRAINT" => ConstraintKind::Parallel,
+                        "ACHORIZONTALCONSTRAINT" => ConstraintKind::Horizontal,
+                        "ACVERTICALCONSTRAINT" => ConstraintKind::Vertical,
+                        _ => {
+                            unsupported += 1;
+                            continue;
+                        }
+                    };
+                    let needed = if kind == ConstraintKind::Parallel {
+                        2
+                    } else {
+                        1
+                    };
+                    if ids.len() != needed {
+                        unresolved += 1;
+                        continue;
+                    }
+                    push_row(
+                        &mut rows,
+                        &mut seen,
+                        ConstraintRow {
+                            kind,
+                            entities: ids.iter().map(|(_, id)| id.0).collect(),
+                            value: None,
+                        },
+                        &mut mapped,
+                    );
+                }
+                AssocConstraintNodeData::Geometrical {
+                    is_implied,
+                    is_active,
+                    ..
+                } => {
+                    if *is_implied || !*is_active {
+                        skipped += 1;
+                        continue;
+                    }
+                    let class = node.class_name.to_ascii_uppercase();
+                    let kind = match class.as_str() {
+                        "ACPERPENDICULARCONSTRAINT" => ConstraintKind::Perpendicular,
+                        "ACPOINTCOINCIDENCECONSTRAINT" => ConstraintKind::Coincident,
+                        "ACEQUALLENGTHCONSTRAINT" => ConstraintKind::Equal,
+                        _ => {
+                            unsupported += 1;
+                            continue;
+                        }
+                    };
+                    let Some(ids) = geometry_entities(acad, node, &nodes, entity_by_handle) else {
+                        unresolved += 1;
+                        continue;
+                    };
+                    if ids.len() != 2 {
+                        unresolved += 1;
+                        continue;
+                    }
+                    push_row(
+                        &mut rows,
+                        &mut seen,
+                        ConstraintRow {
+                            kind,
+                            entities: ids.iter().map(|(_, id)| id.0).collect(),
+                            value: None,
+                        },
+                        &mut mapped,
+                    );
+                }
+                AssocConstraintNodeData::Composite { .. } => {
+                    unsupported += 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    if mapped > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "constraint.imported".into(),
+            message: format!("{mapped} driving constraint node(s) mapped from the source"),
+        });
+    }
+    if unsupported > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "import.constraint.node_unsupported".into(),
+            message: format!(
+                "{unsupported} constraint node(s) have no mapped relation in this build"
+            ),
+        });
+    }
+    if unresolved > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "import.constraint.node_unresolved".into(),
+            message: format!(
+                "{unresolved} constraint node(s) were skipped (geometry/value not resolvable)"
+            ),
+        });
+    }
+    if skipped > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "import.constraint.implied_skipped".into(),
+            message: format!("{skipped} implied/inactive constraint node(s) were skipped"),
+        });
+    }
+    rows
+}
+
+fn push_row(
+    rows: &mut Vec<ConstraintRow>,
+    seen: &mut HashSet<String>,
+    row: ConstraintRow,
+    mapped: &mut usize,
+) {
+    let key = format!("{:?}:{:?}:{:?}", row.kind, row.entities, row.value);
+    if seen.insert(key) {
+        rows.push(row);
+        *mapped += 1;
+    }
+}
+
+/// The imported entities named by a constraint's directly connected geometry
+/// nodes. Geometry nodes are leaves: their connections are not followed from
+/// the geometric object itself (a point node still resolves through its
+/// geometry dependency).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Geometry {
+    Line,
+    Circle,
+    Point,
+}
+
+fn geometry_entities(
+    acad: &acadrust::CadDocument,
+    constraint: &AssocConstraintNode,
+    nodes: &HashMap<i32, &AssocConstraintNode>,
+    entity_by_handle: &HashMap<u64, EntityId>,
+) -> Option<Vec<(Geometry, EntityId)>> {
+    let mut ids: Vec<(Geometry, EntityId)> = Vec::new();
+    let mut queue: VecDeque<i32> = constraint.connections.iter().copied().collect();
+    let mut seen: HashSet<i32> = HashSet::new();
+    while let Some(id) = queue.pop_front() {
+        if !seen.insert(id) {
+            continue;
+        }
+        let node = nodes.get(&id)?;
+        if let Some((kind, dependency)) = geometry_dependency(&node.data) {
+            let handle = entity_handle(acad, dependency)?;
+            let id = entity_by_handle.get(&handle.value()).copied()?;
+            if !ids.contains(&(kind, id)) {
+                ids.push((kind, id));
+            }
+            continue;
+        }
+        for connection in &node.connections {
+            queue.push_back(*connection);
+        }
+    }
+    if ids.is_empty() {
+        None
+    } else {
+        Some(ids)
+    }
+}
+
+fn geometry_dependency(data: &AssocConstraintNodeData) -> Option<(Geometry, Handle)> {
+    match data {
+        AssocConstraintNodeData::Line {
+            geometry_dependency,
+            ..
+        }
+        | AssocConstraintNodeData::BoundedLine {
+            geometry_dependency,
+            ..
+        } => Some((Geometry::Line, *geometry_dependency)),
+        AssocConstraintNodeData::Circle {
+            geometry_dependency,
+            ..
+        }
+        | AssocConstraintNodeData::Arc {
+            geometry_dependency,
+            ..
+        } => Some((Geometry::Circle, *geometry_dependency)),
+        AssocConstraintNodeData::Point {
+            geometry_dependency,
+            ..
+        }
+        | AssocConstraintNodeData::ImplicitPoint {
+            geometry_dependency,
+            ..
+        } => Some((Geometry::Point, *geometry_dependency)),
+        _ => None,
+    }
+}
+
+fn entity_handle(acad: &acadrust::CadDocument, dependency: Handle) -> Option<Handle> {
+    let ObjectType::Associative(object) = acad.objects.get(&dependency)? else {
+        return None;
+    };
+    let AssociativeData::GeomDependency(geometry) = &object.data else {
+        return None;
+    };
+    let handle = geometry.dependency.dependent_on;
+    (!handle.is_null()).then_some(handle)
+}
+
+fn real_value(acad: &acadrust::CadDocument, dependency: Handle) -> Option<f64> {
+    let ObjectType::Associative(object) = acad.objects.get(&dependency)? else {
+        return None;
+    };
+    let AssociativeData::ValueDependency(value) = &object.data else {
+        return None;
+    };
+    match value.value.value {
+        AssocEvalValue::Real(value) => Some(value),
+        _ => None,
+    }
+}

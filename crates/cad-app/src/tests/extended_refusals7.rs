@@ -1,6 +1,6 @@
 //! Wave 7 named-refusal contracts: dynamic-block actions, parameters, lookup
-//! tables, visibility hide/show, block authoring, reset, and the geometric /
-//! dimensional constraint family.
+//! tables, visibility hide/show, block authoring, reset, and the remaining
+//! `AUTOCONSTRAIN`/`DC*` constraint family (DIM/DELCONSTRAINT are wired).
 //!
 //! Each name is admitted by the vocabulary and refused with
 //! `CadError::Unsupported` carrying a **stable** reason. A refusal must write
@@ -9,7 +9,7 @@
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 28] = [
+const REFUSALS: [(ExtendedCommandId, &str); 25] = [
     (
         ExtendedCommandId::BAction,
         "baction.unsupported: this build has no dynamic-block action model",
@@ -77,18 +77,6 @@ const REFUSALS: [(ExtendedCommandId, &str); 28] = [
     (
         ExtendedCommandId::AutoConstrain,
         "autoconstrain.unsupported: this build has no geometric-constraint model",
-    ),
-    (
-        ExtendedCommandId::DelConstraint,
-        "delconstraint.unsupported: this build has no geometric-constraint model",
-    ),
-    (
-        ExtendedCommandId::DimConstraint,
-        "dimconstraint.unsupported: this build has no dimensional-constraint model",
-    ),
-    (
-        ExtendedCommandId::GeomConstraint,
-        "geomconstraint.unsupported: this build has no geometric-constraint model",
     ),
     (
         ExtendedCommandId::DcAligned,

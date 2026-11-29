@@ -1,4 +1,3 @@
-// The chrome's declarative command catalog, in AutoCAD-style order.
 /** One entry of the chrome's display catalog. */
 export interface CommandCatalogEntry {
   readonly id: string;
@@ -30,13 +29,8 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   { id: 'REDO', labelKey: 'toolbar.redo', icon: 'redo', group: 'modify' },
   { id: 'LINE', labelKey: 'draw.kind.line', icon: 'line', group: 'draw' },
   { id: 'CIRCLE', labelKey: 'draw.kind.circle', icon: 'circle', group: 'draw' },
-  // Circle definition modes (2026-11-01), listed directly after the `CIRCLE` they
-  // belong to: the same command line with a mode word (`CIRCLE 2P`, `CIRCLE 3P`,
-  // `CIRCLE D`). Each is a **canonical selector of its own**, never an alias of
-  // `CIRCLE`: the capture differs in what it asks for — two diameter endpoints,
-  // three points on the circumference, or a centre followed by a point whose
-  // distance from that centre is the **diameter** (so the radius is half of it) —
-  // and every mode commits exactly one circle.
+  // Circle modes (`CIRCLE 2P/3P/D`) are canonical selectors of their own, not
+  // aliases: the capture differs and each mode commits exactly one circle.
   //
   // The ids are **multi-word**, exactly like `AREA OBJECT`: the host canonicalises
   // the whole trimmed line, so the space is part of one name here and in the

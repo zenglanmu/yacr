@@ -63,6 +63,8 @@ test('one layout adds one paper tab in drawing order', () => {
   assert.equal(tabs[1].command, 'SPACE #3');
 });
 
+
+
 test('many layouts keep the host order and each keeps its own command', () => {
   const rows = [
     layout({ id: 3, name: 'Sheet A' }),

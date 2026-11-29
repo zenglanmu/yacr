@@ -26,23 +26,19 @@ mod camera_arguments;
 mod command_log;
 mod command_overrides;
 mod commands;
+mod constraint_arguments;
 mod diagnostics;
-mod dist_arguments;
-mod edge_color_arguments;
-mod flip_arguments;
-mod guide_arguments;
-mod material_arguments;
-mod param;
-mod section_arguments;
-mod walk_arguments;
-// The Options > Files directory-picker vocabulary (name + carrier refusals).
 mod dim_arguments;
 mod directory_pick;
 mod display_arguments;
+mod dist_arguments;
 mod document_archive;
 mod draw2_arguments;
+mod edge_color_arguments;
 pub mod events;
+mod flip_arguments;
 mod fonts;
+mod guide_arguments;
 mod hatch_arguments;
 mod hatchedit;
 mod header_arguments;
@@ -53,11 +49,13 @@ mod layer_arguments;
 mod layers;
 mod layout_arguments;
 mod layout_tabs;
+mod material_arguments;
 mod measuregeom;
 mod mechanical;
 mod mleader_arguments;
 mod open_progress;
 mod paper_commands;
+mod param;
 mod payload_options;
 mod pedit;
 mod performance;
@@ -67,6 +65,8 @@ mod profile;
 mod recent;
 mod recovery_list;
 mod reference_status;
+mod section_arguments;
+mod walk_arguments;
 // The typed `REFSET ADD|REMOVE` / `REFCLOSE SAVE|DISCARD` option lines.
 mod refedit_arguments;
 pub mod registry;
@@ -404,7 +404,6 @@ impl CadSession {
             .set_canvas_metrics(metrics)
             .map_err(|error| cad_error_text(&error))
     }
-
     /// One owner-thread tick: host file/open/save/metrics/preparation pass,
     /// advance the engine request queue, consume terminal completions, observe
     /// import/resource transitions.
@@ -421,7 +420,6 @@ impl CadSession {
         pump?;
         completed
     }
-
     /// Run one named CAD command through the host funnel.
     ///
     /// The full [`CommandId`] vocabulary is mapped by [`normalize_command`].

@@ -667,6 +667,7 @@ impl Importer for IfcImporter {
             units: unit_context(units),
             report,
             // IFC has no Tianzheng records and no CAD external references.
+            constraint_rows: Vec::new(),
             vendor_records: Vec::new(),
         })
     }

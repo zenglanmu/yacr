@@ -29,6 +29,7 @@ pub struct CadLayoutTab {
     /// The real number of viewports in the layout (0 for a paper sheet with no
     /// windows).
     pub viewport_count: u64,
+
 }
 
 impl CadLayoutTab {
@@ -51,6 +52,7 @@ impl CadLayoutTab {
             viewport_count: viewport_count as u64,
         }
     }
+
 }
 
 /// The session's active drawing space on the frozen wire.

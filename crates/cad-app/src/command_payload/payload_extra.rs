@@ -985,3 +985,14 @@ pub struct StretchPolygonCommand {
     pub base: Point3,
     pub delta: Point3,
 }
+
+mod dimension_kind;
+pub use dimension_kind::SketchDimensionKind;
+
+/// `INSERTCOMPONENT [<name>] <x> <y>`: one assembly component insertion.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AssemblyInsertComponent {
+    /// Block name; `None` selects the first component block.
+    pub name: Option<String>,
+    pub insertion: Point3,
+}

@@ -163,6 +163,8 @@ export interface RibbonTab {
   /** Literal trigger label from a plugin contribution; wins over `labelKey`. */
   readonly label?: string;
   readonly accent?: boolean;
+  /** Optional tab glyph (the domain bands' icon + label tab, not the drafting strip). */
+  readonly icon?: string;
   readonly panels: readonly RibbonPanel[];
 }
 

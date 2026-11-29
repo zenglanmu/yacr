@@ -84,19 +84,23 @@ ADR-0043 D14 当时写的是“不做约束求解器”。现在两个前提变�
 - 求解前校验、求解后一次事务/一次 revision/一步撤销；失败/冲突时不写库、不升修订、不入历史、
   不发布 `ChangeSet`。
 
-### D4 — 持久化：新约束表 + `FORMAT_MINOR` 16
+### D4 — 持久化：新约束表 + `FORMAT_MINOR`（落地 33 / 轴坐标 34 / 终点 35 / POINT 36）
 
-- 在 `.ymodel` 新增 `tables/constraints.json`（约束行：id、kind、实体/子元素引用、工作平面、
-  驱动/参考、表达式、状态），不把约束塞进 `params` 或 `bim` 表。
-- 块属性（ADR-0055）取 minor 14；`Text.mirrored` 取 15；约束取 **16**。若实际落地顺序改变，取下一个可用号，
-  但必须在 `cad-store-zip/src/minor.rs` 的分档链和 `AGENTS.md` 的 minor 链中显式登记。
+- 在 `.ymodel` 新增 `tables/constraints.json`，不把约束塞进 `params` 或 `bim` 表。首片行是
+  `{kind, entities, value?}`（整实体引用，重开时由几何重建求解变量）；工作平面/驱动标记/
+  表达式/状态字段延后，届时按新 minor 档位扩展而不是静默加键。
+- 块属性（ADR-0055）取 minor 14；`Text.mirrored` 取 15；约束原计划 **16**，实际落地按顺序取
+  下一个可用号 **33**（2026-11-28），轴/起点坐标行再取 **34**、终点坐标行 **35**、POINT 坐标行 **36**；已在
+  `cad-store-zip/src/minor.rs` 的分档链和 `AGENTS.md` 的 minor 链中登记。保存时关系集由 `snapshot_document` 写入，打开时 `install_snapshot` 解码/
+  校验/重解后装回 `SessionState`；空关系集不写表。
 - 旧版本读新档按 `ymodel.unsupported_minor` 拒绝；新版本读旧档 = 无约束表/空表。求解器派生值
   不落盘；只存约束与驱动表达式。
 
 ### D5 — DXF/DWG：acadrust 约束节点映射，不静默丢
 
-- 导入：把 acadrust 的 `AcDbAssoc2dConstraintGroup`/`AssocConstraintNodeData` 映射到 D1 支持的
-  约束；不支持的节点/约束按名报告（`import.constraint.*`），不猜测。
+- 导入/导出：把 acadrust 的 `AcDbAssoc2dConstraintGroup`/`AssocConstraintNodeData` 与 D1
+  支持的长度/角度/半径直径/轴向/线端点与 POINT 坐标及六个几何关系互映射；不支持的节点/约束按名报告
+  （`import.constraint.*`/`export.constraint.*`），不猜测。
 - 导出：只写 D1 支持的约束；每个未写出的约束按 kind 报告（`export.constraint.*`），不得用
   几何近似冒充约束。
 - 需要 acadrust 补丁时，只允许 `acadrust`（ADR-0031），必须固定版本/rev 并登记
@@ -140,11 +144,14 @@ ADR-0043 D14 当时写的是“不做约束求解器”。现在两个前提变�
 
 1. **P0 模型/求解器**：`cad-domain` 约束图 + 残差/Jacobian + 纯 Rust 最小二乘；3–5 类约束
    + 尺寸；欠/过约束诊断。无 UI。
-2. **P1 命令/事务**：`GEOMCONSTRAINT`/`DIMCONSTRAINT`/`DELCONSTRAINT`/`DC*` 的 typed 路径、
-   参数表达式、一次事务/一步撤销；`CONSTRAINTBAR`/`CONSTRAINTSETTINGS` 会话路径。
-3. **P2 持久化/DXF**：`tables/constraints.json`、minor 16、acadrust 节点映射、导入/导出拒绝码。
-4. **P3 UI**：Parametric 面板、约束栏/图标、选择与编辑；`autocad-structure` 只移除真实完成的
-   pending 面板。
+2. **P1 命令/事务**：`GEOMCONSTRAINT`/`DIMCONSTRAINT`/`DELCONSTRAINT` 的 LINE 首片已接线
+   （几何关系/驱动长度/两线夹角/圆与弧半径/直径，一次事务/一步撤销）；参数表达式、`DC*` 与
+   `CONSTRAINTBAR`/`CONSTRAINTSETTINGS` 会话路径未接线。
+3. **P2 持久化/DXF**：`tables/constraints.json`、minor 33、保存/打开重解、长度/角度/半径/直径
+   驱动值、状态徽标投影与 FeatureManager 草图节点**已接线**；acadrust 节点映射与
+   `import.constraint.*`/`export.constraint.*` 拒绝码**未接线**。
+4. **P3 UI**：约束徽标/驱动数值与“草图1”节点已接线；可编辑的 Parametric 面板、约束栏选择
+   与逐约束编辑未接线；`autocad-structure` 只移除真实完成的 pending 面板。
 5. **P4 自动约束**：声明的规则子集；未覆盖规则按名报告。
 
 ## 后果

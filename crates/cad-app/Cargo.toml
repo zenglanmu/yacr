@@ -35,6 +35,7 @@ formats-gltf = ["dep:cad-connector-gltf"]
 
 [dependencies]
 cad-domain.workspace = true
+cad-constraint.workspace = true
 cad-db.workspace = true
 cad-dependencies.workspace = true
 cad-geometry.workspace = true

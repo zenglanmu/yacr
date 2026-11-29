@@ -12,10 +12,10 @@
 pub use cad_connector_acadrust::export::{AcisVersion, DxfTarget, ExportOptions};
 
 use cad_connector_acadrust::export::{
-    export, ExportFormat, ExportLimits, ExportReport, ExportRequest, ExportSpace,
+    export_with_constraints, ExportFormat, ExportLimits, ExportReport, ExportRequest, ExportSpace,
 };
-use cad_connector_core::ExportOutput;
-use cad_domain::{CadError, CadResult};
+use cad_connector_core::{CompatEntry, ExportOutput, ReportDirection};
+use cad_domain::{CadError, CadResult, Completeness, SupportStatus};
 
 use super::HostController;
 
@@ -81,7 +81,28 @@ impl HostController {
             acis_version: self.export_options.acis_version,
             dxf_target: self.export_options.dxf_target,
         };
-        crate::ConnectorRegistry::builtin().export(format_id, &job, &settings)
+        let mut output = crate::ConnectorRegistry::builtin().export(format_id, &job, &settings)?;
+        if !self.session.constraint_relations.is_empty() {
+            let message = format!(
+                "{} source constraint(s) are not written by the {} exporter",
+                self.session.constraint_relations.len(),
+                format_id
+            );
+            output.report.entries.push(CompatEntry {
+                connector: output.report.connector,
+                direction: ReportDirection::Export,
+                level: output.report.level,
+                object: None,
+                type_key: Some("constraint".into()),
+                status: SupportStatus::Unsupported,
+                code: "export.constraint.not_implemented".into(),
+                message: message.clone(),
+            });
+            if matches!(output.report.completeness, Completeness::Complete) {
+                output.report.completeness = Completeness::Partial(vec![message]);
+            }
+        }
+        Ok(output)
     }
 
     /// The one request builder shared by both formats, so they cannot drift.
@@ -111,6 +132,16 @@ impl HostController {
             acis_version: self.export_options.acis_version,
             dxf_target,
         };
-        export(&request)
+        let table = if self.session.constraint_relations.is_empty() {
+            None
+        } else {
+            Some(
+                crate::constraint::relations_to_table(&self.session.constraint_relations).map_err(
+                    |error| CadError::InvalidInput(format!("export.constraint.invalid: {error}")),
+                )?,
+            )
+        };
+        let rows = table.as_ref().map(|table| table.rows()).unwrap_or(&[]);
+        export_with_constraints(&request, rows)
     }
 }

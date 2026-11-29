@@ -707,6 +707,7 @@ dependencies = [
  "cad-connector-rvt",
  "cad-connector-skp",
  "cad-connector-step",
+ "cad-constraint",
  "cad-db",
  "cad-dependencies",
  "cad-diagnostics",
@@ -877,6 +878,10 @@ dependencies = [
  "cadmpeg-tessellate",
  "web-time",
 ]
+
+[[package]]
+name = "cad-constraint"
+version = "0.1.20"
 
 [[package]]
 name = "cad-db"

@@ -133,6 +133,7 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // PRESSPULL (2026-11-25) moves one face of it in place; EXTRUDE
                 // inserts a new body from the selected profile.
                 | ExtendedCommandId::ChamferEdge
+                | ExtendedCommandId::GeomConstraint
                 | ExtendedCommandId::PressPull
                 | ExtendedCommandId::Extrude
                 // XEDGES inserts one LINE per stored display-edge segment.

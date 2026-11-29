@@ -47,14 +47,12 @@
 //! that lies about its size cannot drive the allocation. The reader never uses a
 //! streaming `read_to_end` here: that is what would let a lying frame grow the
 //! buffer.
-
-use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Read};
-use std::sync::Arc;
-
-use serde_json::Value;
-use zip::{CompressionMethod, ZipArchive};
-
+use crate::codec;
+use crate::json::{malformed, sha256_hex, Reader};
+use crate::manifest::{probe_format, Codec, EntryRecord, Manifest};
+use crate::models::models_from_value;
+use crate::resources::{self, resource_entry};
+use crate::MANIFEST_ENTRY;
 use cad_db::{
     table_entry, DocumentSnapshot, ElementSnapshot, FormatVersion, LoadedDocument, ModelRecord,
     ShardSnapshot, StoreError, TableKind, TableSnapshot, CLASSES_ENTRY, DOCUMENT_ENTRY,
@@ -65,14 +63,11 @@ use cad_domain::ymodel::{
     FORMAT_READ,
 };
 use cad_domain::{BundledKind, EntityId, Revision};
-
-use crate::codec;
-use crate::json::{malformed, sha256_hex, Reader};
-use crate::manifest::{probe_format, Codec, EntryRecord, Manifest};
-use crate::models::models_from_value;
-use crate::resources::{self, resource_entry};
-use crate::MANIFEST_ENTRY;
-
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{Cursor, Read};
+use std::sync::Arc;
+use zip::{CompressionMethod, ZipArchive};
 /// The largest logical or stored entry this build will decode: 1 GiB.
 ///
 /// The archive is untrusted input, so a manifest-declared length is refused before
@@ -80,7 +75,6 @@ use crate::MANIFEST_ENTRY;
 /// document this build can represent; the limit is well above any real shard (the
 /// web budget is 256 MB for the whole archive, ADR-0037 D16).
 const MAX_ENTRY_BYTES: u64 = 1 << 30;
-
 /// The element shards plus the raw-model → paths map they imply.
 type ShardEntries = (Vec<ShardSnapshot>, BTreeMap<i64, Vec<String>>);
 
@@ -134,7 +128,6 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     let textures = parse_textures(&mut archive, &manifest)?;
     let (shards, shard_paths) = parse_shards(&mut archive, &manifest, &models)?;
     check_shard_map(&manifest, &shard_paths)?;
-
     let manifest_summary = manifest.summary(foreign_entries);
     let snapshot = DocumentSnapshot {
         header,
@@ -159,11 +152,9 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         saved_at: manifest.saved_at.clone(),
     })
 }
-
 fn open(bytes: &[u8]) -> Result<ZipArchive<Cursor<&[u8]>>, StoreError> {
     ZipArchive::new(Cursor::new(bytes)).map_err(|error| malformed(ARCHIVE, error))
 }
-
 /// D13: refuse what this build cannot represent faithfully.
 ///
 /// `read` is an **equality** gate, not a minimum: version 2 changed the per-entry
@@ -196,7 +187,6 @@ fn gate(format: &FormatVersion) -> Result<(), StoreError> {
     }
     Ok(())
 }
-
 /// Every entry name, refused if the archive repeats one.
 fn entry_names(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<String>, StoreError> {
     let mut names = Vec::with_capacity(archive.len());
@@ -215,7 +205,6 @@ fn entry_names(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<String>, S
     }
     Ok(names)
 }
-
 /// Every listed entry exists and matches what the manifest records about its
 /// stored and logical bytes.
 fn check_listed_entries(
@@ -297,7 +286,6 @@ fn check_listed_entries(
     }
     Ok(())
 }
-
 /// Entries this build must carry over untouched, sorted.
 fn foreign_entries(names: &[String], manifest: &Manifest) -> Vec<String> {
     let mut foreign = BTreeSet::new();
@@ -314,7 +302,6 @@ fn foreign_entries(names: &[String], manifest: &Manifest) -> Vec<String> {
     }
     foreign.into_iter().collect()
 }
-
 fn parse_header(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     manifest: &Manifest,
@@ -323,7 +310,6 @@ fn parse_header(
     let value = read_json(archive, record)?;
     DocumentHeader::from_json_value(&value).map_err(|error| malformed(DOCUMENT_ENTRY, error))
 }
-
 /// `schema/classes.json` must be present and structurally a class registry.
 ///
 /// It is not compared field by field with this build's registry on purpose: the
@@ -362,7 +348,6 @@ fn parse_classes(
     }
     Ok(())
 }
-
 fn parse_models(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     manifest: &Manifest,
@@ -381,7 +366,6 @@ fn parse_models(
     }
     Ok(models)
 }
-
 fn parse_tables(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     manifest: &Manifest,
@@ -402,7 +386,6 @@ fn parse_tables(
     }
     Ok(tables)
 }
-
 /// Every table path this build models, and the kind it holds.
 ///
 /// The list is a mirror of [`cad_db::table_entry`] and must be updated with it:
@@ -410,7 +393,7 @@ fn parse_tables(
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-const TABLE_ENTRIES: [(TableKind, &str); 27] = [
+const TABLE_ENTRIES: [(TableKind, &str); 44] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -464,8 +447,37 @@ const TABLE_ENTRIES: [(TableKind, &str); 27] = [
     // The optional section plane (minor 32). Opaque row: `cad-db`'s snapshot
     // codec owns the origin/normal/active shape.
     (TableKind::Sections, "tables/sections.json"),
+    // Persisted 2D sketch constraints (minor 33; axis/coordinate rows minor 34). Opaque rows: `cad-app` owns
+    // the relation shape.
+    (TableKind::Constraints, "tables/constraints.json"),
+    (TableKind::Mates, "tables/mates.json"),
+    // Applied part-feature history (minor 38). Opaque rows: the session/`cad-app`
+    // owns the order/target/input shape.
+    (TableKind::FeatureHistory, "tables/feature-history.json"),
+    (TableKind::DrawingBom, "tables/drawing-bom.json"),
+    (
+        TableKind::DrawingBomTemplate,
+        "tables/drawing-bom-template.json",
+    ),
+    (
+        TableKind::DrawingBomColumns,
+        "tables/drawing-bom-columns.json",
+    ),
+    (TableKind::FeatureRollback, "tables/feature-rollback.json"),
+    (TableKind::BomRollup, "tables/bom-rollup.json"),
+    (TableKind::Weldment, "tables/weldment.json"),
+    (TableKind::WeldmentFeatures, "tables/weldment-features.json"),
+    (TableKind::WeldmentGussets, "tables/weldment-gussets.json"),
+    (TableKind::WeldmentWelds, "tables/weldment-welds.json"),
+    (TableKind::WeldmentProfiles, "tables/weldment-profiles.json"),
+    (TableKind::WeldmentCutList, "tables/weldment-cutlist.json"),
+    (
+        TableKind::DrawingBomDerived,
+        "tables/drawing-bom-derived.json",
+    ),
+    (TableKind::WeldmentSymbols, "tables/weldment-symbols.json"),
+    (TableKind::BomTemplates, "tables/bom-templates.json"),
 ];
-
 /// The table kind one entry path holds, if this build models it.
 fn table_kind_for_entry(path: &str) -> Option<TableKind> {
     TABLE_ENTRIES
@@ -476,7 +488,6 @@ fn table_kind_for_entry(path: &str) -> Option<TableKind> {
         })
         .map(|(kind, _)| *kind)
 }
-
 fn parse_shards(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     manifest: &Manifest,
@@ -486,7 +497,6 @@ fn parse_shards(
         .iter()
         .map(|model| (model.key.persistent().raw(), model.key))
         .collect();
-
     let mut shards = Vec::new();
     let mut shard_paths: BTreeMap<i64, Vec<String>> = BTreeMap::new();
     for record in listed_live(manifest) {
@@ -532,10 +542,8 @@ fn parse_shards(
     }
     Ok((shards, shard_paths))
 }
-
 /// The prefix every document texture entry carries (ADR-0038 D4).
 const TEXTURES_PREFIX: &str = "textures/";
-
 /// The document texture key one entry path names, when the path really is a
 /// `textures/<valid key>` entry.
 ///
@@ -545,7 +553,6 @@ fn texture_key(path: &str) -> Option<&str> {
     path.strip_prefix(TEXTURES_PREFIX)
         .filter(|key| cad_domain::is_valid_texture_key(key))
 }
-
 /// Every listed `textures/<key>` entry, verified and decoded into the snapshot's
 /// texture table (ADR-0038 D3/D4).
 ///
@@ -576,7 +583,6 @@ fn parse_textures(
     }
     Ok(textures)
 }
-
 /// Every listed `resources/<kind>/<key>` entry, decoded into the snapshot
 /// (ADR-0040 D1/D4/D5/D6).
 ///
@@ -611,7 +617,6 @@ fn parse_resources(
     let (names, sources) = mapping;
     Ok((payloads, names, sources))
 }
-
 /// Every element row: the payload plus the identity the payload carries.
 fn element_snapshot(path: &str, value: Value) -> Result<ElementSnapshot, StoreError> {
     let Some(raw) = value.get("id").and_then(Value::as_i64) else {
@@ -633,7 +638,6 @@ fn element_snapshot(path: &str, value: Value) -> Result<ElementSnapshot, StoreEr
         payload: value,
     })
 }
-
 /// `elements/<model raw>-<shard>.json`.
 fn parse_shard_path(path: &str) -> Result<(i64, Shard), StoreError> {
     let bad = || malformed(path, "not of the form elements/<model>-<shard>.json");
@@ -652,7 +656,6 @@ fn parse_shard_path(path: &str) -> Result<(i64, Shard), StoreError> {
     }
     Ok((model, Shard(shard)))
 }
-
 /// `shard_map` must describe exactly the shard entries the archive holds.
 fn check_shard_map(
     manifest: &Manifest,
@@ -673,12 +676,10 @@ fn check_shard_map(
     }
     Ok(())
 }
-
 /// The listed entries this build re-encodes.
 fn listed_live(manifest: &Manifest) -> impl Iterator<Item = &EntryRecord> {
     manifest.entries.iter().filter(|record| !record.foreign)
 }
-
 /// A required entry that must be listed, present and non-foreign.
 fn required_entry<'a>(
     manifest: &'a Manifest,
@@ -692,7 +693,6 @@ fn required_entry<'a>(
         )),
     }
 }
-
 /// The stored payload of one entry, bounded by `len_c` and verified against
 /// `sha256_c` when the manifest records one.
 ///
@@ -730,7 +730,6 @@ fn read_payload(
     }
     Ok(bytes)
 }
-
 /// Read one entry's logical bytes, by codec, and verify them.
 ///
 /// The order is integrity first: the **stored** payload is hashed before it is
@@ -774,7 +773,6 @@ fn read_entry(
     }
     Ok(bytes)
 }
-
 fn read_json(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     record: &EntryRecord,
@@ -782,7 +780,6 @@ fn read_json(
     let bytes = read_entry(archive, record)?;
     serde_json::from_slice(&bytes).map_err(|error| malformed(&record.path, error))
 }
-
 /// Raw bytes of one entry, unverified — only `manifest.json` itself is read this
 /// way, because its hash is not listed anywhere by design.
 fn read_all(archive: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Result<Vec<u8>, StoreError> {
@@ -794,7 +791,6 @@ fn read_all(archive: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Result<Vec<u
         .map_err(|error| malformed(path, error))?;
     Ok(bytes)
 }
-
 /// Every listed, non-foreign entry must be one this build can re-encode.
 fn check_known_entries(manifest: &Manifest) -> Result<(), StoreError> {
     for record in listed_live(manifest) {
@@ -805,7 +801,6 @@ fn check_known_entries(manifest: &Manifest) -> Result<(), StoreError> {
     }
     Ok(())
 }
-
 fn is_modelled(path: &str) -> bool {
     path == DOCUMENT_ENTRY
         || path == CLASSES_ENTRY
@@ -815,7 +810,6 @@ fn is_modelled(path: &str) -> bool {
         || resource_entry(path).is_some()
         || parse_shard_path(path).is_ok()
 }
-
 /// Refuse a listed entry this build does not model (a newer writer's data): the
 /// next save would drop it, which D11 forbids.
 pub(crate) fn unknown_live_entry(path: &str) -> StoreError {
@@ -827,12 +821,10 @@ pub(crate) fn unknown_live_entry(path: &str) -> StoreError {
         ),
     )
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use cad_domain::LayoutId;
-
     #[test]
     fn the_table_reverse_map_covers_every_kind_it_names() {
         for (kind, path) in TABLE_ENTRIES {
@@ -841,7 +833,6 @@ mod tests {
         }
         assert_eq!(table_kind_for_entry("tables/unknown.json"), None);
     }
-
     /// The mirror is checked against an **explicit** list of every `TableKind`.
     ///
     /// `the_table_reverse_map_covers_every_kind_it_names` derives its cases from
@@ -879,6 +870,23 @@ mod tests {
             TableKind::Display,
             TableKind::Guides,
             TableKind::Sections,
+            TableKind::Constraints,
+            TableKind::Mates,
+            TableKind::FeatureHistory,
+            TableKind::DrawingBom,
+            TableKind::DrawingBomTemplate,
+            TableKind::DrawingBomColumns,
+            TableKind::FeatureRollback,
+            TableKind::BomRollup,
+            TableKind::Weldment,
+            TableKind::WeldmentFeatures,
+            TableKind::WeldmentGussets,
+            TableKind::WeldmentWelds,
+            TableKind::WeldmentProfiles,
+            TableKind::WeldmentCutList,
+            TableKind::DrawingBomDerived,
+            TableKind::WeldmentSymbols,
+            TableKind::BomTemplates,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -913,6 +921,23 @@ mod tests {
                 TableKind::Display => "Display",
                 TableKind::Guides => "Guides",
                 TableKind::Sections => "Sections",
+                TableKind::Constraints => "Constraints",
+                TableKind::Mates => "Mates",
+                TableKind::FeatureHistory => "FeatureHistory",
+                TableKind::DrawingBom => "DrawingBom",
+                TableKind::DrawingBomTemplate => "DrawingBomTemplate",
+                TableKind::DrawingBomColumns => "DrawingBomColumns",
+                TableKind::FeatureRollback => "FeatureRollback",
+                TableKind::BomRollup => "BomRollup",
+                TableKind::Weldment => "Weldment",
+                TableKind::WeldmentFeatures => "WeldmentFeatures",
+                TableKind::WeldmentGussets => "WeldmentGussets",
+                TableKind::WeldmentWelds => "WeldmentWelds",
+                TableKind::WeldmentProfiles => "WeldmentProfiles",
+                TableKind::WeldmentCutList => "WeldmentCutList",
+                TableKind::DrawingBomDerived => "DrawingBomDerived",
+                TableKind::WeldmentSymbols => "WeldmentSymbols",
+                TableKind::BomTemplates => "BomTemplates",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -930,13 +955,11 @@ mod tests {
         );
         assert_eq!(paths.len(), kinds.len());
     }
-
     #[test]
     fn shard_paths_must_name_a_model() {
         let model = ModelKey::Paper(LayoutId(3)).persistent().raw();
         let valid = format!("elements/{model}-7.json");
         assert_eq!(parse_shard_path(&valid).expect("valid"), (model, Shard(7)));
-
         for path in [
             "elements/1024-7".to_string(),
             "elements/1024-7.json".to_string(),
@@ -951,7 +974,6 @@ mod tests {
             assert!(parse_shard_path(&path).is_err(), "accepted {path}");
         }
     }
-
     #[test]
     fn element_ids_are_entity_ids() {
         let value = serde_json::json!({
@@ -961,7 +983,6 @@ mod tests {
         let element = element_snapshot("elements/1024-0.json", value.clone()).expect("entity id");
         assert_eq!(element.id, EntityId(1));
         assert_eq!(element.payload, value);
-
         for bad in [
             serde_json::json!({"class": "cad:Line"}),
             serde_json::json!({"id": "1"}),

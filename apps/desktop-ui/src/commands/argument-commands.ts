@@ -14,6 +14,8 @@
 import { isEdgeColorArgument } from './argument-edge-color-grammar.ts';
 import { isGuideArgument } from './argument-guide-grammar.ts';
 import { isSectionPlaneArgument } from './argument-section-grammar.ts';
+import { CONSTRAINT_ARGUMENT_COMMANDS } from './argument-constraint-grammar.ts';
+import { ASSEMBLY_ARGUMENT_COMMANDS } from './argument-assembly-grammar.ts';
 import { isHatchEditArgument } from './argument-hatchedit.ts';
 import { isColorArgument } from './argument-color-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
@@ -131,14 +133,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
      * are **argument forms of the `ZOOM` selector**, not commands of their own:
      * the host adds no `CommandId` and advertises no extra name, so the words
      * are grammar here exactly like `ALL`/`EXTENTS` are, and the line still
-     * travels as one `cad_command` (`"ZOOM OBJECT"`). They are alternatives in
-     * the same grammar as the decimal factor, so no word can ever be read as one
-     * (`isPositiveDecimal` already refuses letters) and no new selector row is
-     * needed.
+     * travels as one `cad_command` (`"ZOOM OBJECT"`). They share the decimal
+     * factor grammar, so no word can be read as one and no new row is needed.
      *
-     * This table is the *only* place the words are listed for admission: the
-     * command line admits them through the ordinary base-name path
-     * (`splitCommandText` reads `ZOOM` + `WINDOW`), and the ribbon's
+     * This table is the only place the words are listed for admission: the
+     * command line and the ribbon use the same base-name path, and the ribbon's
      * `shell.canCommand('ZOOM OBJECT')` is that same call — so the button is
      * enabled iff `ZOOM` itself is admitted, with no second name list and no
      * `HOST_NAMES` entry the host does not publish. Semantics stay the host's:
@@ -820,6 +819,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `NEWVIEW <name>` / `NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>`: the typed
   // named-view form. Appended last so no shipped row moves.
   NEWVIEW: NEWVIEW_ARGUMENT_SPEC,
+  ...CONSTRAINT_ARGUMENT_COMMANDS, ...ASSEMBLY_ARGUMENT_COMMANDS,
 });
 /** `DIMSTYLE`/`-DIMSTYLE`: `LIST`, `CURRENT` or `SET <name>` (name may have spaces). */
 function isDimStyleArgument(argument: string): boolean {

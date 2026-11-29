@@ -422,6 +422,7 @@ impl Importer for SkpImporter {
             database: outcome.database,
             units: UnitContext::from_meter(),
             report,
+            constraint_rows: Vec::new(),
             vendor_records: Vec::new(),
         })
     }

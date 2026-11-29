@@ -166,6 +166,9 @@ pub use api::{
     ApiOutcome, ApiRequest, ApiTarget, EntityEdit, NewEntity, RawCommandTrace, TracedCommandOutcome,
 };
 pub use app_extended_scale_list::ScaleListCommand;
+pub use command_payload::{AssemblyInsertComponent, SketchDimensionKind};
+pub use constraint::{ConstraintRelation, SketchConstraint};
+
 pub use app_extended_w9_reports::install_outline_fonts;
 pub use app_measure_object::FULL_TURN_TOLERANCE_RADIANS;
 pub use app_zoom::{canonical_logical_rect, FIT_MARGIN, WINDOW_MARGIN};
@@ -691,12 +694,14 @@ pub trait Tool {
 }
 
 mod app_drawing;
+
 mod app_history;
 mod app_massprop;
 mod app_measure;
 mod app_measure_object;
 mod app_measure_vendor;
 mod application;
+mod constraint;
 mod layers_isolate;
 
 #[cfg(not(target_arch = "wasm32"))]

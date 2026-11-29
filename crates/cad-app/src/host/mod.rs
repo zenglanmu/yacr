@@ -27,6 +27,7 @@ mod draw_create;
 mod draw_intent_map;
 mod draw_pick;
 mod export_options;
+mod import_constraints;
 mod mesh;
 mod multiple;
 mod open_import;
@@ -43,10 +44,7 @@ mod vendor_semantics;
 #[cfg(test)]
 mod tests;
 
-/// The import report type carried by [`HostController::last_import_report`].
-///
-/// Re-exported so host-side code and contract tests can name the report they
-/// read (the type itself lives in the importer and is unchanged here).
+/// The import report type read via [`HostController::last_import_report`].
 pub use cad_connector_acadrust::ImportReport;
 /// External-reference loading policy and host file access.
 ///
@@ -331,6 +329,7 @@ impl HostController {
         _stamp: &TaskStamp,
     ) -> CadResult<OpenedDrawing> {
         let vendor_records = std::mem::take(&mut imported.vendor_records);
+        let constraint_relations = import_constraints::take_imported_constraints(&mut imported);
         // ADR-0053 D2: the connector names the document's initial interface
         // domain. A connector with no domain mapping leaves the header unnamed,
         // which the reader derives conservatively (never a guessed profile).
@@ -369,6 +368,7 @@ impl HostController {
 
         // Rebuild everything bound to the previous content identity.
         self.reset_for_new_content();
+        self.session.constraint_relations = constraint_relations;
         // After `reset_for_new_content`, which clears the replaced content's scope.
         self.mark_import_metadata_dirty();
         self.document_name_hint = label.clone();

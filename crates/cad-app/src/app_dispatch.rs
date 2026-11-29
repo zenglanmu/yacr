@@ -255,9 +255,6 @@ impl Application {
             | ExtendedCommandId::BvShow
             | ExtendedCommandId::ResetBlock
             | ExtendedCommandId::AutoConstrain
-            | ExtendedCommandId::DelConstraint
-            | ExtendedCommandId::DimConstraint
-            | ExtendedCommandId::GeomConstraint
             | ExtendedCommandId::DcAligned
             | ExtendedCommandId::DcAngular
             | ExtendedCommandId::DcConvert
@@ -479,6 +476,9 @@ impl Application {
             // solid in place (one transaction / one undo step). The host builds
             // the body+seed payload from the one-pick capture.
             ExtendedCommandId::ChamferEdge => self.chamfer_solid_edge(session, command)?,
+            ExtendedCommandId::GeomConstraint => self.apply_sketch_constraint(session, command)?,
+            ExtendedCommandId::DimConstraint => self.apply_sketch_dimension(session, command)?,
+            ExtendedCommandId::DelConstraint => self.delete_sketch_constraints(session, command)?,
             // PRESSPULL moves one face of the selected exact solid in place
             // (same capture shape and in-place rewrite as CHAMFEREDGE; the
             // signed distance is the session typed channel).

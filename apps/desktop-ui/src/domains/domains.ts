@@ -1,4 +1,4 @@
-// Application domains: the four interface profiles the chrome can render.
+// Application domains: the six interface profiles the chrome can render.
 //
 // The **document** owns the value (`document.json` `application_domain`, ADR-0053
 // D2); this module only maps the stable token onto the presentation profile. The
@@ -82,7 +82,7 @@ const profile = (
   traySide,
 });
 
-/** The four profiles, frozen by token. */
+/** The six profiles, frozen by token. */
 export const DOMAIN_PROFILES: Readonly<Record<DomainId, DomainProfile>> = Object.freeze({
   cad2d: profile('cad2d', true, true, false, 'ribbon'),
   // BIM is wired as a Revit-style ribbon band plus a left-hand properties /

@@ -11,6 +11,7 @@ mod align;
 mod array;
 mod chamfer_fillet;
 mod clipboard;
+mod constraint_import;
 mod curve_edits;
 mod dimension;
 mod dirty_scope;

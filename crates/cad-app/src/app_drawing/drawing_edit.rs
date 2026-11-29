@@ -315,6 +315,19 @@ impl Application {
         session.selection.retain(|reference| {
             reference.document == session.document && drawing.entity(reference.entity).is_some()
         });
+        // A 2D relation naming a deleted LINE would be persisted as an orphan row
+        // and make the archive refuse to reopen (`constraint.orphan`). The
+        // relation belongs to its geometry, so it is dropped here with the same
+        // reconciliation that drops the selection ref. Session state only: no
+        // database write and no undo step. Undo/redo of a deleting edit restores
+        // the geometry but not the relation (the relation list is not part of the
+        // drawing undo record); that limitation is documented, not faked.
+        session.constraint_relations.retain(|relation| {
+            relation
+                .entities
+                .iter()
+                .all(|id| drawing.entity(*id).is_some())
+        });
     }
 
     /// Clone every selected entity with a fresh id, translating its geometry.

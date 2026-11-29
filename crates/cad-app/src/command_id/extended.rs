@@ -1,21 +1,16 @@
 #![doc = include_str!("extended.md")]
 mod refusal_names;
 mod selectors;
+mod selectors_all;
 
 pub use refusal_names::RefusalId;
 
 /// One extended command (payload-free or host-built).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExtendedCommandId {
-    /// `QTEXT`: toggle the session quick-text display mode.
-    ///
-    /// Consumed by the display build: shaped text draws as the placeholder
-    /// rectangle of its extent (`crate::render_scene::DisplaySettings::qtext`).
+    /// `QTEXT`: toggle quick text (shaped text draws as its extent rectangle).
     QText,
-    /// `FILL`: toggle the session solid-fill display mode.
-    ///
-    /// Consumed by the display build: filled hatches, 2D solids and wide
-    /// polylines draw outline-only (`crate::render_scene::DisplaySettings::fill`).
+    /// `FILL`: toggle the session solid-fill display mode (outline-only when off).
     Fill,
     /// `TFRAMES`: toggle the session frame-display flag.
     TFrames,
@@ -447,9 +442,9 @@ pub enum ExtendedCommandId {
     ResetBlock,
     /// `AUTOCONSTRAIN`: no geometric-constraint model.
     AutoConstrain,
-    /// `DELCONSTRAINT`: no geometric-constraint model.
+    /// `DELCONSTRAINT`: delete the relations of the current selection.
     DelConstraint,
-    /// `DIMCONSTRAINT`: no dimensional-constraint model.
+    /// `DIMCONSTRAINT <length>`: one driving length dimension.
     DimConstraint,
     /// `GEOMCONSTRAINT`: no geometric-constraint model.
     GeomConstraint,

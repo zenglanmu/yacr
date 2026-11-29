@@ -40,6 +40,7 @@ mod adapter;
 mod attribute;
 mod body;
 mod common;
+mod constraints;
 mod dimension;
 mod entity;
 mod groups;
@@ -205,6 +206,15 @@ pub struct ExportRequest<'a> {
 
 /// Reverse-map `request.database` to DXF or DWG bytes plus an explicit report.
 pub fn export(request: &ExportRequest<'_>) -> CadResult<(Vec<u8>, ExportReport)> {
+    export_with_constraints(request, &[])
+}
+
+/// Export including the session's driving constraints as an
+/// `AcDbAssoc2dConstraintGroup` (empty rows behave exactly like [`export`]).
+pub fn export_with_constraints(
+    request: &ExportRequest<'_>,
+    constraint_rows: &[cad_domain::constraint::ConstraintRow],
+) -> CadResult<(Vec<u8>, ExportReport)> {
     // The container/payload matrix is refused here, before a single document
     // record or writer is touched: a refused combination never degrades to
     // another version and never falls back to POLYFACE.
@@ -404,6 +414,13 @@ pub fn export(request: &ExportRequest<'_>) -> CadResult<(Vec<u8>, ExportReport)>
         }
     }
     write_groups(&mut doc, request.database, &group_handles, &mut report);
+    constraints::write_constraints(
+        &mut doc,
+        request.database,
+        &group_handles,
+        constraint_rows,
+        &mut report,
+    );
 
     // A `3DSOLID` carries its ACIS payload in one of two container forms, and the
     // report names the exact combination instead of leaving the choice implicit:

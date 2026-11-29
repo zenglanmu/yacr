@@ -379,6 +379,7 @@ button, input, select { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--line);
 }
 .ribbon-tab {
+  display: inline-flex; align-items: center; gap: 5px;
   height: 100%; padding: 0 12px;
   border: 0; border-bottom: 2px solid transparent;
   background: transparent; color: var(--text-dim);
@@ -4019,4 +4020,39 @@ button, input, select { font: inherit; color: inherit; }
 .concept-panel__guide input[type='color']:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+
+
+
+
+
+/* Sketch constraint glyphs (mechanical). The host sends normalized viewport
+.constraint-glyphs {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.constraint-glyph {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: var(--chrome);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb), .25);
+}
+.constraint-glyph--dimension {
+  min-width: 22px;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
 }

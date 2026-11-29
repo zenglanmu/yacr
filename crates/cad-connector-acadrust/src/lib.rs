@@ -32,6 +32,7 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
+mod constraints;
 mod groups;
 mod solid;
 pub use solid::{
@@ -419,6 +420,10 @@ use support::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_constraints;
+#[cfg(test)]
+mod tests_export_constraints;
 
 #[cfg(test)]
 mod tests_display_dimension_multileader;

@@ -238,32 +238,26 @@ command_selector_contract! {
     ViewBack => "VIEWBACK",
     ViewForward => "VIEWFORWARD",
     VPoint => "VPOINT",
-
     Layout => "LAYOUT", LayoutMerge => "LAYOUTMERGE", LayoutWizard => "LAYOUTWIZARD",
     Vports => "VPORTS", VpMax => "VPMAX", VpMin => "VPMIN", VpClip => "VPCLIP",
     VpScale => "VPSCALE", LayVpi => "LAYVPI", Cvport => "CVPORT",
-
     DimStyle => "DIMSTYLE", DimTextEdit => "DIMTEDIT",
     DimEdit => "DIMEDIT", DimOverride => "DIMOVERRIDE",
     DimRegen => "DIMREGEN", DimDisassociate => "DIMDISASSOCIATE",
     QDim => "QDIM", DimJogLine => "DIMJOGLINE", DimBreak => "DIMBREAK",
-
     Group => "GROUP", Ungroup => "UNGROUP", GroupEdit => "GROUPEDIT",
     QLeader => "QLEADER", Leader => "LEADER", TextFit => "TEXTFIT",
     HatchSetBoundary => "HATCHSETBOUNDARY", HatchSetOrigin => "HATCHSETORIGIN",
     XdList => "XDLIST",
-
     Sketch => "SKETCH", Trace => "TRACE", Mocoro => "MOCORO", MStretch => "MSTRETCH",
     ViewRes => "VIEWRES", VisualStyle => "VSCURRENT", Ibl => "IBL", WipeoutFrame => "WIPEOUTFRAME",
     Linetype => "LINETYPE",
-
     // The bounded 2D in-place block-reference edit (2026-11-12): REFEDIT and
     // -REFEDIT begin a session, REFSET edits its working set and REFCLOSE saves
     // or discards. All four are Work-only; the last two also have typed option
     // argument forms (`REFSET ADD|REMOVE`, `REFCLOSE SAVE|DISCARD`).
     RefEdit => "REFEDIT", DashRefEdit => "-REFEDIT", RefSet => "REFSET", RefClose => "REFCLOSE",
 }
-
 #[test]
 fn command_normalization_covers_every_variant() {
     assert_eq!(normalize_command(" open "), Some(CommandId::OpenDrawing));
@@ -279,7 +273,7 @@ fn command_normalization_covers_every_variant() {
     // without a selector here. Each variant must then appear in
     // `COMMAND_TABLE` exactly once (no missing row, no duplicate mapping).
     assert_eq!(
-        EXPECTED_COMMAND_COUNT, 265,
+        EXPECTED_COMMAND_COUNT, 298,
         "the cad_app CommandId set changed; update COMMAND_TABLE and this contract"
     );
     assert_eq!(ALL_COMMAND_IDS.len(), EXPECTED_COMMAND_COUNT);
@@ -307,7 +301,6 @@ fn command_normalization_covers_every_variant() {
         assert_eq!(canonical_command_name(rejected), None, "{rejected:?}");
     }
 }
-
 #[test]
 fn unknown_command_is_refused_before_any_host_change() {
     let session = session(Rc::new(FakeFiles {
@@ -318,7 +311,6 @@ fn unknown_command_is_refused_before_any_host_change() {
     assert!(error.contains("BOGUS"), "{error}");
     assert_eq!(session.snapshot(None, None, 0), before);
 }
-
 #[test]
 fn payload_requiring_command_is_refused_explicitly_not_silently() {
     // A mapped command whose variant needs a payload still goes through the
@@ -331,7 +323,6 @@ fn payload_requiring_command_is_refused_explicitly_not_silently() {
     let error = session.command("STANDARDVIEW").unwrap_err();
     assert!(!error.is_empty(), "an explicit refusal, not empty success");
 }
-
 #[test]
 fn mtext_selector_is_admitted_and_starts_the_two_corner_tool() {
     // MTEXT is a real selector **and** a real interactive tool (2026-10-26): the
@@ -349,7 +340,6 @@ fn mtext_selector_is_admitted_and_starts_the_two_corner_tool() {
     );
     // No `MT` abbreviation is admitted.
     assert_eq!(normalize_command("MT"), None);
-
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
@@ -378,7 +368,6 @@ fn mtext_selector_is_admitted_and_starts_the_two_corner_tool() {
         assert!(!c.application.can_undo(&document));
     }
 }
-
 #[test]
 fn object_snap_selector_toggles_the_projected_session_flag_only() {
     let session = session(Rc::new(FakeFiles {
@@ -392,7 +381,6 @@ fn object_snap_selector_toggles_the_projected_session_flag_only() {
         session.snapshot(None, None, 0).snap_enabled,
         "object snapping defaults on and is projected"
     );
-
     // The canonical selector flips the session flag. `SNAP` is AutoCAD's grid
     // snap (F9), a different feature with its own selector, so it must NOT flip
     // the object-snap switch.
@@ -411,7 +399,6 @@ fn object_snap_selector_toggles_the_projected_session_flag_only() {
         session.snapshot(None, None, 0).snap_grid_enabled,
         "SNAP flips its own grid-snap flag instead"
     );
-
     // Session state only: no database revision, no undo entry.
     let after = session.core.controller.borrow().drawing().unwrap();
     assert_eq!(after.revision(), before.revision());
@@ -422,7 +409,6 @@ fn object_snap_selector_toggles_the_projected_session_flag_only() {
         assert!(!c.application.can_redo(&document));
     }
 }
-
 #[test]
 fn grid_selector_toggles_the_projected_display_flag_only() {
     let session = session(Rc::new(FakeFiles {
@@ -436,7 +422,6 @@ fn grid_selector_toggles_the_projected_display_flag_only() {
         !session.snapshot(None, None, 0).grid_enabled,
         "display grid defaults off"
     );
-
     // The canonical selector flips the session flag. `SNAP` is AutoCAD's grid
     // snap (F9), a different feature with its own selector, so it must NOT be
     // accepted as the display-grid selector.
@@ -455,13 +440,11 @@ fn grid_selector_toggles_the_projected_display_flag_only() {
         session.snapshot(None, None, 0).snap_grid_enabled,
         "SNAP flips its own grid-snap flag instead"
     );
-
     // GRID and OSNAP are independent session switches.
     assert!(
         session.snapshot(None, None, 0).snap_enabled,
         "flipping the grid must not flip object snapping"
     );
-
     // Session state only: no database revision, no undo entry and no write to
     // the persisted `view.overlays.grid` preference (the second gate).
     let after = session.core.controller.borrow().drawing().unwrap();
@@ -477,7 +460,6 @@ fn grid_selector_toggles_the_projected_display_flag_only() {
         "GRID is session state; the persisted overlay preference is untouched"
     );
 }
-
 #[test]
 fn ortho_selector_toggles_the_projected_drafting_flag_only() {
     let session = session(Rc::new(FakeFiles {
@@ -495,7 +477,6 @@ fn ortho_selector_toggles_the_projected_drafting_flag_only() {
     // change; the settings snapshot also projects live session state, so it can no
     // longer stand in for "nothing was persisted".
     let interaction_before = session.core.config_snapshot().effective.interaction;
-
     // The canonical selector flips the session flag. `SNAP` is AutoCAD's grid
     // snap (F9), a different feature with its own selector, so it must NOT be
     // accepted as the ORTHO selector either.
@@ -514,12 +495,10 @@ fn ortho_selector_toggles_the_projected_drafting_flag_only() {
         session.snapshot(None, None, 0).snap_grid_enabled,
         "SNAP flips its own grid-snap flag instead"
     );
-
     // ORTHO is independent of the other drafting switches.
     let status = session.snapshot(None, None, 0);
     assert!(status.snap_enabled, "flipping ORTHO must not flip OSNAP");
     assert!(!status.grid_enabled, "ORTHO must not flip grid (off)");
-
     // Session state only: no database revision, no undo entry and no persisted
     // preference write (there is no ORTHO preference at all).
     let after = session.core.controller.borrow().drawing().unwrap();
@@ -535,12 +514,10 @@ fn ortho_selector_toggles_the_projected_drafting_flag_only() {
         interaction_before,
         "ORTHO is session state; the selector writes no persisted preference"
     );
-
     // ...and it toggles back off with the same selector.
     session.command("ortho").expect("ORTHO is case-insensitive");
     assert!(!session.snapshot(None, None, 0).ortho_enabled);
 }
-
 #[test]
 fn matchprop_is_admitted_with_its_autocad_alias() {
     // MATCHPROP is the selection-based property painter: the bare selector is
@@ -561,7 +538,6 @@ fn matchprop_is_admitted_with_its_autocad_alias() {
     // Work-only like the other edits: Viewer refuses it at the command layer.
     assert!(CommandId::MatchProp.requires_work_mode());
 }
-
 #[test]
 fn fillet_polyline_and_chamfer_polyline_are_selection_based_work_only_selectors() {
     // AutoCAD reaches the two **Polyline modes** through the `Polyline`
@@ -600,7 +576,6 @@ fn fillet_polyline_and_chamfer_polyline_are_selection_based_work_only_selectors(
     // distinct names, never aliases that would reroute a two-line edit.
     assert_eq!(normalize_command("FILLET"), Some(CommandId::FilletLines));
     assert_eq!(normalize_command("CHAMFER"), Some(CommandId::ChamferLines));
-
     // The bare selector is a real, advertised name whose whole input is the
     // selection: an empty selection is an explicit refusal (never a silent
     // success) and no draw tool is started.
@@ -614,7 +589,6 @@ fn fillet_polyline_and_chamfer_polyline_are_selection_based_work_only_selectors(
     );
     assert_eq!(session.snapshot(None, None, 0).tool, None);
 }
-
 #[test]
 fn gripstretch_is_admitted_but_its_bare_form_is_refused_without_a_fabricated_drag() {
     // GRIPSTRETCH is the **payload path of a pointer gesture**: `GripStretch
@@ -633,7 +607,6 @@ fn gripstretch_is_admitted_but_its_bare_form_is_refused_without_a_fabricated_dra
     assert_eq!(measurement_selector_kind("GRIPSTRETCH"), None);
     assert_eq!(zoom_step_factor("GRIPSTRETCH"), None);
     assert!(CommandId::GripStretch.requires_work_mode());
-
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
@@ -662,7 +635,6 @@ fn gripstretch_is_admitted_but_its_bare_form_is_refused_without_a_fabricated_dra
         assert!(!c.application.can_redo(&document));
     }
 }
-
 #[test]
 fn chamfer_edge_routes_to_its_one_pick_tool_and_the_host_refuses_without_a_modeler() {
     // ADR-0036 P2.0: CHAMFEREDGE is a real one-pick tool now, routed through
@@ -676,7 +648,6 @@ fn chamfer_edge_routes_to_its_one_pick_tool_and_the_host_refuses_without_a_model
     );
     assert!(admissible_names().contains(&"CHAMFEREDGE"));
     assert!(CommandId::Extended(ExtendedCommandId::ChamferEdge).requires_work_mode());
-
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
@@ -691,7 +662,6 @@ fn chamfer_edge_routes_to_its_one_pick_tool_and_the_host_refuses_without_a_model
         "a refused start arms no capture"
     );
 }
-
 #[test]
 fn press_pull_routes_to_its_one_pick_tool_and_the_host_refuses_without_a_modeler() {
     // PRESSPULL graduated in 2026-11-25: it is the same one-pick shape as
@@ -704,7 +674,6 @@ fn press_pull_routes_to_its_one_pick_tool_and_the_host_refuses_without_a_modeler
     );
     assert!(admissible_names().contains(&"PRESSPULL"));
     assert!(CommandId::Extended(ExtendedCommandId::PressPull).requires_work_mode());
-
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
@@ -719,7 +688,6 @@ fn press_pull_routes_to_its_one_pick_tool_and_the_host_refuses_without_a_modeler
         "a refused start arms no capture"
     );
 }
-
 #[test]
 fn the_layer_table_selectors_and_the_newlayer_synonym_are_admitted() {
     // The three structural layer commands are canonical selectors with a real
