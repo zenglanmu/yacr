@@ -88,6 +88,7 @@ impl HostCore {
             #[cfg(test)]
             last_edit_receipt_for_test: Rc::new(Cell::new(false)),
             navigation: Rc::new(NavInner::default()),
+            face_inference: Rc::new(RefCell::new(None)),
             hover: Rc::new(HoverState::default()),
             cursor_logical: Rc::new(Cell::new(None)),
             hover_now: Rc::new(Instant::now),

@@ -10,7 +10,10 @@ impl HostCore {
     /// click, a hover and a chamfer seed can never disagree about what is under
     /// the cursor or use a second tolerance. The hit carries both the identity
     /// (`source`) and the model-space point the ray resolved (`point`).
-    fn pick_hit_at(&self, point: [f64; 2]) -> CadResult<Option<cad_app::picking::PickHit>> {
+    pub(crate) fn pick_hit_at(
+        &self,
+        point: [f64; 2],
+    ) -> CadResult<Option<cad_app::picking::PickHit>> {
         self.metrics()?;
         let c = self.controller.borrow();
         let viewport = c

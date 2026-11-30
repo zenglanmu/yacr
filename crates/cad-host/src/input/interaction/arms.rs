@@ -13,6 +13,8 @@ impl HostCore {
     ) -> CadResult<Dispatch> {
         let outcome = match request {
             InteractionRequest::BeginDraw(kind) => {
+                // A new capture starts with no sticky face.
+                self.clear_face_inference();
                 // CHAMFEREDGE refuses **at tool start**, before any click: a
                 // carrier without a modeler and a selection that is not exactly
                 // one addressable exact solid are both named here, so no pick is
@@ -164,7 +166,17 @@ impl HostCore {
                     self.capture_solid_face_pick(point, kind)?;
                     InteractionOutcome::PointCaptured
                 } else {
+                    // A world point outside the viewport has no screen position;
+                    // it keeps the exact capture path (no face inference).
+                    let logical = self.select_logical(point).ok();
                     let point = self.world_point(point)?;
+                    // Concept-domain face inference: a click over a mesh face lands
+                    // on that face's plane, and later points stay on it until the
+                    // cursor is over another face (sticky "on face").
+                    let point = match logical {
+                        Some(logical) => self.face_inference_point(logical, point)?,
+                        None => point,
+                    };
                     // AutoCAD's "click the first vertex to close the ring" rule for a
                     // crossing polygon: the click that lands on the first vertex is the
                     // close, not another vertex. The aperture is the same pick box every
@@ -204,8 +216,14 @@ impl HostCore {
                         self.resolve_hover(point)?;
                     } else {
                         // A draw/measurement capture owns the cursor: this is the
-                        // tool preview cursor, unchanged.
+                        // tool preview cursor. A drawing capture in the concept
+                        // domain previews on the inferred face too, so the rubber
+                        // band and the committed point agree.
                         let point = self.world_point(point)?;
+                        let point = match logical {
+                            Some(logical) => self.face_inference_point(logical, point)?,
+                            None => point,
+                        };
                         self.controller.borrow_mut().move_tool_cursor(point)?;
                         // The capture, not the pointer, decides what is highlighted.
                         self.clear_hover();
@@ -254,6 +272,7 @@ impl HostCore {
                 return self.confirm_tool().map(Dispatch::Early);
             }
             InteractionRequest::Cancel => {
+                self.clear_face_inference();
                 self.controller.borrow_mut().cancel_tool()?;
                 self.render.set_draw_preview(None);
                 self.render.set_measurement_preview(None);

@@ -93,8 +93,8 @@ pub(crate) fn generate(
                 generate(child, probe, out, &format!("{prefix}child:{i}:"));
             }
         }
-        G::Mesh(_)
-        | G::Insert { .. }
+        G::Mesh(mesh) => mesh_candidates(mesh, out, prefix),
+        G::Insert { .. }
         // A body's display cache is a tessellation, not an analytic surface:
         // like `Mesh`, it contributes no snap vertices here. The one exception
         // is the opt-in `body_edge_snaps` path, which generates endpoint and
@@ -111,6 +111,94 @@ pub(crate) fn generate(
         | G::Image { .. }
         | G::Mask { .. } => {}
     }
+}
+/// Endpoint candidates on every mesh vertex and midpoint candidates on real
+/// face-boundary edges.
+///
+/// A mesh stores one `face_sources` key per triangle. An edge shared by two
+/// triangles with the same key is a triangulation diagonal, not a SketchUp edge,
+/// so it offers no midpoint. An edge on the mesh boundary, or between two
+/// different keys (including `None`), is a real feature edge and offers a
+/// midpoint. A mesh without any source key still offers its vertices (real
+/// positions) but no midpoints: there is no face boundary to trust.
+pub(crate) fn mesh_candidates(mesh: &cad_domain::Mesh, out: &mut Vec<Raw>, prefix: &str) {
+    use std::collections::BTreeMap;
+    for point in &mesh.vertices {
+        push_point(
+            out,
+            SnapKind::Endpoint,
+            *point,
+            format!(
+                "{prefix}mesh:v:{:016x}{:016x}{:016x}",
+                canonical_bits(point.x),
+                canonical_bits(point.y),
+                canonical_bits(point.z)
+            ),
+        );
+    }
+    if mesh.face_sources.len() != mesh.triangles.len() {
+        return;
+    }
+    let mut edges: BTreeMap<([u64; 3], [u64; 3]), (Point3, Point3, Vec<Option<String>>)> =
+        BTreeMap::new();
+    for (triangle, source) in mesh.triangles.iter().zip(mesh.face_sources.iter()) {
+        let corners: Option<[Point3; 3]> = triangle
+            .iter()
+            .map(|index| mesh.vertices.get(*index as usize).copied())
+            .collect::<Option<Vec<_>>>()
+            .and_then(|points| points.try_into().ok());
+        let Some(corners) = corners else {
+            continue;
+        };
+        for (a, b) in [
+            (corners[0], corners[1]),
+            (corners[1], corners[2]),
+            (corners[2], corners[0]),
+        ] {
+            let ka = canonical_point(a);
+            let kb = canonical_point(b);
+            let (lo, hi, start, end) = if ka <= kb {
+                (ka, kb, a, b)
+            } else {
+                (kb, ka, b, a)
+            };
+            edges
+                .entry((lo, hi))
+                .or_insert_with(|| (start, end, Vec::new()))
+                .2
+                .push(source.as_ref().map(|id| id.source_key.clone()));
+        }
+    }
+    for (_, (a, b, keys)) in edges {
+        let feature = keys.len() == 1 || keys.windows(2).any(|pair| pair[0] != pair[1]);
+        if !feature {
+            continue;
+        }
+        push_point(
+            out,
+            SnapKind::Midpoint,
+            Point3 {
+                x: (a.x + b.x) * 0.5,
+                y: (a.y + b.y) * 0.5,
+                z: (a.z + b.z) * 0.5,
+            },
+            format!("{prefix}mesh:m:{}", cad_domain::mesh_edge_key(a, b)),
+        );
+    }
+}
+fn canonical_bits(value: f64) -> u64 {
+    if value == 0.0 {
+        0.0f64.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+fn canonical_point(point: Point3) -> [u64; 3] {
+    [
+        canonical_bits(point.x),
+        canonical_bits(point.y),
+        canonical_bits(point.z),
+    ]
 }
 pub(crate) fn push_point(out: &mut Vec<Raw>, kind: SnapKind, point: Point3, key: String) {
     if cad_geometry::is_finite(point) {

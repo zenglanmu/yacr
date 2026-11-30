@@ -42,6 +42,13 @@
   轮廓/路径都保持原位、一次事务/一步撤销，拐角在角平分面上剪切，结果是单壳、外向、每面有
   `face_sources` 的 `AcDbSubDMesh`。轮廓可以是闭合直线 `LWPOLYLINE`、`LINE` 闭环或 `CIRCLE`
   （圆按 48 边形采样，SketchUp 的圆也是多边形）；弧线/bulge 轮廓、闭合路径与反向路径按名拒绝。
+  **面/边推断**（2026-11-30，ADR-0109）：概念域的绘制捕获先通过拾取漏斗找光标下的网格面，
+  命中面时装一个 sticky 平面，后续点用相机射线与它求交（仍在同一面）；本切片只在 `LINE`
+  捕获且 `OSNAP` 开启时启用（`RECTANG` 等 +Z 工具关 `OSNAP` 时保持工作平面）；命中网格顶点/特征边
+  时 `cad-measure` 的 `Endpoint`/`Midpoint` 候选优先。网格吸附只给真实特征边（边界边或两侧
+  key 不同），三角剖分对角线不给 midpoint；没有面身份的网格只给顶点与外边界。测量捕获、
+  其它域与精确实体不启用；非平面 key 不装平面。Linux 客户端有真实点击证据，见
+  `docs/validation-linux-mesh-inference-2026-11-30.md`。
   **闭合 LINE 环建面**（2026-11-30，ADR-0108）：概念域里最后一条 `LINE` 闭合一个共面、
   简单的环时，命令层用 BFS 找最短回路并插入一行**开放** `Mesh` 面（稳定
   `loop:face:<hash>` key，耳切三角化，水平环朝 +Z）。面可选中、`PAINT` 可涂刷，Entity Info
@@ -187,7 +194,7 @@
 |---|---|---|---|
 | Select | `SELECT` | full | 选择/框选；子元素选择受各命令模型限制 |
 | Eraser | `ERASE` | partial | 删除整实体；选中网格面（`Mesh.face_sources` key）时删除该面的全部三角形，网格行与其余面保留；选中 `mesh:edge:` 边时：边界边带走其一个面，两个共面面共享边则合并成一个 key（三角形全保留，保留较大区域的身份），非共面/面内部对角线/非流形/未知边按名拒绝。一次命令只改一条边（`mesh.erase_edge_one_at_a_time`），边/面混选 `mesh.erase_mixed_sub_elements`；一次事务/一步撤销，提交后清空选择；擦掉最后一个面按 `mesh.erase_last_face` 拒绝（本层无独立边几何）；面选择与整实体选择混合按 `mesh.erase_mixed_selection` 拒绝（ADR-0106） |
-| Line | `LINE` | full | CAD 线；**概念域**在闭合网格的平行平面面上画线时把该面切成两个源面（新增边界顶点与相邻三角形一致化，派生 key，网格仍闭合；切分是第二个事务，线实体不并入网格；每条线只切一个面，其它域与精确实体不切）；**闭合共面 LINE 环**在最后一条线提交后自动建一个开放面行（稳定 `loop:face:<hash>` key，可选中/涂刷，Entity Info 显示 1 个面；第二个事务，环线保持独立，开放面仍不能推拉） |
+| Line | `LINE` | full | CAD 线；**概念域**绘制点会推断所在网格面平面（sticky on-face）并吸附网格顶点/特征边中点；在闭合网格的平行平面面上画线时把该面切成两个源面（新增边界顶点与相邻三角形一致化，派生 key，网格仍闭合；切分是第二个事务，线实体不并入网格；每条线只切一个面，其它域与精确实体不切）；**闭合共面 LINE 环**在最后一条线提交后自动建一个开放面行（稳定 `loop:face:<hash>` key，可选中/涂刷，Entity Info 显示 1 个面；第二个事务，环线保持独立，开放面仍不能推拉） |
 | Arc | `ARC` | full | 三点/起点-圆心-端点等既有 ARC 形式 |
 | Rectangle | `RECTANG` | full | |
 | Offset | `OFFSET` | full | 二维偏移；网格面偏移未实现 |

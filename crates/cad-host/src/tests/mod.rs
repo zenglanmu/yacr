@@ -28,6 +28,7 @@ mod document_lifecycle;
 mod edit_receipt;
 mod engine_config;
 mod export_formats;
+mod face_inference;
 mod file_open_save;
 mod follow_me;
 mod fonts;

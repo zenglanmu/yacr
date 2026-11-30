@@ -5,7 +5,9 @@
 //! from here).
 use super::*;
 
+mod face_inference;
 mod face_tool;
+pub(crate) use face_inference::FaceInference;
 mod freehand;
 mod grip_drag;
 mod hover;

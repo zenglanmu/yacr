@@ -6,6 +6,7 @@ use crate::{MeasurementEngine, MeasurementPoint, MeasurementRequest, Measurement
 use cad_db::MeasurementAlgorithm;
 
 mod body_edge_snaps_offer_only_endpoints_and_midpoin;
+mod mesh_snaps;
 mod p;
 pub(crate) use body_edge_snaps_offer_only_endpoints_and_midpoin::{
     body_edge_snaps_dedup_shared_interior_vertices_and_key_midpoints,

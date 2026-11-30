@@ -25,6 +25,7 @@
 #                                          [--fonts DIR] [--out DIR]
 #                                          [--timeout SECONDS] [--at SECONDS]
 #                                          [--readback SECONDS]
+#                                          [--sequence concept|inference]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -35,6 +36,7 @@ out=""
 timeout_seconds=150
 at_seconds=15
 readback_seconds=60
+sequence=concept
 
 usage() {
   sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -49,6 +51,7 @@ while [[ $# -gt 0 ]]; do
     --timeout) timeout_seconds="$2"; shift 2 ;;
     --at) at_seconds="$2"; shift 2 ;;
     --readback) readback_seconds="$2"; shift 2 ;;
+    --sequence) sequence="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "linux-concept-evidence: unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -71,7 +74,11 @@ if [[ -z "$out" ]]; then
 fi
 mkdir -p "$out"
 log="$out/host.log"
-script="$root/scripts/lib/linux-concept/sequence.js"
+case "$sequence" in
+  concept) script="$root/scripts/lib/linux-concept/sequence.js" ;;
+  inference) script="$root/scripts/lib/linux-concept/inference.js" ;;
+  *) fail "unknown --sequence: $sequence (concept|inference)" ;;
+esac
 
 echo "[linux-concept] binary=$binary"
 echo "[linux-concept] skp=$skp"
@@ -100,7 +107,7 @@ if ! grep -q "readback=${readback_seconds}s" "$log"; then
   fail "this binary does not report the requested read-back delay; rebuild app-linux with the current evidence driver"
 fi
 
-python3 - "$log" <<'PY'
+python3 - "$log" "$sequence" <<'PY'
 import json
 import pathlib
 import sys
@@ -118,6 +125,23 @@ except json.JSONDecodeError as error:
     print(lines[-1][:1000], file=sys.stderr)
     sys.exit(1)
 
+seq = sys.argv[2] if len(sys.argv) > 2 else "concept"
+if seq == "inference":
+    problems = []
+    if data.get("failed"):
+        problems.append(f"script failed: {data['failed']}")
+    if not data.get("ok"):
+        problems.append("script ok=false")
+    print("linux-concept: base=" + json.dumps(data.get("base") or {}, ensure_ascii=False))
+    print("linux-concept: steps=" + json.dumps(data.get("steps") or [], ensure_ascii=False))
+    print("linux-concept: inference=" + json.dumps(data.get("faceInference") or {}, ensure_ascii=False))
+    print("linux-concept: vertexSnap=" + json.dumps(data.get("vertexSnapOk"), ensure_ascii=False))
+    if problems:
+        for problem in problems:
+            print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
+        sys.exit(1)
+    print("linux-concept-evidence: PASS (house.skp -> concept -> FollowMe -> face inference/vertex snap)")
+    sys.exit(0)
 base = data.get("base") or {}
 union = data.get("union") or {}
 steps = data.get("steps") or []

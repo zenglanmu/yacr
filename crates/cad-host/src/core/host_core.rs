@@ -155,6 +155,9 @@ pub struct HostCore {
     pub(crate) last_edit_receipt_for_test: Rc<Cell<bool>>,
     /// Per-instance pointer navigation state.
     pub(crate) navigation: Rc<NavInner>,
+    /// Concept-domain sticky face inference (the plane a drawing capture's
+    /// points project onto). Session state; never persisted.
+    pub(crate) face_inference: Rc<RefCell<Option<crate::input::FaceInference>>>,
     /// Transient hover state feeding `OverlayInputs::hovered` (ADR-0012 §10 S2).
     pub(crate) hover: Rc<HoverState>,
     /// The last pointer position in canvas-local logical pixels, feeding the
