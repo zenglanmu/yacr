@@ -279,7 +279,7 @@ this command parses; do not transcribe it into a client. It has **18 rows: 17
 `supported` + 1 `pending`** (`ApplicationServices.document.lock`). A row exists
 only for an operation the host answers over the wire; the pure value helpers
 (`Geometry`, `Colors`) and the manifest parser are package features in
-`packages/cad-plugin-api`, not host capabilities, so they have no row and are
+`apps/cad-plugin-api`, not host capabilities, so they have no row and are
 available regardless of the table.
 
 `status` is one of three stable lowercase labels:

@@ -43,13 +43,13 @@
 
 import type { CadStatus } from '../cad/cad-status.ts';
 import type { Invoke } from '../host/invoke.ts';
-import { API_NAMESPACES, CadApiError } from '../../../../packages/cad-plugin-api/src/index.ts';
+import { API_NAMESPACES, CadApiError } from '../../../cad-plugin-api/src/index.ts';
 import type {
   CadApiHostInfo,
   CadApiNamespace,
   CadApiRequest,
   CadHostBridge,
-} from '../../../../packages/cad-plugin-api/src/index.ts';
+} from '../../../cad-plugin-api/src/index.ts';
 import { hostInfoFrom, parseApiStatusPayload } from './descriptor.ts';
 
 /** What the bridge needs: the transport seam and the last status snapshot. */

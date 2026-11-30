@@ -14,8 +14,8 @@
 // This is interop glue, not a security boundary: the registry still refuses
 // malformed ids, unknown domains and duplicate patches, and every command item
 // is admitted by `canCommand`.
-import { CadApiError } from '../../../../packages/cad-plugin-api/src/index.ts';
-import type { UiRegistration, UiItem } from '../../../../packages/cad-plugin-api/src/index.ts';
+import { CadApiError } from '../../../cad-plugin-api/src/index.ts';
+import type { UiRegistration, UiItem } from '../../../cad-plugin-api/src/index.ts';
 import { DOMAIN_IDS } from '../domains/domains.ts';
 import type { DomainId } from '../domains/domains.ts';
 import { registerPluginUi, unregisterPluginUi } from '../domains/ui/registry.ts';

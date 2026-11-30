@@ -241,7 +241,7 @@ test('the package declares the web and android builds next to the tauri one', as
   // vendor plugin) + node tests (app, host adapter, and the package's own suite).
   assert.equal(
     pkg.scripts.test,
-    'tsc --noEmit && tsc -p ../../packages/cad-plugin-api/tsconfig.json --noEmit && tsc -p ../../plugins/tch/tsconfig.json --noEmit && node --test test/*.test.ts test/plugin-api/*.test.ts ../../packages/cad-plugin-api/test/*.test.ts',
+    'tsc --noEmit && tsc -p ../cad-plugin-api/tsconfig.json --noEmit && tsc -p ../../plugins/tch/tsconfig.json --noEmit && node --test test/*.test.ts test/plugin-api/*.test.ts ../cad-plugin-api/test/*.test.ts',
   );
 });
 

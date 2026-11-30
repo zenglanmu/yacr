@@ -9,14 +9,14 @@
 // module and calling `activate(ctx)` is later host work, and keeping it out is
 // what makes this module a pure assembly step.
 
-import { createCadApi } from '../../../../packages/cad-plugin-api/src/index.ts';
+import { createCadApi } from '../../../cad-plugin-api/src/index.ts';
 import type {
   CadApi,
   CadApiHostInfo,
   CadApiOptions,
   CadHostBridge,
   CadApiRequest,
-} from '../../../../packages/cad-plugin-api/src/index.ts';
+} from '../../../cad-plugin-api/src/index.ts';
 import { createCadHostBridge } from './bridge.ts';
 import type { CadBridgeDeps } from './bridge.ts';
 import { appendPluginMessage } from './messages.ts';

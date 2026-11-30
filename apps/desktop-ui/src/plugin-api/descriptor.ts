@@ -17,14 +17,14 @@
 // `.ts` extension), not by the `@yacr/plugin-api` specifier: this repo has no npm
 // workspace and no checked-in `node_modules`, so a bare specifier would resolve
 // neither in `tsc` nor in `node --test`. The path is the one dependency edge the
-// UI package has on `packages/cad-plugin-api`, and it is deliberate.
-import { API_NAMESPACES, pendingReason } from '../../../../packages/cad-plugin-api/src/index.ts';
+// UI package has on `apps/cad-plugin-api`, and it is deliberate.
+import { API_NAMESPACES, pendingReason } from '../../../cad-plugin-api/src/index.ts';
 import type {
   CadApiHostInfo,
   CadApiNamespace,
   CadApiOperation,
   CadApiOperationStatus,
-} from '../../../../packages/cad-plugin-api/src/index.ts';
+} from '../../../cad-plugin-api/src/index.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
 
 /** The validated shape of the `cad_api_status` answer. */

@@ -20,12 +20,12 @@
 // The plugin is a same-privilege ES module (ADR 0029/0030/0034): this loader is
 // interop glue, not a sandbox.
 
-import { API_VERSION, CadApiError, definePlugin } from '../../../../packages/cad-plugin-api/src/index.ts';
+import { API_VERSION, CadApiError, definePlugin } from '../../../cad-plugin-api/src/index.ts';
 import type {
   CadPlugin,
   CommandRegistration,
   PluginContext,
-} from '../../../../packages/cad-plugin-api/src/index.ts';
+} from '../../../cad-plugin-api/src/index.ts';
 import { registerPluginCommand, unregisterPluginCommand } from './commands.ts';
 import { openPluginApi } from './session.ts';
 import { installPluginUi, removePluginUi } from './ui.ts';

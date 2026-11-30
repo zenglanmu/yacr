@@ -16,15 +16,15 @@ AutoCAD 的二次开发事实标准是 .NET API（`Autodesk.AutoCAD.ApplicationS
 
 | 路径 | 职责 | 不做什么 |
 |---|---|---|
-| `packages/cad-plugin-api/` | 发布契约 + 参考客户端：命名空间类型、事务簿记、manifest 解析、能力门控 | 不 import Tauri/React/`apps/`，不读文件系统，不含 CAD 逻辑 |
+| `apps/cad-plugin-api/` | 发布契约 + 参考客户端：命名空间类型、事务簿记、manifest 解析、能力门控 | 不 import Tauri/React/`apps/`，不读文件系统，不含 CAD 逻辑 |
 | `apps/desktop-ui/src/plugin-api/` | 宿主 adapter：校验 `cad_api_status`、组装客户端、按名拒绝未实现操作 | 不复制命名空间语义，不自己实现事务规则 |
 | `crates/cad-ui-core/api/plugin-api.json` | 操作表的**唯一权威** | 不由 TS 单方面声明支持 |
 | `crates/cad-ui-core/src/session/api.rs` | 描述符类型 + `cad_api_status` 的服务端实现 | 不读文档、不碰 `cad-db` |
 | `apps/desktop-ui/test/plugin-api/` | adapter 契约测试（payload、载体映射、拒绝路径、supported 行必须有实现） | — |
-| `packages/cad-plugin-api/test/` | 客户端行为测试 + 与 JSON 的逐行契约测试 | — |
+| `apps/cad-plugin-api/test/` | 客户端行为测试 + 与 JSON 的逐行契约测试 | — |
 
-`packages/` 是本仓库第一个非 Cargo 的发布型 TS 包。宿主以**相对路径**引用它
-（`apps/desktop-ui/src/plugin-api/*` → `../../../../packages/cad-plugin-api/src/index.ts`）：
+`apps/cad-plugin-api/` 是本仓库第一个非 Cargo 的发布型 TS 包（2026-11-30 从顶层 `packages/` 迁入 `apps/`）。宿主以**相对路径**引用它
+（`apps/desktop-ui/src/plugin-api/*` → `../../../cad-plugin-api/src/index.ts`）：
 仓库没有 npm workspace，也没有签入的 `node_modules`，裸包名（或 `@plugin-api/*` 别名）在
 `tsc` 与 `node --test` 下都解析不到，只有相对路径两边都成立。插件作者侧按包名
 `@yacr/plugin-api` 引用（发布时由打包器解析）。

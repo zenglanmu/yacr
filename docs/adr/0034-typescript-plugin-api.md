@@ -12,7 +12,7 @@
   [ADR-0024](0024-dom-canvas-wasm-cad-path.md)（`dom-canvas` 载体）、
   [ADR-0029](0029-plugin-manager.md)（厂商解码器插件管理器）、
   [ADR-0030](0030-vendor-entity-selection-and-plugin-properties.md)（插件属性/命令提供者）。
-- 影响：新增非 Cargo 的 TS 包 `packages/cad-plugin-api`、`apps/desktop-ui/src/plugin-api`、
+- 影响：新增非 Cargo 的 TS 包 `apps/cad-plugin-api`（2026-11-30 从 `packages/` 迁入）、`apps/desktop-ui/src/plugin-api`、
   `crates/cad-ui-core/src/session/api.rs` 与共享描述符 `crates/cad-ui-core/api/plugin-api.json`、
   一个共享 wire 命令 `cad_api_status`。**不**改变：`cad-db` 唯一权威、单一 React 树、
   `native-below`/`dom-canvas` 的文档所有权、厂商 ABI v1 的二进制帧、渲染器 GPU 边界。
@@ -45,7 +45,7 @@ CAD 二次开发需要一个**稳定的、面向第三方**的编程接口。Aut
 
 | 层 | 路径 | 职责 | 禁止 |
 |---|---|---|---|
-| 契约 + 参考客户端 | `packages/cad-plugin-api/`（`@yacr/plugin-api`，非 Cargo） | 命名空间类型、事务簿记、manifest 解析、能力门控；**零宿主依赖**（不 import Tauri/React/`apps/`） | 不含 CAD 实现、不发 IPC、不读文件系统 |
+| 契约 + 参考客户端 | `apps/cad-plugin-api/`（`@yacr/plugin-api`，非 Cargo） | 命名空间类型、事务簿记、manifest 解析、能力门控；**零宿主依赖**（不 import Tauri/React/`apps/`） | 不含 CAD 实现、不发 IPC、不读文件系统 |
 | 宿主 adapter | `apps/desktop-ui/src/plugin-api/` | 实现 `CadHostBridge`：`hostInfo()` 取 `cad_api_status` + 状态快照，`request()` 转发 wire 或按名拒绝 | 不复制命名空间语义；不自己实现事务规则 |
 | 能力描述符 | `crates/cad-ui-core/api/plugin-api.json` + `src/session/api.rs` | 唯一权威的操作表；`cad_api_status` 原样返回 | 不得由 TS 端单方面声明支持 |
 
@@ -53,12 +53,12 @@ CAD 二次开发需要一个**稳定的、面向第三方**的编程接口。Aut
 只剩传输与拒绝；Rust 侧只提供"本构建到底支持什么"的事实。与 i18n 目录同构——共享权威数据放在
 `crates/cad-ui-core` 下，TS 侧按同一份文件做契约测试。
 
-**`packages/` 是新顶层目录**：这是仓库第一个非 Cargo、非应用的发布型 TS 包。它不属于
-`apps/desktop-ui`（那会迫使插件 import 宿主源码，并把 API 打进 UI 的 `src` 污染职责表），也不属于
-`plugins/`（那是厂商插件产物）。`apps/desktop-ui` 用**相对路径**（带 `.ts` 扩展）引用它，而不是
+**`apps/cad-plugin-api/` 是包目录**（原顶层 `packages/cad-plugin-api`，2026-11-30 迁入 `apps/`）：这是仓库
+第一个非 Cargo 的发布型 TS 包。它不是 `apps/desktop-ui` 的子目录（那会迫使插件 import 宿主源码，
+并把 API 打进 UI 的 `src` 污染职责表），也不是 `apps/app-*` 载体，不属于 `plugins/`（那是厂商插件产物）。`apps/desktop-ui` 用**相对路径**（带 `.ts` 扩展）引用它，而不是
 tsconfig/vite 别名或裸包名：仓库没有 npm workspace、也没有签入的 `node_modules`，别名只在 `tsc`
 里成立、裸包名只在发布打包后成立，只有相对路径能让 `tsc` 与 `node --test` 同时解析到同一份源码；
-`packages/cad-plugin-api/test/surface.test.ts` 据此断言 `src/` 的每个 import 都是相对路径且不越出
+`apps/cad-plugin-api/test/surface.test.ts` 据此断言 `src/` 的每个 import 都是相对路径且不越出
 包目录（`@tauri-apps`/`react`/`apps/`/`crates/` 一律拒绝）。三段产物（桌面 `dist`、Web
 `dist-ui`、Android `dist`）不新增第四份输出。
 
@@ -302,7 +302,7 @@ interface PluginManifest {
 
 第一轮（骨架落地，2026-11-13）已运行：
 
-- `packages/cad-plugin-api`：`tsc --noEmit` 通过；`node --test test/*.test.ts` **32/32**（命名空间
+- `apps/cad-plugin-api`：`tsc --noEmit` 通过；`node --test test/*.test.ts` **32/32**（命名空间
   形状、manifest 拒绝码、事务 LIFO/深度/重复关闭/乐观 revision、能力门控 pending 不触达 bridge、
   与 `crates/cad-ui-core/api/plugin-api.json` 的 27 行逐行契约）。**该行随后被第二轮取代**：
   能力表归一后是 20 行、全部 pending，测试套件是 45 项（见下）。
@@ -317,7 +317,7 @@ interface PluginManifest {
 
 第二轮（能力表归一 + 事务/身份修正，2026-11-13）已运行：
 
-- `packages/cad-plugin-api`：`tsc --noEmit` 通过；`node --test test/*.test.ts` **45/45**——20 行
+- `apps/cad-plugin-api`：`tsc --noEmit` 通过；`node --test test/*.test.ts` **45/45**——20 行
   逐行契约、`pending`/`unsupported`/`descriptor_missing` 三态、`{ accepted: true }` ack、
   保存点提交/本地 abort/必填 `expectedRevision`/闭集实体类型/重复编辑、
   `typeName` 解码，以及"`src/` 的 import 必须相对且不越出包目录"的边界测试。
@@ -384,8 +384,8 @@ Windows/macOS/Android/Web 运行、真实 WebView CSP、GPU/像素、插件隔�
     命令漏斗。
   - **M5** Worker/权限清单/签名隔离。
 - 债务：**已修**——`apps/desktop-ui` 的 `npm test` 现在会 typecheck 契约包
-  （`tsc -p ../../packages/cad-plugin-api/tsconfig.json --noEmit`）并跑包测试
-  （`node --test ../../packages/cad-plugin-api/test/*.test.ts`），该字符串由
+  （`tsc -p ../cad-plugin-api/tsconfig.json --noEmit`）并跑包测试
+  （`node --test ../cad-plugin-api/test/*.test.ts`），该字符串由
   `test/host-adapter.test.ts` 钉住，不再需要维护者手工确认 CI 覆盖。剩余：插件命令尚无准入
   路径；`dom-canvas` 的插件装载/持久化仍未定义（ADR 0029 已显式排除）。
 - 不变量：插件 API 永远不是文档权威；所有写路径经宿主事务；不支持的能力显式拒绝；不按构建目标

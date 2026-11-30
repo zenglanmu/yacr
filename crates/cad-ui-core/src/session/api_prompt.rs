@@ -7,7 +7,7 @@
 //!
 //! # Wire shape
 //!
-//! The client's `PromptResult` (`packages/cad-plugin-api/src/editor-input.ts`) is
+//! The client's `PromptResult` (`apps/cad-plugin-api/src/editor-input.ts`) is
 //! the contract, so the `status` is the PascalCase `Ok`/`Cancel`/`None`/`Keyword`
 //! and the value fields are the ones `decodeObject`'s prompt readers take:
 //!

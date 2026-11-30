@@ -220,7 +220,7 @@ realm decision for the host.
 cross-language contract check against `crates/cad-ui-core/api/plugin-api.json`.
 Type checking has no `tsc` dependency in this package (no `node_modules`, no
 lockfile): the `apps/desktop-ui` gate compiles it with
-`tsc -p ../../packages/cad-plugin-api/tsconfig.json --noEmit`, and a local
+`tsc -p ../cad-plugin-api/tsconfig.json --noEmit`, and a local
 `tsc --noEmit` works whenever a compiler is on `PATH`. Passing these suites is
 contract evidence for this package only — not platform, GPU or end-user acceptance
 evidence for any host.

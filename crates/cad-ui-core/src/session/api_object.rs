@@ -9,7 +9,7 @@
 //! # What the client decodes
 //!
 //! `transaction.getObject` answers exactly the object `decodeObject` in
-//! `packages/cad-plugin-api` accepts: `objectId`, `handle` (`source_handle` or
+//! `apps/cad-plugin-api` accepts: `objectId`, `handle` (`source_handle` or
 //! `null` — never synthesized), `typeName`, `layer` (a **name**), `color`
 //! (`EntityColor`), `linetype` (`LinetypeRef`), plus the shape's own fields
 //! (`startPoint`/`endPoint`/`length`, `center`/`radius`/…, `textString`/…).
@@ -21,7 +21,7 @@
 //! <variant>`), never flattened into invented fields. `Polyline` is refused for
 //! that reason today: the shipped `decodePolyline` reads a per-point field name no
 //! point record can carry, so no answer this host could send would decode; fixing
-//! that is a `packages/cad-plugin-api` change, not a host one.
+//! that is a `apps/cad-plugin-api` change, not a host one.
 //!
 //! # No transaction is opened
 //!

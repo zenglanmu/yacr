@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { API_NAMESPACES } from '../../../../packages/cad-plugin-api/src/index.ts';
+import { API_NAMESPACES } from '../../../cad-plugin-api/src/index.ts';
 import { hostInfoFrom, parseApiStatusPayload } from '../../src/plugin-api/descriptor.ts';
 
 const CONTRACT_URL = new URL('../../../../crates/cad-ui-core/api/plugin-api.json', import.meta.url);

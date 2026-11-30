@@ -29,7 +29,7 @@ React/插件负责把多个原子操作组合成工具。
   （height > 0、value 非空；rotation 弧度）。
 - `cad-app::api` 的 `validate_new_entity` / `new_geometry` 同步；`EntityEdit::Insert` 的 JSON
   解码（`crates/cad-ui-core/src/session/api_commit.rs`）接受 `"Polyline"` / `"Text"`。
-- `packages/cad-plugin-api` 的 `SUPPORTED_NEW_ENTITY_TYPES` 与 `TransactionEdit` 联合
+- `apps/cad-plugin-api` 的 `SUPPORTED_NEW_ENTITY_TYPES` 与 `TransactionEdit` 联合
   增加 `Polyline` / `DBText`，文档与契约测试同步。
 - 不新增描述符行：`transaction.commit` 的载荷闭集扩展，仍是同一操作。
 - 验证：`cargo test -p cad-app api::`、`cargo test -p cad-ui-core session::`、

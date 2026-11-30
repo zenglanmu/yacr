@@ -5,7 +5,7 @@
 //   * every relative import carries the `.ts` extension;
 //   * the barrel is public surface, not an internal convenience;
 //   * the package has **zero host dependencies** — every import in `src/` is
-//     relative and stays inside `packages/cad-plugin-api/`.
+//     relative and stays inside `apps/cad-plugin-api/`.
 //
 // The source scans read the shipped modules as text on purpose: `tsc` proves the
 // files compile, but only a scan can prove the dependency rule, which is a
@@ -212,7 +212,7 @@ test('the package imports nothing outside itself', async () => {
         const resolved = new URL(request, new URL(name, SRC));
         assert.ok(
           resolved.pathname.startsWith(packagePrefix),
-          `${name} imports "${request}", which leaves packages/cad-plugin-api`,
+          `${name} imports "${request}", which leaves apps/cad-plugin-api`,
         );
       }
     }

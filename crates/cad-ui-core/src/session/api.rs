@@ -20,7 +20,7 @@
 //! [`CadApiOperationStatus::Supported`] rows: that is the case in this build —
 //! every row is `Pending`. Package-level features that never cross the wire (the
 //! `Geometry`/`Colors` value helpers and the manifest parser in
-//! `packages/cad-plugin-api`) are **not** capabilities and therefore have no row;
+//! `apps/cad-plugin-api`) are **not** capabilities and therefore have no row;
 //! advertising them here would promise host state that does not exist. Nothing in
 //! this module reads or writes a document: the document, transaction and editor
 //! operations stay pending until a later round implements them through
