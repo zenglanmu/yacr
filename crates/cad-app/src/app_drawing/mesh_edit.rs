@@ -242,8 +242,55 @@ impl Application {
         let mut diagnostics = Vec::with_capacity(targets.len());
         for (entity, keys) in targets {
             let mesh = mesh_geometry(&entity).expect("resolve_mesh_targets checked the geometry");
-            let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
-            let erased = cad_mesh_edit::erase_faces(mesh, &keys)?;
+            let edge_keys: Vec<&str> = keys
+                .iter()
+                .filter(|key| key.starts_with("mesh:edge:"))
+                .map(String::as_str)
+                .collect();
+            let face_keys: Vec<&str> = keys
+                .iter()
+                .filter(|key| !key.starts_with("mesh:edge:"))
+                .map(String::as_str)
+                .collect();
+            if !edge_keys.is_empty() && !face_keys.is_empty() {
+                return Err(invalid(
+                    "mesh.erase_mixed_sub_elements",
+                    "ERASE cannot mix mesh edge and mesh face sub-elements in one command",
+                ));
+            }
+            if !edge_keys.is_empty() {
+                if edge_keys.len() != 1 {
+                    return Err(invalid(
+                        "mesh.erase_edge_one_at_a_time",
+                        "ERASE edits one mesh edge per command; a sequence of merges is                          ambiguous in one transaction",
+                    ));
+                }
+                let erased = cad_mesh_edit::erase_edge(mesh, edge_keys[0])?;
+                let (code, message) = match (&erased.kept_key, &erased.merged_key) {
+                    (Some(kept), Some(merged)) => (
+                        "mesh.erase_edge_merged",
+                        format!(
+                            "erased the shared edge and merged face {merged:?} into {kept:?};                              {} triangle(s) kept",
+                            mesh.triangles.len()
+                        ),
+                    ),
+                    _ => (
+                        "mesh.erase_edge_face",
+                        format!(
+                            "erased the boundary edge and removed its face ({} triangle(s))",
+                            erased.triangles_removed
+                        ),
+                    ),
+                };
+                diagnostics.push(Diagnostic {
+                    object: Some(ObjectId(entity.id.0)),
+                    code: code.into(),
+                    message,
+                });
+                edits.push((entity.id, erased.mesh));
+                continue;
+            }
+            let erased = cad_mesh_edit::erase_faces(mesh, &face_keys)?;
             diagnostics.push(Diagnostic {
                 object: Some(ObjectId(entity.id.0)),
                 code: "mesh.erase_faces".into(),

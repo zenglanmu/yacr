@@ -246,8 +246,8 @@ git config core.hooksPath .githooks
 - **Linux 客户端 SKP 概念证据**：`scripts/linux-concept-evidence.sh` 用
   `YACR_PROBE_CAD_SCRIPT_FILE` 在真实 `app-linux`（Wayland `native-below`）中打开本地
   `house.skp`，执行 `scripts/lib/linux-concept/sequence.js` 的域切换、两次 Follow Me、
-  点击一个网格面的 `ERASE` + `UNDO`（读回三角形数）与 `UNION`，并 grep 宿主的
-  `window.__yacr_cad_script` 读回。它需要 release
+  点击一个网格面的 `ERASE` + `UNDO`（读回三角形数）、共线两段 `PLINE` 路径的交汇边
+  合并（读回面数）与 `UNION`，并 grep 宿主的 `window.__yacr_cad_script` 读回。它需要 release
   `target/release/yacr`（`--features tauri/custom-protocol`）与真实显示会话；输入是
   **synthetic DOM pointer events，不是 OS 鼠标**。`house.skp` 因再分发许可未确认只留在
   本地并 `gitignore`（见 `fixtures/skp/SOURCE.md`）；证据边界见

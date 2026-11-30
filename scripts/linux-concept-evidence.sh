@@ -9,7 +9,9 @@
 # pointer events, selects rows through `cad_outliner`, runs `UNION`, and stashes
 # the real `cad_status`/`cad_outliner` results; this wrapper gates on the host's
 # logged read-back. It also clicks one source face of a swept body, runs `ERASE`,
-# reads the reduced triangle count back, and `UNDO`s it.
+# reads the reduced triangle count back, and `UNDO`s it; a third body with a
+# collinear two-segment PLINE path then erases the coplanar shared edge and reads
+# the merged face count back before its own `UNDO`.
 #
 # What it proves: the Linux host opens the SKP, the concept DOM/tool/command
 # lanes reach the same session, Follow Me creates meshes, the Eraser removes one
@@ -143,6 +145,7 @@ print("linux-concept: base=" + json.dumps(base, ensure_ascii=False))
 print("linux-concept: steps=" + json.dumps(steps, ensure_ascii=False))
 print("linux-concept: union=" + json.dumps(union, ensure_ascii=False))
 print("linux-concept: erase=" + json.dumps(data.get("eraseFace") or {}, ensure_ascii=False))
+print("linux-concept: edge=" + json.dumps(data.get("edgeErase") or {}, ensure_ascii=False))
 erase = data.get("eraseFace") or {}
 if not data.get("eraseOk"):
     problems.append(f"eraser face check failed: {json.dumps(erase, ensure_ascii=False)}")
@@ -155,11 +158,23 @@ elif not erase.get("cleared"):
     problems.append("eraser did not clear the dead face selection")
 elif erase.get("trianglesRestored") != erase["trianglesBefore"]:
     problems.append(f"UNDO left {erase.get('trianglesRestored')} triangles, expected {erase['trianglesBefore']}")
+edge = data.get("edgeErase") or {}
+if not data.get("edgeEraseOk"):
+    problems.append(f"eraser edge merge failed: {json.dumps(edge, ensure_ascii=False)}")
+if edge.get("facesBefore") is None or edge.get("facesAfter") is None:
+    problems.append("eraser edge face counts missing")
+elif edge["facesAfter"] != edge["facesBefore"] - 1:
+    problems.append(
+        f"edge merge left {edge['facesAfter']} faces, expected {edge['facesBefore'] - 1}")
+elif edge.get("trianglesAfter") != edge.get("trianglesBefore"):
+    problems.append("edge merge changed the triangle count")
+elif edge.get("facesRestored") != edge["facesBefore"]:
+    problems.append(f"UNDO left {edge.get('facesRestored')} faces, expected {edge['facesBefore']}")
 if problems:
     for problem in problems:
         print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
     sys.exit(1)
-print("linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> ERASE face + UNDO -> Union)")
+print("linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> ERASE face/edge + UNDO -> Union)")
 PY
 parse_status=$?
 if (( parse_status != 0 )); then

@@ -70,9 +70,24 @@ return (async function () {
     fire('pointerup', x, y, 0, 0);
     return true;
   }
+  // A pointer move pumps the host's interaction lane without capturing a point.
+  // A zero-point BeginDraw that was deferred inside a busy pass starts on it.
+  function nudgePointer() {
+    var el = document.querySelector('.native-input');
+    if (!el) return;
+    var r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent('pointermove', {
+      pointerId: 1, pointerType: 'mouse', isPrimary: true,
+      button: -1, buttons: 0,
+      clientX: r.left + r.width * 0.5,
+      clientY: r.top + r.height * 0.5,
+      bubbles: true, cancelable: true
+    }));
+  }
   async function draw(tool, points) {
     var before = await status();
     await invoke('cad_command', { command: tool });
+    nudgePointer();
     var started = await waitFor(function (s) { return s.tool != null; }, tool + ' start', 5000);
     if (!started || started.tool == null) {
       box.steps.push({ step: tool, startFailed: true, error: started && started.error });
@@ -122,7 +137,18 @@ return (async function () {
   // centreline is above the still-present path LINE in a top view), read the
   // whole-row vertices/faces/triangles from `cad_status.selection`, ERASE it,
   // re-select the row to read the product, then UNDO and read it back.
+  async function cancelActiveTool() {
+    var state = await status();
+    if (!state.tool) return;
+    try {
+      await invoke('cad_command', { command: 'CANCEL' });
+    } catch (cancelError) {
+      box.steps.push({ step: 'cancel-tool', error: String(cancelError) });
+    }
+    await waitFor(function (s) { return s.tool == null; }, 'cancel tool', 3000);
+  }
   async function eraseOneFace(points) {
+    await cancelActiveTool();
     var picked = null;
     var rows = {};
     var entity = null;
@@ -213,16 +239,7 @@ return (async function () {
       return rows.type === expectType;
     }, 'select ' + expected, 5000);
   }
-  async function followMe(minimumId) {
-    var out = await outliner();
-    var polys = rowsAfter(out, minimumId, 'AcDbPolyline');
-    var lines = rowsAfter(out, minimumId, 'AcDbLine');
-    if (polys.length === 0 || lines.length === 0) {
-      box.steps.push({ step: 'followme-profile', missing: true, polys: polys.length, lines: lines.length });
-      return null;
-    }
-    var profile = polys[polys.length - 1];
-    var path = lines[lines.length - 1];
+  async function sweepFollowMe(profile, path) {
     var selected = await selectIds(
       profile.selectIds.concat(path.selectIds), 2);
     if (!selected || selected.selection.count !== 2) {
@@ -236,14 +253,15 @@ return (async function () {
     // the next pump; re-sending the same zero-point selector is idempotent (it
     // just re-arms the same tool) and makes the evidence deterministic.
     var started = null;
-    for (var attempt = 0; attempt < 4 && !(started && started.tool); attempt += 1) {
+    for (var attempt = 0; attempt < 2 && !(started && started.tool); attempt += 1) {
       try {
         followAck = await invoke('cad_command', { command: 'FOLLOWME' });
       } catch (retryError) {
         followAck = 'threw: ' + String(retryError);
       }
+      nudgePointer();
       started = await waitFor(function (s) { return s.tool != null; },
-        'followme start ' + attempt, 1500);
+        'followme start ' + attempt, 5000);
     }
     if (started && started.tool != null) {
       await invoke('cad_command', { command: 'CONFIRM' });
@@ -270,7 +288,142 @@ return (async function () {
     });
     return after;
   }
-
+  async function followMe(minimumId) {
+    var out = await outliner();
+    var polys = rowsAfter(out, minimumId, 'AcDbPolyline');
+    var lines = rowsAfter(out, minimumId, 'AcDbLine');
+    if (polys.length === 0 || lines.length === 0) {
+      box.steps.push({ step: 'followme-profile', missing: true, polys: polys.length, lines: lines.length });
+      return null;
+    }
+    return sweepFollowMe(polys[polys.length - 1], lines[lines.length - 1]);
+  }
+  // A PLINE path is an open polyline like the profile; the command itself
+  // partitions them by closed/open, so the last two polyline rows are enough.
+  async function followMePolylines(minimumId) {
+    var out = await outliner();
+    var polys = rowsAfter(out, minimumId, 'AcDbPolyline');
+    if (polys.length < 2) {
+      box.steps.push({ step: 'followme-polylines', missing: true, polys: polys.length });
+      return null;
+    }
+    return sweepFollowMe(polys[polys.length - 2], polys[polys.length - 1]);
+  }
+  function decodeEdgeKey(key) {
+    var match = /^mesh:edge:([0-9a-f]{16})([0-9a-f]{16})([0-9a-f]{16}):([0-9a-f]{16})([0-9a-f]{16})([0-9a-f]{16})$/.exec(key);
+    if (!match) return null;
+    var buffer = new ArrayBuffer(8);
+    var view = new DataView(buffer);
+    function value(hex) {
+      view.setBigUint64(0, BigInt('0x' + hex));
+      return view.getFloat64(0);
+    }
+    return {
+      a: [value(match[1]), value(match[2]), value(match[3])],
+      b: [value(match[4]), value(match[5]), value(match[6])]
+    };
+  }
+  // The collinear PLINE path is along world Y, so the junction edge between the
+  // two coplanar wall quads is the constant-y edge through the path vertex: the
+  // middle of the three constant-y edges (start cap border, junction, end cap
+  // border). Click a small grid around the junction until its key is picked.
+  async function eraseSharedEdge(cx, cy) {
+    await cancelActiveTool();
+    var out = await outliner();
+    var meshes = (out.rows || []).filter(function (row) {
+      return row.selectable && row.label.indexOf('AcDbSubDMesh') >= 0;
+    });
+    var meshId = meshes.length ? meshes[meshes.length - 1].id : null;
+    if (!meshId) {
+      box.steps.push({ step: 'erase-edge', mesh: null });
+      box.edgeEraseOk = false;
+      return;
+    }
+    var offsets = [[0, 0], [0, -0.03], [0, 0.03], [-0.03, 0], [0.03, 0], [0, -0.06], [0, 0.06]];
+    var edges = [];
+    for (var index = 0; index < offsets.length && edges.length < 3; index += 1) {
+      var px = cx + offsets[index][0];
+      var py = cy + offsets[index][1];
+      if (!clickFrac(px, py)) continue;
+      await sleep(280);
+      var state = await status();
+      var rows = selectionRows(state);
+      var key = rows.sub_element || null;
+      if (Number(rows.id) !== meshId || !key || key.indexOf('mesh:edge:') !== 0) continue;
+      var decoded = decodeEdgeKey(key);
+      if (!decoded) continue;
+      var constantY = Math.abs(decoded.a[1] - decoded.b[1]) < 1e-6 &&
+        Math.abs(decoded.a[2] - decoded.b[2]) < 1e-6 &&
+        Math.abs(decoded.a[0] - decoded.b[0]) > 1e-6;
+      if (constantY) {
+        edges.push({ point: [px, py], key: key, y: decoded.a[1] });
+      }
+    }
+    edges.sort(function (left, right) { return left.y - right.y; });
+    var chosen = edges.length >= 3 ? edges[1] : (edges.length ? edges[Math.floor(edges.length / 2)] : null);
+    if (!chosen) {
+      box.steps.push({ step: 'erase-edge', mesh: meshId, candidates: edges.length });
+      box.edgeEraseOk = false;
+      return;
+    }
+    await clickFrac(chosen.point[0], chosen.point[1]);
+    await sleep(280);
+    var picked = await status();
+    var rows2 = selectionRows(picked);
+    if (rows2.sub_element !== chosen.key) {
+      box.steps.push({ step: 'erase-edge', mesh: meshId, expected: chosen.key, picked: rows2.sub_element });
+      box.edgeEraseOk = false;
+      return;
+    }
+    var facesBefore = Number(rows2.faces);
+    var trianglesBefore = Number(rows2.triangles);
+    try {
+      await invoke('cad_command', { command: 'ERASE' });
+    } catch (edgeError) {
+      box.steps.push({ step: 'erase-edge', key: chosen.key, threw: String(edgeError) });
+      box.edgeEraseOk = false;
+      return;
+    }
+    var cleared = await waitFor(function (s) {
+      return s.selection && s.selection.count === 0;
+    }, 'erase edge commit', 10000);
+    if (!cleared || !cleared.selection || cleared.selection.count !== 0 || cleared.error) {
+      box.edgeErase = {
+        entity: meshId,
+        key: chosen.key,
+        cleared: false,
+        error: (cleared && cleared.error) || null
+      };
+      box.edgeEraseOk = false;
+      return;
+    }
+    var after = await selectEntity(meshId);
+    var afterRows = selectionRows(after);
+    var facesAfter = Number(afterRows.faces);
+    var trianglesAfter = Number(afterRows.triangles);
+    await invoke('cad_command', { command: 'UNDO' });
+    await sleep(400);
+    var restored = await selectEntity(meshId);
+    var facesRestored = Number(selectionRows(restored).faces);
+    box.edgeErase = {
+      entity: meshId,
+      key: chosen.key,
+      candidates: edges.length,
+      facesBefore: facesBefore,
+      facesAfter: facesAfter,
+      trianglesBefore: trianglesBefore,
+      trianglesAfter: trianglesAfter,
+      facesRestored: facesRestored,
+      cleared: true,
+      error: (restored && restored.error) || null
+    };
+    box.edgeEraseOk = Boolean(
+      Number.isFinite(facesBefore) &&
+      facesAfter === facesBefore - 1 &&
+      trianglesAfter === trianglesBefore &&
+      facesRestored === facesBefore
+    );
+  }
   try {
     var base = await waitFor(function (s) {
       return s.documentLabel != null && (s.entityCount || 0) > 0;
@@ -310,6 +463,15 @@ return (async function () {
     });
     box.baseMaxId = maxId;
     box.baseRows = (baseOutliner.rows || []).length;
+
+    // Third body: a collinear two-segment PLINE path. The two wall quads that
+    // meet at the junction are coplanar and carry different source keys, so
+    // erasing their shared interior edge merges them into one face (triangles
+    // unchanged). UNDO restores the two faces.
+    await draw('RECTANG', [[0.26, 0.38], [0.34, 0.46]]);
+    await draw('PLINE', [[0.30, 0.42], [0.30, 0.30], [0.30, 0.18]]);
+    await followMePolylines(maxId);
+    await eraseSharedEdge(0.30, 0.30);
 
     // Mesh #1: rectangle profile + straight LINE path, both new rows.
     await draw('RECTANG', [[0.18, 0.55], [0.28, 0.65]]);
@@ -359,7 +521,8 @@ return (async function () {
       box.union.after === box.union.before - 1 &&
       box.union.meshRows.length === 1 &&
       !box.union.error &&
-      box.eraseOk
+      box.eraseOk &&
+      box.edgeEraseOk
     );
     return box.ok ? 'concept-linux-ok' : 'concept-linux-not-ok';
   } catch (error) {

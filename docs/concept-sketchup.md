@@ -173,7 +173,7 @@
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
 | Select | `SELECT` | full | 选择/框选；子元素选择受各命令模型限制 |
-| Eraser | `ERASE` | partial | 删除整实体；选中网格面（`Mesh.face_sources` key）时删除该面的全部三角形，网格行与其余面保留，一次事务/一步撤销，提交后清空选择；擦掉最后一个面按 `mesh.erase_last_face` 拒绝（本层无独立边几何）；`mesh:edge:` 边按 `mesh.erase_edges_not_implemented` 拒绝（边擦除/共面合并未实现）；面选择与整实体选择混合按 `mesh.erase_mixed_selection` 拒绝（ADR-0106） |
+| Eraser | `ERASE` | partial | 删除整实体；选中网格面（`Mesh.face_sources` key）时删除该面的全部三角形，网格行与其余面保留；选中 `mesh:edge:` 边时：边界边带走其一个面，两个共面面共享边则合并成一个 key（三角形全保留，保留较大区域的身份），非共面/面内部对角线/非流形/未知边按名拒绝。一次命令只改一条边（`mesh.erase_edge_one_at_a_time`），边/面混选 `mesh.erase_mixed_sub_elements`；一次事务/一步撤销，提交后清空选择；擦掉最后一个面按 `mesh.erase_last_face` 拒绝（本层无独立边几何）；面选择与整实体选择混合按 `mesh.erase_mixed_selection` 拒绝（ADR-0106） |
 | Line | `LINE` | full | CAD 线；SketchUp 的“边自动切分面”未建模 |
 | Arc | `ARC` | full | 三点/起点-圆心-端点等既有 ARC 形式 |
 | Rectangle | `RECTANG` | full | |
@@ -308,8 +308,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   Vulkan / Mailbox）中打开本地 `house.skp`（66 个预览实体），切到 `concept`，用 synthetic
   DOM pointer events 画两组矩形轮廓 + LINE 路径，两次 Follow Me 各生成一个
   `AcDbSubDMesh`；点击一个 `followme.wall.0.3` 面并 `ERASE`（三角形 `12→10`、面 `6→5`，选择清空，
-  `UNDO` 恢复 `12`），再把两个 `AcDbSubDMesh` `UNION` 成**一个**结果体（实体 `72→71`，
-  网格行 `2→1`）。取点前按 `cad_status.snapEnabled` 关闭 object snap，避免房屋存储边把
+  `UNDO` 恢复 `12`）；另一个共线两段 `PLINE` 路径的 Follow Me 体点击交汇边并 `ERASE`
+  合并两个共面墙面（面 `10→9`、三角形仍 `20`，`UNDO` 恢复 `10`）；再把两个 `AcDbSubDMesh`
+  `UNION` 成**一个**结果体（实体 `73→72`，网格行 `2→1`）。取点前按
+  `cad_status.snapEnabled` 关闭 object snap，避免房屋存储边把
   第二个轮廓吸成非平面。**不是 OS 鼠标**、不是像素/性能或 SketchUp/Trimble 验收；
   `house.skp` 仅本地（`.gitignore`，入库许可未确认）。详见
   `docs/validation-linux-concept-2026-11-30.md` 与

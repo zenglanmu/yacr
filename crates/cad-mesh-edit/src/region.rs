@@ -129,6 +129,226 @@ pub fn erase_faces(mesh: &Mesh, keys: &[&str]) -> CadResult<FaceErase> {
     })
 }
 
+/// The result of erasing one mesh edge.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeErase {
+    /// The mesh after the edge's effect (triangles kept for a merge).
+    pub mesh: Mesh,
+    /// Set when the edge was a boundary edge and its one adjacent face left.
+    pub face_removed: bool,
+    /// The source key both regions were merged into (`Some` only for a merge).
+    pub kept_key: Option<String>,
+    /// The source key that disappeared into `kept_key` (`Some` only for a merge).
+    pub merged_key: Option<String>,
+    /// Triangles removed (a boundary edge takes its face; a merge removes none).
+    pub triangles_removed: usize,
+}
+
+/// Erase one geometry-derived mesh edge.
+///
+/// The pick identity is the `mesh:edge:<bits>` key from the welded endpoints,
+/// never a triangle index. Three outcomes, all explicit:
+///
+/// * **boundary edge** (one adjacent triangle): the whole source face that owns
+///   it is erased, exactly like the Eraser's face behaviour; erasing the last
+///   face still refuses by name;
+/// * **coplanar shared edge** (two adjacent triangles with two different source
+///   keys): the two faces merge into one key and every triangle stays; a
+///   non-coplanar pair refuses rather than pretending a bent face is flat;
+/// * **interior edge** (both adjacent triangles already carry the same key) or a
+///   **non-manifold** edge (more than two triangles) refuses by name.
+///
+/// Vertices and per-vertex channels are untouched; only `face_sources` changes.
+pub fn erase_edge(mesh: &Mesh, key: &str) -> CadResult<EdgeErase> {
+    if key.trim().is_empty() {
+        return Err(invalid(
+            "mesh.erase_edge_key_empty",
+            "the edge key is empty",
+        ));
+    }
+    if !key.starts_with("mesh:edge:") {
+        return Err(invalid(
+            "mesh.erase_not_an_edge",
+            format!("{key:?} is not a geometry-derived mesh edge key"),
+        ));
+    }
+    if mesh.face_sources.len() != mesh.triangles.len() {
+        return Err(unsupported(
+            "mesh.face_identity_unavailable",
+            "the mesh has no per-triangle face identity to merge or erase",
+        ));
+    }
+    let welded = weld(mesh)?;
+    let (a, b) = edge_for_key(&welded, key).map_err(|_| {
+        invalid(
+            "mesh.erase_edge_unknown",
+            format!("no welded triangle edge carries the key {key:?}"),
+        )
+    })?;
+    let adjacent: Vec<usize> = welded
+        .triangles
+        .iter()
+        .enumerate()
+        .filter(|(_, triangle)| triangle.contains(&a) && triangle.contains(&b))
+        .map(|(index, _)| index)
+        .collect();
+    match adjacent.as_slice() {
+        [only] => {
+            let source = welded.face_sources[*only]
+                .as_ref()
+                .ok_or_else(|| {
+                    unsupported(
+                        "mesh.erase_edge_no_face_identity",
+                        "the boundary edge's triangle carries no source face",
+                    )
+                })?
+                .source_key
+                .clone();
+            let erased = erase_faces(mesh, &[source.as_str()])?;
+            Ok(EdgeErase {
+                mesh: erased.mesh,
+                face_removed: true,
+                kept_key: None,
+                merged_key: None,
+                triangles_removed: erased.triangles_removed,
+            })
+        }
+        [left, right] => {
+            let left_key = welded.face_sources[*left]
+                .as_ref()
+                .ok_or_else(|| {
+                    unsupported(
+                        "mesh.erase_edge_no_face_identity",
+                        "one side of the shared edge carries no source face",
+                    )
+                })?
+                .source_key
+                .clone();
+            let right_key = welded.face_sources[*right]
+                .as_ref()
+                .ok_or_else(|| {
+                    unsupported(
+                        "mesh.erase_edge_no_face_identity",
+                        "one side of the shared edge carries no source face",
+                    )
+                })?
+                .source_key
+                .clone();
+            if left_key == right_key {
+                return Err(invalid(
+                    "mesh.erase_edge_face_interior",
+                    "both sides of this edge already belong to one face; it is a triangulation \
+                     edge, not a face boundary",
+                ));
+            }
+            if !triangles_are_coplanar(&welded, *left, *right) {
+                return Err(unsupported(
+                    "mesh.erase_edge_not_coplanar",
+                    "the two faces sharing this edge are not coplanar; merging them would bend \
+                     one face across the other",
+                ));
+            }
+            let left_count = welded
+                .face_sources
+                .iter()
+                .filter(|source| source.as_ref().is_some_and(|id| id.source_key == left_key))
+                .count();
+            let right_count = welded
+                .face_sources
+                .iter()
+                .filter(|source| source.as_ref().is_some_and(|id| id.source_key == right_key))
+                .count();
+            // Keep the larger region's identity (a tie keeps the smaller key),
+            // so the merged face inherits the dominant face's paint/identity.
+            let (kept_key, merged_key) = if left_count > right_count
+                || (left_count == right_count && left_key < right_key)
+            {
+                (left_key, right_key)
+            } else {
+                (right_key, left_key)
+            };
+            let mut product = mesh.clone();
+            for source in &mut product.face_sources {
+                if let Some(id) = source {
+                    if id.source_key == merged_key {
+                        id.source_key = kept_key.clone();
+                    }
+                }
+            }
+            Ok(EdgeErase {
+                mesh: product,
+                face_removed: false,
+                kept_key: Some(kept_key),
+                merged_key: Some(merged_key),
+                triangles_removed: 0,
+            })
+        }
+        _ => Err(unsupported(
+            "mesh.erase_edge_non_manifold",
+            format!(
+                "{} triangles share this edge; a non-manifold edge has no two-face merge",
+                adjacent.len()
+            ),
+        )),
+    }
+}
+
+fn triangles_are_coplanar(mesh: &WeldedMesh, left: usize, right: usize) -> bool {
+    let Some((left_normal, left_point)) = triangle_plane(mesh, left) else {
+        return false;
+    };
+    let Some((right_normal, right_point)) = triangle_plane(mesh, right) else {
+        return false;
+    };
+    let dot = left_normal.x * right_normal.x
+        + left_normal.y * right_normal.y
+        + left_normal.z * right_normal.z;
+    if dot.abs() < 1.0 - 1e-9 {
+        return false;
+    }
+    let offset = (right_point.x - left_point.x) * left_normal.x
+        + (right_point.y - left_point.y) * left_normal.y
+        + (right_point.z - left_point.z) * left_normal.z;
+    let scale = mesh.vertices.iter().fold(1.0_f64, |max, p| {
+        max.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
+    });
+    offset.abs() <= 1e-7 * scale
+}
+
+fn triangle_plane(mesh: &WeldedMesh, triangle: usize) -> Option<(Point3, Point3)> {
+    let tri = *mesh.triangles.get(triangle)?;
+    let a = *mesh.vertices.get(tri[0] as usize)?;
+    let b = *mesh.vertices.get(tri[1] as usize)?;
+    let c = *mesh.vertices.get(tri[2] as usize)?;
+    let u = Point3 {
+        x: b.x - a.x,
+        y: b.y - a.y,
+        z: b.z - a.z,
+    };
+    let v = Point3 {
+        x: c.x - a.x,
+        y: c.y - a.y,
+        z: c.z - a.z,
+    };
+    let n = Point3 {
+        x: u.y * v.z - u.z * v.y,
+        y: u.z * v.x - u.x * v.z,
+        z: u.x * v.y - u.y * v.x,
+    };
+    let length = (n.x * n.x + n.y * n.y + n.z * n.z).sqrt();
+    if length <= 1e-12 {
+        return None;
+    }
+    Some((
+        Point3 {
+            x: n.x / length,
+            y: n.y / length,
+            z: n.z / length,
+        },
+        a,
+    ))
+}
+
 /// Press/pull one planar face region by `distance` along its outward normal.
 pub fn extrude_faces(mesh: &Mesh, keys: &[&str], distance: f64) -> CadResult<Mesh> {
     if !distance.is_finite() {

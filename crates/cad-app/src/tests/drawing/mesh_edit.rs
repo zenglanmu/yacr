@@ -444,3 +444,113 @@ fn erase_on_a_whole_mesh_row_still_deletes_the_row() {
         .entity(id)
         .is_none());
 }
+
+fn coplanar_quads() -> cad_domain::Mesh {
+    let src = |key: &str| {
+        Some(SubElementId {
+            source_key: key.into(),
+            topology_revision: Revision(0),
+        })
+    };
+    cad_domain::Mesh {
+        vertices: vec![
+            p3(0.0, 0.0, 0.0),
+            p3(1.0, 0.0, 0.0),
+            p3(2.0, 0.0, 0.0),
+            p3(0.0, 1.0, 0.0),
+            p3(1.0, 1.0, 0.0),
+            p3(2.0, 1.0, 0.0),
+        ],
+        triangles: vec![[0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4]],
+        normals: Vec::new(),
+        face_sources: vec![src("left"), src("left"), src("right"), src("right")],
+        colors: Vec::new(),
+        uvs: Vec::new(),
+        texture: None,
+        pbr: None,
+    }
+}
+
+fn edge_ref(id: EntityId, key: String) -> SelectionRef {
+    SelectionRef {
+        document: DocumentId(1),
+        entity: id,
+        instance: InstancePath::default(),
+        sub_element: Some(SubElementId {
+            source_key: key,
+            topology_revision: Revision(0),
+        }),
+    }
+}
+
+#[test]
+fn erase_on_a_coplanar_mesh_edge_merges_the_two_faces_and_undo_restores_them() {
+    let (mut app, mut session, id) = app_with_mesh(coplanar_quads());
+    let shared = cad_domain::mesh_edge_key(p3(1.0, 0.0, 0.0), p3(1.0, 1.0, 0.0));
+    select(&mut session, vec![edge_ref(id, shared)]);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::EraseEntities,
+        CommandPayload::None,
+    )
+    .expect("ERASE on a coplanar mesh edge");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.erase_edge_merged"));
+    let mesh = stored_mesh(&app);
+    assert_eq!(mesh.triangles.len(), 4, "a merge keeps every triangle");
+    assert!(mesh
+        .face_sources
+        .iter()
+        .all(|source| source.as_ref().is_some_and(|id| id.source_key == "left")));
+    assert!(session.selection.is_empty());
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("UNDO the edge merge");
+    let restored = stored_mesh(&app);
+    let keys: std::collections::BTreeSet<&str> = restored
+        .face_sources
+        .iter()
+        .filter_map(|source| source.as_ref().map(|id| id.source_key.as_str()))
+        .collect();
+    assert_eq!(keys.len(), 2, "undo restores the two source faces");
+}
+
+#[test]
+fn erase_on_a_boundary_mesh_edge_removes_its_face_and_undo_restores_it() {
+    let (mut app, mut session, id) = app_with_mesh(coplanar_quads());
+    let boundary = cad_domain::mesh_edge_key(p3(0.0, 0.0, 0.0), p3(0.0, 1.0, 0.0));
+    select(&mut session, vec![edge_ref(id, boundary)]);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::EraseEntities,
+        CommandPayload::None,
+    )
+    .expect("ERASE on a boundary mesh edge");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.erase_edge_face"));
+    let mesh = stored_mesh(&app);
+    assert_eq!(mesh.triangles.len(), 2);
+    assert!(mesh
+        .face_sources
+        .iter()
+        .all(|source| source.as_ref().is_some_and(|id| id.source_key == "right")));
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("UNDO the boundary edge erase");
+    assert_eq!(stored_mesh(&app).triangles.len(), 4);
+}

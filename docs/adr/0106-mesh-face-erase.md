@@ -46,3 +46,26 @@ P-MESH-2 已经让拾取产生带 `face_sources` key 的面选择，`MOVE`/`PRES
 - Linux 证据：`scripts/linux-concept-evidence.sh` 在真实 `app-linux`（Wayland `native-below`，
   Quadro P620/Vulkan）里点击一个 Follow Me 网格面，`ERASE` 后三角形数减 2，`UNDO` 恢复；
   输入是 synthetic DOM pointer events，不是 OS 鼠标。
+
+## 2026-11-30 追加：边擦除与共面合并
+
+`ERASE` 的 Eraser 语义补上边的三种结果，仍是同一事务/一步撤销、同一 `face_sources` 身份：
+
+- **边界边**（恰好 1 个相邻三角形）：删除该三角形所属的**整个源面**（与面擦除共用
+  `erase_faces`），因此擦掉最后一个面仍按 `mesh.erase_last_face` 拒绝。
+- **共面共享边**（2 个相邻三角形、两个不同源 key）：把两个面合并成一个 key，**所有三角形保留**；
+  保留较大区域（三角形数多）的 key，平局取字典序较小者，这样合并后的面继承主导面的涂刷身份。
+  两个面的法向必须同向且平面偏移在容差内，否则按 `mesh.erase_edge_not_coplanar` 拒绝。
+- **同 key 两侧**：是面内部的三角剖分对角线，不是 SketchUp 边，按
+  `mesh.erase_edge_face_interior` 拒绝；**超过 2 个相邻三角形**按
+  `mesh.erase_edge_non_manifold` 拒绝；找不到几何派生 key 按 `mesh.erase_edge_unknown` 拒绝。
+
+命令层：一次 `ERASE` 只处理一条边（`mesh.erase_edge_one_at_a_time`），边与面混选按
+`mesh.erase_mixed_sub_elements` 拒绝；成功诊断是 `mesh.erase_edge_merged`（合并，报告保留/消失的
+key）或 `mesh.erase_edge_face`（边界边带走一个面）。不做“擦边自动补面”、sticky geometry 或
+边推断；非共面共享边不合并，也不假装是平面。
+
+Linux 证据（2026-11-30，`/tmp/opencode/linux-edge12-20261130T155915`）：第三体用共线两段
+`PLINE` 路径生成，点击交汇边 `ERASE` 后面 `10→9`、三角形仍 `20`，`UNDO` 恢复 `10`；
+同一运行的网格面擦除是三角形 `12→10`、面 `6→5`，两网格 `UNION` `73→72`。Rust 契约覆盖
+边界边、非共面、面内部对角线、非流形与未知 key；Linux 运行只构造了共面交汇边。
