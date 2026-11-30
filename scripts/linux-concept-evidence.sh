@@ -25,7 +25,7 @@
 #                                          [--fonts DIR] [--out DIR]
 #                                          [--timeout SECONDS] [--at SECONDS]
 #                                          [--readback SECONDS]
-#                                          [--sequence concept|inference]
+#                                          [--sequence concept|inference|sticky]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -77,7 +77,8 @@ log="$out/host.log"
 case "$sequence" in
   concept) script="$root/scripts/lib/linux-concept/sequence.js" ;;
   inference) script="$root/scripts/lib/linux-concept/inference.js" ;;
-  *) fail "unknown --sequence: $sequence (concept|inference)" ;;
+  sticky) script="$root/scripts/lib/linux-concept/sticky.js" ;;
+  *) fail "unknown --sequence: $sequence (concept|inference|sticky)" ;;
 esac
 
 echo "[linux-concept] binary=$binary"
@@ -141,6 +142,21 @@ if seq == "inference":
             print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
         sys.exit(1)
     print("linux-concept-evidence: PASS (house.skp -> concept -> FollowMe -> face inference/vertex snap)")
+    sys.exit(0)
+if seq == "sticky":
+    problems = []
+    if data.get("failed"):
+        problems.append(f"script failed: {data['failed']}")
+    if not data.get("ok"):
+        problems.append("script ok=false")
+    print("linux-concept: base=" + json.dumps(data.get("base") or {}, ensure_ascii=False))
+    print("linux-concept: steps=" + json.dumps(data.get("steps") or [], ensure_ascii=False))
+    print("linux-concept: sticky=" + json.dumps(data.get("sticky") or {}, ensure_ascii=False))
+    if problems:
+        for problem in problems:
+            print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
+        sys.exit(1)
+    print("linux-concept-evidence: PASS (house.skp -> concept -> crossing LINE splits the crossed LINE)")
     sys.exit(0)
 base = data.get("base") or {}
 union = data.get("union") or {}

@@ -202,6 +202,7 @@ pub(crate) mod mesh_edit;
 pub(crate) mod mesh_solids;
 mod mesh_split;
 pub(crate) mod solids;
+mod sticky_edges;
 pub(crate) use mesh_solids::{classify_boolean_operand, BooleanOperand, MESH_TYPE_KEY};
 // `XEDGES`: copy the selected bodies' stored display edges into LINE rows (one
 // transaction / one undo step; no second geometry kernel).

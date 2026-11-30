@@ -350,15 +350,23 @@ impl Application {
                 });
             if let Some((start, end)) = line {
                 let line_id = EntityId(object.0);
+                // Sticky topology first: crossed LINE halves and mesh feature
+                // edges split at the intersection, so the face pass below sees
+                // the new boundary vertices.
+                let sticky = self.split_crossed_edges(command, line_id, start, end)?;
+                let sticky_done = sticky.is_some();
+                if let Some(sticky) = sticky {
+                    outcome.diagnostics.extend(sticky.diagnostics);
+                }
                 let split = self.split_mesh_face_by_line(command, start, end)?;
                 let split_done = split.is_some();
                 if let Some(split) = split {
                     outcome.diagnostics.extend(split.diagnostics);
                 }
-                // A line that does not split an existing body may still close a
-                // coplanar LINE loop; that loop becomes one open face row. The
-                // two behaviours never stack on one line.
-                if !split_done {
+                // A line that did not split a body or a crossed edge may still
+                // close a coplanar LINE loop; that loop becomes one open face
+                // row. The behaviours never stack on one line.
+                if !sticky_done && !split_done {
                     if let Some(face) = self.create_face_for_line(session, command, line_id)? {
                         outcome.diagnostics.extend(face.diagnostics);
                     }

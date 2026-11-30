@@ -118,3 +118,84 @@ pub(crate) fn a_segment_that_pierces_the_face_plane_is_refused_by_name() {
         .expect_err("a diagonal segment is not parallel to the face");
     assert!(error_text(error).contains("mesh.split_not_parallel"));
 }
+
+#[test]
+pub(crate) fn splitting_a_closed_edge_fans_both_triangles_and_keeps_the_volume() {
+    let key = cad_domain::mesh_edge_key(p(0.0, 0.0, 2.0), p(2.0, 0.0, 2.0));
+    let split = split_edge_at(&cube(), &key, p(1.0, 0.0, 2.0)).expect("split the top-front edge");
+    assert_eq!(split.triangles_before, 12);
+    assert_eq!(split.triangles_after, 14);
+    assert_eq!(split.mesh.vertices.len(), 9);
+    assert_eq!(split.vertex, 8);
+    assert_eq!(
+        classify(&weld(&split.mesh).unwrap()).class,
+        MeshClass::ClosedManifold
+    );
+    assert_eq!(signed_volume(&split.mesh), 8.0);
+    // The old edge key is gone; the two halves are distinct edges.
+    let welded = weld(&split.mesh).unwrap();
+    assert!(crate::edge_for_key(&welded, &key).is_err());
+}
+
+#[test]
+pub(crate) fn splitting_a_boundary_edge_keeps_the_shell_open() {
+    let key = cad_domain::mesh_edge_key(p(0.0, 0.0, 2.0), p(2.0, 0.0, 2.0));
+    let split = split_edge_at(&with_top_hole(), &key, p(1.0, 0.0, 2.0))
+        .expect("split the hole's boundary edge");
+    assert_eq!(split.triangles_after, split.triangles_before + 1);
+    assert_eq!(
+        classify(&weld(&split.mesh).unwrap()).class,
+        MeshClass::OpenShell
+    );
+}
+
+#[test]
+pub(crate) fn a_point_off_the_edge_is_refused_by_name() {
+    let key = cad_domain::mesh_edge_key(p(0.0, 0.0, 2.0), p(2.0, 0.0, 2.0));
+    let error = split_edge_at(&cube(), &key, p(1.0, 0.0, 1.0)).expect_err("off the edge");
+    assert!(error_text(error).contains("mesh.edge_split_off_edge"));
+}
+
+#[test]
+pub(crate) fn an_endpoint_split_is_refused_by_name() {
+    let key = cad_domain::mesh_edge_key(p(0.0, 0.0, 2.0), p(2.0, 0.0, 2.0));
+    let error = split_edge_at(&cube(), &key, p(0.0, 0.0, 2.0)).expect_err("endpoint");
+    assert!(error_text(error).contains("mesh.edge_split_at_endpoint"));
+}
+
+fn source(key: &str) -> Option<SubElementId> {
+    Some(SubElementId {
+        source_key: key.into(),
+        topology_revision: Revision(0),
+    })
+}
+
+#[test]
+pub(crate) fn a_non_manifold_edge_split_is_refused_by_name() {
+    let mesh = Mesh {
+        vertices: vec![
+            p(0.0, 0.0, 0.0),
+            p(1.0, 0.0, 0.0),
+            p(0.0, 1.0, 0.0),
+            p(0.0, 0.0, 1.0),
+            p(0.0, -1.0, 0.0),
+        ],
+        triangles: vec![[0, 1, 2], [1, 0, 3], [0, 1, 4]],
+        normals: Vec::new(),
+        face_sources: vec![source("a"), source("b"), source("c")],
+        colors: Vec::new(),
+        uvs: Vec::new(),
+        texture: None,
+        pbr: None,
+    };
+    let key = cad_domain::mesh_edge_key(p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0));
+    let error = split_edge_at(&mesh, &key, p(0.5, 0.0, 0.0)).expect_err("three fans");
+    assert!(error_text(error).contains("mesh.edge_split_non_manifold"));
+}
+
+#[test]
+pub(crate) fn an_unknown_edge_key_split_is_refused_by_name() {
+    let key = cad_domain::mesh_edge_key(p(9.0, 9.0, 9.0), p(8.0, 8.0, 8.0));
+    let error = split_edge_at(&cube(), &key, p(8.5, 8.5, 8.5)).expect_err("no such edge");
+    assert!(error_text(error).contains("mesh.edge_split_unknown"));
+}

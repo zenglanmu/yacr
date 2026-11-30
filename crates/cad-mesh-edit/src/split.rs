@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cad_domain::{CadResult, Mesh, Point3, SubElementId};
 
-use crate::topology::{classify, face_region, weld, MeshClass};
+use crate::topology::{classify, edge_for_key, face_region, weld, MeshClass};
 use crate::{invalid, unsupported};
 
 /// The result of splitting one source face.
@@ -684,4 +684,175 @@ fn point_in_triangle(p: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> bool
     let negative = d1 < -1e-18 || d2 < -1e-18 || d3 < -1e-18;
     let positive = d1 > 1e-18 || d2 > 1e-18 || d3 > 1e-18;
     !(negative && positive)
+}
+
+/// The result of splitting one mesh edge at an interior point.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeSplit {
+    /// The mesh with the new vertex and the adjacent triangles re-fanned.
+    pub mesh: Mesh,
+    /// The welded vertex index of the inserted point in the product.
+    pub vertex: u32,
+    /// Triangles before the split.
+    pub triangles_before: usize,
+    /// Triangles after the split (one extra per adjacent triangle).
+    pub triangles_after: usize,
+}
+
+/// Split one mesh edge at a point on it, keeping every adjacent triangle
+/// conforming.
+///
+/// The point must lie on the geometry-derived edge (within tolerance) and not at
+/// an endpoint. Each adjacent triangle is fanned into two, preserving its
+/// winding and `face_sources` key, so a closed mesh stays closed and an open
+/// boundary stays open. A non-manifold edge (more than two adjacent triangles)
+/// refuses instead of guessing which fan is intended.
+pub fn split_edge_at(mesh: &Mesh, key: &str, point: Point3) -> CadResult<EdgeSplit> {
+    if key.trim().is_empty() {
+        return Err(invalid(
+            "mesh.edge_split_key_empty",
+            "the edge key is empty",
+        ));
+    }
+    if !finite(point) {
+        return Err(invalid(
+            "mesh.edge_split_non_finite",
+            "the split point is not finite",
+        ));
+    }
+    if !key.starts_with("mesh:edge:") {
+        return Err(invalid(
+            "mesh.edge_split_not_an_edge",
+            format!("{key:?} is not a geometry-derived mesh edge key"),
+        ));
+    }
+    let welded = weld(mesh)?;
+    let (a, b) = edge_for_key(&welded, key).map_err(|_| {
+        invalid(
+            "mesh.edge_split_unknown",
+            format!("no welded triangle edge carries the key {key:?}"),
+        )
+    })?;
+    let pa = welded.vertices[a as usize];
+    let pb = welded.vertices[b as usize];
+    let direction = sub(pb, pa);
+    let length_squared = dot(direction, direction);
+    if length_squared <= 1e-24 {
+        return Err(invalid(
+            "mesh.edge_split_degenerate",
+            "the edge has zero length",
+        ));
+    }
+    let t = dot(sub(point, pa), direction) / length_squared;
+    let scale = welded.vertices.iter().fold(1.0_f64, |max, p| {
+        max.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
+    });
+    let tolerance = 1e-6 * scale;
+    if !(0.0..=1.0).contains(&t) {
+        return Err(invalid(
+            "mesh.edge_split_off_edge",
+            "the split point is not on the edge segment",
+        ));
+    }
+    let projected = add(pa, mul(direction, t));
+    if distance(projected, point) > tolerance {
+        return Err(invalid(
+            "mesh.edge_split_off_edge",
+            "the split point is not on the edge segment",
+        ));
+    }
+    let extent = length_squared.sqrt();
+    if t * extent <= tolerance || (1.0 - t) * extent <= tolerance {
+        return Err(invalid(
+            "mesh.edge_split_at_endpoint",
+            "the split point coincides with an edge endpoint",
+        ));
+    }
+    let adjacent: Vec<usize> = welded
+        .triangles
+        .iter()
+        .enumerate()
+        .filter(|(_, triangle)| triangle.contains(&a) && triangle.contains(&b))
+        .map(|(index, _)| index)
+        .collect();
+    if adjacent.is_empty() {
+        return Err(invalid(
+            "mesh.edge_split_unknown",
+            "no triangle uses this edge",
+        ));
+    }
+    if adjacent.len() > 2 {
+        return Err(unsupported(
+            "mesh.edge_split_non_manifold",
+            format!(
+                "{} triangles share this edge; a non-manifold edge has no single fan",
+                adjacent.len()
+            ),
+        ));
+    }
+    let before_count = welded.triangles.len();
+    let new_vertex = welded.vertices.len() as u32;
+    let mut vertices = welded.vertices.clone();
+    vertices.push(projected);
+    let mut triangles = Vec::with_capacity(before_count + adjacent.len());
+    let mut sources = Vec::with_capacity(before_count + adjacent.len());
+    for (index, triangle) in welded.triangles.iter().enumerate() {
+        if !adjacent.contains(&index) {
+            triangles.push(*triangle);
+            sources.push(welded.face_sources[index].clone());
+            continue;
+        }
+        let opposite = *triangle
+            .iter()
+            .find(|corner| **corner != a && **corner != b)
+            .expect("a triangle on this edge has a third corner");
+        // Walk the edge in the order the triangle stores it, so both fans keep
+        // the original winding.
+        let start = triangle.iter().position(|corner| *corner == a).unwrap();
+        let end = triangle.iter().position(|corner| *corner == b).unwrap();
+        let (from, to) = if (start + 1) % 3 == end {
+            (a, b)
+        } else {
+            (b, a)
+        };
+        triangles.push([from, new_vertex, opposite]);
+        triangles.push([new_vertex, to, opposite]);
+        let source = welded.face_sources[index].clone();
+        sources.push(source.clone());
+        sources.push(source);
+    }
+    let product = Mesh {
+        vertices,
+        triangles,
+        normals: Vec::new(),
+        face_sources: sources,
+        colors: Vec::new(),
+        uvs: Vec::new(),
+        texture: None,
+        pbr: None,
+    };
+    let product_welded = weld(&product)?;
+    let before_class = classify(&welded).class;
+    let after_class = classify(&product_welded).class;
+    if before_class != after_class {
+        return Err(invalid(
+            "mesh.edge_split_non_conforming",
+            format!(
+                "the edge split changed the topology from {} to {}",
+                before_class.as_str(),
+                after_class.as_str()
+            ),
+        ));
+    }
+    Ok(EdgeSplit {
+        triangles_before: before_count,
+        triangles_after: product.triangles.len(),
+        vertex: new_vertex,
+        mesh: product,
+    })
+}
+
+fn distance(a: Point3, b: Point3) -> f64 {
+    let d = sub(a, b);
+    dot(d, d).sqrt()
 }

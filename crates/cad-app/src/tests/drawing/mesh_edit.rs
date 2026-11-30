@@ -564,7 +564,7 @@ fn erase_on_a_boundary_mesh_edge_removes_its_face_and_undo_restores_it() {
 }
 
 #[test]
-fn a_line_drawn_across_a_concept_mesh_face_splits_it_in_a_second_undo_step() {
+fn a_line_drawn_across_a_concept_mesh_face_splits_it_and_the_crossed_edges_in_undo_steps() {
     let (mut app, mut session, id) = app_with_mesh_domain(
         cube_mesh(true),
         Some(cad_domain::ApplicationDomain::Concept),
@@ -596,14 +596,47 @@ fn a_line_drawn_across_a_concept_mesh_face_splits_it_in_a_second_undo_step() {
         .collect();
     assert_eq!(keys.len(), 2, "the drawn line created a second source face");
 
-    // Undo 1: the split goes away, the drawn LINE stays.
+    // Undo 1: the face split goes away, the sticky boundary-edge split and the
+    // drawn LINE stay.
     execute(
         &mut app,
         &mut session,
         CommandId::Undo,
         CommandPayload::None,
     )
-    .expect("undo the split");
+    .expect("undo the face split");
+    let after_face_undo = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(id)
+        .and_then(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) => Some(mesh.clone()),
+            _ => None,
+        })
+        .expect("the mesh row");
+    assert_eq!(after_face_undo.triangles.len(), 16);
+    let retained_keys: std::collections::BTreeSet<&str> = after_face_undo
+        .face_sources
+        .iter()
+        .filter_map(|source| source.as_ref().map(|id| id.source_key.as_str()))
+        .collect();
+    assert_eq!(retained_keys.len(), 1, "only the original top key remains");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entities()
+            .count(),
+        2,
+        "the LINE row remains after undoing the face split"
+    );
+
+    // Undo 2: the sticky edge split goes away, the LINE stays.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo the sticky edge split");
     let restored = app.workspace.documents[&DocumentId(1)]
         .drawing
         .entity(id)
@@ -618,11 +651,10 @@ fn a_line_drawn_across_a_concept_mesh_face_splits_it_in_a_second_undo_step() {
             .drawing
             .entities()
             .count(),
-        2,
-        "the LINE row remains after undoing the split"
+        2
     );
 
-    // Undo 2: the line itself goes away.
+    // Undo 3: the line itself goes away.
     execute(
         &mut app,
         &mut session,
@@ -825,4 +857,140 @@ fn a_duplicate_closing_line_does_not_stack_a_second_face() {
         .map(|entity| entity.id)
         .collect();
     assert_eq!(faces.len(), 1);
+}
+
+#[test]
+fn a_concept_line_crossing_an_existing_line_splits_it_at_the_intersection() {
+    let (mut app, mut session) = app_without_geometry(Some(cad_domain::ApplicationDomain::Concept));
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    let crossing = draw_line(
+        &mut app,
+        &mut session,
+        p3(1.0, -1.0, 0.0),
+        p3(1.0, 1.0, 0.0),
+    );
+    assert!(crossing
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "sticky.line_split"));
+    let mut endpoints: Vec<(Point3, Point3)> = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => Some((*start, *end)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(endpoints.len(), 3, "the crossed line became two halves");
+    let intersection = p3(1.0, 0.0, 0.0);
+    let touching = endpoints
+        .iter()
+        .filter(|(start, end)| *start == intersection || *end == intersection)
+        .count();
+    assert_eq!(touching, 2, "both halves end at the intersection");
+    endpoints.sort_by(|left, right| left.0.x.partial_cmp(&right.0.x).unwrap());
+    assert_eq!(endpoints[0].1, intersection);
+    assert_eq!(endpoints[2].0, intersection);
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo the split");
+    let lines: Vec<(Point3, Point3)> = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => Some((*start, *end)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        lines.len(),
+        2,
+        "the original line is restored, the new one stays"
+    );
+    assert!(lines
+        .iter()
+        .any(|(start, end)| *start == p3(0.0, 0.0, 0.0) && *end == p3(2.0, 0.0, 0.0)));
+}
+
+#[test]
+fn a_concept_line_starting_on_an_existing_line_splits_it_at_the_t_junction() {
+    let (mut app, mut session) = app_without_geometry(Some(cad_domain::ApplicationDomain::Concept));
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    let t = draw_line(&mut app, &mut session, p3(1.0, 0.0, 0.0), p3(1.0, 1.0, 0.0));
+    assert!(t
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "sticky.line_split"));
+    let lines: Vec<(Point3, Point3)> = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => Some((*start, *end)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines
+        .iter()
+        .any(|(start, end)| *start == p3(1.0, 0.0, 0.0) && *end == p3(1.0, 1.0, 0.0)));
+}
+
+#[test]
+fn a_concept_line_crossing_a_mesh_edge_splits_the_edge_and_keeps_the_mesh_closed() {
+    let (mut app, mut session, id) = app_with_mesh_domain(
+        cube_mesh(true),
+        Some(cad_domain::ApplicationDomain::Concept),
+    );
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateLine,
+        CommandPayload::Points(vec![p3(1.0, -1.0, 2.0), p3(1.0, 1.0, 2.0)]),
+    )
+    .expect("LINE across the top-front edge");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.edge_split"));
+    let mesh = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(id)
+        .and_then(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) => Some(mesh.clone()),
+            _ => None,
+        })
+        .expect("the mesh row");
+    assert_eq!(mesh.vertices.len(), 9, "one intersection vertex");
+    assert_eq!(
+        mesh.triangles.len(),
+        14,
+        "the two adjacent triangles fanned"
+    );
+    assert_eq!(
+        cad_mesh_edit::classify(&cad_mesh_edit::weld(&mesh).unwrap()).class,
+        cad_mesh_edit::MeshClass::ClosedManifold
+    );
+    assert!((signed_volume(&mesh) - 8.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_concept_line_starting_on_an_existing_endpoint_does_not_split_it() {
+    let (mut app, mut session) = app_without_geometry(Some(cad_domain::ApplicationDomain::Concept));
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    let meeting = draw_line(&mut app, &mut session, p3(2.0, 0.0, 0.0), p3(2.0, 1.0, 0.0));
+    assert!(!meeting
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "sticky.line_split"));
+    let lines = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
+        .count();
+    assert_eq!(lines, 2, "an endpoint meeting is not a split");
 }
