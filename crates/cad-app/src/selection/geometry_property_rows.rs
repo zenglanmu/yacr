@@ -1,6 +1,27 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+use std::collections::BTreeSet;
+
+/// The number of distinct persisted source faces, or no row at all when the
+/// mesh carries no face identity.
+///
+/// `0` would read as "this mesh has no faces", which is false for a mesh that
+/// simply was not built from SketchUp faces; omitting the row is the honest
+/// answer. The same key is what `ERASE`/`PAINT`/`PRESSPULL` address.
+fn face_rows(mesh: &cad_domain::Mesh) -> Vec<PropertyRow> {
+    let distinct: BTreeSet<&str> = mesh
+        .face_sources
+        .iter()
+        .filter_map(|source| source.as_ref().map(|id| id.source_key.as_str()))
+        .collect();
+    if distinct.is_empty() {
+        Vec::new()
+    } else {
+        vec![PropertyRow::new("faces", distinct.len().to_string())]
+    }
+}
+
 /// Geometry-specific basics for each supported semantic geometry.
 ///
 /// Only true, computed values are emitted. Curved lengths are not invented
@@ -68,10 +89,18 @@ pub(crate) fn geometry_property_rows(geometry: &SemanticGeometry) -> Vec<Propert
         // rows keeps the shared identity/space/layer rows and adds no new i18n
         // key that nothing can edit yet.
         SemanticGeometry::AttributeDefinition(_) => Vec::new(),
-        SemanticGeometry::Mesh(mesh) => vec![
-            PropertyRow::new("vertices", mesh.vertices.len().to_string()),
-            PropertyRow::new("triangles", mesh.triangle_count().to_string()),
-        ],
+        SemanticGeometry::Mesh(mesh) => {
+            let mut rows = vec![PropertyRow::new(
+                "vertices",
+                mesh.vertices.len().to_string(),
+            )];
+            rows.extend(face_rows(mesh));
+            rows.push(PropertyRow::new(
+                "triangles",
+                mesh.triangle_count().to_string(),
+            ));
+            rows
+        }
         SemanticGeometry::Insert { block, .. } => {
             vec![PropertyRow::new("block", block.0.to_string())]
         }
@@ -197,10 +226,18 @@ pub(crate) fn geometry_property_rows(geometry: &SemanticGeometry) -> Vec<Propert
         // Stored display-cache facts only. The body's source class lives in the
         // entity `type_key` (it is not re-derived from the geometry), and no
         // volume/area row is invented from the display tessellation.
-        SemanticGeometry::Body3d(body) => vec![
-            PropertyRow::new("vertices", body.display.mesh.vertices.len().to_string()),
-            PropertyRow::new("triangles", body.display.mesh.triangle_count().to_string()),
-        ],
+        SemanticGeometry::Body3d(body) => {
+            let mut rows = vec![PropertyRow::new(
+                "vertices",
+                body.display.mesh.vertices.len().to_string(),
+            )];
+            rows.extend(face_rows(&body.display.mesh));
+            rows.push(PropertyRow::new(
+                "triangles",
+                body.display.mesh.triangle_count().to_string(),
+            ));
+            rows
+        }
     }
 }
 pub(crate) fn point_label(p: Point3) -> String {

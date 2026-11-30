@@ -210,6 +210,59 @@ impl Application {
         })
     }
 
+    /// `ERASE` on mesh face sub-elements; `None` keeps the whole-entity path.
+    ///
+    /// The Eraser removes the selected source faces in one transaction/undo
+    /// step. The mesh row stays (its other faces are the geometry); erasing the
+    /// last face is refused by the edit layer so an invisible empty row is never
+    /// left behind. Whole-object and face selections cannot be mixed: the
+    /// command would otherwise half-delete an object and half-edit a mesh.
+    pub(crate) fn erase_mesh_sub_elements(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let refs = session.selection.refs().to_vec();
+        if refs.iter().any(|reference| reference.sub_element.is_none()) {
+            return Err(invalid(
+                "mesh.erase_mixed_selection",
+                "ERASE cannot combine whole objects with mesh face selections; erase one kind at \
+                 a time",
+            ));
+        }
+        let targets = {
+            let document = self
+                .workspace
+                .documents
+                .get(&command.document)
+                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+            resolve_mesh_targets(document.drawing.as_ref(), command.document, &refs)?
+        };
+        let mut edits = Vec::with_capacity(targets.len());
+        let mut diagnostics = Vec::with_capacity(targets.len());
+        for (entity, keys) in targets {
+            let mesh = mesh_geometry(&entity).expect("resolve_mesh_targets checked the geometry");
+            let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+            let erased = cad_mesh_edit::erase_faces(mesh, &keys)?;
+            diagnostics.push(Diagnostic {
+                object: Some(ObjectId(entity.id.0)),
+                code: "mesh.erase_faces".into(),
+                message: format!(
+                    "erased {} source face(s) and {} triangle(s); {} triangle(s) remain",
+                    erased.faces_removed, erased.triangles_removed, erased.triangles_remaining
+                ),
+            });
+            edits.push((entity.id, erased.mesh));
+        }
+        let outcome =
+            self.commit_mesh_edits(command.document, edits, "erase mesh faces", diagnostics)?;
+        // The picked face key no longer exists, so keeping the old sub-element
+        // ref would leave a dangling selection that resolves to geometry the
+        // document does not have.
+        session.selection.clear();
+        Ok(outcome)
+    }
+
     /// `MOVE` on mesh face/edge refs; `None` keeps the ordinary whole-entity path.
     pub(crate) fn move_mesh_faces(
         &mut self,

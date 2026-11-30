@@ -354,6 +354,7 @@
   "properties.row.end": "End",
   "properties.row.length": "Length",
   "properties.row.vertices": "Vertices",
+  "properties.row.faces": "Faces",
   "properties.row.closed": "Closed",
   "properties.row.bulges": "Bulges",
   "properties.row.center": "Center",

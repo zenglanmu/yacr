@@ -28,7 +28,8 @@ mod topology;
 
 pub use fill::{fill_holes, require_filled, FillHolesResult, HoleReport};
 pub use region::{
-    extrude_faces, is_closed, move_edges, move_faces, region_for, report, smooth, subdivide,
+    erase_faces, extrude_faces, is_closed, move_edges, move_faces, region_for, report, smooth,
+    subdivide, FaceErase,
 };
 pub use topology::{
     boundary_loops, classify, edge_for_key, edges, face_region, face_region_triangles,

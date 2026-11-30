@@ -354,6 +354,7 @@
   "properties.row.end": "终点",
   "properties.row.length": "长度",
   "properties.row.vertices": "顶点数",
+  "properties.row.faces": "面数",
   "properties.row.closed": "闭合",
   "properties.row.bulges": "凸度段数",
   "properties.row.center": "中心",

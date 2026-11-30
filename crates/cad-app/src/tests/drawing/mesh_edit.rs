@@ -341,3 +341,106 @@ fn meshcap_on_a_closed_mesh_refuses_without_writing() {
     assert_eq!(revision(&app), Revision(0));
     assert!(!app.can_undo(&DocumentId(1)));
 }
+
+#[test]
+fn erase_on_a_mesh_face_removes_only_that_face_and_undo_restores_it() {
+    let (mut app, mut session, id) = app_with_mesh(cube_mesh(true));
+    select(&mut session, vec![face_ref(id)]);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::EraseEntities,
+        CommandPayload::None,
+    )
+    .expect("ERASE on a mesh face");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.erase_faces"));
+    let mesh = stored_mesh(&app);
+    assert_eq!(
+        mesh.triangles.len(),
+        10,
+        "the top quad (2 triangles) is gone"
+    );
+    assert!(mesh
+        .face_sources
+        .iter()
+        .all(|source| source.as_ref().is_none_or(|id| id.source_key != "top")));
+    assert!(
+        session.selection.is_empty(),
+        "the erased face key must not stay selected"
+    );
+    assert!(app.can_undo(&DocumentId(1)));
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("UNDO the face erase");
+    assert_eq!(stored_mesh(&app).triangles.len(), 12);
+    assert!(stored_mesh(&app)
+        .face_sources
+        .iter()
+        .any(|source| source.as_ref().is_some_and(|id| id.source_key == "top")));
+}
+
+#[test]
+fn erase_on_an_unknown_mesh_face_refuses_by_name_and_keeps_the_document() {
+    let (mut app, mut session, id) = app_with_mesh(cube_mesh(true));
+    let missing = SelectionRef {
+        document: DocumentId(1),
+        entity: id,
+        instance: InstancePath::default(),
+        sub_element: Some(SubElementId {
+            source_key: "missing".into(),
+            topology_revision: Revision(0),
+        }),
+    };
+    select(&mut session, vec![missing]);
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::EraseEntities,
+        CommandPayload::None,
+    )
+    .expect_err("no triangle carries the key");
+    assert!(refusal(error).contains("mesh.erase_face_unknown"));
+    assert_eq!(stored_mesh(&app).triangles.len(), 12);
+    assert_eq!(revision(&app), Revision(0));
+}
+
+#[test]
+fn erase_cannot_mix_a_mesh_face_with_a_whole_object() {
+    let (mut app, mut session, id) = app_with_mesh(cube_mesh(true));
+    select(&mut session, vec![face_ref(id), whole_ref(id)]);
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::EraseEntities,
+        CommandPayload::None,
+    )
+    .expect_err("mixed kinds are ambiguous");
+    assert!(refusal(error).contains("mesh.erase_mixed_selection"));
+    assert_eq!(stored_mesh(&app).triangles.len(), 12);
+    assert_eq!(revision(&app), Revision(0));
+}
+
+#[test]
+fn erase_on_a_whole_mesh_row_still_deletes_the_row() {
+    let (mut app, mut session, id) = app_with_mesh(cube_mesh(true));
+    select(&mut session, vec![whole_ref(id)]);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::EraseEntities,
+        CommandPayload::None,
+    )
+    .expect("ERASE on a whole mesh row");
+    assert!(app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(id)
+        .is_none());
+}

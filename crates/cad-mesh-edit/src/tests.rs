@@ -7,6 +7,7 @@ use cad_domain::{CadError, Mesh, SubElementId};
 use crate::*;
 
 mod a_nested_island_is_filled_separately_from_the_fr;
+mod erase;
 mod p;
 pub(crate) use a_nested_island_is_filled_separately_from_the_fr::{
     a_closed_mesh_refuses_hole_filling_by_name, a_degenerate_hole_is_reported_and_left_open,

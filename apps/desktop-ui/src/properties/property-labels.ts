@@ -28,6 +28,7 @@ export function propertyRowLabel(t: CatalogTranslate, key: string): string {
     case 'end': return t('properties.row.end');
     case 'length': return t('properties.row.length');
     case 'vertices': return t('properties.row.vertices');
+    case 'faces': return t('properties.row.faces');
     case 'closed': return t('properties.row.closed');
     case 'bulges': return t('properties.row.bulges');
     case 'center': return t('properties.row.center');

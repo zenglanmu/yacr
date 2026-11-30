@@ -106,10 +106,112 @@ return (async function () {
       return row.selectable && row.id > minimumId && row.label.indexOf(needle) >= 0;
     });
   }
-  async function selectIds(ids, expected) {
+  function selectionRows(state) {
+    var rows = {};
+    ((state && state.selection && state.selection.rows) || []).forEach(function (row) {
+      rows[row.key] = row.value;
+    });
+    return rows;
+  }
+  async function selectEntity(entityId) {
+    await invoke('cad_select_entities', { entityIds: [entityId] });
+    return waitFor(function (s) { return s.selection && s.selection.count === 1; },
+      'select mesh row ' + entityId, 5000);
+  }
+  // The Eraser's face behaviour: click one face of the swept tube (the tube's
+  // centreline is above the still-present path LINE in a top view), read the
+  // whole-row vertices/faces/triangles from `cad_status.selection`, ERASE it,
+  // re-select the row to read the product, then UNDO and read it back.
+  async function eraseOneFace(points) {
+    var picked = null;
+    var rows = {};
+    var entity = null;
+    var key = null;
+    for (var pointIndex = 0; pointIndex < points.length; pointIndex += 1) {
+      if (!clickFrac(points[pointIndex][0], points[pointIndex][1])) continue;
+      await sleep(300);
+      picked = await status();
+      rows = selectionRows(picked);
+      // A click near a triangle edge resolves the edge sub-element first; the
+      // eraser-face slice needs a face key, so keep trying interior points.
+      if (rows.id && rows.sub_element && rows.sub_element.indexOf('mesh:edge:') !== 0) {
+        entity = Number(rows.id);
+        key = rows.sub_element;
+        break;
+      }
+    }
+    if (!entity || !key) {
+      box.steps.push({
+        step: 'erase-face',
+        picked: rows,
+        count: picked && picked.selection && picked.selection.count
+      });
+      box.eraseOk = false;
+      return;
+    }
+    var before = Number(rows.triangles);
+    var facesBefore = Number(rows.faces);
+    var ack = null;
+    try {
+      ack = await invoke('cad_command', { command: 'ERASE' });
+    } catch (eraseError) {
+      ack = 'threw: ' + String(eraseError);
+    }
+    var cleared = await waitFor(function (s) {
+      return s.selection && s.selection.count === 0;
+    }, 'erase face commit', 10000);
+    var erased = Boolean(cleared && cleared.selection && cleared.selection.count === 0 && !cleared.error);
+    if (!erased) {
+      // A refused ERASE must not be followed by UNDO: undo would remove the
+      // previous edit (the Follow Me body) instead of reverting this command.
+      box.eraseFace = {
+        entity: entity,
+        key: key,
+        ack: ack,
+        trianglesBefore: before,
+        facesBefore: facesBefore,
+        cleared: false,
+        error: (cleared && cleared.error) || null
+      };
+      box.eraseOk = false;
+      return;
+    }
+    var after = await selectEntity(entity);
+    var afterRows = selectionRows(after);
+    await invoke('cad_command', { command: 'UNDO' });
+    await sleep(400);
+    var restored = await selectEntity(entity);
+    var restoredRows = selectionRows(restored);
+    box.eraseFace = {
+      entity: entity,
+      key: key,
+      ack: ack,
+      trianglesBefore: before,
+      trianglesAfter: Number(afterRows.triangles),
+      facesBefore: facesBefore,
+      facesAfter: Number(afterRows.faces),
+      trianglesRestored: Number(restoredRows.triangles),
+      cleared: true,
+      error: (restored && restored.error) || null
+    };
+    box.eraseOk = Boolean(
+      Number.isFinite(before) &&
+      box.eraseFace.trianglesAfter === before - 2 &&
+      box.eraseFace.trianglesRestored === before
+    );
+  }
+  async function selectIds(ids, expected, expectType) {
+    // A previous selection can already have the same count, so the count alone
+    // does not prove this request was applied. An optional unmixed `type` row
+    // (e.g. two mesh rows -> "AcDbSubDMesh") distinguishes the new selection
+    // from the previous one without inventing an identity the status lacks.
     await invoke('cad_select_entities', { entityIds: ids });
-    return waitFor(function (s) { return s.selection && s.selection.count === expected; },
-      'select ' + expected, 5000);
+    return waitFor(function (s) {
+      if (!s.selection || s.selection.count !== expected) return false;
+      if (!expectType) return true;
+      var rows = selectionRows(s);
+      return rows.type === expectType;
+    }, 'select ' + expected, 5000);
   }
   async function followMe(minimumId) {
     var out = await outliner();
@@ -129,12 +231,20 @@ return (async function () {
     }
     var before = await status();
     var followAck = null;
-    try {
-      followAck = await invoke('cad_command', { command: 'FOLLOWME' });
-    } catch (followError) {
-      followAck = 'threw: ' + String(followError);
+    // The command is admitted on the wire but applied by the host tick. A submit
+    // that lands while the engine is already inside a pass can be deferred until
+    // the next pump; re-sending the same zero-point selector is idempotent (it
+    // just re-arms the same tool) and makes the evidence deterministic.
+    var started = null;
+    for (var attempt = 0; attempt < 4 && !(started && started.tool); attempt += 1) {
+      try {
+        followAck = await invoke('cad_command', { command: 'FOLLOWME' });
+      } catch (retryError) {
+        followAck = 'threw: ' + String(retryError);
+      }
+      started = await waitFor(function (s) { return s.tool != null; },
+        'followme start ' + attempt, 1500);
     }
-    var started = await waitFor(function (s) { return s.tool != null; }, 'followme start', 5000);
     if (started && started.tool != null) {
       await invoke('cad_command', { command: 'CONFIRM' });
     } else {
@@ -211,6 +321,10 @@ return (async function () {
     await draw('LINE', [[0.47, 0.50], [0.60, 0.35]]);
     await followMe(maxId);
 
+    // Eraser face slice on the second Follow Me body, before Union: the sweep
+    // tube's centreline midpoint is a top wall in the plan view.
+    await eraseOneFace([[0.521, 0.479], [0.484, 0.446], [0.51, 0.47], [0.50, 0.48], [0.53, 0.45]]);
+
     // The two new meshes are the rows above the baseline id; union them.
     var out = await outliner();
     var meshes = rowsAfter(out, maxId, 'AcDbSubDMesh');
@@ -221,7 +335,7 @@ return (async function () {
     }
     var pair = meshes.slice(-2);
     var selectedMeshes = await selectIds(
-      pair[0].selectIds.concat(pair[1].selectIds), 2);
+      pair[0].selectIds.concat(pair[1].selectIds), 2, 'AcDbSubDMesh');
     box.meshSelection = selectedMeshes && selectedMeshes.selection.count;
     var beforeUnion = await status();
     await invoke('cad_command', { command: 'UNION' });
@@ -244,7 +358,8 @@ return (async function () {
       box.union &&
       box.union.after === box.union.before - 1 &&
       box.union.meshRows.length === 1 &&
-      !box.union.error
+      !box.union.error &&
+      box.eraseOk
     );
     return box.ok ? 'concept-linux-ok' : 'concept-linux-not-ok';
   } catch (error) {

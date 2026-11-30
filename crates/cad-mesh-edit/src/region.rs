@@ -33,6 +33,102 @@ pub fn move_faces(mesh: &Mesh, keys: &[&str], delta: Point3) -> CadResult<Mesh> 
     press_pull(mesh, keys, delta)
 }
 
+/// The result of erasing one or more source faces from a mesh.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FaceErase {
+    /// The mesh with exactly the selected faces' triangles removed.
+    pub mesh: Mesh,
+    /// Distinct source faces that were found and removed.
+    pub faces_removed: usize,
+    /// Triangles removed (every triangle carrying one of the keys).
+    pub triangles_removed: usize,
+    /// Triangles left in the product.
+    pub triangles_remaining: usize,
+}
+
+/// Erase whole source faces from a mesh (the Eraser's face behaviour).
+///
+/// Face identity is the persisted `Mesh.face_sources` key, never a triangle
+/// index: the selected key's triangles are removed together, so one face is
+/// gone even when it is stored as two triangles. Vertices and per-vertex
+/// channels are kept untouched because only whole triangles leave; the
+/// per-triangle `face_sources` list is filtered in step with the triangles.
+///
+/// Erasing the last face is refused by name: this layer has no separate edge
+/// geometry, so an empty mesh row would be an invisible object instead of the
+/// edges SketchUp leaves behind. Erasing edges (the merge/heal path) is a
+/// separate operation and is refused here with its own code.
+pub fn erase_faces(mesh: &Mesh, keys: &[&str]) -> CadResult<FaceErase> {
+    let mut unique: BTreeSet<&str> = BTreeSet::new();
+    for key in keys {
+        if key.trim().is_empty() {
+            return Err(invalid("mesh.erase_face_key_empty", "a face key is empty"));
+        }
+        if key.starts_with("mesh:edge:") {
+            return Err(unsupported(
+                "mesh.erase_edges_not_implemented",
+                "this ERASE path removes mesh faces; erasing an edge (and merging the two faces \
+                 it bounds) is not implemented",
+            ));
+        }
+        unique.insert(key);
+    }
+    if unique.is_empty() {
+        return Err(invalid(
+            "mesh.erase_no_faces",
+            "ERASE needs at least one mesh face",
+        ));
+    }
+    if mesh.face_sources.len() != mesh.triangles.len() {
+        return Err(unsupported(
+            "mesh.face_identity_unavailable",
+            "the mesh has no per-triangle face identity to erase",
+        ));
+    }
+    for key in &unique {
+        if !mesh
+            .face_sources
+            .iter()
+            .any(|source| source.as_ref().is_some_and(|id| id.source_key == *key))
+        {
+            return Err(invalid(
+                "mesh.erase_face_unknown",
+                format!("no triangle carries source face {key:?}"),
+            ));
+        }
+    }
+    let triangles_before = mesh.triangles.len();
+    let mut triangles = Vec::with_capacity(triangles_before);
+    let mut face_sources = Vec::with_capacity(triangles_before);
+    for (triangle, source) in mesh.triangles.iter().zip(mesh.face_sources.iter()) {
+        let removed = source
+            .as_ref()
+            .is_some_and(|id| unique.contains(id.source_key.as_str()));
+        if removed {
+            continue;
+        }
+        triangles.push(*triangle);
+        face_sources.push(source.clone());
+    }
+    let triangles_removed = triangles_before - triangles.len();
+    if triangles.is_empty() {
+        return Err(invalid(
+            "mesh.erase_last_face",
+            "erasing these faces would leave a mesh with no face; erase the object instead",
+        ));
+    }
+    let mut product = mesh.clone();
+    product.triangles = triangles;
+    product.face_sources = face_sources;
+    let triangles_remaining = product.triangles.len();
+    Ok(FaceErase {
+        mesh: product,
+        faces_removed: unique.len(),
+        triangles_removed,
+        triangles_remaining,
+    })
+}
+
 /// Press/pull one planar face region by `distance` along its outward normal.
 pub fn extrude_faces(mesh: &Mesh, keys: &[&str], distance: f64) -> CadResult<Mesh> {
     if !distance.is_finite() {

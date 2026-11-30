@@ -8,11 +8,13 @@
 # script switches the domain, draws two Follow Me bodies with synthetic DOM
 # pointer events, selects rows through `cad_outliner`, runs `UNION`, and stashes
 # the real `cad_status`/`cad_outliner` results; this wrapper gates on the host's
-# logged read-back.
+# logged read-back. It also clicks one source face of a swept body, runs `ERASE`,
+# reads the reduced triangle count back, and `UNDO`s it.
 #
 # What it proves: the Linux host opens the SKP, the concept DOM/tool/command
-# lanes reach the same session, Follow Me creates meshes, and Union settles to one
-# body. What it does NOT prove: a real OS mouse (the pointer events are synthetic
+# lanes reach the same session, Follow Me creates meshes, the Eraser removes one
+# mesh face (and undo restores it), and Union settles to one body. What it does
+# NOT prove: a real OS mouse (the pointer events are synthetic
 # DOM events on `.native-input`), pixel/golden, performance, SketchUp/Trimble
 # semantics, or a committed/redistributable SKP (see fixtures/skp/SOURCE.md).
 #
@@ -140,11 +142,24 @@ if union.get("error"):
 print("linux-concept: base=" + json.dumps(base, ensure_ascii=False))
 print("linux-concept: steps=" + json.dumps(steps, ensure_ascii=False))
 print("linux-concept: union=" + json.dumps(union, ensure_ascii=False))
+print("linux-concept: erase=" + json.dumps(data.get("eraseFace") or {}, ensure_ascii=False))
+erase = data.get("eraseFace") or {}
+if not data.get("eraseOk"):
+    problems.append(f"eraser face check failed: {json.dumps(erase, ensure_ascii=False)}")
+if erase.get("trianglesBefore") is None or erase.get("trianglesAfter") is None:
+    problems.append("eraser triangle counts missing")
+elif erase["trianglesAfter"] != erase["trianglesBefore"] - 2:
+    problems.append(
+        f"eraser removed {erase['trianglesBefore'] - erase['trianglesAfter']} triangles, expected a 2-triangle face")
+elif not erase.get("cleared"):
+    problems.append("eraser did not clear the dead face selection")
+elif erase.get("trianglesRestored") != erase["trianglesBefore"]:
+    problems.append(f"UNDO left {erase.get('trianglesRestored')} triangles, expected {erase['trianglesBefore']}")
 if problems:
     for problem in problems:
         print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
     sys.exit(1)
-print("linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> Union)")
+print("linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> ERASE face + UNDO -> Union)")
 PY
 parse_status=$?
 if (( parse_status != 0 )); then

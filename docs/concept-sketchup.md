@@ -25,12 +25,13 @@
 
 | 状态 | 数量 | 占比 |
 |---|---:|---:|
-| `full` | 54 | **78.3%** |
-| `partial` | 15 | 21.7% |
+| `full` | 53 | **76.8%** |
+| `partial` | 16 | 23.2% |
 | `pending` | 0 | 0.0% |
 | 合计 | 69 | 100% |
 
-- **50% 线已满足**（54/69 = 78.3%）；`full` + `partial` = 69/69 = 100% 有真实命令（其中 `full` 仍只有 54/69 = 78.3%；`partial` 不是验收，见各行的边界）；工具层不再有 `pending`。
+- 69 个 toolbar 单元里已无 `pending`；**菜单仍有 7 个 pending 行**（HIDDENGEOMETRY、ARC2POINT、ARC3POINT、MATCHPHOTO、OUTLINER、EXTENSIONWAREHOUSE、SHORTCUTS），它们不计入这个分母。其中 MATCHPHOTO 与 OUTLINER 已有真实面板/命令，菜单行仍是 pending，属于**待收敛的入口不一致**，不是已完成的功能。
+- **50% 线已满足**（53/69 = 76.8%）；`full` + `partial` = 69/69 = 100% 有真实命令（其中 `full` 仍只有 53/69 = 76.8%；`partial` 不是验收，见各行的边界）；工具层不再有 `pending`。
 - `full` 的主体仍是二维制图/编辑/导航/文件命令；SketchUp 特有的网格核心已完成布尔/修复：
   `UNION`/`SUBTRACT`/`INTERSECT` 现在同时接受精确 `Body3d{Solid,Exact}` 与闭合网格
   （混合选择按 `boolean.operand_class_mismatch` 拒绝），`MESHREPAIR`/`MESHREBUILD` 修复闭合网格；
@@ -41,6 +42,12 @@
   轮廓/路径都保持原位、一次事务/一步撤销，拐角在角平分面上剪切，结果是单壳、外向、每面有
   `face_sources` 的 `AcDbSubDMesh`。轮廓可以是闭合直线 `LWPOLYLINE`、`LINE` 闭环或 `CIRCLE`
   （圆按 48 边形采样，SketchUp 的圆也是多边形）；弧线/bulge 轮廓、闭合路径与反向路径按名拒绝。
+  **网格面擦除**（2026-11-30，ADR-0106）：`ERASE` 不再把网格面子元素选择降级成整实体删除；
+  按 `Mesh.face_sources` key 删除该面的全部三角形，网格行、其余面与顶点通道保留，一次事务/
+  一步撤销，提交后清空悬挂的面选择。擦最后一个面按 `mesh.erase_last_face`、边 key 按
+  `mesh.erase_edges_not_implemented`、面/整实体混合按 `mesh.erase_mixed_selection` 具名拒绝；
+  `OOPS` 不恢复面（只有 `UNDO` 恢复）。Linux 客户端有真实点击证据，见
+  `docs/validation-linux-mesh-erase-2026-11-30.md`。
   **柔化边线**（2026-11-27，ADR-0064）：`SOFTENEDGES [<angle>]` 把所选三维体的
   `render_attributes.soften` 写成角度（默认 20°），渲染隐藏相邻面夹角 ≤ 阈值的边；无法与显示
   三角形匹配的边保持可见；一次写入一步撤销，元素行只在设置时写键（minor 21）。
@@ -149,7 +156,7 @@
   每个实体一个赋值，`PAINT <名称>` 涂当前选择（内置 12 色首次涂刷落成文档行），渲染在展开时
   用材质色覆盖实体颜色/透明度；一次表写入 = 一次 revision = 一步撤销，删除实体清掉赋值。
   边身份使用几何派生 `mesh:edge:<bits>` key，`MOVE` 可移动边；wire-only 边/跨多个三角形边的
-  stored polyline 仍不可编辑，因此本表的“75.4%”不是“SketchUp 已复刻七成半”的营销结论。
+  stored polyline 仍不可编辑，因此本表的“76.8%”不是“SketchUp 已复刻七成半”的营销结论。
 - **矩形→推拉的核心回路已闭环**（2026-11-27）：Push/Pull 在所选是闭合平面轮廓时（闭合直线
   LWPOLYLINE、LINE 闭环、单个 CIRCLE）先把轮廓拉成新的精确实体，再对实体继续推拉；轮廓本身
   仍是文档里的持久输入。轮廓必须平行 XY、沿 ±Z 拉伸（这是 `EXTRUDE` 的既有边界），其它平面
@@ -161,12 +168,12 @@
 
 ## 3. Toolbar 单元
 
-### Getting Started（15；full 12 / partial 2 / pending 1）
+### Getting Started（15；full 11 / partial 4 / pending 0）
 
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
 | Select | `SELECT` | full | 选择/框选；子元素选择受各命令模型限制 |
-| Eraser | `ERASE` | full | 删除实体；网格面级擦除未实现 |
+| Eraser | `ERASE` | partial | 删除整实体；选中网格面（`Mesh.face_sources` key）时删除该面的全部三角形，网格行与其余面保留，一次事务/一步撤销，提交后清空选择；擦掉最后一个面按 `mesh.erase_last_face` 拒绝（本层无独立边几何）；`mesh:edge:` 边按 `mesh.erase_edges_not_implemented` 拒绝（边擦除/共面合并未实现）；面选择与整实体选择混合按 `mesh.erase_mixed_selection` 拒绝（ADR-0106） |
 | Line | `LINE` | full | CAD 线；SketchUp 的“边自动切分面”未建模 |
 | Arc | `ARC` | full | 三点/起点-圆心-端点等既有 ARC 形式 |
 | Rectangle | `RECTANG` | full | |
@@ -181,7 +188,7 @@
 | Pan | `PAN` | full | |
 | Zoom Extents | `FIT` | full | |
 
-### Drawing（8；full 6 / partial 1 / pending 1）
+### Drawing（8；full 6 / partial 2 / pending 0）
 
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
@@ -201,12 +208,12 @@
 | Move | `MOVE` | full | |
 | Push/Pull | `PRESSPULL` | full | 精确面或带 `face_sources` 的网格面；**所选为闭合平面轮廓时把轮廓拉成新精确实体**（矩形/圆的第一次推拉，走 `EXTRUDE` 的同一命令与事务，轮廓保持原位）；无面身份且非轮廓时拒绝；边移动由 `MOVE` 处理 |
 | Rotate | `ROTATE` | full | |
-| Follow Me | `FOLLOWME` | full | 把所选闭合直线轮廓沿所选开放直线路径扫掠成闭合网格体（拐角按角平分面剪切、两端封盖，一面一个 `face_sources` 身份，可继续 `PRESSPULL`）；不支持圆/弧轮廓（投影会变椭圆）、闭合路径、通过点选路径面驱动 |
+| Follow Me | `FOLLOWME` | full | 把所选闭合直线轮廓沿所选开放直线路径扫掠成闭合网格体（拐角按角平分面剪切、两端封盖，一面一个 `face_sources` 身份，可继续 `PRESSPULL`）；`CIRCLE` 轮廓按 48 边形采样；弧线/bulge 轮廓（投影会变椭圆）、闭合路径、通过点选路径面驱动 |
 | Scale | `SCALE` | full | |
 | Mirror/Flip | `MIRROR` / `FLIP` | partial | `MIRROR` 是 CAD 镜像（保留原件、新增副本）；`FLIP X\|Y\|Z`（`RED/GREEN/BLUE`）是 SketchUp Flip Along：绕**选择包围盒中心**、垂直于该轴的平面**原地**反射（源删除 + 镜像副本，一次事务/一步撤销，文字字形真反射）。**边界**：副本获得新 entity id（不是同一 group/component 对象身份）；块定义成员/子图元按名拒绝；`MIRROR` 与 `FLIP` 的选区/显示属性继承差异沿用既有规则 |
 | Offset | `OFFSET` | full | 二维 |
 
-### Construction（6；full 3 / partial 1 / pending 2）
+### Construction（6；full 3 / partial 3 / pending 0）
 
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
@@ -217,7 +224,7 @@
 | Axes | `UCS` | full | 会话坐标轴 |
 | 3D Text | `TEXT3D` | partial | `TEXT3D <x> <y> <z> <height> <extrusion> <font\|-> <text>`：用宿主已安装的 outline 字体引擎取**已填充字形面**（与显示/TXTEXP 同一份），挤成 `AcDbSubDMesh`（上下盖 + 每个边界边侧墙），一次事务/一步撤销；SHX 描边字体按 `text3d.not_solid` 拒绝、超出预算按 `text3d.budget` 拒绝；无字体选择对话框、旋转/对齐/斜体/描边、截面或圆角 |
 
-### Camera（9；full 6 / pending 3）
+### Camera（9；full 6 / partial 3 / pending 0）
 
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
@@ -236,7 +243,7 @@
 七个标准视图（top/bottom/front/back/left/right/isometric）由 `STANDARD_VIEWS` 与
 `cad_set_view` 承担。
 
-### Solid Tools（6；full 3 / pending 3）
+### Solid Tools（6；full 3 / partial 3 / pending 0）
 
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
@@ -256,7 +263,7 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 
 | 面板 | 状态 | 边界 |
 |---|---|---|
-| Entity Info | full | 属性行来自 `PropertyRow`；网格行有限 |
+| Entity Info | full | 属性行来自 `PropertyRow`；带 `face_sources` 的网格新增只读 `faces` 行（distinct source key 数），无面身份的网格不显示该行而不是显示 0 |
 | Components | partial | 真实面板：列出块定义（名称 + 成员数）；每行 **Insert** 走 `INSERT <name>`（块名预先交给捕获，点一下就放置），名称输入 + **Create from selection** 走 `BLOCK <name>`（基点点一下即定义）；命令层仍负责未知块/空选择/重名等具名拒绝。**未建模**：组件缩略图、右键替换/重载、嵌套组件的就地编辑、拖放与组件浏览器搜索；面板只列出前 12 个（`cad_status.blocks` 的上限） |
 | Styles | partial | 真实面板：两行 `WIREFRAME`/`SHADED` 走既有 `VSCURRENT <token>`（当前 token 高亮，来自 `cad_status.visualStyle`），另保留界面主题切换、**实体边线** 开关（`EDGES`，`cad_status.bodyEdges`；保留填充、隐藏 body 边线覆盖层，独立线实体不受影响）与 **边线颜色**（`EDGECOLOR DEFAULT|<r> <g> <b>`；带存储边线的 body 拆成彩色 line fragment，`cad_status.bodyEdgeColor`）。**未建模**：基于材质/贴图的 SketchUp 样式、profiles/深度提示/端点/背景等其它边/面开关、样式库保存/缩略图/水印；界面主题不是 SketchUp Style |
 | Tags | full | 走图层面板 |
@@ -300,10 +307,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `YACR_PROBE_CAD_SCRIPT_FILE` 在真实 `app-linux`（Wayland `native-below`，Quadro P620 /
   Vulkan / Mailbox）中打开本地 `house.skp`（66 个预览实体），切到 `concept`，用 synthetic
   DOM pointer events 画两组矩形轮廓 + LINE 路径，两次 Follow Me 各生成一个
-  `AcDbSubDMesh`，再 `UNION` 成**一个**结果体（实体 `72→71`，网格行 `2→1`）。取点前按
-  `cad_status.snapEnabled` 关闭 object snap，避免房屋存储边把第二个轮廓吸成非平面。
-  **不是 OS 鼠标**、不是像素/性能或 SketchUp/Trimble 验收；`house.skp` 仅本地
-  （`.gitignore`，入库许可未确认）。详见 `docs/validation-linux-concept-2026-11-30.md`。
+  `AcDbSubDMesh`；点击一个 `followme.wall.0.3` 面并 `ERASE`（三角形 `12→10`、面 `6→5`，选择清空，
+  `UNDO` 恢复 `12`），再把两个 `AcDbSubDMesh` `UNION` 成**一个**结果体（实体 `72→71`，
+  网格行 `2→1`）。取点前按 `cad_status.snapEnabled` 关闭 object snap，避免房屋存储边把
+  第二个轮廓吸成非平面。**不是 OS 鼠标**、不是像素/性能或 SketchUp/Trimble 验收；
+  `house.skp` 仅本地（`.gitignore`，入库许可未确认）。详见
+  `docs/validation-linux-concept-2026-11-30.md` 与
+  `docs/validation-linux-mesh-erase-2026-11-30.md`。
 - **Web 概念域点击验收（2026-11-30）**：`scripts/web-ui-concept-case.cjs`（接入
   `scripts/web-ui-smoke.cjs`）用真实点击覆盖：域切换、69 个工具单元、9 个菜单、13 个托盘
   面板、`Line`/`Rectangle`/`Erase`、**两次 Follow Me**（点击画矩形轮廓 + LINE 路径 →

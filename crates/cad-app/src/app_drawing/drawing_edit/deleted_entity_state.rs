@@ -156,6 +156,28 @@ impl Application {
                 "ERASE needs a non-empty selection".into(),
             ));
         }
+        // P-MESH: a selection that resolves to mesh faces edits those faces
+        // instead of deleting the row. A whole-object ref is left to the delete
+        // path below, including the historical whole-entity fallback for a
+        // non-mesh sub-element.
+        let erases_mesh_faces =
+            self.workspace
+                .documents
+                .get(&command.document)
+                .is_some_and(|document| {
+                    refs.iter().any(|reference| {
+                        reference.sub_element.is_some()
+                            && document
+                                .drawing
+                                .entity(reference.entity)
+                                .is_some_and(|entity| {
+                                    crate::app_drawing::mesh_edit::mesh_geometry(entity).is_some()
+                                })
+                    })
+                });
+        if erases_mesh_faces {
+            return self.erase_mesh_sub_elements(session, command);
+        }
         let (changes, diagnostics, states) =
             self.delete_entity_refs_with_state(command.document, &refs, "ERASE")?;
         // OOPS state is recorded **only after** the delete transaction committed
