@@ -42,6 +42,11 @@
   轮廓/路径都保持原位、一次事务/一步撤销，拐角在角平分面上剪切，结果是单壳、外向、每面有
   `face_sources` 的 `AcDbSubDMesh`。轮廓可以是闭合直线 `LWPOLYLINE`、`LINE` 闭环或 `CIRCLE`
   （圆按 48 边形采样，SketchUp 的圆也是多边形）；弧线/bulge 轮廓、闭合路径与反向路径按名拒绝。
+  **文档纹理库读取**（2026-11-30，ADR-0111）：`cad_textures` / `kind:"textures"` 走宿主读取
+  seam，列出文档 `textures/<key>` 的 key 与字节数（≤1024 行，`total`/`truncated` 诚实），
+  不解码、不返回字节；无文档为空列表，无 lane 的载体按 `unsupported-runtime: textures` 拒绝。
+  纹理目前只由 glTF/SKP 连接器导入；**独立纹理文件导入、材质行纹理、赋给实体/面、UV 生成**
+  仍未实现。Linux 客户端有真实读取证据，见 `docs/validation-linux-mesh-materials-2026-11-30.md`。
   **粘性边拓扑**（2026-11-30，ADR-0110）：概念域 `LINE` 提交后、切分面/建环面之前，先切分
   被新线穿过的共面边：已有 `LINE` 在交点处替换成两段（一个事务，`sticky.line_split`）；
   闭合网格的**特征边**（边界边或两侧 key 不同）插入顶点并扇开相邻三角形（`mesh.edge_split`，
@@ -294,7 +299,7 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 | Styles | partial | 真实面板：两行 `WIREFRAME`/`SHADED` 走既有 `VSCURRENT <token>`（当前 token 高亮，来自 `cad_status.visualStyle`），另保留界面主题切换、**实体边线** 开关（`EDGES`，`cad_status.bodyEdges`；保留填充、隐藏 body 边线覆盖层，独立线实体不受影响）与 **边线颜色**（`EDGECOLOR DEFAULT|<r> <g> <b>`；带存储边线的 body 拆成彩色 line fragment，`cad_status.bodyEdgeColor`）。**未建模**：基于材质/贴图的 SketchUp 样式、profiles/深度提示/端点/背景等其它边/面开关、样式库保存/缩略图/水印；界面主题不是 SketchUp Style |
 | Tags | full | 走图层面板 |
 | Instructor | full | 工具提示/步骤 |
-| Materials | partial | 托盘真实列出**文档自己的**材质（`cad_materials` / `kind:"materials"`：名称、sRGB 色、透明度；来自 `tables/materials.json`）并可直接 `PAINT <name>` 重涂；下方保留内置 12 色调色板（首次涂刷落成文档行），`MATERIALS` 报告仍可用。**逐面涂刷**：选中网格面（pick 的 `SubElementId` / `Mesh.face_sources` key）时只涂该面，材质表行的 `faces` 快照（minor 25）；渲染器按材质把网格拆成多个 fragment（未涂面保留实体颜色，透明材质乘实体 alpha），陈旧 face key 不重映射并报 `representation.material_face_inert`。**编辑器**：`MATERIAL <name> RENAME|COLOR|TRANSPARENCY|DELETE` 直接改文档材质行（rename 保 seq/赋值；delete 清实体与面赋值；一步撤销）；面板文档材质行提供 **Edit**（名称/颜色/透明度，按变更字段各发一条命令；多字段保存是多步撤销）与 **Delete**。**未建模**：贴图/纹理、材质库、材质缩略图/拖放；整实体涂刷仍在 |
+| Materials | partial | 托盘真实列出**文档自己的**材质（`cad_materials` / `kind:"materials"`：名称、sRGB 色、透明度；来自 `tables/materials.json`）并可直接 `PAINT <name>` 重涂；下方保留内置 12 色调色板（首次涂刷落成文档行），`MATERIALS` 报告仍可用。**逐面涂刷**：选中网格面（pick 的 `SubElementId` / `Mesh.face_sources` key）时只涂该面，材质表行的 `faces` 快照（minor 25）；渲染器按材质把网格拆成多个 fragment（未涂面保留实体颜色，透明材质乘实体 alpha），陈旧 face key 不重映射并报 `representation.material_face_inert`。**编辑器**：`MATERIAL <name> RENAME|COLOR|TRANSPARENCY|DELETE` 直接改文档材质行（rename 保 seq/赋值；delete 清实体与面赋值；一步撤销）；面板文档材质行提供 **Edit**（名称/颜色/透明度，按变更字段各发一条命令；多字段保存是多步撤销）与 **Delete**。**文档纹理库**：`cad_textures`（`kind:"textures"`）列出连接器已存入文档的 base-colour 纹理 key 与字节数（glTF/SKP 导入；无文档=空列表，无 lane 的载体具名拒绝）；**未建模**：独立纹理文件导入命令、材质行引用纹理、把纹理赋给实体/网格面、UV 生成、材质缩略图/拖放；整实体涂刷仍在 |
 | Scenes | partial | 真实面板 + `SCENE SAVE/RESTORE/LIST/DELETE`：场景保存相机、2D/3D、工作平面、空间与 `WIREFRAME`/`SHADED` 样式（`tables/scenes.json`，minor 20），保存每个图层**保存时的有效可见性**（行的 `tags` 快照，minor 23）、文档 **Shadows/Fog 记录**（行的 `display` 快照，minor 24）、**显式逐实体柔化角度**（行的 `soften` 快照，minor 28）、**无显式柔化的 body 列表**（行的 `soften_cleared`，minor 29）、**会话隐藏的顶层实体**（行的 `hidden`，minor 31；空数组是真实快照，旧档缺字段则不触碰隐藏集）与**文档剖面**（行的 `section`，minor 32；`null` 是真实“无平面”捕获）；恢复把标签快照作为会话图层覆盖应用（不写图层表），阴影/雾各写一次，柔化按一次 display 属性事务写回显式值并清空 cleared body，隐藏集只替换当前文档的顶层 refs（嵌套/子元素隐藏保留），剖面有差异时写一次 section slot（一步撤销），Viewer 下有差异的恢复在改动前按 `PermissionDenied` 拒绝。**未建模**：场景缩略图、隐藏几何/边级快照、多剖面/section box；剖面带孔/非流形切面不封盖、不裁 wipeout mask/点云 |
 | Shadows | partial | 托盘面板（开关 + 方位角/高度角 + 应用）+ `SHADOWS [ON|OFF|SUN <az> <elev>]`：把文档太阳当作方向光替换相机相对 key light，`tables/display.json`（minor 22），一次写入一步撤销；**投射阴影（shadow map）、软化、地面淡出 NOT IMPLEMENTED**，面板与命令报告都写明 |
 | Fog | partial | 托盘面板（开关 + 区间 + 颜色）+ `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`：可见颜色 shader 按片元到视点距离向雾色混合（模型单位区间，`tables/display.json` minor 22）；没有天空/背景混合、没有距离百分比表达 |

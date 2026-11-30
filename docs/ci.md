@@ -251,7 +251,7 @@ git config core.hooksPath .githooks
   上画线（两个端点 z 相同且非零）、点击一个网格面的 `ERASE` + `UNDO`（读回三角形数）、
   共线两段 `PLINE` 路径的交汇边合并（读回面数）与 `UNION`，并 grep 宿主的
   `window.__yacr_cad_script` 读回。`--sequence sticky` 另跑一个聚焦用例：两条交叉 `LINE`
-  读回三段线/共同交点（粘性边切分）。它需要 release
+  读回三段线/共同交点（粘性边切分）；`--sequence materials` 读取 `cad_textures` 文档纹理库。它们都需要 release
   `target/release/yacr`（`--features tauri/custom-protocol`）与真实显示会话；输入是
   **synthetic DOM pointer events，不是 OS 鼠标**。`house.skp` 因再分发许可未确认只留在
   本地并 `gitignore`（见 `fixtures/skp/SOURCE.md`）；证据边界见
@@ -259,8 +259,9 @@ git config core.hooksPath .githooks
   `docs/validation-linux-mesh-erase-2026-11-30.md`、
   `docs/validation-linux-mesh-split-2026-11-30.md`、
   `docs/validation-linux-mesh-loop-2026-11-30.md`、
-  `docs/validation-linux-mesh-inference-2026-11-30.md` 与
-  `docs/validation-linux-mesh-sticky-2026-11-30.md`。
+  `docs/validation-linux-mesh-inference-2026-11-30.md`、
+  `docs/validation-linux-mesh-sticky-2026-11-30.md` 与
+  `docs/validation-linux-mesh-materials-2026-11-30.md`。
 - **浏览器 bundle**：`web-build` 在 CI 构建并上传 artifact；`web-smoke` 用 Playwright Chromium
   （SwiftShader 软件渲染）打开并断言 typed 状态行，因此**有** CI bundle 产物与 carrier/status 冒烟，
   但**没有**真实 GPU、像素/golden、性能或 WebKitGTK/其它浏览器矩阵证据；本地真实浏览器读数

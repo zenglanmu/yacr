@@ -35,6 +35,7 @@ use crate::outliner::OutlinerResponse;
 use crate::overlays::OverlaysResponse;
 use crate::param::ParamListResponse;
 use crate::scene::ScenesResponse;
+use crate::texture::TexturesResponse;
 
 use super::wire::QueueReads;
 use super::CadSession;
@@ -66,6 +67,7 @@ impl CadSession {
             HostReadRequest::MatchPhoto => Ok(HostReadAnswer::MatchPhoto(self.match_photo())),
             HostReadRequest::Overlays => Ok(HostReadAnswer::Overlays(self.overlays())),
             HostReadRequest::Materials => Ok(HostReadAnswer::Materials(self.materials())),
+            HostReadRequest::Textures => Ok(HostReadAnswer::Textures(self.textures())),
         }
     }
 }
@@ -116,6 +118,14 @@ impl CadSession {
     pub fn materials(&self) -> MaterialsResponse {
         MaterialsResponse::from_host(self.core.materials())
     }
+
+    /// The open document's base-colour texture library.
+    ///
+    /// Host content only: no document answers an empty list, never an error; a
+    /// carrier with no lane reports its own named refusal at the wire layer.
+    pub fn textures(&self) -> TexturesResponse {
+        TexturesResponse::from_host(self.core.textures())
+    }
 }
 
 impl<'a> QueueReads<'a> {
@@ -163,7 +173,8 @@ pub fn bim_query(
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a BIM query"
         )),
     }
@@ -186,7 +197,8 @@ pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a parameter list"
         )),
     }
@@ -209,7 +221,8 @@ pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, 
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an action-recorder read"
         )),
     }
@@ -233,7 +246,8 @@ pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a scenes read"
         )),
     }
@@ -250,7 +264,8 @@ pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, 
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a mechanical tree"
         )),
     }
@@ -272,7 +287,8 @@ pub fn display(reads: &dyn HostReads) -> Result<DisplayResponse, String> {
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a display read"
         )),
     }
@@ -294,7 +310,8 @@ pub fn outliner(reads: &dyn HostReads) -> Result<OutlinerResponse, String> {
         | HostReadAnswer::Display(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an outliner read"
         )),
     }
@@ -316,7 +333,8 @@ pub fn match_photo(reads: &dyn HostReads) -> Result<MatchPhotoResponse, String> 
         | HostReadAnswer::Display(_)
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a match-photo read"
         )),
     }
@@ -338,8 +356,23 @@ pub fn overlays(reads: &dyn HostReads) -> Result<OverlaysResponse, String> {
         | HostReadAnswer::Display(_)
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Materials(_) => Err(format!(
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an overlays read"
+        )),
+    }
+}
+
+/// `cad_textures`: the open document's base-colour texture library.
+///
+/// One request-carrying read over the shared seam; the session's handler is
+/// [`CadSession::textures`]. A carrier without a lane answers its own
+/// `unsupported-runtime: textures` refusal, never an empty list.
+pub fn textures(reads: &dyn HostReads) -> Result<TexturesResponse, String> {
+    match reads.host_read(&HostReadRequest::Textures)? {
+        HostReadAnswer::Textures(response) => Ok(response),
+        _ => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a textures read"
         )),
     }
 }
@@ -360,7 +393,8 @@ pub fn materials(reads: &dyn HostReads) -> Result<MaterialsResponse, String> {
         | HostReadAnswer::Display(_)
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_) => Err(format!(
+        | HostReadAnswer::Overlays(_)
+        | HostReadAnswer::Textures(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a materials read"
         )),
     }

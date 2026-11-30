@@ -30,6 +30,7 @@ pub mod protocol;
 pub mod scene;
 pub mod session;
 pub mod shell;
+pub mod texture;
 
 pub use action_recorder::{
     decode_action_macro, encode_action_macro, is_recorder_control_name, validate_action_macro,

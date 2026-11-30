@@ -25,7 +25,7 @@
 #                                          [--fonts DIR] [--out DIR]
 #                                          [--timeout SECONDS] [--at SECONDS]
 #                                          [--readback SECONDS]
-#                                          [--sequence concept|inference|sticky]
+#                                          [--sequence concept|inference|sticky|materials]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -78,7 +78,8 @@ case "$sequence" in
   concept) script="$root/scripts/lib/linux-concept/sequence.js" ;;
   inference) script="$root/scripts/lib/linux-concept/inference.js" ;;
   sticky) script="$root/scripts/lib/linux-concept/sticky.js" ;;
-  *) fail "unknown --sequence: $sequence (concept|inference|sticky)" ;;
+  materials) script="$root/scripts/lib/linux-concept/materials.js" ;;
+  *) fail "unknown --sequence: $sequence (concept|inference|sticky|materials)" ;;
 esac
 
 echo "[linux-concept] binary=$binary"
@@ -142,6 +143,21 @@ if seq == "inference":
             print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
         sys.exit(1)
     print("linux-concept-evidence: PASS (house.skp -> concept -> FollowMe -> face inference/vertex snap)")
+    sys.exit(0)
+if seq == "materials":
+    problems = []
+    if data.get("failed"):
+        problems.append(f"script failed: {data['failed']}")
+    if not data.get("ok"):
+        problems.append("script ok=false")
+    print("linux-concept: base=" + json.dumps(data.get("base") or {}, ensure_ascii=False))
+    print("linux-concept: textures=" + json.dumps(data.get("textures") or {}, ensure_ascii=False))
+    print("linux-concept: materials=" + json.dumps(data.get("materials") or {}, ensure_ascii=False))
+    if problems:
+        for problem in problems:
+            print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
+        sys.exit(1)
+    print("linux-concept-evidence: PASS (house.skp -> cad_textures library read)")
     sys.exit(0)
 if seq == "sticky":
     problems = []

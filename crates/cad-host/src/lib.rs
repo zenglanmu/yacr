@@ -87,6 +87,7 @@ mod settings_snapshot;
 mod settings_units;
 mod startup;
 mod state;
+mod texture;
 
 pub use bim::BimPage;
 pub use command_log::{
@@ -113,6 +114,7 @@ pub use settings_root::{
     HOST_ALLOWED_PATHS_JSON, ROOT_PREFERENCE_KEYS, THEME_DARK_BACKGROUND, THEME_LIGHT_BACKGROUND,
     THEME_VALUES,
 };
+pub use texture::{TextureList, TextureListRow, TEXTURE_LIST_MAX_ROWS};
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

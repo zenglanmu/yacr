@@ -64,6 +64,7 @@ use crate::outliner::{OutlinerResponse, OUTLINER_KIND, OUTLINER_UNSUPPORTED};
 use crate::overlays::{OverlaysResponse, OVERLAYS_KIND, OVERLAYS_UNSUPPORTED};
 use crate::param::{ParamListResponse, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED};
 use crate::scene::{ScenesResponse, SCENES_KIND, SCENES_UNSUPPORTED};
+use crate::texture::{TexturesResponse, TEXTURES_KIND, TEXTURES_UNSUPPORTED};
 
 /// The wire spelling of the BIM request kind.
 ///
@@ -121,6 +122,8 @@ pub enum HostReadRequest {
     Overlays,
     /// `kind: "materials"` — the open document's material rows.
     Materials,
+    /// `kind: "textures"` — the open document's base-colour texture library.
+    Textures,
 }
 
 impl HostReadRequest {
@@ -137,6 +140,7 @@ impl HostReadRequest {
             Self::MatchPhoto => MATCH_PHOTO_KIND,
             Self::Overlays => OVERLAYS_KIND,
             Self::Materials => MATERIALS_KIND,
+            Self::Textures => TEXTURES_KIND,
         }
     }
 }
@@ -170,6 +174,8 @@ pub enum HostReadAnswer {
     Overlays(OverlaysResponse),
     /// `kind: "materials"` — the document-material list.
     Materials(MaterialsResponse),
+    /// `kind: "textures"` — the document texture library.
+    Textures(TexturesResponse),
 }
 
 /// Serialize a request as `{"kind": ..., <fields>}`.
@@ -236,6 +242,11 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("kind", MATERIALS_KIND)?;
                 state.end()
             }
+            Self::Textures => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 1)?;
+                state.serialize_field("kind", TEXTURES_KIND)?;
+                state.end()
+            }
         }
     }
 }
@@ -280,11 +291,12 @@ impl<'de> Deserialize<'de> for HostReadRequest {
             MATCH_PHOTO_KIND => Ok(Self::MatchPhoto),
             OVERLAYS_KIND => Ok(Self::Overlays),
             MATERIALS_KIND => Ok(Self::Materials),
+            TEXTURES_KIND => Ok(Self::Textures),
             other => Err(serde::de::Error::custom(format!(
                 "{HOST_READ_UNKNOWN_KIND}: `kind` {other:?} is not one of [{BIM_QUERY_KIND:?}, \
                  {PARAM_LIST_KIND:?}, {MECHANICAL_TREE_KIND:?}, {ACTION_RECORDER_KIND:?}, \
                  {SCENES_KIND:?}, {DISPLAY_KIND:?}, {OUTLINER_KIND:?}, {MATCH_PHOTO_KIND:?}, \
-                 {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}]"
+                 {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}]"
             ))),
         }
     }
@@ -359,6 +371,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::MatchPhoto => MATCH_PHOTO_UNSUPPORTED.to_string(),
         HostReadRequest::Overlays => OVERLAYS_UNSUPPORTED.to_string(),
         HostReadRequest::Materials => MATERIALS_UNSUPPORTED.to_string(),
+        HostReadRequest::Textures => TEXTURES_UNSUPPORTED.to_string(),
     }
 }
 
