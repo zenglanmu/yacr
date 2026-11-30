@@ -10,6 +10,7 @@ mod expand_helpers;
 mod expand_instance;
 mod face_paint;
 mod image;
+mod mesh_texture;
 mod registry;
 mod stroke;
 

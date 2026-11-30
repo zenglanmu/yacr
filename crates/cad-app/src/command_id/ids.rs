@@ -391,7 +391,7 @@ pub enum CommandId {
     Flip,
     /// `GUIDE [LIST|CLEAR]`: report or clear persisted construction guides. `LIST` is read-only; `CLEAR` is one table write/undo step and Work-only.
     Guide,
-    /// `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|DELETE`: edit one document material row (one table write/undo step). Work-only.
+    /// `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE`: edit one document material row (one table write/undo step). Work-only.
     Material,
     /// Capture the current selection into the in-process clipboard. Read-only (the drawing and history are untouched), so it is allowed in Viewer too.
     CopyToClipboard,

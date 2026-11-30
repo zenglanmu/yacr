@@ -3,9 +3,10 @@
 //!
 //! The built-in palette is a frontend constant; this read is the **document's**
 //! own `tables/materials.json` rows, so the tray can show the materials a user
-//! actually painted with and repaint from them. A row carries name, sRGB colour
-//! and transparency; painting is not this read (the panel dispatches
-//! `PAINT <name>` through the ordinary command path).
+//! actually painted with and repaint from them. A row carries name, sRGB colour,
+//! transparency, its optional texture key and the entities/faces painted with it;
+//! painting is not this read (the panel dispatches `PAINT <name>` through the
+//! ordinary command path).
 //!
 //! A carrier with no lane answers [`MATERIALS_UNSUPPORTED`] instead of an empty
 //! list that would read as "this document has no materials".
@@ -21,6 +22,16 @@ pub const MATERIALS_UNSUPPORTED: &str = "unsupported-runtime: materials";
 /// The maximum rows one answer carries (the document table is capped at 256).
 pub const MATERIALS_DEFAULT_LIMIT: usize = 256;
 
+/// One mesh face painted with a document material.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MaterialFaceRow {
+    /// The owning entity (`EntityId.0`).
+    pub entity: u64,
+    /// The `Mesh.face_sources` key the paint names.
+    pub face: String,
+}
+
 /// One document material row.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +42,12 @@ pub struct MaterialRow {
     pub color: [u8; 3],
     /// `0.0` opaque … `1.0` fully transparent.
     pub transparency: f64,
+    /// Optional document texture key (`textures/<key>`), `null` when flat.
+    pub texture: Option<String>,
+    /// Entity ids painted with this material, in id order.
+    pub entities: Vec<u64>,
+    /// Mesh faces painted with this material, in `(entity, face)` order.
+    pub faces: Vec<MaterialFaceRow>,
 }
 
 /// The document-material list and its page facts.
@@ -56,6 +73,16 @@ impl MaterialsResponse {
                     name: row.name,
                     color: row.color,
                     transparency: row.transparency,
+                    texture: row.texture,
+                    entities: row.entities,
+                    faces: row
+                        .faces
+                        .into_iter()
+                        .map(|face| MaterialFaceRow {
+                            entity: face.entity,
+                            face: face.face,
+                        })
+                        .collect(),
                 })
                 .collect(),
             total: list.total,

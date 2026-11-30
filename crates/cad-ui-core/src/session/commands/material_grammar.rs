@@ -1,9 +1,12 @@
 //! The `MATERIAL` typed grammar.
 //!
 //! `MATERIAL <name> RENAME <new>`, `... COLOR <r> <g> <b>`, `...
-//! TRANSPARENCY <0..=1>` and `... DELETE`. A name with spaces is double-quoted
-//! (same rule as the group grammar); the command layer resolves and validates
-//! the row itself.
+//! TRANSPARENCY <0..=1>`, `... TEXTURE <key|NONE>` and `... DELETE`. A name
+//! with spaces is double-quoted (same rule as the group grammar); the command
+//! layer resolves and validates the row itself. `TEXTURE` takes exactly one
+//! token and does not validate the key form here: the domain row's
+//! `Material::validate` owns that, and the command layer checks existence
+//! against the document texture library.
 
 use cad_app::MaterialCommand;
 
@@ -40,6 +43,27 @@ pub fn parse_material_argument(argument: &str) -> Option<MaterialCommand> {
             transparency: value,
         });
     }
+    if verb.eq_ignore_ascii_case("TEXTURE") {
+        let mut tokens = rest.split_whitespace();
+        let token = tokens.next()?;
+        if tokens.next().is_some() {
+            return None;
+        }
+        if token.eq_ignore_ascii_case("NONE") {
+            return Some(MaterialCommand::Texture {
+                name,
+                texture: None,
+            });
+        }
+        // A quoted value is a name form, not a texture key.
+        if token.starts_with('"') {
+            return None;
+        }
+        return Some(MaterialCommand::Texture {
+            name,
+            texture: Some(token.to_string()),
+        });
+    }
     if verb.eq_ignore_ascii_case("DELETE") && rest.trim().is_empty() {
         return Some(MaterialCommand::Delete { name });
     }
@@ -50,7 +74,7 @@ pub fn parse_material_argument(argument: &str) -> Option<MaterialCommand> {
 pub fn invalid_material_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (MATERIAL takes <name> RENAME <new>, COLOR <r> <g> <b>, \
-         TRANSPARENCY <0..=1> or DELETE)",
+         TRANSPARENCY <0..=1>, TEXTURE <key|NONE> or DELETE)",
         text.trim()
     )
 }

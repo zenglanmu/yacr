@@ -121,6 +121,7 @@ impl MaterialDocument {
             name: name.to_string(),
             color,
             transparency,
+            texture: None,
         };
         material.validate()?;
         self.materials.push(material);
@@ -203,6 +204,41 @@ impl MaterialDocument {
                 )
             })?;
         row.transparency = transparency;
+        row.validate()
+    }
+
+    /// Set one row's optional texture key (`None` clears it).
+    ///
+    /// The key is validated by [`Material::validate`] after assignment, so a
+    /// non-canonical key is refused with
+    /// [`markers::MATERIAL_TEXTURE_INVALID`] and an unknown sequence with
+    /// [`markers::MATERIAL_UNKNOWN`].
+    pub fn set_texture(
+        &mut self,
+        seq: MaterialSeq,
+        texture: Option<String>,
+    ) -> Result<(), MaterialError> {
+        if let Some(key) = &texture {
+            if !crate::is_valid_texture_key(key) {
+                return Err(MaterialError::Invalid(
+                    markers::MATERIAL_TEXTURE_INVALID,
+                    format!(
+                        "texture key `{key}` is not the canonical <32 lowercase hex>.png|jpg form"
+                    ),
+                ));
+            }
+        }
+        let row = self
+            .materials
+            .iter_mut()
+            .find(|row| row.seq == seq)
+            .ok_or_else(|| {
+                MaterialError::Invalid(
+                    markers::MATERIAL_UNKNOWN,
+                    format!("no material has sequence {}", seq.0),
+                )
+            })?;
+        row.texture = texture;
         row.validate()
     }
 

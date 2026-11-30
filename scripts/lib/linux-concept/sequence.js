@@ -147,6 +147,52 @@ return (async function () {
       return row.selectable && row.id > minimumId && row.label.indexOf(needle) >= 0;
     });
   }
+  // Union is recorded by identity, not by a positional or global count: the
+  // outliner after the commit must no longer contain either selected operand and
+  // must contain exactly one mesh row that did not exist before the command.
+  function unionFacts(rows, beforeIds, mesh1Id, mesh2Id, minimumId) {
+    var beforeSet = {};
+    beforeIds.forEach(function (id) { beforeSet[id] = true; });
+    var operandsGone = !rows.some(function (row) {
+      return row.id === mesh1Id || row.id === mesh2Id;
+    });
+    var newMeshRows = rows.filter(function (row) {
+      return row.selectable && row.id > minimumId &&
+        row.label.indexOf('AcDbSubDMesh') >= 0 && !beforeSet[row.id];
+    });
+    return {
+      operandsGone: operandsGone,
+      newRowIds: newMeshRows.map(function (row) { return row.id; }),
+      resultId: newMeshRows.length === 1 ? newMeshRows[0].id : null,
+      // "Surviving other rows + result": the untouched edge body and the product.
+      meshRows: rows.filter(function (row) {
+        return row.selectable && row.id > minimumId &&
+          row.label.indexOf('AcDbSubDMesh') >= 0;
+      }).map(function (row) { return row.label; })
+    };
+  }
+  async function waitForUnion(mesh1Id, mesh2Id, beforeIds, beforeCount, minimumId) {
+    var started = Date.now();
+    var last = null;
+    while (Date.now() - started < 30000) {
+      last = await status();
+      if (last.tool == null && last.entityCount === beforeCount - 1) {
+        var facts = unionFacts((await outliner()).rows || [],
+          beforeIds, mesh1Id, mesh2Id, minimumId);
+        if (facts.operandsGone && facts.newRowIds.length === 1 && facts.resultId) {
+          return { status: last, settled: true };
+        }
+      }
+      await sleep(150);
+    }
+    box.steps.push({
+      step: 'union settle',
+      timeout: true,
+      count: last && last.entityCount,
+      error: last && last.error
+    });
+    return { status: last, settled: false };
+  }
   function selectionRows(state) {
     var rows = {};
     ((state && state.selection && state.selection.rows) || []).forEach(function (row) {
@@ -274,14 +320,32 @@ return (async function () {
       return rows.type === expectType;
     }, 'select ' + expected, 5000);
   }
+  // A FOLLOWME submit that produced no mesh id is fatal: continuing would let
+  // later steps run against a smaller row set and turn a broken body into a
+  // false-positive "union of whatever survived".
+  function fail(message) {
+    box.failed = message;
+    throw new Error(message);
+  }
+  async function maxOutlinerId() {
+    var out = await outliner();
+    var maximum = 0;
+    (out.rows || []).forEach(function (row) {
+      if (typeof row.id === 'number' && row.id > maximum) maximum = row.id;
+    });
+    return maximum;
+  }
   async function sweepFollowMe(profile, path) {
     var selected = await selectIds(
       profile.selectIds.concat(path.selectIds), 2);
     if (!selected || selected.selection.count !== 2) {
       box.steps.push({ step: 'followme-select', selection: selected && selected.selection.count });
-      return null;
+      fail('followme selection did not take: ' + (selected && selected.selection.count));
     }
     var before = await status();
+    // The allocator hands out increasing ids, so the body this command creates
+    // is the single mesh row above every id that exists before it runs.
+    var preMaxId = await maxOutlinerId();
     var followAck = null;
     // The command is admitted on the wire but applied by the host tick. A submit
     // that lands while the engine is already inside a pass can be deferred until
@@ -309,19 +373,38 @@ return (async function () {
         error: started && started.error,
         selection: selected && selected.selection,
       });
+      fail('FOLLOWME did not start');
     }
     var after = await waitFor(function (s) {
       return s.tool == null && s.entityCount === (before.entityCount + 1);
     }, 'followme commit', 20000);
+    var committed = Boolean(after && after.tool == null &&
+      after.entityCount === before.entityCount + 1);
+    if (!committed || after.error) {
+      box.steps.push({
+        step: 'followme',
+        profile: profile.label,
+        path: path.label,
+        before: before.entityCount,
+        after: after && after.entityCount,
+        error: after && after.error
+      });
+      fail('FOLLOWME did not commit' + (after && after.error ? ': ' + after.error : ''));
+    }
+    var createdRows = rowsAfter(await outliner(), preMaxId, 'AcDbSubDMesh');
     box.steps.push({
       step: 'followme',
       profile: profile.label,
       path: path.label,
       before: before.entityCount,
-      after: after && after.entityCount,
-      error: after && after.error
+      after: after.entityCount,
+      created: createdRows.map(function (row) { return row.id; }),
+      error: after.error
     });
-    return after;
+    if (createdRows.length !== 1) {
+      fail('FOLLOWME created ' + createdRows.length + ' mesh rows, expected 1');
+    }
+    return createdRows[0].id;
   }
   async function followMe(minimumId) {
     var out = await outliner();
@@ -329,7 +412,7 @@ return (async function () {
     var lines = rowsAfter(out, minimumId, 'AcDbLine');
     if (polys.length === 0 || lines.length === 0) {
       box.steps.push({ step: 'followme-profile', missing: true, polys: polys.length, lines: lines.length });
-      return null;
+      fail('FOLLOWME profile/path rows missing');
     }
     return sweepFollowMe(polys[polys.length - 1], lines[lines.length - 1]);
   }
@@ -340,7 +423,7 @@ return (async function () {
     var polys = rowsAfter(out, minimumId, 'AcDbPolyline');
     if (polys.length < 2) {
       box.steps.push({ step: 'followme-polylines', missing: true, polys: polys.length });
-      return null;
+      fail('FOLLOWME polyline profile/path rows missing');
     }
     return sweepFollowMe(polys[polys.length - 2], polys[polys.length - 1]);
   }
@@ -362,13 +445,8 @@ return (async function () {
   // two coplanar wall quads is the constant-y edge through the path vertex: the
   // middle of the three constant-y edges (start cap border, junction, end cap
   // border). Click a small grid around the junction until its key is picked.
-  async function eraseSharedEdge(cx, cy) {
+  async function eraseSharedEdge(meshId, cx, cy) {
     await cancelActiveTool();
-    var out = await outliner();
-    var meshes = (out.rows || []).filter(function (row) {
-      return row.selectable && row.label.indexOf('AcDbSubDMesh') >= 0;
-    });
-    var meshId = meshes.length ? meshes[meshes.length - 1].id : null;
     if (!meshId) {
       box.steps.push({ step: 'erase-edge', mesh: null });
       box.edgeEraseOk = false;
@@ -505,25 +583,23 @@ return (async function () {
     // unchanged). UNDO restores the two faces.
     await draw('RECTANG', [[0.26, 0.38], [0.34, 0.46]]);
     await draw('PLINE', [[0.30, 0.42], [0.30, 0.30], [0.30, 0.18]]);
-    await followMePolylines(maxId);
-    await eraseSharedEdge(0.30, 0.30);
+    var edgeBodyId = await followMePolylines(maxId);
+    await eraseSharedEdge(edgeBodyId, 0.30, 0.30);
 
     // Mesh #1: rectangle profile + straight LINE path, both new rows.
     await draw('RECTANG', [[0.18, 0.55], [0.28, 0.65]]);
     await draw('LINE', [[0.23, 0.60], [0.12, 0.78]]);
-    await followMe(maxId);
+    var mesh1Id = await followMe(maxId);
 
     // Mesh #2: a second pair, at a different place.
     await draw('RECTANG', [[0.42, 0.45], [0.52, 0.55]]);
     await draw('LINE', [[0.47, 0.50], [0.47, 0.30]]);
-    await followMe(maxId);
+    var mesh2Id = await followMe(maxId);
 
     // LINE on a face (concept domain only): draw a plan segment across the
     // second body's tube. The command projects it onto the parallel wall plane,
     // splits that source face into two, and keeps the mesh closed.
-    var outSplit = await outliner();
-    var splitRows = rowsAfter(outSplit, maxId, 'AcDbSubDMesh');
-    var splitMeshId = splitRows.length ? splitRows[splitRows.length - 1].id : null;
+    var splitMeshId = mesh2Id;
     if (splitMeshId) {
       var splitBefore = await meshStats(splitMeshId);
       await draw('LINE', [[0.40, 0.40], [0.54, 0.40]]);
@@ -549,30 +625,35 @@ return (async function () {
     // tube's centreline midpoint is a top wall in the plan view.
     await eraseOneFace([[0.47, 0.42], [0.45, 0.38], [0.49, 0.38], [0.47, 0.34], [0.44, 0.43]]);
 
-    // The two new meshes are the rows above the baseline id; union them.
-    var out = await outliner();
-    var meshes = rowsAfter(out, maxId, 'AcDbSubDMesh');
-    box.newMeshRows = meshes.map(function (row) { return { label: row.label, id: row.id }; });
-    if (meshes.length < 2) {
-      box.failed = 'fewer than two new meshes';
-      return 'fewer than two new meshes';
-    }
-    var pair = meshes.slice(-2);
-    var selectedMeshes = await selectIds(
-      pair[0].selectIds.concat(pair[1].selectIds), 2, 'AcDbSubDMesh');
+    // Union exactly the two Follow Me bodies returned above: the third body
+    // (the edge-merge fixture) is not an operand and must survive untouched.
+    var operands = [mesh1Id, mesh2Id];
+    var selectedMeshes = await selectIds(operands, 2, 'AcDbSubDMesh');
     box.meshSelection = selectedMeshes && selectedMeshes.selection.count;
     var beforeUnion = await status();
+    var beforeIds = ((await outliner()).rows || []).map(function (row) { return row.id; });
     await invoke('cad_command', { command: 'UNION' });
-    var afterUnion = await waitFor(function (s) {
-      return s.tool == null && s.entityCount === (beforeUnion.entityCount - 1);
-    }, 'union commit', 30000);
+    var unionSettled = await waitForUnion(
+      mesh1Id, mesh2Id, beforeIds, beforeUnion.entityCount, maxId);
+    var afterUnion = unionSettled.status;
+    // One further read is the recorded evidence; the gate recomputes the same
+    // identity facts from it.
     var outAfter = await outliner();
+    var unionAfter = unionFacts(outAfter.rows || [],
+      beforeIds, mesh1Id, mesh2Id, maxId);
     box.union = {
+      pair: operands,
       before: beforeUnion.entityCount,
       after: afterUnion && afterUnion.entityCount,
       error: afterUnion && afterUnion.error,
-      meshRows: rowsAfter(outAfter, maxId, 'AcDbSubDMesh').map(function (row) { return row.label; })
+      operandsGone: unionAfter.operandsGone,
+      newRowIds: unionAfter.newRowIds,
+      resultId: unionAfter.resultId,
+      meshRows: unionAfter.meshRows
     };
+    if (!unionSettled.settled) {
+      box.failed = 'union did not settle on identity';
+    }
     // Closed coplanar LINE loop: three concept-domain lines close a triangle and
     // the third commit inserts one open face row with a loop:face key. The face
     // is selectable from the outliner; PAINT Red then creates the document
@@ -640,7 +721,9 @@ return (async function () {
     box.ok = Boolean(
       box.union &&
       box.union.after === box.union.before - 1 &&
-      box.union.meshRows.length === 1 &&
+      box.union.operandsGone &&
+      box.union.newRowIds.length === 1 &&
+      box.union.resultId &&
       !box.union.error &&
       box.eraseOk &&
       box.edgeEraseOk &&

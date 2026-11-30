@@ -28,7 +28,8 @@ glTF 与 SKP 连接器已经把 base-colour 纹理字节存进文档（`DrawingD
 - **纹理文件导入命令**（从任意图片文件插入 `DrawingDatabase::textures`）：本轮没有新增
   host 二进制队列；已导入的文档纹理来自 glTF/SKP 连接器。
 - **材质行引用纹理**（`tables/materials.json` 的 texture 字段 / minor 提升）、`PAINT` 把纹理
-  赋给实体或网格面、UV 生成与逐面纹理 fragment。
+  赋给实体或网格面、UV 生成与逐面纹理 fragment。——以上已由 ADR-0112（minor 55）实现，
+  读取通道本身不变。
 - 纹理缩略图/尺寸解码、材质库 UI 列表、跨载体导入；编辑器/GPU 采样改动（现有 `Mesh.texture`
   采样路径保持不变）。
 

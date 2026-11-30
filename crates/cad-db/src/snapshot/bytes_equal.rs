@@ -172,6 +172,18 @@ impl DocumentSnapshot {
             .is_some_and(|rows| !rows.is_empty())
     }
 
+    /// Whether any material row carries a texture key (`tables/materials.json`,
+    /// minor 55).
+    ///
+    /// The writer omits `texture` for a flat material, so a plain material
+    /// document keeps its lower tier; a present key is the only evidence of the
+    /// tier.
+    pub fn has_material_textures(&self) -> bool {
+        self.tables
+            .get(TableKind::Materials)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("texture").is_some()))
+    }
+
     /// Whether this document carries display settings (`tables/display.json`,
     /// minor 22).
     pub fn has_display_settings(&self) -> bool {

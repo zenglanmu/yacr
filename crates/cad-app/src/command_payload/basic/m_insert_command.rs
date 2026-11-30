@@ -120,6 +120,11 @@ pub enum MaterialCommand {
     Color { name: String, color: [u8; 3] },
     /// Replace one material's transparency (0..=1).
     Transparency { name: String, transparency: f64 },
+    /// Replace one material's base-colour texture key (`None` clears it).
+    Texture {
+        name: String,
+        texture: Option<String>,
+    },
     /// Remove one material and every assignment to it.
     Delete { name: String },
 }

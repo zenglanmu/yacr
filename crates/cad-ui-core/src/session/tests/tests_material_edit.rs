@@ -1,4 +1,5 @@
-//! `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|DELETE` grammar and dispatch.
+//! `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE` grammar and
+//! dispatch.
 //!
 //! The command layer resolves the row and validates values; this module only
 //! pins the typed grammar and the dispatch path.
@@ -40,12 +41,29 @@ fn the_material_grammar_covers_rename_color_transparency_and_delete() {
         parse_material_argument("Red DELETE"),
         Some(cad_app::MaterialCommand::Delete { name: "Red".into() })
     );
+    assert_eq!(
+        parse_material_argument("Red TEXTURE 4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png"),
+        Some(cad_app::MaterialCommand::Texture {
+            name: "Red".into(),
+            texture: Some("4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png".into()),
+        })
+    );
+    assert_eq!(
+        parse_material_argument("Red TEXTURE none"),
+        Some(cad_app::MaterialCommand::Texture {
+            name: "Red".into(),
+            texture: None,
+        })
+    );
     for refused in [
         "Red",
         "Red RENAME",
         "Red COLOR 1 2",
         "Red COLOR 1 2 999",
         "Red TRANSPARENCY 2",
+        "Red TEXTURE",
+        "Red TEXTURE a b",
+        "Red TEXTURE \"quoted\"",
         "Red DELETE NOW",
     ] {
         assert_eq!(parse_material_argument(refused), None, "{refused:?}");

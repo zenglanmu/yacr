@@ -10,14 +10,15 @@ use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer}
 
 mod app_with;
 mod renaming_a_material_keeps_its_assignments_and_is;
+mod texture_key_edits_land_on_the_row;
 pub(crate) use app_with::{
     a_block_reference_is_refused_instead_of_painting_nothing,
     a_document_material_wins_over_a_builtin_of_the_same_name,
     a_whole_mesh_and_a_face_of_the_same_mesh_is_refused_as_ambiguous,
     an_empty_selection_is_refused_and_a_face_on_a_line_is_not_paintable,
-    an_unknown_material_name_is_refused_by_name, app_with, edit_material, ent, face, line, list,
-    materials, materials_reports_the_document_and_the_palette_without_writing, paint,
-    painting_a_builtin_creates_the_row_and_assigns_the_selection,
+    an_unknown_material_name_is_refused_by_name, app_with, app_with_textures, edit_material, ent,
+    face, line, list, materials, materials_reports_the_document_and_the_palette_without_writing,
+    paint, painting_a_builtin_creates_the_row_and_assigns_the_selection,
     painting_a_face_on_a_line_is_refused_by_name,
     painting_a_face_the_mesh_does_not_have_is_named_and_writes_nothing,
     painting_a_mesh_face_assigns_only_that_face,
@@ -30,4 +31,9 @@ pub(crate) use renaming_a_material_keeps_its_assignments_and_is::{
     deleting_a_material_drops_assignment_and_face_assignments,
     material_edit_refusals_are_named_and_write_nothing,
     renaming_a_material_keeps_its_assignments_and_is_one_undo_step,
+};
+pub(crate) use texture_key_edits_land_on_the_row::{
+    a_document_texture_sets_the_row_texture_in_one_revision,
+    an_unknown_texture_key_is_refused_without_writing,
+    setting_the_same_texture_twice_is_refused_as_no_change,
 };

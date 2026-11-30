@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::is_valid_texture_key;
 
 /// How many material rows one document retains.
 pub const MATERIAL_CAP: usize = 256;
@@ -26,6 +27,8 @@ pub struct Material {
     pub color: [u8; 3],
     /// `0.0` opaque … `1.0` fully transparent.
     pub transparency: f64,
+    /// Optional document texture key (`textures/<key>`, ADR-0038 form).
+    pub texture: Option<String>,
 }
 impl Material {
     /// A new opaque material.
@@ -35,6 +38,7 @@ impl Material {
             name: name.into(),
             color,
             transparency: 0.0,
+            texture: None,
         }
     }
 
@@ -80,6 +84,18 @@ impl Material {
                     self.name, self.transparency
                 ),
             ));
+        }
+        if let Some(texture) = &self.texture {
+            if !is_valid_texture_key(texture) {
+                return Err(MaterialError::Invalid(
+                    markers::MATERIAL_TEXTURE_INVALID,
+                    format!(
+                        "material `{}` texture key `{texture}` is not the canonical \
+                         <32 lowercase hex>.png|jpg form",
+                        self.name
+                    ),
+                ));
+            }
         }
         Ok(())
     }

@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::minor::FORMAT_MINOR_MATERIAL_TEXTURES;
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
 ///
@@ -71,6 +72,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // A lower-minor archive that carries a material `texture` row came from a
+    // writer that did not model the field: keeping it would silently accept a
+    // document no reader of that minor could have produced, and dropping it
+    // would lose data. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_MATERIAL_TEXTURES && snapshot.has_material_textures() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a material row carries a `texture` \
+                 field that only minor {FORMAT_MINOR_MATERIAL_TEXTURES} models; refusing \
+                 rather than silently keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
     Ok(Parsed {
         // The two texture views are filled from one decode, so they cannot drift.
         loaded: LoadedDocument {

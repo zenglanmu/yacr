@@ -59,6 +59,8 @@ pub mod markers {
     pub const MATERIAL_ASSIGNMENT_MISSING: &str = "material.assignment_missing";
     /// A face assignment names an empty/untrimmed/over-long/control key.
     pub const MATERIAL_FACE_KEY_INVALID: &str = "material.face_key_invalid";
+    /// A material texture key is not the canonical `<32 hex>.png|jpg` form.
+    pub const MATERIAL_TEXTURE_INVALID: &str = "material.texture_invalid";
     /// A new face paint would exceed [`super::MATERIAL_FACE_CAP`].
     pub const MATERIAL_FACE_CAP_EXCEEDED: &str = "material.face_cap_exceeded";
     /// A paint write would leave the document exactly as it was.

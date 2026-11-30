@@ -20,6 +20,7 @@ use cad_db::DbEntity;
 use cad_domain::material::MaterialDocument;
 use cad_domain::{EntityId, Mesh};
 
+use super::mesh_texture::planar_xy_uvs;
 use crate::primitive::DisplayPrimitive;
 use crate::transform::weaker_completeness;
 use crate::*;
@@ -114,15 +115,28 @@ pub(super) fn split_mesh(
     if assigned.is_empty() {
         return None;
     }
-    let (mesh, stored_edges) = match primitive {
-        DisplayPrimitive::Mesh(mesh) => (mesh.clone(), None),
+    let (mut mesh, stored_edges) = match primitive {
+        DisplayPrimitive::Mesh(mesh) => ((**mesh).clone(), None),
         DisplayPrimitive::MeshWithStoredEdges { mesh, edges, .. } => {
-            (mesh.clone(), Some(edges.clone()))
+            ((**mesh).clone(), Some(edges.clone()))
         }
         _ => return None,
     };
     if mesh.face_sources.len() != mesh.triangles.len() {
         return None;
+    }
+    // A face material may also carry a document texture. When any assigned row
+    // does, a UV-less mesh gets one planar parameterisation before the split, so
+    // every group copies the same aligned UVs. When `expand` already applied a
+    // whole-entity texture the mesh has UVs and this is a no-op.
+    let has_textured_face = assigned.iter().any(|(_, seq)| {
+        materials
+            .materials()
+            .iter()
+            .any(|row| row.seq.0 == *seq && row.texture.is_some())
+    });
+    if has_textured_face && mesh.uvs.is_empty() {
+        mesh.uvs = planar_xy_uvs(&mesh.vertices);
     }
     let mut groups: BTreeMap<Option<u64>, Vec<usize>> = BTreeMap::new();
     let mut matched: Vec<&str> = Vec::new();
@@ -148,23 +162,28 @@ pub(super) fn split_mesh(
     let mut pieces = Vec::with_capacity(groups.len());
     let mut first = true;
     for (seq, triangles) in groups {
-        let submesh = submesh(&mesh, &triangles);
-        let (color, alpha, color_unresolved) =
-            match seq.and_then(|seq| materials.materials().iter().find(|row| row.seq.0 == seq)) {
-                Some(material) => {
-                    let look = material.look();
-                    (
-                        [
-                            look.color[0] as f32 / 255.0,
-                            look.color[1] as f32 / 255.0,
-                            look.color[2] as f32 / 255.0,
-                        ],
-                        (f64::from(fallback_alpha) * look.alpha) as f32,
-                        false,
-                    )
-                }
-                None => (fallback_color, fallback_alpha, fallback_unresolved),
-            };
+        let row = seq.and_then(|seq| materials.materials().iter().find(|row| row.seq.0 == seq));
+        let mut submesh = submesh(&mesh, &triangles);
+        // The group's material texture overrides the base mesh texture for that
+        // group only; the submesh already copied the (importer or planar) UVs.
+        if let Some(texture) = row.and_then(|row| row.texture.as_deref()) {
+            submesh.texture = Some(texture.to_owned());
+        }
+        let (color, alpha, color_unresolved) = match row {
+            Some(material) => {
+                let look = material.look();
+                (
+                    [
+                        look.color[0] as f32 / 255.0,
+                        look.color[1] as f32 / 255.0,
+                        look.color[2] as f32 / 255.0,
+                    ],
+                    (f64::from(fallback_alpha) * look.alpha) as f32,
+                    false,
+                )
+            }
+            None => (fallback_color, fallback_alpha, fallback_unresolved),
+        };
         let primitive = match &stored_edges {
             None => DisplayPrimitive::Mesh(Arc::new(submesh)),
             Some(edges) => DisplayPrimitive::MeshWithStoredEdges {

@@ -16,18 +16,18 @@ import {
   parseMaterialsAnswer,
 } from '../src/domains/concept/materials.ts';
 
-test('the document read normalises name, colour and transparency', () => {
+test('the document read normalises name, colour, transparency and assignments', () => {
   const answer = parseMaterialsAnswer({
     materials: [
-      { name: 'Red', color: [178, 34, 34], transparency: 0 },
+      { name: 'Red', color: [178, 34, 34], transparency: 0, texture: null, entities: [], faces: [] },
       { name: 'Glass', color: [170, 220, 240], transparency: 0.6 },
     ],
     total: 2,
     truncated: false,
   });
   assert.deepEqual(answer.materials, [
-    { name: 'Red', color: '#b22222', transparency: 0 },
-    { name: 'Glass', color: '#aadcf0', transparency: 0.6 },
+    { name: 'Red', color: '#b22222', transparency: 0, texture: null, entities: [], faces: [] },
+    { name: 'Glass', color: '#aadcf0', transparency: 0.6, texture: null, entities: [], faces: [] },
   ]);
   assert.equal(answer.total, 2);
   assert.equal(MATERIALS_COMMAND, 'cad_materials');
@@ -48,10 +48,70 @@ test('malformed rows are dropped instead of fabricated', () => {
     truncated: true,
   });
   assert.deepEqual(answer.materials, [
-    { name: 'Red', color: '#b22222', transparency: 0 },
+    { name: 'Red', color: '#b22222', transparency: 0, texture: null, entities: [], faces: [] },
   ]);
   assert.equal(answer.total, 7);
   assert.equal(answer.truncated, true);
+});
+
+test('a canonical texture is preserved and assignments keep rows rather than dropping them', () => {
+  const key = '4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png';
+  const answer = parseMaterialsAnswer({
+    materials: [
+      {
+        name: 'Textured',
+        color: [160, 110, 60],
+        transparency: 0,
+        texture: key,
+        entities: [7],
+        faces: [{ entity: 7, face: 'face-a' }],
+      },
+      {
+        name: 'BadTexture',
+        color: [1, 2, 3],
+        transparency: 0,
+        texture: 'not-a-key.png',
+        entities: [7, -1, 2.5, 'x'],
+        faces: [{ entity: 'x', face: 1 }, { entity: 8, face: 'face-b' }, { entity: 9 }],
+      },
+      {
+        name: 'WrongShape',
+        color: [1, 2, 3],
+        transparency: 0,
+        texture: '/tmp/4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png',
+        entities: 'nope',
+        faces: { entity: 1, face: 'face-a' },
+      },
+    ],
+    total: 3,
+    truncated: false,
+  });
+  assert.deepEqual(answer.materials, [
+    {
+      name: 'Textured',
+      color: '#a06e3c',
+      transparency: 0,
+      texture: key,
+      entities: [7],
+      faces: [{ entity: 7, face: 'face-a' }],
+    },
+    {
+      name: 'BadTexture',
+      color: '#010203',
+      transparency: 0,
+      texture: null,
+      entities: [7],
+      faces: [{ entity: 8, face: 'face-b' }],
+    },
+    {
+      name: 'WrongShape',
+      color: '#010203',
+      transparency: 0,
+      texture: null,
+      entities: [],
+      faces: [],
+    },
+  ]);
 });
 
 test('both lists dispatch the same PAINT selector', () => {
@@ -70,12 +130,13 @@ test('a document material delete uses the quoted MATERIAL grammar', () => {
 });
 
 test('an edited material emits rename then value commands against the new name', () => {
-  const current = { name: 'Red', color: '#b22222', transparency: 0 };
+  const current = { name: 'Red', color: '#b22222', transparency: 0, texture: null };
   assert.deepEqual(
     materialEditCommands(current, {
       name: '  Dark Red  ',
       color: '#0a141e',
       transparency: 0.5,
+      texture: null,
     }),
     [
       'MATERIAL "Red" RENAME "Dark Red"',
@@ -90,11 +151,40 @@ test('an edited material emits rename then value commands against the new name',
   );
 });
 
-test('an edited material rejects unsafe names, colours and transparency', () => {
-  const current = { name: 'Red', color: '#b22222', transparency: 0 };
+test('a texture edit emits TEXTURE or TEXTURE NONE against the new name', () => {
+  const key = '4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png';
+  const current = { name: 'Red', color: '#b22222', transparency: 0, texture: null };
+  assert.deepEqual(
+    materialEditCommands(current, { ...current, texture: key }),
+    [`MATERIAL "Red" TEXTURE ${key}`],
+  );
+  assert.deepEqual(
+    materialEditCommands({ ...current, texture: key }, { ...current, texture: null }),
+    ['MATERIAL "Red" TEXTURE NONE'],
+  );
+  assert.deepEqual(
+    materialEditCommands(current, {
+      ...current,
+      name: 'Wood',
+      texture: '0f9e8d7c6b5a4938271605f4e3d2c1b0.jpg',
+    }),
+    ['MATERIAL "Red" RENAME "Wood"', 'MATERIAL "Wood" TEXTURE 0f9e8d7c6b5a4938271605f4e3d2c1b0.jpg'],
+  );
+});
+
+test('an edited material rejects unsafe names, colours, transparency and texture keys', () => {
+  const current = { name: 'Red', color: '#b22222', transparency: 0, texture: null };
   assert.equal(materialEditCommands(current, { ...current, name: 'a"b' }), null);
   assert.equal(materialEditCommands(current, { ...current, name: '  ' }), null);
   assert.equal(materialEditCommands(current, { ...current, color: '#12345' }), null);
   assert.equal(materialEditCommands(current, { ...current, transparency: 2 }), null);
   assert.equal(materialEditCommands(current, { ...current, transparency: Number.NaN }), null);
+  for (const texture of [
+    'not-a-key.png',
+    '/tmp/4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png',
+    '4C2F2E0A5F3D9B7C1E8A6D4B2C0F9E71.png',
+    '4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.jpeg',
+  ]) {
+    assert.equal(materialEditCommands(current, { ...current, texture }), null, texture);
+  }
 });

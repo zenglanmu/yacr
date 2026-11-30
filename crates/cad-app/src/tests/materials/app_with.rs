@@ -22,6 +22,30 @@ pub(crate) fn app_with(
     let (app, session, _) = crate::tests::inquiry::app_from_builder(builder);
     (app, session)
 }
+/// A document that also carries the named base-colour textures in its library.
+pub(crate) fn app_with_textures(
+    entities: Vec<DbEntity>,
+    keys: &[&str],
+) -> (Application, SessionState) {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    for key in keys {
+        builder
+            .insert_texture(*key, std::sync::Arc::from(vec![0x89u8, 0x50, 0x4e, 0x47]))
+            .expect("fixture texture");
+    }
+    for entity in entities {
+        builder.insert_entity(entity).unwrap();
+    }
+    let (app, session, _) = crate::tests::inquiry::app_from_builder(builder);
+    (app, session)
+}
 pub(crate) fn ent(id: u128, geometry: SemanticGeometry, order: i64) -> DbEntity {
     DbEntity {
         object: DbObject {

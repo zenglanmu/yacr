@@ -22,6 +22,13 @@ fn database(entities: Vec<DbEntity>, materials: MaterialDocument) -> DrawingData
             visible: true,
         })
         .unwrap();
+    // A material may only name a texture the document actually holds, so the
+    // two canonical keys these tests use carry (opaque-to-the-test) bytes.
+    for key in [TEXTURE_KEY, IMPORTER_TEXTURE_KEY] {
+        builder
+            .insert_texture(key, Arc::from(vec![0x89u8, 0x50, 0x4e, 0x47]))
+            .unwrap();
+    }
     for entity in entities {
         builder.insert_entity(entity).unwrap();
     }
@@ -213,4 +220,148 @@ fn a_face_paint_whose_face_disappeared_is_reported_not_remapped() {
         .diagnostics
         .iter()
         .any(|diagnostic| diagnostic.code == "representation.material_face_inert"));
+}
+
+/// A canonical document texture key (32 lowercase hex + `.png`).
+const TEXTURE_KEY: &str = "4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png";
+/// A second canonical key used as the importer's own base texture.
+const IMPORTER_TEXTURE_KEY: &str = "0123456789abcdef0123456789abcdef.jpg";
+
+fn primitive_mesh(fragment: &DisplayFragment) -> &Mesh {
+    match &fragment.primitive {
+        DisplayPrimitive::Mesh(mesh)
+        | DisplayPrimitive::MeshWithoutEdgeOverlay(mesh)
+        | DisplayPrimitive::MeshWithStoredEdges { mesh, .. } => mesh,
+        _ => panic!("expected a mesh fragment"),
+    }
+}
+
+fn textured_material(
+    materials: &mut MaterialDocument,
+    name: &str,
+    color: [u8; 3],
+    key: &str,
+) -> cad_domain::material::MaterialSeq {
+    let seq = materials.ensure(name, color, 0.0).unwrap();
+    materials.set_texture(seq, Some(key.into())).unwrap();
+    seq
+}
+
+#[test]
+fn a_whole_entity_texture_paints_a_uv_less_mesh_with_planar_uvs() {
+    let mut materials = MaterialDocument::new();
+    let textured = textured_material(&mut materials, "Textured", [200, 200, 200], TEXTURE_KEY);
+    materials.assign(EntityId(7), textured).unwrap();
+    let db = database(vec![two_face_mesh(7)], materials);
+    let representation = expand(&db, 7);
+    assert_eq!(representation.fragments.len(), 1);
+    let mesh = primitive_mesh(first_fragment(&representation));
+    assert_eq!(mesh.texture.as_deref(), Some(TEXTURE_KEY));
+    assert_eq!(mesh.uvs.len(), mesh.vertices.len());
+    assert!(
+        mesh.uvs.iter().flatten().all(|value| value.is_finite()),
+        "planar UVs must be finite"
+    );
+}
+
+#[test]
+fn a_textured_face_material_textures_only_that_face() {
+    let mut materials = MaterialDocument::new();
+    let textured = textured_material(&mut materials, "Textured", [200, 200, 200], TEXTURE_KEY);
+    materials
+        .assign_face(EntityId(7), "face-b", textured)
+        .unwrap();
+    let db = database(vec![two_face_mesh(7)], materials);
+    let fragments = material_fragments(&db, 7);
+    assert_eq!(fragments.len(), 2, "one fragment per material group");
+    let painted = primitive_mesh(fragment_with_face(&fragments, "face-b"));
+    assert_eq!(painted.texture.as_deref(), Some(TEXTURE_KEY));
+    assert_eq!(painted.uvs.len(), painted.vertices.len());
+    assert!(painted.uvs.iter().flatten().all(|value| value.is_finite()));
+    // The unpainted face keeps the base mesh's fallback texture (none here).
+    let other = primitive_mesh(fragment_with_face(&fragments, "face-a"));
+    assert!(other.texture.is_none(), "unpainted face keeps the fallback");
+}
+
+#[test]
+fn an_untextured_material_invents_no_texture_or_uvs() {
+    let mut materials = MaterialDocument::new();
+    let plain = materials.ensure("Plain", [200, 200, 200], 0.0).unwrap();
+    materials.assign(EntityId(7), plain).unwrap();
+    let db = database(vec![two_face_mesh(7)], materials);
+    let representation = expand(&db, 7);
+    let mesh = primitive_mesh(first_fragment(&representation));
+    assert!(mesh.texture.is_none());
+    assert!(
+        mesh.uvs.is_empty(),
+        "an untextured paint does not invent UVs"
+    );
+}
+
+#[test]
+fn a_material_texture_overrides_the_importer_key_but_keeps_importer_uvs() {
+    let importer_uvs = vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]];
+    let mut mesh_entity = two_face_mesh(7);
+    if let SemanticGeometry::Mesh(mesh) = &mut mesh_entity.geometry {
+        mesh.uvs = importer_uvs.clone();
+        mesh.texture = Some(IMPORTER_TEXTURE_KEY.into());
+    }
+    let mut materials = MaterialDocument::new();
+    let textured = textured_material(&mut materials, "Textured", [200, 200, 200], TEXTURE_KEY);
+    materials.assign(EntityId(7), textured).unwrap();
+    let db = database(vec![mesh_entity], materials);
+    let representation = expand(&db, 7);
+    let mesh = primitive_mesh(first_fragment(&representation));
+    assert_eq!(
+        mesh.texture.as_deref(),
+        Some(TEXTURE_KEY),
+        "the material texture overrides the imported base texture"
+    );
+    assert_eq!(
+        mesh.uvs, importer_uvs,
+        "the importer parameterisation is kept exactly"
+    );
+}
+
+#[test]
+fn a_text_glyph_mesh_ignores_a_material_texture() {
+    let mut fonts = FontEngine::new();
+    fonts
+        .register(
+            "osifont.ttf",
+            Arc::from(include_bytes!("../../../../fonts/osifont.ttf").as_slice()),
+        )
+        .unwrap();
+    let mut text = text_entity(7, 20.0);
+    if let SemanticGeometry::Text { text, font, .. } = &mut text.geometry {
+        *text = "O".into();
+        *font = Some("osifont.ttf".into());
+    }
+    let mut materials = MaterialDocument::new();
+    let textured = textured_material(&mut materials, "Textured", [200, 200, 200], TEXTURE_KEY);
+    materials.assign(EntityId(7), textured).unwrap();
+    let db = database(vec![text], materials);
+    let representation = ProviderRegistry::with_default_provider()
+        .build_expanded(
+            &db,
+            db.entity(EntityId(7)).unwrap(),
+            &context().with_fonts(Arc::new(fonts)),
+        )
+        .unwrap();
+    let glyphs: Vec<&Mesh> = representation
+        .fragments
+        .iter()
+        .filter_map(|fragment| match &fragment.primitive {
+            DisplayPrimitive::MeshWithoutEdgeOverlay(mesh) => Some(mesh.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert!(!glyphs.is_empty(), "the test needs shaped glyph geometry");
+    for mesh in glyphs {
+        assert!(
+            mesh.texture.is_none(),
+            "the text-glyph display class takes no material texture"
+        );
+        assert!(mesh.uvs.is_empty(), "and no invented UVs");
+    }
 }

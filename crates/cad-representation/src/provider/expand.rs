@@ -11,6 +11,7 @@ use super::depth::{
 };
 pub(super) use super::expand_helpers::report_xclip;
 use super::expand_helpers::{clip_conic_region, emit_polyline, layer_linetype_pattern};
+use super::mesh_texture::apply_material_texture;
 use super::registry::ProviderRegistry;
 
 impl ProviderRegistry {
@@ -92,9 +93,10 @@ impl ProviderRegistry {
             resolve_color(attributes.color, parent_color, layer.color.rgb);
         // A painted entity is drawn in its material's flat colour and alpha: the
         // paint is a document assignment, so it overrides the entity's own
-        // ByLayer/explicit look without writing the element. The table holds only
-        // flat materials (no texture), so the mesh texture/PBR channels an
-        // importer filled are untouched.
+        // ByLayer/explicit look without writing the element. A material row may
+        // also name a document texture; the key is carried onto the display mesh
+        // below, where it overrides the mesh's imported base-colour texture but
+        // keeps an importer's UVs.
         if let Some(material) = database.materials().assignment(entity.id) {
             let look = material.look();
             own_color = [
@@ -105,6 +107,12 @@ impl ProviderRegistry {
             own_alpha *= look.alpha as f32;
             color_unresolved = false;
         }
+        // The whole-entity material texture, if it declares one. `None` leaves
+        // the importer's `Mesh.texture`/UVs alone.
+        let material_texture = database
+            .materials()
+            .assignment(entity.id)
+            .and_then(|material| material.texture.as_deref());
         let (own_lineweight, lineweight_unresolved) =
             resolve_lineweight(attributes.lineweight, parent_lineweight, layer.lineweight);
         // A layer stores a linetype **name**; its pattern comes from the
@@ -380,6 +388,10 @@ impl ProviderRegistry {
                                 .into(),
                         });
                     }
+                    // The material texture is applied before the transform so its
+                    // planar UVs are generated in the mesh's own space and every
+                    // block instance derived from this primitive shares them.
+                    let primitive = apply_material_texture(primitive, material_texture);
                     // Every primitive is transformed first, so the clip
                     // rectangle (already in world space) and the geometry share
                     // one coordinate system.

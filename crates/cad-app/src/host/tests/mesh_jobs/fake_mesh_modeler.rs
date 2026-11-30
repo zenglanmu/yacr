@@ -253,6 +253,92 @@ pub(crate) fn a_mesh_boolean_commits_one_mesh_row_and_one_undo_step() {
     assert_eq!(entity_count(&controller), 2);
 }
 #[test]
+pub(crate) fn a_mesh_boolean_leaves_an_unselected_mesh_row_untouched() {
+    let mut controller =
+        controller_with(&[(70, cube_data()), (71, cube_data()), (72, cube_data())]);
+    let survivor_before = controller.application.workspace.documents[&controller.document_id]
+        .drawing
+        .entity(EntityId(72))
+        .expect("the third mesh row")
+        .clone();
+    let plan = plan(
+        &controller,
+        MeshJobKind::Boolean(MeshBooleanOp::Union),
+        &[70, 71],
+    );
+    controller
+        .application
+        .start_mesh_job(plan, Arc::new(FakeMeshModeler { refusal: None }))
+        .expect("the mesh job starts");
+
+    let MeshJobPoll::Done {
+        object,
+        second_object,
+        ..
+    } = wait(&mut controller)
+    else {
+        panic!("the fake mesh boolean must commit");
+    };
+    assert!(second_object.is_none(), "a boolean has one product");
+    assert_eq!(
+        entity_count(&controller),
+        2,
+        "two operands are replaced by one result; the third row survives"
+    );
+
+    let document = &controller.application.workspace.documents[&controller.document_id];
+    assert!(document.drawing.entity(EntityId(70)).is_none());
+    assert!(document.drawing.entity(EntityId(71)).is_none());
+    let survivor_after = document
+        .drawing
+        .entity(EntityId(72))
+        .expect("the unselected mesh row is still addressable");
+    assert_eq!(
+        survivor_after.object.revision, survivor_before.object.revision,
+        "the unselected row is not rewritten"
+    );
+    assert_eq!(
+        survivor_after.geometry, survivor_before.geometry,
+        "the unselected row keeps its geometry"
+    );
+
+    let result = document
+        .drawing
+        .entity(EntityId(object.0))
+        .expect("the union result is addressable");
+    assert_eq!(result.object.type_key, "AcDbSubDMesh");
+    assert_ne!(result.id, EntityId(72), "the result is a new row");
+    let mesh_rows = document
+        .drawing
+        .entities()
+        .filter(|row| row.object.type_key == "AcDbSubDMesh")
+        .count();
+    assert_eq!(
+        mesh_rows, 2,
+        "exactly one new result row plus the untouched survivor"
+    );
+    assert_eq!(undo_depth(&controller), 1);
+
+    controller
+        .execute(Command {
+            schema_version: 1,
+            id: CommandId::Undo,
+            document: controller.document_id,
+            viewport: controller.viewport_id,
+            payload: CommandPayload::None,
+        })
+        .expect("the union commit is undoable");
+    assert_eq!(
+        entity_count(&controller),
+        3,
+        "the original three rows are back"
+    );
+    let document = &controller.application.workspace.documents[&controller.document_id];
+    assert!(document.drawing.entity(EntityId(70)).is_some());
+    assert!(document.drawing.entity(EntityId(71)).is_some());
+    assert!(document.drawing.entity(EntityId(object.0)).is_none());
+}
+#[test]
 pub(crate) fn a_mesh_repair_commits_a_closed_mesh_and_reports_partial() {
     let mut controller = controller_with(&[(20, cube_data())]);
     let plan = plan(

@@ -152,12 +152,17 @@ if seq == "materials":
         problems.append("script ok=false")
     print("linux-concept: base=" + json.dumps(data.get("base") or {}, ensure_ascii=False))
     print("linux-concept: textures=" + json.dumps(data.get("textures") or {}, ensure_ascii=False))
-    print("linux-concept: materials=" + json.dumps(data.get("materials") or {}, ensure_ascii=False))
+    print("linux-concept: steps=" + json.dumps(data.get("steps") or [], ensure_ascii=False))
+    print("linux-concept: target=" + json.dumps(data.get("target") or {}, ensure_ascii=False))
+    print("linux-concept: paint=" + json.dumps(data.get("paint") or {}, ensure_ascii=False))
+    print("linux-concept: textureSet=" + json.dumps(data.get("textureSet") or {}, ensure_ascii=False))
+    print("linux-concept: textureClear=" + json.dumps(data.get("textureClear") or {}, ensure_ascii=False))
+    print("linux-concept: textureRestored=" + json.dumps(data.get("textureRestored") or {}, ensure_ascii=False))
     if problems:
         for problem in problems:
             print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
         sys.exit(1)
-    print("linux-concept-evidence: PASS (house.skp -> cad_textures library read)")
+    print("linux-concept-evidence: PASS (house.skp -> cad_textures -> PAINT -> MATERIAL TEXTURE set/clear)")
     sys.exit(0)
 if seq == "sticky":
     problems = []
@@ -192,8 +197,16 @@ if union.get("before") is None or union.get("after") is None:
     problems.append("union counts missing")
 elif union["after"] != union["before"] - 1:
     problems.append(f"union count {union['before']}->{union['after']} is not -1")
-if len(union.get("meshRows") or []) != 1:
-    problems.append(f"union left {len(union.get('meshRows') or [])} mesh rows, expected 1")
+pair = union.get("pair") or []
+if len(pair) != 2 or pair[0] == pair[1]:
+    problems.append(f"union operands are {pair!r}, expected two distinct mesh ids")
+if not union.get("operandsGone"):
+    problems.append("union left one of its selected operands in the outliner")
+new_row_ids = union.get("newRowIds") or []
+if len(new_row_ids) != 1:
+    problems.append(f"union produced {len(new_row_ids)} new mesh row(s), expected 1")
+if not union.get("resultId"):
+    problems.append("union result row id missing")
 if union.get("error"):
     problems.append(f"union error: {union['error']}")
 

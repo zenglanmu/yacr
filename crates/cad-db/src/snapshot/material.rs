@@ -82,6 +82,9 @@ pub(crate) fn encode_materials(db: &DrawingDatabase) -> Result<Vec<Value>, Snaps
         if material.transparency != 0.0 {
             entries.push(("transparency", Value::from(material.transparency)));
         }
+        if let Some(texture) = &material.texture {
+            entries.push(("texture", Value::from(texture.as_str())));
+        }
         let entities = by_material.remove(&material.seq).unwrap_or_default();
         entries.push((
             "entities",
@@ -214,6 +217,11 @@ fn decode_row(value: &Value, context: String) -> Result<DecodedRow, SnapshotErro
         Some(_) => return Err(reader.error("transparency: expected a number")),
         None => 0.0,
     };
+    let texture = match reader.opt_take("texture") {
+        Some(Value::String(key)) => Some(key),
+        Some(_) => return Err(reader.error("texture: expected a string")),
+        None => None,
+    };
     let entities = reader
         .array("entities")?
         .into_iter()
@@ -235,6 +243,7 @@ fn decode_row(value: &Value, context: String) -> Result<DecodedRow, SnapshotErro
         name,
         color,
         transparency,
+        texture,
     };
     material.validate()?;
     Ok((material, entities, faces))
@@ -289,6 +298,17 @@ fn decode_entity(value: &Value, context: String) -> Result<EntityId, SnapshotErr
 pub(crate) fn validate_materials(db: &DrawingDatabase) -> Result<(), SnapshotError> {
     let document = db.materials();
     document.validate()?;
+    for material in document.materials() {
+        if let Some(texture) = &material.texture {
+            if !db.textures().any(|(key, _)| key == texture) {
+                return Err(SnapshotError::invalid(format!(
+                    "material.texture_unknown: material `{}` names texture `{texture}`, \
+                     which the document does not hold",
+                    material.name
+                )));
+            }
+        }
+    }
     for entity in document.assignments().keys() {
         if !db.entities.contains_key(entity) {
             return Err(invalid(format!(

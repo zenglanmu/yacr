@@ -29,15 +29,20 @@
 //!
 //! # Scope
 //!
-//! Paint is per **entity** or per **mesh face**. Materials are flat colours (no
-//! texture); the mesh texture/PBR channels importers fill are untouched. A face
-//! key that no longer exists (a mesh edit dropped the face) stays stored but is
-//! inert: the report names it rather than pretending the paint is visible.
+//! Paint is per **entity** or per **mesh face**. A material row carries an
+//! optional base-colour texture key in addition to its colour; the key names
+//! one entry of the open document's own texture library (the mesh texture/PBR
+//! channels importers fill are untouched). A face key that no longer exists (a
+//! mesh edit dropped the face) stays stored but is inert: the report names it
+//! rather than pretending the paint is visible.
 
 use super::*;
 use crate::app_extrude::invalid;
 use cad_domain::material::{builtin_material, color_hex, markers, MaterialDocument, MATERIAL_CAP};
 use cad_history::DrawingUndoRecord;
+
+/// A `MATERIAL ... TEXTURE` key that the document's texture library lacks.
+const MATERIAL_TEXTURE_UNKNOWN: &str = "material.texture_unknown";
 
 impl Application {
     /// `PAINT <name>`: assign one material to the current selection.
@@ -282,18 +287,21 @@ impl Application {
         })
     }
 
-    /// `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|DELETE`: edit one table row.
+    /// `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE`: edit one
+    /// table row.
     ///
     /// One whole-table `tables/materials.json` write/revision/undo step. Rename
     /// keeps the sequence, so assignments follow; delete drops the row and every
-    /// entity/face assignment to it. Refusals: `material.unknown`,
-    /// `material.no_change`, the domain's name/transparency rules and the
+    /// entity/face assignment to it. A `TEXTURE <key>` names one entry of the
+    /// open document's texture library (`material.texture_unknown` when it does
+    /// not). Refusals: `material.unknown`, `material.texture_unknown`,
+    /// `material.no_change`, the domain's name/transparency/texture rules and the
     /// command layer's Work-only gate.
     pub(crate) fn edit_material(&mut self, command: &Command) -> CadResult<CommandOutcome> {
         let CommandPayload::Material(edit) = &command.payload else {
             return Err(invalid(
                 "material.payload",
-                "MATERIAL needs <name> RENAME|COLOR|TRANSPARENCY|DELETE",
+                "MATERIAL needs <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE",
             ));
         };
         let before = self.drawing(command.document)?.materials().clone();
@@ -330,6 +338,36 @@ impl Application {
                 (
                     row.name.clone(),
                     format!("MATERIAL TRANSPARENCY {} {}", row.name, transparency),
+                )
+            }
+            MaterialCommand::Texture { name, texture } => {
+                let row = next.resolve(name).cloned().ok_or_else(|| {
+                    invalid("material.unknown", format!("no material named `{name}`"))
+                })?;
+                if let Some(key) = texture {
+                    let present = self
+                        .drawing(command.document)?
+                        .textures()
+                        .any(|(existing, _)| existing == key.as_str());
+                    if !present {
+                        return Err(invalid(
+                            MATERIAL_TEXTURE_UNKNOWN,
+                            format!(
+                                "texture `{key}` is not in this document's texture library; \
+                                 only keys the open drawing carries can be assigned"
+                            ),
+                        ));
+                    }
+                }
+                next.set_texture(row.seq, texture.clone())
+                    .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+                (
+                    row.name.clone(),
+                    format!(
+                        "MATERIAL TEXTURE {} {}",
+                        row.name,
+                        texture.as_deref().unwrap_or("NONE")
+                    ),
                 )
             }
             MaterialCommand::Delete { name } => {
@@ -419,10 +457,16 @@ impl Application {
                     .iter()
                     .take(20)
                     .map(|material| {
+                        let texture = material
+                            .texture
+                            .as_deref()
+                            .map(|key| format!(" texture:{key}"))
+                            .unwrap_or_default();
                         format!(
-                            "{} {} ({} painted, {} face(s))",
+                            "{} {}{} ({} painted, {} face(s))",
                             material.name,
                             color_hex(material.color),
+                            texture,
                             counts.get(&material.seq.0).copied().unwrap_or(0),
                             face_counts.get(&material.seq.0).copied().unwrap_or(0)
                         )

@@ -112,8 +112,11 @@ pub(crate) const FORMAT_MINOR_WELDMENT_END_TRIM: u32 = 51;
 pub(crate) const FORMAT_MINOR_WELDMENT_SYMBOLS: u32 = 53;
 /// Named BOM templates (minor 54).
 pub(crate) const FORMAT_MINOR_BOM_TEMPLATES: u32 = 54;
+/// Document material texture keys (`texture` in `tables/materials.json`, minor 55).
+pub(crate) const FORMAT_MINOR_MATERIAL_TEXTURES: u32 = 55;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
+const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
 const _: () = assert!(FORMAT_MINOR_MATES + 1 == FORMAT_MINOR_FEATURE_HISTORY);
@@ -158,6 +161,9 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    if snapshot.has_material_textures() {
+        return FORMAT_MINOR_MATERIAL_TEXTURES;
+    }
     if snapshot.has_bom_templates() {
         return FORMAT_MINOR_BOM_TEMPLATES;
     }

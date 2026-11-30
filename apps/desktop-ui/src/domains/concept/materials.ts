@@ -29,6 +29,9 @@ export const BUILTIN_MATERIALS: readonly BuiltinMaterial[] = Object.freeze([
   { name: 'Glass', color: '#aadcf0', transparency: 0.6 },
 ]);
 
+/** The only accepted document texture key form (`textures/<key>`). */
+const TEXTURE_KEY = /^[0-9a-f]{32}\.(png|jpg)$/;
+
 /** One editable document material row. */
 export interface MaterialDraft {
   readonly name: string;
@@ -36,6 +39,14 @@ export interface MaterialDraft {
   readonly color: string;
   /** `0.0` opaque … `1.0` transparent. */
   readonly transparency: number;
+  /** Canonical document texture key, or `null` for a flat material. */
+  readonly texture: string | null;
+}
+
+/** One mesh face painted with a document material. */
+export interface MaterialFaceAssignment {
+  readonly entity: number;
+  readonly face: string;
 }
 
 function safeMaterialName(name: unknown): string | null {
@@ -51,8 +62,9 @@ function safeMaterialName(name: unknown): string | null {
  * The `MATERIAL` commands for one edited row, in rename-then-value order.
  *
  * Only changed fields are emitted; each command is one ordinary write/undo step.
- * A later color/transparency command addresses the new name after a rename.
- * Unsafe names/colours/transparency produce `null`, never a guessed command.
+ * A later color/transparency/texture command addresses the new name after a
+ * rename. A non-canonical texture key (or any unsafe name/colour/transparency)
+ * produces `null`, never a guessed command.
  */
 export function materialEditCommands(
   current: MaterialDraft,
@@ -68,6 +80,10 @@ export function materialEditCommands(
     || draft.transparency < 0 || draft.transparency > 1) {
     return null;
   }
+  if (draft.texture !== null
+    && (typeof draft.texture !== 'string' || !TEXTURE_KEY.test(draft.texture))) {
+    return null;
+  }
   const commands: string[] = [];
   if (newName !== oldName) {
     commands.push(`MATERIAL "${oldName}" RENAME "${newName}"`);
@@ -80,6 +96,11 @@ export function materialEditCommands(
   }
   if (draft.transparency !== current.transparency) {
     commands.push(`MATERIAL "${newName}" TRANSPARENCY ${draft.transparency}`);
+  }
+  if (draft.texture !== current.texture) {
+    commands.push(draft.texture === null
+      ? `MATERIAL "${newName}" TEXTURE NONE`
+      : `MATERIAL "${newName}" TEXTURE ${draft.texture}`);
   }
   return commands;
 }
@@ -103,13 +124,11 @@ export function paintCommand(name: string): string {
 export const MATERIALS_COMMAND = 'cad_materials';
 
 /** One document material row. */
-export interface DocumentMaterial {
-  /** Stored name (the key `PAINT` takes). */
-  readonly name: string;
-  /** `#rrggbb` sRGB colour. */
-  readonly color: string;
-  /** `0.0` opaque … `1.0` fully transparent. */
-  readonly transparency: number;
+export interface DocumentMaterial extends MaterialDraft {
+  /** Entity ids painted with this material. */
+  readonly entities: readonly number[];
+  /** Mesh faces painted with this material. */
+  readonly faces: readonly MaterialFaceAssignment[];
 }
 
 /** One normalised answer. */
@@ -139,6 +158,40 @@ function hexColor(value: unknown): string | null {
   return `#${bytes.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** A canonical texture key, or `null` for a flat/unusable value. */
+function textureKey(value: unknown): string | null {
+  return typeof value === 'string' && TEXTURE_KEY.test(value) ? value : null;
+}
+
+function entityId(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+/** Painted entity ids; a malformed entry is dropped, the row is kept. */
+function entityIds(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const ids: number[] = [];
+  for (const raw of value) {
+    const id = entityId(raw);
+    if (id !== null) ids.push(id);
+  }
+  return ids;
+}
+
+/** Painted faces; a malformed entry is dropped, the row is kept. */
+function faceAssignments(value: unknown): MaterialFaceAssignment[] {
+  if (!Array.isArray(value)) return [];
+  const faces: MaterialFaceAssignment[] = [];
+  for (const raw of value) {
+    const fields = recordOf(raw);
+    if (!fields) continue;
+    const entity = entityId(fields.entity);
+    if (entity === null || typeof fields.face !== 'string' || fields.face === '') continue;
+    faces.push({ entity, face: fields.face });
+  }
+  return faces;
+}
+
 /** Normalise one `cad_materials` answer; a malformed row is dropped. */
 export function parseMaterialsAnswer(answer: unknown): MaterialsAnswer {
   const source = recordOf(answer);
@@ -157,7 +210,14 @@ export function parseMaterialsAnswer(answer: unknown): MaterialsAnswer {
       continue;
     }
     seen.add(name);
-    materials.push({ name, color, transparency });
+    materials.push({
+      name,
+      color,
+      transparency,
+      texture: textureKey(fields.texture),
+      entities: entityIds(fields.entities),
+      faces: faceAssignments(fields.faces),
+    });
   }
   const reported = source?.total;
   return {

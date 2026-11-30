@@ -14,6 +14,7 @@ import {
   readMaterials,
 } from '../concept/materials.ts';
 import type { MaterialDraft } from '../concept/materials.ts';
+import type { DocumentMaterial } from '../concept/materials.ts';
 import type { MaterialsAnswer } from '../concept/materials.ts';
 import type { MatchPhotoAnswer, OverlaysAnswer } from '../concept/panels.ts';
 
@@ -173,15 +174,16 @@ export function MaterialsBody() {
   const [state, setState] = useState<MaterialsState>({ phase: 'ready', answer: null, reason: '' });
   const [editing, setEditing] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<MaterialDraft | null>(null);
-  const beginEdit = (material: { name: string; color: string; transparency: number }) => {
+  const beginEdit = (material: DocumentMaterial) => {
     setEditing(material.name);
     setEditDraft({
       name: material.name,
       color: material.color,
       transparency: material.transparency,
+      texture: material.texture,
     });
   };
-  const commitEdit = (material: { name: string; color: string; transparency: number }) => {
+  const commitEdit = (material: DocumentMaterial) => {
     if (editDraft === null) return;
     const commands = materialEditCommands(material, editDraft);
     if (commands === null || commands.length === 0) return;
@@ -271,6 +273,18 @@ export function MaterialsBody() {
                     onChange={event => setEditDraft({
                       ...editDraft,
                       transparency: Number(event.currentTarget.value),
+                    })}
+                  />
+                  <input
+                    type="text"
+                    className="concept-scenes__name"
+                    value={editDraft.texture ?? ''}
+                    aria-label={t('concept.materials.edit_texture')}
+                    onChange={event => setEditDraft({
+                      ...editDraft,
+                      texture: event.currentTarget.value === ''
+                        ? null
+                        : event.currentTarget.value,
                     })}
                   />
                   <button

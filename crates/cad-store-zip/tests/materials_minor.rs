@@ -5,6 +5,7 @@
 mod common;
 
 use std::io::{Cursor, Read};
+use std::sync::Arc;
 
 use serde_json::Value;
 use zip::ZipArchive;
@@ -147,4 +148,70 @@ fn a_minor_above_the_ceiling_is_refused() {
         cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
         "{error}"
     );
+}
+
+const TEXTURE_KEY: &str = "4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png";
+
+fn textured_snapshot() -> DocumentSnapshot {
+    let mut document = snapshot(true);
+    document.textures.insert(
+        TEXTURE_KEY.to_string(),
+        Arc::from(vec![0x89u8, b'P', b'N', b'G']),
+    );
+    document.tables.set(
+        TableKind::Materials,
+        vec![serde_json::json!({
+            "seq": 1,
+            "name": "Red",
+            "color": [178, 34, 34],
+            "texture": TEXTURE_KEY,
+            "entities": []
+        })],
+    );
+    document
+}
+
+#[test]
+fn a_textured_material_is_written_at_minor_fifty_five_and_reads_back() {
+    let bytes = write_bytes(&textured_snapshot());
+    assert_eq!(
+        minor_of(&bytes),
+        55,
+        "a material texture key is the minor-55 tier"
+    );
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_material_textures());
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Materials)
+        .expect("table entry");
+    assert_eq!(rows[0]["texture"], Value::from(TEXTURE_KEY));
+    assert!(loaded.snapshot.textures.contains_key(TEXTURE_KEY));
+}
+
+#[test]
+fn a_plain_material_document_is_not_stamped_fifty_five() {
+    let bytes = write_bytes(&snapshot(true));
+    assert_eq!(
+        minor_of(&bytes),
+        19,
+        "a flat material must keep the minor-19 tier"
+    );
+    assert!(!read_bytes(&bytes).snapshot.has_material_textures());
+}
+
+#[test]
+fn a_crafted_minor_fifty_four_archive_with_a_texture_row_is_refused() {
+    let bytes = with_minor(&write_bytes(&textured_snapshot()), 54);
+    let mut source = MemorySource::new(bytes);
+    let error = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("a lower minor with a texture row is refused");
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{error}"
+    );
+    assert!(format!("{error}").contains("texture"), "{error}");
 }
