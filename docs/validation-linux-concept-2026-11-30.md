@@ -28,41 +28,47 @@ bash scripts/linux-concept-evidence.sh \
   该文件是操作者提供的本地样本，**未入库**（`.gitignore`）且不在 fixture manifest；
   原因见 `fixtures/skp/SOURCE.md`：内含第三方几何与嵌入纹理，再分发许可未确认。
 
-## 2. 结果（PASS）
+## 2. 结果（PASS，2026-11-30 21:30 复跑）
 
-宿主日志确认真实适配器与真实 presentation：
-
-```text
-[probe] status backend=Some("vulkan") adapter=Some("Quadro P620") size=1012x689
-present_mode=Some("Mailbox") ... error=None
-```
-
-脚本读回（host log 的 `window.__yacr_cad_script`）：
-
-```json
-base = {"label":".../fixtures/skp/house.skp","count":66,"domain":"concept","error":null}
-steps = [
-  {"step":"RECTANG","before":66,"after":67,"picks":2,"error":null},
-  {"step":"LINE","before":67,"after":68,"picks":2,"error":null},
-  {"step":"followme","profile":"AcDbPolyline #67","path":"AcDbLine #68","before":68,"after":69},
-  {"step":"RECTANG","before":69,"after":70,"picks":2,"error":null},
-  {"step":"LINE","before":70,"after":71,"picks":2,"error":null},
-  {"step":"followme","profile":"AcDbPolyline #70","path":"AcDbLine #71","before":71,"after":72}
-]
-union = {"before":72,"after":71,"error":null,"meshRows":["AcDbSubDMesh #73"]}
-```
-
-wrapper 结论：
+同一脚本现在覆盖：Follow Me 三体（其中一体用于共面边合并）、两面擦除、共面边擦除、
+`LINE` 切面、闭合 `LINE` 环建面 + `PAINT`、以及只对两个 Follow Me 体做 `UNION`。
+运行目录：`/tmp/opencode/linux-concept-retry-20261130T220529`。
 
 ```text
-linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> Union)
+linux-concept: union={"pair":[72,75],"before":77,"after":76,"error":null,
+  "operandsGone":true,"newRowIds":[79],"resultId":79,
+  "meshRows":["AcDbSubDMesh #69","AcDbSubDMesh #79"]}
+linux-concept: edge={"entity":69,"facesBefore":10,"facesAfter":9,
+  "trianglesBefore":20,"trianglesAfter":20,"facesRestored":10,"cleared":true,"error":null}
+linux-concept: split={"entity":75,"facesBefore":6,"facesAfter":7,
+  "trianglesBefore":12,"trianglesAfter":16,"error":null}
+linux-concept: loop={"entity":83,"faces":1,"triangles":1,"entityRows":4}
+linux-concept: paint={"entity":83,"faceKey":null,"material":"Red"}
+
+linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me ->
+  LINE split/loop face+paint -> ERASE face/edge + UNDO -> Union)
 ```
 
-含义：Linux 客户端真的打开了 SKP（66 个预览实体）；域切换写入 `concept`；两次
-Follow Me 各生成一个 `AcDbSubDMesh`；选中两个新网格后 `UNION` 把两个操作数替换为
-一个结果体（实体 `72→71`，网格行 `2→1`），无 error。取点前关闭了 object snap
-（`OSNAP` 由 `cad_status.snapEnabled` 决定，不盲切），否则导入房屋的存储边会把第二个
-轮廓角点吸附到不同深度、变成非平面轮廓。
+含义：
+
+- `UNION` 只选中两个 Follow Me 体（`#72`/`#75`），两者都从 outliner 消失、恰好新增一个
+  结果行 `#79`；第三步 sweep 的 `#69` 从未参与、原样保留（`operandsGone=true`、
+  `newRowIds=[79]`）。这不是“网格行 2→1”的全局计数。
+- 共面边擦除：`#69` 的面 10→9、三角形数不变、`UNDO` 后面数回到 10（一个事务/一步撤销）。
+- `LINE` 切面：`#75` 面 6→7、三角形 12→16；闭合 `LINE` 环建一个 1 面/1 三角形的开放面，
+  `PAINT Red` 成功。
+- 宿主日志仍是 Vulkan + `Quadro P620` + `Mailbox`；本轮没有像素/性能断言。
+
+**观测到的工具启动重试**：合成脚本在一个提交命令之后立即发下一个零起点工具时，第一次
+`BeginDraw` 可能不生效（`cad_status.tool` 保持 `null`）；同一工具再发一次即正常。真实用户
+点击通常间隔多个 pump，但脚本节奏更紧。证据 harness 因此对 `RECTANG`/`LINE`/`FOLLOWME`
+的启动做一次幂等重发，并在 `steps` 里记录 `... start retried`——每次都如实记录，不把第一次
+当作成功。本轮 `RECTANG` 在共面边擦除后重试 1 次，`FOLLOWME` 启动也重试过 1 次。
+
+**边选择高亮**：选中 `mesh:edge:` 不再产生 `highlight.face-missing`（那会把面覆盖层的缺失
+标成 `Missing`，抬成宿主错误横幅）。现在记 `highlight.edge-unsupported`（`Partial`）：边
+本身已解析，本构建不画边覆盖层。契约测试
+`cad-scene::highlight::tests::a_mesh_edge_selection_is_a_partial_gap_not_a_missing_face`。
 
 ## 3. 边界
 
@@ -74,7 +80,9 @@ Follow Me 各生成一个 `AcDbSubDMesh`；选中两个新网格后 `UNION` 把�
 - 只覆盖 Linux Wayland `native-below`；Windows、macOS、Android、Web **NOT RUN**。
 - `house.skp` 是 `skpwright` 预览导入（66 实体、`Partial`），不是 SketchUp/Trimble
   语义或产品验收；没有保存/重开、没有 `.ymodel` 往返。
-- Follow Me 结果是非精确 `AcDbSubDMesh`；Union 只验证“两个网格 → 一个结果体”的
-  命令路径，没有体积/拓扑逐项校验。
+- Follow Me 结果是非精确 `AcDbSubDMesh`；Union 只验证“两个指定操作数 → 一个结果行、第三个
+  body 不动”的命令路径，没有体积/布尔正确性或拓扑逐项校验。
+- 边选择没有可见覆盖层（`highlight.edge-unsupported`，`Partial`）；框选/边高亮的像素效果
+  NOT VERIFIED。
 - Web 的 `scripts/web-ui-concept-case.cjs` 仍是独立的浏览器用例（`--case concept`）；
   它不再是本轮 Linux 验收的证据来源。

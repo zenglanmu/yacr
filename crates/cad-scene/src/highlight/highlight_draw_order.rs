@@ -150,6 +150,23 @@ where
             continue;
         }
 
+        // An edge sub-element has no face to tint. Falling through to the
+        // face-only overlay would report `highlight.face-missing` as a
+        // `Missing` scene, which the host promotes to its red error banner even
+        // though the selection resolved fine. State the capability gap as a
+        // display approximation instead (edge highlighting is not implemented).
+        if let Some(id) = &reference.sub_element {
+            if id.source_key.starts_with("mesh:edge:") {
+                scene.partial(
+                    "highlight.edge-unsupported",
+                    format!(
+                        "selection {} is a mesh edge; this build draws no edge overlay                          (face highlight only)",
+                        SelectionLabel(reference)
+                    ),
+                );
+                continue;
+            }
+        }
         let mut drawn = 0usize;
         let mut opaque = 0usize;
         let mut unsupported = false;

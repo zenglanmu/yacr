@@ -293,6 +293,40 @@ fn face_without_a_stable_source_is_reported_not_drawn() {
 }
 
 #[test]
+fn a_mesh_edge_selection_is_a_partial_gap_not_a_missing_face() {
+    let reps = vec![mesh_rep(50, Vec::new(), two_face_mesh())];
+    let scene = highlight(
+        &[reference(
+            50,
+            Vec::new(),
+            Some(face("mesh:edge:0000000000000000:1111111111111111")),
+        )],
+        &reps,
+    );
+    assert!(scene.is_empty(), "there is no face overlay for an edge");
+    assert!(
+        scene
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "highlight.edge-unsupported"),
+        "{:?}",
+        scene.diagnostics
+    );
+    assert!(
+        !scene
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "highlight.face-missing"),
+        "a resolved edge is not a missing face: {:?}",
+        scene.diagnostics
+    );
+    assert!(
+        matches!(scene.completeness, Completeness::Partial(_)),
+        "edge highlighting is a display gap, not a host error"
+    );
+}
+
+#[test]
 fn hidden_selection_contributes_nothing_and_is_not_a_gap() {
     let reps = [line_rep(
         1,

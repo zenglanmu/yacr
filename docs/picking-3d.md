@@ -153,7 +153,9 @@ edge 源键，属于后续工作。
 - **隐藏**由调用方的 `visible(&SelectionRef)` 判定，静默跳过（会话选择，不是缺口）；
 - **完全透明**（`alpha <= 0`，渲染器判为不可见）→ 不产生批次，记 `highlight.invisible`；
 - 选中项不在表示中 → `highlight.unresolved`（`Missing`）；面找不到稳定源 →
-  `highlight.face-missing`（`Missing`）；Text/Image/Instance 图元 →
+  `highlight.face-missing`（`Missing`）；网格边（`mesh:edge:` key）→
+  `highlight.edge-unsupported`（`Partial`，本构建只有面覆盖层、不画边覆盖层；边本身已解析，
+  不是 `Missing`，不抬成宿主错误横幅）；Text/Image/Instance 图元 →
   `highlight.unsupported`（`Partial`）；子元素引用的目标片段不是网格（如
   `VSCURRENT WIREFRAME` 下的边线 only body）→ `highlight.primitive-unsupported`（`Partial`，
   不会误报 `face-missing`）。

@@ -72,26 +72,74 @@ return (async function () {
   }
   // A pointer move pumps the host's interaction lane without capturing a point.
   // A zero-point BeginDraw that was deferred inside a busy pass starts on it.
-  function nudgePointer() {
+  function nudgePointer(fx, fy) {
     var el = document.querySelector('.native-input');
     if (!el) return;
     var r = el.getBoundingClientRect();
     el.dispatchEvent(new PointerEvent('pointermove', {
       pointerId: 1, pointerType: 'mouse', isPrimary: true,
       button: -1, buttons: 0,
-      clientX: r.left + r.width * 0.5,
-      clientY: r.top + r.height * 0.5,
+      clientX: r.left + r.width * (fx == null ? 0.5 : fx),
+      clientY: r.top + r.height * (fy == null ? 0.5 : fy),
       bubbles: true, cancelable: true
     }));
   }
+  // A zero-point BeginDraw can be admitted while the host is still inside a
+  // pass; it starts on the next pointer pump. Keep nudging instead of declaring
+  // a start failure after one move (the old single nudge made RECTANG starts
+  // flaky right after an edit).
+  async function waitToolStart(label, timeout) {
+    var started = Date.now();
+    var last = null;
+    var phase = 0;
+    while (Date.now() - started < (timeout || 6000)) {
+      // Vary the point: an identical pointermove can be deduplicated, which
+      // would leave a deferred BeginDraw waiting for a real state change.
+      phase += 1;
+      nudgePointer(0.5 + (phase % 3) * 0.0007, 0.5 + (phase % 5) * 0.0005);
+      last = await status();
+      if (last.tool != null) return last;
+      await sleep(150);
+    }
+    box.steps.push({ step: label, timeout: true, count: last && last.entityCount });
+    return last;
+  }
   async function draw(tool, points) {
     var before = await status();
-    await invoke('cad_command', { command: tool });
-    nudgePointer();
-    var started = await waitFor(function (s) { return s.tool != null; }, tool + ' start', 5000);
+    var startAck = null;
+    var started = null;
+    var attempts = 0;
+    // A tool selector right after a committed edit can be admitted but not
+    // arm on the first try (the queued zero-point begin does not run). A real
+    // user re-clicking the tool is the same recovery, so re-send it once and
+    // record how many attempts it took instead of pretending the first one
+    // worked.
+    for (var startAttempt = 0; startAttempt < 2; startAttempt += 1) {
+      attempts += 1;
+      try {
+        startAck = await invoke('cad_command', { command: tool });
+      } catch (startError) {
+        startAck = 'threw: ' + String(startError);
+      }
+      started = await waitToolStart(tool + ' start ' + startAttempt, 6000);
+      if (started && started.tool != null) break;
+      await sleep(400);
+    }
     if (!started || started.tool == null) {
-      box.steps.push({ step: tool, startFailed: true, error: started && started.error });
+      box.steps.push({
+        step: tool,
+        startFailed: true,
+        attempts: attempts,
+        ack: startAck,
+        error: started && started.error,
+        pendingPrompt: started && started.pendingPrompt,
+        selection: started && started.selection && started.selection.count,
+        count: started && started.entityCount
+      });
       return started;
+    }
+    if (attempts > 1) {
+      box.steps.push({ step: tool + ' start retried', attempts: attempts });
     }
     for (var i = 0; i < points.length; i += 1) {
       clickFrac(points[i][0], points[i][1]);
@@ -118,8 +166,7 @@ return (async function () {
   async function drawClosingLine(points) {
     var before = await status();
     await invoke('cad_command', { command: 'LINE' });
-    nudgePointer();
-    var started = await waitFor(function (s) { return s.tool != null; }, 'line close start', 5000);
+    var started = await waitToolStart('line close start', 6000);
     if (started && started.tool) {
       for (var index = 0; index < points.length; index += 1) {
         clickFrac(points[index][0], points[index][1]);
@@ -358,9 +405,7 @@ return (async function () {
       } catch (retryError) {
         followAck = 'threw: ' + String(retryError);
       }
-      nudgePointer();
-      started = await waitFor(function (s) { return s.tool != null; },
-        'followme start ' + attempt, 5000);
+      started = await waitToolStart('followme start ' + attempt, 6000);
     }
     if (started && started.tool != null) {
       await invoke('cad_command', { command: 'CONFIRM' });
