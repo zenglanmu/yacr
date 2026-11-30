@@ -45,6 +45,23 @@ const BROWSER_ARGS = Object.freeze([
   '--enable-unsafe-swiftshader',
   '--disable-dev-shm-usage',
 ]);
+/**
+ * Chromium flags for `--gpu`: a headed X11 window on the real adapter.
+ *
+ * ANGLE's Vulkan backend is used because it reaches the NVIDIA driver through
+ * `VK_ICD_FILENAMES` as well as the default Mesa stack; the suite still reads the
+ * actual `WEBGL_debug_renderer_info` string and labels the run, so this is not a
+ * promise that the adapter is discrete. A machine with no display cannot use
+ * this mode (the suite refuses it before launch).
+ */
+const GPU_BROWSER_ARGS = Object.freeze([
+  '--ozone-platform=x11',
+  '--use-angle=vulkan',
+  '--enable-gpu',
+  '--ignore-gpu-blocklist',
+  '--no-sandbox',
+  '--disable-dev-shm-usage',
+]);
 const DEFAULT_PORT = 8090;
 const DEFAULT_TIMEOUT_MS = 120000;
 /** The text typed into the mobile command bar (a catalog prefix: `LINE`…). */
@@ -61,6 +78,7 @@ module.exports = {
   MOBILE_VIEWPORT,
   MIN_SURFACE_AREA_RATIO,
   BROWSER_ARGS,
+  GPU_BROWSER_ARGS,
   DEFAULT_PORT,
   DEFAULT_TIMEOUT_MS,
   TYPED_COMMAND,

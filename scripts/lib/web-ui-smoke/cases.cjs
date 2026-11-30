@@ -91,10 +91,13 @@ async function runViewportCase(browser, options, spec) {
     if (expectedLayout === 'mobile') {
       const topbar = await regionInfo(page, '.mobile-topbar');
       const commandbar = await regionInfo(page, '.mobile-commandbar');
+      const toggle = await regionInfo(page, '.mobile-commandbar-toggle');
       const ribbon = await regionInfo(page, '.ribbon');
       const statusbar = await regionInfo(page, '.statusbar');
       record(checks, topbar.visible, '.mobile-topbar is visible', topbar.box);
-      record(checks, commandbar.visible, '.mobile-commandbar is visible', commandbar.box);
+      record(checks, toggle.visible, '.mobile-commandbar-toggle is visible', toggle.box);
+      record(checks, commandbar.count === 0,
+        '.mobile-commandbar starts hidden (the floating trigger reveals it)', { count: commandbar.count });
       record(checks, ribbon.count === 0, 'no .ribbon element on mobile', { count: ribbon.count });
       record(checks, statusbar.count === 0, 'no .statusbar element on mobile', { count: statusbar.count });
       record(checks, (await page.locator('.commandline').count()) === 0, 'no desktop .commandline on mobile', null);
@@ -104,10 +107,12 @@ async function runViewportCase(browser, options, spec) {
       const statusbar = await regionInfo(page, '.statusbar');
       const topbar = await regionInfo(page, '.mobile-topbar');
       const commandbar = await regionInfo(page, '.mobile-commandbar');
+      const toggle = await regionInfo(page, '.mobile-commandbar-toggle');
       record(checks, ribbon.visible, '.ribbon is visible on desktop', ribbon.box ?? { count: ribbon.count });
       record(checks, statusbar.visible, '.statusbar is visible on desktop', statusbar.box ?? { count: statusbar.count });
       record(checks, topbar.count === 0, 'no .mobile-topbar on desktop', { count: topbar.count });
       record(checks, commandbar.count === 0, 'no .mobile-commandbar on desktop', { count: commandbar.count });
+      record(checks, toggle.count === 0, 'no .mobile-commandbar-toggle on desktop', { count: toggle.count });
     }
 
     // Chrome evidence first: the interaction below opens the drawer and the
@@ -179,9 +184,13 @@ async function checkMobileInteraction(page, checks, options, screenshots) {
     'the drawer enables the drawing tools the session executes',
     drawerCells,
   );
+  // A no-document hint is legitimate on the start page; the regression this
+  // pins is the old panel-wide "none of these tools can run" refusal.
+  const panelRefusals = drawerCells.notes.filter(note =>
+    typeof note === 'string' && !/(no drawing|未打开图纸|open drawing)/i.test(note));
   record(
     checks,
-    drawerCells.notes.length === 0,
+    panelRefusals.length === 0,
     'no panel-wide "none of these tools can run" note on the drawing tab',
     drawerCells.notes,
   );
@@ -240,6 +249,20 @@ async function checkMobileInteraction(page, checks, options, screenshots) {
   record(checks, (await page.locator('.mobile-drawer').count()) === 0, 'Escape closes the drawer', null);
   record(checks, (await menu.getAttribute('aria-expanded')) === 'false', 'aria-expanded returns to "false"', null);
 
+  // The compact bar is hidden by default; its floating trigger is the only
+  // always-on-screen part. Reveal it through a real click before reading the
+  // shared command draft.
+  const commandToggle = page.locator('.mobile-commandbar-toggle');
+  record(checks, await commandToggle.isVisible(), 'the floating command trigger is visible', null);
+  record(checks, (await commandToggle.getAttribute('aria-expanded')) === 'false',
+    'the command bar starts collapsed (aria-expanded="false")', null);
+  await commandToggle.click();
+  const commandBar = page.locator('.mobile-commandbar');
+  await commandBar.waitFor({ state: 'visible', timeout: options.timeout });
+  record(checks, await commandBar.isVisible(), 'the trigger reveals the compact command bar', null);
+  record(checks, (await commandToggle.getAttribute('aria-expanded')) === 'true',
+    'aria-expanded flips to "true" when the bar opens', null);
+
   // The command draft lives in the shared shell state (`shell.command`), not in
   // the field: the field echoes it back, and the completion sheet is filtered by
   // it, which is the same draft the desktop command line would render.
@@ -291,7 +314,19 @@ async function crossTightBreakpoint(page, options, checks) {
   record(checks, mobile.documentElement === 'mobile',
     `${MOBILE_MAX_WIDTH}x900 flips to mobile (max-width is inclusive)`,
     { documentElement: mobile.documentElement });
-  record(checks, await page.locator('.mobile-commandbar').isVisible(), 'the compact command bar is present at 1024', null);
+  record(checks, await page.locator('.mobile-commandbar-toggle').isVisible(),
+    'the compact command trigger is present at 1024', null);
+  record(checks, (await page.locator('.mobile-commandbar').count()) === 0,
+    'the compact command bar starts hidden at 1024', null);
+  await page.locator('.mobile-commandbar-toggle').click();
+  record(checks, await page.locator('.mobile-commandbar').isVisible(),
+    'the trigger opens the compact command bar at 1024', null);
+  await page.locator('.mobile-commandbar-toggle').click();
+  record(checks, (await page.locator('.mobile-commandbar').count()) === 0,
+    'the trigger closes the compact command bar again', null);
+  // The bar took height from the flex column; wait for the drawing to get it
+  // back (the backing store follows the next stable measurement) before sizing.
+  await waitForSession(page, options.timeout);
   record(checks, (await page.locator('.ribbon').count()) === 0, 'the desktop ribbon is gone at 1024', null);
   const sizing = canvasSizing(await readSurface(page));
   record(checks, sizing.ok, 'the CAD canvas is resized again at the breakpoint crossing', sizing.detail);
@@ -333,7 +368,10 @@ async function runResizeCase(browser, options) {
       { documentElement: mobileLayout.documentElement },
     );
     record(checks, await page.locator('.mobile-topbar').isVisible(), 'mobile top bar appears after the resize', null);
-    record(checks, await page.locator('.mobile-commandbar').isVisible(), 'mobile command bar appears after the resize', null);
+    record(checks, await page.locator('.mobile-commandbar-toggle').isVisible(),
+      'mobile command trigger appears after the resize', null);
+    record(checks, (await page.locator('.mobile-commandbar').count()) === 0,
+      'the compact command bar starts hidden after the resize', null);
     record(checks, (await page.locator('.ribbon').count()) === 0, 'the desktop ribbon is gone after the resize', null);
     record(checks, (await page.locator('.statusbar').count()) === 0, 'the desktop status bar is gone after the resize', null);
     record(

@@ -68,8 +68,56 @@ async function typeCommand(page, options, text) {
     const input = document.getElementById(id);
     return !!input && !input.disabled;
   }, FIELD_ID, { timeout: options.timeout });
-  await field.fill(text);
+  // Type the selector key by key instead of one programmatic `fill`: the
+  // suggestion highlight is derived from the per-change draft, and a single
+  // fill event after a previous command has left it on a stale row (typing LINE
+  // could highlight CENTERLINE). Real typing updates it; the wait below pins
+  // that the exact row is the highlighted one before Enter.
+  // Focus the field like a user would, then give the focus/in-flight transition a
+  // beat so the completion effect observes the new draft instead of the previous
+  // list's highlight.
+  await field.click();
+  await page.waitForTimeout(300);
+  await field.fill('');
+  await page.waitForFunction(id => {
+    const input = document.getElementById(id);
+    return !!input && !input.disabled && input.value === '';
+  }, FIELD_ID, { timeout: options.timeout });
+  // Let the previous submit's focus/disable transition finish; a character typed
+  // into that window can leave the derived highlight on the old row even though
+  // the final value is correct.
+  await page.waitForTimeout(100);
+  await field.pressSequentially(text, { delay: 20 });
   const echo = await field.inputValue();
+  // `fill` updates the shared draft, but the suggestion highlight is derived in
+  // a React effect. Enter pressed in that window used to submit the stale first
+  // suggestion (e.g. typing LINE could run CENTERLINE). Wait until the draft is
+  // reflected and either the exact command row is the highlighted one or the
+  // list is closed; then the submit is the typed selector, not a race winner.
+  try {
+    await page.waitForFunction(args => {
+      const input = document.getElementById(args.id);
+      if (!input || input.value !== args.text) return false;
+      const selected = document.querySelector('.completion[aria-selected="true"] .completion__id');
+      if (!selected) return true;
+      return (selected.textContent ?? '').trim().toUpperCase() === args.text.trim().toUpperCase();
+    }, { id: FIELD_ID, text }, { timeout: options.timeout });
+  } catch (error) {
+    const state = await page.evaluate(id => {
+      const input = document.getElementById(id);
+      return {
+        disabled: input?.disabled ?? null,
+        value: input?.value ?? null,
+        active: document.activeElement?.id || document.activeElement?.tagName || null,
+        expanded: input?.getAttribute('aria-expanded') ?? null,
+        rows: [...document.querySelectorAll('.completion')].slice(0, 6).map(node => ({
+          id: node.querySelector('.completion__id')?.textContent ?? null,
+          selected: node.getAttribute('aria-selected'),
+        })),
+      };
+    }, FIELD_ID);
+    throw new Error(`completion wait failed for ${text}: ${JSON.stringify(state)}`);
+  }
   await field.press('Enter');
   return echo;
 }
@@ -285,6 +333,7 @@ async function clickRibbonItem(page, options, tabName, itemName, panelName) {
 }
 
 module.exports = {
+  dismissFormatNotice,
   readShellStatus,
   readCameraScale,
   waitForScale,
@@ -304,3 +353,31 @@ module.exports = {
   grabCanvas,
   clickRibbonItem,
 };
+
+
+/**
+ * Dismiss the format-provenance notice that a DWG open paints over the canvas.
+ *
+ * The notice is a real surface with a "Got it" button and it intentionally
+ * overlays the lower-right of the drawing. Leaving it up makes a later canvas
+ * pick at that corner hit the card instead of `.native-input`, which is a test
+ * setup problem, not a CAD failure. Returns whether a visible card was dismissed.
+ */
+async function dismissFormatNotice(page, timeout) {
+  const button = page.getByRole('button', { name: 'Got it', exact: true });
+  let count = 0;
+  try {
+    count = await button.count();
+  } catch (error) {
+    return false;
+  }
+  if (count === 0) return false;
+  try {
+    await button.first().waitFor({ state: 'visible', timeout: Math.min(timeout, 5000) });
+    await button.first().click();
+    await page.locator('.format-notice').waitFor({ state: 'detached', timeout: 5000 });
+    return true;
+  } catch (error) {
+    return false;
+  }
+}

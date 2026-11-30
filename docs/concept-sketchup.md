@@ -296,3 +296,21 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   其余面板也都已有真实 body；Shadows/Fog/Outliner/Scenes/Soften Edges/
   Protractor 都已是有真实命令与面板的 `partial`（`cad_display`/`cad_outliner`/`cad_scenes`）。
   任何一项实现都要同时改本表、改 UI（从 `pending` 改为命令）并补契约测试。
+- **Linux 客户端 SKP 证据（2026-11-30）**：`scripts/linux-concept-evidence.sh` 用
+  `YACR_PROBE_CAD_SCRIPT_FILE` 在真实 `app-linux`（Wayland `native-below`，Quadro P620 /
+  Vulkan / Mailbox）中打开本地 `house.skp`（66 个预览实体），切到 `concept`，用 synthetic
+  DOM pointer events 画两组矩形轮廓 + LINE 路径，两次 Follow Me 各生成一个
+  `AcDbSubDMesh`，再 `UNION` 成**一个**结果体（实体 `72→71`，网格行 `2→1`）。取点前按
+  `cad_status.snapEnabled` 关闭 object snap，避免房屋存储边把第二个轮廓吸成非平面。
+  **不是 OS 鼠标**、不是像素/性能或 SketchUp/Trimble 验收；`house.skp` 仅本地
+  （`.gitignore`，入库许可未确认）。详见 `docs/validation-linux-concept-2026-11-30.md`。
+- **Web 概念域点击验收（2026-11-30）**：`scripts/web-ui-concept-case.cjs`（接入
+  `scripts/web-ui-smoke.cjs`）用真实点击覆盖：域切换、69 个工具单元、9 个菜单、13 个托盘
+  面板、`Line`/`Rectangle`/`Erase`、**两次 Follow Me**（点击画矩形轮廓 + LINE 路径 →
+  `AcDbSubDMesh`）、**Union**（两个网格 → 一个结果体）以及 69 单元有界 sweep。
+  真实 GPU（NVIDIA Quadro P620 / ANGLE Vulkan）与 SwiftShader 各 **35/35 checks**；后者只是
+  软件渲染下的 UI/命令证据。外部 CC0 `fixtures/gltf/BoxVertexColors.glb` 由
+  `cargo test -p cad-connector-gltf --test cc0_box_vertex_colors` 覆盖导入契约，**不能**
+  从这个只编了 DWG/DXF 的 Web 包打开。sweep 只验证入口，不证明 30 个 `tool-started` 单元的
+  完整语义；该 Web 用例不覆盖 native 宿主或 `.skp`。详见
+  `docs/validation-concept-ui-2026-11-30.md`。

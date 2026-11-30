@@ -1,9 +1,21 @@
 # SketchUp (`.skp`) fixtures — external only
 
-**There is no committed `.skp` fixture in this repository, and this directory
-intentionally contains none.** Every `.skp` the import lane is tested against is
-**external** (`YACR_TEST_SKP` / `YACR_TEST_SKP_2026`) and lives outside the
-repository.
+**There is no committed `.skp` fixture in this repository.** Every `.skp` the
+import lane is tested against is **external** (`YACR_TEST_SKP` /
+`YACR_TEST_SKP_2026`); a working tree may also hold the ignored local
+`house.skp` described below.
+
+## Local operator-provided `house.skp` (not committed)
+
+A working tree may contain `fixtures/skp/house.skp` for the local Linux-client
+evidence run. It is **2,237,796 bytes**, SHA-256
+`9cd2689df7c1bf0d1ce0d496e4e83c9367abab6d8ff3e21dc9bb8162e982dd30`, and was
+supplied by the operator from the local download directory. It is ignored by
+git (`.gitignore`) and absent from `fixtures/manifest`: the file carries
+third-party geometry and embedded textures (`CSketchUpModel`, `CMaterial`
+JPEGs), and **no redistribution licence has been established**. Do not commit
+it or use it as compatibility evidence. The Linux proof may open it and record
+only what the session reports.
 
 Why nothing is committed:
 

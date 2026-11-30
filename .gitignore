@@ -83,6 +83,7 @@ fixtures/test-tangent*
 # `fixtures/gltf/draco-triangle.glb` contract fixture stays tracked.
 fixtures/perseverance_rover.glb
 fixtures/perseverance_rover.step
+fixtures/skp/house.skp
 
 # Autodesk Revit sample project (licensed by Autodesk, ~19 MB). Local-only
 # evidence for the RVT preview importer; never committed and never listed in

@@ -51,6 +51,7 @@ const {
 } = require('./lib/web-ui-command/config.cjs');
 const {
   clickPartition,
+  dismissFormatNotice,
   partitionBox,
   readShellStatus,
   relativeDifference,
@@ -110,6 +111,8 @@ async function runCommandCase(browser, options, helpers) {
     const setupChooser = await setupChooserPromise;
     await setupChooser.setFiles(OPEN_DWG);
     await waitForLabel(page, OPEN_DWG_LABEL, options.timeout);
+    record(checks, await dismissFormatNotice(page, options.timeout),
+      'the DWG provenance notice is dismissed before the drawing gestures', null);
 
     const before = await readShellStatus(page);
     record(
@@ -192,6 +195,7 @@ async function runCommandCase(browser, options, helpers) {
       const imported = await waitForImportCount(page, typeof importCountBefore === 'number' ? importCountBefore : -1, options.timeout);
       record(checks, imported, 'the picked file is imported into the session', { before: importCountBefore });
       await waitForLabel(page, OPEN_DWG_LABEL, options.timeout);
+      await dismissFormatNotice(page, options.timeout);
       const opened = await readShellStatus(page);
       record(
         checks,

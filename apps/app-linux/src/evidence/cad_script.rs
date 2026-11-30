@@ -33,6 +33,12 @@
 //!   [`DEFAULT_AT_SECONDS`] (12), floored at [`MIN_AT_SECONDS`] (1). An
 //!   unparseable value is reported (never silently accepted) and falls back to
 //!   the default.
+//! * `YACR_PROBE_CAD_SCRIPT_READBACK` — whole seconds after the eval before the
+//!   `window.__yacr_cad_script` read-back, default
+//!   [`DEFAULT_READBACK_SECONDS`] (2), clamped to
+//!   [`MIN_READBACK_SECONDS`]..=[`MAX_READBACK_SECONDS`]. A longer value lets a
+//!   multi-step async script (draw → select → Follow Me → Union) settle before
+//!   the one read-back; it does not change the eval itself.
 //!
 //! ## Log lines (one stable, greppable prefix: `[probe] cad script:`)
 //!
@@ -78,6 +84,8 @@ const ENV_SCRIPT: &str = "YACR_PROBE_CAD_SCRIPT";
 const ENV_SCRIPT_FILE: &str = "YACR_PROBE_CAD_SCRIPT_FILE";
 /// Whole seconds after driver start before the eval ([`DEFAULT_AT_SECONDS`]).
 const ENV_AT: &str = "YACR_PROBE_CAD_SCRIPT_AT";
+/// Whole seconds after the eval before the read-back ([`DEFAULT_READBACK_SECONDS`]).
+const ENV_READBACK: &str = "YACR_PROBE_CAD_SCRIPT_READBACK";
 
 /// Default schedule, seconds after driver start.
 const DEFAULT_AT_SECONDS: u64 = 12;
@@ -86,7 +94,11 @@ const DEFAULT_AT_SECONDS: u64 = 12;
 const MIN_AT_SECONDS: u64 = 1;
 /// How long after the eval the `window.__yacr_cad_script` snapshot is read, so a
 /// script's `invoke(...)` promises (and on-disk commits) can settle.
-const READBACK_SECONDS: u64 = 2;
+const DEFAULT_READBACK_SECONDS: u64 = 2;
+/// Floor for the read-back delay.
+const MIN_READBACK_SECONDS: u64 = 2;
+/// Ceiling for the read-back delay: bounded evidence runs only.
+const MAX_READBACK_SECONDS: u64 = 120;
 /// How long one eval waits for the webview to deliver its callback. A page that
 /// never answers cannot hang the evidence run.
 const EVAL_TIMEOUT: Duration = Duration::from_millis(5_000);
@@ -132,6 +144,11 @@ pub fn maybe_spawn_cad_script(webview: Option<&tauri::Webview>) {
     if let Some(note) = note {
         eprintln!("[probe] cad script: {note}");
     }
+    let (readback, readback_note) =
+        parse_readback_seconds(std::env::var(ENV_READBACK).ok().as_deref());
+    if let Some(note) = readback_note {
+        eprintln!("[probe] cad script: {note}");
+    }
 
     let source = match load_source() {
         Ok(source) => source,
@@ -150,7 +167,7 @@ pub fn maybe_spawn_cad_script(webview: Option<&tauri::Webview>) {
     };
 
     eprintln!(
-        "[probe] cad script: enabled delay={delay}s source={} bytes={} \
+        "[probe] cad script: enabled delay={delay}s readback={readback}s source={} bytes={} \
          (synthetic IPC through the real webview, NOT a real mouse; \
          outcomes are read back from the host)",
         source.origin,
@@ -160,7 +177,7 @@ pub fn maybe_spawn_cad_script(webview: Option<&tauri::Webview>) {
     let webview = webview.clone();
     if let Err(error) = std::thread::Builder::new()
         .name("probe-cad-script".into())
-        .spawn(move || run_cad_script(webview, source, delay))
+        .spawn(move || run_cad_script(webview, source, delay, readback))
     {
         eprintln!("[probe] cad script: failed to spawn: {error}");
     }
@@ -232,9 +249,40 @@ fn parse_delay_seconds(raw: Option<&str>) -> (u64, Option<String>) {
     }
 }
 
+/// Parse `YACR_PROBE_CAD_SCRIPT_READBACK`, clamped to the documented bounds.
+///
+/// Unset/blank uses [`DEFAULT_READBACK_SECONDS`]; a non-integer reports the
+/// fallback; a value below/above the bounds is clamped and reported.
+fn parse_readback_seconds(raw: Option<&str>) -> (u64, Option<String>) {
+    match raw.map(str::trim) {
+        None | Some("") => (DEFAULT_READBACK_SECONDS, None),
+        Some(text) => match text.parse::<u64>() {
+            Ok(seconds) if seconds < MIN_READBACK_SECONDS => (
+                MIN_READBACK_SECONDS,
+                Some(format!(
+                    "YACR_PROBE_CAD_SCRIPT_READBACK={seconds}s is below the                      {MIN_READBACK_SECONDS}s floor; using {MIN_READBACK_SECONDS}s"
+                )),
+            ),
+            Ok(seconds) if seconds > MAX_READBACK_SECONDS => (
+                MAX_READBACK_SECONDS,
+                Some(format!(
+                    "YACR_PROBE_CAD_SCRIPT_READBACK={seconds}s is above the                      {MAX_READBACK_SECONDS}s ceiling; using {MAX_READBACK_SECONDS}s"
+                )),
+            ),
+            Ok(seconds) => (seconds, None),
+            Err(_) => (
+                DEFAULT_READBACK_SECONDS,
+                Some(format!(
+                    "YACR_PROBE_CAD_SCRIPT_READBACK={text:?} is not an integer number of                      seconds; using {DEFAULT_READBACK_SECONDS}"
+                )),
+            ),
+        },
+    }
+}
+
 /// The whole timeline relative to driver start: one eval at `delay` seconds,
-/// then the `window.__yacr_cad_script` read-back [`READBACK_SECONDS`] later.
-fn run_cad_script(webview: tauri::Webview, source: Source, delay: u64) {
+/// then the `window.__yacr_cad_script` read-back `readback` seconds later.
+fn run_cad_script(webview: tauri::Webview, source: Source, delay: u64, readback: u64) {
     let start = Instant::now();
     sleep_until(&start, Duration::from_secs(delay));
 
@@ -244,14 +292,14 @@ fn run_cad_script(webview: tauri::Webview, source: Source, delay: u64) {
         Err(error) => eprintln!("[probe] cad script: t={delay}s eval failed -> {error}"),
     }
 
-    sleep_until(&dispatched_at, Duration::from_secs(READBACK_SECONDS));
-    let readback = delay + READBACK_SECONDS;
+    sleep_until(&dispatched_at, Duration::from_secs(readback));
+    let readback_at = delay + readback;
     match eval_string(&webview, STATE_JS) {
         Ok(state) => {
-            eprintln!("[probe] cad script: t={readback}s window.__yacr_cad_script -> {state}")
+            eprintln!("[probe] cad script: t={readback_at}s window.__yacr_cad_script -> {state}")
         }
         Err(error) => eprintln!(
-            "[probe] cad script: t={readback}s window.__yacr_cad_script read failed -> {error}"
+            "[probe] cad script: t={readback_at}s window.__yacr_cad_script read failed -> {error}"
         ),
     }
 }
@@ -338,7 +386,10 @@ const STATE_JS: &str = r#"
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_delay_seconds, wrap_script, DEFAULT_AT_SECONDS, MIN_AT_SECONDS};
+    use super::{
+        parse_delay_seconds, parse_readback_seconds, wrap_script, DEFAULT_AT_SECONDS,
+        DEFAULT_READBACK_SECONDS, MAX_READBACK_SECONDS, MIN_AT_SECONDS, MIN_READBACK_SECONDS,
+    };
 
     #[test]
     fn cad_script_delay_defaults_and_clamps_to_at_least_one_second() {
@@ -362,6 +413,30 @@ mod tests {
         for raw in ["12s", "-3", "1.5", "abc"] {
             let (seconds, note) = parse_delay_seconds(Some(raw));
             assert_eq!(seconds, DEFAULT_AT_SECONDS, "raw={raw}");
+            assert!(note.is_some(), "raw={raw}");
+        }
+    }
+
+    #[test]
+    fn cad_script_readback_defaults_clamps_and_reports() {
+        assert_eq!(
+            parse_readback_seconds(None),
+            (DEFAULT_READBACK_SECONDS, None)
+        );
+        assert_eq!(
+            parse_readback_seconds(Some("")),
+            (DEFAULT_READBACK_SECONDS, None)
+        );
+        assert_eq!(parse_readback_seconds(Some("20")), (20, None));
+        let (seconds, note) = parse_readback_seconds(Some("0"));
+        assert_eq!(seconds, MIN_READBACK_SECONDS);
+        assert!(note.is_some());
+        let (seconds, note) = parse_readback_seconds(Some("999"));
+        assert_eq!(seconds, MAX_READBACK_SECONDS);
+        assert!(note.is_some());
+        for raw in ["2s", "-1", "1.5", "abc"] {
+            let (seconds, note) = parse_readback_seconds(Some(raw));
+            assert_eq!(seconds, DEFAULT_READBACK_SECONDS, "raw={raw}");
             assert!(note.is_some(), "raw={raw}");
         }
     }

@@ -236,9 +236,21 @@ git config core.hooksPath .githooks
   `scripts/build-web-ui.sh`（→ `apps/app-web/dist-ui`），`web-deploy` 发布该 artifact；
   `scripts/build-android-ui.sh` 由 `android-check` 与两个 APK job 调用。
   `scripts/web-ui-smoke.cjs`（Chromium + SwiftShader 的布局/DOM 套件）仍是**本地/手工**入口，
-  **没有**对应 workflow。CI 的 `web-smoke` 只冒烟旧的 `apps/app-web/dist`（见下一条「浏览器
-  bundle」），不得据本地结果宣称 CI 通过。本地有界记录见
-  `docs/validation-mobile-responsive-2026-10-28.md`。
+  **没有**对应 workflow。它现在也包含概念域点击用例（`scripts/web-ui-concept-case.cjs`：
+  2D 点击、两次 Follow Me、网格 Union、69 单元 sweep）；`--gpu` 会用 headed Chromium 和真实
+  适配器（X11/XWayland，需要 `DISPLAY`），`--case concept` 可只跑该用例，默认仍走 SwiftShader。CI 的
+  `web-smoke` 只冒烟旧的 `apps/app-web/dist`（见下一条「浏览器 bundle」），不得据本地结果宣称
+  CI 通过。本地有界记录见 `docs/validation-mobile-responsive-2026-10-28.md` 与
+  `docs/validation-concept-ui-2026-11-30.md`（后者同时记录 2026-11-30 把既有
+  viewport/command 用例修到 9/9 cases 的回归）。
+- **Linux 客户端 SKP 概念证据**：`scripts/linux-concept-evidence.sh` 用
+  `YACR_PROBE_CAD_SCRIPT_FILE` 在真实 `app-linux`（Wayland `native-below`）中打开本地
+  `house.skp`，执行 `scripts/lib/linux-concept/sequence.js` 的域切换、两次 Follow Me 与
+  `UNION`，并 grep 宿主的 `window.__yacr_cad_script` 读回。它需要 release
+  `target/release/yacr`（`--features tauri/custom-protocol`）与真实显示会话；输入是
+  **synthetic DOM pointer events，不是 OS 鼠标**。`house.skp` 因再分发许可未确认只留在
+  本地并 `gitignore`（见 `fixtures/skp/SOURCE.md`）；证据边界见
+  `docs/validation-linux-concept-2026-11-30.md`。
 - **浏览器 bundle**：`web-build` 在 CI 构建并上传 artifact；`web-smoke` 用 Playwright Chromium
   （SwiftShader 软件渲染）打开并断言 typed 状态行，因此**有** CI bundle 产物与 carrier/status 冒烟，
   但**没有**真实 GPU、像素/golden、性能或 WebKitGTK/其它浏览器矩阵证据；本地真实浏览器读数

@@ -6,15 +6,22 @@ types, expected support and known limits. This file is that record.
 
 ## Current state (honest)
 
-Most entries are **synthetic** contract fixtures. In addition, one openly
-distributed third-party sample is committed: the QCAD `flange` DXF with its
-upstream PNG/PDF reference (`fixtures/dxf/qcad-flange/`, provenance in
-`SOURCE.md`). Its reference images are **human-review aids and coarse sanity
-checks, not project golden images**; the DXF still imports as `Partial` because
-text drawing needs a host font, but its block-less dimensions are synthesized
-and render (lines, arrowheads, measurement text). No user/vendor drawing or
-third-party font is committed; reference images are only committed when the
-upstream licence permits redistribution.
+Most entries are **synthetic** contract fixtures. Two openly distributed
+third-party samples are also committed, each with provenance in its directory's
+`SOURCE.md`:
+
+- the QCAD `flange` DXF with its upstream PNG/PDF reference
+  (`fixtures/dxf/qcad-flange/`) — its reference images are **human-review aids
+  and coarse sanity checks, not project golden images**; the DXF still imports as
+  `Partial` because text drawing needs a host font, but its block-less
+  dimensions are synthesized and render (lines, arrowheads, measurement text);
+- the Khronos glTF-Sample-Assets `BoxVertexColors.glb`
+  (`fixtures/gltf/BoxVertexColors.glb`), a CC0 unit cube used as an external
+  glTF import fixture — it pins the read path against bytes we did not author,
+  not glTF/vendor compatibility or rendering evidence.
+
+No user/vendor drawing or third-party font is committed; reference images are
+only committed when the upstream licence permits redistribution.
 
 Passing tests over synthetic bytes does **not** establish compatibility with
 AutoCAD, Tianzheng (天正), TSSD (探索者) or any vendor format, and the manifest

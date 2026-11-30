@@ -131,6 +131,16 @@
   操作者代理下载；字节数与 SHA-256 见同目录 `SOURCE.md`）。QCAD `LICENSE.txt` 声明 QCAD 3
   源码为 GPLv3（附加例外）、图标与文档为 CC BY 3.0；`examples/` 无逐文件声明，按上述条款
   使用并保留本署名。仅作渲染回归输入与人工参考，不表示与 QCAD/RibbonSoft 存在关联或背书。
+- Khronos `BoxVertexColors.glb` 测试样本：`fixtures/gltf/BoxVertexColors.glb`，来自
+  <https://github.com/KhronosGroup/glTF-Sample-Assets> 的
+  `Models/BoxVertexColors/glTF-Binary/BoxVertexColors.glb`（固定提交
+  `5bad5aaa0bbb5d0f9cdc934e626f27d0df1e79b8`，2026-11-30 下载；1,924 字节，SHA-256
+  `9c48227f33b0ba2fbcf23b98ebf60d1c8ae0c6e6c5281e0aa3cc58affee10382`，源与许可细节见
+  `fixtures/gltf/SOURCE.md`）。上游模型 README 标注
+  `© 2023, Public. Creative Commons Zero v1.0 Universal`，作者 Marco Hutter
+  (<https://github.com/javagl/>)；按 **CC0 1.0** 原样分发、未修改。该文件仅作外部 glTF 导入
+  契约夹具（一个闭合单位立方体，含 `COLOR_0`），不表示 Khronos 或作者与本仓库存在关联或背书，
+  也不是 glTF/vendor 兼容性或渲染验收证据。
 - `fonts/NotoSansCJKsc-Regular.otf`：Noto Sans CJK SC Regular，来自
   <https://github.com/notofonts/noto-cjk> 固定提交
   `f8d157532fbfaeda587e826d4cd5b21a49186f7c` 的

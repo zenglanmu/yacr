@@ -1140,7 +1140,32 @@
         "Pins V8 CFB/zlib decode, metres, block definitions/insert transform, group flattening and explicit Unknown diagnostics; it does not prove V8i/CONNECT/ORD, level display flags, references, Item Types, dimensions, multiline or raster support.",
         "test_dgnv8_ref.csv is the ODA reference output and is kept for human comparison only; the importer never reads it."
       ]
+    },
+    {
+      "id": "khronos-box-vertex-colors-cc0",
+      "path": "fixtures/gltf/BoxVertexColors.glb",
+      "sha256": "9c48227f33b0ba2fbcf23b98ebf60d1c8ae0c6e6c5281e0aa3cc58affee10382",
+      "dwg_version": "n/a (binary glTF 2.0)",
+      "source": "Khronos glTF-Sample-Assets Models/BoxVertexColors/glTF-Binary/BoxVertexColors.glb at commit 5bad5aaa0bbb5d0f9cdc934e626f27d0df1e79b8 (2023-05-18); downloaded 2026-11-30 unmodified",
+      "provenance": {
+        "origin": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/5bad5aaa0bbb5d0f9cdc934e626f27d0df1e79b8/Models/BoxVertexColors",
+        "authorization": "CC0 1.0 Universal public-domain dedication; upstream model README states '© 2023, Public. Creative Commons Zero v1.0 Universal', author Marco Hutter (https://github.com/javagl/); see fixtures/gltf/SOURCE.md",
+        "licence": "CC0 1.0 Universal",
+        "download_url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/5bad5aaa0bbb5d0f9cdc934e626f27d0df1e79b8/Models/BoxVertexColors/glTF-Binary/BoxVertexColors.glb",
+        "downloaded": "2026-11-30"
+      },
+      "authorized": true,
+      "synthetic": false,
+      "entity_types": [
+        "MESH"
+      ],
+      "expected": "success",
+      "known_limits": [
+        "One 1 m unit cube stored as 24 per-face vertices and 12 triangles (POSITION, NORMAL, COLOR_0); no material, texture or UVs.",
+        "glTF +Y-up is converted to the CAD +Z-up frame, so the imported bounds are x 0..1, y -1..0, z 0..1 (see docs/compatibility.md).",
+        "One import contract fixture; it is not glTF/vendor compatibility, rendering or geometric-kernel acceptance evidence."
+      ]
     }
   ],
-  "notice": "Synthetic entries are contract fixtures and do not establish CAD compatibility. Authorized, redistributable drawings and their reference images may be committed here with full provenance (the QCAD flange sample in fixtures/dxf/qcad-flange/ records its upstream terms in SOURCE.md); its reference images are human-review aids, not project-generated golden images. Unverified vendor or private user data is not committed, and a committed sample is not general CAD compatibility evidence."
+  "notice": "Synthetic entries are contract fixtures and do not establish CAD compatibility. Authorized, redistributable samples may be committed here with full provenance (the QCAD flange sample in fixtures/dxf/qcad-flange/ and the CC0 Khronos glTF Box in fixtures/gltf/ record their upstream terms in the adjacent SOURCE.md); reference images are human-review aids, not project-generated golden images. Unverified vendor or private user data is not committed, and a committed sample is not general CAD compatibility evidence."
 }

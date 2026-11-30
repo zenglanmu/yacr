@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Run the Linux client's concept-domain evidence sequence against a real SKP.
+#
+# This is the **Linux-client** counterpart of the browser case: it launches the
+# real `yacr` binary (native Wayland or X11/XWayland, decided by the host), opens
+# the operator-provided `house.skp`, and lets `YACR_PROBE_CAD_SCRIPT_FILE`
+# execute `scripts/lib/linux-concept/sequence.js` inside the real WebView. The
+# script switches the domain, draws two Follow Me bodies with synthetic DOM
+# pointer events, selects rows through `cad_outliner`, runs `UNION`, and stashes
+# the real `cad_status`/`cad_outliner` results; this wrapper gates on the host's
+# logged read-back.
+#
+# What it proves: the Linux host opens the SKP, the concept DOM/tool/command
+# lanes reach the same session, Follow Me creates meshes, and Union settles to one
+# body. What it does NOT prove: a real OS mouse (the pointer events are synthetic
+# DOM events on `.native-input`), pixel/golden, performance, SketchUp/Trimble
+# semantics, or a committed/redistributable SKP (see fixtures/skp/SOURCE.md).
+#
+# Usage:
+#   bash scripts/linux-concept-evidence.sh [--binary PATH] [--skp PATH]
+#                                          [--fonts DIR] [--out DIR]
+#                                          [--timeout SECONDS] [--at SECONDS]
+#                                          [--readback SECONDS]
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+binary="$root/target/release/yacr"
+skp="$root/fixtures/skp/house.skp"
+fonts="$root/fonts"
+out=""
+timeout_seconds=150
+at_seconds=15
+readback_seconds=60
+
+usage() {
+  sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --binary) binary="$2"; shift 2 ;;
+    --skp) skp="$2"; shift 2 ;;
+    --fonts) fonts="$2"; shift 2 ;;
+    --out) out="$2"; shift 2 ;;
+    --timeout) timeout_seconds="$2"; shift 2 ;;
+    --at) at_seconds="$2"; shift 2 ;;
+    --readback) readback_seconds="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "linux-concept-evidence: unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+fail() { echo "linux-concept-evidence: FAIL: $*" >&2; exit 1; }
+
+[[ -x "$binary" ]] || fail "binary not found/executable: $binary (build it with --features tauri/custom-protocol)"
+[[ -f "$skp" ]] || fail "SKP not found: $skp (the committed fixtures intentionally contain none; see fixtures/skp/SOURCE.md)"
+[[ -f "$fonts/fonts.json" ]] || fail "font package not found: $fonts/fonts.json"
+[[ "$timeout_seconds" =~ ^[0-9]+$ ]] && (( timeout_seconds > 30 )) || fail "--timeout must be an integer > 30"
+[[ "$at_seconds" =~ ^[0-9]+$ ]] && (( at_seconds >= 1 )) || fail "--at must be a positive integer"
+[[ "$readback_seconds" =~ ^[0-9]+$ ]] && (( readback_seconds >= 2 )) || fail "--readback must be >= 2"
+if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+  fail "no display session: set WAYLAND_DISPLAY+XDG_RUNTIME_DIR or DISPLAY"
+fi
+
+if [[ -z "$out" ]]; then
+  out="$(mktemp -d "${TMPDIR:-/tmp}/yacr-linux-concept.XXXXXX")"
+fi
+mkdir -p "$out"
+log="$out/host.log"
+script="$root/scripts/lib/linux-concept/sequence.js"
+
+echo "[linux-concept] binary=$binary"
+echo "[linux-concept] skp=$skp"
+echo "[linux-concept] out=$out"
+echo "[linux-concept] synthetic DOM pointer events, NOT a real OS mouse"
+
+set +e
+YACR_PROBE_CAD_SCRIPT_FILE="$script" \
+YACR_PROBE_CAD_SCRIPT_AT="$at_seconds" \
+YACR_PROBE_CAD_SCRIPT_READBACK="$readback_seconds" \
+YACR_PROBE_CAD_LOG=1 \
+YACR_PROBE_NO_MAXIMIZE=1 \
+  timeout --signal=INT "$timeout_seconds" "$binary" --open "$skp" --fonts-dir "$fonts" \
+  >"$log" 2>&1
+status=$?
+set -e
+
+if ! grep -q "cad script: enabled" "$log"; then
+  echo "--- host log tail ---" >&2
+  tail -40 "$log" >&2
+  fail "the cad-script driver never started (see $log)"
+fi
+if ! grep -q "readback=${readback_seconds}s" "$log"; then
+  echo "--- host log tail ---" >&2
+  tail -40 "$log" >&2
+  fail "this binary does not report the requested read-back delay; rebuild app-linux with the current evidence driver"
+fi
+
+python3 - "$log" <<'PY'
+import json
+import pathlib
+import sys
+
+log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
+marker = "window.__yacr_cad_script -> "
+lines = [line.split(marker, 1)[1] for line in log if marker in line]
+if not lines:
+    print("linux-concept-evidence: FAIL: no cad-script read-back line", file=sys.stderr)
+    sys.exit(1)
+try:
+    data = json.loads(lines[-1])
+except json.JSONDecodeError as error:
+    print(f"linux-concept-evidence: FAIL: read-back is not JSON: {error}", file=sys.stderr)
+    print(lines[-1][:1000], file=sys.stderr)
+    sys.exit(1)
+
+base = data.get("base") or {}
+union = data.get("union") or {}
+steps = data.get("steps") or []
+problems = []
+if data.get("failed"):
+    problems.append(f"script failed: {data['failed']}")
+if base.get("label") is None:
+    problems.append("no document label")
+if data.get("domain") != "concept":
+    problems.append(f"domain is {data.get('domain')!r}, not 'concept'")
+if data.get("meshSelection") != 2:
+    problems.append(f"mesh selection is {data.get('meshSelection')!r}, expected 2")
+if not data.get("ok"):
+    problems.append("script ok=false")
+if union.get("before") is None or union.get("after") is None:
+    problems.append("union counts missing")
+elif union["after"] != union["before"] - 1:
+    problems.append(f"union count {union['before']}->{union['after']} is not -1")
+if len(union.get("meshRows") or []) != 1:
+    problems.append(f"union left {len(union.get('meshRows') or [])} mesh rows, expected 1")
+if union.get("error"):
+    problems.append(f"union error: {union['error']}")
+
+print("linux-concept: base=" + json.dumps(base, ensure_ascii=False))
+print("linux-concept: steps=" + json.dumps(steps, ensure_ascii=False))
+print("linux-concept: union=" + json.dumps(union, ensure_ascii=False))
+if problems:
+    for problem in problems:
+        print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
+    sys.exit(1)
+print("linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> Union)")
+PY
+parse_status=$?
+if (( parse_status != 0 )); then
+  echo "--- host log tail ---" >&2
+  tail -60 "$log" >&2
+  exit 1
+fi
+
+echo "linux-concept-evidence: note: synthetic DOM input, not an OS mouse; no pixel/performance claim"
