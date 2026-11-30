@@ -1,5 +1,5 @@
-//! The document's **application domain**: which reference application's
-//! interface the document is edited in (ADR-0053).
+//! The document's **application domain**: which interface profile the document
+//! is edited in (ADR-0053).
 //!
 //! The value is document metadata, not drawing content: switching it changes
 //! the chrome's ribbon/panel/theme profile, never a geometry row. It is written
@@ -7,45 +7,37 @@
 //! key, so a minor-13 writer stamps the value verbatim and an older reader is
 //! refused by the minor gate instead of guessing.
 //!
-//! The tokens are neutral and stable file-format identifiers; the commercial
-//! application each profile mirrors appears only in UI copy. A token that this
+//! The tokens are neutral and stable file-format identifiers. A token that this
 //! build does not know is refused by the header reader (never normalized to
 //! `cad2d`), so a future domain requires a schema step rather than a silent
 //! reinterpretation.
+//!
+//! One product family is **one** domain: part modelling, assembly and drawing
+//! are surfaces inside [`ApplicationDomain::Mechanical`], not three switchable
+//! domains. Splitting a single product's document types into peer domains would
+//! invent a switcher the product itself does not have.
 
 use std::fmt;
 
-/// The six domains this build models.
+/// The four domains this build models.
 ///
-/// `Cad2d` is the only fully implemented profile; the other three are explicit
-/// interface placeholders (ADR-0053 D8), which is why no token is "unknown" at
-/// this level: absence of a value is a separate state (`Option`).
+/// Every token here has a wired interface profile. Absence of a value is a
+/// separate state (`Option`), so no token is "unknown" at this level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ApplicationDomain {
-    /// Two-dimensional drafting (AutoCAD-style ribbon, command line).
+    /// Two-dimensional drafting interface (ribbon and command line).
     Cad2d,
-    /// Building information modelling (Revit-style ribbon, properties/browser).
+    /// Building information modelling interface (ribbon, properties/browser).
     Bim,
-    /// Concept modelling (SketchUp-style tool set and tray).
+    /// Concept modelling interface (tool set and tray).
     Concept,
-    /// Mechanical design (SolidWorks-style CommandManager and feature tree).
+    /// Mechanical design interface (feature tree, assembly and drawing surfaces).
     Mechanical,
-    /// Assembly modelling (SolidWorks-style component tree and mates).
-    Assembly,
-    /// Drawing production (SolidWorks-style sheet, title block and model views).
-    Drawing,
 }
 
 impl ApplicationDomain {
     /// Every token, in the order the UI switcher lists them.
-    pub const ALL: [Self; 6] = [
-        Self::Cad2d,
-        Self::Bim,
-        Self::Concept,
-        Self::Mechanical,
-        Self::Assembly,
-        Self::Drawing,
-    ];
+    pub const ALL: [Self; 4] = [Self::Cad2d, Self::Bim, Self::Concept, Self::Mechanical];
 
     /// The stable file/UI token (`document.json` and the `DOMAIN` command).
     pub const fn as_str(self) -> &'static str {
@@ -54,8 +46,6 @@ impl ApplicationDomain {
             Self::Bim => "bim",
             Self::Concept => "concept",
             Self::Mechanical => "mechanical",
-            Self::Assembly => "assembly",
-            Self::Drawing => "drawing",
         }
     }
 
@@ -66,8 +56,6 @@ impl ApplicationDomain {
             "bim" => Some(Self::Bim),
             "concept" => Some(Self::Concept),
             "mechanical" => Some(Self::Mechanical),
-            "assembly" => Some(Self::Assembly),
-            "drawing" => Some(Self::Drawing),
             _ => None,
         }
     }
@@ -105,7 +93,16 @@ mod tests {
         for domain in ApplicationDomain::ALL {
             assert_eq!(ApplicationDomain::from_token(domain.as_str()), Some(domain));
         }
-        for token in ["", "CAD2D", "autocad", "revit", "sketchup", "solidworks"] {
+        for token in [
+            "",
+            "CAD2D",
+            "autocad",
+            "revit",
+            "sketchup",
+            "solidworks",
+            "assembly",
+            "drawing",
+        ] {
             assert_eq!(ApplicationDomain::from_token(token), None, "{token}");
         }
     }

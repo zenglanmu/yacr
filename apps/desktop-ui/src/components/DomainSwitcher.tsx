@@ -5,8 +5,8 @@
 // `NavigationDock` already documents).
 //
 // The dialog is a **centred modal**, not a popover anchored at the head. The
-// mechanical/assembly profiles fold the rail into a small chip in the top-right
-// corner, which is also where the orientation cube floats; an anchored popover
+// ribbon profiles fold the rail into a small chip in the top-right corner,
+// which is also where the orientation cube floats; an anchored popover
 // therefore covered the cube and could not be dismissed without first moving
 // the pointer off the control the user was trying to reach. A centred dialog
 // keeps the cube (and the drawing) clear, stages the choice, and has explicit
@@ -164,7 +164,6 @@ function DomainSwitcherDialog({ current, onClose }: {
                 onClick={() => setPending(id)}
               >
                 <span className="domain-switcher__name">{t(profile.labelKey)}</span>
-                <span className="domain-switcher__reference">{t(profile.referenceKey)}</span>
                 {profile.placeholder ? (
                   <span className="domain-switcher__tag">{t('domain.placeholder_tag')}</span>
                 ) : null}

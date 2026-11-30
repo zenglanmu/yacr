@@ -190,8 +190,8 @@ export function MobileRibbonDrawer({ open, onClose }: MobileRibbonDrawerProps) {
   // The compact layout is the same React tree but not a second definition: the
   // concept profile folds its registered tool groups, and the BIM and mechanical
   // profiles their registered ribbon panels, into this drawer instead of the
-  // drafting tab model, so a phone never shows AutoCAD tools over a SketchUp-,
-  // Revit- or SolidWorks-domain document. The ribbon profiles have no tab chips
+  // drafting tab model, so a phone never shows drafting tools over a
+  // domain-specific document. The ribbon profiles have no tab chips
   // here: every registered panel is folded in panel order, which is the honest
   // compact reduction of a ribbon whose tabs the phone cannot show side by side.
   const domain = currentDomain(shell.status);

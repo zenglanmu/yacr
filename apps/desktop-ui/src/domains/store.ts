@@ -6,11 +6,10 @@
 //    moment a document reports a domain (ADR-0053 D2).
 // 2. **Switcher visibility** — a popover flag, so the `DOMAIN` command and the
 //    dock button open the same surface.
-// 3. **Tray visibility** — whether the right-hand `DomainTray` is drawn. The
-//    reference applications both let the user hide their docked panel tray
-//    (SketchUp: Window > Default Tray > Hide Tray; Revit: View > User Interface),
-//    so this is a chrome preference, not a document fact: one flag for the one
-//    tray slot, session-only like a palette's geometry, restored on reload.
+// 3. **Tray visibility** — whether the `DomainTray` is drawn. The tray can be
+//    hidden from its own header or the View surface, so this is a chrome
+//    preference, not a document fact: one flag for the one tray slot,
+//    session-only like a palette's geometry, restored on reload.
 //
 // A small external store (`subscribe` + an immutable snapshot) so the dock, the
 // surface card and the command path read one source through
@@ -26,7 +25,7 @@ export interface DomainSnapshot {
   readonly preview: DomainId | null;
   /** Whether the switcher popover is open. */
   readonly switcherOpen: boolean;
-  /** Whether the right-hand domain tray is hidden (the reference's "hide tray"). */
+  /** Whether the domain tray is hidden. */
   readonly trayHidden: boolean;
   /** Bumped when a preview is explicitly chosen, so a repeated choice re-applies. */
   readonly revision: number;
@@ -111,13 +110,13 @@ export function trayHidden(): boolean {
   return snapshot.trayHidden;
 }
 
-/** Show or hide the right-hand tray (the profile's `Default Tray` / panels). */
+/** Show or hide the domain tray. */
 export function setTrayHidden(hidden: boolean): void {
   if (snapshot.trayHidden === hidden) return;
   publish({ trayHidden: hidden });
 }
 
-/** Flip the right-hand tray (`SHELL_ACTIONS.domainTray`). */
+/** Flip the domain tray (`SHELL_ACTIONS.domainTray`). */
 export function toggleTray(): void {
   publish({ trayHidden: !snapshot.trayHidden });
 }

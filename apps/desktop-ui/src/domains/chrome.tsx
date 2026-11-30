@@ -23,8 +23,6 @@ import { useRenderedDomain } from './ui/use-domain.ts';
 import './bim/register.ts';
 import './concept/register.ts';
 import './mechanical/register.ts';
-import './assembly/register.ts';
-import './drawing/register.ts';
 
 /** The ribbon band or menubar, only when the current profile draws one. */
 export function DomainRibbon() {
@@ -37,10 +35,10 @@ export function DomainRibbon() {
   const layout = useDomainUi(domain);
   if (profile.surface === 'menu') return <DomainMenuBar />;
   if (profile.surface === 'domain-ribbon') {
-    // A domain-ribbon profile may also register a `menu` slot: SolidWorks keeps
-    // a real menu bar (File/Edit/View/Insert/Tools/Window/Help) **above** its
-    // CommandManager. The menubar is the same shared renderer and the band is
-    // unchanged, so this is one extra row, not a second chrome model.
+    // A domain-ribbon profile may also register a `menu` slot: the mechanical
+    // profile keeps a real menu bar (File/Edit/View/Insert/Tools/Window/Help)
+    // **above** its ribbon. The menubar is the same shared renderer and the band
+    // is unchanged, so this is one extra row, not a second chrome model.
     const band = layout.ribbon && layout.ribbon.length > 0 ? <DomainRibbonBand tabs={layout.ribbon} /> : null;
     const menu = layout.menu && layout.menu.length > 0 ? <DomainMenuBar /> : null;
     if (!menu) return band;

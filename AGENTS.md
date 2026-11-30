@@ -283,14 +283,14 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   数据命令走 Tauri/native；`dom-canvas` 走 wasm adapter。Android 是 `native-below`，不要按
   `__YACR_RUNTIME__=android` 把 CAD 命令送到 wasm。
 - 应用域（ADR-0053）：`application_domain` 是**文档属性**（`document.json`，minor 13），profile 在
-  `src/domains/`（纯数据 + store + `domains/ui/` 数据槽）。`cad2d`、`bim`、`concept`、`mechanical`、`assembly`、`drawing`
-  均已接线：`bim` 是 Revit 式域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘且无命令行，`concept` 是
-  菜单栏+左工具栏+右托盘，`mechanical` 是 SolidWorks 式域 ribbon + 左侧 FeatureManager/
-  PropertyManager/ConfigurationManager 托盘且无命令行（数值走状态栏工具参数；配置列表+激活已接线，
-  创建/编辑仍 pending），`assembly` 复用同一 FeatureManager
-  托盘并只保留插入零部件/重合配合/平行配合/移动的域 ribbon（组件是 INSERT 块引用；重合/平行也接受
-  精确体平面或网格边子元素，面/边键随 `tables/mates.json` 持久化；托盘含距离输入与可逐行删除的
-  配合列表），`drawing` 是 SolidWorks 式域 ribbon + 左侧图纸托盘（`MAKEDRAWING`
+  `src/domains/`（纯数据 + store + `domains/ui/` 数据槽）。**只有四个域**：`cad2d`、`bim`、`concept`、
+  `mechanical`，均已接线：`bim` 是域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘且无命令行，`concept` 是
+  菜单栏+左工具栏+右托盘，`mechanical` 是域 ribbon + 左侧管理器托盘且无命令行（数值走状态栏工具参数；
+  配置列表+激活已接线，创建/编辑仍 pending）。**机械设计是一个域**：零件/装配体/工程图是同一 ribbon
+  的选项卡和同一托盘的面板，不是三个可切换的应用域（`assembly`/`drawing` 不再是域 token）。装配体
+  选项卡（组件是 INSERT 块引用；重合/平行也接受精确体平面或网格边子元素，面/边键随
+  `tables/mates.json` 持久化；托盘含距离输入与可逐行删除的配合列表）与工程图选项卡/托盘
+  （`MAKEDRAWING`
   建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
   显示的线性尺寸、`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 改行、
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
@@ -309,7 +309,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （BOM 行集/列模板按 sheet 保存，`SECTION_*`/`DETAIL_*`/`VIEW_*` 副本图层只在所属图纸可见），
   `cad2d` 是 ribbon+命令行。只有**未知
   token** 回退到 `cad2d` 界面（`renderedDomain()`），画面顶部提示条命名该 token，文档域值与数据
-  不变；不得把参考软件的原生工具摆成可点假按钮。插件公开面是 `@yacr/plugin-api` 的
+  不变；不得把参考软件的原生工具摆成可点假按钮。域界面与切换器只显示中性域名，**不显示所参照的
+  商业软件名**（没有 `domain.reference.*` 文案）。插件公开面是 `@yacr/plugin-api` 的
   `api.ui.register`（声明式贡献 + 字面标签 + `deactivate` 自动卸载，client-local 无描述符行）；
   宿主侧落到 `registerPluginUi` 同一合并路径，命令仍过共享准入。
   有文档时切域写文档（`cad_set_application_domain`），无文档只预览；命令可用性

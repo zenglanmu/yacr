@@ -15,20 +15,20 @@
 | 前端 profile（4 域，token 解析，预览 store） | 实现 | `apps/desktop-ui/test/domains.test.ts` |
 | 右导航栏居中的切换器模态框 + `<html data-domain>` 主题切换 | 实现；mechanical 下图标栏折叠为域切换器小芯片；对话框避开右上角视图立方 | 组件 + CSS token 契约；软件 Chromium 1600×1000 截图（layout-only），真机视觉 **NOT VERIFIED** |
 | `cad2d` 参考结构 | 实现：文件/常用/插入/注释/参数化/视图/管理/输出/附加模块；Home/Insert/Annotate/View/Manage/Output 按参考面板顺序；已实现命令已接线（View→视口/坐标、Insert→内容、Annotate→注释缩放），无实现的面板仍显式 pending | `test/autocad-structure.test.ts` + `test/fixtures/autocad-2024-drafting.json`；视觉 **NOT RUN** |
-| `bim` 参考结构 | 实现（阶段 4，初步）：顶部 Revit 式域 ribbon（**文件** / 建筑 / 结构 / 插入 / 注释 / 分析 / 体量和场地 / 协作 / 视图 / 管理），**左侧**属性、项目浏览器（pending）、可见性、BIM 浏览、明细表（pending）、操作提示托盘（可隐藏）；无命令行。真实命令（通用编辑、标注、文字、导入 / 链接、实体、视图导航、管理、BIM 浏览）走统一入口；墙体 / 门窗 / 族 / 钢筋 / 房间 / 工作共享等无内核的 Revit 工具显式 pending | `test/bim-domain.test.ts` + `test/fixtures/revit-2024-bim.json`；视觉/真机 **NOT RUN** |
+| `bim` 参考结构 | 实现（阶段 4，初步）：顶部 BIM 域 ribbon（**文件** / 建筑 / 结构 / 插入 / 注释 / 分析 / 体量和场地 / 协作 / 视图 / 管理），**左侧**属性、项目浏览器（pending）、可见性、BIM 浏览、明细表（pending）、操作提示托盘（可隐藏）；无命令行。真实命令（通用编辑、标注、文字、导入 / 链接、实体、视图导航、管理、BIM 浏览）走统一入口；墙体 / 门窗 / 族 / 钢筋 / 房间 / 工作共享等无内核的 BIM 工具显式 pending | `test/bim-domain.test.ts` + `test/fixtures/revit-2024-bim.json`；视觉/真机 **NOT RUN** |
 | `cad_set_view` / BIM 视图 | 实现（typed IPC，ADR-0059）：绝对 `eye/target/up/projection/mode` 或宿主按活动空间拟合的 `overview/plan/front/back/left/right`；BIM“视图”面板 6 个预设；真实变化记一步 `ZOOM PREVIOUS`，空图按 `view.set.empty` 拒绝 | `view_set` 7 项 + `tests_admission` 2 项 + `test/set-view.test.ts`；真实窗口/GPU **NOT VERIFIED** |
 | `concept` 参考结构 | 实现（阶段 3）：顶部菜单栏（File/Edit/View/Camera/Draw/Tools/Window/Extensions/Help）、左侧 Large Tool Set、右侧默认托盘（Window → Default tray 可隐藏/恢复）；真实命令走统一入口，未实现工具显式 pending 并给出稳定理由 | `test/concept-domain.test.ts` + `test/fixtures/sketchup-2024-concept.json`；视觉/真机 **NOT RUN** |
 | `concept` 操作逻辑 | 实现：Space=Select（取消活动工具）、官方单键 L/R/C/A/M/Q/S/F/T/O/H/Z/E/P/B/G、Shift+Z=FIT；状态栏 Measurements 复用宿主真实 `tool.params`，LINE 已支持输入长度/角度，RECTANG 宽/高，CIRCLE 半径，ROTATE 角度，MOVE 距离，SCALE 比例（0 为未设置，LINE 角度仅在长度为正时生效），其余无参数的工具显示真实步骤提示而不是假输入框。**P（Push/Pull）在所选是闭合平面轮廓时先把轮廓拉成新精确实体**（2026-11-27，`EXTRUDE` 同一命令），对已有实体仍拾取面移动；**Follow Me 同时选中轮廓与路径后把轮廓沿路径扫掠成闭合网格**（2026-11-27，零点工具 + 命令，无参数）；**旋转矩形**（三次点击的任意平面闭合矩形）与**扇形**（圆心+圆周点+终点角的闭合扇形，弧 24 段/圈）也已接线；**材质**（ADR-0062/0079/0081/0099）由托盘的 Materials 面板经 `cad_materials` 列出文档材质（名称/颜色/透明度）并可重涂、内置色块 + `PAINT <名称>` 涂当前选择；选中网格面时只涂该面（`faces` 快照，minor 25），`MATERIAL ... RENAME/COLOR/TRANSPARENCY/DELETE` 编辑文档材质行，渲染器按材质拆分网格 fragment、`MATERIALS` 报告文档材质，`tables/materials.json` 随文档保存（minor 19）；**场景**（ADR-0063）由托盘 Scenes 面板（`cad_scenes` host read 列表，点名称/×/输入框 dispatch `SCENE RESTORE/DELETE/SAVE`）与 `SCENE LIST` 承担，保存相机、2D/3D、工作平面、空间、样式（`tables/scenes.json`，minor 20）、图层可见性快照（`tags`，minor 23；恢复为会话图层覆盖）、Shadows/Fog 记录（`display`，minor 24）、显式柔化快照（`soften`，minor 28）、柔化清除表（`soften_cleared`，minor 29；恢复为一次 display 属性写入）、隐藏实体快照（`hidden`，minor 31；恢复为会话顶层隐藏集，保留嵌套/子元素隐藏）与剖面快照（`section`，minor 32；`null` 为真实无平面）；**柔化边线**（ADR-0064）的托盘面板按角度 dispatch `SOFTENEDGES <angle>`，把 per-entity 柔化角度写进显示属性（元素行 `render_attributes.soften`，minor 21）；**阴影与雾**（ADR-0065）的托盘面板通过 `cad_display` host read 读当前记录，勾选框/数值/颜色 dispatch `SHADOWS ON|OFF|SUN <az> <elev>` 与 `FOG ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>`，写入 `tables/display.json`（minor 22），渲染器把太阳当方向光、可见 shader 做距离雾；**投射阴影 NOT IMPLEMENTED**；**Outliner**（ADR-0066）由 `cad_outliner` 只读投影分组/INSERT/模型空间实体/块成员（前序 + `depth`、≤1024 行），面板本地展开折叠、点名称走既有 `cad_select_entities`（分组一次选中全部成员，块成员行不可选）；分组行可用 `GROUPEDIT RENAME` 改名，行可 Hide、隐藏行可逐行 Show（`SHOWOBJECTS`）、Show all（`HIDEOBJECTS`/`SHOWOBJECTS`/`UNISOLATEOBJECTS`，会话态），多选 + Group selected 走 `GROUP CREATE`，拖拽归组走 `GROUPEDIT REMOVE`/`ADD`，拖到 Ungroup 区域从旧组移除；顶层与分组成员行 ↑/↓ 走 `DRAWORDER BELOW/ABOVE`。**自由手绘**（ADR-0067）由概念域工具栏/菜单的 Freehand 启动 `SKETCH` 拖拽捕获：host 2 px 采样、松开提交一条开放 `LWPOLYLINE`（一步撤销），点击未拖动/3D 视图按名拒绝且不写文档。**量角器**（ADR-0068/0084）由概念域工具栏/菜单的 Protractor 启动 `BeginMeasurement(Protractor)`：先点顶点、再各点一条射线，结果走既有 `Angle3Points` 记录与角度格式化；`PROTRACTOR GUIDE` 从顶点沿第二射线写持久参考线。**三维文字**（ADR-0069）由 `TEXT3D <x> <y> <z> <height> <extrusion> <font|-> <text>` 用宿主 outline 字体引擎的已填充字形网格挤出 `AcDbSubDMesh`（一次事务/一步撤销；SHX/超预算按名拒绝；无字体对话框/旋转/对齐）。**构造参考线**（ADR-0084/0085）由 `DIST GUIDE`/`PROTRACTOR GUIDE` 写非实体 `tables/guides.json`（line 26 / point 27；DIST GUIDE 两点重合自动写 point），`GUIDE LIST|CLEAR|DELETE <n>|POINT|STYLE` 管理（STYLE 持久化颜色/虚线；concept 域 Styles 托盘提供颜色/虚线控件）；渲染为相机 overlay 的屏幕空间虚线段（6/4px × view_scale）/6px 三轴十字。**Flip Along**（ADR-0083）`FLIP X|Y|Z` 绕选择包围盒中心原地反射（源删除 + 副本、一步撤销；副本为新 entity id）。**外壳**（ADR-0070）`OUTERSHELL` 复用 `UNION` 的 manifold 布尔，把所选闭合网格体合并成一个外壳（一次事务/一步撤销；开放壳/非流形/精确实体/超预算/无 modeler 按名拒绝）。**修剪**（ADR-0071）`TRIMSOLID` 以第一个选中体为目标、其余为刀具，经既有 manifold 布尔做 subtract 并只替换目标（刀具保留，一次事务/一步撤销；开放壳/精确实体/跨空间/超预算按名拒绝）。**分割**（ADR-0072）`SPLITSOLID` 以第一个选中体为目标、其余为切割体，先并集切割体再同时插入外部/内部两块（切割体保留，一次事务/一步撤销；无交集/一侧为空/开放壳/精确实体/超预算按名拒绝）。**放置相机**（ADR-0073/0082）`CAMERA` 由两点捕获（眼睛、目标）设透视相机，只改视图并记 `ZOOM PREVIOUS`；`CAMERA TWO-POINT` 把当前透视相机放平（眼高、world +Z up、保留镜头），竖线保持竖直；`CAMERA WALK` 仍按名拒绝（WALK/LOOKAROUND 是独立工具）。**漫游/环视**（ADR-0074）`WALK`/`LOOKAROUND` 一点捕获或 typed 数值移动/转动透视相机（只改视图、`ZOOM PREVIOUS` 可撤销）；**样式面板**（ADR-0077/0104）暴露两个真实 token（`WIREFRAME`/`SHADED`，走 `VSCURRENT`）并高亮当前值，另有 body 边线开关与颜色（`EDGES`/`EDGECOLOR`，会话态，保留填充、隐藏/着色 body 边线，独立线不受影响）；**组件面板**（ADR-0076）列出块定义并接入 `INSERT <name>`（点一下放置）与 `BLOCK <name>`（从选择定义）；缩略图/替换/嵌套就地编辑仍未建模。**照片匹配/叠加层面板**（ADR-0075）是真实 host-read 面板：Match Photo 报告未建模的能力，Overlays 只读列出渲染器拥有的通道；动作 `MATCHPHOTO`/`OVERLAYS` 按名拒绝。剖面、推断/吸附锁定等仍未实现的部分仍是具名拒绝/显式 pending | `concept-domain.test.ts` + `tests_typed_dimensions` + `cad-host` press_pull 路由契约 + `docs/shortcuts.md` §3；宿主运行 **NOT VERIFIED** |
 | 域/插件 UI 插槽 | 实现（客户端）：`domains/ui/` 的 `ribbon`/`menu`/`toolbar`/`tray` 槽、域注册与插件增量 patch（功能区/菜单/工具组/托盘可扩展，命令仍过共享准入）。公开插件面 `@yacr/plugin-api` 的 `api.ui.register` 已发布：声明式贡献、字面标签、`deactivate` 自动卸载、client-local 无描述符行 | `concept-domain.test.ts` + `plugin-api/ui.test.ts` + 插件包 `test/ui.test.ts`；视觉 **NOT RUN** |
-| `mechanical` 参考结构 | 实现（阶段 5，初步）：SolidWorks 式**菜单栏**（文件/编辑/视图/插入/工具/窗口/帮助）+ 域 CommandManager ribbon（**文件** / 特征 / 草图 / 装配体 / 工程图 / 评估 / 视图 / 选项），**左侧**单管理器托盘（FeatureManager 设计树（读宿主 `cad_mechanical_tree` 投影，含文档根节点、特征/实体分组）、PropertyManager、ConfigurationManager（pending）、操作提示）、图形区顶部悬浮视图工具栏（真实 `VSCURRENT`/`FIT`/`VIEWBACK`/`ORBIT`/`PAN`/`ZOOM`/`SECTIONPLANE`/标准等轴测）；无命令行，数值入口是状态栏真实工具参数；mechanical 下隐藏 AutoCAD 式右侧图标栏（命令仍在 ribbon/菜单/视图工具栏） | `test/mechanical-domain.test.ts` + `test/fixtures/solidworks-2024-mechanical.json`；软件 Chromium 1600×1000 截图（`scripts/ui-golden.cjs --open`，layout-only）；真实 GPU/真机视觉 **NOT VERIFIED** |
+| `mechanical`（机械设计，含零件/装配体/工程图）参考结构 | 实现（阶段 5，初步）：**菜单栏**（文件/编辑/视图/插入/工具/窗口/帮助）+ 域 ribbon（**文件** / 特征 / 草图 / 装配体 / 工程图 / 评估 / 视图 / 选项），**左侧**单管理器托盘（设计树（读宿主 `cad_mechanical_tree` 投影，含文档根节点、特征/实体分组）、PropertyManager、ConfigurationManager（pending）、配合列表、图纸/标题栏/剖视/局部/注释/BOM 面板、操作提示）、图形区顶部悬浮视图工具栏（真实 `VSCURRENT`/`FIT`/`VIEWBACK`/`ORBIT`/`PAN`/`ZOOM`/`SECTIONPLANE`/标准等轴测）；无命令行，数值入口是状态栏真实工具参数；mechanical 下隐藏右侧图标栏（命令仍在 ribbon/菜单/视图工具栏）。**机械设计是一个域**：装配体与工程图是同一 ribbon 的选项卡和同一托盘的面板，不是独立应用域 | `test/mechanical-domain.test.ts` + `test/fixtures/mechanical-2024.json`；软件 Chromium 1600×1000 截图（`scripts/ui-golden.cjs --open`，layout-only）；真实 GPU/真机视觉 **NOT VERIFIED** |
 | FeatureManager 树读取 `cad_mechanical_tree`（`mechanicalTree` host read） | 实现：先投影会话的**已应用特征历史**（`EXTRUDE`/`EXTRUDECUT`/`SHELL` 成功记录，`applied`；撤销后 target 消失即过滤，redo 复现；`tables/feature-history.json`，minor 38；`FEATUREEDIT` 重放 base Extrude 并重算下游 EXTRUDECUT/SHELL（cut reach 从当前 body 重算）；`STRUCTURALMEMBER <size>` 把选中任意直线焊成垂直截面的方截面结构件（`STRUCTURALMEMBER PROFILE <name>` 走文档型材库，矩形/方管）（`tables/weldment.json`，minor 44），`ENDCAP <thickness>` 给选中结构件顶部加同截面实心盖板（`tables/weldment-features.json`，minor 45），`GUSSET <height> <thickness>` 在两根同底结构件间生成三角板（`tables/weldment-gussets.json`，minor 46），`WELDBEAD <leg> <length>` 沿两构件连线生成三角截面焊缝（`tables/weldment-welds.json`，minor 47）；`WELDPROFILE` 型材目录（`tables/weldment-profiles.json`，minor 48）与派生切割清单（`tables/weldment-cutlist.json`，minor 49；树“切割清单”节点）已接线；`ENDTRIM <angle>` 方形构件远端斜切（`tables/weldment.json` 行 `end_trim`，minor 51；树“端部修剪”）已接线；型材/近端修剪 pending；`WELDSYMBOL` 焊缝符号（`tables/weldment-symbols.json`，minor 53；树“焊缝符号”+ 首张图纸 paper 注释）已接线；`ROLLBACK <order>`/`ROLLFORWARD` 截断/恢复已应用链（标记按 target 存 `tables/feature-rollback.json`，minor 52；多 target 各自重建，下游行在树中按 body 显示“已回滚”）；`FEATURESUPPRESS/UNSUPPRESS` 抑制并隐藏/恢复 target，树过滤下游行），再按 `tables/features.json` 的求值顺序投影参数化定义（`schema_only`，无求值器），其后按实体 id 投影 `Body3d`（`ready` / `unavailable`）；页大小上限 1024，`total` 与 `truncated` 如实报告；无文档返回空树 | `cad-host` 投影契约 + `host_read` 往返/无 seam 拒绝 + 前端解析契约；真实窗口 **NOT VERIFIED** |
-| `assembly` 参考结构（首片） | 实现（初步）：SolidWorks 式域 ribbon + 左侧 FeatureManager 托盘，只有**插入零部件** / **重合配合** / **平行配合** / **移动**；托盘新增**配合**面板（`assemblyMates`：距离数值 + 应用距离/平行配合，列 `cad_mechanical_tree` 的 `mate` 行、点行选组件、逐行 `DELMATE`）。`INSERTCOMPONENT [<name>] <x> <y>` 复用块引用路径；`MATE COINCIDENT|DISTANCE <v>|PARALLEL` 把第二个组件解到第一个（重合/保持方向上的非负距离/复制局部 X 轴）并把配合写入 `tables/mates.json`（minor 37）；重合/平行也接受精确体平面（`brep:face:*`）或网格边（稳定 `mesh:edge-index:*`）子元素，面/边混配与距离/角度等其它类型显式拒绝/pending；`DELMATE` 删除触及所选组件的配合（只改会话，下一次保存持久化）。组件是块引用，不是独立零件文件 | `test/assembly-domain.test.ts` + `crates/cad-app/tests/assembly_roundtrip.rs` + `cad-host` 树投影；软件 Chromium 截图（`assembly-mate.png`，layout-only）；真实 GPU/真机 **NOT VERIFIED** |
-| `drawing` 参考结构（首片） | 实现（初步）：SolidWorks 式域 ribbon + 左侧“图纸”托盘；`MAKEDRAWING` 创建 A4 图纸、14 条 paper 线 + 3 条标题栏 TEXT（标题/图号/比例）和一个真实 `PaperViewport` 投影视图（模型 XY 包围盒等比缩放居中），一个 revision/一个撤销步；图纸面板读 `cad_status.layouts`（含 `titleFields`），点行 `SPACE #<id>`；`DRAWTITLE` 改写标题字段，`DRAWDIM` 在视图内写按模型距离显示的线性尺寸，`DRAWBOM` 按块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET`/`BOMDELETE` 改数量/零件名或删行并重建表格（行集存 `tables/drawing-bom.json`，minor 39）；`BOMTEMPLATE` 改表头/列宽/字高（非默认模板存 `tables/drawing-bom-template.json`，minor 40）；`BOMCOLUMN` 定义/删除文档级额外列（`tables/drawing-bom-columns.json`，minor 41；行值用 `BOMSET <item> <KEY> <value>`，列变化重排所有图纸）；`NEWSHEET` 追加 A4 图纸并切到新图纸（BOM 行集/模板按 sheet 保存，副本图层只在所属图纸可见）；`BOMROLLUP` 把其它图纸的 BOM 按零件汇总到活动空图纸（只读、ITEM/PART/QTY；存 `tables/bom-rollup.json`，minor 43）；派生列、额外列汇总、逐源数量与零件号派生仍 pending。`SECTIONVIEW` 面板输入一条轴对齐模型剖切线，对一个实体体的显示包围盒生成 `SECTION_<id>` 剖面图层 + 固定 45° 剖面线、第二个 paper viewport 与 `SECTION A-A` 标签（空腔/阶梯/局部剖、父视图剖切线/箭头、关联更新未实现）。`DETAILVIEW` 面板输入模型圆心/半径，把顶部视图几何裁剪到圆并放大（`DETAIL_<id>` 图层 + 边界圆 + `DETAIL A` 标签 + 新 viewport；父视图圆圈/非圆形边界/关联更新未实现）。`DRAWNOTE` 面板在图纸毫米坐标写 3.5 mm 自由文本注释（layer 0、一步撤销；引线/遮罩/符号未实现）。智能尺寸、模型项目、引线注释、焊接符号、视图调色板均显式 pending | `tests/drawing/drawing_sheet.rs` + `test/domains.test.ts` + 软件 Chromium `drawing-sheet.png`（layout-only）；真实 GPU/真机 **NOT VERIFIED** |
+| `mechanical` 装配体选项卡（首片） | 实现（初步）：机械设计 ribbon 的装配体选项卡 + 左侧管理器托盘，**插入零部件** / **重合配合** / **平行配合** / **移动**；托盘新增**配合**面板（`assemblyMates`：距离数值 + 应用距离/平行配合，列 `cad_mechanical_tree` 的 `mate` 行、点行选组件、逐行 `DELMATE`）。`INSERTCOMPONENT [<name>] <x> <y>` 复用块引用路径；`MATE COINCIDENT|DISTANCE <v>|PARALLEL` 把第二个组件解到第一个（重合/保持方向上的非负距离/复制局部 X 轴）并把配合写入 `tables/mates.json`（minor 37）；重合/平行也接受精确体平面（`brep:face:*`）或网格边（稳定 `mesh:edge-index:*`）子元素，面/边混配与距离/角度等其它类型显式拒绝/pending；`DELMATE` 删除触及所选组件的配合（只改会话，下一次保存持久化）。组件是块引用，不是独立零件文件 | `test/assembly-domain.test.ts` + `crates/cad-app/tests/assembly_roundtrip.rs` + `cad-host` 树投影；软件 Chromium 截图（`assembly-mate.png`，layout-only）；真实 GPU/真机 **NOT VERIFIED** |
+| `mechanical` 工程图选项卡/托盘（首片） | 实现（初步）：机械设计 ribbon 的工程图选项卡 + 左侧图纸托盘；`MAKEDRAWING` 创建 A4 图纸、14 条 paper 线 + 3 条标题栏 TEXT（标题/图号/比例）和一个真实 `PaperViewport` 投影视图（模型 XY 包围盒等比缩放居中），一个 revision/一个撤销步；图纸面板读 `cad_status.layouts`（含 `titleFields`），点行 `SPACE #<id>`；`DRAWTITLE` 改写标题字段，`DRAWDIM` 在视图内写按模型距离显示的线性尺寸，`DRAWBOM` 按块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET`/`BOMDELETE` 改数量/零件名或删行并重建表格（行集存 `tables/drawing-bom.json`，minor 39）；`BOMTEMPLATE` 改表头/列宽/字高（非默认模板存 `tables/drawing-bom-template.json`，minor 40）；`BOMCOLUMN` 定义/删除文档级额外列（`tables/drawing-bom-columns.json`，minor 41；行值用 `BOMSET <item> <KEY> <value>`，列变化重排所有图纸）；`NEWSHEET` 追加 A4 图纸并切到新图纸（BOM 行集/模板按 sheet 保存，副本图层只在所属图纸可见）；`BOMROLLUP` 把其它图纸的 BOM 按零件汇总到活动空图纸（只读、ITEM/PART/QTY；存 `tables/bom-rollup.json`，minor 43）；派生列、额外列汇总、逐源数量与零件号派生仍 pending。`SECTIONVIEW` 面板输入一条轴对齐模型剖切线，对一个实体体的显示包围盒生成 `SECTION_<id>` 剖面图层 + 固定 45° 剖面线、第二个 paper viewport 与 `SECTION A-A` 标签（空腔/阶梯/局部剖、父视图剖切线/箭头、关联更新未实现）。`DETAILVIEW` 面板输入模型圆心/半径，把顶部视图几何裁剪到圆并放大（`DETAIL_<id>` 图层 + 边界圆 + `DETAIL A` 标签 + 新 viewport；父视图圆圈/非圆形边界/关联更新未实现）。`DRAWNOTE` 面板在图纸毫米坐标写 3.5 mm 自由文本注释（layer 0、一步撤销；引线/遮罩/符号未实现）。智能尺寸、模型项目、引线注释、焊接符号、视图调色板均显式 pending | `tests/drawing/drawing_sheet.rs` + `test/domains.test.ts` + 软件 Chromium `drawing-sheet.png`（layout-only）；真实 GPU/真机 **NOT VERIFIED** |
 | 每域主题持久化 `ui.theme.<domain>` | **未实现**（阶段 2） | — |
-| `DOMAIN` 命令 / 文档属性入口 | 实现：裸 `DOMAIN` 打开切换器；`DOMAIN <id>` 有文档时写 `cad_set_application_domain`，无文档时只预览；参考名只做输入别名；未知 token 按 `domain.unknown` 具名拒绝。三个 profile 把同一行放在 **File**（共享 `ribbon/domain-entry.ts` 的 `DOMAIN_PANEL`：`cad2d` 文件页、`bim` 文件页、`concept` 文件菜单），与导航坞 app 图标共用 store | `domains.test.ts` + `commands.test.ts`；文件信息面板显示只读域行 |
-| 域行（文件信息） | 实现：有文档时显示中性域名（tooltip 给参考软件名），无文档留空 | `FileInfoPalette` 契约；视觉 **NOT RUN** |
-| 官方手册结构 fixture | 实现（结构转录；`bim` 的 File 页与九个 Revit 选项卡、`concept` 的九个菜单、`cad2d` 的选项卡均按参考顺序） | 同上 |
-| 自有 golden 截图 | 实现（本地）：6 域 1600×1000，脚本 `scripts/ui-golden.cjs`，基线 `apps/desktop-ui/test/golden/ui/`；mechanical 另有 `--open` 文档验收截图（文档 / Insert 菜单 / 外观管理器） | 本轮常规比对 6/6 **0.000% diff**；软件 Chromium，layout-only；CI 未接线 |
+| `DOMAIN` 命令 / 文档属性入口 | 实现：裸 `DOMAIN` 打开切换器；`DOMAIN <id>` 有文档时写 `cad_set_application_domain`，无文档时只预览；参考名只做输入别名；未知 token 按 `domain.unknown` 具名拒绝。每个 profile 把同一行放在 **File**（共享 `ribbon/domain-entry.ts` 的 `DOMAIN_PANEL`：`cad2d` 文件页、`bim` 文件页、`concept` 文件菜单、`mechanical` 文件页），与导航坞 app 图标共用 store | `domains.test.ts` + `commands.test.ts`；文件信息面板显示只读域行 |
+| 域行（文件信息） | 实现：有文档时显示中性域名（不显示参考软件名），无文档留空 | `FileInfoPalette` 契约；视觉 **NOT RUN** |
+| 官方手册结构 fixture | 实现（结构转录；`bim` 的 File 页与九个 BIM 选项卡、`concept` 的九个菜单、`cad2d` 的选项卡均按参考顺序） | 同上 |
+| 自有 golden 截图 | 实现（本地）：4 域 1600×1000，脚本 `scripts/ui-golden.cjs`，基线 `apps/desktop-ui/test/golden/ui/`；mechanical 另有 `--open` 文档验收截图（文档 / Insert 菜单 / 外观管理器）。装配体/工程图并回 mechanical 后，`mechanical.png` 与旧 `assembly.png`/`drawing.png` 基线需要重新生成 | 旧基线曾全绿；合并后的机械域基线 **NOT RUN**；软件 Chromium，layout-only；CI 未接线 |
 
 ## 不变式
 
@@ -38,9 +38,25 @@
 3. **占位不撒谎**：四个已知域（`cad2d`/`bim`/`concept`/`mechanical`）均已接线，不再有已知域
    回退；未实现工具是带稳定理由的 disabled/pending 行，不是空成功。未知 token（旧/新宿主）仍
    回退到最成熟的 `cad2d`，并在画面上方提示中给出原始 token；文档域值与数据不变。
-4. **中性 token**：文件名与命令只使用 `cad2d|bim|concept|mechanical`；参考软件名只出现在
-   tooltip/内部文档。
+4. **中性 token**：文件名、命令与域界面只使用 `cad2d|bim|concept|mechanical`；切换器、域行与
+   提示条**不显示**所参照的商业软件名。
 5. **无文档只预览**：欢迎页切换不写盘、不改 `NEW` 默认。
+
+## 2026-11-30：机械设计合并为单一应用域
+
+- **域 token**：`ApplicationDomain` 与前端 `DomainId` 只保留 `cad2d | bim | concept | mechanical`。
+  `assembly`/`drawing` 不再是域 token；旧归档若写出这两个值会在 header 读取时按
+  `application_domain` 的未知 token 拒绝（开发期格式，无迁移承诺）。
+- **界面**：原 `assembly`/`drawing` 的 ribbon 与托盘并入 `mechanical`——装配体、工程图是同一
+  ribbon 的选项卡，配合列表/图纸/标题栏/剖视/局部/注释/BOM 是同一左侧托盘的面板；`assembly`/
+  `drawing` 的独立 `register.ts`、`ribbon.ts`、`tray.ts` 已删除，功能模块仍在
+  `domains/assembly`、`domains/drawing` 下作为机械域的部件被复用。
+- **文案**：切换器、文件信息域行与回退提示不再显示所参照的商业软件名；`domain.reference.*`
+  已从两个 i18n 目录移除，`DomainProfile.referenceKey` 删除。输入别名（如 `solidworks`）仍只作
+  `DOMAIN` 的隐藏别名，不显示、不写入。
+- **契约**：`test/fixtures/solidworks-2024-mechanical.json` 更名为
+  `test/fixtures/mechanical-2024.json`；`assembly-domain.test.ts`/`drawing-domain.test.ts`
+  改为断言机械域内的对应选项卡与托盘子集。
 
 ## 阶段 3 已落地（2026-11-25，concept）
 
@@ -49,12 +65,12 @@
   `.native-input` 重新呈现。概念域没有命令行，数值入口是状态栏的 Measurements 框。
 - **默认托盘可见性**：`Window → Default tray` 从 pending 改为真实开关
   （`SHELL_ACTIONS.domainTray`），托盘标题行的关闭按钮走同一转换；只隐藏整列，各面板仍用
-  自己的标题折叠。与 SketchUp 的 Window → Default Tray 对应，状态是会话级 chrome 偏好，
+  自己的标题折叠。与概念建模的 Window → Default Tray 对应，状态是会话级 chrome 偏好，
   不写文档。
 - **域切换入口**：`文件 → 应用域`（共享 `DOMAIN_PANEL`，`SHELL_ACTIONS.domainSwitcher`）与导航坞顶部的
   app 图标打开同一个居中的 switcher 模态框（选择先暂存，确定才写入；关闭/遮罩/Escape 取消）；概念域没有命令行，这是 profile 内可见的切换路径。
 - **结构来源**：官方 Help 的菜单/工具栏/托盘/默认单键表转录为
-  `test/fixtures/sketchup-2024-concept.json`；图标全部自绘，不复制 SketchUp 资源、截图或手册正文。
+  `test/fixtures/sketchup-2024-concept.json`；图标全部自绘，不复制参考产品资源、截图或手册正文。
 - **插槽与插件**：`domains/ui/` 定义 `menu`/`toolbar`/`tray` 三个数据槽（阶段 4 增加 `ribbon`）；
   `registerDomainUi` 注册域布局，`registerPluginUi` 以 `domain: '*'` 或具体域增量扩展。
   公开插件面是 `@yacr/plugin-api` 的 `api.ui.register`（声明式贡献、字面标签、
@@ -72,16 +88,16 @@
   2026-11-27 起 `FOLLOWME` 已接线：同时选中一条闭合直线轮廓与一条开放直线路径后按回车，把
   轮廓沿路径扫掠成闭合网格体（拐角在角平分面剪切、两端封盖、每面有 `face_sources` 身份），
   轮廓/路径保持原位，一次事务/一步撤销；圆/弧轮廓、闭合路径与反向路径按名拒绝，不是精确
-  B-Rep。SketchUp 的推断锁定、场景/阴影/雾/照片匹配仍没有实现，不以按钮或空成功冒充。`concept` 的紧凑布局把同一批工具组折进现有抽屉
+  B-Rep。概念建模的推断锁定、场景/阴影/雾/照片匹配仍没有实现，不以按钮或空成功冒充。`concept` 的紧凑布局把同一批工具组折进现有抽屉
   （`MobileRibbonDrawer`），没有菜单栏/托盘的第二套实现；移动端视觉与真机 **NOT VERIFIED**。
 
 ## 阶段 4 已落地（2026-11-25，bim 初步）
 
 - **布局**：`bim` 的 profile 是 `ribbon: true`、`surface: 'domain-ribbon'`、`commandLine: false`、
   `placeholder: false`。顶部 `DomainRibbonBand` 渲染域注册的 `ribbon` 槽（保留 92px 面板带、
-  溢出提示与共享 variant 弹层），不再挂载 AutoCAD 功能区；命令行不渲染。**左侧** `DomainTray`
+  溢出提示与共享 variant 弹层），不再挂载制图功能区；命令行不渲染。**左侧** `DomainTray`
   承载属性 / 项目浏览器 / 可见性 / BIM 浏览 / 明细表 / 操作提示。
-- **文件页**：第一个选项卡是带 accent 的 **文件**（Revit 的 File 页），面板内是
+- **文件页**：第一个选项卡是带 accent 的 **文件**（BIM 的 File 页），面板内是
   `NEW/OPEN/SAVE/EXPORT/PLOT/CLOSE` 与 Options；紧随其后的单行共享面板 `domain` 是
   `应用域`（`SHELL_ACTIONS.domainSwitcher`）。文件命令是与制图 File 页、TitleBar QAT 完全相同的
   payload-free 命令（`SAVE` 恒写 `.ymodel`，其它格式走 `EXPORT`，因此没有独立的“另存为”行），
@@ -89,29 +105,29 @@
   `home` 而不是 `file` 一致。
 - **托盘可见性**：托盘有自己的标题行与关闭控件；`视图 → 窗口 → 显示/隐藏面板`
   （`SHELL_ACTIONS.domainTray`）与标题行按钮走同一个 store 转换。这是 chrome 偏好而非文档事实，
-  与 SketchUp 的 Window → Default Tray → Hide Tray / Revit 的 View → User Interface 对应；
+  与概念建模和 BIM 的托盘/用户界面开关对应；
   会话内有效，重新加载回到默认显示。
-- **结构来源**：Revit 2024 的选项卡与面板顺序转录为 `test/fixtures/revit-2024-bim.json`；只转录
+- **结构来源**：BIM 的选项卡与面板顺序转录为 `test/fixtures/revit-2024-bim.json`；只转录
   结构，不复制图标、截图或手册正文。域 ribbon 的选项卡状态是**局部表现状态**，不写
-  `shell.ribbonTab`（那是 AutoCAD 表的状态）。
+  `shell.ribbonTab`（那是制图表的状态）。
 - **诚实边界**：墙体 / 门窗 / 楼板 / 屋顶 / 楼梯 / 梁柱支撑 / 基础 / 钢筋 / 房间 / 空间 /
-  标高轴网 / 地形 / 工作集同步 / 复制监视等没有内核的 Revit 工具是 `RibbonPendingItem`
-  （`bim.pending.kernel`），不是可点假按钮。项目浏览器与 Revit 式明细表没有数据源，保持
+  标高轴网 / 地形 / 工作集同步 / 复制监视等没有内核的 BIM 工具是 `RibbonPendingItem`
+  （`bim.pending.kernel`），不是可点假按钮。项目浏览器与 BIM 式明细表没有数据源，保持
   `pending` 面板。属性、可见性（图层）、BIM 浏览、通用编辑/标注/导入/实体/视图/管理命令是真实入口。
-- **托盘位置**：Revit 把属性与项目浏览器停靠左侧，因此 `bim` profile 的 `traySide` 是 `left`
-  （`concept` 保持 SketchUp 的右侧）。托盘在 `.workspace__canvas` 之前渲染，`concept-tray--left`
+- **托盘位置**：BIM 界面把属性与项目浏览器停靠左侧，因此 `bim` profile 的 `traySide` 是 `left`
+  （`concept` 保持概念建模的右侧）。托盘在 `.workspace__canvas` 之前渲染，`concept-tray--left`
   只翻转朝向画布的那条边，并停止为右缘导航坞预留 `--navrail-w`。**仍不声称**：没有停靠/浮动/
-  拖动重排，左侧托盘也不是 Revit 的多面板独立窗口。
+  拖动重排，左侧托盘也不是 BIM 的多面板独立窗口。
 - **域切换入口**：`文件 → 应用域`（共享 `DOMAIN_PANEL`，`SHELL_ACTIONS.domainSwitcher`）与导航坞
-  顶部的 app 图标打开同一个居中的 switcher 模态框（选择先暂存，确定才写入；关闭/遮罩/Escape 取消）。三个 profile 都把这一行放在 File，位置与文案一致；
+  顶部的 app 图标打开同一个居中的 switcher 模态框（选择先暂存，确定才写入；关闭/遮罩/Escape 取消）。每个 profile 都把这一行放在 File，位置与文案一致；
   BIM/concept 没有命令行（键入 `DOMAIN` 仍只属于 `cad2d`），File 菜单是它们 profile 内的可见路径。
 - **紧凑布局**：`MobileRibbonDrawer` 把 BIM 的已注册面板折入现有抽屉（无第二套 ribbon），不显示
-  AutoCAD 选项卡 chips；移动端视觉与真机 **NOT VERIFIED**。
+  制图选项卡 chips；移动端视觉与真机 **NOT VERIFIED**。
 - **BIM 视图**（ADR-0059）：`bim.views` 面板的 6 个真实 item（总览/平面/前/后/左/右立面）使用
   `viewPreset` 派发族 → `cad_set_view { preset }`；宿主按**活动空间**拟合，`plan` 是 2D 正交，
   其余是 3D 透视。绝对 `eye/target/up/projection/mode` 也走同一条 typed 通道（BIM UI 暂未提供
   相机对话框）。真实变化记一步 `ZOOM PREVIOUS`，空活动空间按 `view.set.empty` 拒绝。
-- **未实现**：Revit 的上下文 “修改” 选项卡（选择时出现）不建模，通用编辑命令放在“建筑→修改”面板；
+- **未实现**：BIM 的上下文 “修改” 选项卡（选择时出现）不建模，通用编辑命令放在“建筑→修改”面板；
   视图/图纸树/视图样板、族编辑器、工作共享与 BIM 构件内核仍未实现。
 
 ## 阶段 5 已落地（2026-11-25，mechanical 初步）
@@ -121,11 +137,11 @@
   渲染域注册的 `ribbon` 槽；左侧 `DomainTray` 承载 FeatureManager / PropertyManager /
   ConfigurationManager（配置列表+激活；创建/编辑 pending）/ 操作提示。命令行不渲染；数值入口是状态栏的工具参数控件
   （`status.tool.params`），对应参考软件的 PropertyManager 数值字段，不是第二套输入框。
-- **结构**：SolidWorks 的 CommandManager 是**上下文相关**的，而本构建没有文档类型模型，因此
-  `domains/mechanical/ribbon.ts` 固定一个**初步子集**（文件 / 草图 / 特征 / 装配体 / 工程图 /
-  评估 / 视图 / 选项），由 `test/fixtures/solidworks-2024-mechanical.json` 锁定；它**不是**整个
+- **结构**：该产品的 CommandManager 是**上下文相关**的，而本构建没有文档类型模型，因此
+  `domains/mechanical/ribbon.ts` 固定一个**初步子集**（文件 / 特征 / 草图 / 装配体 / 工程图 /
+  评估 / 视图 / 选项），由 `test/fixtures/mechanical-2024.json` 锁定；它**不是**整个
   参考产品的完整转录，也不复制图标/截图/手册正文。第一个选项卡是带 accent 的 **文件**，默认
-  打开的却是**特征**（SolidWorks 零件默认页），面板内含
+  打开的却是**特征**（零件默认页），面板内含
   `NEW/OPEN/SAVE/EXPORT/PLOT/CLOSE`、Options 与共享 `domain` 面板（应用域切换器）。
 - **真实命令**：草图（LINE/RECTANG/CIRCLE/ARC/POLYGON/ELLIPSE/SPLINE/PLINE/XLINE、TRIM/EXTEND/
   OFFSET/MIRROR/MOVE/ROTATE/SCALE/COPY/ERASE）、特征（EXTRUDE、SUBTRACT/UNION/INTERSECT、
@@ -144,24 +160,24 @@
   `RibbonPendingItem`（`mechanical.pending.*`）；ConfigurationManager 已接线为真实面板（读
   `cad_param_list` 的 `configurations`，点行经 `-PARAMETERS CONFIG [<name>]` 切换；创建/编辑
   配置仍未实现，面板明说）。文档材质表与面涂刷是真实能力（外观管理器读 `cad_materials`；ribbon 的材质/外观
-  按钮走 `MATERIALS`），但 SolidWorks 的 per-part 外观树/任务窗没有建模。3D 镜像不是
+  按钮走 `MATERIALS`），但 per-part 外观树/任务窗没有建模。3D 镜像不是
   pending：ribbon 的“镜像”走真实 `MIRROR`，把选中的实体（含 `Body3d`）关于两个轴点
   定义的竖直平面反射成新副本（`cad-app` 的 `mirror_entities` 契约测试覆盖）。`MASSPROP` 仍只测闭合
   平面区域，不是体积/质量属性——其 hint 原文保留该边界。
 
-### 2026-11-28：SolidWorks 外壳补强
+### 2026-11-28：机械设计外壳补强
 
 - **菜单栏**：`domains/mechanical/menu.ts` 注册 `menu` 槽（文件 / 编辑 / 视图 / 插入 / 工具 /
   窗口 / 帮助），`DomainRibbon` 在 `domain-ribbon` profile 也注册 `menu` 时先渲染共享
   `RibbonMenuBar`、再渲染 CommandManager 带；同一 `runItem` 准入，不新增派发通路。fixture
   新增 `menuOrder`/`menus` 锁定菜单顺序。
-- **单管理器托盘**：`DomainTray` 对 `mechanical` 渲染 SolidWorks 式管理器标签
+- **单管理器托盘**：`DomainTray` 对 `mechanical` 渲染管理器标签
   （FeatureManager / PropertyManager / ConfigurationManager）而非多个可折叠 section；同一时间
   只显示一个 body，操作提示固定在底部。FeatureManager 树新增文档根节点、特征/实体分组标题与
   逐行图标，宿主 `total/truncated` 仍如实显示。
 - **图形区视图工具栏**：`MechanicalHeadsUpToolbar` 悬浮在画布顶部，按钮全部是真实 token
   （`VSCURRENT`、`SECTIONPLANE`、`FIT`、`VIEWBACK`、`ORBIT`、`PAN`、`ZOOMIN`、`ZOOMOUT` 与
-  typed 等轴测标准视图），禁用规则与 ribbon 相同。mechanical profile 下隐藏 AutoCAD 式右侧
+  typed 等轴测标准视图），禁用规则与 ribbon 相同。mechanical profile 下隐藏右侧
   图标栏，只保留一个小型域切换器；命令仍可从菜单/功能区/视图工具栏到达。
 - **预览重渲染修复**：新增 `domains/ui/use-domain.ts`，`DomainRibbon` 与 `Workspace` 通过
   `useRenderedDomain` 订阅域 store。此前无文档时切换 preview 只改 `<html data-domain>` 与
@@ -184,8 +200,8 @@
   `app-web` 3 项持久化/状态契约；验收截图 `mechanical-constraint-sketch.png` 是 **重新打开** 带
   `tables/constraints.json` 的归档后，由持久化关系重新投影的矩形 + 约束徽标 + 驱动长度数值；
   FeatureManager 同时显示“草图1”节点与线/关系计数。
-- **SolidWorks 视图立方体**：mechanical profile 用带 `FRONT/RIGHT/TOP` 等标签的立方体替换
-  AutoCAD 式球体；六面按同一相机 basis 投影、背面剔除、屏幕空间直立标签，点击面走标准视图，
+- **机械设计视图立方体**：mechanical profile 用带 `FRONT/RIGHT/TOP` 等标签的立方体替换
+  球体；六面按同一相机 basis 投影、背面剔除、屏幕空间直立标签，点击面走标准视图，
   拖动仍走现有 orbit。其它 profile 保留球体。`viewcube-canvas` 新增立方体投影/拾取/绘制契约；
   `mechanical-*.png` 验收截图已更新。mechanical 的 ball token 单独覆盖为浅色，避免浅色 chrome
   下深色面/深色字。

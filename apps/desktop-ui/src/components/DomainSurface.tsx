@@ -35,7 +35,6 @@ export function DomainSurface() {
   return (
     <div className="domain-surface" role="note">
       <p className="domain-surface__title">{t('domain.fallback_title', { domain: name })}</p>
-      {unknown !== null ? null : <p className="domain-surface__reference">{t(profile.referenceKey)}</p>}
       <p className="domain-surface__body">
         {unknown !== null
           ? t('domain.fallback_unknown', { domain: unknown })

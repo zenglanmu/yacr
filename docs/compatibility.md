@@ -14,21 +14,22 @@
 
 ## 应用域（界面 profile，2026-11-24）
 
-阶段 1：文档域写入 `.ymodel`（可选 `application_domain`，minor **13**）；`cad2d` 是唯一完整界面，
-BIM/SketchUp/SolidWorks 为**显式占位**（隐藏功能区与命令行，显示说明卡，零域命令）。切换器在右
-导航栏；主题按域选择 CSS token（`html[data-domain]`），渲染器画布底色仍只认宿主 `theme` 的
-dark/light。有文档时切换写文档（`cad_set_application_domain`，一个 revision），无文档只预览。
-阶段 2：AutoCAD 2024 参考 tab/panel 顺序由 `autocad-structure` fixture 锁定；已实现命令的参考
-入口已接线（视图→视口/坐标、插入→内容、注释→注释缩放），裸 `DOMAIN` 打开切换器、`DOMAIN <id>`
-写文档或预览；无实现的参考面板仍显式 `pending`。每域主题持久化（`ui.theme.<domain>`）与 golden
-截图 lane 的 CI **未实现**；golden 基线只在本地软件 Chromium 运行过，不能当 GPU/像素/真机验收。
-阶段 3：`concept` 接线为 SketchUp 式菜单栏 + 左工具栏 + 右托盘（`menu`/`toolbar`/`tray` 槽），
-官方单键表与 Measurements 框；阶段 4：`bim` 接线为 Revit 式域 ribbon（`ribbon` 槽）+右侧属性/
-浏览托盘，无命令行；同阶段新增 typed `cad_set_view`（绝对相机或宿主拟合的 overview/plan/
-立面）与 BIM“视图”面板 6 个拟合预设（ADR-0059）。阶段 5：`mechanical` 接线为 SolidWorks 式
-CommandManager ribbon + 左侧 FeatureManager/PropertyManager/ConfigurationManager 托盘（无命令行；
-配置列表与激活已接线，创建/编辑仍 pending）；`assembly` 复用同一托盘并只保留插入零部件/重合配合/
-平行配合/移动 ribbon；
+阶段 1：文档域写入 `.ymodel`（可选 `application_domain`，minor **13**）；**只有四个域**
+（`cad2d`/`bim`/`concept`/`mechanical`），均已接线。切换器在右导航栏；主题按域选择 CSS token
+（`html[data-domain]`），渲染器画布底色仍只认宿主 `theme` 的 dark/light。有文档时切换写文档
+（`cad_set_application_domain`，一个 revision），无文档只预览。域界面只显示中性域名，不显示所
+参照的商业软件名。
+阶段 2：制图 tab/panel 顺序由 `autocad-structure` fixture 锁定；已实现命令的参考入口已接线
+（视图→视口/坐标、插入→内容、注释→注释缩放），裸 `DOMAIN` 打开切换器、`DOMAIN <id>` 写文档或
+预览；无实现的参考面板仍显式 `pending`。每域主题持久化（`ui.theme.<domain>`）与 golden 截图
+lane 的 CI **未实现**；golden 基线只在本地软件 Chromium 运行过，不能当 GPU/像素/真机验收。
+阶段 3：`concept` 接线为菜单栏 + 左工具栏 + 右托盘（`menu`/`toolbar`/`tray` 槽），官方单键表与
+Measurements 框；阶段 4：`bim` 接线为域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘，无命令行；同
+阶段新增 typed `cad_set_view`（绝对相机或宿主拟合的 overview/plan/立面）与 BIM“视图”面板 6 个
+拟合预设（ADR-0059）。阶段 5：`mechanical` 接线为域 ribbon + 左侧管理器托盘（无命令行；配置列表
+与激活已接线，创建/编辑仍 pending）。**机械设计是一个域**：零件/装配体/工程图是同一 ribbon 的
+选项卡和同一托盘的面板，`assembly`/`drawing` 不再是域；装配体选项卡只有插入零部件/重合配合/
+平行配合/移动，工程图选项卡/托盘承载图纸与 BOM；
 其设计树读新增的
 `cad_mechanical_tree`（`mechanicalTree` host read；模型空间 `LINE`/`CIRCLE`/`ARC` 集合先投影一个 `sketch` 节点
 （`members` 为线段 id），特征按求值顺序且标 `schema_only`，实体标 `ready`/`unavailable`，
@@ -41,7 +42,7 @@ CommandManager ribbon + 左侧 FeatureManager/PropertyManager/ConfigurationManag
 `FEATURESUPPRESS/FEATUREUNSUPPRESS <order>` 通过目标 body 的完全透明显示状态抑制/恢复一条特征，
 行标志写入 `tables/feature-history.json`（`suppressed`），树标记 suppressed 并过滤同一 target 的
 后续行/body；撤销/重开按透明度回写标志。
-`drawing` 域由 `MAKEDRAWING` 创建一张 A4 图纸（14 条 paper 线 + 3 条标题栏 TEXT/Standard 样式）和
+`mechanical` 的工程图选项卡/托盘由 `MAKEDRAWING` 创建一张 A4 图纸（14 条 paper 线 + 3 条标题栏 TEXT/Standard 样式）和
 一个真实 `PaperViewport` 投影视图（一个 revision/一个撤销步；图纸面板读 `cad_status.layouts`，
 含 `titleFields`）。`DRAWTITLE <title|sheet|scale> <text>` 改写标题栏字段；`DRAWDIM x1 y1 x2 y2`
 在视图内写一条按模型距离显示的 paper 线性尺寸（越界/无图纸按名拒绝）；`DRAWBOM` 按模型空间 INSERT
@@ -96,7 +97,7 @@ revision/一步撤销）。`GUSSET <height> <thickness>` 选两根起点同高�
 `SQUARE <size>` 分组，源线长度求和、数量计数），在保存时写 `tables/weldment-cutlist.json`
 （minor **49**），FeatureManager 显示“切割清单”节点（打开时按成员重新派生，不信任陈旧表）。
 ConfigurationManager 读 `cad_param_list` 的 `configurations`，点行经
-`-PARAMETERS CONFIG [<name>]` 切换（活动配置是会话态，不随文档保存）。六个已知域（含 `assembly`、`drawing`）均已接线，只有未知 token 回退 `cad2d`；未实现的
+`-PARAMETERS CONFIG [<name>]` 切换（活动配置是会话态，不随文档保存）。四个已知域（`cad2d`/`bim`/`concept`/`mechanical`）均已接线，只有未知 token 回退 `cad2d`；未实现的
 参考工具保持显式 disabled/pending。所有域共用一棵 React 树与共享准入，视觉/真机/非 Linux 运行仍
 **NOT VERIFIED**。详见
 `docs/application-domains.md` 与 [ADR-0053](adr/0053-application-domains.md)。

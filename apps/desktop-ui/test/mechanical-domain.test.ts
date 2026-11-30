@@ -1,11 +1,10 @@
 // Mechanical-domain contracts (ADR-0053 mechanical stage): the preliminary
-// SolidWorks-derived ribbon/tray structure, the FeatureManager tree wire and the
-// honest pending set.
+// ribbon/tray structure, the design tree wire and the honest pending set.
 //
-// SolidWorks' CommandManager is contextual, and this build has no document-type
-// model, so the fixture pins the fixed subset this build models rather than the
-// whole reference product. Every label is our own catalog string and every glyph
-// our own line icon.
+// Mechanical design is one application domain: part, assembly and drawing are
+// tabs on the same band. The fixture pins the fixed subset this build models
+// rather than a whole reference product. Every label is our own catalog string
+// and every glyph our own line icon.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -53,7 +52,7 @@ import {
 } from '../src/domains/ui/registry.ts';
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../src/ribbon/ribbon-model.ts';
 
-const FIXTURE = new URL('./fixtures/solidworks-2024-mechanical.json', import.meta.url);
+const FIXTURE = new URL('./fixtures/mechanical-2024.json', import.meta.url);
 
 async function fixture() {
   return JSON.parse(await readFile(FIXTURE, 'utf8'));
@@ -131,7 +130,12 @@ test('the tray carries the FeatureManager, PropertyManager and the honest pendin
 
 test('every item is either exactly one dispatch token or an explicit pending sentence', () => {
   const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
-  for (const id of ['CUTCLIP', 'COPYCLIP', 'PASTECLIP']) knownCommands.add(id);
+  // Clipboard rows are chrome-local; the assembly/drawing surfaces dispatch
+  // document commands that predate the catalog table.
+  for (const id of [
+    'CUTCLIP', 'COPYCLIP', 'PASTECLIP',
+    'MAKEDRAWING', 'NEWSHEET', 'DRAWVIEW', 'DRAWBOM', 'BOMROLLUP',
+  ]) knownCommands.add(id);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   const actions = new Set<string>(Object.values(SHELL_ACTIONS));
   for (const item of [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)]) {
@@ -206,7 +210,7 @@ test('the mechanical profile is wired as a domain ribbon with a left tray', () =
     },
     { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
   );
-  assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'SolidWorks docks the FeatureManager on the left');
+  assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'the manager tray docks on the left');
   assert.deepEqual([...DOMAIN_IDS].filter(id => DOMAIN_PROFILES[id].placeholder), []);
 });
 

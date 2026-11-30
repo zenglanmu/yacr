@@ -66,4 +66,13 @@ fn an_unknown_domain_token_is_refused_by_name_and_writes_nothing() {
     assert!(text.contains("domain.unknown"), "{text}");
     assert_eq!(controller.application_domain(), None);
     assert!(!controller.dirty_scope().header);
+
+    // Mechanical design is one domain: the part/assembly/drawing surfaces are
+    // tabs inside it, so these tokens are no longer domains.
+    for token in ["assembly", "drawing"] {
+        let error = controller
+            .set_application_domain(token)
+            .expect_err("a former sub-surface token is refused");
+        assert!(format!("{error:?}").contains("domain.unknown"), "{token}");
+    }
 }

@@ -1,21 +1,20 @@
-// The mechanical domain's CommandManager ribbon (SolidWorks-derived structure).
+// The mechanical domain's ribbon.
 //
-// SolidWorks' CommandManager is **contextual**: its tab set changes with the
-// document type and the active command. This build has no document-type model
-// (a `.ymodel` is one drawing database), so this module pins a **preliminary,
-// fixed** subset: the part-editing tabs this kernel can actually reach, in the
-// reference order — File, Sketch, Features, Assembly, Drawing, Evaluate, View,
-// Options. The fixture in `test/fixtures/solidworks-2024-mechanical.json` is the
-// contract for that subset; it is not a full transcription of the reference's
-// contextual tabs.
+// Mechanical design is **one** domain: part features, assembly and drawing are
+// tabs on this band rather than separate switchable domains. The tab set is a
+// **preliminary, fixed** subset: the part/assembly/drawing surfaces this kernel
+// can actually reach, in workflow order — File, Features, Sketch, Assembly,
+// Drawing, Evaluate, View, Options. The fixture in
+// `test/fixtures/mechanical-2024.json` is the contract for that subset.
 //
 // A tool is wired only when the kernel has it:
 //
 //   * the sketch/annotation/solid/edit commands this build really runs
-//     (`LINE` … `EXTRUDE`, `CHAMFEREDGE`, `MASSPROP`, the typed view commands)
-//     keep their stable token and therefore pass the one shared admission;
-//   * revolve/sweep/loft/fillet-edge/hole/pattern/shell, sketch relations,
-//     assembly mates and drawing views have **no kernel operation**; they are
+//     (`LINE` … `EXTRUDE`, `CHAMFEREDGE`, `MASSPROP`, the typed view commands,
+//     `INSERTCOMPONENT`/`MATE`, `MAKEDRAWING`/`DRAWBOM`) keep their stable token
+//     and therefore pass the one shared admission;
+//   * revolve/sweep/loft/fillet-edge/hole/pattern/shell, some sketch relations,
+//     and the drawing views/annotations with no producer are
 //     `RibbonPendingItem`s with their own sentence, never clickable fake
 //     buttons.
 //
@@ -161,9 +160,9 @@ const FEATURE_FILLET = panel('mechanical.feature.fillet', 'mechanical.panel.feat
 const FEATURE_PATTERN = panel('mechanical.feature.pattern', 'mechanical.panel.feature_pattern', [
   { id: 'mechanical.arrayrect', labelKey: 'draw.kind.arrayrect', icon: 'arrayrect', command: 'ARRAYRECT', large: true },
   { id: 'mechanical.arraypolar', labelKey: 'draw.kind.arraypolar', icon: 'arraypolar', command: 'ARRAYPOLAR' },
-  // SolidWorks' Mirror feature: this build's real `MIRROR` reflects selected
-  // bodies (and curves) across the vertical plane through the two picked axis
-  // points. The separate pure-3D `MIRROR3D` selector stays an explicit refusal.
+  // The Mirror feature: this build's real `MIRROR` reflects selected bodies (and
+  // curves) across the vertical plane through the two picked axis points. The
+  // separate pure-3D `MIRROR3D` selector stays an explicit refusal.
   { id: 'mechanical.mirror3d', labelKey: 'mechanical.item.mirror3d', icon: 'mirror', command: 'MIRROR' },
 ]);
 
@@ -176,14 +175,16 @@ const FEATURE_REFERENCE = panel('mechanical.feature.reference', 'mechanical.pane
 // --- Assembly -------------------------------------------------------------
 
 const ASSEMBLY_COMPONENTS = panel('mechanical.assembly.components', 'mechanical.panel.assembly_components', [
-  { id: 'mechanical.insert', labelKey: 'draw.kind.insertblock', icon: 'copy', command: 'INSERT', large: true },
+  { id: 'mechanical.insert_component', labelKey: 'assembly.item.insert_component', icon: 'copy', command: 'INSERTCOMPONENT', large: true },
+  { id: 'mechanical.insert', labelKey: 'draw.kind.insertblock', icon: 'copy', command: 'INSERT' },
   { id: 'mechanical.block', labelKey: 'draw.kind.blockdefine', icon: 'copy', command: 'BLOCK' },
-  pending('mechanical.insert_component', 'mechanical.item.insert_component', 'open', NO_ASSEMBLY),
   pending('mechanical.new_part', 'mechanical.item.new_part', 'new', NO_ASSEMBLY),
 ]);
 
 const ASSEMBLY_MATES = panel('mechanical.assembly.mates', 'mechanical.panel.assembly_mates', [
-  pending('mechanical.mate', 'mechanical.item.mate', 'align', NO_ASSEMBLY, true),
+  { id: 'mechanical.mate_coincident', labelKey: 'assembly.item.mate_coincident', icon: 'align', command: 'MATE COINCIDENT', large: true },
+  { id: 'mechanical.mate_parallel', labelKey: 'assembly.item.mate_parallel', icon: 'align', command: 'MATE PARALLEL' },
+  pending('mechanical.more_mates', 'assembly.item.more_mates', 'align', 'assembly.pending.more_mates'),
   pending('mechanical.interference', 'mechanical.item.interference', 'check', NO_ASSEMBLY),
 ]);
 
@@ -196,8 +197,10 @@ const ASSEMBLY_MOVE = panel('mechanical.assembly.move', 'mechanical.panel.assemb
 // --- Drawing --------------------------------------------------------------
 
 const DRAWING_VIEWS = panel('mechanical.drawing.views', 'mechanical.panel.drawing_views', [
-  pending('mechanical.model_view', 'mechanical.item.model_view', 'view', NO_DRAWING, true),
-  pending('mechanical.projected_view', 'mechanical.item.projected_view', 'viewFront', NO_DRAWING),
+  { id: 'mechanical.make_drawing', labelKey: 'drawing.item.make', icon: 'file', command: 'MAKEDRAWING', large: true },
+  { id: 'mechanical.new_sheet', labelKey: 'drawing.item.new_sheet', icon: 'file', command: 'NEWSHEET' },
+  { id: 'mechanical.projected_view', labelKey: 'drawing.item.projected_view', icon: 'viewFront', command: 'DRAWVIEW FRONT' },
+  pending('mechanical.projected_more', 'drawing.item.projected_more', 'viewRight', 'drawing.pending.projected_more'),
   pending('mechanical.standard_3_view', 'mechanical.item.standard_3_view', 'viewTop', NO_DRAWING),
   { id: 'mechanical.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', hintKey: 'draw.kind.vports.hint' },
 ]);
@@ -209,6 +212,14 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   { id: 'mechanical.text', labelKey: 'draw.kind.text', icon: 'text', command: 'TEXT' },
   { id: 'mechanical.mtext', labelKey: 'draw.kind.mtext', icon: 'mtext', command: 'MTEXT' },
   { id: 'mechanical.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
+  pending('mechanical.drawing_smart_dimension', 'drawing.item.smart_dimension', 'dimension', 'drawing.pending.smart_dimension'),
+  pending('mechanical.model_items', 'drawing.item.model_items', 'insert', 'drawing.pending.model_items'),
+]);
+
+const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
+  { id: 'mechanical.bom', labelKey: 'drawing.item.bom', icon: 'table', command: 'DRAWBOM', large: true },
+  { id: 'mechanical.bom_rollup', labelKey: 'drawing.item.bom_rollup', icon: 'table', command: 'BOMROLLUP' },
+  pending('mechanical.weld_symbol', 'drawing.item.weld_symbol', 'hatch', 'drawing.pending.weld_symbol'),
 ]);
 
 // --- Evaluate -------------------------------------------------------------
@@ -249,8 +260,8 @@ const VIEW_WINDOW = panel('mechanical.view.window', 'mechanical.panel.view_windo
   { id: 'mechanical.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', command: 'FIT' },
   { id: 'mechanical.viewback', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', command: 'VIEWBACK' },
   { id: 'mechanical.switch2d3d', labelKey: 'ribbon.command.view_switch2d3d', icon: 'view', command: 'SWITCH2D3D' },
-  // The FeatureManager tray's visibility lives where the reference's View menu
-  // keeps its window controls; the tray header runs the same action.
+  // The manager tray's visibility lives with the other window controls; the tray
+  // header runs the same action.
   { id: 'mechanical.domain_tray', labelKey: 'domain.tray_toggle', icon: 'menu', action: SHELL_ACTIONS.domainTray },
 ]);
 
@@ -275,15 +286,15 @@ const OPTIONS_INQUIRY = panel('mechanical.options.inquiry', 'mechanical.panel.op
   { id: 'mechanical.purge', labelKey: 'draw.kind.purge', icon: 'erase', command: 'PURGE' },
 ]);
 
-/** The eight fixed tabs, in the reference order (File first, accent). */
+/** The eight fixed tabs, in workflow order (File first, accent). */
 export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   { id: 'mechanical.file', labelKey: 'mechanical.tab.file', accent: true, icon: 'new', panels: [FILE, DOMAIN_PANEL] },
-  // SolidWorks opens a part on Features, not Sketch: the CommandManager's first
-  // working tab is the feature history. The rest keeps the reference order.
+  // A part opens on Features, not Sketch: the first working tab is the feature
+  // history. The rest follows the part → assembly → drawing workflow.
   tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull'),
   tab('mechanical.sketch', 'mechanical.tab.sketch', [SKETCH_DRAW, SKETCH_MODIFY, SKETCH_RELATIONS], 'pencil'),
   tab('mechanical.assembly', 'mechanical.tab.assembly', [ASSEMBLY_COMPONENTS, ASSEMBLY_MATES, ASSEMBLY_MOVE], 'copy'),
-  tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE], 'drawing'),
+  tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE, DRAWING_BOM], 'drawing'),
   tab('mechanical.evaluate', 'mechanical.tab.evaluate', [EVALUATE_MASS, EVALUATE_MEASURE, EVALUATE_CHECK], 'properties'),
   tab('mechanical.view', 'mechanical.tab.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_WINDOW], 'view'),
   tab('mechanical.options', 'mechanical.tab.options', [OPTIONS_APP, OPTIONS_REFERENCES, OPTIONS_INQUIRY], 'settings'),

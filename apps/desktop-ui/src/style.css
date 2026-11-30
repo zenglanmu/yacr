@@ -185,14 +185,13 @@
 }
 
 /* Application-domain chrome presets (ADR-0053 D4) ----------------------- */
-/* The three non-drafting profiles are light chrome, the way their reference
-   applications are. The native drawing backdrop is **not** overridden here: it
-   is the renderer's `theme` setting (model/paper clear colours), and the staged
-   domain work keeps that split until the renderer gains preset backgrounds. */
+/* The non-drafting profiles use light chrome. The native drawing backdrop is
+   **not** overridden here: it is the renderer's `theme` setting (model/paper
+   clear colours), and the staged domain work keeps that split until the
+   renderer gains preset backgrounds. */
 :root[data-domain="bim"],
 :root[data-domain="concept"],
-:root[data-domain="mechanical"],
-:root[data-domain="assembly"] {
+:root[data-domain="mechanical"] {
   color-scheme: light;
 
   --chrome: #eceff3;
@@ -237,7 +236,7 @@
   --brand-to: #33465c;
 }
 
-/* SketchUp-like: a pale grey shell with a blue selection accent. */
+/* Concept profile: a pale grey shell with a blue selection accent. */
 :root[data-domain="concept"] {
   --chrome: #f1f2f3;
   --chrome-2: #e8eaec;
@@ -249,9 +248,8 @@
   --accent-hover: #2669a0;
 }
 
-/* SolidWorks-like: a cool grey shell with its red action accent. */
-:root[data-domain="mechanical"],
-:root[data-domain="assembly"] {
+/* Mechanical profile: a cool grey shell with a red action accent. */
+:root[data-domain="mechanical"] {
   /* The mechanical profile paints the orientation cube, not the ball. Its
      faces use the light ball tokens so the dark `--text` stays readable; the
      root's dark `--ball-cap` would put dark ink on a dark face. */
@@ -1903,11 +1901,9 @@ button, input, select { font: inherit; color: inherit; }
 .domain-switcher__row:hover { background: var(--row-hover); }
 .domain-switcher__row.is-on { background: var(--on); color: var(--on-text); }
 .domain-switcher__name { font-size: 12px; }
-.domain-switcher__reference,
 .domain-switcher__tag {
   font-size: 10px; color: var(--text-muted);
 }
-.domain-switcher__row.is-on .domain-switcher__reference,
 .domain-switcher__row.is-on .domain-switcher__tag { color: var(--on-text); opacity: .8; }
 .domain-switcher__tag {
   grid-column: 2; border: 1px solid currentColor; border-radius: 999px;
@@ -1934,7 +1930,6 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: 0 8px 22px rgba(var(--shadow-rgb), .3);
 }
 .domain-surface__title { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
-.domain-surface__reference { margin: 0 0 6px; font-size: 11px; color: var(--text-muted); }
 .domain-surface__body { margin: 0 0 8px; font-size: 12px; color: var(--text-dim); }
 .domain-surface__action {
   padding: 4px 10px;
@@ -4333,21 +4328,19 @@ button, input, select { font: inherit; color: inherit; }
 
 :root[data-layout="mobile"] .sw-headsup { display: none; }
 
-/* SolidWorks has no AutoCAD-style right icon rail: navigation lives in the
-   heads-up view toolbar and the graphics-area view cube. The mechanical profile
-   therefore folds the rail away, keeping the one always-present control (the
-   domain switcher) as a small floating chip so the user can leave the profile.
-   The commands the rail carried remain in the View/Tools tabs and the heads-up
-   toolbar; nothing is removed from the command set. */
-:root[data-domain="mechanical"] .navdock,
-:root[data-domain="assembly"] .navdock {
+/* The mechanical profile has no right icon rail: navigation lives in the
+   heads-up view toolbar and the graphics-area view cube. It therefore folds the
+   rail away, keeping the one always-present control (the domain switcher) as a
+   small floating chip so the user can leave the profile. The commands the rail
+   carried remain in the View/Tools tabs and the heads-up toolbar; nothing is
+   removed from the command set. */
+:root[data-domain="mechanical"] .navdock {
   width: 44px;
   background: transparent;
   border-left: 0;
   pointer-events: none;
 }
-:root[data-domain="mechanical"] .navdock__head,
-:root[data-domain="assembly"] .navdock__head {
+:root[data-domain="mechanical"] .navdock__head {
   pointer-events: auto;
   margin-top: 6px;
   padding: 2px;
@@ -4357,9 +4350,7 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: 0 1px 3px rgba(31, 42, 58, .2);
 }
 :root[data-domain="mechanical"] .navdock__toggle,
-:root[data-domain="mechanical"] .navrail,
-:root[data-domain="assembly"] .navdock__toggle,
-:root[data-domain="assembly"] .navrail { display: none; }
+:root[data-domain="mechanical"] .navrail { display: none; }
 
 /* Sketch constraint glyphs (mechanical). The host sends normalized viewport
    anchors; the badges are decoration and never intercept a drawing press. */

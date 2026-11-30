@@ -66,22 +66,32 @@ export function DomainTray({ side }: DomainTrayProps) {
   );
   const domain = currentDomain(status);
   const layout = useDomainUi(domain);
-  // SolidWorks shows one manager at a time (FeatureManager / PropertyManager /
-  // ConfigurationManager tabs), not three stacked collapsible sections. The
-  // selected manager is chrome-local state; the panel data and its body are the
-  // same registered ones the generic tray renders.
+  // Mechanical design shows one manager at a time (design tree / properties /
+  // configurations / mates / drawing / appearance tabs), not a stack of thirteen
+  // collapsible sections. The selected manager is chrome-local state; the panel
+  // data and its body are the same registered ones the generic tray renders.
   const [manager, setManager] = useState('mechanical.tree');
   if (hidden || !layout.tray || layout.tray.length === 0) return null;
   if (domain === 'mechanical' && side === 'left') {
+    // The drawing surface contributes several panels; they share one tab so the
+    // manager strip stays readable.
+    const drawingPanels = layout.tray.filter(panel => panel.id.startsWith('drawing.'));
     const managers = [
       { id: 'mechanical.tree', labelKey: 'mechanical.manager.feature', icon: 'view' as const },
       { id: 'mechanical.properties', labelKey: 'mechanical.manager.property', icon: 'properties' as const },
       { id: 'mechanical.configurations', labelKey: 'mechanical.manager.configuration', icon: 'layers' as const },
+      { id: 'mechanical.mates', labelKey: 'assembly.panel.mates', icon: 'align' as const },
+      { id: '__drawing', labelKey: 'drawing.panel.sheets', icon: 'drawing' as const },
       { id: 'mechanical.appearance', labelKey: 'mechanical.manager.appearance', icon: 'palette' as const },
-    ].filter(entry => layout.tray?.some(panel => panel.id === entry.id));
+    ].filter(entry => entry.id === '__drawing'
+      ? drawingPanels.length > 0
+      : layout.tray?.some(panel => panel.id === entry.id));
     const activeId = managers.some(entry => entry.id === manager) ? manager : managers[0]?.id;
-    const active = layout.tray.find(panel => panel.id === activeId)
-      ?? layout.tray.find(panel => panel.id !== 'mechanical.instructor');
+    const drawingTab = activeId === '__drawing';
+    const active = drawingTab
+      ? undefined
+      : layout.tray.find(panel => panel.id === activeId)
+        ?? layout.tray.find(panel => panel.id !== 'mechanical.instructor');
     const instructor = layout.tray.find(panel => panel.id === 'mechanical.instructor');
     return (
       <aside className="concept-tray concept-tray--left sw-tray" aria-label={t('mechanical.panel.tree')}>
@@ -114,6 +124,11 @@ export function DomainTray({ side }: DomainTrayProps) {
           <div className="sw-tray__panel" role="tabpanel" aria-label={t(active.titleKey)}>
             <div className="sw-tray__panel-title">{t(active.titleKey)}</div>
             <Body panel={active} />
+          </div>
+        ) : null}
+        {drawingTab ? (
+          <div className="sw-tray__panel" role="tabpanel" aria-label={t('drawing.panel.sheets')}>
+            {drawingPanels.map(panel => <Section key={panel.id} panel={panel} />)}
           </div>
         ) : null}
         {instructor ? (

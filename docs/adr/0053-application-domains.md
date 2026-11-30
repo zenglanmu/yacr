@@ -63,8 +63,9 @@ schema 扩展，需要再次升 minor。缺失值由内容保守派生：有 BIM
 打开文件后以文件自己的域为准。
 
 ### D10 默认命名
-显示名中性（二维绘图 / 建筑信息模型 / 概念建模 / 机械设计）；参考软件名只出现在 tooltip
-与内部文档（`domain.reference.*`）。命令/文件名只用稳定中性 token。
+显示名中性（二维绘图 / 建筑信息模型 / 概念建模 / 机械设计）；参考软件名**不出现在界面**——
+切换器、域行、提示条与 tooltip 都不显示，只允许出现在内部设计/证据文档。命令/文件名只用稳定
+中性 token。（2026-11-30 起移除 `domain.reference.*`。）
 
 ## 实施更新（2026-11-24，阶段 2）
 
@@ -138,7 +139,7 @@ token 以 `domain.unknown` 具名拒绝；文件信息面板显示只读域行�
   视图 / 选项），左侧 `DomainTray` 渲染 FeatureManager 设计树 / PropertyManager /
   ConfigurationManager（pending）/ 操作提示。命令行不渲染。
 - SolidWorks 的 CommandManager 是上下文相关的，本构建没有文档类型模型，因此
-  `test/fixtures/solidworks-2024-mechanical.json` 只锁定**本构建建模的固定子集**，不声称完整
+  `test/fixtures/mechanical-2024.json` 只锁定**本构建建模的固定子集**，不声称完整
   转录参考产品；图标自绘、文案自有。
 - 新增一个**原子只读 API**：`cad_mechanical_tree`（host read `kind: "mechanicalTree"`，无参数）。
   `cad-host::HostCore::mechanical_tree` 只读 `tables/features.json`（按 `order`）与 `Body3d` 行，
@@ -151,6 +152,19 @@ token 以 `domain.unknown` 具名拒绝；文件信息面板显示只读域行�
   工程图视图、材质等无内核工具保持 `RibbonPendingItem`，不摆可点假按钮。
 - **未实现/未验证**：ConfigurationManager 创建/切换界面、特征求值、装配体、工程图、材质；真实
   窗口/GPU/像素与 Windows/macOS/Android/Web 运行结论一律 **NOT VERIFIED**。
+
+## 实施更新（2026-11-30：机械设计合并为一个域）
+
+- **一个产品族就是一个域**：`ApplicationDomain` 只保留 `cad2d | bim | concept | mechanical`，
+  删除 `Assembly`/`Drawing`。零件、装配体、工程图是 `mechanical` 内部的选项卡与托盘面板，不是
+  三个可切换的域——源产品没有“切应用域”这回事，拆成三个域只是把文档类型误当成了域。
+- 前端 `DomainId`/`DOMAIN_IDS`/`DOMAIN_PROFILES` 同步收敛为四项；`assembly`/`drawing` 的独立
+  域注册已删除，其 ribbon 命令与托盘子集并入 `mechanical`。未知/旧 token 仍按
+  `application_domain` 未知值拒绝，不静默映射。
+- **不显示参考软件名**：删除 `domain.reference.*` 与 `DomainProfile.referenceKey`；切换器、文件
+  信息域行与回退提示只显示中性域名。`DOMAIN` 的参考名输入别名保留为隐藏别名，不显示、不写盘。
+- 契约 fixture 更名为 `test/fixtures/mechanical-2024.json`；域测试锁定四个域与机械域内的
+  装配体/工程图表面。
 
 ## 后果
 

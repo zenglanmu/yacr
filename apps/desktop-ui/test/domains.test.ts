@@ -46,8 +46,8 @@ test('a status token is read verbatim and anything else stays drafting', () => {
   assert.equal(domainOf(null), DEFAULT_DOMAIN);
 });
 
-test('all six domains are wired profiles; none is a placeholder', () => {
-  assert.deepEqual([...DOMAIN_IDS], ['cad2d', 'bim', 'concept', 'mechanical', 'assembly', 'drawing']);
+test('all four domains are wired profiles; none is a placeholder', () => {
+  assert.deepEqual([...DOMAIN_IDS], ['cad2d', 'bim', 'concept', 'mechanical']);
   for (const id of DOMAIN_IDS) assert.equal(DOMAIN_PROFILES[id].id, id);
   assert.deepEqual(
     {
@@ -59,8 +59,8 @@ test('all six domains are wired profiles; none is a placeholder', () => {
     { ribbon: true, surface: 'ribbon', commandLine: true, placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.cad2d.traySide, 'right', 'drafting registers no tray slot');
-  // Concept is a SketchUp-style menubar + tool column + tray, not a ribbon and
-  // not a command-line profile; its value entry is the Measurements surface.
+  // Concept is a menubar + tool column + tray, not a ribbon and not a
+  // command-line profile; its value entry is the Measurements surface.
   assert.deepEqual(
     {
       ribbon: DOMAIN_PROFILES.concept.ribbon,
@@ -70,11 +70,9 @@ test('all six domains are wired profiles; none is a placeholder', () => {
     },
     { ribbon: true, surface: 'menu', commandLine: false, placeholder: false },
   );
-  // SketchUp docks its default tray on the right.
   assert.equal(DOMAIN_PROFILES.concept.traySide, 'right');
-  // BIM is a Revit-style ribbon band from the domain `ribbon` slot plus its
-  // left-hand tray (Revit docks Properties/Project Browser on the left); it is
-  // not the drafting ribbon and has no command line.
+  // BIM is a ribbon band from the domain `ribbon` slot plus its left-hand tray;
+  // it is not the drafting ribbon and has no command line.
   assert.deepEqual(
     {
       ribbon: DOMAIN_PROFILES.bim.ribbon,
@@ -85,9 +83,9 @@ test('all six domains are wired profiles; none is a placeholder', () => {
     { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.bim.traySide, 'left');
-  // Mechanical is a SolidWorks-style CommandManager ribbon plus a left-hand
-  // FeatureManager/PropertyManager tray, and no command line (values enter
-  // through the status bar's tool-parameter controls, as in the reference).
+  // Mechanical is one ribbon plus a left-hand manager tray, and no command line
+  // (values enter through the status bar's tool-parameter controls). Part,
+  // assembly and drawing are tabs inside it, not peer profiles.
   assert.deepEqual(
     {
       ribbon: DOMAIN_PROFILES.mechanical.ribbon,
@@ -97,31 +95,7 @@ test('all six domains are wired profiles; none is a placeholder', () => {
     },
     { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
   );
-  assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'SolidWorks docks its tree on the left');
-  // Assembly keeps the SolidWorks shell (ribbon band + left FeatureManager) and
-  // drops the command line; it adds no commands of its own.
-  assert.deepEqual(
-    {
-      ribbon: DOMAIN_PROFILES.assembly.ribbon,
-      surface: DOMAIN_PROFILES.assembly.surface,
-      commandLine: DOMAIN_PROFILES.assembly.commandLine,
-      placeholder: DOMAIN_PROFILES.assembly.placeholder,
-    },
-    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
-  );
-  assert.equal(DOMAIN_PROFILES.assembly.traySide, 'left');
-  // Drawing follows the SolidWorks drawing document: a CommandManager band and
-  // a left sheet tray, without a command line.
-  assert.deepEqual(
-    {
-      ribbon: DOMAIN_PROFILES.drawing.ribbon,
-      surface: DOMAIN_PROFILES.drawing.surface,
-      commandLine: DOMAIN_PROFILES.drawing.commandLine,
-      placeholder: DOMAIN_PROFILES.drawing.placeholder,
-    },
-    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
-  );
-  assert.equal(DOMAIN_PROFILES.drawing.traySide, 'left');
+  assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'the manager tray docks on the left');
   for (const id of DOMAIN_IDS) {
     assert.equal(DOMAIN_PROFILES[id].placeholder, false, `${id} must be a wired profile`);
   }
@@ -336,7 +310,7 @@ test('every domain string the chrome renders exists in both catalogs', async () 
     'domain.unknown',
   ];
   for (const id of DOMAIN_IDS) {
-    keys.push(DOMAIN_PROFILES[id].labelKey, DOMAIN_PROFILES[id].referenceKey);
+    keys.push(DOMAIN_PROFILES[id].labelKey);
   }
   for (const locale of ['zh-CN', 'en']) {
     const catalog = await readCatalog(locale);

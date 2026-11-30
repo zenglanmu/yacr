@@ -50,7 +50,7 @@ export function FileInfoPalette() {
         <dl className="kv">
           <Row label={t('resources.import.identity')}>{value(status?.documentLabel)}</Row>
           <Row label={t('fileinfo.row.domain')}>
-            {domain ? <span title={t(domain.referenceKey)}>{t(domain.labelKey)}</span> : value(null)}
+            {domain ? <span>{t(domain.labelKey)}</span> : value(null)}
           </Row>
           <Row label={t('fileinfo.row.entities')}>{value(status?.entityCount)}</Row>
           <Row label={t('fileinfo.row.imports')}>{value(status?.importCount)}</Row>

@@ -39,12 +39,10 @@ const ROOT = join(__dirname, '..');
 const BASELINE_DIR = join(ROOT, 'apps', 'desktop-ui', 'test', 'golden', 'ui');
 const VIEWPORT = { width: 1600, height: 1000 };
 const DOMAINS = [
-  { id: 'cad2d', row: 0, label: '2D drafting (AutoCAD profile)' },
-  { id: 'bim', row: 1, label: 'BIM ribbon (Revit profile)' },
-  { id: 'concept', row: 2, label: 'Concept domain (SketchUp profile)' },
-  { id: 'mechanical', row: 3, label: 'Mechanical CommandManager (SolidWorks profile)' },
-  { id: 'assembly', row: 4, label: 'Assembly CommandManager (SolidWorks profile)' },
-  { id: 'drawing', row: 5, label: 'Drawing sheet (SolidWorks profile)' },
+  { id: 'cad2d', row: 0, label: '2D drafting profile' },
+  { id: 'bim', row: 1, label: 'BIM profile' },
+  { id: 'concept', row: 2, label: 'Concept profile' },
+  { id: 'mechanical', row: 3, label: 'Mechanical design profile' },
 ];
 // A pixel is "different" when any channel moves more than this. Anti-aliasing
 // and font hinting move a few pixels around glyph edges; the ratio gate below is
@@ -328,7 +326,7 @@ async function main() {
           await sleep(900);
         }
       }
-      if ((domain.id === 'mechanical' || domain.id === 'assembly' || domain.id === 'drawing') && Number.isInteger(options.tab)) {
+      if (domain.id === 'mechanical' && Number.isInteger(options.tab)) {
         await evaluate(client, `document.querySelectorAll('.ribbon-tab')[${options.tab}].click()`);
         await sleep(250);
       }
@@ -355,7 +353,7 @@ async function main() {
       await capture(client, shot);
       if (options.open) {
         console.log(`capture ${domain.id}: ${shot} (acceptance run: no baseline comparison)`);
-        if ((domain.id === 'mechanical' || domain.id === 'drawing') && Number.isInteger(options.manager)) {
+        if (domain.id === 'mechanical' && Number.isInteger(options.manager)) {
           await evaluate(client, `document.querySelectorAll('.sw-tray__tab')[${options.manager}].click()`);
           await sleep(350);
           if (Number.isInteger(options.managerRow)) {

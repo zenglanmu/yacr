@@ -1,4 +1,4 @@
-// The drawing profile's sheet list.
+// The drawing surface's sheet list.
 //
 // The rows are the host's real `cad_status.layouts[]` (name, viewport count, and
 // whether the representation layer can draw it). Clicking a row sends the same

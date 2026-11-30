@@ -253,10 +253,10 @@ They are layout evidence only:
 - the reference applications' manual screenshots are **not** stored here (copyright);
   the structural transcriptions live in `apps/desktop-ui/test/fixtures/`
   (`autocad-2024-drafting.json`, `revit-2024-bim.json`, `sketchup-2024-concept.json`,
-  `solidworks-2024-mechanical.json`);
+  `mechanical-2024.json`);
 - **`bim.png` and `concept.png` were regenerated** with the wired BIM ribbon and
   concept domain in this round (document-less baselines);
-- `mechanical.png` now records the SolidWorks-style shell (menu bar, CommandManager,
+- `mechanical.png` now records the mechanical-design shell (menu bar, CommandManager,
   one-manager FeatureManager tray, heads-up view toolbar). To capture the profile
   **with a real 3D part**, use the acceptance mode, which opens one fixture and
   never compares or rewrites the document-less baselines:

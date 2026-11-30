@@ -1,14 +1,15 @@
-// Assembly-domain contracts: the narrowed SolidWorks shell (insert component /
-// coincident mate / move) plus the mate list panel.
+// Assembly-surface contracts inside the mechanical domain: the insert-component
+// / mate / move tab plus the mate list panel.
 //
-// The profile adds no commands; INSERTCOMPONENT / MATE / DELMATE are ordinary
-// catalog commands and the mate rows come from the shared `cad_mechanical_tree`
+// Mechanical design is one application domain; the assembly surface adds no
+// separate profile. INSERTCOMPONENT / MATE / DELMATE are ordinary catalog
+// commands and the mate rows come from the shared `cad_mechanical_tree`
 // projection. The tray kind must be accepted by the registry's runtime
 // whitelist, otherwise the whole chrome fails to boot (this test is the guard).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ASSEMBLY_RIBBON_TABS } from '../src/domains/assembly/ribbon.ts';
-import { ASSEMBLY_TRAY } from '../src/domains/assembly/tray.ts';
+import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { ASSEMBLY_ARGUMENT_COMMANDS } from '../src/commands/argument-assembly-grammar.ts';
 import { DOMAIN_PROFILES } from '../src/domains/domains.ts';
@@ -18,25 +19,25 @@ import {
   uiLayoutFor,
 } from '../src/domains/ui/registry.ts';
 
+const ASSEMBLY_TAB = MECHANICAL_RIBBON_TABS.find(tab => tab.id === 'mechanical.assembly');
+
 function items() {
-  return ASSEMBLY_RIBBON_TABS.flatMap(tab => tab.panels).flatMap(panel => [...panel.items]);
+  return ASSEMBLY_TAB?.panels.flatMap(panel => [...panel.items]) ?? [];
 }
 
-test('the assembly ribbon exposes exactly insert-component, mate and move', () => {
+test('the assembly tab exposes insert-component, mates and move', () => {
+  assert.ok(ASSEMBLY_TAB, 'mechanical keeps an assembly tab');
   assert.deepEqual(
-    items().map(item => item.command ?? null),
-    ['INSERTCOMPONENT', 'MATE COINCIDENT', 'MATE PARALLEL', null, 'MOVE'],
+    items().filter(item => typeof item.command === 'string').map(item => item.command),
+    ['INSERTCOMPONENT', 'INSERT', 'BLOCK', 'MATE COINCIDENT', 'MATE PARALLEL', 'MOVE', 'ROTATE'],
   );
-  for (const item of items()) {
-    if (item.id === 'assembly.more_mates') {
-      assert.equal(item.pendingKey, 'assembly.pending.more_mates');
-    } else {
-      assert.equal(item.pendingKey, undefined, `${item.id} must be live`);
-    }
-  }
   assert.deepEqual(
-    ASSEMBLY_RIBBON_TABS.flatMap(tab => tab.panels).map(panel => panel.id),
-    ['assembly.components'],
+    items().filter(item => typeof item.pendingKey === 'string').map(item => item.id),
+    ['mechanical.new_part', 'mechanical.more_mates', 'mechanical.interference', 'mechanical.explode'],
+  );
+  assert.deepEqual(
+    ASSEMBLY_TAB?.panels.map(panel => panel.id),
+    ['mechanical.assembly.components', 'mechanical.assembly.mates', 'mechanical.assembly.move'],
   );
 });
 
@@ -50,17 +51,18 @@ test('the mate grammar admits the three kinds and rejects bad distances', () => 
   }
 });
 
-test('the assembly tray is the FeatureManager, the mate list and the PropertyManager', () => {
+test('the mechanical tray carries the design tree, the mate list and the PropertyManager', () => {
   assert.deepEqual(
-    ASSEMBLY_TRAY.map(panel => [panel.id, panel.kind]),
+    MECHANICAL_TRAY.filter(panel => ['mechanicalTree', 'assemblyMates', 'entityInfo'].includes(panel.kind))
+      .map(panel => [panel.id, panel.kind]),
     [
-      ['assembly.tree', 'mechanicalTree'],
-      ['assembly.mates', 'assemblyMates'],
-      ['assembly.properties', 'entityInfo'],
+      ['mechanical.tree', 'mechanicalTree'],
+      ['mechanical.properties', 'entityInfo'],
+      ['mechanical.mates', 'assemblyMates'],
     ],
   );
-  assert.equal(DOMAIN_PROFILES.assembly.surface, 'domain-ribbon');
-  assert.equal(DOMAIN_PROFILES.assembly.commandLine, false);
+  assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');
+  assert.equal(DOMAIN_PROFILES.mechanical.commandLine, false);
 });
 
 test('the catalog carries INSERTCOMPONENT, MATE and DELMATE', () => {
@@ -74,17 +76,17 @@ test('the registry accepts the assemblyMates tray kind and still rejects unknown
   try {
     registerPluginUi({
       id: 'test.assembly-mates',
-      domain: 'assembly',
+      domain: 'mechanical',
       tray: [{ id: 'test.mates', titleKey: 'assembly.panel.mates', kind: 'assemblyMates' }],
     });
     assert.deepEqual(
-      uiLayoutFor('assembly').tray?.map(panel => panel.kind),
+      uiLayoutFor('mechanical').tray?.map(panel => panel.kind),
       ['assemblyMates'],
     );
     assert.throws(
       () => registerPluginUi({
         id: 'test.unknown-kind',
-        domain: 'assembly',
+        domain: 'mechanical',
         tray: [{ id: 'test.bad', titleKey: 'assembly.panel.mates', kind: 'not-a-kind' }],
       }),
       /domain\.ui: patch test\.unknown-kind/,

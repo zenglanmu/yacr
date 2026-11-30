@@ -1,7 +1,7 @@
 // The tray's one body dispatcher, split out of `DomainTray.tsx` so that file
 // stays under the code-file ceiling: one switch over `TrayPanel.kind` naming the
-// built-in body, with the mechanical/assembly/drawing bodies and the four concept
-// panels registered by their own modules.
+// built-in body, with the mechanical (design tree, mates, drawings) bodies and
+// the four concept panels registered by their own modules.
 import React from 'react';
 import type { TrayPanel } from './slots.ts';
 import { MechanicalTreeBody } from '../mechanical/MechanicalTree.tsx';

@@ -9,9 +9,9 @@ import { MECHANICAL_MENU } from './menu.ts';
 import { MECHANICAL_RIBBON_TABS } from './ribbon.ts';
 import { MECHANICAL_TRAY } from './tray.ts';
 
-// SolidWorks keeps a real menu bar above the CommandManager, so this profile
-// registers both slots. `domains/chrome.tsx` renders the menubar first and the
-// ribbon band below it; the concept profile's menubar-only surface is unchanged.
+// The mechanical profile keeps a real menu bar above the ribbon, so it registers
+// both slots. `domains/chrome.tsx` renders the menubar first and the ribbon band
+// below it; the concept profile's menubar-only surface is unchanged.
 registerDomainUi('mechanical', {
   menu: MECHANICAL_MENU,
   ribbon: MECHANICAL_RIBBON_TABS,

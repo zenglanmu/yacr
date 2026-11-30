@@ -1,9 +1,10 @@
-// Drawing-domain contracts: the sheet/title/dimension/BOM surface and its
-// explicit pending set. No DOM is rendered; these pin the declarative profile.
+// Drawing-surface contracts inside the mechanical domain: the
+// sheet/title/dimension/BOM surface and its explicit pending set. No DOM is
+// rendered; these pin the declarative profile.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DRAWING_RIBBON_TABS } from '../src/domains/drawing/ribbon.ts';
-import { DRAWING_TRAY } from '../src/domains/drawing/tray.ts';
+import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { DOMAIN_PROFILES } from '../src/domains/domains.ts';
 import {
   bomColumnAddCommand,
@@ -24,30 +25,37 @@ import { bomRollupCommand } from '../src/domains/drawing/bom.ts';
 import { detailViewCommand } from '../src/domains/drawing/detail.ts';
 import { drawNoteCommand } from '../src/domains/drawing/note.ts';
 
+const DRAWING_TAB = MECHANICAL_RIBBON_TABS.find(tab => tab.id === 'mechanical.drawing');
+
 function items() {
-  return DRAWING_RIBBON_TABS.flatMap(tab => tab.panels).flatMap(panel => [...panel.items]);
+  return DRAWING_TAB?.panels.flatMap(panel => [...panel.items]) ?? [];
 }
 
-test('the drawing ribbon exposes make-drawing and the derived BOM', () => {
+test('the drawing tab exposes make-drawing and the derived BOM', () => {
+  assert.ok(DRAWING_TAB, 'mechanical keeps a drawing tab');
   const commands = items().map(item => item.command ?? null);
   assert.ok(commands.includes('MAKEDRAWING'));
   assert.ok(commands.includes('DRAWBOM'));
   assert.ok(commands.includes('NEWSHEET'));
   assert.ok(commands.includes('BOMROLLUP'));
-  const bom = items().find(item => item.id === 'drawing.bom');
+  const bom = items().find(item => item.id === 'mechanical.bom');
   assert.equal(bom?.command, 'DRAWBOM');
   assert.equal(bom?.pendingKey, undefined);
   // Row editing is a real tray panel, not a pending ribbon item.
-  assert.equal(items().find(item => item.id === 'drawing.bom_edit'), undefined);
-  assert.ok(DRAWING_TRAY.some(panel => panel.kind === 'drawingBom'));
+  assert.equal(items().find(item => item.id === 'mechanical.bom_edit'), undefined);
+  assert.ok(MECHANICAL_TRAY.some(panel => panel.kind === 'drawingBom'));
   for (const item of items()) {
     if (item.pendingKey === undefined) assert.ok(typeof item.command === 'string', item.id);
   }
 });
 
-test('the drawing tray keeps the real sheet/field panels and pending palettes', () => {
+test('the mechanical tray keeps the real sheet/field panels and pending palettes', () => {
+  const drawingKinds = new Set([
+    'drawingSheets', 'drawingFields', 'drawingSection', 'drawingDetail',
+    'drawingNote', 'drawingBom', 'pending',
+  ]);
   assert.deepEqual(
-    DRAWING_TRAY.map(panel => [panel.id, panel.kind]),
+    MECHANICAL_TRAY.filter(panel => drawingKinds.has(panel.kind)).map(panel => [panel.id, panel.kind]),
     [
       ['drawing.sheets', 'drawingSheets'],
       ['drawing.fields', 'drawingFields'],
@@ -58,8 +66,8 @@ test('the drawing tray keeps the real sheet/field panels and pending palettes', 
       ['drawing.view_palette', 'pending'],
     ],
   );
-  assert.equal(DOMAIN_PROFILES.drawing.surface, 'domain-ribbon');
-  assert.equal(DOMAIN_PROFILES.drawing.commandLine, false);
+  assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');
+  assert.equal(DOMAIN_PROFILES.mechanical.commandLine, false);
 });
 
 test('BOM panel write lines are exact and validate the row inputs', () => {

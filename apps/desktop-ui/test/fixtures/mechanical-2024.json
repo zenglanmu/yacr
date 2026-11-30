@@ -1,5 +1,5 @@
 {
-  "note": "Preliminary mechanical-domain structure. SolidWorks' CommandManager is contextual; this fixture pins the fixed subset this build models (tabs/panels/tray/pending set), not the whole reference product.",
+  "note": "Preliminary mechanical-domain structure. Mechanical design is one domain; part, assembly and drawing are tabs on the same ribbon. This fixture pins the fixed subset this build models (tabs/panels/tray/pending set), not a whole reference product.",
   "ribbonOrder": [
     "mechanical.file",
     "mechanical.features",
@@ -34,7 +34,8 @@
     ],
     "mechanical.drawing": [
       "mechanical.drawing.views",
-      "mechanical.drawing.annotate"
+      "mechanical.drawing.annotate",
+      "mechanical.drawing.bom"
     ],
     "mechanical.evaluate": [
       "mechanical.evaluate.mass",
@@ -96,6 +97,14 @@
     "mechanical.tree",
     "mechanical.properties",
     "mechanical.configurations",
+    "mechanical.mates",
+    "drawing.sheets",
+    "drawing.fields",
+    "drawing.section_panel",
+    "drawing.detail_panel",
+    "drawing.note_panel",
+    "drawing.bom_panel",
+    "drawing.view_palette",
     "mechanical.appearance",
     "mechanical.instructor"
   ],
@@ -109,14 +118,15 @@
     "mechanical.filletedge",
     "mechanical.datum_plane",
     "mechanical.datum_axis",
-    "mechanical.insert_component",
     "mechanical.new_part",
-    "mechanical.mate",
+    "mechanical.more_mates",
     "mechanical.interference",
     "mechanical.explode",
-    "mechanical.model_view",
-    "mechanical.projected_view",
+    "mechanical.projected_more",
     "mechanical.standard_3_view",
+    "mechanical.drawing_smart_dimension",
+    "mechanical.model_items",
+    "mechanical.weld_symbol",
     "mechanical.section_props",
     "mechanical.interference_check",
     "mechanical.draft_check"

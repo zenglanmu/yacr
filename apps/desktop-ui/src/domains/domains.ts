@@ -1,4 +1,4 @@
-// Application domains: the six interface profiles the chrome can render.
+// Application domains: the four interface profiles the chrome can render.
 //
 // The **document** owns the value (`document.json` `application_domain`, ADR-0053
 // D2); this module only maps the stable token onto the presentation profile. The
@@ -6,19 +6,18 @@
 // becomes a guessed profile: a status that carries anything else reads as the
 // drafting profile, which is also the document-less default.
 //
-// `cad2d` renders the drafting ribbon exactly as before; `bim` renders a
-// Revit-style ribbon band from the `ribbon` slot; `concept` renders a
-// SketchUp-style menubar/tool column/tray from the same slot registry;
-// `mechanical` renders a SolidWorks-style CommandManager ribbon and a left
-// FeatureManager / PropertyManager tray; `assembly` is the same SolidWorks
-// shell narrowed to insert-component/mate/move; `drawing` is the SolidWorks
-// drawing sheet/view surface. No commands are added by a profile; enablement
-// stays a document-capability fact (ADR-0053 D5).
+// `cad2d` renders the drafting ribbon; `bim` renders a building-information
+// ribbon band from the `ribbon` slot; `concept` renders a concept-modelling
+// menubar/tool column/tray from the same slot registry; `mechanical` renders the
+// mechanical-design ribbon and left manager tray. Part modelling, assembly and
+// drawing are **surfaces inside `mechanical`**, not peer domains: the product
+// family has one interface, so the switcher lists it once. No commands are added
+// by a profile; enablement stays a document-capability fact (ADR-0053 D5).
 
 import type { Invoke } from '../host/invoke.ts';
 
 /** The stable domain tokens, in the order the switcher lists them. */
-export type DomainId = 'cad2d' | 'bim' | 'concept' | 'mechanical' | 'assembly' | 'drawing';
+export type DomainId = 'cad2d' | 'bim' | 'concept' | 'mechanical';
 
 /** Every domain this build models. */
 export const DOMAIN_IDS: readonly DomainId[] = Object.freeze([
@@ -26,8 +25,6 @@ export const DOMAIN_IDS: readonly DomainId[] = Object.freeze([
   'bim',
   'concept',
   'mechanical',
-  'assembly',
-  'drawing',
 ]);
 
 /** The domain-less default: drafting (the reference `cad2d` profile). */
@@ -38,8 +35,6 @@ export interface DomainProfile {
   readonly id: DomainId;
   /** The catalog key of the reader-facing name. */
   readonly labelKey: string;
-  /** The catalog key of the reference application (tooltip/docs only). */
-  readonly referenceKey: string;
   /** Whether this profile draws the top chrome band (ribbon or menubar). */
   readonly ribbon: boolean;
   /**
@@ -59,11 +54,11 @@ export interface DomainProfile {
   /**
    * Which side the profile's registered `tray` slot renders on.
    *
-   * `bim` follows Revit, which docks the Properties palette and the Project
-   * Browser on the **left**; `concept` keeps SketchUp's right-hand default
-   * tray. A profile that registers no tray (`cad2d`, the placeholder) never
-   * asks, so the value is inert there. This is presentation only — the slot
-   * data, the panel order and the bodies are the same on either side.
+   * `bim` and `mechanical` dock their inspector tree on the **left**;
+   * `concept` keeps its default tray on the right. A profile that registers no
+   * tray (`cad2d`) never asks, so the value is inert there. This is presentation
+   * only — the slot data, the panel order and the bodies are the same on either
+   * side.
    */
   readonly traySide: 'left' | 'right';
 }
@@ -78,7 +73,6 @@ const profile = (
 ): DomainProfile => Object.freeze({
   id,
   labelKey: `domain.name.${id}`,
-  referenceKey: `domain.reference.${id}`,
   ribbon,
   surface,
   commandLine,
@@ -86,30 +80,21 @@ const profile = (
   traySide,
 });
 
-/** The six profiles, frozen by token. */
+/** The four profiles, frozen by token. */
 export const DOMAIN_PROFILES: Readonly<Record<DomainId, DomainProfile>> = Object.freeze({
   cad2d: profile('cad2d', true, true, false, 'ribbon'),
-  // BIM is wired as a Revit-style ribbon band plus a left-hand properties /
-  // browser tray, because Revit docks both on the left. It has no command line:
-  // like Revit, the value entry points are the ribbon and the panel fields, not
-  // a typed prompt.
+  // BIM is wired as a ribbon band plus a left-hand properties/browser tray. It
+  // has no command line: the value entry points are the ribbon and the panel
+  // fields, not a typed prompt.
   bim: profile('bim', true, false, false, 'domain-ribbon', 'left'),
-  // Concept is wired as a SketchUp-style menubar + left tool column + right
-  // tray. It has no command line: its value entry is the Measurements surface
-  // in the status bar, as in the reference application.
+  // Concept is wired as a menubar + left tool column + right tray. It has no
+  // command line: its value entry is the Measurements surface in the status bar.
   concept: profile('concept', true, false, false, 'menu', 'right'),
-  // Mechanical is wired as a SolidWorks-style CommandManager ribbon plus a
-  // left-hand FeatureManager / PropertyManager tray, because SolidWorks docks
-  // both on the left. It has no command line: typed values enter through the
-  // status bar's tool-parameter controls (the same host-projected parameters),
-  // as in the reference's PropertyManager fields.
+  // Mechanical is one domain for the whole mechanical workflow: part features,
+  // assembly and drawing are tabs inside the same ribbon and the same left
+  // manager tray. It has no command line: typed values enter through the status
+  // bar's tool-parameter controls.
   mechanical: profile('mechanical', true, false, false, 'domain-ribbon', 'left'),
-  // Assembly reuses the SolidWorks CommandManager surface with a component /
-  // mate ribbon and the same left FeatureManager tray.
-  assembly: profile('assembly', true, false, false, 'domain-ribbon', 'left'),
-  // Drawing mirrors SolidWorks' drawing document: a CommandManager ribbon for
-  // sheet/annotation tools and a left FeatureManager-style sheet tray.
-  drawing: profile('drawing', true, false, false, 'domain-ribbon', 'left'),
 });
 
 /** A `cad_status.applicationDomain` value, but only for a known token. */
