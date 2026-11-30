@@ -199,6 +199,7 @@ mod shape;
 // background `UNION`/`SUBTRACT`/`INTERSECT` job (`tasks::solid`).
 pub(crate) mod mesh_edit;
 pub(crate) mod mesh_solids;
+mod mesh_split;
 pub(crate) mod solids;
 pub(crate) use mesh_solids::{classify_boolean_operand, BooleanOperand, MESH_TYPE_KEY};
 // `XEDGES`: copy the selected bodies' stored display edges into LINE rows (one

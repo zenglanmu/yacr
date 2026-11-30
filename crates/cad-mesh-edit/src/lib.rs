@@ -24,6 +24,7 @@
 
 mod fill;
 mod region;
+mod split;
 mod topology;
 
 pub use fill::{fill_holes, require_filled, FillHolesResult, HoleReport};
@@ -31,6 +32,7 @@ pub use region::{
     erase_edge, erase_faces, extrude_faces, is_closed, move_edges, move_faces, region_for, report,
     smooth, subdivide, EdgeErase, FaceErase,
 };
+pub use split::{split_face, split_face_projected, FaceSplit};
 pub use topology::{
     boundary_loops, classify, edge_for_key, edges, face_region, face_region_triangles,
     face_region_union, newell_normal, region_boundary_loops, weld, FaceRegion, MeshClass, MeshEdge,

@@ -62,6 +62,13 @@ fn cube_mesh(with_top: bool) -> cad_domain::Mesh {
 }
 
 fn app_with_mesh(mesh: cad_domain::Mesh) -> (Application, SessionState, EntityId) {
+    app_with_mesh_domain(mesh, None)
+}
+
+fn app_with_mesh_domain(
+    mesh: cad_domain::Mesh,
+    domain: Option<cad_domain::ApplicationDomain>,
+) -> (Application, SessionState, EntityId) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -86,7 +93,8 @@ fn app_with_mesh(mesh: cad_domain::Mesh) -> (Application, SessionState, EntityId
             draw_order: 0,
         })
         .unwrap();
-    let drawing = builder.finish().unwrap();
+    let mut drawing = builder.finish().unwrap();
+    drawing.set_application_domain(domain);
     let (mut app, session) = application_with_document();
     app.workspace.documents.insert(
         DocumentId(1),
@@ -553,4 +561,133 @@ fn erase_on_a_boundary_mesh_edge_removes_its_face_and_undo_restores_it() {
     )
     .expect("UNDO the boundary edge erase");
     assert_eq!(stored_mesh(&app).triangles.len(), 4);
+}
+
+#[test]
+fn a_line_drawn_across_a_concept_mesh_face_splits_it_in_a_second_undo_step() {
+    let (mut app, mut session, id) = app_with_mesh_domain(
+        cube_mesh(true),
+        Some(cad_domain::ApplicationDomain::Concept),
+    );
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateLine,
+        CommandPayload::Points(vec![p3(1.0, 0.0, 2.0), p3(1.0, 2.0, 2.0)]),
+    )
+    .expect("LINE across the top face");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.split_face"));
+    let mesh = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(id)
+        .and_then(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) => Some(mesh.clone()),
+            _ => None,
+        })
+        .expect("the mesh row");
+    assert_eq!(mesh.triangles.len(), 16);
+    let keys: std::collections::BTreeSet<&str> = mesh
+        .face_sources
+        .iter()
+        .filter_map(|source| source.as_ref().map(|id| id.source_key.as_str()))
+        .collect();
+    assert_eq!(keys.len(), 2, "the drawn line created a second source face");
+
+    // Undo 1: the split goes away, the drawn LINE stays.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo the split");
+    let restored = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(id)
+        .and_then(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) => Some(mesh.clone()),
+            _ => None,
+        })
+        .expect("the mesh row");
+    assert_eq!(restored.triangles.len(), 12);
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entities()
+            .count(),
+        2,
+        "the LINE row remains after undoing the split"
+    );
+
+    // Undo 2: the line itself goes away.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo the line");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entities()
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn a_line_in_another_domain_does_not_split_a_mesh_face() {
+    let (mut app, mut session, id) = app_with_mesh(cube_mesh(true));
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateLine,
+        CommandPayload::Points(vec![p3(1.0, 0.0, 2.0), p3(1.0, 2.0, 2.0)]),
+    )
+    .expect("plain LINE");
+    assert!(!outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.split_face"));
+    let mesh = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(id)
+        .and_then(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) => Some(mesh.clone()),
+            _ => None,
+        })
+        .expect("the mesh row");
+    assert_eq!(mesh.triangles.len(), 12);
+}
+
+#[test]
+fn a_line_that_misses_the_mesh_creates_only_the_line() {
+    let (mut app, mut session, id) = app_with_mesh_domain(
+        cube_mesh(true),
+        Some(cad_domain::ApplicationDomain::Concept),
+    );
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateLine,
+        CommandPayload::Points(vec![p3(3.0, 0.0, 2.0), p3(3.0, 2.0, 2.0)]),
+    )
+    .expect("LINE outside the face");
+    assert!(!outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.split_face"));
+    let mesh = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(id)
+        .and_then(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) => Some(mesh.clone()),
+            _ => None,
+        })
+        .expect("the mesh row");
+    assert_eq!(mesh.triangles.len(), 12);
 }

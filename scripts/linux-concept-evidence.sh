@@ -146,6 +146,7 @@ print("linux-concept: steps=" + json.dumps(steps, ensure_ascii=False))
 print("linux-concept: union=" + json.dumps(union, ensure_ascii=False))
 print("linux-concept: erase=" + json.dumps(data.get("eraseFace") or {}, ensure_ascii=False))
 print("linux-concept: edge=" + json.dumps(data.get("edgeErase") or {}, ensure_ascii=False))
+print("linux-concept: split=" + json.dumps(data.get("faceSplit") or {}, ensure_ascii=False))
 erase = data.get("eraseFace") or {}
 if not data.get("eraseOk"):
     problems.append(f"eraser face check failed: {json.dumps(erase, ensure_ascii=False)}")
@@ -170,11 +171,21 @@ elif edge.get("trianglesAfter") != edge.get("trianglesBefore"):
     problems.append("edge merge changed the triangle count")
 elif edge.get("facesRestored") != edge["facesBefore"]:
     problems.append(f"UNDO left {edge.get('facesRestored')} faces, expected {edge['facesBefore']}")
+split = data.get("faceSplit") or {}
+if not data.get("faceSplitOk"):
+    problems.append(f"LINE face split failed: {json.dumps(split, ensure_ascii=False)}")
+if split.get("facesBefore") is None or split.get("facesAfter") is None:
+    problems.append("LINE split face counts missing")
+elif split["facesAfter"] != split["facesBefore"] + 1:
+    problems.append(
+        f"LINE split left {split['facesAfter']} faces, expected {split['facesBefore'] + 1}")
+elif not split.get("trianglesAfter", 0) > split.get("trianglesBefore", 0):
+    problems.append("LINE split did not add the boundary triangles")
 if problems:
     for problem in problems:
         print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
     sys.exit(1)
-print("linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> ERASE face/edge + UNDO -> Union)")
+print("linux-concept-evidence: PASS (house.skp -> concept -> 2x Follow Me -> LINE face split -> ERASE face/edge + UNDO -> Union)")
 PY
 parse_status=$?
 if (( parse_status != 0 )); then

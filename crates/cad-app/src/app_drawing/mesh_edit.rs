@@ -120,7 +120,7 @@ fn resolve_mesh_targets(
 
 impl Application {
     /// Commit one or more edited meshes in a single transaction/undo step.
-    fn commit_mesh_edits(
+    pub(crate) fn commit_mesh_edits(
         &mut self,
         document: DocumentId,
         edits: Vec<(EntityId, cad_domain::Mesh)>,

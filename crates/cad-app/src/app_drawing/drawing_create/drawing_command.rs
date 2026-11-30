@@ -333,7 +333,28 @@ impl Application {
                 ));
             }
         };
-        self.commit_new_entity(session, command, geometry, "create line")
+        let mut outcome = self.commit_new_entity(session, command, geometry, "create line")?;
+        // Concept-domain SketchUp behaviour: an edge drawn across a mesh face
+        // splits that face into two source faces. The split is its own
+        // transaction (undo removes the split before the line) and the line row
+        // stays drawn; every other domain keeps the plain LINE.
+        if let Some(object) = outcome.objects.first() {
+            let line = self
+                .workspace
+                .documents
+                .get(&command.document)
+                .and_then(|document| document.drawing.entity(EntityId(object.0)))
+                .and_then(|entity| match &entity.geometry {
+                    SemanticGeometry::Line { start, end } => Some((*start, *end)),
+                    _ => None,
+                });
+            if let Some((start, end)) = line {
+                if let Some(split) = self.split_mesh_face_by_line(command, start, end)? {
+                    outcome.diagnostics.extend(split.diagnostics);
+                }
+            }
+        }
+        Ok(outcome)
     }
 
     /// Insert a CIRCLE with radius = |edge - center| into model space.

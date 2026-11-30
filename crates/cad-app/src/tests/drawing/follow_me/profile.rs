@@ -406,3 +406,68 @@ pub(crate) fn a_circle_profile_sweeps_as_a_polygonal_ring() {
     assert_closed_and_oriented(&mesh);
     assert_eq!(mesh.triangles.len(), 48 * 2 + 2 * 46);
 }
+
+#[test]
+pub(crate) fn a_concept_line_across_a_swept_wall_splits_that_face() {
+    let (mut app, mut session) = app_with(vec![
+        square(PROFILE),
+        line(PATH, p3(0.5, 0.5, 0.0), p3(0.5, 3.0, 0.0)),
+    ]);
+    {
+        let document = app
+            .workspace
+            .documents
+            .get_mut(&DocumentId(1))
+            .expect("document");
+        let mut drawing = document.drawing.as_ref().clone();
+        drawing.set_application_domain(Some(cad_domain::ApplicationDomain::Concept));
+        document.drawing = std::sync::Arc::new(drawing);
+    }
+    let outcome = follow_me(&mut app, &mut session, &[PROFILE, PATH]).expect("FOLLOWME");
+    let before = created_mesh(&app, &outcome);
+    assert_eq!(before.triangles.len(), 12);
+    assert_eq!(source_count(&before), 6);
+
+    // A plan-view line across the tube: z=0 while the wall is at z=+0.5. The
+    // command projects it onto the parallel wall plane and splits the face.
+    let line_outcome = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::CreateLine,
+                CommandPayload::Points(vec![p3(0.0, 1.5, 0.0), p3(1.0, 1.5, 0.0)]),
+            ),
+        )
+        .expect("LINE across the swept wall");
+    assert!(line_outcome
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.split_face"));
+    let body = line_outcome.objects.first().map(|id| EntityId(id.0));
+    assert!(body.is_some(), "the LINE row is still created");
+    let mesh = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) if entity.id != EntityId(outcome.objects[0].0) => None,
+            SemanticGeometry::Mesh(mesh) => Some(mesh.clone()),
+            _ => None,
+        })
+        .expect("the swept mesh");
+    assert_eq!(mesh.triangles.len(), 16);
+    assert_eq!(source_count(&mesh), 7);
+    assert!(crate::tests::drawing::follow_me::profile::is_closed(&mesh));
+}
+
+fn source_count(mesh: &Mesh) -> usize {
+    mesh.face_sources
+        .iter()
+        .filter_map(|source| source.as_ref().map(|id| id.source_key.as_str()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .len()
+}
+
+fn is_closed(mesh: &Mesh) -> bool {
+    crate::tests::drawing::follow_me::profile::assert_closed_and_oriented(mesh);
+    true
+}

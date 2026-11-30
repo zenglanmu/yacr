@@ -147,6 +147,15 @@ return (async function () {
     }
     await waitFor(function (s) { return s.tool == null; }, 'cancel tool', 3000);
   }
+  async function meshStats(entityId) {
+    var state = await selectEntity(entityId);
+    var rows = selectionRows(state);
+    return {
+      faces: Number(rows.faces),
+      triangles: Number(rows.triangles),
+      error: state && state.error
+    };
+  }
   async function eraseOneFace(points) {
     await cancelActiveTool();
     var picked = null;
@@ -480,12 +489,39 @@ return (async function () {
 
     // Mesh #2: a second pair, at a different place.
     await draw('RECTANG', [[0.42, 0.45], [0.52, 0.55]]);
-    await draw('LINE', [[0.47, 0.50], [0.60, 0.35]]);
+    await draw('LINE', [[0.47, 0.50], [0.47, 0.30]]);
     await followMe(maxId);
+
+    // LINE on a face (concept domain only): draw a plan segment across the
+    // second body's tube. The command projects it onto the parallel wall plane,
+    // splits that source face into two, and keeps the mesh closed.
+    var outSplit = await outliner();
+    var splitRows = rowsAfter(outSplit, maxId, 'AcDbSubDMesh');
+    var splitMeshId = splitRows.length ? splitRows[splitRows.length - 1].id : null;
+    if (splitMeshId) {
+      var splitBefore = await meshStats(splitMeshId);
+      await draw('LINE', [[0.40, 0.40], [0.54, 0.40]]);
+      var splitAfter = await meshStats(splitMeshId);
+      box.faceSplit = {
+        entity: splitMeshId,
+        facesBefore: splitBefore.faces,
+        facesAfter: splitAfter.faces,
+        trianglesBefore: splitBefore.triangles,
+        trianglesAfter: splitAfter.triangles,
+        error: splitAfter.error || null
+      };
+      box.faceSplitOk = Boolean(
+        Number.isFinite(splitBefore.faces) &&
+        splitAfter.faces === splitBefore.faces + 1 &&
+        splitAfter.triangles > splitBefore.triangles
+      );
+    } else {
+      box.faceSplitOk = false;
+    }
 
     // Eraser face slice on the second Follow Me body, before Union: the sweep
     // tube's centreline midpoint is a top wall in the plan view.
-    await eraseOneFace([[0.521, 0.479], [0.484, 0.446], [0.51, 0.47], [0.50, 0.48], [0.53, 0.45]]);
+    await eraseOneFace([[0.47, 0.42], [0.45, 0.38], [0.49, 0.38], [0.47, 0.34], [0.44, 0.43]]);
 
     // The two new meshes are the rows above the baseline id; union them.
     var out = await outliner();
@@ -522,7 +558,8 @@ return (async function () {
       box.union.meshRows.length === 1 &&
       !box.union.error &&
       box.eraseOk &&
-      box.edgeEraseOk
+      box.edgeEraseOk &&
+      box.faceSplitOk
     );
     return box.ok ? 'concept-linux-ok' : 'concept-linux-not-ok';
   } catch (error) {
