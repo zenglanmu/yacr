@@ -8,6 +8,7 @@ use crate::*;
 
 mod a_nested_island_is_filled_separately_from_the_fr;
 mod erase;
+mod loop_face;
 mod p;
 mod split;
 pub(crate) use a_nested_island_is_filled_separately_from_the_fr::{

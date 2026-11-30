@@ -691,3 +691,138 @@ fn a_line_that_misses_the_mesh_creates_only_the_line() {
         .expect("the mesh row");
     assert_eq!(mesh.triangles.len(), 12);
 }
+
+fn app_without_geometry(
+    domain: Option<cad_domain::ApplicationDomain>,
+) -> (Application, SessionState) {
+    let (mut app, session) = application_with_document();
+    {
+        let document = app
+            .workspace
+            .documents
+            .get_mut(&DocumentId(1))
+            .expect("document");
+        let mut drawing = document.drawing.as_ref().clone();
+        drawing.set_application_domain(domain);
+        document.drawing = std::sync::Arc::new(drawing);
+    }
+    (app, session)
+}
+
+fn draw_line(
+    app: &mut Application,
+    session: &mut SessionState,
+    start: Point3,
+    end: Point3,
+) -> CommandOutcome {
+    execute(
+        app,
+        session,
+        CommandId::CreateLine,
+        CommandPayload::Points(vec![start, end]),
+    )
+    .expect("LINE")
+}
+
+fn loop_face_mesh(app: &Application) -> Option<(EntityId, cad_domain::Mesh)> {
+    app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Mesh(mesh) => Some((entity.id, mesh.clone())),
+            _ => None,
+        })
+}
+
+#[test]
+fn three_concept_lines_closing_a_triangle_create_one_paintable_face() {
+    let (mut app, mut session) = app_without_geometry(Some(cad_domain::ApplicationDomain::Concept));
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    draw_line(&mut app, &mut session, p3(2.0, 0.0, 0.0), p3(0.0, 2.0, 0.0));
+    let closing = draw_line(&mut app, &mut session, p3(0.0, 2.0, 0.0), p3(0.0, 0.0, 0.0));
+    assert!(closing
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.loop_face"));
+    let (face_id, mesh) = loop_face_mesh(&app).expect("the loop face row");
+    assert_eq!(mesh.triangles.len(), 1, "a triangle loop is one triangle");
+    assert_eq!(mesh.vertices.len(), 3);
+    let key = mesh.face_sources[0]
+        .as_ref()
+        .expect("the face carries a key")
+        .source_key
+        .clone();
+    assert!(key.starts_with("loop:face:"), "{key}");
+
+    // The face is selectable by its stable key and paintable as one face.
+    session.selection = SelectionSet::from_refs(vec![SelectionRef {
+        document: DocumentId(1),
+        entity: face_id,
+        instance: InstancePath::default(),
+        sub_element: Some(SubElementId {
+            source_key: key.clone(),
+            topology_revision: Revision(0),
+        }),
+    }]);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::Paint),
+        CommandPayload::PaintMaterial("Red".into()),
+    )
+    .expect("PAINT the loop face");
+    let assignment = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .materials()
+        .face_assignment(face_id, &key);
+    assert!(assignment.is_some(), "the face key received the paint");
+}
+
+#[test]
+fn four_concept_lines_form_a_square_face_with_two_triangles() {
+    let (mut app, mut session) = app_without_geometry(Some(cad_domain::ApplicationDomain::Concept));
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    draw_line(&mut app, &mut session, p3(2.0, 0.0, 0.0), p3(2.0, 2.0, 0.0));
+    draw_line(&mut app, &mut session, p3(2.0, 2.0, 0.0), p3(0.0, 2.0, 0.0));
+    let closing = draw_line(&mut app, &mut session, p3(0.0, 2.0, 0.0), p3(0.0, 0.0, 0.0));
+    assert!(closing
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "mesh.loop_face"));
+    let (_, mesh) = loop_face_mesh(&app).expect("the square face");
+    assert_eq!(mesh.triangles.len(), 2);
+}
+
+#[test]
+fn a_closed_loop_outside_the_concept_domain_creates_no_face() {
+    let (mut app, mut session) = app_without_geometry(None);
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    draw_line(&mut app, &mut session, p3(2.0, 0.0, 0.0), p3(0.0, 2.0, 0.0));
+    draw_line(&mut app, &mut session, p3(0.0, 2.0, 0.0), p3(0.0, 0.0, 0.0));
+    assert!(loop_face_mesh(&app).is_none());
+}
+
+#[test]
+fn an_open_line_chain_does_not_create_a_face() {
+    let (mut app, mut session) = app_without_geometry(Some(cad_domain::ApplicationDomain::Concept));
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    draw_line(&mut app, &mut session, p3(2.0, 0.0, 0.0), p3(0.0, 2.0, 0.0));
+    assert!(loop_face_mesh(&app).is_none());
+}
+
+#[test]
+fn a_duplicate_closing_line_does_not_stack_a_second_face() {
+    let (mut app, mut session) = app_without_geometry(Some(cad_domain::ApplicationDomain::Concept));
+    draw_line(&mut app, &mut session, p3(0.0, 0.0, 0.0), p3(2.0, 0.0, 0.0));
+    draw_line(&mut app, &mut session, p3(2.0, 0.0, 0.0), p3(0.0, 2.0, 0.0));
+    draw_line(&mut app, &mut session, p3(0.0, 2.0, 0.0), p3(0.0, 0.0, 0.0));
+    // Draw the same closing edge again: the loop key already exists.
+    draw_line(&mut app, &mut session, p3(0.0, 2.0, 0.0), p3(0.0, 0.0, 0.0));
+    let faces: Vec<EntityId> = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter(|entity| matches!(&entity.geometry, SemanticGeometry::Mesh(_)))
+        .map(|entity| entity.id)
+        .collect();
+    assert_eq!(faces.len(), 1);
+}

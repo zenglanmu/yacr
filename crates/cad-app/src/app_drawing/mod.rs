@@ -197,6 +197,7 @@ mod shape;
 // ADR-0036 phase C1: BOX/WEDGE/PYRAMID/CYLINDER/SPHERE/CONE/TORUS create one
 // real exact `Body3d` through the injected `SolidModeler`; phase C2 adds the
 // background `UNION`/`SUBTRACT`/`INTERSECT` job (`tasks::solid`).
+mod loop_face;
 pub(crate) mod mesh_edit;
 pub(crate) mod mesh_solids;
 mod mesh_split;

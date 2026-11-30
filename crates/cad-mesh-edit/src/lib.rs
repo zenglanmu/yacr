@@ -23,11 +23,13 @@
 //! * turn a mesh into exact B-rep geometry.
 
 mod fill;
+mod loop_face;
 mod region;
 mod split;
 mod topology;
 
 pub use fill::{fill_holes, require_filled, FillHolesResult, HoleReport};
+pub use loop_face::{face_from_loop, loop_key, LoopFace};
 pub use region::{
     erase_edge, erase_faces, extrude_faces, is_closed, move_edges, move_faces, region_for, report,
     smooth, subdivide, EdgeErase, FaceErase,

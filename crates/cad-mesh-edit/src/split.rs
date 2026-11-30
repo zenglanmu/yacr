@@ -468,7 +468,7 @@ fn triangulate(
         .collect())
 }
 
-fn plane_basis(normal: Point3) -> (Point3, Point3) {
+pub(crate) fn plane_basis(normal: Point3) -> (Point3, Point3) {
     let helper = if normal.x.abs() < 0.9 {
         Point3 {
             x: 1.0,
@@ -550,7 +550,7 @@ fn lerp3(a: Point3, b: Point3, t: f64) -> Point3 {
     add(a, mul(sub(b, a), t))
 }
 
-fn signed_area(points: &[[f64; 2]]) -> f64 {
+pub(crate) fn signed_area(points: &[[f64; 2]]) -> f64 {
     let mut area = 0.0;
     for index in 0..points.len() {
         let a = points[index];
@@ -622,7 +622,7 @@ fn on_polygon_boundary(point: [f64; 2], polygon: &[[f64; 2]], tolerance: f64) ->
 ///
 /// Mirrors the triangulator the Follow Me profile uses; it returns triangles in
 /// the polygon's own winding (CCW here, because the face boundary is outward).
-fn ear_clip(points: &[[f64; 2]]) -> Option<Vec<[usize; 3]>> {
+pub(crate) fn ear_clip(points: &[[f64; 2]]) -> Option<Vec<[usize; 3]>> {
     if points.len() < 3 {
         return None;
     }

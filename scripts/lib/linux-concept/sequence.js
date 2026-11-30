@@ -113,6 +113,32 @@ return (async function () {
     });
     return after;
   }
+  // The closing LINE can insert both the line and the loop face (two
+  // transactions), so wait for at least one new row rather than exactly one.
+  async function drawClosingLine(points) {
+    var before = await status();
+    await invoke('cad_command', { command: 'LINE' });
+    nudgePointer();
+    var started = await waitFor(function (s) { return s.tool != null; }, 'line close start', 5000);
+    if (started && started.tool) {
+      for (var index = 0; index < points.length; index += 1) {
+        clickFrac(points[index][0], points[index][1]);
+        await sleep(140);
+      }
+      await invoke('cad_command', { command: 'CONFIRM' });
+    }
+    var after = await waitFor(function (s) {
+      return s.tool == null && s.entityCount >= before.entityCount + 1;
+    }, 'line close commit', 15000);
+    box.steps.push({
+      step: 'LINE closing',
+      before: before.entityCount,
+      after: after && after.entityCount,
+      error: after && after.error
+    });
+    await sleep(500);
+    return after;
+  }
   async function outliner() {
     return invoke('cad_outliner');
   }
@@ -547,6 +573,65 @@ return (async function () {
       error: afterUnion && afterUnion.error,
       meshRows: rowsAfter(outAfter, maxId, 'AcDbSubDMesh').map(function (row) { return row.label; })
     };
+    // Closed coplanar LINE loop: three concept-domain lines close a triangle and
+    // the third commit inserts one open face row with a loop:face key. The face
+    // is selectable from the outliner; PAINT Red then creates the document
+    // material row (the face-key assignment is pinned by the Rust contract).
+    var beforeLoop = await status();
+    await draw('LINE', [[0.14, 0.58], [0.20, 0.58]]);
+    await draw('LINE', [[0.20, 0.58], [0.20, 0.64]]);
+    await drawClosingLine([[0.20, 0.64], [0.14, 0.58]]);
+    await sleep(600);
+    var loopOut = await outliner();
+    var loopRows = rowsAfter(loopOut, maxId, 'AcDbSubDMesh');
+    var loopId = loopRows.length ? loopRows[loopRows.length - 1].id : null;
+    var loopStats = loopId ? await meshStats(loopId) : { faces: null, triangles: null };
+    var afterLoop = await status();
+    box.loopFace = {
+      entity: loopId,
+      faces: loopStats.faces,
+      triangles: loopStats.triangles,
+      entityRows: afterLoop.entityCount - beforeLoop.entityCount
+    };
+    box.loopFaceOk = Boolean(
+      loopId &&
+      loopStats.faces === 1 &&
+      loopStats.triangles === 1 &&
+      afterLoop.entityCount - beforeLoop.entityCount >= 4
+    );
+
+    // Paint the row. First try the face interior (a face sub-element key); fall
+    // back to the whole row if the pick lands on the imported house instead.
+    var loopKey = null;
+    for (var loopPoint of [[0.18, 0.60], [0.17, 0.605], [0.185, 0.615]]) {
+      await clickFrac(loopPoint[0], loopPoint[1]);
+      await sleep(280);
+      var loopPicked = await status();
+      var loopSelection = selectionRows(loopPicked);
+      if (Number(loopSelection.id) === loopId && loopSelection.sub_element &&
+          loopSelection.sub_element.indexOf('loop:face:') === 0) {
+        loopKey = loopSelection.sub_element;
+        break;
+      }
+    }
+    if (!loopKey && loopId) {
+      await selectEntity(loopId);
+    }
+    await invoke('cad_command', { command: 'PAINT Red' });
+    var red = null;
+    for (var paintAttempt = 0; paintAttempt < 20; paintAttempt += 1) {
+      var materials = await invoke('cad_materials');
+      red = (materials.materials || []).find(function (row) { return row.name === 'Red'; });
+      if (red) break;
+      await sleep(150);
+    }
+    box.loopPaint = {
+      entity: loopId,
+      faceKey: loopKey,
+      material: red ? red.name : null
+    };
+    box.loopPaintOk = Boolean(red);
+
     box.end = {
       count: afterUnion && afterUnion.entityCount,
       error: afterUnion && afterUnion.error,
@@ -559,7 +644,9 @@ return (async function () {
       !box.union.error &&
       box.eraseOk &&
       box.edgeEraseOk &&
-      box.faceSplitOk
+      box.faceSplitOk &&
+      box.loopFaceOk &&
+      box.loopPaintOk
     );
     return box.ok ? 'concept-linux-ok' : 'concept-linux-not-ok';
   } catch (error) {

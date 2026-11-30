@@ -42,6 +42,13 @@
   轮廓/路径都保持原位、一次事务/一步撤销，拐角在角平分面上剪切，结果是单壳、外向、每面有
   `face_sources` 的 `AcDbSubDMesh`。轮廓可以是闭合直线 `LWPOLYLINE`、`LINE` 闭环或 `CIRCLE`
   （圆按 48 边形采样，SketchUp 的圆也是多边形）；弧线/bulge 轮廓、闭合路径与反向路径按名拒绝。
+  **闭合 LINE 环建面**（2026-11-30，ADR-0108）：概念域里最后一条 `LINE` 闭合一个共面、
+  简单的环时，命令层用 BFS 找最短回路并插入一行**开放** `Mesh` 面（稳定
+  `loop:face:<hash>` key，耳切三角化，水平环朝 +Z）。面可选中、`PAINT` 可涂刷，Entity Info
+  显示 1 个面；环线仍是独立实体，开放面按名拒绝 `PRESSPULL`/`MOVE`（闭合门禁）。插入是
+  第二个事务（UNDO 先撤面再撤线）；重复闭合/撤销重画不叠第二张面；多段线、其它域、精确实体
+  不参与。Linux 客户端有真实点击/涂刷证据，见
+  `docs/validation-linux-mesh-loop-2026-11-30.md`。
   **面上画线切分**（2026-11-30，ADR-0107）：概念域的 `LINE` 提交后在闭合 `Mesh` 行上找
   一个与线方向平行、被线穿过的平面面，把该面切成两个 `face_sources` 区域；边界交点处新增
   顶点并切开相邻三角形，保持闭合 2-流形。切分是**第二个事务**（UNDO 先撤切分再撤线），线
@@ -180,7 +187,7 @@
 |---|---|---|---|
 | Select | `SELECT` | full | 选择/框选；子元素选择受各命令模型限制 |
 | Eraser | `ERASE` | partial | 删除整实体；选中网格面（`Mesh.face_sources` key）时删除该面的全部三角形，网格行与其余面保留；选中 `mesh:edge:` 边时：边界边带走其一个面，两个共面面共享边则合并成一个 key（三角形全保留，保留较大区域的身份），非共面/面内部对角线/非流形/未知边按名拒绝。一次命令只改一条边（`mesh.erase_edge_one_at_a_time`），边/面混选 `mesh.erase_mixed_sub_elements`；一次事务/一步撤销，提交后清空选择；擦掉最后一个面按 `mesh.erase_last_face` 拒绝（本层无独立边几何）；面选择与整实体选择混合按 `mesh.erase_mixed_selection` 拒绝（ADR-0106） |
-| Line | `LINE` | full | CAD 线；**概念域**在闭合网格的平行平面面上画线时把该面切成两个源面（新增边界顶点与相邻三角形一致化，派生 key，网格仍闭合；切分是第二个事务，线实体不并入网格；每条线只切一个面，其它域与精确实体不切） |
+| Line | `LINE` | full | CAD 线；**概念域**在闭合网格的平行平面面上画线时把该面切成两个源面（新增边界顶点与相邻三角形一致化，派生 key，网格仍闭合；切分是第二个事务，线实体不并入网格；每条线只切一个面，其它域与精确实体不切）；**闭合共面 LINE 环**在最后一条线提交后自动建一个开放面行（稳定 `loop:face:<hash>` key，可选中/涂刷，Entity Info 显示 1 个面；第二个事务，环线保持独立，开放面仍不能推拉） |
 | Arc | `ARC` | full | 三点/起点-圆心-端点等既有 ARC 形式 |
 | Rectangle | `RECTANG` | full | |
 | Offset | `OFFSET` | full | 二维偏移；网格面偏移未实现 |
@@ -198,7 +205,7 @@
 
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
-| Line | `LINE` | full | 同上（概念域的面上画线切分面，见 ADR-0107） |
+| Line | `LINE` | full | 同上（概念域的面上画线切分面，见 ADR-0107；闭合共面 LINE 环建开放面，见 ADR-0108） |
 | Freehand | `SKETCH` | partial | 真实拖拽工具（概念域工具栏/菜单不再 pending）+ `SKETCH` 命令：按下开始采样、移动追加（2 px 步长、1024 上限）、松开提交**一条开放 LWPOLYLINE**（一次事务/一步撤销，不闭合/不拟合）；点击未拖动 `sketch.too_few_points`、3D 视图 `sketch.requires_plan_view`；无压感/曲线拟合/自动切面 |
 | Rectangle | `RECTANG` | full | |
 | Rotated Rectangle | `RECTANGROTATED` | full | 三次点击：角点、第一边端点、宽度点；在三点确定的平面上生成一个闭合四顶点 `LWPOLYLINE`（可直接推拉/跟随） |

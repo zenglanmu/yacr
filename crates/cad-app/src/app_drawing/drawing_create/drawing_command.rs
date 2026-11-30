@@ -349,8 +349,19 @@ impl Application {
                     _ => None,
                 });
             if let Some((start, end)) = line {
-                if let Some(split) = self.split_mesh_face_by_line(command, start, end)? {
+                let line_id = EntityId(object.0);
+                let split = self.split_mesh_face_by_line(command, start, end)?;
+                let split_done = split.is_some();
+                if let Some(split) = split {
                     outcome.diagnostics.extend(split.diagnostics);
+                }
+                // A line that does not split an existing body may still close a
+                // coplanar LINE loop; that loop becomes one open face row. The
+                // two behaviours never stack on one line.
+                if !split_done {
+                    if let Some(face) = self.create_face_for_line(session, command, line_id)? {
+                        outcome.diagnostics.extend(face.diagnostics);
+                    }
                 }
             }
         }
