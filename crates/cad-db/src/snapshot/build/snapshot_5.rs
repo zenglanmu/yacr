@@ -1,0 +1,153 @@
+#![allow(unused_imports)]
+use super::*;
+
+impl DrawingDatabase {
+    /// Encode this database as a [`DocumentSnapshot`].
+    ///
+    /// `units`, `identity`, `resource_keys` and `revision` are host/session state
+    /// the database does not hold; the database id, the identifier counters and
+    /// the resource policy are **not** parameters, because they must describe the
+    /// document (the policy is document state, ADR-0040 D3).
+    pub fn snapshot(
+        &self,
+        units: UnitContext,
+        identity: DocumentIdentity,
+        resource_keys: Vec<String>,
+        revision: Revision,
+    ) -> Result<DocumentSnapshot, SnapshotError> {
+        self.snapshot_at(units, identity, resource_keys, revision, None)
+    }
+    /// Encode the document, stamping the save instants the caller supplies.
+    ///
+    /// `saved_at` is the one clock read of a durable write: when it is `Some`,
+    /// the encoded `document_times` carries `created_at` (preserved or, on the
+    /// first save, this instant) and `updated_at = saved_at`. The database is not
+    /// mutated; `cad-host` records the same instant only after the write is
+    /// durable. A `None` (pre-epoch clock) leaves the stored values untouched.
+    pub fn snapshot_at(
+        &self,
+        units: UnitContext,
+        identity: DocumentIdentity,
+        resource_keys: Vec<String>,
+        revision: Revision,
+        saved_at: Option<u64>,
+    ) -> Result<DocumentSnapshot, SnapshotError> {
+        let times = self.document_times.with_saved_at(saved_at);
+        let header = DocumentHeader {
+            database: self.id,
+            units,
+            identity,
+            resource_keys,
+            embed_resources: self.embed_resources,
+            application_domain: self.application_domain,
+            next: self.id_counters(),
+            variables: variables::encode_with_times(self, times)?,
+        };
+        // `tables::encode` writes the row tables; the resource mapping lives in
+        // its own codec (`snapshot/resources.rs`) for the file-size gate and is
+        // still one `tables/resources.json` row array here.
+        //
+        // ADR-0040 D12: that table exists **only** when the document really
+        // carries resource bytes. A document that packs nothing writes no table
+        // at all, so a pre-0040 reader sees the minor-4 archive it expects
+        // instead of refusing a table it cannot model (an empty table is still a
+        // `tables/resources.json` entry). `embed_resources` alone is a
+        // `document.json` scalar and does not earn a table: the flag is written
+        // there, so the archive is minor 5 without a mapping nothing maps.
+        let mut tables = tables::encode(self)?;
+        if !self.resources.is_empty() {
+            tables.set(TableKind::Resources, resources::encode(self)?);
+        }
+        // ADR-0042 D3: the definition table exists **only** when it holds rows.
+        // An unconditional table would make every document a minor-6 archive
+        // that an older build refuses, for no data. Per-element BIM blocks are
+        // written by the element codec, in the shard rows themselves (D2).
+        if !self.bim_definitions.is_empty() {
+            tables.set(TableKind::BimDefinitions, bim::encode_definitions(self)?);
+        }
+        // ADR-0042 D3 tail/D12: the relation table exists **only** when it holds
+        // rows. Same rule as the definition table: no data, no table, no minor
+        // bump. When it is written the document is minor 7 (`has_bim`).
+        if !self.bim_relations.is_empty() {
+            tables.set(TableKind::BimRelations, relations::encode_relations(self)?);
+        }
+        // ADR-0043 D11: the parameter table exists **only** when it holds rows,
+        // the same rule as the BIM tables. An unconditional table would make
+        // every document a minor-8 archive an older build refuses, for no data.
+        // Per-element bindings are written by the element codec, in the shard
+        // rows themselves (D7).
+        if !self.parameters.is_empty() {
+            tables.set(TableKind::Parameters, parameters::encode_parameters(self)?);
+        }
+        // ADR-0043 P1: configuration overlays share the expression tier and are
+        // written only when they hold rows. The base parameter table above stays
+        // the authority; a configuration is derived and never written back.
+        if !self.param_configs.is_empty() {
+            tables.set(
+                TableKind::Configurations,
+                configurations::encode_configurations(self)?,
+            );
+        }
+        // ADR-0043 P2/P3: feature definitions and self-authored relations are
+        // written only when they hold rows; each table owns its own minor tier.
+        if !self.features.is_empty() {
+            tables.set(TableKind::Features, features::encode_features(self)?);
+        }
+        if !self.relations.is_empty() {
+            tables.set(
+                TableKind::Relations,
+                relations_in_context::encode_relations_in_context(self)?,
+            );
+        }
+        // Persisted entity groups are written only when they hold rows, the same
+        // rule as the other side tables. A document without groups keeps its
+        // lower minor; a document with them is minor 17.
+        if !self.groups.is_empty() {
+            tables.set(TableKind::Groups, groups::encode_groups(self)?);
+        }
+        // Named views are document content and get the same "no rows, no table"
+        // rule as the other side tables: a document without views stays at the
+        // minor its other features imply.
+        if !self.named_views.is_empty() {
+            tables.set(TableKind::Views, views::encode_views(self));
+        }
+        // Materials are document content and get the same "no rows, no table"
+        // rule: a document nobody painted stays at the minor its other features
+        // imply.
+        if !self.materials.is_empty() {
+            tables.set(
+                TableKind::Materials,
+                super::super::material::encode_materials(self)?,
+            );
+        }
+        // Scenes follow the same "no rows, no table" rule.
+        if !self.scenes.is_empty() {
+            tables.set(TableKind::Scenes, super::super::scene::encode_scenes(self));
+        }
+        // Construction guides follow the same "no rows, no table" rule.
+        if !self.guides.is_empty() {
+            tables.set(TableKind::Guides, super::super::guide::encode_guides(self));
+        }
+        let display = super::super::display::encode_display(self);
+        if !display.is_empty() {
+            tables.set(TableKind::Display, display);
+        }
+        let section = super::super::section::encode_section(self);
+        if !section.is_empty() {
+            tables.set(TableKind::Sections, section);
+        }
+        Ok(DocumentSnapshot {
+            header,
+            revision,
+            models: self.model_records(),
+            shards: self.shard_snapshots()?,
+            tables,
+            // Cloned `Arc`s, not copied bytes: one save shares the document's
+            // texture buffers with the snapshot it hands to the store.
+            textures: self.textures.clone(),
+            resources: self.resources.clone(),
+            resource_names: self.resource_names.clone(),
+            resource_sources: self.resource_sources.clone(),
+        })
+    }
+}

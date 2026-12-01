@@ -3,7 +3,7 @@
 *.apk
 *.aab
 .gradle/
-build/
+/build/
 node_modules/
 dist/
 /web-dist/
