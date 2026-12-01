@@ -144,6 +144,9 @@ impl CommandId {
                 // INSERT writes one new block-reference entity; the block table
                 // itself is read-only here (no BLOCK/WBLOCK).
                 | Self::InsertBlock
+                // MAKEUNIQUE clones a block definition and writes its members, so
+                // it is a Work-only drawing/block-table write.
+                | Self::MakeUnique
                 | Self::InsertComponent
                 | Self::Mate
                 | Self::DelMate

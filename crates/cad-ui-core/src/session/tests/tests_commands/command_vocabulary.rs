@@ -114,6 +114,7 @@ command_selector_contract! {
     BomDelete => "BOMDELETE",
     BomTemplate => "BOMTEMPLATE",
     DefineBlock => "BLOCK",
+    MakeUnique => "MAKEUNIQUE",
     CreateText => "TEXT",
     CreateMText => "MTEXT",
     CreateShape => "SHAPE",

@@ -51,6 +51,7 @@ fn display() -> DisplaySettings {
     DisplaySettings {
         shadows: ShadowSettings {
             enabled: true,
+            cast: false,
             azimuth: 210.0,
             elevation: 30.0,
         },

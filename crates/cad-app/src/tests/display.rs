@@ -137,6 +137,51 @@ fn an_unchanged_write_is_a_named_no_op() {
     assert_eq!(revision(&app), before, "nothing was written");
     code(&outcome, "display.unchanged");
     assert_eq!(undo_depth(&app), 0);
+    let outcome =
+        display(&mut app, &mut session, DisplayCommand::Cast(false)).expect("cast is already off");
+    assert_eq!(revision(&app), before, "nothing was written");
+    code(&outcome, "display.unchanged");
+    assert_eq!(undo_depth(&app), 0);
+}
+
+#[test]
+fn cast_on_is_one_revision_and_independent_of_the_shading_switch() {
+    let (mut app, mut session) = application_with_document();
+    let before = revision(&app);
+    let outcome = display(&mut app, &mut session, DisplayCommand::Cast(true)).expect("cast on");
+    assert_eq!(revision(&app), Revision(before.0 + 1));
+    assert_eq!(undo_depth(&app), 1);
+    code(&outcome, "display.saved");
+    let record = settings(&app);
+    assert!(record.shadows.cast);
+    assert!(!record.shadows.enabled, "the shading sun stays off");
+    assert_eq!(record.shadows.sun_direction(), None);
+    let direction = record.shadows.shadow_direction();
+    assert!(direction[0].is_finite() && direction[2].is_finite());
+
+    // A bare SHADOWS report names the cast state and writes nothing.
+    let revision_now = revision(&app);
+    let outcome = display(&mut app, &mut session, DisplayCommand::ReportShadows).expect("report");
+    assert_eq!(revision(&app), revision_now);
+    let diagnostic = code(&outcome, "display.shadows");
+    assert!(diagnostic.message.contains("cast on"), "{diagnostic:?}");
+    assert!(diagnostic.message.contains("shadows off"), "{diagnostic:?}");
+
+    // CAST OFF clears the request as one more whole-record write.
+    let before_off = revision(&app);
+    let outcome = display(&mut app, &mut session, DisplayCommand::Cast(false)).expect("cast off");
+    assert_eq!(revision(&app), Revision(before_off.0 + 1));
+    assert!(!settings(&app).shadows.cast);
+    code(&outcome, "display.saved");
+    assert_eq!(undo_depth(&app), 2);
+
+    app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
+        .expect("undo cast off");
+    assert!(settings(&app).shadows.cast);
+    app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
+        .expect("undo cast on");
+    assert!(!settings(&app).shadows.cast);
+    assert_eq!(undo_depth(&app), 0);
 }
 
 #[test]
@@ -172,6 +217,9 @@ fn viewer_mode_refuses_both_selectors() {
     let (mut app, mut session) = application_with_document();
     session.switch_mode(AppMode::Viewer).expect("Viewer");
     let error = display(&mut app, &mut session, DisplayCommand::Fog(true))
+        .expect_err("a document write is work-only");
+    assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
+    let error = display(&mut app, &mut session, DisplayCommand::Cast(true))
         .expect_err("a document write is work-only");
     assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
     let error = display(&mut app, &mut session, DisplayCommand::ReportShadows)

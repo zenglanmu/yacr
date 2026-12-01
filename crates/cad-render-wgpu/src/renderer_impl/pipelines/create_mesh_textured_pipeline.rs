@@ -9,7 +9,7 @@ impl Renderer {
     /// * vertex slots 0/1/2 = position/normal/colour, exactly as the untextured
     ///   mesh pipeline; slot 3 = `Float32x2` UV0 (stride 8), bound only for a
     ///   batch that carries a texture;
-    /// * group 2 = the image pipeline's `texture_2d<f32>` + filtering sampler
+    /// * group 3 = the image pipeline's `texture_2d<f32>` + filtering sampler
     ///   layout, so a mesh texture and a raster image share one texture layout;
     /// * `depth_compare: Less` with `depth_write` matching the variant (true for
     ///   opaque, false for the transparent pair), back-face culling with the same
@@ -82,13 +82,14 @@ impl Renderer {
     /// Four pipelines shadow the untextured mesh set — opaque/transparent ×
     /// normal/mirrored — so a textured batch keeps exactly the depth and winding
     /// behaviour it would have had without a texture. They are a separate family
-    /// because they add a UV0 vertex buffer (slot 3) and group 2 (sampled texture
+    /// because they add a UV0 vertex buffer (slot 3) and group 3 (sampled texture
     /// and filtering sampler, the image pipeline's layout); nothing about the
     /// existing mesh pipelines changes.
     pub(crate) fn create_mesh_textured_pipelines(
         device: &wgpu::Device,
         camera_layout: &wgpu::BindGroupLayout,
         flags_layout: &wgpu::BindGroupLayout,
+        shadow_layout: &wgpu::BindGroupLayout,
         texture_layout: &wgpu::BindGroupLayout,
         format: wgpu::TextureFormat,
         samples: u32,
@@ -105,10 +106,12 @@ impl Renderer {
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("cad-mesh-textured-pipeline-layout"),
             // Flags stay at group 1 so every colour pipeline in this crate agrees
-            // on the selection table's index; the texture is group 2.
+            // on the selection table's index; group 2 is the cast-shadow state and
+            // the sampled mesh texture is group 3.
             bind_group_layouts: &[
                 Some(camera_layout),
                 Some(flags_layout),
+                Some(shadow_layout),
                 Some(texture_layout),
             ],
             immediate_size: 0,

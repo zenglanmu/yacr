@@ -30,6 +30,8 @@ pub(super) struct FramePlan {
     pub(super) overlay_plan: OverlayPlan,
     pub(super) plan_ms: f64,
     pub(super) lineweight_not_drawn: Vec<LineweightNotDrawn>,
+    /// The frame's cast-shadow pass, or `None` when off/2D/no mesh.
+    pub(super) shadow: Option<ShadowPlan>,
 }
 
 impl Renderer {
@@ -426,15 +428,22 @@ impl Renderer {
             // organization instead.
             && !cull.any_culled()
             && !cull.hide_text;
-        let use_pulled = pulled_ready
-            && opaque
-                .iter()
-                .filter(|&&i| {
-                    let b = &self.scene.batches[i];
-                    !b.instanced.is_empty() || !b.mesh_runs.is_empty()
-                })
-                .count()
-                == converted_total;
+        let all_accepted_converted = opaque
+            .iter()
+            .filter(|&&i| {
+                let b = &self.scene.batches[i];
+                !b.instanced.is_empty() || !b.mesh_runs.is_empty()
+            })
+            .count()
+            == converted_total;
+        // Cast shadows are a 3D-only pass and force the universal per-run tier:
+        // the pulled pipelines do not sample the shadow map, so allowing them
+        // would silently draw an unshadowed frame.
+        let cast_shadows =
+            self.state.cast_shadows && matches!(projection, FrameProjection::Perspective { .. });
+        let use_pulled =
+            plan::resolve_use_pulled(pulled_ready, all_accepted_converted, cast_shadows);
+        let shadow = self.prepare_shadow_plan(projection, &opaque, &transparent, &cull)?;
 
         let plan_ms = plan_started.elapsed().as_secs_f64() * 1000.0;
 
@@ -456,6 +465,7 @@ impl Renderer {
             overlay_plan,
             plan_ms,
             lineweight_not_drawn,
+            shadow,
         })
     }
 }

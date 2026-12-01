@@ -45,6 +45,7 @@ mod render;
 mod render_camera;
 mod render_plan;
 mod render_uniforms;
+mod shadow;
 mod state;
 mod texture_mip;
 mod types;

@@ -72,6 +72,10 @@ impl CadRenderRuntime {
                 view.sun
                     .map(|sun| [sun[0] as f32, sun[1] as f32, sun[2] as f32]),
             );
+            // Cast shadows are a 3D-only pass; the host already resolves the
+            // document `cast` flag for 3D, and this second gate makes a direct
+            // 2D snapshot with the flag set inert.
+            renderer.set_cast_shadows(view.cast_shadows && view.mode == ProjectionKind::ThreeD);
             renderer.set_fog(view.fog.map(|fog| cad_render_wgpu::FrameFog {
                 color: fog.color,
                 start: fog.start as f32,

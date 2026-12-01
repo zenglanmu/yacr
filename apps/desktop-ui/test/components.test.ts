@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   componentDefineCommand,
   componentInsertCommand,
+  componentMakeUniqueCommand,
 } from '../src/domains/concept/components.ts';
 
 test('a listed block inserts through the typed INSERT selector', () => {
@@ -22,4 +23,10 @@ test('creating a component uses the typed BLOCK selector', () => {
   assert.equal(componentDefineCommand('  A  '), 'BLOCK A');
   assert.equal(componentDefineCommand('   '), null);
   assert.equal(componentDefineCommand(undefined), null);
+});
+
+test('make unique dispatches the bare MAKEUNIQUE selector', () => {
+  // The command reads the one selected INSERT; multi-selection and nested
+  // editing are not modelled, so the panel never appends a name or an id.
+  assert.equal(componentMakeUniqueCommand(), 'MAKEUNIQUE');
 });

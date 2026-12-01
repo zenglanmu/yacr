@@ -137,6 +137,7 @@ pub(crate) fn flush_pending_mesh(
     chunks: &[GpuMeshChunk],
     pipeline: &wgpu::RenderPipeline,
     pipeline_mirrored: &wgpu::RenderPipeline,
+    shadow: &crate::shadow::ShadowFrame<'_>,
 ) -> bool {
     let Some((chunk, start, end)) = pending.take() else {
         return false;
@@ -159,6 +160,8 @@ pub(crate) fn flush_pending_mesh(
         },
     );
     state.set_bind_group0(pass, bind_group, offset);
+    let shadow_binding = shadow.binding_for_chunk(chunk);
+    state.set_bind_group2_dynamic(pass, shadow_binding.0, shadow_binding.1);
     state.set_vertex_buffer(pass, 0, &mesh.vertex_buffer);
     state.set_index_buffer(pass, &mesh.index_buffer);
     pass.draw_indexed(start..end, 0, 0..1);

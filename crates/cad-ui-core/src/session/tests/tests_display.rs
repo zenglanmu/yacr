@@ -36,7 +36,24 @@ fn the_display_grammar_is_narrow_and_case_insensitive() {
             elevation: 45.0
         })
     );
-    for refused in ["ON extra", "SUN", "SUN 90", "SUN a b", "BOGUS"] {
+    assert_eq!(
+        parse_shadows_argument("cast on"),
+        Some(DisplayCommand::Cast(true))
+    );
+    assert_eq!(
+        parse_shadows_argument("CAST OFF"),
+        Some(DisplayCommand::Cast(false))
+    );
+    for refused in [
+        "ON extra",
+        "SUN",
+        "SUN 90",
+        "SUN a b",
+        "CAST",
+        "CAST maybe",
+        "CAST ON extra",
+        "BOGUS",
+    ] {
         assert_eq!(parse_shadows_argument(refused), None, "{refused:?}");
     }
     assert_eq!(parse_fog_argument(""), Some(DisplayCommand::ReportFog));
@@ -113,9 +130,72 @@ fn the_display_host_read_projects_the_document_record() {
     let session = fresh_session();
     let default = session.display();
     assert!(!default.shadows.enabled);
+    assert!(!default.shadows.cast);
     assert!(!default.fog.enabled);
     session.command("FOG ON").expect("fog on");
     assert!(session.display().fog.enabled);
+    // A native session accepts the cast request; the read projects it.
+    session.command("SHADOWS CAST ON").expect("cast on");
+    assert!(session.display().shadows.cast);
+    assert!(!session.display().shadows.enabled);
+    // The wire row names the new field, so a panel can distinguish "cast off"
+    // from "this build has no cast field".
+    let wire = serde_json::to_value(session.display()).expect("serializes");
+    assert_eq!(wire["shadows"]["cast"], serde_json::json!(true), "{wire}");
+}
+
+#[test]
+fn a_bare_shadows_report_writes_nothing_and_the_read_includes_cast() {
+    let session = fresh_session();
+    session.command("SHADOWS CAST ON").expect("cast on");
+    let revision = {
+        let c = session.core.controller.borrow();
+        c.drawing().map(|db| db.revision())
+    };
+    session.command("SHADOWS").expect("report");
+    let after = {
+        let c = session.core.controller.borrow();
+        c.drawing().map(|db| db.revision())
+    };
+    assert_eq!(revision, after, "the report is not a write");
+    assert!(session.display().shadows.cast);
+}
+
+#[test]
+fn a_dom_canvas_session_refuses_cast_on_without_writing_and_a_native_session_accepts_it() {
+    let canvas = fresh_session();
+    canvas.set_surface_mode(HostSurfaceMode::DomCanvas);
+    let revision = {
+        let c = canvas.core.controller.borrow();
+        c.drawing().map(|db| db.revision())
+    };
+    let error = canvas
+        .command("SHADOWS CAST ON")
+        .expect_err("the dom-canvas carrier has no cast-shadow pass");
+    assert!(
+        error.contains("unsupported-runtime: shadows.cast"),
+        "the refusal must be the stable marker: {error}"
+    );
+    let after = {
+        let c = canvas.core.controller.borrow();
+        c.drawing().map(|db| db.revision())
+    };
+    assert_eq!(
+        revision, after,
+        "a refused write must not move the revision"
+    );
+    assert!(!canvas.display().shadows.cast);
+    // CAST OFF is the default and stays accepted on every carrier.
+    canvas
+        .command("SHADOWS CAST OFF")
+        .expect("cast off is always accepted");
+
+    let native = fresh_session();
+    assert_eq!(native.surface_mode(), HostSurfaceMode::NativeBelow);
+    native
+        .command("SHADOWS CAST ON")
+        .expect("a native carrier accepts the cast request");
+    assert!(native.display().shadows.cast);
 }
 
 #[test]

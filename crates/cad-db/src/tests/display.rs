@@ -21,6 +21,7 @@ fn shadows_on() -> DisplaySettings {
     DisplaySettings {
         shadows: ShadowSettings {
             enabled: true,
+            cast: false,
             azimuth: 90.0,
             elevation: 30.0,
         },
@@ -176,4 +177,88 @@ fn a_malformed_or_extra_row_is_refused_with_the_stable_marker() {
         format!("{error:?}").contains("tables/display.json"),
         "{error:?}"
     );
+}
+
+#[test]
+fn a_cast_write_is_one_revision_and_is_independent_of_the_shading_switch() {
+    let mut db = empty_db();
+    let before = db.revision();
+    let cast_only = DisplaySettings {
+        shadows: ShadowSettings {
+            enabled: false,
+            cast: true,
+            ..ShadowSettings::default()
+        },
+        ..DisplaySettings::default()
+    };
+    let changes = db
+        .apply_display_settings(cast_only, TransactionId(1), "SHADOWS CAST ON")
+        .expect("apply");
+    assert_eq!(db.revision(), Revision(before.0 + 1));
+    assert!(changes.changes.is_empty(), "no geometry row moved");
+    assert!(changes.scope.tables.contains(&TableKind::Display));
+    assert_eq!(db.display_settings(), cast_only);
+    // The cast request does not turn the shading sun on.
+    assert!(!db.display_settings().shadows.enabled);
+    assert!(db.display_settings().shadows.cast);
+    assert_eq!(db.display_settings().shadows.sun_direction(), None);
+    assert!(db.display_settings().shadows.shadow_direction()[0].is_finite());
+}
+
+#[test]
+fn the_snapshot_marks_cast_shadows_and_round_trips_them() {
+    let mut db = empty_db();
+    let cast_only = DisplaySettings {
+        shadows: ShadowSettings {
+            enabled: true,
+            cast: true,
+            azimuth: 210.0,
+            elevation: 35.0,
+        },
+        ..DisplaySettings::default()
+    };
+    db.apply_display_settings(cast_only, TransactionId(1), "SHADOWS CAST ON")
+        .unwrap();
+    let snapshot = db
+        .snapshot(
+            UnitContext::drawing_units(),
+            DocumentIdentity::Temporary(1),
+            Vec::new(),
+            db.revision(),
+        )
+        .unwrap();
+    assert!(snapshot.has_display_settings());
+    assert!(snapshot.has_cast_shadows());
+    let rows = snapshot
+        .tables
+        .get(TableKind::Display)
+        .expect("table entry");
+    assert_eq!(rows[0]["shadows"]["cast"], serde_json::Value::from(true));
+    let loaded = DrawingDatabase::from_snapshot(&snapshot).unwrap();
+    assert_eq!(loaded.display_settings(), cast_only);
+}
+
+#[test]
+fn a_record_without_cast_does_not_mark_the_tier() {
+    let mut db = empty_db();
+    db.apply_display_settings(shadows_on(), TransactionId(1), "SHADOWS ON")
+        .unwrap();
+    let snapshot = db
+        .snapshot(
+            UnitContext::drawing_units(),
+            DocumentIdentity::Temporary(1),
+            Vec::new(),
+            db.revision(),
+        )
+        .unwrap();
+    assert!(snapshot.has_display_settings());
+    assert!(
+        !snapshot.has_cast_shadows(),
+        "a plain sun record keeps the minor-22 tier"
+    );
+    let rows = snapshot
+        .tables
+        .get(TableKind::Display)
+        .expect("table entry");
+    assert!(rows[0]["shadows"].get("cast").is_none(), "{rows:?}");
 }

@@ -10,11 +10,11 @@ import { DISPLAY_COMMAND, parseDisplayAnswer, readDisplay } from '../src/domains
 
 test('a full display answer keeps the host values verbatim', () => {
   const answer = parseDisplayAnswer({
-    shadows: { enabled: true, azimuth: 90, elevation: 22.5 },
+    shadows: { enabled: true, cast: true, azimuth: 90, elevation: 22.5 },
     fog: { enabled: true, start: 5, end: 50, color: [9, 8, 7] },
   });
   assert.deepEqual(answer, {
-    shadows: { enabled: true, azimuth: 90, elevation: 22.5 },
+    shadows: { enabled: true, cast: true, azimuth: 90, elevation: 22.5 },
     fog: { enabled: true, start: 5, end: 50, color: [9, 8, 7] },
   });
 });
@@ -22,7 +22,7 @@ test('a full display answer keeps the host values verbatim', () => {
 test('a sparse answer falls back to the documented defaults', () => {
   const answer = parseDisplayAnswer({ shadows: {}, fog: {} });
   assert.deepEqual(answer, {
-    shadows: { enabled: false, azimuth: 135, elevation: 45 },
+    shadows: { enabled: false, cast: false, azimuth: 135, elevation: 45 },
     fog: { enabled: false, start: 100, end: 1000, color: [200, 210, 220] },
   });
 });
@@ -33,6 +33,7 @@ test('non-numeric and out-of-range channels are normalised, not trusted', () => 
     fog: { enabled: true, start: -5, end: 12, color: [999, NaN, 3.7] },
   });
   assert.equal(answer.shadows.enabled, false);
+  assert.equal(answer.shadows.cast, false);
   assert.equal(answer.shadows.azimuth, 135);
   assert.equal(answer.shadows.elevation, 45);
   assert.equal(answer.fog.start, -5);

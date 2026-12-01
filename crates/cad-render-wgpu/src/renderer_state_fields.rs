@@ -216,6 +216,7 @@ pub(crate) struct SceneState {
     pub(crate) pulled_prefix_checkpoint: Option<PulledPrefixCheckpoint>,
     /// Pulled-cache epoch: bumped on every invalidation so an admission can
     /// reject a checkpoint built before the invalidation.
+    /// Set when a device-generation change invalidates a pulled prefix.
     pub(crate) pulled_cache_epoch: u64,
     pub(crate) progressive: bool,
     /// Display LOD: hide text-glyph geometry while the camera is moving.
@@ -367,8 +368,12 @@ pub(crate) struct RuntimeState {
     pub(crate) last_light: [f32; 4],
     /// SketchUp "Shadows" sun: a unit vector toward the document's sun, or
     /// `None` for the camera-relative key light. Uniform data only (it replaces
-    /// the frame's `light` vector); cast shadows are not implemented.
+    /// the frame's `light` vector).
     pub(crate) sun: Option<[f32; 3]>,
+    /// The document's **cast**-shadow flag for the next frames. Read by the
+    /// shadow planner, never by a scene-identity path. `false` by default, so
+    /// every existing rendered pixel and test is unchanged.
+    pub(crate) cast_shadows: bool,
     /// The frame's fog, or `None` (the default): distance fog toward `color`
     /// between `start` and `end` model units from the camera. Uniform data only.
     pub(crate) fog: Option<FrameFog>,

@@ -84,6 +84,17 @@ impl Renderer {
             image_sampler,
             mesh_sampler,
             ui_geometry,
+            shadow_layout,
+            shadow_depth_layout,
+            shadow_depth_bind_group,
+            shadow_sampler,
+            shadow_dummy_texture,
+            shadow_dummy_view,
+            shadow_uniform,
+            shadow_disabled_bind_group,
+            shadow_slot_size,
+            shadow_pipeline_batch,
+            shadow_pipeline_merged,
         } = self.build_device_pipelines(&device, &queue, &flags_layout, accelerated);
 
         // A successful attachment establishes a new device generation. No
@@ -182,6 +193,32 @@ impl Renderer {
         self.pipelines.image_texture_layout = Some(image_texture_layout);
         self.pipelines.image_sampler = Some(image_sampler);
         self.pipelines.mesh_sampler = Some(mesh_sampler);
+        // Cast-shadow resources (group 2). The 2048² map is lazy: a new device
+        // starts with no map and the disabled 1x1 group only.
+        let shadow_dummy_charge = self.gpu_charge(
+            GpuMemoryCategory::DepthTarget,
+            gpu_memory::texture_bytes(&shadow_dummy_texture),
+        );
+        let shadow_uniform_charge =
+            self.gpu_charge(GpuMemoryCategory::Uniform, shadow_uniform.size());
+        self.pipelines.shadow_layout = Some(shadow_layout);
+        self.pipelines.shadow_depth_layout = Some(shadow_depth_layout);
+        self.pipelines.shadow_depth_bind_group = Some(shadow_depth_bind_group);
+        self.pipelines.shadow_sampler = Some(shadow_sampler);
+        self.pipelines.shadow_dummy_texture = Some(shadow_dummy_texture);
+        self.pipelines.shadow_dummy_view = Some(shadow_dummy_view);
+        self.pipelines.shadow_uniform = Some(shadow_uniform);
+        self.pipelines.shadow_disabled_bind_group = Some(shadow_disabled_bind_group);
+        self.pipelines.shadow_slot_size = shadow_slot_size;
+        self.pipelines.shadow_capacity = 1;
+        self.pipelines.shadow_pipeline_batch = Some(shadow_pipeline_batch);
+        self.pipelines.shadow_pipeline_merged = Some(shadow_pipeline_merged);
+        self.pipelines.shadow_dummy_charge = Some(shadow_dummy_charge);
+        self.pipelines.shadow_uniform_charge = Some(shadow_uniform_charge);
+        self.pipelines.shadow_map = None;
+        self.pipelines.shadow_map_view = None;
+        self.pipelines.shadow_map_bind_group = None;
+        self.pipelines.shadow_map_charge = None;
         self.gpu.active_backend = Some(caps.actual);
         self.state.device_generation += 1;
         // A new device generation invalidates any page-cost knowledge.

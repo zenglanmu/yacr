@@ -143,33 +143,6 @@ pub fn selection_entity_flags(
         diagnostics: Vec::new(),
         completeness: Completeness::Complete,
     };
-    let resolve = |reference: &SelectionRef, bits: u32, out: &mut EntityFlagScene| {
-        if crate::picking::resolve_pick_transform(database, document, reference).is_none() {
-            let message = format!(
-                "selected entity {} is not present in the document",
-                reference.entity.0
-            );
-            out.diagnostics.push(Diagnostic {
-                object: None,
-                code: "highlight.unresolved".into(),
-                message: message.clone(),
-            });
-            out.completeness = out
-                .completeness
-                .clone()
-                .combine(Completeness::Missing(vec![message]));
-            return;
-        }
-        match out
-            .flags
-            .iter_mut()
-            .find(|(existing, _)| same_entity_instance(existing, reference))
-        {
-            Some(entry) => entry.1 |= bits,
-            None => out.flags.push((reference.clone(), bits)),
-        }
-    };
-
     if inputs.visibility.selection_highlight {
         for reference in inputs
             .selection
@@ -177,7 +150,13 @@ pub fn selection_entity_flags(
             .iter()
             .filter(|reference| reference.sub_element.is_none())
         {
-            resolve(reference, cad_scene::FLAG_SELECTED, &mut out);
+            resolve_entity_flag(
+                database,
+                document,
+                reference,
+                cad_scene::FLAG_SELECTED,
+                &mut out,
+            );
         }
     }
     for reference in inputs
@@ -186,7 +165,13 @@ pub fn selection_entity_flags(
         .iter()
         .filter(|reference| reference.sub_element.is_none())
     {
-        resolve(reference, cad_scene::FLAG_HOVERED, &mut out);
+        resolve_entity_flag(
+            database,
+            document,
+            reference,
+            cad_scene::FLAG_HOVERED,
+            &mut out,
+        );
     }
     for reference in inputs
         .hidden
@@ -194,9 +179,125 @@ pub fn selection_entity_flags(
         .iter()
         .filter(|reference| reference.sub_element.is_none())
     {
-        resolve(reference, cad_scene::FLAG_HIDDEN, &mut out);
+        resolve_entity_flag(
+            database,
+            document,
+            reference,
+            cad_scene::FLAG_HIDDEN,
+            &mut out,
+        );
     }
     out
+}
+
+/// The members a whole-entity `INSERT` selection expands to, or `None` when the
+/// reference is not a structurally placed insert.
+///
+/// A block reference has no pick item of its own (picking always resolves the
+/// expanded members), so the flags path must expand it the same way. The
+/// placement is validated here — model space at the root, membership for every
+/// nested step, bounded depth — without computing a transform the flags never
+/// use.
+fn insert_members(
+    database: &DrawingDatabase,
+    document: DocumentId,
+    reference: &SelectionRef,
+) -> Option<Vec<EntityId>> {
+    if reference.document != document || reference.sub_element.is_some() {
+        return None;
+    }
+    let entity = database.entity(reference.entity)?;
+    let cad_domain::SemanticGeometry::Insert { block, .. } = &entity.geometry else {
+        return None;
+    };
+    if reference.instance.0.len() >= cad_db::MAX_INSTANCE_DEPTH {
+        return None;
+    }
+    let mut scope: Option<cad_domain::BlockId> = None;
+    for insert_id in &reference.instance.0 {
+        let insert = database.entity(*insert_id)?;
+        let cad_domain::SemanticGeometry::Insert { block: inner, .. } = &insert.geometry else {
+            return None;
+        };
+        match scope {
+            None => {
+                if insert.space != cad_domain::SpaceId::Model {
+                    return None;
+                }
+            }
+            Some(parent) => {
+                if !database
+                    .block_entities(parent)
+                    .iter()
+                    .any(|candidate| candidate.id == *insert_id)
+                {
+                    return None;
+                }
+            }
+        }
+        scope = Some(*inner);
+    }
+    if let Some(parent) = scope {
+        if !database
+            .block_entities(parent)
+            .iter()
+            .any(|candidate| candidate.id == reference.entity)
+        {
+            return None;
+        }
+    }
+    database
+        .block(*block)
+        .map(|definition| definition.entities.clone())
+}
+
+/// Resolve one entity-level ref into renderer flags, expanding a block reference
+/// into the member placements it actually draws.
+fn resolve_entity_flag(
+    database: &DrawingDatabase,
+    document: DocumentId,
+    reference: &SelectionRef,
+    bits: u32,
+    out: &mut EntityFlagScene,
+) {
+    if let Some(members) = insert_members(database, document, reference) {
+        let mut path = reference.instance.0.clone();
+        path.push(reference.entity);
+        for member in members {
+            let child = SelectionRef {
+                document: reference.document,
+                entity: member,
+                instance: cad_domain::InstancePath(path.clone()),
+                sub_element: None,
+            };
+            resolve_entity_flag(database, document, &child, bits, out);
+        }
+        return;
+    }
+    if crate::picking::resolve_pick_transform(database, document, reference).is_none() {
+        let message = format!(
+            "selected entity {} is not present in the document",
+            reference.entity.0
+        );
+        out.diagnostics.push(Diagnostic {
+            object: None,
+            code: "highlight.unresolved".into(),
+            message: message.clone(),
+        });
+        out.completeness = out
+            .completeness
+            .clone()
+            .combine(Completeness::Missing(vec![message]));
+        return;
+    }
+    match out
+        .flags
+        .iter_mut()
+        .find(|(existing, _)| same_entity_instance(existing, reference))
+    {
+        Some(entry) => entry.1 |= bits,
+        None => out.flags.push((reference.clone(), bits)),
+    }
 }
 
 /// Whether two refs name the same entity reached through the same instance

@@ -97,6 +97,7 @@ impl Renderer {
         mesh_pipeline: &wgpu::RenderPipeline,
         transparent: bool,
         fallbacks: &mut Vec<ResourceKey>,
+        shadow: (&wgpu::BindGroup, u32),
     ) {
         let batch = &self.scene.batches[index];
         // A PBR batch takes the dedicated `mesh_pbr` channel on every tier: it is
@@ -116,6 +117,7 @@ impl Renderer {
                     pipeline,
                     layout != PbrVertexLayout::Flat,
                     layout == PbrVertexLayout::Full,
+                    shadow,
                 );
                 return;
             }
@@ -135,6 +137,7 @@ impl Renderer {
                 texture_bind_group,
                 line_pipeline,
                 pipeline,
+                shadow,
             );
             return;
         }
@@ -151,6 +154,7 @@ impl Renderer {
             uniform_offset,
             line_pipeline,
             mesh_pipeline,
+            Some(shadow),
         );
     }
 
@@ -186,6 +190,7 @@ impl Renderer {
         mesh_pipeline_merged_mirrored: &wgpu::RenderPipeline,
         image_pipeline: &wgpu::RenderPipeline,
         unit_quad_buffer: &wgpu::Buffer,
+        shadow: &super::ShadowFrame<'_>,
     ) -> EncodeOutcome {
         let mut encode_state = EncodeState::new();
         // The frame's clear colour, in the attachment's linear channel space. It
@@ -312,6 +317,7 @@ impl Renderer {
                     line_pipeline,
                     mesh_pipeline,
                     mesh_pipeline_mirrored,
+                    shadow,
                 );
             } else {
                 self.encode_universal_opaque(
@@ -332,6 +338,7 @@ impl Renderer {
                     mesh_pipeline_mirrored,
                     mesh_pipeline_merged,
                     mesh_pipeline_merged_mirrored,
+                    shadow,
                 );
             }
             // Pass 2 — transparent, back-to-front. Depth writes are off so each
@@ -355,6 +362,7 @@ impl Renderer {
                     },
                     true,
                     &mut counters.mesh_texture_fallbacks,
+                    shadow.binding_for_batch(i),
                 );
             }
             // Pass 3 — raster images, after opaque/transparent geometry. Full

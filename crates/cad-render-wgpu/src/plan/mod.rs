@@ -20,6 +20,7 @@ mod page_plan;
 mod pick;
 mod projection;
 mod shaders;
+mod shadow;
 mod tier;
 mod uniforms;
 
@@ -50,5 +51,6 @@ pub(crate) use page_plan::*;
 pub(crate) use pick::*;
 pub(crate) use projection::*;
 pub(crate) use shaders::*;
+pub(crate) use shadow::*;
 pub(crate) use tier::*;
 pub(crate) use uniforms::*;

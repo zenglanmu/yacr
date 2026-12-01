@@ -1,6 +1,8 @@
 //! The display tier (`.ymodel` minor 22): a document with a
 //! `tables/display.json` record is stamped 22; an ordinary document keeps its
-//! lower minor, and a pre-22 archive still opens with the default record.
+//! lower minor, and a pre-22 archive still opens with the default record. A
+//! record that asks for cast shadows is the newer minor-56 tier, and a crafted
+//! pre-56 archive carrying the flag is refused instead of losing the request.
 
 mod common;
 
@@ -49,6 +51,7 @@ fn display_row() -> Value {
     DisplaySettings {
         shadows: ShadowSettings {
             enabled: true,
+            cast: false,
             azimuth: 90.0,
             elevation: 30.0,
         },
@@ -62,7 +65,24 @@ fn display_row() -> Value {
     .to_json()
 }
 
+fn cast_display_row() -> Value {
+    DisplaySettings {
+        shadows: ShadowSettings {
+            enabled: false,
+            cast: true,
+            azimuth: 90.0,
+            elevation: 30.0,
+        },
+        ..DisplaySettings::default()
+    }
+    .to_json()
+}
+
 fn snapshot(with_display: bool) -> DocumentSnapshot {
+    snapshot_with_row(with_display.then(display_row))
+}
+
+fn snapshot_with_row(row: Option<Value>) -> DocumentSnapshot {
     let mut document = DocumentSnapshot {
         header: header(),
         revision: Revision(1),
@@ -74,8 +94,8 @@ fn snapshot(with_display: bool) -> DocumentSnapshot {
         resource_names: Default::default(),
         resource_sources: Default::default(),
     };
-    if with_display {
-        document.tables.set(TableKind::Display, vec![display_row()]);
+    if let Some(row) = row {
+        document.tables.set(TableKind::Display, vec![row]);
     }
     document
 }
@@ -119,6 +139,7 @@ fn a_display_record_is_written_at_minor_twenty_two_and_reads_back() {
     );
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_display_settings());
+    assert!(!loaded.snapshot.has_cast_shadows());
     let rows = loaded
         .snapshot
         .tables
@@ -156,6 +177,77 @@ fn a_minor_above_the_ceiling_is_refused() {
     let error = ZipDocumentStore::new()
         .read(&mut source)
         .expect_err("a newer minor is refused");
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{error}"
+    );
+}
+
+#[test]
+fn a_cast_shadow_request_is_written_at_minor_fifty_six_and_reads_back() {
+    let bytes = write_bytes(&snapshot_with_row(Some(cast_display_row())));
+    assert_eq!(
+        minor_of(&bytes),
+        56,
+        "a cast-shadow request is the minor-56 tier"
+    );
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_cast_shadows());
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Display)
+        .expect("table entry");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["shadows"]["cast"], Value::from(true));
+    assert_eq!(rows[0]["shadows"]["enabled"], Value::from(false));
+}
+
+#[test]
+fn a_crafted_minor_fifty_five_archive_with_cast_is_refused() {
+    // The writer stamps 56; lowering the manifest to 55 simulates an archive
+    // written before the flag existed while still carrying it.
+    let bytes = with_minor(
+        &write_bytes(&snapshot_with_row(Some(cast_display_row()))),
+        55,
+    );
+    let mut source = MemorySource::new(bytes);
+    let error = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("a pre-56 archive must not carry the cast flag");
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{error}"
+    );
+    assert!(format!("{error}").contains("cast"), "{error}");
+}
+
+#[test]
+fn a_scene_display_snapshot_with_cast_still_raises_the_tier() {
+    // The live document may switch cast off after a scene captured it on. The
+    // scene row keeps the field, so the archive is still a minor-56 document;
+    // a pre-56 reader must not meet the key inside a minor-24 scene row.
+    let mut snapshot = snapshot_with_row(Some(DisplaySettings::default().to_json()));
+    snapshot.tables.set(
+        TableKind::Scenes,
+        vec![serde_json::json!({"display": cast_display_row()})],
+    );
+    let bytes = write_bytes(&snapshot);
+    assert_eq!(
+        minor_of(&bytes),
+        56,
+        "a scene display snapshot with cast is the minor-56 tier"
+    );
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_cast_shadows());
+
+    let bytes = with_minor(&bytes, 24);
+    let mut source = MemorySource::new(bytes);
+    let error = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("a pre-56 archive must not carry a scene cast flag");
     assert_eq!(
         error.marker,
         cad_domain::ymodel::markers::UNSUPPORTED_MINOR,

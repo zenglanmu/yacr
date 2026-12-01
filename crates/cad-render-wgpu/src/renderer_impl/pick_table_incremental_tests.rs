@@ -45,6 +45,10 @@ fn gpu_batch(pick_key: u32, sources: Vec<SelectionRef>) -> GpuBatch {
         upload_bytes: 0,
         pick_key,
         z_range: [0.0, 0.0],
+        aabb: WorldAabb {
+            min: [0.0; 3],
+            max: [0.0; 3],
+        },
         sources,
         // No device buffers are charged: these fixtures carry CPU data only.
         vertex_charge: None,

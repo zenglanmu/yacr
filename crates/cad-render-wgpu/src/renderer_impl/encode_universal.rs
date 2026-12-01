@@ -29,6 +29,7 @@ impl Renderer {
         mesh_pipeline_mirrored: &wgpu::RenderPipeline,
         mesh_pipeline_merged: &wgpu::RenderPipeline,
         mesh_pipeline_merged_mirrored: &wgpu::RenderPipeline,
+        shadow: &crate::shadow::ShadowFrame<'_>,
     ) {
         let mut pending: Option<(usize, u32, u32)> = None;
         let mut pending_mesh: Option<(usize, u32, u32)> = None;
@@ -54,6 +55,7 @@ impl Renderer {
                     &self.scene.mesh_chunks,
                     mesh_pipeline_merged,
                     mesh_pipeline_merged_mirrored,
+                    shadow,
                 ) {
                     counters.mesh_draws += 1;
                 }
@@ -137,6 +139,7 @@ impl Renderer {
                     &self.scene.mesh_chunks,
                     mesh_pipeline_merged,
                     mesh_pipeline_merged_mirrored,
+                    shadow,
                 ) {
                     counters.mesh_draws += 1;
                 }
@@ -182,6 +185,7 @@ impl Renderer {
                     },
                     false,
                     &mut counters.mesh_texture_fallbacks,
+                    shadow.binding_for_batch(i),
                 );
                 continue;
             }
@@ -215,6 +219,7 @@ impl Renderer {
                         &self.scene.mesh_chunks,
                         mesh_pipeline_merged,
                         mesh_pipeline_merged_mirrored,
+                        shadow,
                     ) {
                         counters.mesh_draws += 1;
                     }
@@ -311,6 +316,7 @@ impl Renderer {
                             &self.scene.mesh_chunks,
                             mesh_pipeline_merged,
                             mesh_pipeline_merged_mirrored,
+                            shadow,
                         )
                     {
                         counters.mesh_draws += 1;
@@ -371,6 +377,7 @@ impl Renderer {
                         &self.scene.mesh_chunks,
                         mesh_pipeline_merged,
                         mesh_pipeline_merged_mirrored,
+                        shadow,
                     ) {
                         counters.mesh_draws += 1;
                     }
@@ -399,6 +406,7 @@ impl Renderer {
             &self.scene.mesh_chunks,
             mesh_pipeline_merged,
             mesh_pipeline_merged_mirrored,
+            shadow,
         ) {
             counters.mesh_draws += 1;
         }

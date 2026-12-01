@@ -329,6 +329,7 @@ impl Renderer {
                             } else {
                                 &mesh_pipeline
                             },
+                            None,
                         );
                     }
                     PickDraw::LineRun(stream, start, count) => {

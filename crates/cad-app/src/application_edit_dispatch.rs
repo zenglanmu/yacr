@@ -115,6 +115,7 @@ impl Application {
             | CommandId::MLeader
             | CommandId::TextEdit
             | CommandId::InsertBlock
+            | CommandId::MakeUnique
             | CommandId::InsertComponent
             | CommandId::Mate
             | CommandId::DelMate

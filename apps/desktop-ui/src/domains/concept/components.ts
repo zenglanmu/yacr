@@ -25,3 +25,15 @@ export function componentDefineCommand(name: unknown): string | null {
   const trimmed = commandName(name);
   return trimmed === null ? null : `BLOCK ${trimmed}`;
 }
+
+/**
+ * `MAKEUNIQUE` for the "make unique" action.
+ *
+ * The command reads the current selection: it clones the one selected INSERT's
+ * block definition and retargets only that instance. Multi-selection and nested
+ * (block-member) editing are not modelled, so the panel always dispatches the
+ * bare selector and lets the command layer refuse by name.
+ */
+export function componentMakeUniqueCommand(): string {
+  return 'MAKEUNIQUE';
+}

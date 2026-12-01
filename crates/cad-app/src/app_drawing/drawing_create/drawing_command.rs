@@ -33,6 +33,7 @@ impl Application {
             CommandId::MLeader => self.create_mleader(session, command),
             CommandId::TextEdit => self.edit_text(command),
             CommandId::InsertBlock => self.insert_block(session, command),
+            CommandId::MakeUnique => self.make_unique(session, command),
             CommandId::InsertComponent => self.insert_component(session, command),
             CommandId::Mate => self.apply_mate(session, command),
             CommandId::DelMate => self.delete_mates(session, command),

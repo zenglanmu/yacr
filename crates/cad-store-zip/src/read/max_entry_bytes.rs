@@ -1,6 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use crate::minor::FORMAT_MINOR_MATERIAL_TEXTURES;
+use crate::minor::{FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_MATERIAL_TEXTURES};
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
 ///
@@ -72,6 +72,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // A lower-minor archive that asks for cast shadows came from a writer that
+    // did not model the flag: keeping it would silently accept a document no
+    // reader of that minor could have produced, and dropping it would lose the
+    // request. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_CAST_SHADOWS && snapshot.has_cast_shadows() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but the display record asks for cast \
+                 shadows, a flag that only minor {FORMAT_MINOR_CAST_SHADOWS} models; refusing \
+                 rather than silently keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
     // A lower-minor archive that carries a material `texture` row came from a
     // writer that did not model the field: keeping it would silently accept a
     // document no reader of that minor could have produced, and dropping it

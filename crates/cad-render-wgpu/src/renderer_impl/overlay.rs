@@ -433,6 +433,20 @@ impl Renderer {
             |pipelines| &pipelines.image,
         );
         let unit_quad_buffer = self.pipelines.unit_quad_buffer.as_ref().expect("unit quad");
+        // Overlay geometry never casts or samples shadows: bind the disabled
+        // group so every mesh pipeline layout is satisfied and `shadow_factor`
+        // returns 1.0.
+        let disabled_shadow = self
+            .pipelines
+            .shadow_disabled_bind_group
+            .as_ref()
+            .expect("shadow disabled bind group");
+        let shadow_frame = crate::shadow::ShadowFrame {
+            plan: None,
+            active: disabled_shadow,
+            disabled: disabled_shadow,
+            slot_size: self.pipelines.shadow_slot_size,
+        };
         let outcome = self.encode_frame(
             device,
             overlay_view,
@@ -463,6 +477,7 @@ impl Renderer {
             mesh_pipeline_merged_mirrored,
             image_pipeline,
             unit_quad_buffer,
+            &shadow_frame,
         );
         let submission = queue.submit(Some(outcome.encoder.finish()));
         OverlayOutcome {

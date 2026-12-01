@@ -26,6 +26,7 @@
 //! | weld symbols (`tables/weldment-symbols.json`) | `53` | the symbol rows |
 //! | named BOM templates (`tables/bom-templates.json`) | `54` | the preset rows |
 //! | material textures (`texture` in `tables/materials.json`) | `55` | the material texture key |
+//! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
 //! | POINT coordinate rows (`tables/constraints.json`) | `36` | the point drives |
 //! | end-point coordinate rows (`tables/constraints.json`) | `35` | the end-point drives |
@@ -84,9 +85,10 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
+        assert_eq!(FORMAT_MINOR_CAST_SHADOWS, cad_domain::ymodel::FORMAT_MINOR);
         assert_eq!(
             FORMAT_MINOR_MATERIAL_TEXTURES,
-            cad_domain::ymodel::FORMAT_MINOR
+            FORMAT_MINOR_CAST_SHADOWS - 1
         );
         assert_eq!(
             FORMAT_MINOR_BOM_TEMPLATES,
@@ -196,10 +198,11 @@ mod format_minor_plain;
 pub(crate) use format_minor_plain::{
     document_minor, FORMAT_MINOR_APPLICATION_DOMAIN, FORMAT_MINOR_BIM, FORMAT_MINOR_BIM_ELEMENTS,
     FORMAT_MINOR_BLOCK_ATTRIBUTES, FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES,
-    FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_COORDINATE_DIMENSIONS, FORMAT_MINOR_DISPLAY,
-    FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
-    FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS,
-    FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_COORDINATE_DIMENSIONS,
+    FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS,
+    FORMAT_MINOR_DRAWING_BOM_DERIVED, FORMAT_MINOR_DRAWING_BOM_TEMPLATE,
+    FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_FEATURES,
+    FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES,
     FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_MATERIALS,
     FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES,

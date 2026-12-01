@@ -285,13 +285,12 @@ Linux X11/XWayland 的 `dom-canvas` wasm（`scripts/build-canvas-wasm.sh` 传 `a
   参数化的 `tables/parameters.json` 与元素行**可选** `params` 块（ADR-0043 P0）再提到 **8**；
   P1 的 `neg`/`pow`/`fn`/`if` 表达式与 `tables/configurations.json`、P2 的
   `tables/features.json`、P3 的 `tables/relations.json` 依次提到 **9 / 10 / 11**；
-  写入时按文档内容取 **11 / 10 / 9 / 8 / 7 / 5 / 4**（有 in-context 关系 → 11；有特征定义 → 10；
-  有 P1 表达式/配置 → 9；有参数 → 8；有 BIM 元素/定义/关系 → 7；只有资源 → 5；否则 → 4）；
-  **6 是只读旧档**，本构建能打开 minor-6 归档但再保存一律写当前档。
-  minor ≤ 10 的归档仍可打开（缺 `bim` 键 → `None`、缺定义表 → 空定义、缺关系表 → 空关系；
-  缺 `params` 键 → 无绑定、缺参数表 → 空参数；缺配置/特征/关系表 → 空表；
-  缺 `pbr` → `None`；缺 UV/纹理按空/无解码；缺 `embed_resources` → `false`）；
-  minor > 11 的归档按 `ymodel.unsupported_minor` 拒绝打开（不静默丢字段）。BIM 块、定义表与关系表的预算
+  其后的逐档新增（材质行纹理 **55**、太阳投射阴影开关 `shadows.cast` **56** 等）以
+  `AGENTS.md` 的 `.ymodel` 档位链为准，当前顶档 **56**。
+  写入按文档内容取**最低可表示档位**；缺字段按默认解码（缺 `bim` → `None`、缺 `params` → 无绑定、
+  缺 `pbr` → `None`、缺 UV/纹理按空、缺 `embed_resources` → `false`、缺 `shadows.cast` → `false`）；
+  **6 是只读旧档**；高于顶档、或低档携带只有更高档才建模的字段，按
+  `ymodel.unsupported_minor` 拒绝打开（不静默丢字段）。BIM 块、定义表与关系表的预算
   （定义/关系各 100 000 行、各 32 MiB 编码体积、单元素 64 PSet / 每 PSet 256 属性 / 字符串 4 KiB）在
   **写读两侧都强制**，超限是显式拒绝而不是截断，稳定标记 `ymodel.bim.invalid` /
   `ymodel.bim.budget_exceeded` / `ymodel.bim.dangling_reference`。
@@ -792,7 +791,8 @@ Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增
 |---|---|---|
 | LINE / CIRCLE / ARC | 创建（点捕获或几何直通）；`CIRCLE 2P`/`CIRCLE 3P`/`CIRCLE D`（2026-11-01，多词 canonical）分别按直径两端点、三点外接圆、圆心+直径距离创建一个 `Circle` | 退化/共线/非有限输入显式拒绝；`CIRCLE D` 的拾取距离是**直径**，半径 = 距离/2 |
 | XLINE / RAY | 创建有界构造线：两点 → 有限 `Line`（type-key `AcDbXline`/`AcDbRay`），裁到模型包围盒（外扩 5%/至少 1.0）或默认 1000 盒；一条事务/一步撤销 | **不是无限几何**；方向退化/出界/非有限点按名拒绝；导出写 `LINE`（`Converted`）；无 3D/OCS 版本 |
-| INSERT | 创建块参照（**点-后-名**：先拾取插入点，再输入**本图已有块**的名称；`T(插入点)·T(−块基点)`，type-key `AcDbBlockReference`，活动图层/模型空间，一条事务/一步撤销） | **无块表写入**（只读块定义 + 名称/基点元数据）；无块选择器/palette、比例/旋转/属性值/动态块参数；未知名称/缺元数据/空名/换行/非有限点按名拒绝；`WBLOCK` 为具名拒绝（未实现单文件写出；`PASTEBLOCK` 已实现 v1） |
+| INSERT | 创建块参照（**点-后-名**：先拾取插入点，再输入**本图已有块**的名称；`T(插入点)·T(−块基点)`，type-key `AcDbBlockReference`，活动图层/模型空间，一条事务/一步撤销） | **INSERT 本身不写块表**（块定义仍按名只读；块表写入见 `BLOCK`/`MAKEUNIQUE`）；无块选择器/palette、比例/旋转/属性值/动态块参数；未知名称/缺元数据/空名/换行/非有限点按名拒绝；`WBLOCK` 为具名拒绝（未实现单文件写出；`PASTEBLOCK` 已实现 v1） |
+| MAKEUNIQUE | **组件“设为唯一”**：选中**一个**可直接寻址的模型空间块参照，克隆其块定义为 `"<源> unique"`（再 `"<源> unique 2"`…，对 `block_by_name` 做精确/ASCII 大小写不敏感去重，扫描有界）；每个成员分配新 entity id、几何/图层/绘制顺序逐位保留并移入 `SpaceId::Block(new)`，嵌套 INSERT 保留原嵌套块；只把该参照改指向新定义（变换/图层/绘制顺序/实例属性值保留）；定义 + 成员 + 参照更新为一条事务/一步撤销，撤销恢复原定义与参照。命令名 `MAKEUNIQUE`（Work-only），诊断 `drawing.makeunique` | 只接受**一个模型空间 INSERT**：空/多选 `makeunique.selection`、非 INSERT `makeunique.not_insert`、实例路径/子元素 `makeunique.not_addressable`、图纸空间/块成员 `makeunique.space`、缺定义 `makeunique.block_missing`、无名称/基点 `makeunique.unnamed_block`、动态可见性 `makeunique.dynamic_visibility`、名称耗尽 `makeunique.name_exhausted`，全部写前拒绝；无组件缩略图/替换/嵌套就地编辑（面板提示写明）；`.ymodel` 档位不变（只写既有块表/实体行） |
 | BLOCK | **选择 → 基点 → 名称**（终端文本）：选中模型空间顶层实体写入新块定义并移入 `SpaceId::Block`，几何**逐位保留**、只改空间；元数据存基点；参照为 identity `T(基点)·T(−基点)`，后续 `INSERT` 仍按 `T(I)·T(−基点)`；一条事务/一步撤销，块级 undo 补丁 | **块属性模型按 ADR-0055 正在实现**（ATTDEF/ATTRIB/值编辑/提取；在实现与契约落地前仍按名拒绝/只读）；动态块参数、retain/delete 选择、块选择器；重名（精确/ASCII 大小写不敏感）、实例路径/子元素、图纸空间/块成员、空/换行/非法名称、非有限基点、锁定图层按名拒绝 |
 | MOVE | 平移选择（折叠重复 ref） | 不可变换几何整条拒绝，不静默丢弃。**`SPLINE` 自 2026-10-26 起可平移**：NURBS 曲线是**仿射不变**的（映射每个控制点、`degree`/`knots`/`weights` 逐字复制 = 曲线的精确仿射像），`cad-db` 的 `transform_geometry` 不再按种类拒绝样条 |
 | COPY | 复制（新 id） | 同上（含 `SPLINE` 可变换）；按对象样式覆盖无法复制时记 `drawing.copy.style`（副本继承图层样式） |

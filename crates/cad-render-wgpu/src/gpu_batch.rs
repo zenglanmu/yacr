@@ -90,6 +90,11 @@ pub(crate) struct GpuBatch {
     /// resident batches (see [`plan::OrthoDepth`]), so a solid's world-z extent
     /// maps into the depth range instead of being clipped by it.
     pub(crate) z_range: [f32; 2],
+    /// World-space AABB of this batch's geometry, captured at upload. Only the
+    /// cast-shadow planner reads it (a batch converted to a merged chunk owns no
+    /// per-batch geometry and uses its chunk's box instead); it is retained so
+    /// the light-space frustum can be built without walking vertex buffers.
+    pub(crate) aabb: WorldAabb,
     /// The full `SelectionRef` list this batch's fragments can belong to,
     /// preserved so the CPU-side pick table can return the whole `u128` identity
     /// (the scene builder may concatenate several entities into one batch).

@@ -92,6 +92,9 @@ pub(crate) struct EncodeState {
     last_bind_group0: Option<wgpu::BindGroup>,
     last_bind_offset0: u32,
     last_bind_group2: Option<wgpu::BindGroup>,
+    last_bind_offset2: u32,
+    last_bind_group2_dynamic: bool,
+    last_bind_group3: Option<wgpu::BindGroup>,
     /// Last bound buffer per vertex slot. Five slots cover every pipeline in
     /// this crate: 0 position (or the shared unit quad), 1 normal / instance
     /// stream, 2 colour, 3 UV0 (textured/PBR mesh), 4 tangent (PBR mesh).
@@ -106,6 +109,9 @@ impl EncodeState {
             last_bind_group0: None,
             last_bind_offset0: u32::MAX,
             last_bind_group2: None,
+            last_bind_offset2: u32::MAX,
+            last_bind_group2_dynamic: false,
+            last_bind_group3: None,
             last_vertex: [None, None, None, None, None],
             last_index: None,
         }
@@ -165,11 +171,51 @@ impl EncodeState {
         pass: &mut wgpu::RenderPass<'_>,
         bind_group: &wgpu::BindGroup,
     ) {
-        if self.last_bind_group2.as_ref() == Some(bind_group) {
+        if self.last_bind_group2.as_ref() == Some(bind_group)
+            && self.last_bind_offset2 == 0
+            && !self.last_bind_group2_dynamic
+        {
             return;
         }
         pass.set_bind_group(2, bind_group, &[]);
         self.last_bind_group2 = Some(bind_group.clone());
+        self.last_bind_offset2 = 0;
+        self.last_bind_group2_dynamic = false;
+        self.tally.set_bind_group_calls += 1;
+    }
+
+    /// Bind group 2 with a dynamic offset (the per-object cast-shadow uniform).
+    pub(crate) fn set_bind_group2_dynamic(
+        &mut self,
+        pass: &mut wgpu::RenderPass<'_>,
+        bind_group: &wgpu::BindGroup,
+        offset: u32,
+    ) {
+        if self.last_bind_group2.as_ref() == Some(bind_group)
+            && self.last_bind_offset2 == offset
+            && self.last_bind_group2_dynamic
+        {
+            return;
+        }
+        pass.set_bind_group(2, bind_group, &[offset]);
+        self.last_bind_group2 = Some(bind_group.clone());
+        self.last_bind_offset2 = offset;
+        self.last_bind_group2_dynamic = true;
+        self.tally.set_bind_group_calls += 1;
+    }
+
+    /// Bind the mesh material texture (group 3 of the textured/PBR pipelines;
+    /// group 2 is the cast-shadow state).
+    pub(crate) fn set_bind_group3(
+        &mut self,
+        pass: &mut wgpu::RenderPass<'_>,
+        bind_group: &wgpu::BindGroup,
+    ) {
+        if self.last_bind_group3.as_ref() == Some(bind_group) {
+            return;
+        }
+        pass.set_bind_group(3, bind_group, &[]);
+        self.last_bind_group3 = Some(bind_group.clone());
         self.tally.set_bind_group_calls += 1;
     }
 
@@ -209,6 +255,7 @@ impl EncodeState {
 /// The caller chooses the mesh pipeline (opaque vs transparent, mirrored vs
 /// normal); line and `MeshEdges` topologies always use the line pipeline. A mesh
 /// batch also draws its optional wireframe overlay.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_batch(
     pass: &mut wgpu::RenderPass<'_>,
     state: &mut EncodeState,
@@ -217,6 +264,7 @@ pub(crate) fn draw_batch(
     uniform_offset: u32,
     line_pipeline: &wgpu::RenderPipeline,
     mesh_pipeline: &wgpu::RenderPipeline,
+    shadow: Option<(&wgpu::BindGroup, u32)>,
 ) {
     match batch.topology {
         // Line geometry (`Lines` and `MeshEdges`) is uploaded pre-expanded into
@@ -242,6 +290,9 @@ pub(crate) fn draw_batch(
             if draw_plan.triangles {
                 state.set_pipeline(pass, mesh_pipeline);
                 state.set_bind_group0(pass, bind_group, uniform_offset);
+                if let Some((shadow_group, shadow_offset)) = shadow {
+                    state.set_bind_group2_dynamic(pass, shadow_group, shadow_offset);
+                }
                 state.set_vertex_buffer(pass, 0, vertices);
                 if let Some(normals) = &batch.normals {
                     state.set_vertex_buffer(pass, 1, normals);
@@ -295,6 +346,7 @@ pub(crate) fn draw_batch_textured(
     texture_bind_group: &wgpu::BindGroup,
     line_pipeline: &wgpu::RenderPipeline,
     mesh_pipeline: &wgpu::RenderPipeline,
+    shadow: (&wgpu::BindGroup, u32),
 ) {
     let Some(vertices) = batch.vertices.as_ref() else {
         return;
@@ -306,7 +358,8 @@ pub(crate) fn draw_batch_textured(
     if draw_plan.triangles {
         state.set_pipeline(pass, mesh_pipeline);
         state.set_bind_group0(pass, bind_group, uniform_offset);
-        state.set_bind_group2(pass, texture_bind_group);
+        state.set_bind_group2_dynamic(pass, shadow.0, shadow.1);
+        state.set_bind_group3(pass, texture_bind_group);
         state.set_vertex_buffer(pass, 0, vertices);
         if let Some(normals) = &batch.normals {
             state.set_vertex_buffer(pass, 1, normals);
@@ -358,6 +411,7 @@ pub(crate) fn draw_batch_pbr(
     mesh_pipeline: &wgpu::RenderPipeline,
     bind_uv: bool,
     bind_tangent: bool,
+    shadow: (&wgpu::BindGroup, u32),
 ) {
     let Some(vertices) = batch.vertices.as_ref() else {
         return;
@@ -366,7 +420,8 @@ pub(crate) fn draw_batch_pbr(
     if draw_plan.triangles {
         state.set_pipeline(pass, mesh_pipeline);
         state.set_bind_group0(pass, bind_group, uniform_offset);
-        state.set_bind_group2(pass, pbr_bind_group);
+        state.set_bind_group2_dynamic(pass, shadow.0, shadow.1);
+        state.set_bind_group3(pass, pbr_bind_group);
         state.set_vertex_buffer(pass, 0, vertices);
         if let Some(normals) = &batch.normals {
             state.set_vertex_buffer(pass, 1, normals);

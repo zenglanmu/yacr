@@ -238,6 +238,9 @@ impl Renderer {
         self.targets.flags_texture_charge = None;
         self.targets.flags_ctl_charge = None;
         self.targets.pulled_camera_charge = None;
+        self.pipelines.shadow_dummy_charge = None;
+        self.pipelines.shadow_uniform_charge = None;
+        self.pipelines.shadow_map_charge = None;
     }
 
     /// Create a texture, classifying a device out-of-memory report as the explicit

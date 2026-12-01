@@ -41,6 +41,10 @@ fn overlay_batch(draw_order: i64) -> GpuBatch {
         upload_bytes: 0,
         pick_key: 0,
         z_range: [0.0, 0.0],
+        aabb: WorldAabb {
+            min: [0.0; 3],
+            max: [0.0; 3],
+        },
         sources: Vec::new(),
         vertex_charge: None,
         index_charge: None,

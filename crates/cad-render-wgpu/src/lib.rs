@@ -166,7 +166,9 @@ mod pbr_texture;
 mod pick;
 mod plan;
 mod renderer_impl;
+mod shadow;
 pub(crate) use cull::{ChunkCull, WorldAabb};
+pub(crate) use shadow::{ShadowFrame, ShadowPlan};
 mod mask_coverage;
 pub(crate) use gpu_batch::GpuBatch;
 pub(crate) use mask_coverage::MaskCoverage;
@@ -176,6 +178,11 @@ pub(crate) use plan::*;
 // Private accelerated-tier GPU contracts for the pulled-prefix fast path. Test
 // only (it reads private renderer state and needs a real device); native only,
 // like `headless`.
+/// Native GPU contract for the cast-shadow pass: a lit ground plane darkens
+/// under an elevated occluder when the document sun casts, on both the merged
+/// chunk and per-batch shadow pipelines.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod cast_shadow_gpu_tests;
 /// Native GPU contracts for the in-place **SDF conic** overwrite (P4 follow-up).
 /// Test only: shares `overwrite_gpu_tests`' device/commit/pixel helpers.
 #[cfg(all(test, not(target_arch = "wasm32")))]

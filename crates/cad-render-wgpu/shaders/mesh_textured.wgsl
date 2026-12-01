@@ -13,7 +13,7 @@
 // Groups: 0 = the shared camera uniform (`transform` maps world space to clip
 // space, `tint.rgb` is the per-batch colour, `tint.a` the per-batch alpha,
 // `key_flags.x` the renderer pick key); 1 = the selection-flags table, at the
-// same group index as every other colour pipeline; 2 = the sampled texture and
+// same group index as every other colour pipeline; 2 = cast-shadow state; 3 = the sampled texture and
 // its filtering sampler (the same bind-group layout the raster-image pipeline
 // uses, so both share one texture allocation path).
 //
@@ -100,9 +100,22 @@ fn flag_tint(color: vec4<f32>, key: u32) -> vec4<f32> {
     return color;
 }
 
-// --- base-colour texture (group 2) ------------------------------------------
-@group(2) @binding(0) var mesh_texture: texture_2d<f32>;
-@group(2) @binding(1) var mesh_sampler: sampler;
+// --- cast shadows (group 2) -------------------------------------------------
+// Declared (and bound) for the shared mesh pipeline layout. This channel is
+// deliberately unlit — the sampled texel is authored albedo — so it does not
+// multiply the diffuse term; the declaration keeps all mesh pipelines on one
+// group layout with `mesh.wgsl`/`mesh_pbr.wgsl`.
+struct ShadowUniform {
+    light_view_proj: mat4x4<f32>,
+    params: vec4<f32>,
+};
+@group(2) @binding(0) var<uniform> shadow: ShadowUniform;
+@group(2) @binding(1) var shadow_map: texture_depth_2d;
+@group(2) @binding(2) var shadow_sampler: sampler_comparison;
+
+// --- base-colour texture (group 3) ------------------------------------------
+@group(3) @binding(0) var mesh_texture: texture_2d<f32>;
+@group(3) @binding(1) var mesh_sampler: sampler;
 
 struct VsOut {
     @builtin(position) position: vec4<f32>,

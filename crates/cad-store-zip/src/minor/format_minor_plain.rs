@@ -114,8 +114,11 @@ pub(crate) const FORMAT_MINOR_WELDMENT_SYMBOLS: u32 = 53;
 pub(crate) const FORMAT_MINOR_BOM_TEMPLATES: u32 = 54;
 /// Document material texture keys (`texture` in `tables/materials.json`, minor 55).
 pub(crate) const FORMAT_MINOR_MATERIAL_TEXTURES: u32 = 55;
+/// A display record that asks for cast shadows (`shadows.cast`, minor 56).
+pub(crate) const FORMAT_MINOR_CAST_SHADOWS: u32 = 56;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
+const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -161,6 +164,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // The cast flag is the newest tier and rides the minor-22 display record, so
+    // it decides before both the material texture tier and the plain display
+    // tier: a pre-56 reader refuses the flag rather than dropping the request.
+    if snapshot.has_cast_shadows() {
+        return FORMAT_MINOR_CAST_SHADOWS;
+    }
     if snapshot.has_material_textures() {
         return FORMAT_MINOR_MATERIAL_TEXTURES;
     }

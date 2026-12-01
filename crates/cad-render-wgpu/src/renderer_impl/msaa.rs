@@ -179,6 +179,12 @@ impl Renderer {
             .as_ref()
             .ok_or_else(|| RenderError::NotInitialized("pbr texture layout missing".into()))?
             .clone();
+        let shadow_layout = self
+            .pipelines
+            .shadow_layout
+            .as_ref()
+            .ok_or_else(|| RenderError::NotInitialized("shadow layout missing".into()))?
+            .clone();
         let image_pipeline_layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("cad-image-pipeline-layout"),
@@ -194,11 +200,17 @@ impl Renderer {
             bind_group_layouts: &[Some(&layout), Some(&flags_layout)],
             immediate_size: 0,
         });
+        let mesh_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("cad-mesh-pipeline-layout"),
+            bind_group_layouts: &[Some(&layout), Some(&flags_layout), Some(&shadow_layout)],
+            immediate_size: 0,
+        });
         let samples = self.targets.msaa_samples;
         let accelerated = self.scene.render_tier == RenderTier::Accelerated;
         let geometry = Self::create_geometry_pipelines(
             device,
             &pipeline_layout,
+            &mesh_pipeline_layout,
             &image_pipeline_layout,
             self.targets.target_format,
             accelerated,
@@ -221,6 +233,7 @@ impl Renderer {
                 device,
                 &layout,
                 &flags_layout,
+                &shadow_layout,
                 &image_texture_layout,
                 self.targets.target_format,
                 samples,
@@ -235,6 +248,7 @@ impl Renderer {
             device,
             &layout,
             &flags_layout,
+            &shadow_layout,
             &pbr_texture_layout,
             self.targets.target_format,
             samples,
@@ -246,6 +260,7 @@ impl Renderer {
             Self::create_geometry_pipelines(
                 device,
                 &pipeline_layout,
+                &mesh_pipeline_layout,
                 &image_pipeline_layout,
                 self.targets.target_format,
                 accelerated,

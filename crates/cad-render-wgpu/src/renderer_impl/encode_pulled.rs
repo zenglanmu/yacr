@@ -24,6 +24,7 @@ impl Renderer {
         line_pipeline: &wgpu::RenderPipeline,
         mesh_pipeline: &wgpu::RenderPipeline,
         mesh_pipeline_mirrored: &wgpu::RenderPipeline,
+        shadow: &crate::shadow::ShadowFrame<'_>,
     ) {
         // `use_pulled` requires `!cull.any_culled()`, so every batch keeps
         // its runs and there is nothing to skip; only the reporting
@@ -182,6 +183,7 @@ impl Renderer {
                 },
                 false,
                 &mut counters.mesh_texture_fallbacks,
+                shadow.binding_for_batch(i),
             );
         }
         if flush_pending_arc(

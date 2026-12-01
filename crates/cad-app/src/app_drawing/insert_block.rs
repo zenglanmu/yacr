@@ -1,7 +1,8 @@
 //! `INSERT`: create a block reference from an **existing** block definition.
 //!
-//! This is the bounded v1 creation side: the block table itself is read-only
-//! (`BLOCK`/`WBLOCK` are not implemented). The command resolves the block by
+//! This is the bounded v1 creation side: the command itself never writes the
+//! block table (`WBLOCK` is not implemented; block creation is `BLOCK` and the
+//! per-instance clone is `MAKEUNIQUE`). The command resolves the block by
 //! name against the drawing's stored name/base-point metadata and inserts one
 //! `SemanticGeometry::Insert` through the shared typed create funnel (one
 //! transaction, one undo step, active layer, model space).

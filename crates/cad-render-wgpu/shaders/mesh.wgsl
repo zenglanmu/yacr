@@ -93,6 +93,50 @@ fn flag_tint(color: vec4<f32>, key: u32) -> vec4<f32> {
     return color;
 }
 
+// --- cast shadows (group 2) -------------------------------------------------
+// The uniform is one separate 80-byte struct per batch/chunk (the shared light
+// view-projection with the object's own origin folded in), never part of the
+// pinned 192-byte `Camera`. `params.z` is 0 when cast shadows are off (or the
+// view is 2D): `shadow_factor` then returns exactly 1.0, so every existing
+// frame is byte-identical to the pre-shadow renderer.
+struct ShadowUniform {
+    light_view_proj: mat4x4<f32>,
+    // x/y = 1/shadow-map width,height; z = 1 when the cast pass is live.
+    params: vec4<f32>,
+};
+@group(2) @binding(0) var<uniform> shadow: ShadowUniform;
+@group(2) @binding(1) var shadow_map: texture_depth_2d;
+@group(2) @binding(2) var shadow_sampler: sampler_comparison;
+
+// Percentage-closer filter: a 3×3 comparison tap around the fragment's
+// light-space position. `local` is the stored batch/chunk-local position; the
+// per-object light matrix already folds the origin in. A fragment outside the
+// map or in front of it is lit.
+fn shadow_factor(local: vec3<f32>) -> f32 {
+    if (shadow.params.z < 0.5) {
+        return 1.0;
+    }
+    let clip = shadow.light_view_proj * vec4<f32>(local, 1.0);
+    if (clip.w <= 0.0) {
+        return 1.0;
+    }
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || ndc.z < 0.0 || ndc.z > 1.0) {
+        return 1.0;
+    }
+    let texel = shadow.params.xy;
+    let reference = ndc.z - 0.0008;
+    var lit = 0.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let offset = vec2<f32>(f32(x), f32(y)) * texel;
+            lit = lit + textureSampleCompare(shadow_map, shadow_sampler, uv + offset, reference);
+        }
+    }
+    return lit / 9.0;
+}
+
 struct VsOut {
     @builtin(position) position: vec4<f32>,
     @location(0) world_normal: vec3<f32>,
@@ -155,7 +199,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // result and the ambient floor keeps a back-facing facet visible instead of
     // black.
     let base = camera.tint.rgb * in.color;
-    let lit = base * (0.25 + 0.75 * diffuse);
+    let shadow = shadow_factor(in.world_position);
+    let lit = base * (0.25 + 0.75 * diffuse * shadow);
     let key = camera.key_flags.x;
     if (flags_ctl.enabled != 0u && (flag_bits(key) & FLAG_HIDDEN) != 0u) {
         discard;

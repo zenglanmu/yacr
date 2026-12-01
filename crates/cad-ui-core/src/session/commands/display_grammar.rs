@@ -2,7 +2,8 @@
 //! code-size gate.
 //!
 //! * `SHADOWS` (bare) reports the record; `SHADOWS ON|OFF` toggles the sun;
-//!   `SHADOWS SUN <azimuth> <elevation>` stores both angles (degrees).
+//!   `SHADOWS CAST ON|OFF` stores the cast-shadow request (the shadow pass is
+//!   pending); `SHADOWS SUN <azimuth> <elevation>` stores both angles (degrees).
 //! * `FOG` (bare) reports the record; `FOG ON|OFF` toggles the fog;
 //!   `FOG RANGE <start> <end>` stores the band (model units);
 //!   `FOG COLOR <r> <g> <b>` stores the sRGB colour bytes.
@@ -31,6 +32,11 @@ pub fn parse_shadows_argument(argument: &str) -> Option<DisplayCommand> {
     match (keyword.as_str(), rest.as_slice()) {
         ("ON", []) => Some(DisplayCommand::Shadows(true)),
         ("OFF", []) => Some(DisplayCommand::Shadows(false)),
+        ("CAST", [state]) => match state.to_ascii_uppercase().as_str() {
+            "ON" => Some(DisplayCommand::Cast(true)),
+            "OFF" => Some(DisplayCommand::Cast(false)),
+            _ => None,
+        },
         ("SUN", [azimuth, elevation]) => {
             let azimuth: f64 = azimuth.parse().ok()?;
             let elevation: f64 = elevation.parse().ok()?;
@@ -72,7 +78,8 @@ pub fn parse_fog_argument(argument: &str) -> Option<DisplayCommand> {
 /// The stable rejection reason for a `SHADOWS` line outside the grammar.
 pub fn invalid_shadows_argument_reason(text: &str) -> String {
     format!(
-        "unsupported CAD command: {} (SHADOWS takes ON, OFF or SUN <azimuth> <elevation>)",
+        "unsupported CAD command: {} (SHADOWS takes ON, OFF, CAST ON|OFF or SUN <azimuth> \
+         <elevation>)",
         text.trim()
     )
 }

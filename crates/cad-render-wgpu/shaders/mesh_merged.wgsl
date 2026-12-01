@@ -93,6 +93,44 @@ fn flag_tint(color: vec4<f32>, key: u32) -> vec4<f32> {
     return color;
 }
 
+// --- cast shadows (group 2) -------------------------------------------------
+// Same 80-byte per-object shadow uniform and 3×3 comparison PCF as `mesh.wgsl`;
+// `local` is the stored chunk-local position (the matrix folds the chunk origin
+// in). With cast shadows off `params.z` is 0 and the factor is exactly 1.0, so
+// the merged path stays byte-identical to its pre-shadow output.
+struct ShadowUniform {
+    light_view_proj: mat4x4<f32>,
+    params: vec4<f32>,
+};
+@group(2) @binding(0) var<uniform> shadow: ShadowUniform;
+@group(2) @binding(1) var shadow_map: texture_depth_2d;
+@group(2) @binding(2) var shadow_sampler: sampler_comparison;
+
+fn shadow_factor(local: vec3<f32>) -> f32 {
+    if (shadow.params.z < 0.5) {
+        return 1.0;
+    }
+    let clip = shadow.light_view_proj * vec4<f32>(local, 1.0);
+    if (clip.w <= 0.0) {
+        return 1.0;
+    }
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || ndc.z < 0.0 || ndc.z > 1.0) {
+        return 1.0;
+    }
+    let texel = shadow.params.xy;
+    let reference = ndc.z - 0.0008;
+    var lit = 0.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let offset = vec2<f32>(f32(x), f32(y)) * texel;
+            lit = lit + textureSampleCompare(shadow_map, shadow_sampler, uv + offset, reference);
+        }
+    }
+    return lit / 9.0;
+}
+
 struct VsOut {
     @builtin(position) position: vec4<f32>,
     @location(0) world_normal: vec3<f32>,
@@ -156,7 +194,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // camera-relative key light, offset from the view axis).
     let diffuse = max(dot(n, camera.light.xyz), 0.0);
     let base = camera.tint.rgb * in.color;
-    let lit = base * (0.25 + 0.75 * diffuse);
+    let shadow = shadow_factor(in.world_position);
+    let lit = base * (0.25 + 0.75 * diffuse * shadow);
     if (flags_ctl.enabled != 0u && (flag_bits(in.key) & FLAG_HIDDEN) != 0u) {
         discard;
     }

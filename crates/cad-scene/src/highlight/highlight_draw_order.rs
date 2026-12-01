@@ -139,6 +139,21 @@ where
             .copied()
             .filter(|fragment| same_entity_instance(&fragment.source, reference))
             .collect();
+        // A block reference has no fragment of its own: its members are emitted
+        // with an instance path rooted at the reference. Selecting the INSERT
+        // row is the flags path (the renderer tints those members through the
+        // pick sources), so a missing same-entity fragment here is not a
+        // dangling selection. Only a ref with neither its own fragment nor a
+        // descendant placement is unresolved.
+        if matching.is_empty()
+            && reference.sub_element.is_none()
+            && fragments.iter().any(|fragment| {
+                fragment.source.document == reference.document
+                    && fragment.source.instance.0.first() == Some(&reference.entity)
+            })
+        {
+            continue;
+        }
         if matching.is_empty() {
             scene.missing(
                 "highlight.unresolved",

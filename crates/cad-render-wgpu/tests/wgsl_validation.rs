@@ -363,3 +363,102 @@ fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }
 "#;
     assert!(validate_wgsl("broken", broken).is_err());
 }
+
+/// The depth-only cast-shadow pass has no fragment stage by design: it writes
+/// light-space depth only. Validate it separately from [`validate_wgsl`], which
+/// requires both entry points for the visible colour shaders.
+#[test]
+fn shadow_depth_shader_is_valid_wgsl() {
+    let source = include_str!("../shaders/shadow_mesh.wgsl");
+    let module = naga::front::wgsl::parse_str(source)
+        .map_err(|e| {
+            format!(
+                "shadow_mesh.wgsl: WGSL parse error: {}",
+                e.emit_to_string(source)
+            )
+        })
+        .expect("shadow depth shader must parse");
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    )
+    .validate(&module)
+    .expect("shadow depth shader must validate");
+    assert!(
+        module
+            .entry_points
+            .iter()
+            .any(|e| e.name == "vs_main" && e.stage == naga::ShaderStage::Vertex),
+        "shadow_mesh.wgsl: missing vertex entry point vs_main"
+    );
+    assert!(
+        !module
+            .entry_points
+            .iter()
+            .any(|e| e.stage == naga::ShaderStage::Fragment),
+        "the shadow pass is depth-only: it must not declare a fragment stage"
+    );
+}
+
+/// Every visible mesh shader (including the unlit textured channel, which binds
+/// the group but does not consume it) declares the same group-2 shadow state:
+/// one 80-byte per-object uniform, the depth map and a comparison sampler. The
+/// shared `Camera` stays 192 bytes (pinned above); shadows never grow it.
+#[test]
+fn mesh_shaders_declare_the_eighty_byte_shadow_group() {
+    let shaders = [
+        ("mesh.wgsl", include_str!("../shaders/mesh.wgsl")),
+        (
+            "mesh_merged.wgsl",
+            include_str!("../shaders/mesh_merged.wgsl"),
+        ),
+        (
+            "mesh_textured.wgsl",
+            include_str!("../shaders/mesh_textured.wgsl"),
+        ),
+        ("mesh_pbr.wgsl", include_str!("../shaders/mesh_pbr.wgsl")),
+    ];
+    for (name, source) in shaders {
+        assert!(
+            source.contains("@group(2) @binding(0) var<uniform> shadow"),
+            "{name}: missing the group-2 shadow uniform"
+        );
+        assert!(
+            source.contains("texture_depth_2d"),
+            "{name}: missing the depth-map binding"
+        );
+        assert!(
+            source.contains("sampler_comparison"),
+            "{name}: missing the comparison sampler"
+        );
+        let module = naga::front::wgsl::parse_str(source)
+            .unwrap_or_else(|e| panic!("{name}: parse error: {}", e.emit_to_string(source)));
+        let (members, span) = module
+            .types
+            .iter()
+            .find_map(|(_, ty)| match (ty.name.as_deref(), &ty.inner) {
+                (Some("ShadowUniform"), naga::TypeInner::Struct { members, span }) => {
+                    Some((members, *span))
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{name}: must declare the `ShadowUniform` struct"));
+        assert_eq!(span, 80, "{name}: the shadow uniform must be 80 bytes");
+        let offsets: Vec<u32> = members.iter().map(|member| member.offset).collect();
+        assert_eq!(offsets, vec![0, 64], "{name}: light_view_proj then params");
+    }
+    // The textured/PBR material textures moved off group 2 so every mesh
+    // pipeline shares one shadow group index.
+    for (name, source) in [
+        (
+            "mesh_textured.wgsl",
+            include_str!("../shaders/mesh_textured.wgsl"),
+        ),
+        ("mesh_pbr.wgsl", include_str!("../shaders/mesh_pbr.wgsl")),
+    ] {
+        assert!(
+            source.contains("@group(3) @binding(0) var"),
+            "{name}: the material texture channel must be group 3"
+        );
+    }
+}

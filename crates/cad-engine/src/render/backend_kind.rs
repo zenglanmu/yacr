@@ -64,9 +64,19 @@ pub struct ViewSnapshot {
     /// space, or `None` for the renderer's camera-relative key light.
     ///
     /// Uniform data only (`Camera.light`), so a change repaints through the
-    /// ordinary snapshot path and never rebuilds the scene. Cast shadows are
-    /// **NOT IMPLEMENTED** (see `docs/concept-sketchup.md`).
+    /// ordinary snapshot path and never rebuilds the scene. When
+    /// [`Self::cast_shadows`] is set this vector also defines the shadow-map
+    /// light direction; the two travel together because the host resolves both
+    /// from the same document display record.
     pub sun: Option<[f64; 3]>,
+    /// Whether this frame draws hard-edged cast shadows from [`Self::sun`].
+    ///
+    /// Resolved by the host from the document's `cast` flag **only for a 3D
+    /// view**; the renderer additionally refuses it on a non-perspective
+    /// projection. `false` is the default and renders exactly the pre-shadow
+    /// pixels (the mesh shaders return a shadow factor of 1.0). Per-frame input:
+    /// a change repaints without rebuilding the scene.
+    pub cast_shadows: bool,
     /// SketchUp **Fog**: the distance band and colour, or `None`.
     ///
     /// Uniform data only (`Camera.fog_color`/`Camera.fog_range`): the visible
@@ -104,6 +114,7 @@ impl Default for ViewSnapshot {
             clear_color: [0.0, 0.0, 0.0, 1.0],
             ibl_enabled: false,
             sun: None,
+            cast_shadows: false,
             fog: None,
             msaa_samples: 1,
         }

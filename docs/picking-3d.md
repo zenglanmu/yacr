@@ -143,7 +143,9 @@ edge 源键，属于后续工作。
 `DisplayRepresentation`（由调用方持有，`SceneCache` 不变），
 `cad_scene::highlight_batches` 生成复用 `RenderBatch` 的覆盖批次。
 
-- **整实体**：直线/曲线片段 → `Lines` 批次；mesh 片段 → 全部三角形；
+- **整实体**：直线/曲线片段 → `Lines` 批次；mesh 片段 → 全部三角形；块参照（INSERT）自己没有
+  拾取项，选中它时 flags resolver 把其成员按 `instance = [insert…]` 展开为 SELECTED flags
+  （嵌套受 `MAX_INSTANCE_DEPTH` 限制），因此不产生 `highlight.unresolved`、也不再静默无高亮；
 - **mesh 面**：只发射 `face_sources[i] == 选中 id` 的三角形，顶点按选中三角形压缩、
   以局部原点重建，`sources` 携带精确的 `entity + instance + sub_element`；
 - `draw_order` 从 `HighlightOptions::draw_order`（默认 `HIGHLIGHT_DRAW_ORDER = 900_000`）

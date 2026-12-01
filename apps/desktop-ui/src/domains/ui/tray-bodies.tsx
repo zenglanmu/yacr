@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { blocksOf } from '../../cad/cad-status.ts';
-import { componentDefineCommand, componentInsertCommand } from '../concept/components.ts';
+import { componentDefineCommand, componentInsertCommand, componentMakeUniqueCommand } from '../concept/components.ts';
 import {
   DEFAULT_GUIDE_COLOR,
   DEFAULT_GUIDE_DASHED,
@@ -63,6 +63,7 @@ export function ComponentsBody() {
   const defineCommand = componentDefineCommand(name);
   const canDefine = defineCommand !== null && shell.canCommand('BLOCK');
   const canInsert = shell.canCommand('INSERT');
+  const canMakeUnique = shell.canCommand('MAKEUNIQUE');
   return (
     <>
       <p className="concept-panel__hint">{t('concept.components.hint')}</p>
@@ -89,6 +90,15 @@ export function ComponentsBody() {
           {t('concept.components.create')}
         </button>
       </div>
+      <button
+        type="button"
+        className="concept-panel__action"
+        disabled={!canMakeUnique}
+        onClick={() => shell.runCommand(componentMakeUniqueCommand())}
+      >
+        {t('concept.components.make_unique')}
+      </button>
+      <p className="concept-panel__hint">{t('concept.components.make_unique_hint')}</p>
       {blocks.length === 0 ? (
         <p className="concept-panel__hint">{t('concept.components.empty')}</p>
       ) : (

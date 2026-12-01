@@ -306,6 +306,7 @@ mod boundary;
 mod break_curve;
 mod chamfer_fillet;
 mod detail;
+mod make_unique;
 mod multisheet;
 mod note;
 mod section;

@@ -1,10 +1,11 @@
 //! The Shadows/Fog panels' wire row: `cad_display` / `kind: "display"`.
 //!
 //! Both SketchUp display panels read the one per-document record
-//! (`tables/display.json`, `.ymodel` minor 22): the Shadows sun used for shading
-//! and the Fog distance band. The session projects the open document's current
-//! values; a carrier without a seam answers [`DISPLAY_UNSUPPORTED`] instead of a
-//! default record that would read as "the document is known to have shadows off".
+//! (`tables/display.json`, `.ymodel` minor 22; minor 56 when `shadows.cast` is
+//! set): the Shadows sun used for shading, its persisted cast request, and the
+//! Fog distance band. The session projects the open document's current values; a
+//! carrier without a seam answers [`DISPLAY_UNSUPPORTED`] instead of a default
+//! record that would read as "the document is known to have shadows off".
 //!
 //! Writing is not this read: a panel dispatches `SHADOWS ...` / `FOG ...` through
 //! the ordinary command path, and the answer below reflects what the next read
@@ -24,6 +25,8 @@ pub const DISPLAY_UNSUPPORTED: &str = "unsupported-runtime: display";
 pub struct ShadowsRow {
     /// Whether the sun replaces the renderer's camera-relative key light.
     pub enabled: bool,
+    /// Whether the document asks for cast shadows (renderer-owned pass).
+    pub cast: bool,
     /// Degrees clockwise from world `+Y`, in `[0, 360)`.
     pub azimuth: f64,
     /// Degrees above the horizon, in `[0, 90]`.
@@ -60,6 +63,7 @@ impl DisplayResponse {
         DisplayResponse {
             shadows: ShadowsRow {
                 enabled: settings.shadows.enabled,
+                cast: settings.shadows.cast,
                 azimuth: settings.shadows.azimuth,
                 elevation: settings.shadows.elevation,
             },

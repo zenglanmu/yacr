@@ -13,6 +13,12 @@ pub(crate) const RESOURCE_FAILED_STATUS: &str = "fonts.failed";
 /// Owner-thread CAD session: host core + derived status + accounting.
 pub struct CadSession {
     pub(crate) core: HostCore,
+    /// The carrier's surface mode, from the same [`HostProfile`] the wire
+    /// publishes. Defaults to [`HostSurfaceMode::NativeBelow`]; the `dom-canvas`
+    /// carrier installs itself explicitly so a capability it lacks (currently
+    /// `SHADOWS CAST ON`) is refused by name instead of silently writing a flag
+    /// no shadow pass can honor.
+    pub(crate) surface_mode: Cell<HostSurfaceMode>,
     /// Last real operation error (submit refusal, completion failure, tick),
     /// a technical string.
     pub(crate) error: RefCell<Option<String>>,

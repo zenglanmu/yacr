@@ -33,6 +33,17 @@ pub(super) struct DevicePipelines {
     pub(super) image_sampler: wgpu::Sampler,
     pub(super) mesh_sampler: wgpu::Sampler,
     pub(super) ui_geometry: Option<GeometryPipelines>,
+    pub(super) shadow_layout: wgpu::BindGroupLayout,
+    pub(super) shadow_depth_layout: wgpu::BindGroupLayout,
+    pub(super) shadow_depth_bind_group: wgpu::BindGroup,
+    pub(super) shadow_sampler: wgpu::Sampler,
+    pub(super) shadow_dummy_texture: wgpu::Texture,
+    pub(super) shadow_dummy_view: wgpu::TextureView,
+    pub(super) shadow_uniform: wgpu::Buffer,
+    pub(super) shadow_disabled_bind_group: wgpu::BindGroup,
+    pub(super) shadow_slot_size: u32,
+    pub(super) shadow_pipeline_batch: wgpu::RenderPipeline,
+    pub(super) shadow_pipeline_merged: wgpu::RenderPipeline,
 }
 
 impl Renderer {
@@ -73,6 +84,15 @@ impl Renderer {
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("cad-pipeline-layout"),
             bind_group_layouts: &[Some(&layout), Some(flags_layout)],
+            immediate_size: 0,
+        });
+        // Cast shadows: group 2 of every mesh pipeline. A separate layout keeps
+        // the line/arc/image/mask/conic pipelines on their existing two groups
+        // and keeps the shadow state out of the pinned 192-byte camera uniform.
+        let shadow_layout = Self::create_shadow_layout(device);
+        let mesh_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("cad-mesh-pipeline-layout"),
+            bind_group_layouts: &[Some(&layout), Some(flags_layout), Some(&shadow_layout)],
             immediate_size: 0,
         });
         // Anti-aliased line pipeline: a pre-expanded triangle-list quad per
@@ -236,7 +256,7 @@ impl Renderer {
         );
         let mesh_pipeline = Self::create_mesh_pipeline(
             device,
-            &pipeline_layout,
+            &mesh_pipeline_layout,
             &mesh_shader,
             self.targets.target_format,
             wgpu::FrontFace::Ccw,
@@ -246,7 +266,7 @@ impl Renderer {
         );
         let mesh_pipeline_mirrored = Self::create_mesh_pipeline(
             device,
-            &pipeline_layout,
+            &mesh_pipeline_layout,
             &mesh_shader,
             self.targets.target_format,
             wgpu::FrontFace::Cw,
@@ -258,7 +278,7 @@ impl Renderer {
         // back-to-front pass composites instead of hiding geometry behind it.
         let mesh_pipeline_transparent = Self::create_mesh_pipeline(
             device,
-            &pipeline_layout,
+            &mesh_pipeline_layout,
             &mesh_shader,
             self.targets.target_format,
             wgpu::FrontFace::Ccw,
@@ -268,7 +288,7 @@ impl Renderer {
         );
         let mesh_pipeline_mirrored_transparent = Self::create_mesh_pipeline(
             device,
-            &pipeline_layout,
+            &mesh_pipeline_layout,
             &mesh_shader,
             self.targets.target_format,
             wgpu::FrontFace::Cw,
@@ -286,7 +306,7 @@ impl Renderer {
         });
         let mesh_pipeline_merged = Self::create_mesh_merged_pipeline(
             device,
-            &pipeline_layout,
+            &mesh_pipeline_layout,
             &mesh_merged_shader,
             self.targets.target_format,
             wgpu::FrontFace::Ccw,
@@ -295,7 +315,7 @@ impl Renderer {
         );
         let mesh_pipeline_merged_mirrored = Self::create_mesh_merged_pipeline(
             device,
-            &pipeline_layout,
+            &mesh_pipeline_layout,
             &mesh_merged_shader,
             self.targets.target_format,
             wgpu::FrontFace::Cw,
@@ -324,6 +344,8 @@ impl Renderer {
             &layout,
             flags_layout,
             &pipeline_layout,
+            &mesh_pipeline_layout,
+            &shadow_layout,
             accelerated,
         );
 
@@ -332,6 +354,96 @@ impl Renderer {
             &pipeline_layout,
             &line_shader,
             self.targets.target_format,
+        );
+
+        // Cast-shadow resources (group 2): a comparison sampler, a 1x1 dummy
+        // depth texture for the disabled path, one dynamic uniform buffer (one
+        // slot is enough while the feature is off), and the two depth-only
+        // pipelines. The 2048² map itself is allocated lazily on first use.
+        let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("cad-shadow-sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            ..Default::default()
+        });
+        let shadow_dummy_texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("cad-shadow-dummy"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let shadow_dummy_view = shadow_dummy_texture.create_view(&wgpu::TextureViewDescriptor {
+            aspect: wgpu::TextureAspect::DepthOnly,
+            ..Default::default()
+        });
+        let alignment = device.limits().min_uniform_buffer_offset_alignment.max(16);
+        let shadow_slot_size = plan::SHADOW_UNIFORM_BYTES.div_ceil(alignment) * alignment;
+        let shadow_uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("cad-shadow-uniforms"),
+            size: u64::from(shadow_slot_size),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        // Explicit zero fill: `params.z == 0` is the disabled flag the visible
+        // shaders branch on before they ever sample the dummy depth texture.
+        queue.write_buffer(
+            &shadow_uniform,
+            0,
+            &[0u8; plan::SHADOW_UNIFORM_BYTES as usize],
+        );
+        let shadow_disabled_bind_group = Self::create_shadow_bind_group(
+            device,
+            &shadow_layout,
+            &shadow_uniform,
+            &shadow_dummy_view,
+            &shadow_sampler,
+            "cad-shadow-disabled",
+        );
+        // The depth pass binds only the uniform: binding the map it renders into
+        // would be a resource-usage conflict inside the same pass.
+        let shadow_depth_layout = Self::create_shadow_depth_layout(device);
+        let shadow_depth_bind_group = Self::create_shadow_depth_bind_group(
+            device,
+            &shadow_depth_layout,
+            &shadow_uniform,
+            "cad-shadow-depth-bind",
+        );
+        let shadow_pipeline_layout =
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("cad-shadow-pipeline-layout"),
+                bind_group_layouts: &[Some(&shadow_depth_layout)],
+                immediate_size: 0,
+            });
+        let shadow_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("cad-shadow-mesh"),
+            source: wgpu::ShaderSource::Wgsl(SHADOW_SHADER.into()),
+        });
+        let shadow_pipeline_batch = Self::create_shadow_pipeline(
+            device,
+            &shadow_pipeline_layout,
+            &shadow_shader,
+            shadow_vertex_layout(12),
+            "cad-shadow-batch-pipeline",
+        );
+        let shadow_pipeline_merged = Self::create_shadow_pipeline(
+            device,
+            &shadow_pipeline_layout,
+            &shadow_shader,
+            shadow_vertex_layout(plan::MESH_VERTEX_STRIDE),
+            "cad-shadow-merged-pipeline",
         );
 
         DevicePipelines {
@@ -363,6 +475,188 @@ impl Renderer {
             image_sampler,
             mesh_sampler,
             ui_geometry,
+            shadow_layout,
+            shadow_depth_layout,
+            shadow_depth_bind_group,
+            shadow_sampler,
+            shadow_dummy_texture,
+            shadow_dummy_view,
+            shadow_uniform,
+            shadow_disabled_bind_group,
+            shadow_slot_size,
+            shadow_pipeline_batch,
+            shadow_pipeline_merged,
         }
+    }
+
+    /// Group-2 layout of every mesh pipeline: the per-object shadow uniform
+    /// (dynamic offset), the light-space depth map and its comparison sampler.
+    pub(crate) fn create_shadow_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("cad-shadow-layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: wgpu::BufferSize::new(u64::from(
+                            plan::SHADOW_UNIFORM_BYTES,
+                        )),
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+            ],
+        })
+    }
+
+    /// Layout of the depth-only shadow pass: one dynamic uniform (the same
+    /// 80-byte per-object matrix/params struct), no map/sampler binding.
+    pub(crate) fn create_shadow_depth_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("cad-shadow-depth-layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(u64::from(plan::SHADOW_UNIFORM_BYTES)),
+                },
+                count: None,
+            }],
+        })
+    }
+
+    pub(crate) fn create_shadow_depth_bind_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        uniform: &wgpu::Buffer,
+        label: &str,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: uniform,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(u64::from(plan::SHADOW_UNIFORM_BYTES)),
+                }),
+            }],
+        })
+    }
+
+    pub(crate) fn create_shadow_bind_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        uniform: &wgpu::Buffer,
+        view: &wgpu::TextureView,
+        sampler: &wgpu::Sampler,
+        label: &str,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: uniform,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(u64::from(plan::SHADOW_UNIFORM_BYTES)),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    /// One depth-only shadow pipeline. `fragment: None` is deliberate: the pass
+    /// writes depth and nothing else. Back faces are not culled (an open mesh
+    /// still casts) and a small rasterizer bias keeps a lit surface from
+    /// shadowing itself.
+    fn create_shadow_pipeline(
+        device: &wgpu::Device,
+        layout: &wgpu::PipelineLayout,
+        shader: &wgpu::ShaderModule,
+        vertex_layout: wgpu::VertexBufferLayout<'static>,
+        label: &str,
+    ) -> wgpu::RenderPipeline {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(vertex_layout)],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: None,
+                unclipped_depth: false,
+                polygon_mode: wgpu::PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState {
+                    constant: 2,
+                    slope_scale: 2.0,
+                    clamp: 0.0,
+                },
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: None,
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+}
+
+/// Position-only vertex layout for the shadow depth pipelines.
+///
+/// The per-batch buffer is a packed `[f32; 3]` stream (stride 12); a merged
+/// chunk is the 44-byte interleaved layout whose first field is the same
+/// position. Declaring only `@location(0)` (rather than reusing the full merged
+/// layout with its unused normal/colour/entity attributes) keeps the depth
+/// pipeline exactly as wide as the shader consumes.
+fn shadow_vertex_layout(stride: u32) -> wgpu::VertexBufferLayout<'static> {
+    const ATTRIBUTES: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
+    wgpu::VertexBufferLayout {
+        array_stride: u64::from(stride),
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &ATTRIBUTES,
     }
 }

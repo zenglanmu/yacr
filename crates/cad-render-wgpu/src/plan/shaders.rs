@@ -25,14 +25,14 @@ pub(crate) const MESH_SHADER: &str = include_str!("../../shaders/mesh.wgsl");
 pub(crate) const MESH_MERGED_SHADER: &str = include_str!("../../shaders/mesh_merged.wgsl");
 
 // Textured-mesh shader (ADR-0038 D9): the separate per-batch channel for a mesh
-// with a base-colour texture. Adds a UV0 vertex attribute and group 2 = sampled
+// with a base-colour texture. Adds a UV0 vertex attribute and group 3 = sampled
 // texture + filtering sampler; deliberately unlit (the texel is authored albedo).
 // Not implemented here: `alphaMode = MASK` cutout, UV1+, per-corner UVs.
 pub(crate) const MESH_TEXTURED_SHADER: &str = include_str!("../../shaders/mesh_textured.wgsl");
 
 // PBR mesh shader (ADR-0039 D6, ADR-0044): the separate per-batch channel for a
 // mesh whose `RenderBatch::pbr` declares a metallic-roughness material. Adds UV0 +
-// tangent vertex attributes, group 2 = five channel textures + one sampler, and a
+// tangent vertex attributes, group 3 = five channel textures + one sampler, and a
 // Cook-Torrance GGX body against the same single directional light. With the
 // `IBL` switch on (ADR-0044) it also evaluates a procedural HDR environment
 // (sun disc + glow + split-sum) and tone-maps its own output; with it off the
@@ -59,6 +59,11 @@ pub(crate) const ARC_SHADER: &str = include_str!("../../shaders/arc.wgsl");
 // no depth write, fragment output = the renderer's clear colour. Geometry is the
 // concave-safe even-odd fill of the mask boundary.
 pub(crate) const MASK_SHADER: &str = include_str!("../../shaders/mask.wgsl");
+
+// Shadow-map depth-only pass (native wgpu): a vertex-only shader with no
+// fragment stage. One draw per mesh batch/chunk writes the light-space depth;
+// the visible mesh shaders (group 2) sample it with a comparison sampler.
+pub(crate) const SHADOW_SHADER: &str = include_str!("../../shaders/shadow_mesh.wgsl");
 
 // ---------------------------------------------------------------------------
 // Instanced line stream ("entity = data", first slice)

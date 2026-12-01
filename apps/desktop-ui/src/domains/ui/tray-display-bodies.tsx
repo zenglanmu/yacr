@@ -9,6 +9,7 @@ import { readScenes } from '../concept/scenes.ts';
 import type { ScenesAnswer } from '../concept/scenes.ts';
 import { readDisplay } from '../concept/display.ts';
 import type { DisplayAnswer } from '../concept/display.ts';
+import { surfaceModeFromShell, SURFACE_MODE_DOM_CANVAS } from '../../cad/surface.ts';
 
 /** One scenes read's state; the last good answer survives a failed refresh. */
 type ScenesState =
@@ -151,7 +152,8 @@ export function ScenesBody() {
  * Both write through the ordinary command path (`SHADOWS ...`, `FOG ...`); the
  * panel only validates inputs enough to disable a meaningless click, and the
  * command re-validates everything. The Shadows hint names the real boundary:
- * cast shadows are not implemented, this panel moves the shading sun.
+ * the sun shades surfaces and can cast a hard-edged shadow map on the native
+ * renderer; ground plane, softness, date/time and north angle are not modelled.
  */
 export function DisplayBody({ part }: { readonly part: 'shadows' | 'fog' }) {
   const { t } = useI18n();
@@ -205,6 +207,7 @@ export function DisplayBody({ part }: { readonly part: 'shadows' | 'fog' }) {
 
   if (part === 'shadows') {
     const enabled = answer?.shadows.enabled === true;
+    const cast = answer?.shadows.cast === true;
     const currentAzimuth = answer?.shadows.azimuth ?? 135;
     const currentElevation = answer?.shadows.elevation ?? 45;
     const azimuthText = azimuth ?? String(currentAzimuth);
@@ -215,6 +218,8 @@ export function DisplayBody({ part }: { readonly part: 'shadows' | 'fog' }) {
       && Number.isFinite(azimuthValue) && azimuthValue >= 0 && azimuthValue < 360
       && Number.isFinite(elevationValue) && elevationValue >= 0 && elevationValue <= 90;
     const available = shell.canCommand('SHADOWS');
+    const castAvailable = available
+      && surfaceModeFromShell({ status: shell.status }) !== SURFACE_MODE_DOM_CANVAS;
     return (
       <>
         <p className="concept-panel__hint">{t('concept.shadows.hint')}</p>
@@ -229,6 +234,18 @@ export function DisplayBody({ part }: { readonly part: 'shadows' | 'fog' }) {
             }}
           />{' '}
           {t('concept.shadows.display')}
+        </label>
+        <label className="concept-panel__hint">
+          <input
+            type="checkbox"
+            checked={cast}
+            disabled={!castAvailable}
+            onChange={event => {
+              shell.runCommand(`SHADOWS CAST ${event.currentTarget.checked ? 'ON' : 'OFF'}`);
+              refresh();
+            }}
+          />{' '}
+          {t('concept.shadows.cast')}
         </label>
         <div className="concept-scenes__save">
           <input

@@ -365,6 +365,27 @@ fn fully_transparent_sub_element_is_reported_but_contributes_no_batch() {
 }
 
 #[test]
+fn selecting_the_insert_itself_is_the_flags_path_not_unresolved() {
+    // The block reference has no fragment of its own; its member is emitted
+    // with an instance path rooted at the reference. Selecting the INSERT row
+    // must not be reported as a dangling selection.
+    let reps = vec![line_rep(
+        20,
+        vec![10],
+        vec![p(10.0, 0.0, 0.0), p(10.0, 5.0, 0.0)],
+    )];
+    let scene = highlight(&[reference(10, Vec::new(), None)], &reps);
+    assert!(scene.is_empty(), "the flags path draws no overlay batch");
+    assert!(
+        scene.diagnostics.is_empty(),
+        "a resolved INSERT is not unresolved: {:?}",
+        scene.diagnostics
+    );
+    assert!(matches!(scene.completeness, Completeness::Complete));
+    assert_eq!(scene.entity_level_refs, 1);
+}
+
+#[test]
 fn selection_absent_from_the_representations_is_reported() {
     let reps = vec![line_rep(
         1,

@@ -181,6 +181,38 @@ pub(crate) fn a_clear_colour_change_is_a_live_render_input() {
     assert!(session.cad_frame_dirty(), "the frame must repaint");
 }
 #[test]
+pub(crate) fn a_cast_shadow_toggle_is_a_live_view_input_without_a_scene_rebuild() {
+    let session = RenderSessionHandle::new(BackendPreference::Auto);
+    let view = ViewSnapshot::default();
+    assert!(!view.cast_shadows, "cast shadows are off by default");
+    assert!(!session.apply_view_snapshot(view).unwrap());
+
+    // Cast shadows are per-frame render input, not scene identity: a toggle
+    // must repaint through the ordinary snapshot path and keep the base.
+    let input_before = session.input_revision();
+    let cast = ViewSnapshot {
+        cast_shadows: true,
+        sun: Some([0.0, 0.0, 1.0]),
+        mode: ProjectionKind::ThreeD,
+        ..ViewSnapshot::default()
+    };
+    session.apply_view_snapshot(cast.clone()).unwrap();
+    assert!(session.view_snapshot().cast_shadows);
+    assert!(session.cad_frame_dirty(), "the frame must repaint");
+    assert_eq!(
+        session.input_revision(),
+        input_before,
+        "a cast-shadow toggle is a view change, never a scene-identity rebuild"
+    );
+
+    // Turning it off is the same live input and returns to the default pixels.
+    session
+        .apply_view_snapshot(ViewSnapshot::default())
+        .unwrap();
+    assert!(!session.view_snapshot().cast_shadows);
+}
+
+#[test]
 pub(crate) fn an_ibl_toggle_is_a_live_render_input_without_a_scene_rebuild() {
     let session = RenderSessionHandle::new(BackendPreference::Auto);
     let view = ViewSnapshot::default();

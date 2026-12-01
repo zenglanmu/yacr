@@ -10,6 +10,7 @@ impl Renderer {
     pub(super) fn create_geometry_pipelines(
         device: &wgpu::Device,
         pipeline_layout: &wgpu::PipelineLayout,
+        mesh_pipeline_layout: &wgpu::PipelineLayout,
         image_pipeline_layout: &wgpu::PipelineLayout,
         target_format: wgpu::TextureFormat,
         accelerated: bool,
@@ -164,7 +165,7 @@ impl Renderer {
         });
         let mesh = Self::create_mesh_pipeline(
             device,
-            pipeline_layout,
+            mesh_pipeline_layout,
             &mesh_shader,
             target_format,
             wgpu::FrontFace::Ccw,
@@ -174,7 +175,7 @@ impl Renderer {
         );
         let mesh_mirrored = Self::create_mesh_pipeline(
             device,
-            pipeline_layout,
+            mesh_pipeline_layout,
             &mesh_shader,
             target_format,
             wgpu::FrontFace::Cw,
@@ -186,7 +187,7 @@ impl Renderer {
         // back-to-front pass composites instead of hiding geometry behind it.
         let mesh_transparent = Self::create_mesh_pipeline(
             device,
-            pipeline_layout,
+            mesh_pipeline_layout,
             &mesh_shader,
             target_format,
             wgpu::FrontFace::Ccw,
@@ -196,7 +197,7 @@ impl Renderer {
         );
         let mesh_mirrored_transparent = Self::create_mesh_pipeline(
             device,
-            pipeline_layout,
+            mesh_pipeline_layout,
             &mesh_shader,
             target_format,
             wgpu::FrontFace::Cw,
@@ -210,7 +211,7 @@ impl Renderer {
         });
         let mesh_merged = Self::create_mesh_merged_pipeline(
             device,
-            pipeline_layout,
+            mesh_pipeline_layout,
             &mesh_merged_shader,
             target_format,
             wgpu::FrontFace::Ccw,
@@ -219,7 +220,7 @@ impl Renderer {
         );
         let mesh_merged_mirrored = Self::create_mesh_merged_pipeline(
             device,
-            pipeline_layout,
+            mesh_pipeline_layout,
             &mesh_merged_shader,
             target_format,
             wgpu::FrontFace::Cw,

@@ -1,13 +1,13 @@
 //! `SHADOWS`/`FOG`: SketchUp's display settings on the open document.
 //!
-//! One per-document record (`tables/display.json`, `.ymodel` minor 22) carries
-//! both panels:
+//! One per-document record (`tables/display.json`, `.ymodel` minor 22 — or 56
+//! when the cast flag is set) carries both panels:
 //!
 //! * **Shadows** is the sun used for **shading** — on/off plus its azimuth and
-//!   elevation. The renderer replaces its camera-relative key light with the
-//!   resulting direction. Cast shadows (a shadow map, softness, ground-plane
-//!   falloff) are **NOT IMPLEMENTED**; the panel points at
-//!   `docs/concept-sketchup.md` for that boundary.
+//!   elevation — and the persisted **cast** request. The renderer replaces its
+//!   camera-relative key light with the resulting direction. The cast flag is
+//!   stored so a reopened document keeps the request; the shadow pass is
+//!   renderer-owned.
 //! * **Fog** is distance fog: geometry blends toward the fog colour between
 //!   `start` and `end` model units from the camera.
 //!
@@ -41,7 +41,7 @@ impl Application {
             (CommandPayload::None, CommandId::Fog) => DisplayCommand::ReportFog,
             _ => {
                 return Err(CadError::InvalidInput(
-                    "SHADOWS takes ON|OFF|SUN <azimuth> <elevation>; FOG takes \
+                    "SHADOWS takes ON|OFF|CAST ON|OFF|SUN <azimuth> <elevation>; FOG takes \
                      ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>"
                         .into(),
                 ))
@@ -65,10 +65,21 @@ impl Application {
                 },
                 format!("SHADOWS {}", if *enabled { "ON" } else { "OFF" }),
             ),
+            DisplayCommand::Cast(enabled) => (
+                cad_domain::display::DisplaySettings {
+                    shadows: ShadowSettings {
+                        cast: *enabled,
+                        ..current.shadows
+                    },
+                    ..current
+                },
+                format!("SHADOWS CAST {}", if *enabled { "ON" } else { "OFF" }),
+            ),
             DisplayCommand::Sun { azimuth, elevation } => (
                 cad_domain::display::DisplaySettings {
                     shadows: ShadowSettings {
                         enabled: current.shadows.enabled,
+                        cast: current.shadows.cast,
                         azimuth: *azimuth,
                         elevation: *elevation,
                     },
@@ -189,14 +200,15 @@ fn describe(settings: &cad_domain::display::DisplaySettings) -> String {
 
 fn describe_shadows(settings: &cad_domain::display::DisplaySettings) -> String {
     let shadows = settings.shadows;
+    let cast = if shadows.cast { "cast on" } else { "cast off" };
     if shadows.enabled {
         format!(
-            "shadows on (sun azimuth {:.1}°, elevation {:.1}°)",
+            "shadows on ({cast}; sun azimuth {:.1}°, elevation {:.1}°)",
             shadows.azimuth, shadows.elevation
         )
     } else {
         format!(
-            "shadows off (sun azimuth {:.1}°, elevation {:.1}°)",
+            "shadows off ({cast}; sun azimuth {:.1}°, elevation {:.1}°)",
             shadows.azimuth, shadows.elevation
         )
     }
@@ -220,7 +232,8 @@ fn describe_fog(settings: &cad_domain::display::DisplaySettings) -> String {
 
 fn report_shadows(settings: &cad_domain::display::DisplaySettings) -> String {
     format!(
-        "SHADOWS: {} (cast shadows are NOT IMPLEMENTED; this is the shading sun)",
+        "SHADOWS: {} (cast shadows are persisted document state; the shadow pass is \
+         renderer-owned)",
         describe_shadows(settings)
     )
 }

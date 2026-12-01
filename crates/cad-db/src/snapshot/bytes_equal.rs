@@ -192,6 +192,38 @@ impl DocumentSnapshot {
             .is_some_and(|rows| !rows.is_empty())
     }
 
+    /// Whether the display record asks for cast shadows (`shadows.cast`,
+    /// minor 56).
+    ///
+    /// The writer omits `cast` unless it is true, so a present `true` is the only
+    /// evidence of the tier; a missing or `false` flag keeps the document at the
+    /// minor its other features imply. A scene row captures its own display
+    /// snapshot, so a scene saved while cast was on still carries the field after
+    /// the live document switches it off; both rows must raise the tier or an
+    /// older reader would meet an unknown key inside a minor-24 scene.
+    pub fn has_cast_shadows(&self) -> bool {
+        fn row_cast(row: &serde_json::Value) -> bool {
+            row.get("shadows")
+                .and_then(|shadows| shadows.get("cast"))
+                .and_then(|cast| cast.as_bool())
+                .unwrap_or(false)
+        }
+        let document = self
+            .tables
+            .get(TableKind::Display)
+            .is_some_and(|rows| rows.iter().any(row_cast));
+        let scenes = self.tables.get(TableKind::Scenes).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("display")
+                    .and_then(|display| display.get("shadows"))
+                    .and_then(|shadows| shadows.get("cast"))
+                    .and_then(|cast| cast.as_bool())
+                    .unwrap_or(false)
+            })
+        });
+        document || scenes
+    }
+
     /// Whether this document carries scenes (`tables/scenes.json`, minor 20).
     pub fn has_scenes(&self) -> bool {
         self.tables

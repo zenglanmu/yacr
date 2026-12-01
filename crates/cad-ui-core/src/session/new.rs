@@ -28,6 +28,7 @@ impl CadSession {
     pub(crate) fn wrap(core: HostCore) -> Self {
         let session = Self {
             core,
+            surface_mode: Cell::new(HostSurfaceMode::NativeBelow),
             error: RefCell::new(None),
             resource_error: RefCell::new(None),
             resource_guard: Cell::new(None),
@@ -46,6 +47,22 @@ impl CadSession {
     /// The host-owned render session the GPU lane attaches and draws through.
     pub fn render_session(&self) -> RenderSessionHandle {
         self.core.render.clone()
+    }
+
+    /// Install the carrier's surface mode (the `hostProfile.surfaceMode` the
+    /// status publishes).
+    ///
+    /// `native-below` is the default; the `dom-canvas` carrier calls this once
+    /// after construction so the session can refuse capabilities it does not
+    /// have (currently `SHADOWS CAST ON`, which no wasm/WebGL shadow pass
+    /// draws).
+    pub fn set_surface_mode(&self, mode: HostSurfaceMode) {
+        self.surface_mode.set(mode);
+    }
+
+    /// The installed carrier surface mode.
+    pub fn surface_mode(&self) -> HostSurfaceMode {
+        self.surface_mode.get()
     }
     /// Inject (or clear) the carrier's solid modeler (ADR-0036 phase C1).
     ///

@@ -89,10 +89,15 @@
   **柔化边线**（2026-11-27，ADR-0064）：`SOFTENEDGES [<angle>]` 把所选三维体的
   `render_attributes.soften` 写成角度（默认 20°），渲染隐藏相邻面夹角 ≤ 阈值的边；无法与显示
   三角形匹配的边保持可见；一次写入一步撤销，元素行只在设置时写键（minor 21）。
-  **阴影与雾**（2026-11-27，ADR-0065）：`tables/display.json`（minor 22）存文档太阳
-  （方位角/高度角 + 开关）与雾区间/颜色；`SHADOWS`/`FOG` 各一次 revision/一步撤销，渲染器把太阳
-  当方向光替换相机 key light、可见 shader 按视距向雾色混合；**投射阴影仍未实现**。
-  托盘 Shadows/Fog 面板通过 `cad_display` host read 显示当前值并 dispatch 上述命令。
+  **阴影与雾**（2026-11-27，ADR-0065；投射阴影 2026-12-01，ADR-0113）：`tables/display.json`
+  （minor 22）存文档太阳（方位角/高度角 + 开关）与雾区间/颜色；`SHADOWS`/`FOG` 各一次
+  revision/一步撤销，渲染器把太阳当方向光替换相机 key light、可见 shader 按视距向雾色混合。
+  **投射阴影**：太阳可另置 `cast`（`SHADOWS CAST ON|OFF`，minor 56），开启时原生 wgpu 渲染
+  一次 2048² 深度图并按 3×3 PCF 把太阳漫反射项乘上阴影因子；2D 视图与 `cast=false` 不建 pass，
+  加速 tier 在 cast 开启时被强制关闭以免分叉。地面接收体/软阴影/日期时间/北向角/逐面 cast-receive
+  仍未实现；`dom-canvas`（Web 与 X11/XWayland）对 `SHADOWS CAST ON` 按
+  `unsupported-runtime: shadows.cast` 拒绝。托盘 Shadows/Fog 面板通过 `cad_display` host read
+  显示当前值并 dispatch 上述命令。
   **大纲**（2026-11-27，ADR-0066）：`cad_outliner` 投影分组 / INSERT / 模型空间实体 / 块成员
   （前序扁平 + `depth`，≤1024 行，`total`/`truncated` 诚实），托盘 Outliner 面板本地展开折叠、
   点名称用既有 `cad_select_entities` 选中（分组一次选中全部成员，块成员行不可选）；纯只读。
@@ -160,9 +165,10 @@
   保留填充但发 `MeshWithoutEdgeOverlay`，wire-only body 画空；独立线实体/尺寸不受影响；Styles
   托盘有真实开关，`cad_status.bodyEdges` 投影当前值；`EDGECOLOR` 设置/重置 body 边线颜色，
   带存储边线的 body 拆成彩色 line fragment，`cad_status.bodyEdgeColor` 投影当前色。
-  **组件面板**（2026-11-27，ADR-0076）：托盘 Components 从只读列表变成可操作面板——每行
-  `INSERT <name>`、名称输入 + `BLOCK <name>`（块名经 pending text 在捕获点后自动应用）；命令层
-  仍负责未知块/空选择/重名拒绝。
+  **组件面板**（2026-11-27，ADR-0076；2026-11-30 增补）：托盘 Components 从只读列表变成可操作面板——每行
+  `INSERT <name>`、名称输入 + `BLOCK <name>`（块名经 pending text 在捕获点后自动应用）、以及
+  **Make unique** 动作走裸 `MAKEUNIQUE`（当前选区必须恰好是一个模型空间块参照：克隆其块定义，
+  只让该实例独立；多选/嵌套就地编辑未建模）；命令层仍负责未知块/空选择/重名/不可寻址拒绝。
   **照片匹配/叠加层面板**（2026-11-27，ADR-0075）：`MATCHPHOTO`/`OVERLAYS` 从 pending 变成真实
   host-read 面板——Match Photo 报告 `modeled:false` + 稳定原因，Overlays 只读列出渲染器拥有的通道；
   两个动作都是具名拒绝（`matchphoto.not_implemented` / `overlays.not_implemented`），不写文档。
@@ -305,13 +311,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 | 面板 | 状态 | 边界 |
 |---|---|---|
 | Entity Info | full | 属性行来自 `PropertyRow`；带 `face_sources` 的网格新增只读 `faces` 行（distinct source key 数），无面身份的网格不显示该行而不是显示 0 |
-| Components | partial | 真实面板：列出块定义（名称 + 成员数）；每行 **Insert** 走 `INSERT <name>`（块名预先交给捕获，点一下就放置），名称输入 + **Create from selection** 走 `BLOCK <name>`（基点点一下即定义）；命令层仍负责未知块/空选择/重名等具名拒绝。**未建模**：组件缩略图、右键替换/重载、嵌套组件的就地编辑、拖放与组件浏览器搜索；面板只列出前 12 个（`cad_status.blocks` 的上限） |
+| Components | partial | 真实面板：列出块定义（名称 + 成员数）；每行 **Insert** 走 `INSERT <name>`（块名预先交给捕获，点一下就放置），名称输入 + **Create from selection** 走 `BLOCK <name>`（基点点一下即定义），**Make unique** 走裸 `MAKEUNIQUE`（克隆当前**单个**模型空间块参照的块定义，只让该实例独立；`cad_status.blocks` 新增 `<源> unique` 行，UNDO 恢复旧块表）；命令层仍负责未知块/空选择/重名/不可寻址/图纸空间/缺定义/动态可见性等具名拒绝。**未建模**：组件缩略图、右键替换/重载、嵌套组件的就地编辑、拖放与组件浏览器搜索、多选批量设为唯一；面板只列出前 12 个（`cad_status.blocks` 的上限） |
 | Styles | partial | 真实面板：两行 `WIREFRAME`/`SHADED` 走既有 `VSCURRENT <token>`（当前 token 高亮，来自 `cad_status.visualStyle`），另保留界面主题切换、**实体边线** 开关（`EDGES`，`cad_status.bodyEdges`；保留填充、隐藏 body 边线覆盖层，独立线实体不受影响）与 **边线颜色**（`EDGECOLOR DEFAULT|<r> <g> <b>`；带存储边线的 body 拆成彩色 line fragment，`cad_status.bodyEdgeColor`）。**未建模**：基于材质/贴图的 SketchUp 样式、profiles/深度提示/端点/背景等其它边/面开关、样式库保存/缩略图/水印；界面主题不是 SketchUp Style |
 | Tags | full | 走图层面板 |
 | Instructor | full | 工具提示/步骤 |
 | Materials | partial | 托盘真实列出**文档自己的**材质（`cad_materials` / `kind:"materials"`：名称、sRGB 色、透明度、可选纹理 key、实体/面赋值；来自 `tables/materials.json`）并可直接 `PAINT <name>` 重涂；下方保留内置 12 色调色板（首次涂刷落成文档行），`MATERIALS` 报告仍可用。**逐面涂刷**：选中网格面（pick 的 `SubElementId` / `Mesh.face_sources` key）时只涂该面，材质表行的 `faces` 快照（minor 25）；渲染器按材质把网格拆成多个 fragment（未涂面保留实体颜色，透明材质乘实体 alpha），陈旧 face key 不重映射并报 `representation.material_face_inert`。**编辑器**：`MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE` 直接改文档材质行（rename 保 seq/赋值；delete 清实体与面赋值；一步撤销）；面板文档材质行提供 **Edit**（名称/颜色/透明度/纹理 key，按变更字段各发一条命令；多字段保存是多步撤销）与 **Delete**。**纹理**：`cad_textures`（`kind:"textures"`）列出连接器已存入文档的 base-colour 纹理 key 与字节数（glTF/SKP 导入；无文档=空列表，无 lane 的载体具名拒绝）；材质行可引用其中一个 key（minor 55），`PAINT` 后渲染期把 key 落到 `Mesh`/`MeshWithStoredEdges`，无 UV 时生成平面 XY UV（importer UV 优先，文本 glyph 除外）；**未建模**：独立纹理文件导入命令、UV 编辑器/投影/平铺比例偏移、非网格实体纹理、材质缩略图/拖放；整实体涂刷仍在 |
 | Scenes | partial | 真实面板 + `SCENE SAVE/RESTORE/LIST/DELETE`：场景保存相机、2D/3D、工作平面、空间与 `WIREFRAME`/`SHADED` 样式（`tables/scenes.json`，minor 20），保存每个图层**保存时的有效可见性**（行的 `tags` 快照，minor 23）、文档 **Shadows/Fog 记录**（行的 `display` 快照，minor 24）、**显式逐实体柔化角度**（行的 `soften` 快照，minor 28）、**无显式柔化的 body 列表**（行的 `soften_cleared`，minor 29）、**会话隐藏的顶层实体**（行的 `hidden`，minor 31；空数组是真实快照，旧档缺字段则不触碰隐藏集）与**文档剖面**（行的 `section`，minor 32；`null` 是真实“无平面”捕获）；恢复把标签快照作为会话图层覆盖应用（不写图层表），阴影/雾各写一次，柔化按一次 display 属性事务写回显式值并清空 cleared body，隐藏集只替换当前文档的顶层 refs（嵌套/子元素隐藏保留），剖面有差异时写一次 section slot（一步撤销），Viewer 下有差异的恢复在改动前按 `PermissionDenied` 拒绝。**未建模**：场景缩略图、隐藏几何/边级快照、多剖面/section box；剖面带孔/非流形切面不封盖、不裁 wipeout mask/点云 |
-| Shadows | partial | 托盘面板（开关 + 方位角/高度角 + 应用）+ `SHADOWS [ON|OFF|SUN <az> <elev>]`：把文档太阳当作方向光替换相机相对 key light，`tables/display.json`（minor 22），一次写入一步撤销；**投射阴影（shadow map）、软化、地面淡出 NOT IMPLEMENTED**，面板与命令报告都写明 |
+| Shadows | partial | 托盘面板（开关 + 方位角/高度角 + 应用）+ `SHADOWS [ON|OFF|SUN <az> <elev>|CAST ON|OFF]`：把文档太阳当作方向光替换相机相对 key light，`tables/display.json`（minor 22），一次写入一步撤销。**投射阴影**（ADR-0113）：`cast` 行（minor 56）开启时原生 wgpu 建 2048² 深度图 + 3×3 PCF，只乘太阳漫反射项；2D 与 cast 关闭不建 pass，cast 关闭像素不变。`dom-canvas` 拒绝 `CAST ON`（`unsupported-runtime: shadows.cast`）。**未建模**：地面接收体/shadow catcher、软阴影/半径、light/dark 滑杆、日期时间/北向角、逐面 cast/receive、拖动实时预览；面板 hint 与命令报告都写明 |
 | Fog | partial | 托盘面板（开关 + 区间 + 颜色）+ `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`：可见颜色 shader 按片元到视点距离向雾色混合（模型单位区间，`tables/display.json` minor 22）；没有天空/背景混合、没有距离百分比表达 |
 | Match Photo | partial | 真实面板 + host read（`cad_match_photo` / `kind:"matchPhoto"`）：明确报告 `modeled:false` 与稳定原因（照片匹配模型未建模：无照片导入/相机求解/照片背景），动作按钮 dispatch `MATCHPHOTO`，命令以 `matchphoto.not_implemented` 具名拒绝；不伪造照片列表 |
 | Soften Edges | partial | 托盘面板（角度 0..=180 + 应用）+ `SOFTENEDGES [<angle>]`：按相邻显示三角形夹角隐藏柔化边（默认 20°，0 只隐藏共面边），per-entity 存 `render_attributes.soften`（minor 21），一次写入一步撤销；没有 Smooth normals/逐边手工柔化；场景可捕获/恢复显式 `render_attributes.soften`，并清除保存时无显式值的 body（ADR-0090/0094） |

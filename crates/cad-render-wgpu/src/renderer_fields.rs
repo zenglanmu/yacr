@@ -61,7 +61,7 @@ pub(crate) struct GeometryResources {
     pub(crate) mesh_pipeline_merged: Option<wgpu::RenderPipeline>,
     pub(crate) mesh_pipeline_merged_mirrored: Option<wgpu::RenderPipeline>,
     /// Textured-mesh pipelines (ADR-0038 D9): the mesh state plus a UV0 slot and
-    /// group 2 = texture + sampler; four variants mirror the untextured set.
+    /// group 3 = texture + sampler; four variants mirror the untextured set.
     pub(crate) mesh_pipeline_textured: Option<wgpu::RenderPipeline>,
     pub(crate) mesh_pipeline_textured_mirrored: Option<wgpu::RenderPipeline>,
     pub(crate) mesh_pipeline_textured_transparent: Option<wgpu::RenderPipeline>,
@@ -69,7 +69,7 @@ pub(crate) struct GeometryResources {
     /// Textured-quad pipeline for raster images (group 2 = texture + sampler).
     pub(crate) image_pipeline: Option<wgpu::RenderPipeline>,
     /// PBR mesh pipelines (ADR-0039 D6): the mesh state plus UV0 + tangent slots
-    /// and group 2 = five channel textures + sampler. Three vertex layouts
+    /// and group 3 = five channel textures + sampler. Three vertex layouts
     /// (`vs_main` UV0+tangent, `vs_uv` UV0 only, `vs_flat` position/normal/colour),
     /// four mirror/depth variants each, mirroring the untextured set.
     pub(crate) mesh_pipeline_pbr: Option<wgpu::RenderPipeline>,
@@ -85,7 +85,7 @@ pub(crate) struct GeometryResources {
     pub(crate) mesh_pipeline_pbr_flat_transparent: Option<wgpu::RenderPipeline>,
     pub(crate) mesh_pipeline_pbr_flat_mirrored_transparent: Option<wgpu::RenderPipeline>,
     /// Bind-group layout of the PBR channel set: five `texture_2d<f32>` views and
-    /// one filtering sampler (group 2 of `mesh_pbr`).
+    /// one filtering sampler (group 3 of `mesh_pbr`).
     pub(crate) pbr_texture_layout: Option<wgpu::BindGroupLayout>,
     /// The exact multiplicative-identity 1x1 textures bound for an absent PBR
     /// channel (white base/metallic-roughness/occlusion, black emissive, flat
@@ -152,4 +152,38 @@ pub(crate) struct GeometryResources {
     /// Group-1 layout of the selection-flags table (`texture_2d<u32>` + control
     /// uniform), shared by every color pipeline.
     pub(crate) flags_layout: Option<wgpu::BindGroupLayout>,
+    /// Group 2 of every mesh pipeline: the cast-shadow uniform (per-object
+    /// dynamic offset), the light-space depth map and a comparison sampler.
+    /// Created once per device; the map itself is lazy (see `shadow.rs`).
+    pub(crate) shadow_layout: Option<wgpu::BindGroupLayout>,
+    /// Depth-pass-only layout: the same shadow uniform without the map/sampler
+    /// bindings. The depth pass must not bind the map it is rendering into (a
+    /// resource usage conflict), so its pipeline uses this layout at group 0.
+    pub(crate) shadow_depth_layout: Option<wgpu::BindGroupLayout>,
+    pub(crate) shadow_depth_bind_group: Option<wgpu::BindGroup>,
+    pub(crate) shadow_sampler: Option<wgpu::Sampler>,
+    /// 1×1 `Depth32Float` bound while cast shadows are off (and for the overlay
+    /// pass). `params.z == 0` means the shaders never sample it.
+    pub(crate) shadow_dummy_texture: Option<wgpu::Texture>,
+    pub(crate) shadow_dummy_view: Option<wgpu::TextureView>,
+    pub(crate) shadow_uniform: Option<wgpu::Buffer>,
+    pub(crate) shadow_disabled_bind_group: Option<wgpu::BindGroup>,
+    pub(crate) shadow_map: Option<wgpu::Texture>,
+    pub(crate) shadow_map_view: Option<wgpu::TextureView>,
+    pub(crate) shadow_map_bind_group: Option<wgpu::BindGroup>,
+    /// Aligned bytes per per-object shadow uniform slot.
+    pub(crate) shadow_slot_size: u32,
+    /// Slot capacity of [`Self::shadow_uniform`].
+    pub(crate) shadow_capacity: usize,
+    /// Depth-only pipelines for the per-batch position layout and the merged
+    /// interleaved layout. Both use group 0 = [`Self::shadow_layout`].
+    pub(crate) shadow_pipeline_batch: Option<wgpu::RenderPipeline>,
+    pub(crate) shadow_pipeline_merged: Option<wgpu::RenderPipeline>,
+    // Held only for their `Drop` impls, which release the ledger charges.
+    #[allow(dead_code)]
+    pub(crate) shadow_dummy_charge: Option<GpuCharge>,
+    #[allow(dead_code)]
+    pub(crate) shadow_uniform_charge: Option<GpuCharge>,
+    #[allow(dead_code)]
+    pub(crate) shadow_map_charge: Option<GpuCharge>,
 }

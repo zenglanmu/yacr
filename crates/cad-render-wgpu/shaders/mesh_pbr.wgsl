@@ -27,7 +27,7 @@
 //     pipeline then declares no UV/tangent buffer at all, so no UV or tangent is
 //     fabricated for a mesh that has none.
 //
-// Texture groups (group 2): binding 0 = base colour, 1 = metallic-roughness,
+// Texture groups (group 3): binding 0 = base colour, 1 = metallic-roughness,
 // 2 = normal, 3 = emissive, 4 = occlusion, 5 = one filtering sampler. An absent
 // channel is bound to an **exact multiplicative identity** 1x1 image:
 // white for base colour / metallic-roughness / occlusion, black for emissive and
@@ -158,14 +158,53 @@ fn flag_tint(color: vec4<f32>, key: u32) -> vec4<f32> {
     return color;
 }
 
-// --- PBR channel textures (group 2) ----------------------------------------
-// Absent channels bind a 1x1 multiplicative identity (see the header).
-@group(2) @binding(0) var base_colour_texture: texture_2d<f32>;
-@group(2) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
-@group(2) @binding(2) var normal_texture: texture_2d<f32>;
-@group(2) @binding(3) var emissive_texture: texture_2d<f32>;
-@group(2) @binding(4) var occlusion_texture: texture_2d<f32>;
-@group(2) @binding(5) var pbr_sampler: sampler;
+// --- cast shadows (group 2) -------------------------------------------------
+// Same 80-byte per-object shadow uniform and 3×3 comparison PCF as `mesh.wgsl`.
+// Only the direct diffuse/sun term is multiplied by the shadow factor; the
+// ambient floor (legacy) and the procedural IBL terms are indirect and stay
+// unshadowed. With cast shadows off the factor is exactly 1.0.
+struct ShadowUniform {
+    light_view_proj: mat4x4<f32>,
+    params: vec4<f32>,
+};
+@group(2) @binding(0) var<uniform> shadow: ShadowUniform;
+@group(2) @binding(1) var shadow_map: texture_depth_2d;
+@group(2) @binding(2) var shadow_sampler: sampler_comparison;
+
+fn shadow_factor(local: vec3<f32>) -> f32 {
+    if (shadow.params.z < 0.5) {
+        return 1.0;
+    }
+    let clip = shadow.light_view_proj * vec4<f32>(local, 1.0);
+    if (clip.w <= 0.0) {
+        return 1.0;
+    }
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || ndc.z < 0.0 || ndc.z > 1.0) {
+        return 1.0;
+    }
+    let texel = shadow.params.xy;
+    let reference = ndc.z - 0.0008;
+    var lit = 0.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let offset = vec2<f32>(f32(x), f32(y)) * texel;
+            lit = lit + textureSampleCompare(shadow_map, shadow_sampler, uv + offset, reference);
+        }
+    }
+    return lit / 9.0;
+}
+
+// --- PBR channel textures (group 3) ----------------------------------------
+// Absent channels bind a 1x1 multiplicative identity (see the header). This is
+// group 3 because group 2 is the cast-shadow uniform/texture/sampler.
+@group(3) @binding(0) var base_colour_texture: texture_2d<f32>;
+@group(3) @binding(1) var metallic_roughness_texture: texture_2d<f32>;
+@group(3) @binding(2) var normal_texture: texture_2d<f32>;
+@group(3) @binding(3) var emissive_texture: texture_2d<f32>;
+@group(3) @binding(4) var occlusion_texture: texture_2d<f32>;
+@group(3) @binding(5) var pbr_sampler: sampler;
 
 // Mirror of `plan::uniforms::PBR_CHANNEL_*`.
 const CHANNEL_BASE_COLOUR: u32 = 1u;
@@ -450,7 +489,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
     // Occlusion darkens the diffuse and indirect terms only (never the direct
     // specular reflection, which is a surface response, not an indirect one).
-    let direct_diffuse = diffuse_colour * n_dot_l * occlusion;
+    // Cast shadows darken only the direct diffuse/sun term, exactly like the
+    // non-PBR mesh shaders; the IBL/ambient terms stay unshadowed.
+    let shadow = shadow_factor(in.world_position);
+    let direct_diffuse = diffuse_colour * n_dot_l * occlusion * shadow;
     let sun = normalize(camera.light.xyz);
     let ibl_on = camera.pbr_eye.w > 0.5;
     var lit = direct_diffuse + specular + emissive;

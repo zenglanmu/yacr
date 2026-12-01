@@ -1,9 +1,11 @@
-//! `tables/display.json`: the per-document display settings (minor 22).
+//! `tables/display.json`: the per-document display settings (minor 22; a cast
+//! request takes minor 56).
 //!
 //! One row object (`shadows` + `fog`). The writer emits the table only when the
 //! record differs from the default, so an ordinary document keeps its lower
 //! minor. The codec is strict: an absent table is the default, more than one row
-//! or an unknown field is a malformed document.
+//! or an unknown field is a malformed document. `shadows.cast` is omitted unless
+//! true; a missing flag decodes as false.
 
 use serde_json::Value;
 

@@ -48,6 +48,9 @@ impl Live {
             BytesDocument::new(label, bytes).with_archive(crate::ymodel_archive::ZipArchive::new()),
         )
         .map_err(|error| Failure::new(STEP_IMPORT, error.to_string()))?;
+        // This is the wasm `dom-canvas` carrier: it has no cast-shadow pass, so
+        // the session refuses `SHADOWS CAST ON` by name (native-below accepts).
+        session.set_surface_mode(cad_ui_core::session::HostSurfaceMode::DomCanvas);
         install_mesh_modeler(&session);
         let import_ms = (clock() - started).max(0.0);
         session
@@ -115,6 +118,7 @@ impl Live {
             Some(crate::ymodel_archive::ZipArchive::new()),
         )
         .map_err(|error| Failure::new(STEP_STATE, error.to_string()))?;
+        session.set_surface_mode(cad_ui_core::session::HostSurfaceMode::DomCanvas);
         install_mesh_modeler(&session);
         let import_ms = (clock() - started).max(0.0);
         session

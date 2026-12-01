@@ -571,6 +571,14 @@ pub enum CommandId {
     Lengthen,
     /// `INSERT` (Work-only): place an existing named block at one picked point; no block-table write. See `crate::app_drawing::insert_block`.
     InsertBlock,
+    /// `MAKEUNIQUE` (Work-only): clone the selected reference's block definition
+    /// so that one instance diverges (SketchUp's component "Make Unique"). The
+    /// current selection is the whole input: exactly one directly addressable
+    /// model-space `INSERT`. The definition, its fresh-id members and the
+    /// retargeted reference commit in one transaction / one undo step; every
+    /// other reference stays on the original definition. See
+    /// `crate::app_drawing::make_unique`.
+    MakeUnique,
     /// `INSERTCOMPONENT` (Work-only): assembly component insert through the block path.
     InsertComponent,
     /// `MATE` (Work-only): one assembly mate between two component INSERTs.

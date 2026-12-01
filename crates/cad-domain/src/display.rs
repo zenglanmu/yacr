@@ -8,9 +8,11 @@
 //! # What is really modelled
 //!
 //! * **Shadows** here means the sun used for **shading**: the direction the
-//!   existing single directional light comes from, plus on/off. Cast shadows
-//!   (a shadow map, softness, ground-plane falloff) are **NOT IMPLEMENTED** and
-//!   the tray panel says so.
+//!   existing single directional light comes from, plus on/off. The document
+//!   additionally persists a **cast** flag (a future shadow map). The flag and
+//!   its direction are modelled here so a reopened document keeps the choice;
+//!   the renderer consumes [`ShadowSettings::shadow_direction`] and owns the
+//!   pass itself.
 //! * **Fog** is distance fog: geometry blends toward the fog colour between
 //!   `start` and `end` model units from the camera.
 //!
@@ -42,6 +44,13 @@ pub mod markers {
 pub struct ShadowSettings {
     /// Whether the sun replaces the renderer's camera-relative key light.
     pub enabled: bool,
+    /// Whether the document asks for **cast** shadows.
+    ///
+    /// This is persisted state only in this slice: no carrier draws the shadow
+    /// pass yet. It is independent of [`Self::enabled`] — a document can keep
+    /// cast shadows on while the shading sun is off — so the renderer uses
+    /// [`Self::shadow_direction`] rather than [`Self::sun_direction`].
+    pub cast: bool,
     /// Degrees clockwise from world `+Y`, in `[0, 360)`.
     pub azimuth: f64,
     /// Degrees above the horizon, in `[0, 90]`.
@@ -54,6 +63,7 @@ impl Default for ShadowSettings {
         // value is ours, not a vendor setting.
         ShadowSettings {
             enabled: false,
+            cast: false,
             azimuth: 135.0,
             elevation: 45.0,
         }
@@ -63,16 +73,22 @@ impl Default for ShadowSettings {
 impl ShadowSettings {
     /// The unit vector **toward** the sun, or `None` when shadows are off.
     pub fn sun_direction(&self) -> Option<[f64; 3]> {
-        if !self.enabled {
-            return None;
-        }
+        self.enabled.then(|| self.shadow_direction())
+    }
+
+    /// The unit vector toward the sun **regardless of [`Self::enabled`]**.
+    ///
+    /// This is the pending cast-shadow pass's input: turning the shading light
+    /// off must not erase the direction a cast shadow would use, and the
+    /// persisted `cast` flag is independent of `enabled`.
+    pub fn shadow_direction(&self) -> [f64; 3] {
         let azimuth = self.azimuth.to_radians();
         let elevation = self.elevation.to_radians();
-        Some([
+        [
             elevation.cos() * azimuth.sin(),
             elevation.cos() * azimuth.cos(),
             elevation.sin(),
-        ])
+        ]
     }
 
     fn validate(&self) -> Result<(), CadError> {
@@ -177,6 +193,11 @@ impl DisplaySettings {
     pub fn to_json(&self) -> Value {
         let mut shadows = Map::new();
         shadows.insert("enabled".into(), Value::Bool(self.shadows.enabled));
+        // A default record leaves the key unwritten, so a plain document is not
+        // stamped with the cast-shadow tier; only a real request carries it.
+        if self.shadows.cast {
+            shadows.insert("cast".into(), Value::Bool(true));
+        }
         shadows.insert("azimuth".into(), Value::from(self.shadows.azimuth));
         shadows.insert("elevation".into(), Value::from(self.shadows.elevation));
         let mut fog = Map::new();
@@ -201,11 +222,13 @@ impl DisplaySettings {
         let shadows = match row.get("shadows") {
             Some(Value::Object(s)) => {
                 let enabled = take_bool(s, "shadows", "enabled")?;
+                let cast = take_optional_bool(s, "shadows", "cast")?;
                 let azimuth = take_f64(s, "shadows", "azimuth")?;
                 let elevation = take_f64(s, "shadows", "elevation")?;
                 refuse_unknown(s, "shadows")?;
                 ShadowSettings {
                     enabled,
+                    cast,
                     azimuth,
                     elevation,
                 }
@@ -265,6 +288,20 @@ fn take_bool(object: &Map<String, Value>, section: &str, key: &str) -> Result<bo
     }
 }
 
+/// A boolean that predates this build when absent: missing means `false`, but a
+/// present non-boolean is a malformed row (never silently coerced).
+fn take_optional_bool(
+    object: &Map<String, Value>,
+    section: &str,
+    key: &str,
+) -> Result<bool, CadError> {
+    match object.get(key) {
+        Some(Value::Bool(value)) => Ok(*value),
+        Some(_) => Err(invalid_row(format!("{section}.{key}: expected a boolean"))),
+        None => Ok(false),
+    }
+}
+
 fn take_f64(object: &Map<String, Value>, section: &str, key: &str) -> Result<f64, CadError> {
     match object.get(key) {
         Some(Value::Number(value)) => value
@@ -277,7 +314,7 @@ fn take_f64(object: &Map<String, Value>, section: &str, key: &str) -> Result<f64
 
 fn refuse_unknown(object: &Map<String, Value>, section: &str) -> Result<(), CadError> {
     let known: &[&str] = match section {
-        "shadows" => &["enabled", "azimuth", "elevation"],
+        "shadows" => &["enabled", "cast", "azimuth", "elevation"],
         _ => &["enabled", "start", "end", "color"],
     };
     if let Some(key) = object.keys().find(|key| !known.contains(&key.as_str())) {
@@ -303,6 +340,7 @@ mod tests {
         // Azimuth 0, elevation 0: toward world +Y.
         let sun = ShadowSettings {
             enabled: true,
+            cast: false,
             azimuth: 0.0,
             elevation: 0.0,
         };
@@ -313,6 +351,7 @@ mod tests {
         // Azimuth 90, elevation 0: toward world +X.
         let east = ShadowSettings {
             enabled: true,
+            cast: false,
             azimuth: 90.0,
             elevation: 0.0,
         };
@@ -322,6 +361,7 @@ mod tests {
         // Zenith: straight up, unit length.
         let zenith = ShadowSettings {
             enabled: true,
+            cast: false,
             azimuth: 12.0,
             elevation: 90.0,
         };
@@ -346,6 +386,7 @@ mod tests {
         let settings = DisplaySettings {
             shadows: ShadowSettings {
                 enabled: true,
+                cast: false,
                 azimuth: 45.0,
                 elevation: 20.0,
             },
@@ -369,6 +410,7 @@ mod tests {
         let bad_azimuth = DisplaySettings {
             shadows: ShadowSettings {
                 enabled: false,
+                cast: false,
                 azimuth: 360.0,
                 elevation: 10.0,
             },
@@ -400,5 +442,71 @@ mod tests {
             "fog": {"enabled": false, "start": 1.0, "end": 2.0, "color": [0, 0, 0]}
         });
         DisplaySettings::from_json(&unknown).expect_err("unknown field");
+    }
+
+    #[test]
+    fn cast_is_independent_of_enabled_and_round_trips() {
+        let settings = DisplaySettings {
+            shadows: ShadowSettings {
+                enabled: false,
+                cast: true,
+                azimuth: 90.0,
+                elevation: 0.0,
+            },
+            ..DisplaySettings::default()
+        };
+        assert!(!settings.is_default(), "a cast request is document state");
+        let json = settings.to_json();
+        assert_eq!(json["shadows"]["cast"], Value::Bool(true));
+        assert_eq!(
+            DisplaySettings::from_json(&json).expect("round trip"),
+            settings
+        );
+        // The shading sun stays off, but the pending shadow pass still has the
+        // same direction the sun would use.
+        assert_eq!(settings.shadows.sun_direction(), None);
+        let direction = settings.shadows.shadow_direction();
+        assert!((direction[0] - 1.0).abs() < 1e-12, "{direction:?}");
+        assert!(direction[1].abs() < 1e-12, "{direction:?}");
+        let enabled = ShadowSettings {
+            enabled: true,
+            cast: true,
+            ..settings.shadows
+        };
+        assert_eq!(enabled.shadow_direction(), direction);
+        assert_eq!(enabled.sun_direction(), Some(direction));
+    }
+
+    #[test]
+    fn a_missing_cast_field_decodes_as_false_and_a_non_bool_is_refused() {
+        // The default record leaves `cast` unwritten.
+        let default = DisplaySettings::default().to_json();
+        assert!(default["shadows"].get("cast").is_none(), "{default}");
+        assert!(!DisplaySettings::default().shadows.cast);
+
+        let absent = serde_json::json!({
+            "shadows": {"enabled": true, "azimuth": 0.0, "elevation": 0.0},
+            "fog": {"enabled": false, "start": 1.0, "end": 2.0, "color": [0, 0, 0]}
+        });
+        let decoded = DisplaySettings::from_json(&absent).expect("missing cast is false");
+        assert!(!decoded.shadows.cast);
+
+        let explicit_false = serde_json::json!({
+            "shadows": {"enabled": false, "cast": false, "azimuth": 0.0, "elevation": 0.0},
+            "fog": {"enabled": false, "start": 1.0, "end": 2.0, "color": [0, 0, 0]}
+        });
+        let decoded = DisplaySettings::from_json(&explicit_false).expect("explicit false");
+        assert!(!decoded.shadows.cast);
+
+        let wrong_type = serde_json::json!({
+            "shadows": {"enabled": false, "cast": "yes", "azimuth": 0.0, "elevation": 0.0},
+            "fog": {"enabled": false, "start": 1.0, "end": 2.0, "color": [0, 0, 0]}
+        });
+        let error = DisplaySettings::from_json(&wrong_type).expect_err("cast as string");
+        assert!(
+            error.to_string().contains(markers::DISPLAY_INVALID_ROW),
+            "{error}"
+        );
+        assert!(error.to_string().contains("shadows.cast"), "{error}");
     }
 }

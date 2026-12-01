@@ -68,6 +68,10 @@ fn gpu_batch(
         upload_bytes,
         pick_key: 0,
         z_range: [0.0, 0.0],
+        aabb: WorldAabb {
+            min: [0.0; 3],
+            max: [0.0; 3],
+        },
         sources: Vec::new(),
         vertex_charge: None,
         index_charge: None,

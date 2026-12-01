@@ -114,6 +114,7 @@ impl Renderer {
         device: &wgpu::Device,
         camera_layout: &wgpu::BindGroupLayout,
         flags_layout: &wgpu::BindGroupLayout,
+        shadow_layout: &wgpu::BindGroupLayout,
         pbr_texture_layout: &wgpu::BindGroupLayout,
         format: wgpu::TextureFormat,
         samples: u32,
@@ -131,6 +132,7 @@ impl Renderer {
             bind_group_layouts: &[
                 Some(camera_layout),
                 Some(flags_layout),
+                Some(shadow_layout),
                 Some(pbr_texture_layout),
             ],
             immediate_size: 0,
@@ -175,7 +177,7 @@ impl Renderer {
         )
     }
 
-    /// Create the PBR channel bind-group layout (group 2 of `mesh_pbr`).
+    /// Create the PBR channel bind-group layout (group 3 of `mesh_pbr`).
     ///
     /// Five `texture_2d<f32>` (filterable) and one filtering sampler — the same
     /// texture/sampler types the image and textured-mesh channels use, so all

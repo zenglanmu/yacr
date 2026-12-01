@@ -22,6 +22,7 @@ pub(crate) use resource_generations_survive_unpublished_clear_a::{
     zero_offset_placement_is_bit_identical,
 };
 pub(crate) use same_session_checks_shared_owner_state_identity::{
+    a_cast_shadow_toggle_is_a_live_view_input_without_a_scene_rebuild,
     a_clear_colour_change_is_a_live_render_input,
     an_edit_receipt_added_after_a_same_arc_publish_reschedules_preparation,
     an_edit_receipt_survives_overlay_syncs_and_clears_only_on_a_new_drawing,

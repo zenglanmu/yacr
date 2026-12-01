@@ -36,6 +36,12 @@ impl Renderer {
         let uniforms =
             self.write_frame_uniforms(projection, camera_matrix, light, clear_color_value, &frame);
         self.write_pulled_camera_tables(projection, light, frame.use_pulled);
+        // Cast-shadow depth pass (native wgpu): its own command buffer, submitted
+        // before the visible pass so queue order makes the map readable in the
+        // same frame. `None` when off/2D/empty; the shaders then bind the dummy
+        // group and return an exact factor of 1.0.
+        let shadow_encoder = self.encode_shadow_pass(&frame);
+        let shadow_frame = self.shadow_frame(frame.shadow.as_ref());
 
         let msaa = self.targets.msaa_samples > 1;
         // At n× the base pass resolves directly into the presented 1× target;
@@ -146,6 +152,7 @@ impl Renderer {
             mesh_pipeline_merged_mirrored,
             image_pipeline,
             unit_quad_buffer,
+            &shadow_frame,
         );
         let mut encoder = base_outcome.encoder;
         // Capture the split sizes before the scratch Vecs are returned to `self`
@@ -179,8 +186,15 @@ impl Renderer {
             encoder.resolve_query_set(&gpu_time.query_set, 0..2, &gpu_time.resolve, 0);
             encoder.copy_buffer_to_buffer(&gpu_time.resolve, 0, &gpu_time.readback, 0, 16);
         }
-        // Submission 1: base page (or retained base) + the base→overlay copy.
-        queue.submit(Some(encoder.finish()));
+        // Submission 1: the cast-shadow depth map (when planned), then the base
+        // page (or retained base) + the base→overlay copy. Queue order guarantees
+        // the map is complete before any visible mesh shader samples it.
+        let mut commands = Vec::with_capacity(2);
+        if let Some(shadow) = shadow_encoder {
+            commands.push(shadow.finish());
+        }
+        commands.push(encoder.finish());
+        queue.submit(commands);
 
         // Submission 2: composite the transient overlay into the presented
         // target (queue order guarantees the copied base is visible first).

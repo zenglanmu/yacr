@@ -25,12 +25,12 @@
 #                                          [--fonts DIR] [--out DIR]
 #                                          [--timeout SECONDS] [--at SECONDS]
 #                                          [--readback SECONDS]
-#                                          [--sequence concept|inference|sticky|materials]
+#                                          [--sequence concept|inference|sticky|materials|shadows|components]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 binary="$root/target/release/yacr"
-skp="$root/fixtures/skp/house.skp"
+skp=""
 fonts="$root/fonts"
 out=""
 timeout_seconds=150
@@ -59,8 +59,19 @@ done
 
 fail() { echo "linux-concept-evidence: FAIL: $*" >&2; exit 1; }
 
+# The concept/inference/sticky/materials/shadows sequences use the operator's
+# local house.skp; the components sequence builds its own block from a committed
+# synthetic DWG so it needs no local SKP.
+if [[ -z "$skp" ]]; then
+  if [[ "$sequence" == "components" ]]; then
+    skp="$root/fixtures/dwg/synthetic-four-lines.dwg"
+  else
+    skp="$root/fixtures/skp/house.skp"
+  fi
+fi
+
 [[ -x "$binary" ]] || fail "binary not found/executable: $binary (build it with --features tauri/custom-protocol)"
-[[ -f "$skp" ]] || fail "SKP not found: $skp (the committed fixtures intentionally contain none; see fixtures/skp/SOURCE.md)"
+[[ -f "$skp" ]] || fail "SKP/DWG not found: $skp (the committed fixtures intentionally contain none; see fixtures/skp/SOURCE.md)"
 [[ -f "$fonts/fonts.json" ]] || fail "font package not found: $fonts/fonts.json"
 [[ "$timeout_seconds" =~ ^[0-9]+$ ]] && (( timeout_seconds > 30 )) || fail "--timeout must be an integer > 30"
 [[ "$at_seconds" =~ ^[0-9]+$ ]] && (( at_seconds >= 1 )) || fail "--at must be a positive integer"
@@ -79,7 +90,9 @@ case "$sequence" in
   inference) script="$root/scripts/lib/linux-concept/inference.js" ;;
   sticky) script="$root/scripts/lib/linux-concept/sticky.js" ;;
   materials) script="$root/scripts/lib/linux-concept/materials.js" ;;
-  *) fail "unknown --sequence: $sequence (concept|inference|sticky|materials)" ;;
+  shadows) script="$root/scripts/lib/linux-concept/shadows.js" ;;
+  components) script="$root/scripts/lib/linux-concept/components.js" ;;
+  *) fail "unknown --sequence: $sequence (concept|inference|sticky|materials|shadows|components)" ;;
 esac
 
 echo "[linux-concept] binary=$binary"
@@ -163,6 +176,60 @@ if seq == "materials":
             print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
         sys.exit(1)
     print("linux-concept-evidence: PASS (house.skp -> cad_textures -> PAINT -> MATERIAL TEXTURE set/clear)")
+    sys.exit(0)
+if seq == "shadows":
+    problems = []
+    if data.get("failed"):
+        problems.append(f"script failed: {data['failed']}")
+    if not data.get("ok"):
+        problems.append("script ok=false")
+    print("linux-concept: base=" + json.dumps(data.get("base") or {}, ensure_ascii=False))
+    print("linux-concept: steps=" + json.dumps(data.get("steps") or [], ensure_ascii=False))
+    for name in ("before", "castOn", "shadingOff", "castOff", "final"):
+        print("linux-concept: " + name + "=" + json.dumps(data.get(name) or {}, ensure_ascii=False))
+    if problems:
+        for problem in problems:
+            print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
+        sys.exit(1)
+    print("linux-concept-evidence: PASS (house.skp -> SHADOWS CAST ON/OFF -> cad_display)")
+    sys.exit(0)
+if seq == "components":
+    problems = []
+    if data.get("failed"):
+        problems.append(f"script failed: {data['failed']}")
+    if not data.get("ok"):
+        problems.append("script ok=false")
+    print("linux-concept: base=" + json.dumps(data.get("base") or {}, ensure_ascii=False))
+    print("linux-concept: steps=" + json.dumps(data.get("steps") or [], ensure_ascii=False))
+    for name in ("twoInstances", "makeUnique", "undo", "redo", "insertNewName", "end"):
+        print("linux-concept: " + name + "=" + json.dumps(data.get(name) or {}, ensure_ascii=False))
+    make_unique = data.get("makeUnique") or {}
+    if make_unique.get("blocksBefore") is None or make_unique.get("blocksAfter") is None:
+        problems.append("MAKEUNIQUE block rows missing")
+    elif len(make_unique["blocksAfter"]) != len(make_unique["blocksBefore"]) + 1:
+        problems.append(
+            f"MAKEUNIQUE block count {len(make_unique['blocksBefore'])}->{len(make_unique['blocksAfter'])} is not +1")
+    if not make_unique.get("newName"):
+        problems.append("MAKEUNIQUE produced no new block name")
+    if not make_unique.get("originalPresent"):
+        problems.append("MAKEUNIQUE removed the original block definition")
+    if not make_unique.get("originalStillHasOneInstance"):
+        problems.append("the other reference did not stay on the original definition")
+    if not make_unique.get("uniqueInstanceOnNewDefinition"):
+        problems.append("the selected reference did not move to the clone")
+    undo = data.get("undo") or {}
+    if not undo.get("originalRestored") or not undo.get("cloneGone"):
+        problems.append(f"UNDO did not restore the old block table: {json.dumps(undo, ensure_ascii=False)}")
+    if undo.get("sourceInstances") != 2:
+        problems.append(f"UNDO left {undo.get('sourceInstances')!r} original instances, expected 2")
+    insert_new = data.get("insertNewName") or {}
+    if len(insert_new.get("instances") or []) != 2:
+        problems.append(f"INSERT of the derived name did not add a reference: {json.dumps(insert_new, ensure_ascii=False)}")
+    if problems:
+        for problem in problems:
+            print(f"linux-concept-evidence: FAIL: {problem}", file=sys.stderr)
+        sys.exit(1)
+    print("linux-concept-evidence: PASS (synthetic-four-lines.dwg -> BLOCK/INSERT x2 -> MAKEUNIQUE -> UNDO/REDO -> INSERT unique)")
     sys.exit(0)
 if seq == "sticky":
     problems = []

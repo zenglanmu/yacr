@@ -138,6 +138,9 @@ pub(super) const ROWS: &[Row] = &[
     ("BOMTEMPLATEDELETE", CommandId::BomTemplateDelete),
     // BLOCK defines a named block from the current selection at one picked base point; the bare selector starts the selection-then-point-then-name capture. Work-only.
     ("BLOCK", CommandId::DefineBlock),
+    // MAKEUNIQUE clones the selected reference's block definition and retargets
+    // only that instance. The current selection is the whole input; Work-only.
+    ("MAKEUNIQUE", CommandId::MakeUnique),
     ("TEXT", CommandId::CreateText),
     // MTEXT: the multiline create command **and** a real two-corner interactive tool; the payload path stays for CLI/host IPC.
     ("MTEXT", CommandId::CreateMText),

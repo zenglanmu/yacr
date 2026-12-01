@@ -179,7 +179,12 @@ pub const FORMAT_WRITE: u32 = 2;
 /// `22` adds the per-document display record (`tables/display.json`): the
 /// Shadows sun and the Fog band. Written only when it differs from the default;
 /// a pre-22 reader refuses the table path instead of dropping the settings.
-pub const FORMAT_MINOR: u32 = 55;
+///
+/// `56` adds the display record's `cast` flag: a document that asks for cast
+/// shadows writes `shadows.cast: true` and is stamped `56`. The renderer does
+/// not draw the shadow pass yet, but a pre-56 reader refuses the flag instead of
+/// silently dropping a user's request.
+pub const FORMAT_MINOR: u32 = 56;
 
 /// Stable failure markers.
 ///

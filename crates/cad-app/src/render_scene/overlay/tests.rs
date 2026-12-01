@@ -41,11 +41,11 @@ pub(crate) use empty_box_segments_yield_no_batch_and_empty_inpu::{
     overlay_fingerprint_tracks_every_box_endpoint,
 };
 pub(crate) use p::{
-    a_sub_element_selection_still_gets_an_overlay_batch, block_child_ref, drawing,
-    empty_selection_yields_no_batches, entity,
+    a_sub_element_selection_still_gets_an_overlay_batch, an_insert_root_flags_the_members_it_draws,
+    block_child_ref, drawing, empty_selection_yields_no_batches, entity,
     entity_level_selection_is_flags_not_an_overlay_batch, face, flags_inputs,
-    insert_root_is_unresolved_for_the_flags_resolver, legacy_representation_for_item,
-    legacy_selection_highlight, mesh_child_ref, mesh_insert_drawing, model_ref, p,
+    legacy_representation_for_item, legacy_selection_highlight, mesh_child_ref,
+    mesh_insert_drawing, model_ref, p,
     resolve_only_selected_refs_matches_the_full_scan_for_sub_elements, stamp,
     sub_element_highlight_is_identical_across_a_camera_settle, two_face_mesh,
     two_insert_instances_flag_independently,

@@ -349,6 +349,15 @@ impl Renderer {
                 upload_bytes: bytes,
                 pick_key: keys[index],
                 z_range: batch_world_z_range(batch),
+                aabb: if is_mesh && !merged {
+                    let (min, max) = plan::batch_world_aabb(batch);
+                    WorldAabb { min, max }
+                } else {
+                    WorldAabb {
+                        min: [0.0; 3],
+                        max: [0.0; 3],
+                    }
+                },
                 sources: batch.sources.clone(),
                 vertex_charge,
                 index_charge,

@@ -8,7 +8,7 @@
 // Wire shape (frozen):
 //
 // ```jsonc
-// { "shadows": { "enabled": true, "azimuth": 90, "elevation": 45 },
+// { "shadows": { "enabled": true, "cast": false, "azimuth": 90, "elevation": 45 },
 //   "fog": { "enabled": false, "start": 100, "end": 1000,
 //            "color": [200, 210, 220] } }
 // ```
@@ -21,6 +21,8 @@ export const DISPLAY_COMMAND = 'cad_display';
 /** The Shadows panel's values. */
 export interface ShadowsValues {
   readonly enabled: boolean;
+  /** Whether the sun casts a shadow map (`SHADOWS CAST`). */
+  readonly cast: boolean;
   /** Degrees clockwise from world `+Y`. */
   readonly azimuth: number;
   /** Degrees above the horizon. */
@@ -75,6 +77,7 @@ export function parseDisplayAnswer(answer: unknown): DisplayAnswer {
   return {
     shadows: {
       enabled: shadows.enabled === true,
+      cast: shadows.cast === true,
       azimuth: finiteNumber(shadows.azimuth, 135),
       elevation: finiteNumber(shadows.elevation, 45),
     },

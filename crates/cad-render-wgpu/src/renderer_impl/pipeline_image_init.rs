@@ -29,6 +29,8 @@ impl Renderer {
         layout: &wgpu::BindGroupLayout,
         flags_layout: &wgpu::BindGroupLayout,
         pipeline_layout: &wgpu::PipelineLayout,
+        mesh_pipeline_layout: &wgpu::PipelineLayout,
+        shadow_layout: &wgpu::BindGroupLayout,
         accelerated: bool,
     ) -> ImagePipelines {
         let image_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -76,6 +78,7 @@ impl Renderer {
             Self::create_geometry_pipelines(
                 device,
                 pipeline_layout,
+                mesh_pipeline_layout,
                 &image_pipeline_layout,
                 self.targets.target_format,
                 accelerated,
@@ -96,6 +99,7 @@ impl Renderer {
             device,
             layout,
             flags_layout,
+            shadow_layout,
             &image_texture_layout,
             self.targets.target_format,
             self.targets.msaa_samples,
@@ -111,6 +115,7 @@ impl Renderer {
                 device,
                 layout,
                 flags_layout,
+                shadow_layout,
                 &pbr_texture_layout,
                 self.targets.target_format,
                 self.targets.msaa_samples,
@@ -213,7 +218,7 @@ impl Renderer {
         });
         // All-identity PBR bind group: the fallback for a batch whose channel set
         // has not been resolved (or is entirely absent), so a PBR batch always has
-        // a legal group 2 and a disabled channel is a neutral multiply.
+        // a legal group 3 and a disabled channel is a neutral multiply.
         let pbr_identity_bind_group = Self::create_pbr_identity_bind_group(
             device,
             &pbr_texture_layout,

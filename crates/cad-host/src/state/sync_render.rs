@@ -85,6 +85,16 @@ impl HostCore {
                     view.msaa.mode.samples(),
                 )
             };
+            // SketchUp Shadows: the document's own display record. The sun is
+            // uniform data (a shading direction); the cast flag additionally asks
+            // for the shadow-map pass. Casting is resolved only for a 3D view,
+            // and a cast request uses the document's sun direction even if the
+            // separate shading toggle is off.
+            let shadows = c
+                .drawing()
+                .map(|database| database.display_settings().shadows)
+                .unwrap_or_default();
+            let (sun, cast_shadows) = resolve_shadow_inputs(viewport.view_mode.kind(), shadows);
             let view = ViewSnapshot {
                 document: c.document_id,
                 camera: viewport.camera,
@@ -109,10 +119,9 @@ impl HostCore {
                 // SketchUp Shadows/Fog: the document's own display record. Both
                 // are per-frame uniform data (a shading direction and a
                 // distance band), so a write repaints without a scene rebuild.
-                // Cast shadows are NOT IMPLEMENTED.
-                sun: c
-                    .drawing()
-                    .and_then(|database| database.display_settings().shadows.sun_direction()),
+                // Cast shadows ride the separate shadow group/pass.
+                sun,
+                cast_shadows,
                 fog: c
                     .drawing()
                     .and_then(|database| database.display_settings().fog.frame_fog())
@@ -379,5 +388,90 @@ impl HostCore {
             outcome: self.render.backend_outcome(),
             api: self.render.backend_label(),
         }
+    }
+}
+
+/// Resolve the frame's shadow inputs from the document display record.
+///
+/// Cast shadows are a **3D-only** display feature. A cast request reuses the
+/// document sun direction for both the shading light and the shadow map, even
+/// when the separate shading toggle (`enabled`) is off: the cast flag is
+/// independent persisted state. A 2D view never casts and keeps the ordinary
+/// shading sun (or the camera key light when shading is off).
+pub(crate) fn resolve_shadow_inputs(
+    mode: cad_app::ProjectionKind,
+    shadows: cad_domain::display::ShadowSettings,
+) -> (Option<[f64; 3]>, bool) {
+    let cast = mode == cad_app::ProjectionKind::ThreeD && shadows.cast;
+    let sun = if cast {
+        Some(shadows.shadow_direction())
+    } else {
+        shadows.sun_direction()
+    };
+    (sun, cast)
+}
+
+#[cfg(test)]
+mod shadow_input_tests {
+    use super::*;
+
+    fn shadows(cast: bool, enabled: bool) -> cad_domain::display::ShadowSettings {
+        cad_domain::display::ShadowSettings {
+            cast,
+            enabled,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn cast_is_resolved_from_the_display_record_only_in_3d() {
+        let (sun, cast) =
+            resolve_shadow_inputs(cad_app::ProjectionKind::ThreeD, shadows(true, false));
+        assert!(cast, "a 3D cast request must produce cast shadows");
+        assert!(
+            sun.is_some(),
+            "cast shadows reuse the document sun direction"
+        );
+
+        let (sun, cast) = resolve_shadow_inputs(cad_app::ProjectionKind::TwoD, shadows(true, true));
+        assert!(!cast, "a 2D view must never plan the shadow pass");
+        assert!(sun.is_some(), "2D keeps the ordinary shading sun");
+
+        let (sun, cast) =
+            resolve_shadow_inputs(cad_app::ProjectionKind::TwoD, shadows(false, false));
+        assert!(!cast);
+        assert!(
+            sun.is_none(),
+            "shading off and no cast keeps the camera key light"
+        );
+    }
+
+    #[test]
+    fn the_shading_toggle_alone_never_requests_cast_shadows() {
+        let (sun, cast) =
+            resolve_shadow_inputs(cad_app::ProjectionKind::ThreeD, shadows(false, true));
+        assert!(!cast, "cast shadows need the cast flag, not just shading");
+        assert!(sun.is_some());
+    }
+
+    #[test]
+    fn a_cast_request_keeps_the_sun_direction_when_shading_is_off() {
+        let settings = shadows(true, false);
+        let (sun, cast) = resolve_shadow_inputs(cad_app::ProjectionKind::ThreeD, settings);
+        assert!(cast);
+        let expected = settings.shadow_direction();
+        let sun = sun.expect("cast shadows need a direction");
+        for axis in 0..3 {
+            assert!((sun[axis] - expected[axis]).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn identical_display_records_resolve_identically() {
+        let settings = shadows(true, false);
+        assert_eq!(
+            resolve_shadow_inputs(cad_app::ProjectionKind::ThreeD, settings),
+            resolve_shadow_inputs(cad_app::ProjectionKind::ThreeD, settings)
+        );
     }
 }

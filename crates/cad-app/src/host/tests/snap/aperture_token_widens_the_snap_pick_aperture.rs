@@ -141,11 +141,16 @@ pub(crate) fn a_triangle_only_skp_mesh_is_not_an_edge_snap_target() {
         cad_connector_skp::SKP_MESH_TYPE_KEY,
         SemanticGeometry::Mesh(mesh),
     )]);
-    // Hovering over a triangle vertex exposes no snap: a mesh is not a target.
+    // ADR-0109 makes real mesh vertices endpoint targets, so the apex may snap.
+    // What a triangle-only mesh must never offer is a midpoint: it has no stored
+    // edge (no per-triangle source key here), so there is no edge to halve.
+    let candidates =
+        snap_candidates_near(&drawing, DocumentId(1), p(0.0, 0.0), 1.0, SpaceId::Model).unwrap();
     assert!(
-        snap_candidates_near(&drawing, DocumentId(1), p(0.0, 0.0), 1.0, SpaceId::Model,)
-            .unwrap()
-            .is_empty()
+        candidates
+            .iter()
+            .all(|candidate| candidate.kind != cad_measure::SnapKind::Midpoint),
+        "a triangle-only mesh has no stored edge midpoint: {candidates:?}"
     );
 }
 #[test]

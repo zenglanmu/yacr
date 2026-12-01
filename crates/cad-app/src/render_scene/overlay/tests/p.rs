@@ -388,16 +388,22 @@ pub(crate) fn sub_element_highlight_is_identical_across_a_camera_settle() {
 /// An `INSERT` root only ever exists as an expansion, so selecting it is
 /// unresolved — never a fabricated flag of the block's contents.
 #[test]
-pub(crate) fn insert_root_is_unresolved_for_the_flags_resolver() {
+pub(crate) fn an_insert_root_flags_the_members_it_draws() {
     let db = drawing();
     let scene = selection_entity_flags(
         &db,
         &flags_inputs(SelectionSet::from_refs([model_ref(10)])),
         DocumentId(1),
     );
-    assert!(scene.flags.is_empty());
-    assert!(scene
-        .diagnostics
-        .iter()
-        .any(|d| d.code == "highlight.unresolved"));
+    assert_eq!(
+        scene.flags,
+        vec![(block_child_ref(10), cad_scene::FLAG_SELECTED)],
+        "selecting the component flags its member placement, not the root"
+    );
+    assert!(
+        scene.diagnostics.is_empty(),
+        "a placed INSERT is resolved, not unresolved: {:?}",
+        scene.diagnostics
+    );
+    assert_eq!(scene.completeness, Completeness::Complete);
 }
