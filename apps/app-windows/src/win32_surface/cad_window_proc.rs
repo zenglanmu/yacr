@@ -3,7 +3,7 @@ use super::*;
 
 /// The child-window procedure: the presenter paints the surface, so the background
 /// is never erased and `WM_PAINT` is acknowledged without GDI drawing.
-unsafe extern "system" fn cad_window_proc(
+pub(crate) unsafe extern "system" fn cad_window_proc(
     hwnd: HWND,
     msg: u32,
     wparam: WPARAM,

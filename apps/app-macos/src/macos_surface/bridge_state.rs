@@ -20,28 +20,28 @@ pub enum BridgeState {
 }
 /// Main-thread-only owner of the CAD child `NSView` and its presenter.
 pub struct MacosCadSurface {
-    _not_send_sync: PhantomData<Rc<()>>,
+    pub(super) _not_send_sync: PhantomData<Rc<()>>,
     /// The window's content view (the WKWebView's superview).
-    content: NonNull<NSView>,
+    pub(super) content: NonNull<NSView>,
     /// The WKWebView view, kept as the ordering anchor.
-    webview: NonNull<NSView>,
+    pub(super) webview: NonNull<NSView>,
     /// The display-only CAD child view (retained by the content view; one owned
     /// reference is kept here so the surface can remove it on teardown).
-    cad: Retained<NSView>,
-    presenter: Option<SurfaceProbePresenter>,
+    pub(super) cad: Retained<NSView>,
+    pub(super) presenter: Option<SurfaceProbePresenter>,
     /// Physical CAD size (the size authority).
-    desired: (u32, u32),
+    pub(super) desired: (u32, u32),
     /// Logical frame last applied, in points `(x, y, width, height)`.
-    frame: (f64, f64, f64, f64),
-    state: BridgeState,
+    pub(super) frame: (f64, f64, f64, f64),
+    pub(super) state: BridgeState,
     /// Incremented on every successful presenter creation.
-    generation: u64,
+    pub(super) generation: u64,
     /// The bound CAD render session (cheap `Rc` clone), if any.
-    session: Option<RenderSessionHandle>,
-    gpu_time: GpuTimeConfig,
+    pub(super) session: Option<RenderSessionHandle>,
+    pub(super) gpu_time: GpuTimeConfig,
     /// Last emitted z-order line, so a steady order does not log per tick.
-    order_logged: bool,
+    pub(super) order_logged: bool,
     /// Whether a persistent `ensure_order` failure was already reported, so a
     /// broken re-assert does not flood the log every tick.
-    order_failure_logged: bool,
+    pub(super) order_failure_logged: bool,
 }

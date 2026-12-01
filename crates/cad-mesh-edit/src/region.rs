@@ -268,11 +268,9 @@ pub fn erase_edge(mesh: &Mesh, key: &str) -> CadResult<EdgeErase> {
                 (right_key, left_key)
             };
             let mut product = mesh.clone();
-            for source in &mut product.face_sources {
-                if let Some(id) = source {
-                    if id.source_key == merged_key {
-                        id.source_key = kept_key.clone();
-                    }
+            for id in product.face_sources.iter_mut().flatten() {
+                if id.source_key == merged_key {
+                    id.source_key = kept_key.clone();
                 }
             }
             Ok(EdgeErase {

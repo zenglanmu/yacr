@@ -96,6 +96,7 @@ pub use styles::{
 
 mod cad_class;
 mod cad_window_proc;
+pub(crate) use cad_window_proc::cad_window_proc;
 mod install;
 mod set_render_session;
 pub use cad_class::{BridgeState, Win32CadSurface};

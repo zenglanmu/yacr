@@ -10,15 +10,15 @@ pub(crate) type Refusal = Option<(i64, u64, String)>;
 #[derive(Default)]
 pub(crate) struct PlatformSurface {
     /// Opaque handle returned to Kotlin; `0` means "no live surface".
-    handle: i64,
+    pub(super) handle: i64,
     /// The owning `ANativeWindow` for `handle`.
-    window: Option<ndk::native_window::NativeWindow>,
+    pub(super) window: Option<ndk::native_window::NativeWindow>,
     /// Current buffer size (physical pixels) as reported by the platform.
-    width: u32,
-    height: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
     /// Monotonic creation counter (distinguishes two surfaces that happen to
     /// reuse the same JNI handle value after a wrap).
-    created: u64,
+    pub(super) created: u64,
 }
 /// The live presenter for one platform surface.
 ///
@@ -28,16 +28,16 @@ pub(crate) struct PlatformSurface {
 /// that covers the explicit release paths *and* the tick thread's exit, where the
 /// thread-local is dropped by the TLS destructor with no `release()` call.
 pub(crate) struct LiveSurface {
-    presenter: SurfaceProbePresenter,
-    window: ndk::native_window::NativeWindow,
+    pub(super) presenter: SurfaceProbePresenter,
+    pub(super) window: ndk::native_window::NativeWindow,
     /// The render session attached to this presenter's device (cheap `Rc` clone).
-    session: Option<RenderSessionHandle>,
-    handle: i64,
-    created: u64,
+    pub(super) session: Option<RenderSessionHandle>,
+    pub(super) handle: i64,
+    pub(super) created: u64,
     /// Presenter generation (incremented on every successful creation).
-    generation: u64,
+    pub(super) generation: u64,
     /// The measurement-only GPU frame-time opt-in of this generation.
-    gpu_time: GpuTimeConfig,
+    pub(super) gpu_time: GpuTimeConfig,
 }
 impl Drop for LiveSurface {
     /// Detach the borrowed device, then drop the fields (`presenter`, `window`).
@@ -58,9 +58,9 @@ impl Drop for LiveSurface {
 /// the tick thread, hence one small mutex instead of two thread-locals.
 #[derive(Default)]
 pub(crate) struct Counters {
-    handle: i64,
-    created: u64,
-    generation: u64,
+    pub(super) handle: i64,
+    pub(super) created: u64,
+    pub(super) generation: u64,
 }
 /// What the platform currently reports (`surfaceCreated`/`surfaceResized`/
 /// `surfaceDestroyed`). Written on the Android UI thread, read on the tick thread.

@@ -78,7 +78,7 @@ impl Win32CadSurface {
     /// generation, so this is a no-op on ordinary ticks and exactly one COM call
     /// after init / resize / an internal `Outdated` re-configure. A failure is a
     /// classed `surface_composition` error (the content would never appear).
-    fn sync_composition(&mut self) -> Result<(), CadPresentError> {
+    pub(super) fn sync_composition(&mut self) -> Result<(), CadPresentError> {
         let Some(dcomp) = self.dcomp.as_ref() else {
             return Err(CadPresentError::new(
                 CadPresentClass::SurfaceComposition,
@@ -295,7 +295,7 @@ impl Win32CadSurface {
     ///
     /// `None` means "no session / attached"; `Some(Err)` is a terminal failure
     /// (the session device is failed first so no clean frame can follow).
-    fn attach_render_session(&mut self) -> Option<Result<(), String>> {
+    pub(super) fn attach_render_session(&mut self) -> Option<Result<(), String>> {
         let session = self.session.clone()?;
         let (device, queue) = self
             .presenter
@@ -330,7 +330,7 @@ impl Win32CadSurface {
     }
 
     /// Print the sibling order once per change (evidence only).
-    fn log_z_order(&mut self, origin: &str) {
+    pub(super) fn log_z_order(&mut self, origin: &str) {
         let Some(container) = self.container else {
             if !self.order_logged {
                 self.order_logged = true;

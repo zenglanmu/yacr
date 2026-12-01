@@ -24,39 +24,39 @@ pub enum BridgeState {
 }
 /// Main-thread-only owner of the CAD child HWND and its presenter.
 pub struct Win32CadSurface {
-    _not_send_sync: PhantomData<Rc<()>>,
-    top: HWND,
-    cad: HWND,
+    pub(super) _not_send_sync: PhantomData<Rc<()>>,
+    pub(super) top: HWND,
+    pub(super) cad: HWND,
     /// The wry container the CAD window must stay below (discovered after the
     /// webview exists, so it may be `None` for the first ticks).
-    container: Option<HWND>,
-    presenter: Option<SurfaceProbePresenter>,
+    pub(super) container: Option<HWND>,
+    pub(super) presenter: Option<SurfaceProbePresenter>,
     /// Physical child-window rectangle `(x, y, width, height)` last applied.
-    rect: (i32, i32, i32, i32),
-    state: BridgeState,
+    pub(super) rect: (i32, i32, i32, i32),
+    pub(super) state: BridgeState,
     /// Incremented on every successful presenter creation.
-    generation: u64,
+    pub(super) generation: u64,
     /// The bound CAD render session (cheap `Rc` clone), if any.
-    session: Option<RenderSessionHandle>,
-    gpu_time: GpuTimeConfig,
+    pub(super) session: Option<RenderSessionHandle>,
+    pub(super) gpu_time: GpuTimeConfig,
     /// Last emitted z-order line, so a steady order does not log per tick.
-    order_logged: bool,
+    pub(super) order_logged: bool,
     /// Whether a persistent `ensure_order` failure was already reported, so a
     /// broken re-assert does not flood the log every tick.
-    order_failure_logged: bool,
+    pub(super) order_failure_logged: bool,
     /// The DirectComposition device/target/visual that composites the CAD child.
     ///
     /// Required, not optional decoration: an HWND-targeted flip swapchain cannot
     /// composite a `WS_CHILD` under a transparent top-level window (see the
     /// module doc). `None` means composition creation failed and the surface
     /// deliberately stays uninitialised instead of falling back to that dead path.
-    dcomp: Option<CompositionSurface>,
+    pub(super) dcomp: Option<CompositionSurface>,
     /// The presenter's `configure_generation` last committed to the composition
     /// tree. hal re-issues `IDCompositionVisual::SetContent` only on configure, so
     /// a generation change must be followed by `IDCompositionDevice::Commit`.
-    committed_generation: u64,
+    pub(super) committed_generation: u64,
     /// A layout-driven visual offset/clip change that still needs a `Commit`.
     /// Layout changes commit even when the **size** (and therefore the presenter's
     /// configure generation) did not move.
-    pending_placement: Option<((f32, f32), (f32, f32))>,
+    pub(super) pending_placement: Option<((f32, f32), (f32, f32))>,
 }

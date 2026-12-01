@@ -129,7 +129,7 @@ impl MacosCadSurface {
     ///
     /// `None` means "no session / attached"; `Some(Err)` is a terminal failure
     /// (the session device is failed first so no clean frame can follow).
-    fn attach_render_session(&mut self) -> Option<Result<(), String>> {
+    pub(super) fn attach_render_session(&mut self) -> Option<Result<(), String>> {
         let session = self.session.clone()?;
         let (device, queue) = self
             .presenter

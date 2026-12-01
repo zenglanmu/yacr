@@ -208,14 +208,16 @@ impl Application {
 
 /// Every feature edge of `mesh` crossed by the segment, with the edge's current
 /// geometry-derived key and the intersection point.
+type MeshEdgeKey = ([u64; 3], [u64; 3]);
+type MeshEdgeValue = (Point3, Point3, Vec<Option<String>>);
+
 fn mesh_crossings(
     mesh: &cad_domain::Mesh,
     start: Point3,
     end: Point3,
     tolerance: f64,
 ) -> Vec<(String, Point3)> {
-    let mut edges: BTreeMap<([u64; 3], [u64; 3]), (Point3, Point3, Vec<Option<String>>)> =
-        BTreeMap::new();
+    let mut edges: BTreeMap<MeshEdgeKey, MeshEdgeValue> = BTreeMap::new();
     let sources = if mesh.face_sources.len() == mesh.triangles.len() {
         mesh.face_sources.as_slice()
     } else {

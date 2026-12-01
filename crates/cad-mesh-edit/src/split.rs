@@ -301,8 +301,8 @@ pub fn split_face(mesh: &Mesh, key: &str, a: Point3, b: Point3) -> CadResult<Fac
     // where each crossing sits in that loop.
     let mut augmented: Vec<u32> = Vec::with_capacity(boundary.len() + 2);
     let mut crossing_loop_index: Vec<Option<usize>> = vec![None; crossings.len()];
-    for index in 0..boundary.len() {
-        augmented.push(boundary[index]);
+    for (index, vertex) in boundary.iter().enumerate() {
+        augmented.push(*vertex);
         for (slot, crossing) in crossings.iter().enumerate() {
             if crossing.edge != index {
                 continue;
