@@ -25,16 +25,16 @@ BUILD_CHANGELOG = ROOT / "scripts" / "build-landing-changelog.py"
 CHANGELOG = LANDING / "changelog.json"
 HEADERS = LANDING / "_headers"
 
-RELEASE = "v0.1.20"
-GITHUB_BASE = "https://github.com/zenglanmu/yacr/releases/download/v0.1.20/"
-# Written by the `upload-r2-downloads.sh` run that mirrored v0.1.20 to R2 and
-# pruned the older releases; the committed manifest mirrors what the site serves.
-CDN_BASE = "https://dl-yacr.snakeheartgo.top/releases/v0.1.20"
+RELEASE = "v0.1.21"
+GITHUB_BASE = "https://github.com/zenglanmu/yacr/releases/download/v0.1.21/"
+# No R2 mirror for v0.1.21 yet: the committed manifest falls back to the GitHub
+# Release until `site.yml` rewrites cdnBase (see the handoff entry).
+CDN_BASE = None
 KNOWN_ASSETS = {
-    "linux": ("yacr-0.1.20-linux-x86_64.flatpak", 130000072),
-    "windows": ("yacr-0.1.20-windows-x86_64.zip", 119529551),
-    "macos": ("yacr-0.1.20-macos-universal.tar.gz", 174489706),
-    "android": ("app-universal-release.apk", 128939868),
+    "linux": ("yacr-0.1.21-linux-x86_64.flatpak", 135821232),
+    "windows": ("yacr-0.1.21-windows-x86_64.zip", 125698774),
+    "macos": ("yacr-0.1.21-macos-universal.tar.gz", 182955662),
+    "android": ("app-universal-release.apk", 136390799),
 }
 
 # The page shows five genuine product screenshots (one hero plate plus a
