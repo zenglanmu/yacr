@@ -26,7 +26,7 @@ RUST_PICKERS = {
     "windows": ROOT / "apps" / "app-windows" / "src" / "platform.rs",
     "macos": ROOT / "apps" / "app-macos" / "src" / "platform.rs",
 }
-WEB_PICKER = ROOT / "apps" / "desktop-ui" / "src" / "host" / "web-adapter.ts"
+WEB_PICKER = ROOT / "apps" / "desktop-ui" / "src" / "host" / "web-adapter-contract.ts"
 APP_WEB_MANIFEST = ROOT / "apps" / "app-web" / "Cargo.toml"
 WORKSPACE_MANIFEST = ROOT / "Cargo.toml"
 

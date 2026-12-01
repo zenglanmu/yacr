@@ -53,6 +53,22 @@ pub use directory::portal_pick_directory;
 pub use save::{SaveChooser, UseSaveDialogLabels};
 
 mod backend_preference_from_json;
+/// The extensions the open chooser accepts, in display order.
+///
+/// `.rfa`/`.rft` are here **on purpose**: a family file cannot produce geometry,
+/// but the RVT adapter refuses it with a precise `import.rvt.family_no_geometry`
+/// diagnostic, which is far more useful than the file being unselectable and the
+/// user only seeing a generic "not a drawing". They are deliberately *not* in any
+/// "supported formats" copy (see `README.md` / the i18n filter labels).
+/// `.skp` is the SketchUp preview lane (triangles only, never a measurement
+/// source; an edge-only model is refused by name, not by the picker).
+const OPEN_EXTENSIONS: &[&str] = &[
+    // `ymodel` is the native document: it is routed to the archive decoder
+    // before the importer sees it (`cad-host`), and a build without an archive
+    // adapter refuses it by name instead of trying to import it.
+    "ymodel", "dwg", "dxf", "obj", "stl", "ply", "off", "coff", "gltf", "glb", "step", "stp", "ifc",
+    "rvt", "rte", "rfa", "rft", "skp", "dgn",
+];
 mod key_picker_title;
 #[cfg(test)]
 #[path = "platform/tests.rs"]
@@ -60,7 +76,7 @@ mod tests;
 pub(crate) use backend_preference_from_json::{
     atomic_replace, backend_preference_from_json, backup_previous, case_insensitive_glob,
     load_file, portal_choose, read_failure, recent_directory, trim_free_heap, write_then_rename,
-    OPEN_EXTENSIONS, TEMP_SEQUENCE,
+    TEMP_SEQUENCE,
 };
 pub use key_picker_title::{
     wgpu_backend_preference, FileChooser, FileChooserOutcome, ReactConfigStore, ReactFiles,

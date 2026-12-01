@@ -26,7 +26,7 @@ What it checks:
   ``const`` definition only, never the ``#[cfg(test)]`` uses) must equal the
   canonical ``extensions`` array exactly, in order: a native carrier opens every
   format the authority associates. The **browser** picker makes a narrower
-  claim -- ``WEB_OPEN_EXTENSIONS`` (``apps/desktop-ui/src/host/web-adapter.ts``)
+  claim -- ``WEB_OPEN_EXTENSIONS`` (``apps/desktop-ui/src/host/web-adapter-contract.ts``)
   must equal ``webOpenExtensions`` from the authority (the connector tail the
   DWG/DXF-only wasm bundle is compiled with) and that policy set must stay a
   subset of ``extensions``: a page may advertise less than the OS association,

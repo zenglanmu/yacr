@@ -138,22 +138,6 @@ pub(crate) fn read_failure(path: &Path, error: std::io::Error) -> String {
         error.to_string()
     }
 }
-/// The extensions the open chooser accepts, in display order.
-///
-/// `.rfa`/`.rft` are here **on purpose**: a family file cannot produce geometry,
-/// but the RVT adapter refuses it with a precise `import.rvt.family_no_geometry`
-/// diagnostic, which is far more useful than the file being unselectable and the
-/// user only seeing a generic "not a drawing". They are deliberately *not* in any
-/// "supported formats" copy (see `README.md` / the i18n filter labels).
-/// `.skp` is the SketchUp preview lane (triangles only, never a measurement
-/// source; an edge-only model is refused by name, not by the picker).
-pub(crate) const OPEN_EXTENSIONS: &[&str] = &[
-    // `ymodel` is the native document: it is routed to the archive decoder
-    // before the importer sees it (`cad-host`), and a build without an archive
-    // adapter refuses it by name instead of trying to import it.
-    "ymodel", "dwg", "dxf", "obj", "stl", "ply", "off", "coff", "gltf", "glb", "step", "stp", "ifc",
-    "rvt", "rte", "rfa", "rft", "skp", "dgn",
-];
 /// `"obj"` → `"*.[oO][bB][jJ]"`.
 ///
 /// The XDG portal glob has no case-fold flag, so every character is bracketed —

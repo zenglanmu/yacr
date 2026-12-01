@@ -66,9 +66,22 @@ pub use save::{
 mod tests;
 
 mod key_picker_title;
+/// The extensions the open dialog accepts, in display order.
+///
+/// `.rfa`/`.rft` are listed **on purpose**: the RVT adapter refuses a family file
+/// with a precise `import.rvt.family_no_geometry` diagnostic, which is more
+/// useful than the file being unselectable. They are deliberately *not* in any
+/// "supported formats" copy (see `README.md` / the i18n filter labels).
+/// `.skp` is the SketchUp preview lane (triangles only, never a measurement
+/// source; an edge-only model is refused by name, not by the picker).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const OPEN_EXTENSIONS: &[&str] = &[
+    "ymodel", "dwg", "dxf", "obj", "stl", "ply", "off", "coff", "gltf", "glb", "step", "stp",
+    "ifc", "rvt", "rte", "rfa", "rft", "skp", "dgn",
+];
 mod load_config;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-pub(crate) use key_picker_title::{open_filter_spec, OPEN_EXTENSIONS};
+pub(crate) use key_picker_title::open_filter_spec;
 pub use key_picker_title::{
     FileChooser, FileChooserOutcome, ReactConfigStore, ReactFiles, ReactSurface,
     WindowsOpenDialogLabels,

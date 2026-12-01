@@ -63,6 +63,18 @@ pub(crate) use fs::atomic_replace;
 pub use save::{save_allowed_extensions, MacosSaveDialogLabels, SaveChooser};
 
 mod key_picker_title;
+/// The extensions `NSOpenPanel` allows, in display order.
+///
+/// `.rfa`/`.rft` are listed **on purpose**: the RVT adapter refuses a family file
+/// with a precise `import.rvt.family_no_geometry` diagnostic, which is more
+/// useful than the file being unselectable. They are deliberately *not* in any
+/// "supported formats" copy (see `README.md` / the i18n filter labels).
+/// `.skp` is the SketchUp preview lane (triangles only, never a measurement
+/// source; an edge-only model is refused by name, not by the picker).
+const OPEN_EXTENSIONS: &[&str] = &[
+    "ymodel", "dwg", "dxf", "obj", "stl", "ply", "off", "coff", "gltf", "glb", "step", "stp",
+    "ifc", "rvt", "rte", "rfa", "rft", "skp", "dgn",
+];
 mod load_config;
 #[cfg(test)]
 #[path = "platform/tests.rs"]
@@ -73,7 +85,7 @@ pub use key_picker_title::{
 };
 pub(crate) use key_picker_title::{
     OpenState, KEY_PICKER_EMPTY, KEY_PICKER_FAILED, KEY_PICKER_FILTER, KEY_PICKER_LOCAL,
-    KEY_PICKER_TITLE, OPEN_EXTENSIONS,
+    KEY_PICKER_TITLE,
 };
 pub(crate) use load_config::{
     atomic_write, backend_preference_from_json, load_file, read_failure, recent_directory,
