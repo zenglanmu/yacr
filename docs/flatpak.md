@@ -225,3 +225,87 @@ bundle 是未签名的，CI summary 会明确写 `UNSIGNED`。
 - **证据诚实**：崩溃来自真实 5K/scale-2 NVIDIA 宿主报告；在无头 Mutter + 虚拟显示器（scale 1→2）
   下**未复现**。因此该 workaround 在失败的真机配置上仍是 **NOT VERIFIED**，直到按上面的命令重测；
   本文件不把它写成“已修复”。
+
+## 7. 已知环境问题：GTK3 的 EGL config 请求在 Mesa 26.08 上为空（2026-12-01）
+
+> **状态（2026-12-01）**：这是**运行时 GL 环境**的问题与**本机规避**，不是应用缺陷，也不是上游
+> 已修复。证据来自同一台机器（GNOME/Mutter Wayland + Quadro P620 + 驱动 580.178.04）上的
+> 可复现探针与真实截图；只在 `org.gnome.Platform//51` 上验证。
+
+### 现象
+
+`flatpak run io.github.zenglanmu.yacr` 打开后 GTK 标题栏正常，窗口内容**全透明**（透出桌面/其它
+窗口），只剩下方原生 CAD 子表面那一块；鼠标划过偶尔闪出一个 GTK tooltip。同一 release 二进制
+**不走 Flatpak** 完全正常。
+
+### 根因链（逐条实测）
+
+1. 沙箱内 GTK 建 GL context 失败（与 yacr 无关的最小 GTK 程序同样失败，宿主上成功）：
+
+   ```
+   ** (yacr:2): WARNING **: Disabled hardware acceleration because GTK failed to initialize GL: 指定的像素格式没有可用的设置.
+   ```
+
+2. 用 LD_PRELOAD 记录 GTK 的真实 EGL 调用：`eglGetPlatformDisplayEXT(EGL_PLATFORM_WAYLAND)` →
+   `eglInitialize`（vendor = Mesa）→ `eglBindAPI(EGL_OPENGL_API)` → `eglChooseConfig`，
+   属性是 `0x3033=4 0x303f=12430 0x3024=8 0x3023=8 0x3022=8 0x3021=8`——**没有
+   `EGL_RENDERABLE_TYPE`**，因此 EGL 按默认 API（`EGL_OPENGL_ES_BIT`，GLES1）筛选。
+3. 运行时 Mesa（`org.freedesktop.Platform.GL.default//26.08`）**没有任何 GLES1 config**：
+
+   | 请求 | 沙箱 | 宿主 |
+   |---|---|---|
+   | 省略 `RENDERABLE_TYPE`（GTK 的实际请求） | **0** | 40 |
+   | `EGL_OPENGL_ES_BIT`（GLES1） | **0** | 40 |
+   | `EGL_OPENGL_BIT` | 50 | 40 |
+   | `EGL_OPENGL_ES2_BIT` | 50 | 40 |
+
+   枚举 config 可见沙箱的 `RENDERABLE_TYPE=0x4c`（无 ES1 位），宿主是 `0x4d`（含 ES1 位）。
+4. GTK 因此关闭 GL；WebKit 的合成器需要 GL，而 `native-below` 要求 WebView 透明。首帧之后
+   WebKit 不再向 GTK toplevel 缓冲提交内容（直接读它的 `wl_shm` 缓冲可见：约 1.5 s 时仍有完整
+   React chrome，约 2 s 后只剩标题栏且不再恢复）→ 整块 chrome 全透明。同一沙箱里**不透明**
+   窗口（`YACR_PROBE_OPAQUE=1`）和最小 GTK+WebKit 页面都正常，只有“需要加速合成的透明
+   WebView”受害。
+5. 沙箱的 NVIDIA EGL 也不可用：`eglGetPlatformDisplay(EGL_PLATFORM_WAYLAND)` 返回
+   `NO_DISPLAY`，默认 display 初始化后 **0 config**（宿主上同样如此，glvnd 因此回落到 Mesa）。
+   所以不能靠“改用 NVIDIA EGL”绕过。
+
+### 规避（本机已生效）
+
+`packaging/flatpak/egl-config-fallback.c` 是一个 LD_PRELOAD 小垫片：当调用方**没给
+`EGL_RENDERABLE_TYPE` 且原请求匹配 0 个 config** 时，按当前绑定的 API（`eglQueryAPI`）重试一次，
+并打印 `[eglfix] ...` 行。GL 正常的宿主上它什么都不做。
+
+```bash
+mkdir -p ~/.local/lib/yacr
+gcc -shared -fPIC -O2 packaging/flatpak/egl-config-fallback.c \
+    -o ~/.local/lib/yacr/eglfix.so -ldl
+flatpak override --user \
+    --env=LD_PRELOAD=$HOME/.local/lib/yacr/eglfix.so \
+    io.github.zenglanmu.yacr
+flatpak run io.github.zenglanmu.yacr --open <dwg>
+```
+
+- **移除顺序**：先 `flatpak override --user --unset-env=LD_PRELOAD io.github.zenglanmu.yacr`，
+  再删 `.so`。否则 LD_PRELOAD 指向不存在的库会让每次启动失败。
+- **不随 bundle 分发**：manifest 不安装它、也不设置该环境变量；`/app` 里没有这个文件。这是
+  **本机环境规避**，不是产品路径。
+- GTK 通过 `dlsym` 从自己的 `libEGL.so.1` 句柄取 `eglChooseConfig`，所以垫片拦截的是
+  `dlopen`/`dlsym`，不是符号本身。
+
+### 规避后的实测（2026-12-01，本机）
+
+| 项 | 结果 |
+|---|---|
+| `flatpak run`（无文档） | 完整 chrome + 开始页；7 s 与 11 s 两次截图一致，不再 2 s 后变透明 |
+| `flatpak run --open fixtures/dwg/synthetic-four-lines.dwg` | 完整 chrome + 视图立方 + 四条线；`cad input rejected: Cancelled` **0** 次 |
+| `Disabled hardware acceleration` 警告 | **0** 次（规避前每次启动 1 次） |
+| 宿主（非 Flatpak）加同一垫片 | 无 `[eglfix]` 输出、GL 行为不变（原请求已能匹配 config） |
+
+### 边界
+
+- 只在 **GNOME 51 runtime + Mesa 26.08 + 本机 NVIDIA/Wayland + 单一适配器** 上验证；其它
+  runtime、其它 GPU/驱动、X11/`dom-canvas`、Windows/macOS/Android 均 **NOT RUN**。
+- 上游修复方向是 GTK3 在 `eglChooseConfig` 里带上 `EGL_RENDERABLE_TYPE`，或 Mesa 保留
+  GLES1 config；本文件记录的是**规避**，不写成“已修复”。
+- 该垫片在应用进程内拦截 `dlopen`/`dlsym`（只特判 `eglChooseConfig`），没有泄漏到其它进程；
+  仍然是环境级 workaround，不能替代上游修复。
