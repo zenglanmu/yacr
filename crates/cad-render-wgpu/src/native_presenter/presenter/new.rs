@@ -227,7 +227,7 @@ impl SurfaceProbePresenter {
     // kind): bundling them into a struct would only move the same arguments one
     // indirection away, and every caller passes them positionally at one site.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn build_with_surface(
+    pub(crate) fn build_with_surface(
         instance: wgpu::Instance,
         surface: wgpu::Surface<'static>,
         size: (u32, u32),

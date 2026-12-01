@@ -1,6 +1,9 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+type MeshEdgeKey = ([u64; 3], [u64; 3]);
+type MeshEdgeValue = (Point3, Point3, Vec<Option<String>>);
+
 pub(crate) fn generate(
     geometry: &SemanticGeometry,
     probe: Option<Point3>,
@@ -139,8 +142,7 @@ pub(crate) fn mesh_candidates(mesh: &cad_domain::Mesh, out: &mut Vec<Raw>, prefi
     if mesh.face_sources.len() != mesh.triangles.len() {
         return;
     }
-    let mut edges: BTreeMap<([u64; 3], [u64; 3]), (Point3, Point3, Vec<Option<String>>)> =
-        BTreeMap::new();
+    let mut edges: BTreeMap<MeshEdgeKey, MeshEdgeValue> = BTreeMap::new();
     for (triangle, source) in mesh.triangles.iter().zip(mesh.face_sources.iter()) {
         let corners: Option<[Point3; 3]> = triangle
             .iter()
