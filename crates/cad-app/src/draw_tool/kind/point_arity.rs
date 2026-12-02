@@ -71,7 +71,7 @@ impl DrawToolKind {
     /// Every kind, in the order the UI selector presents them. This is the one
     /// authoritative ordering; the UI shell mirrors it instead of keeping a
     /// second hand-written list that can drift.
-    pub const ALL: [DrawToolKind; 68] = [
+    pub const ALL: [DrawToolKind; 77] = [
         DrawToolKind::Line,
         DrawToolKind::Circle,
         DrawToolKind::Arc,
@@ -175,10 +175,13 @@ impl DrawToolKind {
         // one-pick capture (the pixel pick hit point) over the selected exact
         // solid, started by its command selector.
         DrawToolKind::ChamferEdge,
+        // FILLETEDGE is the same one-pick shape over a selected exact solid.
+        DrawToolKind::FilletEdge,
         // PRESSPULL is the same one-pick shape over a selected exact solid.
         DrawToolKind::PressPull,
         // EXTRUDE is the zero-point pre-selection shape over a closed profile.
         DrawToolKind::Extrude,
+        DrawToolKind::Revolve,
         // FOLLOWME is the same zero-point pre-selection shape over a closed
         // profile **and** an open path; no parameter, no captured point.
         DrawToolKind::FollowMe,
@@ -193,6 +196,15 @@ impl DrawToolKind {
         DrawToolKind::PositionCamera,
         DrawToolKind::Walk,
         DrawToolKind::LookAround,
+        // WELDSYMBOL and DATUMPLANE are appended for index stability; the shell
+        // mirrors `ALL`.
+        DrawToolKind::WeldSymbol,
+        DrawToolKind::DatumPlane,
+        DrawToolKind::DatumAxis,
+        DrawToolKind::DraftCheck,
+        DrawToolKind::Thicken,
+        DrawToolKind::Sweep,
+        DrawToolKind::Loft,
     ];
 
     /// Stable, locale-independent machine key (never translated).
@@ -261,8 +273,17 @@ impl DrawToolKind {
             Self::PolygonCircumscribed => "polygoncircumscribed",
             Self::Boundary => "boundary",
             Self::ChamferEdge => "chamferedge",
+            Self::FilletEdge => "filletedge",
             Self::PressPull => "presspull",
             Self::Extrude => "extrude",
+            Self::Revolve => "revolve",
+            Self::WeldSymbol => "weldsymbol",
+            Self::DatumPlane => "datumplane",
+            Self::DatumAxis => "datumaxis",
+            Self::DraftCheck => "draftcheck",
+            Self::Thicken => "thicken",
+            Self::Sweep => "sweep",
+            Self::Loft => "loft",
             Self::FollowMe => "followme",
             Self::RectangRotated => "rectangrotated",
             Self::Pie => "pie",
@@ -336,8 +357,17 @@ impl DrawToolKind {
             "polygoncircumscribed" => Some(Self::PolygonCircumscribed),
             "boundary" => Some(Self::Boundary),
             "chamferedge" => Some(Self::ChamferEdge),
+            "filletedge" => Some(Self::FilletEdge),
             "presspull" => Some(Self::PressPull),
             "extrude" => Some(Self::Extrude),
+            "revolve" => Some(Self::Revolve),
+            "weldsymbol" => Some(Self::WeldSymbol),
+            "datumplane" => Some(Self::DatumPlane),
+            "datumaxis" => Some(Self::DatumAxis),
+            "draftcheck" => Some(Self::DraftCheck),
+            "thicken" => Some(Self::Thicken),
+            "sweep" => Some(Self::Sweep),
+            "loft" => Some(Self::Loft),
             "followme" => Some(Self::FollowMe),
             "rectangrotated" => Some(Self::RectangRotated),
             "pie" => Some(Self::Pie),

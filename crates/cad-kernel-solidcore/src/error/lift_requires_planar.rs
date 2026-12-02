@@ -52,6 +52,11 @@ pub const NONUNIFORM_TRANSFORM: &str = "solid.nonuniform_transform";
 /// rejected. Reported as `Unsupported` (never as a plausible body): this build
 /// cannot build the requested chamfer exactly.
 pub const CHAMFER_FAILED: &str = "solid.chamfer_failed";
+/// The kernel refused the fillet itself: a radius too large for its faces, no
+/// room, an edge it cannot blend, a size with no effect, or an argument it
+/// rejected. Reported as `Unsupported` (never as a plausible body): this build
+/// cannot build the requested round exactly.
+pub const FILLET_FAILED: &str = "solid.fillet_failed";
 /// No edge of the lifted body lies within the selector's resolution tolerance of
 /// the point (`max(1e-9, 1e-3 · bounding-box diagonal)`), so nothing was picked.
 ///
@@ -74,6 +79,7 @@ pub const OFFSET_FACE_FAILED: &str = "solid.offset_face_failed";
 /// profile, a loop it cannot close, a cap it cannot build. Reported as
 /// `Unsupported` (never as an approximate body).
 pub const EXTRUDE_PROFILE_FAILED: &str = "solid.extrude_profile_failed";
+pub const REVOLVE_PROFILE_FAILED: &str = "solid.revolve_profile_failed";
 /// The kernel ran but produced no usable product: a non-closed solid, a refused
 /// input, a non-finite mass property. Never a success, never an empty body.
 pub const KERNEL_FAILED: &str = "solid.kernel_failed";
@@ -232,6 +238,40 @@ pub(crate) fn from_extrude_profile(error: Error) -> CadResult<SolidOutcome> {
         other => Ok(failed(KERNEL_FAILED, other.to_string())),
     }
 }
+pub(crate) fn from_revolve_profile(error: Error) -> CadResult<SolidOutcome> {
+    match error {
+        Error::Cancelled => Err(CadError::Cancelled),
+        Error::Internal(_) => Ok(failed(
+            KERNEL_PANIC,
+            "the kernel panicked during this call; the session replaced it, please retry",
+        )),
+        Error::Unsupported(what) | Error::Unported(what) => Ok(unsupported(
+            LiftRefusal {
+                code: codes::SOLID_UNSUPPORTED,
+                detail: format!("solidcore does not build this yet: {what}"),
+            },
+            SolidOperationFamily::RevolveProfile,
+        )),
+        Error::UnsureRegion { region } => Ok(failed(
+            UNSURE_REGION,
+            format!("the kernel is unsure whether region {region} is material"),
+        )),
+        error @ (Error::Profile(_)
+        | Error::Argument
+        | Error::NotSolid
+        | Error::NotExact
+        | Error::Degenerate
+        | Error::Empty
+        | Error::Status(_)) => Ok(unsupported(
+            LiftRefusal {
+                code: REVOLVE_PROFILE_FAILED,
+                detail: format!("the profile cannot be revolved exactly: {error}"),
+            },
+            SolidOperationFamily::RevolveProfile,
+        )),
+        other => Ok(failed(KERNEL_FAILED, other.to_string())),
+    }
+}
 /// Map an upstream one-face-offset error onto the seam contract.
 ///
 /// Same split as [`from_chamfer`]: a **geometric** refusal (no room, walls that
@@ -365,5 +405,76 @@ pub(crate) fn chamfer_refusal(error: Error) -> CadResult<SolidOutcome> {
             detail: format!("solidcore refused the chamfer: {error}"),
         },
         SolidOperationFamily::Chamfer,
+    ))
+}
+/// Map an upstream round-fillet error onto the seam contract.
+///
+/// Same split as [`from_chamfer`] — a fillet **is** a blend at the kernel's
+/// level: a **geometric** refusal (no room, too large, no effect, a status the
+/// kernel reports as a refusal, or any blend refusal) is `Unsupported` with
+/// [`FILLET_FAILED`], while a kernel-integrity failure (`Record`, `NotSolid`,
+/// `NotExact`, `Degenerate`, `Argument`) stays `Failed` with [`KERNEL_FAILED`].
+/// A kernel failure must never be reported as a missing capability.
+pub(crate) fn from_fillet(error: Error) -> CadResult<SolidOutcome> {
+    match error {
+        Error::Cancelled => Err(CadError::Cancelled),
+        Error::Internal(_) => Ok(failed(
+            KERNEL_PANIC,
+            "the kernel panicked during this call; the session replaced it, please retry",
+        )),
+        Error::Empty => Ok(failed(EMPTY_RESULT, "the fillet result is empty")),
+        Error::UnsureRegion { region } => Ok(failed(
+            UNSURE_REGION,
+            format!("the kernel is unsure whether region {region} is material"),
+        )),
+        Error::Unsupported(what) | Error::Unported(what) => Ok(unsupported(
+            LiftRefusal {
+                code: codes::SOLID_UNSUPPORTED,
+                detail: format!("solidcore does not build this yet: {what}"),
+            },
+            SolidOperationFamily::Fillet,
+        )),
+        // Geometric refusals of this round.
+        error @ (Error::NoRoom
+        | Error::TooLarge { .. }
+        | Error::NoEffect
+        | Error::Refused { .. }
+        | Error::Status(_)
+        | Error::ChamferAngleTooLarge { .. }
+        | Error::EdgeNotBlendable { .. }
+        | Error::ContinuesInto { .. }
+        | Error::RoundTooSmall { .. }
+        | Error::SetbackTooShort { .. }
+        | Error::SetbackTooLong { .. }
+        | Error::CornerRefused { .. }
+        | Error::CornerUnsupported { .. }
+        | Error::RoundsCross { .. }
+        | Error::BlendFailed { .. }
+        | Error::BlendNotCertified { .. }) => fillet_refusal(error),
+        // Kernel-integrity failures: the kernel ran on a record/body it cannot
+        // vouch for, or produced a result it cannot certify.
+        error @ (Error::Record(_)
+        | Error::NotSolid
+        | Error::NotExact
+        | Error::Degenerate
+        | Error::Argument) => Ok(failed(
+            KERNEL_FAILED,
+            format!("solidcore failed the fillet: {error}"),
+        )),
+        other => Ok(failed(
+            KERNEL_FAILED,
+            format!("solidcore failed the fillet: {other}"),
+        )),
+    }
+}
+/// The fillet-specific `Unsupported`: this build cannot build the request
+/// exactly, and an `Unsupported` outcome can never be mistaken for a body.
+pub(crate) fn fillet_refusal(error: Error) -> CadResult<SolidOutcome> {
+    Ok(unsupported(
+        LiftRefusal {
+            code: FILLET_FAILED,
+            detail: format!("solidcore refused the fillet: {error}"),
+        },
+        SolidOperationFamily::Fillet,
     ))
 }

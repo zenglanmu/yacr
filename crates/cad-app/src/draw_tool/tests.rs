@@ -67,6 +67,7 @@ fn required_points_and_selection_are_explicit_per_kind() {
             // CHAMFEREDGE captures the one pixel pick hit point (the kernel's
             // nearest-edge seed).
             | DrawToolKind::ChamferEdge
+            | DrawToolKind::FilletEdge
             | DrawToolKind::PressPull
             // WALK / LOOK AROUND take one picked point each.
             | DrawToolKind::Walk
@@ -85,7 +86,15 @@ fn required_points_and_selection_are_explicit_per_kind() {
             | DrawToolKind::Divide
             | DrawToolKind::Lengthen
             | DrawToolKind::Extrude
+            | DrawToolKind::Revolve
             | DrawToolKind::FollowMe
+            | DrawToolKind::WeldSymbol
+            | DrawToolKind::DatumPlane
+            | DrawToolKind::DatumAxis
+            | DrawToolKind::DraftCheck
+            | DrawToolKind::Thicken
+            | DrawToolKind::Sweep
+            | DrawToolKind::Loft
             | DrawToolKind::ScaleText => 0,
             _ => 2,
         };
@@ -142,6 +151,11 @@ fn required_points_and_selection_are_explicit_per_kind() {
     assert!(DrawToolKind::PressPull.requires_selection());
     assert!(DrawToolKind::PressPull.needs_picked_entities());
     assert!(!DrawToolKind::PressPull.requires_text());
+    assert_eq!(DrawToolKind::Revolve.arity(), PointArity::Exact(0));
+    assert_eq!(DrawToolKind::Revolve.picked_step_count(), 0);
+    assert!(DrawToolKind::Revolve.requires_selection());
+    assert!(!DrawToolKind::Revolve.needs_picked_entities());
+    assert!(!DrawToolKind::Revolve.requires_text());
     assert_eq!(DrawToolKind::Extrude.arity(), PointArity::Exact(0));
     assert_eq!(DrawToolKind::Extrude.picked_step_count(), 0);
     assert!(DrawToolKind::Extrude.requires_selection());

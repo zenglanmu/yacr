@@ -114,6 +114,7 @@ fn box_body(id: u128, origin: [f64; 3], size: f64) -> DbEntity {
                 shells: vec![BrepShell { id: 0, faces }],
                 placement: None,
                 tolerance: None,
+                kernel_record: None,
             })),
             display: BodyDisplay {
                 mesh: Mesh {

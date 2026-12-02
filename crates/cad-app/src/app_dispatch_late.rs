@@ -64,6 +64,10 @@ impl Application {
             // solid in place (one transaction / one undo step). The host builds
             // the body+seed payload from the one-pick capture.
             ExtendedCommandId::ChamferEdge => self.chamfer_solid_edge(session, command)?,
+            // ADR-0036 P2.1c-2: FILLETEDGE rounds one edge of the selected exact
+            // solid in place (same capture shape as CHAMFEREDGE; the radius is the
+            // session typed channel).
+            ExtendedCommandId::FilletEdge => self.fillet_solid_edge(session, command)?,
             // SHELL hollows one selected axis-aligned exact box in place. The
             // exact boolean path composes the kernel's box primitive with a
             // subtract; no mesh fill and no new kernel capability are claimed.
@@ -81,6 +85,7 @@ impl Application {
             // EXTRUDE turns the selected closed planar profile into one new exact
             // solid (the "draw a shape, pull it up" command).
             ExtendedCommandId::Extrude => self.extrude_selected_profile(session, command)?,
+            ExtendedCommandId::Revolve => self.revolve_selected_profile(session, command)?,
             // FOLLOWME sweeps the selected profile along the selected path into
             // one closed mesh body (kernel-free, one transaction / one undo).
             ExtendedCommandId::FollowMe => self.follow_me(session, command)?,
@@ -100,16 +105,18 @@ impl Application {
             // interactive 3D navigation controller in this build.
             ExtendedCommandId::ThreeDOrbit => self.orbit(session, command)?,
             ExtendedCommandId::ThreeDPan => self.pan(session, command)?,
+            ExtendedCommandId::ExplodeAssembly => self.explode_assembly(session, command)?,
+            // `THICKEN`: one planar sheet body offset into a closed solid.
+            ExtendedCommandId::Thicken => self.thicken(session, command)?,
+            // `SWEEP`: a closed profile along one straight open path (exact solid).
+            ExtendedCommandId::Sweep => self.sweep_selected_profile(session, command)?,
+            // `LOFT`: two parallel closed profiles joined into an exact solid.
+            ExtendedCommandId::Loft => self.loft_selected_profiles(session, command)?,
             // Wave 14: stable named refusals.
             ExtendedCommandId::PolySolid
-            | ExtendedCommandId::Revolve
-            | ExtendedCommandId::Sweep
-            | ExtendedCommandId::Loft
             | ExtendedCommandId::Slice
-            | ExtendedCommandId::Thicken
             | ExtendedCommandId::Imprint
             | ExtendedCommandId::OffsetEdge
-            | ExtendedCommandId::FilletEdge
             | ExtendedCommandId::Edge
             | ExtendedCommandId::Mirror3D
             | ExtendedCommandId::Rotate3D => self.extended_w14_refusals(command, ext)?,

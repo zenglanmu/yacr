@@ -28,6 +28,8 @@ use cad_kernel_solidcore::{SolidCoreModeler, SolidCoreTessellator};
 
 #[path = "solid_command/solid_command_chamfer_edge_cuts_one_real_box_edge_in_place.rs"]
 mod solid_command_chamfer_edge_cuts_one_real_box_edge_in_place;
+#[path = "solid_command/solid_command_fillet_edge_rounds_one_real_box_edge_in_place.rs"]
+mod solid_command_fillet_edge_rounds_one_real_box_edge_in_place;
 #[path = "solid_command/solid_command_p.rs"]
 mod solid_command_p;
 #[path = "solid_command/solid_command_wait_boolean_done.rs"]
@@ -37,6 +39,7 @@ pub(crate) use solid_command_chamfer_edge_cuts_one_real_box_edge_in_place::{
     a_real_face_centre_seed_is_solid_edge_not_found_and_writes_nothing,
     chamfer_edge_cuts_one_real_box_edge_in_place,
 };
+pub(crate) use solid_command_fillet_edge_rounds_one_real_box_edge_in_place::fillet_edge_rounds_one_real_box_edge_in_place;
 pub(crate) use solid_command_p::{
     a_carrier_without_an_injected_modeler_refuses_the_primitives_by_name,
     a_large_sphere_is_tessellated_at_a_shape_relative_tolerance,
@@ -51,9 +54,9 @@ pub(crate) use solid_command_p::{
 };
 pub(crate) use solid_command_wait_boolean_done::{
     a_modeler_box_survives_a_dxf_round_trip_as_an_exact_solid3d, chamfer_edge, face_count,
-    massprop_measures_a_real_curved_cylinder_against_its_closed_form, massprop_object,
-    massprop_reports_a_real_box_volume_area_and_requested_accuracy, mesh_volume, revision_of,
-    set_chamfer_distances, solid_ids, stored_brep,
+    fillet_edge, massprop_measures_a_real_curved_cylinder_against_its_closed_form, massprop_object,
+    massprop_reports_a_real_box_volume_area_and_requested_accuracy, massprop_volume, mesh_volume,
+    revision_of, set_chamfer_distances, set_fillet_radius, solid_ids, stored_brep,
     subtract_commits_one_body_through_the_background_job,
     union_commits_one_body_through_the_background_job, wait_boolean_done,
 };

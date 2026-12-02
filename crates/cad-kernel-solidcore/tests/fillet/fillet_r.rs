@@ -293,6 +293,7 @@ pub(crate) fn neutral(record: &Record) -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: Some(record.tolerance),
+        kernel_record: None,
     }
 }
 /// The same body with its round face carried as the record's **net** instead of its

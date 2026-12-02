@@ -227,6 +227,7 @@ impl SolidModeler for FakeModeler {
             chamfer: true,
             offset_face: false,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,

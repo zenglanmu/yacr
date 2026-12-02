@@ -199,36 +199,13 @@ impl Application {
 
         let mut candidate = drawing;
         let transaction = next_transaction_id();
-        let mut entities = Vec::new();
-        let mut push_line = |candidate: &mut DrawingDatabase, a: (f64, f64), b: (f64, f64)| {
-            let id = candidate.allocate_entity_id();
-            entities.push(line_entity(id, layout, a, b, 100 + entities.len() as i64));
-        };
-        push_line(&mut candidate, (start.x, start.y), (end.x, end.y));
-        let dx = end.x - start.x;
-        let dy = end.y - start.y;
-        let length = dx.hypot(dy);
-        let (nx, ny) = (-dy / length * 2.0, dx / length * 2.0);
-        for (px, py) in [(start.x, start.y), (end.x, end.y)] {
-            push_line(
-                &mut candidate,
-                (px - nx * 0.5, py - ny * 0.5),
-                (px + nx * 0.5, py + ny * 0.5),
-            );
-        }
-        let id = candidate.allocate_entity_id();
-        entities.push(crate::drawing_title::paper_text(
-            id,
+        let entities = crate::app_drawing_sheet::linear_dimension_entities(
+            &mut candidate,
             layout,
-            Point3 {
-                x: (start.x + end.x) * 0.5,
-                y: (start.y + end.y) * 0.5 + 3.0,
-                z: 0.0,
-            },
-            format!("{distance:.2}"),
-            3.5,
-            100 + entities.len() as i64,
-        ));
+            (start.x, start.y),
+            (end.x, end.y),
+            distance,
+        );
         let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
             .iter()
             .map(|entity| (entity.id, Some(entity.clone())))

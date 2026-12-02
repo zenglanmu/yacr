@@ -201,9 +201,22 @@ pub fn draw_preview_overlay(
         // existing cursor/chain; the discovered loops are built at commit, so no
         // candidate polyline is fabricated here.
         | DrawToolKind::Boundary
-        | DrawToolKind::ChamferEdge | DrawToolKind::PressPull | DrawToolKind::Extrude
+        | DrawToolKind::ChamferEdge
+        | DrawToolKind::FilletEdge
+        | DrawToolKind::PressPull
+        | DrawToolKind::Extrude
+        | DrawToolKind::Revolve
         // FOLLOWME is the same zero-point pre-selection shape.
         | DrawToolKind::FollowMe
+        // WELDSYMBOL is the same zero-point pre-selection shape.
+        | DrawToolKind::WeldSymbol
+        // DATUMPLANE/DATUMAXIS are the same zero-point shape (no cursor geometry).
+        | DrawToolKind::DatumPlane
+        | DrawToolKind::DatumAxis
+        | DrawToolKind::DraftCheck
+        | DrawToolKind::Thicken
+        | DrawToolKind::Sweep
+        | DrawToolKind::Loft
         // RECTANGROTATED/PIE preview as the same rubber-band chain.
         | DrawToolKind::RectangRotated | DrawToolKind::Pie
         // ALIGN captures four free points (two source/destination pairs); STRETCH

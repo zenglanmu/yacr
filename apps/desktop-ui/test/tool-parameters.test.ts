@@ -262,14 +262,17 @@ test('the per-tool map and the spec table stay consistent', () => {
   assert.deepEqual(Object.keys(TOOL_PARAMETER_SPECS).sort(), [
     'alignPairs', 'alignScale', 'arrayColumnSpacing', 'arrayColumns', 'arrayFillAngle', 'arrayItems',
     'arrayRotateItems', 'arrayRowSpacing', 'arrayRows', 'breakFirstPoint', 'chamferDistanceA',
-    'chamferDistanceB', 'circleRadius', 'dimRotation', 'divideAlignBlock', 'divideSegments',
-    'divideUseBlock', 'extrudeDistance', 'filletRadius', 'hatchAngle',
+    'chamferDistanceB', 'circleRadius', 'datumAxisAxis', 'datumAxisOffset', 'datumPlaneAxis',
+    'datumPlaneOffset', 'dimRotation', 'divideAlignBlock', 'divideSegments',
+    'divideUseBlock', 'draftCheckAxis', 'draftCheckMinAngle', 'explodeDistance', 'extrudeDistance',
+    'filletRadius', 'hatchAngle',
     'hatchDouble', 'hatchGradientAngle', 'hatchGradientColorA', 'hatchGradientColorB',
     'hatchGradientKind', 'hatchPattern', 'hatchPatternType', 'hatchSpacing', 'hatchStyle',
     'lengthenMode', 'lengthenValue', 'lineAngle', 'lineLength', 'moveDistance', 'mtextAttachment',
     'offsetDistance', 'polygonSides', 'polylineWidth', 'pressPullDistance', 'rectHeight', 'rectWidth',
-    'rotateAngle', 'scaleFactor', 'scaleTextFactor',
-    'stretchWindow', 'textHeight', 'textRotation',
+    'revolveAngle', 'revolveAxis', 'rotateAngle', 'scaleFactor', 'scaleTextFactor',
+    'stretchWindow', 'sweepTwist', 'sweepTwistLaw', 'textHeight', 'textRotation', 'thickenDistance',
+    'weldSymbolAngle', 'weldSymbolKind', 'weldSymbolLength',
   ]);;
   assert.equal(TOOL_PARAMETER_SPECS.alignScale.kind, 'flag');
   assert.equal(TOOL_PARAMETER_SPECS.arrayRotateItems.kind, 'flag');

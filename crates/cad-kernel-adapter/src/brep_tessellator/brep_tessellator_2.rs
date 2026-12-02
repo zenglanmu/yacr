@@ -88,8 +88,11 @@ pub(crate) fn tessellate_exchange_neutral(
 /// The seam is only consulted for a payload the neutral mesher provably cannot
 /// draw completely: a `SolidExchange::Brep` with **at least one**
 /// [`BrepSurface::Nurbs`] face. Every other body keeps exactly the neutral path
-/// (and its `Analytic` precision), so analytic-only display does not churn when a
-/// carrier injects a mesher.
+/// (and its `Analytic` precision) **when that path succeeds**, so analytic-only
+/// display does not churn when a carrier injects a mesher. The one exception is a
+/// neutral **failure** (a trimmed cylinder band such as a fillet's round face,
+/// which the neutral mesher cannot draw): it delegates to the seam, which can
+/// plan the same analytic face from its exact `(u, v)` form.
 ///
 /// The request handed to the seam carries a deliberately synthetic identity —
 /// [`GeometryHandle::Resolved`]`(ObjectId(0))` and
@@ -100,10 +103,9 @@ pub(crate) fn tessellate_exchange_neutral(
 ///
 /// When the seam returns usable facets (`Success` or `Partial`, non-empty) its
 /// outcome is returned. When it cannot produce any (`Unsupported`, `Failed`,
-/// empty, or an `Err`), the neutral path runs and **the seam's refusal stays
-/// visible**: its diagnostics are prepended to the neutral outcome, or its detail
-/// is folded into the neutral `Unsupported` reason. A neutral `Partial` stays
-/// `Partial`.
+/// empty, or an `Err`), the neutral outcome is returned and **the seam's refusal
+/// stays visible**: its diagnostics are prepended to it, or its detail is folded
+/// into the neutral `Unsupported` reason. A neutral `Partial` stays `Partial`.
 pub fn tessellate_exchange_with(
     exchange: &SolidExchange,
     tolerance: TessellationTolerance,
@@ -115,20 +117,30 @@ pub fn tessellate_exchange_with(
     let Some(tessellator) = tessellator else {
         return neutral();
     };
-    // Delegation rule (deliberate): only a neutral B-rep that carries a NURBS
-    // face. A body of analytic faces is drawn by the neutral mesher, whose curved
-    // arms are exact enough that a change of mesh would be churn, not an
-    // improvement.
+    // Delegation rule (deliberate): a NURBS-bearing body always delegates. A body
+    // of analytic faces keeps the neutral mesher **when that mesher can draw it**
+    // (its curved arms are exact enough that a change of mesh would be churn, not
+    // an improvement). A neutral failure is the one exception: a trimmed cylinder
+    // band (a fillet's round face) has no two-circular-boundary form, so the
+    // neutral mesher reports a missing face; the kernel mesher can plan the same
+    // analytic face from its exact `(u, v)` form. Delegating only that failure
+    // widens what is drawable without changing any mesh that already worked.
     let SolidExchange::Brep(brep) = exchange else {
         return neutral();
     };
-    if !brep
+    let has_nurbs = brep
         .shells
         .iter()
         .flat_map(|shell| &shell.faces)
-        .any(|face| face_is_nurbs(&face.surface))
-    {
-        return neutral();
+        .any(|face| face_is_nurbs(&face.surface));
+    let mut neutral_attempt = None;
+    if !has_nurbs {
+        let outcome = neutral();
+        let usable = outcome.is_success() && outcome.mesh().is_some_and(|mesh| !mesh.is_empty());
+        if usable {
+            return outcome;
+        }
+        neutral_attempt = Some(outcome);
     }
 
     let request = TessellationRequest {
@@ -161,7 +173,7 @@ pub fn tessellate_exchange_with(
     if refusal.mesh().is_some_and(|mesh| !mesh.is_empty()) {
         return refusal;
     }
-    with_refusal(neutral(), &refusal)
+    with_refusal(neutral_attempt.unwrap_or_else(neutral), &refusal)
 }
 /// `BrepSurface::Nurbs` by name, with every other family listed explicitly: a new
 /// variant has to be classified here rather than silently treated as analytic

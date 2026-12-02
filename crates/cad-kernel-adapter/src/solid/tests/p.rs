@@ -104,6 +104,7 @@ pub(crate) fn cube_brep() -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 pub(crate) fn stamp() -> TaskStamp {
@@ -271,6 +272,57 @@ pub(crate) fn request_validation_rejects_bad_density() {
     })
     .validate()
     .expect("a positive density is valid");
+}
+#[test]
+pub(crate) fn fillet_validation_rejects_bad_radii_and_selectors() {
+    let brep = cube_brep();
+    let selector = SolidEdgeSelector::NearestToPoint(p(0.0, 0.5, 0.0));
+
+    for radius in [0.0, -1.0, f64::NAN, f64::INFINITY, MAX_FILLET_RADIUS + 1.0] {
+        let req = request(SolidOperation::Fillet {
+            brep: &brep,
+            selector,
+            radius,
+        });
+        let error = req
+            .validate()
+            .expect_err("a non-positive/oversized radius must be rejected");
+        assert_eq!(error.code, codes::SOLID_INVALID_DIMENSION, "{error}");
+        assert!(error.message.contains("radius"), "{error}");
+    }
+
+    // A non-finite selector point is bad input, not an unsupported operation.
+    let req = request(SolidOperation::Fillet {
+        brep: &brep,
+        selector: SolidEdgeSelector::NearestToPoint(p(f64::NAN, 0.0, 0.0)),
+        radius: 0.1,
+    });
+    let error = req
+        .validate()
+        .expect_err("a non-finite selector point must be rejected");
+    assert_eq!(error.code, codes::SOLID_INVALID_POINT, "{error}");
+
+    // An empty operand is rejected before any selector work.
+    let empty = BrepData::default();
+    let error = request(SolidOperation::Fillet {
+        brep: &empty,
+        selector,
+        radius: 0.1,
+    })
+    .validate()
+    .expect_err("an empty fillet operand must be rejected");
+    assert_eq!(error.code, codes::SOLID_EMPTY_OPERAND, "{error}");
+
+    // Well-formed requests pass, including the maximum accepted radius.
+    for radius in [0.1, MAX_FILLET_RADIUS] {
+        request(SolidOperation::Fillet {
+            brep: &brep,
+            selector,
+            radius,
+        })
+        .validate()
+        .unwrap_or_else(|error| panic!("{radius}: {error}"));
+    }
 }
 #[test]
 pub(crate) fn request_validation_rejects_empty_operands() {

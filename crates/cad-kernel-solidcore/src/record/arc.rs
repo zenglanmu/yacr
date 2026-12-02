@@ -141,6 +141,7 @@ mod tests {
             }],
             placement: None,
             tolerance: None,
+            kernel_record: None,
         }
     }
 

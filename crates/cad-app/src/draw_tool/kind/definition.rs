@@ -761,6 +761,16 @@ pub enum DrawToolKind {
     /// refuses a body whose lift needs non-planar surfaces with
     /// `solid.lift_requires_planar`). Work-only.
     ChamferEdge,
+    /// `FILLETEDGE`: one pixel pick on an edge of the selected exact solid rounds
+    /// that edge by the session typed radius ([`super::ToolParameter::FilletRadius`],
+    /// read at execute time). Same shape as `ChamferEdge`: the body is the current
+    /// selection, the seed is the pixel pick hit point, and the kernel owns edge
+    /// selection (`solid.edge_not_found` when nothing is within its tolerance;
+    /// `solid.fillet_failed` when it cannot build the round). Work-only.
+    ///
+    /// Deliberate subset (NOT IMPLEMENTED): a chain of edges, per-edge radii, a
+    /// preview, and variable-radius or G² rounds.
+    FilletEdge,
     /// `PRESSPULL`: one pixel pick on a face of the selected exact solid moves
     /// that face along its outward normal by the session typed distance
     /// ([`super::ToolParameter::PressPullDistance`], signed).
@@ -781,6 +791,22 @@ pub enum DrawToolKind {
     /// CIRCLE, all in a plane parallel to XY; anything else is refused by name
     /// (see `app_extrude`). Work-only.
     Extrude,
+    /// `REVOLVE`: zero-point pre-selection; the selected closed profile is the
+    /// input, the world axis and angle are the session typed channel.
+    Revolve,
+    /// `WELDSYMBOL`: a weld symbol on the selected bead (typed kind/length/angle). Work-only.
+    WeldSymbol,
+    /// `DATUMPLANE`: a named world-parallel reference plane, persisted as a rectangle. Work-only.
+    DatumPlane,
+    /// `DATUMAXIS`: a named world-parallel reference axis, persisted as a line. Work-only.
+    DatumAxis,
+    /// `DRAFTCHECK`: one exact body; pull/min-angle are the typed channel.
+    DraftCheck,
+    /// `THICKEN`: one planar sheet body offset into a closed solid. Work-only.
+    Thicken,
+    /// `SWEEP`: a closed profile along one straight open path (exact solid).
+    Sweep,
+    Loft,
     /// `FOLLOWME`: the selected closed planar profile swept along the selected
     /// open path into a new closed mesh body (SketchUp Follow Me).
     ///

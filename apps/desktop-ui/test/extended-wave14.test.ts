@@ -15,13 +15,21 @@ const BOOLEANS = ['INTERSECT','UNION','SUBTRACT'];
 const CHAMFER_EDGE = 'CHAMFEREDGE';
 // PRESSPULL (2026-11-25) is the same one-pick shape: one face of one body.
 const PRESS_PULL = 'PRESSPULL';
-const ONE_PICK_SOLID = [CHAMFER_EDGE, PRESS_PULL];
+// FILLETEDGE (ADR-0036 P2.1c-2) is the round's mirror of the one-pick chamfer.
+const FILLET_EDGE = 'FILLETEDGE';
+const ONE_PICK_SOLID = [CHAMFER_EDGE, PRESS_PULL, FILLET_EDGE];
 // EXTRUDE (2026-11-25) is the zero-point pre-selection shape: the selected
 // closed profile is the input and the distance is the typed channel.
 const EXTRUDE = 'EXTRUDE';
-const SELECTION_SOLID = [...ONE_PICK_SOLID, EXTRUDE];
+// THICKEN (2026-12-02) is the zero-point shape over one planar sheet body.
+const THICKEN = 'THICKEN';
+// SWEEP (2026-12-02) is the zero-point shape over one profile + one straight path.
+const SWEEP = 'SWEEP';
+// LOFT (2026-12-02) is the zero-point shape over two parallel profiles.
+const LOFT = 'LOFT';
+const SELECTION_SOLID = [...ONE_PICK_SOLID, EXTRUDE, 'REVOLVE', THICKEN, SWEEP, LOFT];
 // Everything else in the batch is still a stable named refusal.
-const REFUSALS = ['POLYSOLID','REVOLVE','SWEEP','LOFT','SLICE','THICKEN','IMPRINT','OFFSETEDGE','FILLETEDGE','EDGE','MIRROR3D','ROTATE3D'];
+const REFUSALS = ['POLYSOLID','SLICE','IMPRINT','OFFSETEDGE','EDGE','MIRROR3D','ROTATE3D'];
 const BATCH = [...PRIMITIVES, ...BOOLEANS, ...SELECTION_SOLID, ...REFUSALS];
 const DOC={documentLabel:'drawing.dwg',loading:false}; const NO_DOC={documentLabel:null,loading:false};
 const SEL2={...DOC,selection:{count:2}};
@@ -68,6 +76,25 @@ test('every Wave 14 command is catalogued once with real keys', async()=>{
       assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:1,reasonKey:`${slug(id)}.hint`},id);
       assert.match(en['status.tool_parameter.extrude_distance.hint'],/signed/i,'distance hint');
       assert.match(en['tool.prompt.extrude.profile'],/closed profile/i,'extrude prompt');
+    } else if(id === 'REVOLVE'){
+      assert.doesNotMatch(en[`${slug(id)}.hint`],/Named refusal/i,id);
+      assert.match(en[`${slug(id)}.hint`],/revolveAxis/i,id);
+      assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:1,reasonKey:`${slug(id)}.hint`},id);
+      assert.match(en['tool.prompt.revolve.profile'],/axis/i,'revolve prompt');
+    } else if(id === THICKEN){
+      assert.doesNotMatch(en[`${slug(id)}.hint`],/Named refusal/i,id);
+      assert.match(en[`${slug(id)}.hint`],/sheet/i,id);
+      assert.match(en[`${slug(id)}.hint`],/thickenDistance/i,id);
+      assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:1,reasonKey:`${slug(id)}.hint`},id);
+    } else if(id === SWEEP){
+      assert.doesNotMatch(en[`${slug(id)}.hint`],/Named refusal/i,id);
+      assert.match(en[`${slug(id)}.hint`],/closed profile/i,id);
+      assert.match(en[`${slug(id)}.hint`],/straight open path/i,id);
+      assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:2,reasonKey:`${slug(id)}.hint`},id);
+    } else if(id === LOFT){
+      assert.doesNotMatch(en[`${slug(id)}.hint`],/Named refusal/i,id);
+      assert.match(en[`${slug(id)}.hint`],/two closed planar profiles/i,id);
+      assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:2,reasonKey:`${slug(id)}.hint`},id);
     } else if(id === PRESS_PULL){
       // One exact solid body is the target; the click names the face and the
       // distance is the signed Measurements channel.
@@ -77,6 +104,14 @@ test('every Wave 14 command is catalogued once with real keys', async()=>{
       assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:1,reasonKey:`${slug(id)}.hint`},id);
       assert.match(en['status.tool_parameter.press_pull_distance.hint'],/signed/i,'distance hint');
       assert.match(en['tool.prompt.presspull.pick_face'],/face/i,'presspull prompt');
+    } else if(id === FILLET_EDGE){
+      // One exact solid body is the target; the click seeds the kernel's nearest
+      // edge and the radius is the shared 2D `filletRadius` channel.
+      assert.doesNotMatch(en[`${slug(id)}.hint`],/Named refusal/i,id);
+      assert.match(en[`${slug(id)}.hint`],/exact 3D solid/i,id);
+      assert.match(en[`${slug(id)}.hint`],/filletRadius/i,id);
+      assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:1,reasonKey:`${slug(id)}.hint`},id);
+      assert.match(en['tool.prompt.filletedge.pick_edge'],/filletRadius/i,'filletedge prompt');
     } else {
       assert.match(en[`${slug(id)}.hint`],/Named refusal/i,id);
       assert.equal(SELECTION_REQUIREMENTS[id],undefined,id);
@@ -89,6 +124,12 @@ test('the Wave 14 names are admitted with a drawing and refused without one',()=
       // A document alone is not the whole requirement: two selected bodies are required.
       assert.deepEqual(admitCommandText(id,{status:DOC}),{kind:'unavailable',command:id,reasonKey:`${slug(id)}.hint`},id);
       assert.deepEqual(admitCommandText(id,{status:SEL2}),{kind:'admitted',command:id,reasonKey:null},id);
+    } else if(id === SWEEP || id === LOFT){
+      // Two rows: SWEEP is profile + path, LOFT is two profiles.
+      assert.deepEqual(admitCommandText(id,{status:DOC}),{kind:'unavailable',command:id,reasonKey:`${slug(id)}.hint`},id);
+      assert.deepEqual(admitCommandText(id,{status:{...DOC,selection:{count:1}}}),{kind:'unavailable',command:id,reasonKey:`${slug(id)}.hint`},id);
+      assert.deepEqual(admitCommandText(id,{status:SEL2}),{kind:'admitted',command:id,reasonKey:null},id);
+      assert.equal(admitCommandText(id,{status:NO_DOC}).reasonKey,'plot.no_document',id);
     } else if(SELECTION_SOLID.includes(id)){
       // One selected body is the requirement (the hint is the refusal sentence).
       assert.deepEqual(admitCommandText(id,{status:DOC}),{kind:'unavailable',command:id,reasonKey:`${slug(id)}.hint`},id);

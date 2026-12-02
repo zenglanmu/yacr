@@ -64,6 +64,7 @@ impl cad_kernel_adapter::SolidModeler for StubSolidModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,

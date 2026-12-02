@@ -422,6 +422,7 @@ impl ExtendedCommandId {
             Self::ActUserMessage => "ACTUSERMESSAGE",
             Self::DashActUserMessage => "-ACTUSERMESSAGE",
             Self::ActManager => "ACTMANAGER",
+            Self::ExplodeAssembly => "EXPLODEASSEMBLY",
             Self::Refusal(name) => name.selector(),
         }
     }

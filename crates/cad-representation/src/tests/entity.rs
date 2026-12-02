@@ -169,6 +169,7 @@ pub(crate) fn square_brep(with_unsupported: bool) -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 pub(crate) fn tessellate(exchange: SolidExchange) -> cad_kernel_adapter::TessellationResult {

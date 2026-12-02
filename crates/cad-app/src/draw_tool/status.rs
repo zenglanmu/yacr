@@ -29,6 +29,15 @@ impl DrawPreview {
                 "chamferedge: edge picked, press Enter to chamfer".to_string()
             };
         }
+        // FILLETEDGE: the same one-pick shape over the selected body; the radius
+        // is the session typed channel, so the copy names no value.
+        if self.kind == DrawToolKind::FilletEdge {
+            return if self.picks.is_empty() {
+                "filletedge: pick an edge on the selected body".to_string()
+            } else {
+                "filletedge: edge picked, press Enter to round".to_string()
+            };
+        }
         // PRESSPULL: same one-pick shape over the selected body; the signed
         // distance is the session typed channel, so the copy names no value.
         if self.kind == DrawToolKind::Extrude {

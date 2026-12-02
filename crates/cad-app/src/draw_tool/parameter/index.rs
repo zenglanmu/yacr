@@ -3,7 +3,7 @@ use super::*;
 
 impl ToolParameter {
     /// Every member, in a fixed order (the key round-trip uses it).
-    pub const ALL: [ToolParameter; 47] = [
+    pub const ALL: [ToolParameter; 62] = [
         ToolParameter::PolygonSides,
         ToolParameter::FilletRadius,
         ToolParameter::ChamferDistanceA,
@@ -67,10 +67,27 @@ impl ToolParameter {
         ToolParameter::OffsetDistance,
         ToolParameter::PressPullDistance,
         ToolParameter::ExtrudeDistance,
+        ToolParameter::RevolveAngle,
+        ToolParameter::RevolveAxis,
+        ToolParameter::ExplodeDistance,
+        ToolParameter::WeldSymbolKind,
+        ToolParameter::WeldSymbolLength,
+        ToolParameter::WeldSymbolAngle,
+        ToolParameter::DatumPlaneAxis,
+        ToolParameter::DatumPlaneOffset,
+        ToolParameter::DatumAxisAxis,
+        ToolParameter::DatumAxisOffset,
+        ToolParameter::DraftCheckAxis,
+        ToolParameter::DraftCheckMinAngle,
+        ToolParameter::ThickenDistance,
+        // SWEEP's total twist is appended after every pre-existing member for
+        // the same index-stability reason.
+        ToolParameter::SweepTwist,
+        ToolParameter::SweepTwistLaw,
     ];
 
     /// Number of members (the store's fixed width).
-    pub const COUNT: usize = 47;
+    pub const COUNT: usize = 62;
 
     /// The dense index of this member in [`Self::ALL`] (the store's slot).
     pub fn index(self) -> usize {
@@ -124,6 +141,21 @@ impl ToolParameter {
             Self::OffsetDistance => 44,
             Self::PressPullDistance => 45,
             Self::ExtrudeDistance => 46,
+            Self::RevolveAngle => 47,
+            Self::RevolveAxis => 48,
+            Self::ExplodeDistance => 49,
+            Self::WeldSymbolKind => 50,
+            Self::WeldSymbolLength => 51,
+            Self::WeldSymbolAngle => 52,
+            Self::DatumPlaneAxis => 53,
+            Self::DatumPlaneOffset => 54,
+            Self::DatumAxisAxis => 55,
+            Self::DatumAxisOffset => 56,
+            Self::DraftCheckAxis => 57,
+            Self::DraftCheckMinAngle => 58,
+            Self::ThickenDistance => 59,
+            Self::SweepTwist => 60,
+            Self::SweepTwistLaw => 61,
         }
     }
 
@@ -181,6 +213,21 @@ impl ToolParameter {
             Self::OffsetDistance => "offsetDistance",
             Self::PressPullDistance => "pressPullDistance",
             Self::ExtrudeDistance => "extrudeDistance",
+            Self::RevolveAngle => "revolveAngle",
+            Self::RevolveAxis => "revolveAxis",
+            Self::ExplodeDistance => "explodeDistance",
+            Self::WeldSymbolKind => "weldSymbolKind",
+            Self::WeldSymbolLength => "weldSymbolLength",
+            Self::WeldSymbolAngle => "weldSymbolAngle",
+            Self::DatumPlaneAxis => "datumPlaneAxis",
+            Self::DatumPlaneOffset => "datumPlaneOffset",
+            Self::DatumAxisAxis => "datumAxisAxis",
+            Self::DatumAxisOffset => "datumAxisOffset",
+            Self::DraftCheckAxis => "draftCheckAxis",
+            Self::DraftCheckMinAngle => "draftCheckMinAngle",
+            Self::ThickenDistance => "thickenDistance",
+            Self::SweepTwist => "sweepTwist",
+            Self::SweepTwistLaw => "sweepTwistLaw",
         }
     }
 
@@ -323,6 +370,23 @@ impl ToolParameter {
             Self::OffsetDistance => ToolValue::Number(0.0),
             Self::PressPullDistance => ToolValue::Number(0.0),
             Self::ExtrudeDistance => ToolValue::Number(0.0),
+            Self::RevolveAngle => ToolValue::Number(360.0),
+            Self::RevolveAxis => ToolValue::Number(0.0),
+            Self::ExplodeDistance => ToolValue::Number(0.0),
+            Self::WeldSymbolKind => ToolValue::Number(0.0),
+            Self::WeldSymbolLength => ToolValue::Number(40.0),
+            Self::WeldSymbolAngle => ToolValue::Number(45.0),
+            Self::DatumPlaneAxis => ToolValue::Number(2.0),
+            Self::DatumPlaneOffset => ToolValue::Number(0.0),
+            Self::DatumAxisAxis => ToolValue::Number(2.0),
+            Self::DatumAxisOffset => ToolValue::Number(0.0),
+            Self::DraftCheckAxis => ToolValue::Number(2.0),
+            Self::DraftCheckMinAngle => ToolValue::Number(1.0),
+            Self::ThickenDistance => ToolValue::Number(1.0),
+            // Zero is the documented "no twist" default: the section keeps its
+            // initial orientation exactly as before this parameter existed.
+            Self::SweepTwist => ToolValue::Number(0.0),
+            Self::SweepTwistLaw => ToolValue::Number(SWEEP_TWIST_LAW_LINEAR),
         }
     }
 }

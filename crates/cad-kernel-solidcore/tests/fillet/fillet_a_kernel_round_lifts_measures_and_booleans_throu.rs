@@ -210,3 +210,62 @@ pub(crate) fn a_neutral_cone_with_no_slope_cannot_be_written_back() {
         "the refusal names 'blend': {detail}"
     );
 }
+
+#[test]
+pub(crate) fn the_seam_rounds_one_edge_and_matches_the_closed_form() {
+    // The `Fillet` operation is the *command* path over the same kernel call the
+    // reader tests above measure: one straight edge of a unit box rounded at R,
+    // resolved from a point on that edge.
+    let unit = box_brep(p(0.0, 0.0, 0.0), SIDE, SIDE, SIDE);
+    let outcome = run(SolidOperation::Fillet {
+        brep: &unit,
+        selector: SolidEdgeSelector::NearestToPoint(p(0.5, SIDE, 0.0)),
+        radius: R,
+    });
+    let Some(rounded) = outcome.body() else {
+        panic!("the seam refused a round on a unit-box edge: {outcome:?}");
+    };
+    assert_eq!(rounded.face_count(), 7, "six box faces plus the round");
+    let cylinders: Vec<&BrepFace> = rounded
+        .shells
+        .iter()
+        .flat_map(|shell| &shell.faces)
+        .filter(|face| matches!(face.surface, BrepSurface::Cylinder { .. }))
+        .collect();
+    assert_eq!(cylinders.len(), 1, "the round is exactly one cylinder");
+    let BrepSurface::Cylinder { radius, .. } = cylinders[0].surface else {
+        unreachable!("filtered to a cylinder")
+    };
+    assert!((radius - R).abs() < 1e-9, "the radius survives: {radius}");
+    assert_closed_form(volume(rounded), closed_form(R), "seam round");
+    assert_pinned(volume(rounded), 0.997_853_981_730_947, "seam round");
+}
+
+#[test]
+pub(crate) fn the_seam_refuses_a_point_off_every_edge() {
+    // A pick far from every edge is `solid.edge_not_found`, never a guess at the
+    // nearest edge.
+    let unit = box_brep(p(0.0, 0.0, 0.0), SIDE, SIDE, SIDE);
+    let outcome = run(SolidOperation::Fillet {
+        brep: &unit,
+        selector: SolidEdgeSelector::NearestToPoint(p(100.0, 100.0, 100.0)),
+        radius: R,
+    });
+    let (code, detail) = refusal(&outcome);
+    assert_eq!(code, EDGE_NOT_FOUND);
+    assert!(detail.contains("no edge lies within"), "{detail}");
+
+    // The seam's own radius rule refuses a zero radius before any kernel work.
+    let modeler = SolidCoreModeler::new();
+    let request = SolidRequest {
+        stamp: TaskStamp::new(DocumentId(1), 1),
+        operation: SolidOperation::Fillet {
+            brep: &unit,
+            selector: SolidEdgeSelector::NearestToPoint(p(0.5, SIDE, 0.0)),
+            radius: 0.0,
+        },
+    };
+    let error =
+        execute_solid(&modeler, &request, &|| false).expect_err("a zero radius is bad input");
+    assert!(error.to_string().contains("radius"), "{error}");
+}

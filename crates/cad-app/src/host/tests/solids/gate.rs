@@ -51,6 +51,7 @@ impl SolidModeler for GatedModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,
@@ -123,6 +124,7 @@ impl SolidModeler for PanicModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,
@@ -337,6 +339,7 @@ pub(crate) fn box_at(origin: Point3) -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 /// A closed planar unit box `[0,1]³`.
@@ -355,6 +358,7 @@ pub(crate) fn two_shell_box() -> BrepData {
         shells,
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 

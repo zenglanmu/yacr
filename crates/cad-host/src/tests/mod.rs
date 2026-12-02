@@ -30,6 +30,7 @@ mod engine_config;
 mod export_formats;
 mod face_inference;
 mod file_open_save;
+mod fillet_edge;
 mod follow_me;
 mod fonts;
 mod freehand;

@@ -124,6 +124,65 @@ mod tests {
     }
 
     #[test]
+    fn fillet_geometric_refusals_are_unsupported_not_plausible_bodies() {
+        // A round the kernel will not build is a capability-style refusal:
+        // Unsupported with its own code, never a made-up body.
+        for error in [
+            Error::Status(1001),
+            Error::NoRoom,
+            Error::NoEffect,
+            Error::Refused {
+                operation: "blend",
+                reason: "the faces make no round",
+            },
+            Error::TooLarge {
+                size: 0.2,
+                kind: solidcore_ops::FitKind::Distance,
+                at: None,
+                face: None,
+                why: None,
+            },
+        ] {
+            let outcome = from_fillet(error).expect("only cancellation is an Err");
+            assert_eq!(
+                outcome.unsupported().map(|reason| reason.code),
+                Some(FILLET_FAILED),
+                "{outcome:?}"
+            );
+            assert_eq!(
+                outcome.unsupported().map(|reason| reason.operation),
+                Some(SolidOperationFamily::Fillet)
+            );
+            assert!(outcome.body().is_none() && outcome.mass().is_none());
+        }
+        // An integrity failure is a failure, not a missing capability.
+        for error in [
+            Error::Record("a record the conversion cannot carry".into()),
+            Error::NotSolid,
+            Error::NotExact,
+            Error::Degenerate,
+            Error::Argument,
+        ] {
+            let outcome = from_fillet(error).expect("only cancellation is an Err");
+            assert!(outcome.unsupported().is_none(), "{outcome:?}");
+            assert_eq!(failed_code(&outcome), KERNEL_FAILED, "{outcome:?}");
+        }
+        assert_eq!(
+            from_fillet(Error::Cancelled).unwrap_err(),
+            CadError::Cancelled
+        );
+        let panic = from_fillet(Error::Internal("panicked at x.rs".into())).expect("not an Err");
+        assert_eq!(failed_code(&panic), KERNEL_PANIC);
+        for error in [Error::Unsupported("fillet"), Error::Unported("blend")] {
+            let outcome = from_fillet(error).expect("not an Err");
+            assert_eq!(
+                outcome.unsupported().map(|reason| reason.code),
+                Some(codes::SOLID_UNSUPPORTED)
+            );
+        }
+    }
+
+    #[test]
     fn chamfer_geometric_refusals_are_unsupported_not_plausible_bodies() {
         // A chamfer the kernel will not build for this geometry is a
         // capability-style refusal: Unsupported, never a made-up body.
@@ -221,11 +280,12 @@ mod tests {
 }
 mod lift_requires_planar;
 pub(crate) use lift_requires_planar::{
-    chamfer_refusal, failed, from_chamfer, from_extrude_profile, from_offset_face, from_ops,
-    unsupported, LiftRefusal,
+    chamfer_refusal, failed, fillet_refusal, from_chamfer, from_extrude_profile, from_fillet,
+    from_offset_face, from_ops, from_revolve_profile, unsupported, LiftRefusal,
 };
 pub use lift_requires_planar::{
     CHAMFER_FAILED, EDGE_NOT_FOUND, EMPTY_RESULT, EXTRUDE_PROFILE_FAILED, FACE_NOT_FOUND,
-    KERNEL_FAILED, KERNEL_PANIC, LIFT_REQUIRES_PLANAR, LIFT_UNSUPPORTED, NONUNIFORM_TRANSFORM,
-    OFFSET_FACE_FAILED, PCURVE_NOT_EXACT, PLACEMENT_NOT_SUPPORTED, UNSURE_REGION,
+    FILLET_FAILED, KERNEL_FAILED, KERNEL_PANIC, LIFT_REQUIRES_PLANAR, LIFT_UNSUPPORTED,
+    NONUNIFORM_TRANSFORM, OFFSET_FACE_FAILED, PCURVE_NOT_EXACT, PLACEMENT_NOT_SUPPORTED,
+    REVOLVE_PROFILE_FAILED, UNSURE_REGION,
 };

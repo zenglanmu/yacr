@@ -11,6 +11,7 @@ description = "solidcore adapter: the SolidModeler seam over the pinned solidcor
 [dependencies]
 cad-domain.workspace = true
 cad-kernel-adapter.workspace = true
+serde_json.workspace = true
 
 # `solidcore` is a git dependency, not a crates.io one, because the seam needs
 # the multi-crate workspace at the pin: `solidcore-ops` (the `Body`/`Body::from_record`

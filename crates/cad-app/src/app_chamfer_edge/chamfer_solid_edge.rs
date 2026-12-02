@@ -14,15 +14,16 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let (body, seed) =
-            match &command.payload {
-                CommandPayload::ChamferSolidEdge { body, seed } => (body.clone(), *seed),
-                _ => return Err(invalid(
+        let (body, seed) = match &command.payload {
+            CommandPayload::SolidEdgeSeed { body, seed } => (body.clone(), *seed),
+            _ => {
+                return Err(invalid(
                     "chamferedge.requires_payload",
-                    "CHAMFEREDGE takes the host-built ChamferSolidEdge { body, seed } payload; \
+                    "CHAMFEREDGE takes the host-built SolidEdgeSeed { body, seed } payload; \
                      it is started by its one-pick capture, never by a typed line",
-                )),
-            };
+                ))
+            }
+        };
         if !seed.x.is_finite() || !seed.y.is_finite() || !seed.z.is_finite() {
             return Err(invalid(
                 "chamferedge.pick_missed",

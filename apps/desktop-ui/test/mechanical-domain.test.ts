@@ -134,7 +134,8 @@ test('every item is either exactly one dispatch token or an explicit pending sen
   // document commands that predate the catalog table.
   for (const id of [
     'CUTCLIP', 'COPYCLIP', 'PASTECLIP',
-    'MAKEDRAWING', 'NEWSHEET', 'DRAWVIEW', 'DRAWBOM', 'BOMROLLUP',
+    'MAKEDRAWING', 'NEWSHEET', 'DRAWVIEW', 'DRAWBOM', 'BOMROLLUP', 'DRAWMODELITEMS', 'DRAWSMARTDIM', 'WELDSYMBOL', 'DATUMPLANE', 'DATUMAXIS', 'SECTIONPROPS',
+    'INTERFERENCECHECK', 'DRAFTCHECK', 'THICKEN', 'LOFT',
   ]) knownCommands.add(id);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   const actions = new Set<string>(Object.values(SHELL_ACTIONS));
@@ -175,6 +176,68 @@ test('the pending tool set is exactly the mechanical tools this kernel cannot ru
     .filter(item => typeof item.pendingKey === 'string')
     .map(item => item.id))].sort();
   assert.deepEqual(pending, [...expected.pendingTools].sort());
+});
+
+test('the mechanical Sweep entry dispatches the solid SWEEP tool', () => {
+  const item = allItems(MECHANICAL_RIBBON_TABS).find(entry => entry.id === 'mechanical.sweep');
+  assert.ok(item, 'the Sweep entry exists');
+  assert.equal(item.command, 'SWEEP', 'Sweep is the exact solid sweep');
+  assert.equal(item.pendingKey, undefined, 'Sweep is no longer a pending placeholder');
+  assert.ok(
+    COMMAND_CATALOG.some(entry => entry.id === 'SWEEP'),
+    'SWEEP is a real catalog command',
+  );
+});
+
+test('the mechanical datum entries start the DATUMPLANE/DATUMAXIS tools', () => {
+  const items = [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)];
+  for (const [command, min] of [['DATUMPLANE', 2], ['DATUMAXIS', 2]] as const) {
+    const found = items.filter(entry => entry.command === command);
+    assert.ok(found.length >= min, `ribbon and menu both expose ${command}`);
+    for (const item of found) {
+      assert.equal(item.command, command);
+      assert.equal(item.pendingKey, undefined);
+    }
+  }
+});
+
+test('the mechanical Section Properties entry dispatches SECTIONPROPS', () => {
+  const item = allItems(MECHANICAL_RIBBON_TABS).find(entry => entry.id === 'mechanical.section_props');
+  assert.ok(item, 'the Section Properties entry exists');
+  assert.equal(item.command, 'SECTIONPROPS');
+  assert.equal(item.pendingKey, undefined);
+});
+
+test('the mechanical Interference entry dispatches INTERFERENCECHECK', () => {
+  const items = [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)];
+  const found = items.filter(entry => entry.command === 'INTERFERENCECHECK');
+  assert.ok(found.length >= 3, 'assembly tab, evaluate tab and menu expose the check');
+  for (const item of found) {
+    assert.equal(item.pendingKey, undefined);
+  }
+});
+
+test('the mechanical Draft Analysis entry dispatches DRAFTCHECK', () => {
+  const item = allItems(MECHANICAL_RIBBON_TABS).find(entry => entry.id === 'mechanical.draft_check');
+  assert.ok(item, 'the Draft Analysis entry exists');
+  assert.equal(item.command, 'DRAFTCHECK');
+  assert.equal(item.pendingKey, undefined);
+});
+
+test('the mechanical Thicken entry dispatches THICKEN', () => {
+  const item = allItems(MECHANICAL_RIBBON_TABS).find(entry => entry.id === 'mechanical.thicken');
+  assert.ok(item, 'the Thicken entry exists');
+  assert.equal(item.command, 'THICKEN');
+  assert.equal(item.pendingKey, undefined);
+});
+
+test('the mechanical Loft entry dispatches the LOFT tool', () => {
+  const items = [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)];
+  const found = items.filter(entry => entry.command === 'LOFT');
+  assert.ok(found.length >= 2, 'ribbon and menu expose the loft');
+  for (const item of found) {
+    assert.equal(item.pendingKey, undefined);
+  }
 });
 
 test('every label, title and pending sentence resolves in both catalogs', async () => {

@@ -196,3 +196,190 @@ fn a_second_projected_view_is_refused_by_name() {
         .expect_err("only one projected view");
     assert!(format!("{error}").contains("drawing.view_limit"), "{error}");
 }
+
+/// The `VIEW_<direction>` copies' paper-space extent (width, height).
+fn projected_extent(drawing: &cad_db::DrawingDatabase, layer_name: &str) -> (f64, f64) {
+    let layer = drawing
+        .layers()
+        .find(|layer| layer.name == layer_name)
+        .unwrap_or_else(|| panic!("missing {layer_name}"));
+    let mut min = [f64::INFINITY; 2];
+    let mut max = [f64::NEG_INFINITY; 2];
+    for entity in drawing.entities().filter(|entity| entity.layer == layer.id) {
+        let SemanticGeometry::Line { start, end } = &entity.geometry else {
+            continue;
+        };
+        for point in [start, end] {
+            min[0] = min[0].min(point.x);
+            min[1] = min[1].min(point.y);
+            max[0] = max[0].max(point.x);
+            max[1] = max[1].max(point.y);
+        }
+    }
+    (max[0] - min[0], max[1] - min[1])
+}
+
+#[test]
+fn every_supported_orthographic_direction_projects_on_its_own_axes() {
+    // The 100 × 60 × 40 box: right/left span y=60, back spans x=100, bottom spans
+    // the plan 100 × 60, and every one keeps the 40-unit height or depth.
+    for (direction, layer_name, extent) in [
+        ("RIGHT", "VIEW_RIGHT", (60.0, 40.0)),
+        ("LEFT", "VIEW_LEFT", (60.0, 40.0)),
+        ("BACK", "VIEW_BACK", (100.0, 40.0)),
+        ("BOTTOM", "VIEW_BOTTOM", (100.0, 60.0)),
+    ] {
+        let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+        let document = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document)
+            .expect("document")
+            .drawing = Arc::new(database());
+        run(
+            &mut controller,
+            CommandId::MakeDrawing,
+            CommandPayload::None,
+        );
+        run(
+            &mut controller,
+            CommandId::DrawView,
+            CommandPayload::DrawingView(direction.into()),
+        );
+        let drawing = controller.drawing().expect("drawing");
+        let layout = drawing.layouts().next().expect("sheet");
+        assert_eq!(layout.viewports.len(), 2, "{direction}");
+        assert!(
+            drawing.layers().any(|layer| layer.name == "VIEW_TOP"),
+            "{direction}: the plan copy stays"
+        );
+        let (width, height) = projected_extent(drawing.as_ref(), layer_name);
+        assert!(
+            (width - extent.0).abs() < 1e-9 && (height - extent.1).abs() < 1e-9,
+            "{direction}: expected {extent:?}, got ({width}, {height})"
+        );
+    }
+}
+
+#[test]
+fn drawview_standard_adds_three_layers_viewports_and_extents_in_one_undo() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(
+        &mut controller,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    );
+    let before_undo = controller.application.history[&document].undo_depth();
+    run(
+        &mut controller,
+        CommandId::DrawView,
+        CommandPayload::DrawingView("STANDARD".into()),
+    );
+    let drawing = controller.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 3, "top + front + right viewports");
+    let layer = |name: &str| {
+        drawing
+            .layers()
+            .find(|layer| layer.name == name)
+            .unwrap_or_else(|| panic!("missing {name}"))
+    };
+    let top = layer("VIEW_TOP");
+    let front = layer("VIEW_FRONT");
+    let right = layer("VIEW_RIGHT");
+    // Deterministic, non-overlapping paper layout: top upper-left, front
+    // lower-left, right full-height on the right.
+    let bounds = |viewport: &cad_db::PaperViewport| {
+        let min = viewport
+            .clip
+            .iter()
+            .fold([f64::INFINITY; 2], |m, p| [m[0].min(p.x), m[1].min(p.y)]);
+        let max = viewport.clip.iter().fold([f64::NEG_INFINITY; 2], |m, p| {
+            [m[0].max(p.x), m[1].max(p.y)]
+        });
+        (min, max)
+    };
+    for (viewport, expected) in [
+        (&layout.viewports[0], ([30.0, 118.0], [150.0, 190.0])),
+        (&layout.viewports[1], ([30.0, 60.0], [150.0, 110.0])),
+        (&layout.viewports[2], ([160.0, 60.0], [277.0, 190.0])),
+    ] {
+        let (min, max) = bounds(viewport);
+        assert_eq!(min, expected.0, "clip min");
+        assert_eq!(max, expected.1, "clip max");
+    }
+    // Each viewport shows exactly its own layer (the other two are frozen).
+    assert_eq!(layout.viewports[0].layer_overrides.get(&top.id), None);
+    assert_eq!(
+        layout.viewports[0].layer_overrides.get(&front.id),
+        Some(&true)
+    );
+    assert_eq!(
+        layout.viewports[0].layer_overrides.get(&right.id),
+        Some(&true)
+    );
+    assert_eq!(layout.viewports[1].layer_overrides.get(&front.id), None);
+    assert_eq!(
+        layout.viewports[1].layer_overrides.get(&top.id),
+        Some(&true)
+    );
+    assert_eq!(
+        layout.viewports[1].layer_overrides.get(&right.id),
+        Some(&true)
+    );
+    assert_eq!(layout.viewports[2].layer_overrides.get(&right.id), None);
+    assert_eq!(
+        layout.viewports[2].layer_overrides.get(&top.id),
+        Some(&true)
+    );
+    assert_eq!(
+        layout.viewports[2].layer_overrides.get(&front.id),
+        Some(&true)
+    );
+    // Per-direction paper extents of the 100 × 60 × 40 box.
+    for (name, expected) in [
+        ("VIEW_TOP", (100.0, 60.0)),
+        ("VIEW_FRONT", (100.0, 40.0)),
+        ("VIEW_RIGHT", (60.0, 40.0)),
+    ] {
+        let (width, height) = projected_extent(drawing.as_ref(), name);
+        assert!(
+            (width - expected.0).abs() < 1e-9 && (height - expected.1).abs() < 1e-9,
+            "{name}: expected {expected:?}, got ({width}, {height})"
+        );
+    }
+    let projected = drawing
+        .entities()
+        .filter(|entity| {
+            entity.layer == top.id || entity.layer == front.id || entity.layer == right.id
+        })
+        .count();
+    assert_eq!(projected, 24, "8 top + 8 front + 8 right lines");
+    assert_eq!(
+        controller.application.history[&document].undo_depth(),
+        before_undo + 1,
+        "the three views are one undo entry"
+    );
+
+    // One undo removes all three layers and restores the single sheet view.
+    run(&mut controller, CommandId::Undo, CommandPayload::None);
+    let drawing = controller.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 1, "the sheet view comes back alone");
+    assert!(!drawing
+        .layers()
+        .any(|layer| layer.name.starts_with("VIEW_")));
+    assert!(!drawing.entities().any(|entity| entity.layer == top.id
+        || entity.layer == front.id
+        || entity.layer == right.id));
+}

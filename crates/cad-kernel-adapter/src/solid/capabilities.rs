@@ -84,6 +84,7 @@ pub struct ModelerCapabilities {
     /// one closed planar profile extruded into a capped solid.
     pub extrude_profile: bool,
     pub fillet: bool,
+    pub revolve_profile: bool,
     pub shell: bool,
     pub nurbs: bool,
 }
@@ -119,8 +120,10 @@ impl ModelerCapabilities {
             SolidOperation::Primitive { spec } => self.primitives.supports(spec.kind()),
             SolidOperation::Boolean { .. } => self.booleans,
             SolidOperation::Chamfer { .. } => self.chamfer,
+            SolidOperation::Fillet { .. } => self.fillet,
             SolidOperation::OffsetFace { .. } => self.offset_face,
             SolidOperation::ExtrudeProfile { .. } => self.extrude_profile,
+            SolidOperation::RevolveProfile { .. } => self.revolve_profile,
             SolidOperation::Transform { .. } => true,
             SolidOperation::MassProperties { .. } => self.mass_properties,
         }
@@ -182,9 +185,11 @@ pub fn requires_nurbs(operation: &SolidOperation<'_>) -> bool {
     match operation {
         SolidOperation::Primitive { .. }
         | SolidOperation::Transform { .. }
-        | SolidOperation::ExtrudeProfile { .. } => false,
+        | SolidOperation::ExtrudeProfile { .. }
+        | SolidOperation::RevolveProfile { .. } => false,
         SolidOperation::Boolean { left, right, .. } => curved(left) || curved(right),
         SolidOperation::Chamfer { brep, .. }
+        | SolidOperation::Fillet { brep, .. }
         | SolidOperation::OffsetFace { brep, .. }
         | SolidOperation::MassProperties { brep, .. } => curved(brep),
     }

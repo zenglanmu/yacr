@@ -310,6 +310,7 @@ pub(crate) fn cube_brep(size: f64) -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 pub(crate) fn brep_request(brep: BrepData) -> TessellationRequest {

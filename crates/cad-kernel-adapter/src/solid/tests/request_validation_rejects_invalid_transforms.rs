@@ -112,6 +112,11 @@ pub(crate) fn capability_probe_reports_per_family_flags() {
         distance: 0.1,
         second: None,
     };
+    let fillet_op = SolidOperation::Fillet {
+        brep: &brep,
+        selector: SolidEdgeSelector::NearestToPoint(p(0.0, 0.0, 0.0)),
+        radius: 0.1,
+    };
     let offset_face_op = SolidOperation::OffsetFace {
         brep: &brep,
         selector: SolidFaceSelector::NearestToPoint(p(0.0, 0.0, 1.0)),
@@ -138,6 +143,7 @@ pub(crate) fn capability_probe_reports_per_family_flags() {
     assert!(!caps.supports(&cylinder_op));
     assert!(!caps.supports(&boolean_op));
     assert!(!caps.supports(&chamfer_op));
+    assert!(!caps.supports(&fillet_op));
     assert!(!caps.supports(&offset_face_op));
     assert!(!caps.supports(&extrude_profile_op));
     assert!(!caps.supports(&mass_op));
@@ -162,6 +168,10 @@ pub(crate) fn capability_probe_reports_per_family_flags() {
     assert!(!caps.supports(&chamfer_op));
     caps.chamfer = true;
     assert!(caps.supports(&chamfer_op));
+    // The round is its own family flag, not implied by the chamfer.
+    assert!(!caps.supports(&fillet_op));
+    caps.fillet = true;
+    assert!(caps.supports(&fillet_op));
     // The one-face move is its own flag, not implied by the chamfer.
     assert!(!caps.supports(&offset_face_op));
     caps.offset_face = true;
@@ -171,12 +181,13 @@ pub(crate) fn capability_probe_reports_per_family_flags() {
     caps.extrude_profile = true;
     assert!(caps.supports(&extrude_profile_op));
     // ... and the flag does not imply the P2 families that are still absent.
-    assert!(!caps.fillet && !caps.shell && !caps.nurbs);
+    assert!(!caps.shell && !caps.nurbs);
 
     // Family tags are stable contract values.
     assert_eq!(box_op.family().as_str(), "primitive");
     assert_eq!(boolean_op.family(), SolidOperationFamily::Boolean);
     assert_eq!(chamfer_op.family().as_str(), "chamfer");
+    assert_eq!(fillet_op.family().as_str(), "fillet");
     assert_eq!(offset_face_op.family().as_str(), "offset_face");
     assert_eq!(extrude_profile_op.family().as_str(), "extrude_profile");
     assert_eq!(transform_op.family().as_str(), "transform");
@@ -226,6 +237,7 @@ pub(crate) fn a_curved_operand_needs_the_nurbs_capability() {
         chamfer: true,
         offset_face: true,
         extrude_profile: false,
+        revolve_profile: false,
         fillet: false,
         shell: false,
         nurbs: false,
@@ -391,6 +403,7 @@ impl ToyModeler {
                 chamfer: false,
                 offset_face: false,
                 extrude_profile: false,
+                revolve_profile: false,
                 fillet: false,
                 shell: false,
                 nurbs: false,

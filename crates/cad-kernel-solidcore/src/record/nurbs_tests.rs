@@ -394,7 +394,7 @@ fn a_nurbs_face_keeps_its_line_loops() {
     let brep = from_record(&record).expect("form surface maps");
     let face = nurbs_faces(&brep)[0];
     assert_eq!(face.loops.len(), 1);
-    let BrepLoop { edges } = &face.loops[0];
+    let BrepLoop { edges, .. } = &face.loops[0];
     assert_eq!(edges.len(), 4, "a box face has four line edges");
     assert!(edges
         .iter()

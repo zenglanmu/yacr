@@ -104,6 +104,21 @@ export const TOOL_PARAMETERS: ToolParameterMap = Object.freeze({
   // execute time, so the strip offers exactly those two rows under this command
   // and no new control is added.
   'draw.chamferedge': { command: 'CHAMFEREDGE', keys: ['chamferDistanceA', 'chamferDistanceB'] },
+  // FILLETEDGE (ADR-0036 P2.1c-2) reads the **same** 2D `filletRadius` channel;
+  // the command refuses the 2D default 0 by name (`filletedge.radius_invalid`),
+  // so the strip reuses that one row and no new control is added.
+  'draw.filletedge': { command: 'FILLETEDGE', keys: ['filletRadius'] },
+  // REVOLVE reads the world axis and the angle (degrees) from the session channel.
+  'draw.revolve': { command: 'REVOLVE', keys: ['revolveAxis', 'revolveAngle'] },
+  'draw.explodeassembly': { command: 'EXPLODEASSEMBLY', keys: ['explodeDistance'] },
+  'draw.weldsymbol': { command: 'WELDSYMBOL', keys: ['weldSymbolKind', 'weldSymbolLength', 'weldSymbolAngle'] },
+  'draw.datumplane': { command: 'DATUMPLANE', keys: ['datumPlaneAxis', 'datumPlaneOffset'] },
+  'draw.datumaxis': { command: 'DATUMAXIS', keys: ['datumAxisAxis', 'datumAxisOffset'] },
+  'draw.draftcheck': { command: 'DRAFTCHECK', keys: ['draftCheckAxis', 'draftCheckMinAngle'] },
+  'draw.thicken': { command: 'THICKEN', keys: ['thickenDistance'] },
+  // SWEEP reads one total twist (degrees) when it builds the swept solid; zero
+  // keeps the translated-section path, a non-zero value twists about the path.
+  'draw.sweep': { command: 'SWEEP', keys: ['sweepTwist', 'sweepTwistLaw'] },
   // ALIGN's pair count selects the capture shape (1/2/3 pairs); the scale flag
   // only applies to the two-pair path, so it follows the count in the strip.
   'draw.align': { command: 'ALIGN', keys: ['alignPairs', 'alignScale'] },

@@ -287,6 +287,12 @@ pub struct BrepData {
     pub shells: Vec<BrepShell>,
     pub placement: Option<BrepPlacement>,
     pub tolerance: Option<f64>,
+    /// Opaque kernel-record sidecar (a serialized `solidcore_record::brep::Brep`).
+    /// Only a body read from a kernel record sets it, so a later lift can reuse
+    /// the record's exact pcurves instead of re-deriving them. `cad-domain` never
+    /// interprets it; save/open persists the JSON value verbatim, and the
+    /// kernel adapter parses it or falls back to the neutral lift.
+    pub kernel_record: Option<serde_json::Value>,
 }
 
 impl BrepData {

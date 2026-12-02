@@ -150,9 +150,13 @@ impl CommandId {
                 | Self::InsertComponent
                 | Self::Mate
                 | Self::DelMate
+                | Self::DatumPlane
+                | Self::DatumAxis
                 | Self::MakeDrawing
                 | Self::DrawTitle
                 | Self::DrawDim
+                | Self::DrawModelItems
+                | Self::DrawSmartDim
                 | Self::DrawBom
                 | Self::FeatureEdit
                 | Self::FeatureSuppress

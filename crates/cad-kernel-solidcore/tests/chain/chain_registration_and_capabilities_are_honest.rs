@@ -37,14 +37,14 @@ pub(crate) fn registration_and_capabilities_are_honest() {
     }
     assert!(capabilities.booleans);
     assert!(capabilities.mass_properties);
-    // P2.0: exactly the straight chamfer on one edge, nothing else from P2.
+    // P2.0: the straight chamfer on one edge; P2.1c-2: the constant-radius
+    // round on one edge. A shell or a NURBS *edit* is still absent.
     assert!(capabilities.chamfer);
     // P2.1b part 2: a curved (non-planar) face is lifted back into the kernel,
-    // so the curved-operand capability is claimed. A fillet, a shell or a NURBS
-    // *edit* is still absent and stays false.
+    // so the curved-operand capability is claimed.
     assert!(capabilities.nurbs);
-    assert!(!capabilities.fillet && !capabilities.shell);
-    for entry in ["chamfer.sides", "nurbs.faces"] {
+    assert!(capabilities.fillet && !capabilities.shell);
+    for entry in ["chamfer.sides", "fillet.round", "nurbs.faces"] {
         assert!(
             registration
                 .capabilities

@@ -120,12 +120,19 @@ impl ExtendedCommandId {
                 // place (one transaction / one undo step), so they are drawing
                 // writes too.
                 | Self::ChamferEdge
+                | Self::FilletEdge
                 | Self::Shell
                 | Self::GeomConstraint
                 | Self::ExtrudeCut
                 | Self::PressPull
-                // EXTRUDE inserts one new exact body from the selected profile.
+                // EXTRUDE/REVOLVE insert one new exact body from the selected profile.
                 | Self::Extrude
+                | Self::Revolve
+                // THICKEN replaces one planar sheet row with a closed solid;
+                // SWEEP inserts one new exact body.
+                | Self::Thicken
+                | Self::Sweep
+                | Self::Loft
                 // FOLLOWME/RECTANGROTATED/PIE insert drawing rows.
                 | Self::FollowMe
                 | Self::RectangRotated | Self::Pie

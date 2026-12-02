@@ -112,6 +112,7 @@ fn body(cycles: &[&[usize]], corners: &[Point3]) -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 

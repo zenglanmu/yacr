@@ -71,8 +71,9 @@
 ## 明确**未**支持（不得计入 50）
 
 `REVOLVE`、`SWEEP`、`LOFT`、`SLICE`、`THICKEN`、`POLYSOLID`、`IMPRINT`、`OFFSETEDGE`、
-`FILLETEDGE`、`EDGE`、`MIRROR3D`、`ROTATE3D`、`SURF*`、`MESH*`、`FOLLOWME`、`SECTIONPLANE`、
+`EDGE`、`MIRROR3D`、`ROTATE3D`、`SURF*`、`MESH*`、`FOLLOWME`、`SECTIONPLANE`、
 `CAMERA`、`MATERIALS`、`SCENES`、`SHADOWS`、`FOG` 仍以稳定具名原因拒绝或不在词汇表内。
+`FILLETEDGE` 已实现单边常数半径圆角（2026-12-02；角部/变半径/G² 仍无）。
 `EXTRUDE` 的挖孔/多环、拔模、部分圆弧壁，`PRESSPULL` 的多面/拖拽幅度，以及 `FOLLOWME`
 的 3D 路径模型都**未实现**，边界见 `docs/compatibility.md` 与
 `docs/plan-atomic-api-and-measurements.md`。

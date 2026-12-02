@@ -32,6 +32,7 @@ pub(crate) fn a_half_arc_bounds_its_bulge() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let (min, max) = crate::solid_tolerance::brep_bounds(&brep).expect("bounds");
     assert!(max.y >= 2.0 - 1e-12, "the bulge reaches y = 2: {max:?}");
@@ -134,6 +135,7 @@ pub(crate) fn the_nurbs_control_box_contains_sampled_points_of_the_surface() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let (min, max) = crate::solid_tolerance::brep_bounds(&brep).expect("bounds");
     // The control net's own extent: u in [0, 2], v in [0, 2], z in [0, 1].

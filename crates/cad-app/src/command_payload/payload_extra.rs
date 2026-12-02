@@ -8,8 +8,11 @@ use super::xplode::XPlodeSettings;
 use crate::grips::GripId;
 
 mod dash_layer;
+mod datum_axis;
+mod datum_plane;
 mod dimension_batch;
 mod display_payload;
+mod draft_check;
 mod edge_color_payload;
 mod hatch_edit_payload;
 mod image;
@@ -25,8 +28,11 @@ mod walk_payload;
 mod xclip;
 
 pub use dash_layer::*;
+pub use datum_axis::*;
+pub use datum_plane::*;
 pub use dimension_batch::*;
 pub use display_payload::*;
+pub use draft_check::*;
 pub use edge_color_payload::*;
 pub use hatch_edit_payload::*;
 pub use image::*;

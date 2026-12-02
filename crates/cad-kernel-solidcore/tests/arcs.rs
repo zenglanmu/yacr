@@ -61,6 +61,7 @@ fn arc_disc() -> cad_domain::BrepData {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 
@@ -287,6 +288,7 @@ fn flat_square() -> cad_domain::BrepData {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 

@@ -239,6 +239,11 @@ impl ObjectReader {
         }
     }
 
+    /// Remove a field's raw value if present, leaving the rest for [`Self::finish`].
+    pub(crate) fn opt_value(&mut self, field: &'static str) -> Option<Value> {
+        self.map.remove(field)
+    }
+
     /// Take a required field's raw value, leaving the rest for [`Self::finish`].
     pub(crate) fn take(&mut self, field: &'static str) -> Result<Value, JsonError> {
         self.map

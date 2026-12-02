@@ -230,6 +230,7 @@ impl SolidModeler for FakeChamferModeler {
             chamfer: true,
             offset_face: false,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,
@@ -300,7 +301,7 @@ pub(crate) fn set_distances(session: &mut SessionState, a: f64, b: f64) {
 pub(crate) fn chamfer_command(body: SelectionRef, seed: Point3) -> (CommandId, CommandPayload) {
     (
         CommandId::Extended(ExtendedCommandId::ChamferEdge),
-        CommandPayload::ChamferSolidEdge { body, seed },
+        CommandPayload::SolidEdgeSeed { body, seed },
     )
 }
 pub(crate) fn refusal_text(error: CadError) -> String {

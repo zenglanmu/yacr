@@ -74,7 +74,10 @@ pub const ZOOM_STEP_SELECTORS: &[(&str, f64)] =
     &[("ZOOMIN", ZOOM_IN_FACTOR), ("ZOOMOUT", ZOOM_OUT_FACTOR)];
 
 mod argument_table;
-pub use argument_table::ARGUMENT_SELECTORS;
+pub use argument_table::{
+    ARGUMENT_SELECTORS, DATUMAXIS_SELECTOR, DATUMPLANE_SELECTOR, DRAFTCHECK_SELECTOR,
+    INSERTCOMPONENT_SELECTOR, MATE_SELECTOR, THICKEN_SELECTOR,
+};
 
 /// The canonical `EXPORT` selector, shared by the bare command and its typed
 /// `EXPORT <TOKEN>` argument form (ADR-0052).

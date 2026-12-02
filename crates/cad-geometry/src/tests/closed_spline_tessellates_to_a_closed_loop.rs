@@ -314,6 +314,7 @@ pub(crate) fn body_transform_keeps_the_exact_brep_tolerance_in_model_units() {
         shells: Vec::new(),
         placement: None,
         tolerance: Some(0.5),
+        kernel_record: None,
     };
     let body = |brep: BrepData| {
         SemanticGeometry::Body3d(Box::new(Body3d {

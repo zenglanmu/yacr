@@ -142,6 +142,7 @@ export const HOST_NAMES_TAIL: string[] = [
   'SHELLBOX',
   'EXTRUDECUT',
   'FILLETEDGE',
+  'EXPLODEASSEMBLY',
   'EDGE',
   'MIRROR3D',
   'ROTATE3D',

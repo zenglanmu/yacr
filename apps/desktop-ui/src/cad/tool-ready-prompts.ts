@@ -35,12 +35,22 @@ export const TOOL_READY_PROMPTS: Readonly<Record<string, string>> = Object.freez
   // ("Dimension defined") would be false, so it names the cut that Enter
   // performs.
   'draw.chamferedge': 'tool.prompt.chamferedge.ready',
+  // FILLETEDGE completes on its one edge pick; Enter rounds by the radius.
+  'draw.filletedge': 'tool.prompt.filletedge.ready',
   // PRESSPULL is complete once its one face pick lands: Enter moves the face by
   // the typed distance, so the ready copy names that move.
   'draw.presspull': 'tool.prompt.presspull.ready',
   'draw.extrude': 'tool.prompt.extrude.ready',
+  'draw.revolve': 'tool.prompt.revolve.ready',
   // FOLLOWME names the sweep Enter performs; nothing is dimensioned.
   'draw.followme': 'tool.prompt.followme.ready',
+  'draw.weldsymbol': 'tool.prompt.weldsymbol.ready',
+  'draw.datumplane': 'tool.prompt.datumplane.ready',
+  'draw.datumaxis': 'tool.prompt.datumaxis.ready',
+  'draw.draftcheck': 'tool.prompt.draftcheck.ready',
+  'draw.thicken': 'tool.prompt.thicken.ready',
+  'draw.sweep': 'tool.prompt.sweep.ready',
+  'draw.loft': 'tool.prompt.loft.ready',
   'draw.rectangrotated': 'tool.prompt.rectangrotated.ready',
   'draw.pie': 'tool.prompt.pie.ready',
   'draw.dimcenter': 'tool.prompt.dim.center_ready',

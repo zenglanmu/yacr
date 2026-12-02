@@ -137,12 +137,17 @@ impl super::super::CadSession {
     }
 }
 impl super::super::CadSession {
-    /// `DRAWVIEW FRONT|RIGHT`: one projected orthographic view on the sheet.
+    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM`: one projected orthographic view
+    /// on the sheet.
     pub(crate) fn drawview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let direction = argument.trim().to_ascii_uppercase();
-        if !matches!(direction.as_str(), "FRONT" | "RIGHT") {
+        if !matches!(
+            direction.as_str(),
+            "FRONT" | "RIGHT" | "LEFT" | "BACK" | "BOTTOM" | "STANDARD"
+        ) {
             return self.refuse_argument(format!(
-                "drawing.view_unsupported: DRAWVIEW supports FRONT and RIGHT; got {text}"
+                "drawing.view_unsupported: DRAWVIEW supports FRONT, RIGHT, LEFT, BACK, BOTTOM \
+                 and STANDARD; got {text}"
             ));
         }
         self.dispatch_typed_argument(

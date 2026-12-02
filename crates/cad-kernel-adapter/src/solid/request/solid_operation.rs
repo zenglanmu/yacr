@@ -29,6 +29,11 @@ pub enum SolidOperation<'a> {
         distance: f64,
         second: Option<f64>,
     },
+    Fillet {
+        brep: &'a BrepData,
+        selector: SolidEdgeSelector,
+        radius: f64,
+    },
     /// Move one face of a body along its outward normal (SketchUp Push/Pull's
     /// atomic operation).
     ///
@@ -59,6 +64,12 @@ pub enum SolidOperation<'a> {
         direction: Point3,
         distance: f64,
     },
+    RevolveProfile {
+        profile: &'a [cad_domain::BrepCurve],
+        origin: Point3,
+        axis: Point3,
+        angle: f64,
+    },
     /// Map a body through a transform.
     ///
     /// Only a **similarity** (uniform scale + rotation/reflection + translation)
@@ -78,8 +89,10 @@ impl SolidOperation<'_> {
             SolidOperation::Primitive { .. } => SolidOperationFamily::Primitive,
             SolidOperation::Boolean { .. } => SolidOperationFamily::Boolean,
             SolidOperation::Chamfer { .. } => SolidOperationFamily::Chamfer,
+            SolidOperation::Fillet { .. } => SolidOperationFamily::Fillet,
             SolidOperation::OffsetFace { .. } => SolidOperationFamily::OffsetFace,
             SolidOperation::ExtrudeProfile { .. } => SolidOperationFamily::ExtrudeProfile,
+            SolidOperation::RevolveProfile { .. } => SolidOperationFamily::RevolveProfile,
             SolidOperation::Transform { .. } => SolidOperationFamily::Transform,
             SolidOperation::MassProperties { .. } => SolidOperationFamily::MassProperties,
         }
@@ -137,6 +150,15 @@ impl SolidRequest<'_> {
                 }
                 require_finite_point("selector point", selector.point())
             }
+            SolidOperation::Fillet {
+                brep,
+                selector,
+                radius,
+            } => {
+                require_operand("brep", brep)?;
+                require_fillet_radius(*radius)?;
+                require_finite_point("selector point", selector.point())
+            }
             SolidOperation::OffsetFace {
                 brep,
                 selector,
@@ -169,6 +191,23 @@ impl SolidRequest<'_> {
                     });
                 }
                 Ok(())
+            }
+            SolidOperation::RevolveProfile {
+                profile,
+                origin,
+                axis,
+                angle,
+            } => {
+                require_profile(profile)?;
+                require_finite_point("origin", *origin)?;
+                require_finite_point("axis", *axis)?;
+                if axis.x == 0.0 && axis.y == 0.0 && axis.z == 0.0 {
+                    return Err(SolidInputError {
+                        code: codes::SOLID_INVALID_POINT,
+                        message: "revolve axis must be non-zero".into(),
+                    });
+                }
+                require_revolve_angle(*angle)
             }
             SolidOperation::Transform { brep, transform } => {
                 require_operand("brep", brep)?;
@@ -261,6 +300,24 @@ pub(crate) fn require_chamfer_distance(name: &str, value: f64) -> Result<(), Sol
             message: format!(
                 "{name} must be finite and in (0, {MAX_CHAMFER_DISTANCE}], got {value}"
             ),
+        });
+    }
+    Ok(())
+}
+pub(crate) fn require_fillet_radius(value: f64) -> Result<(), SolidInputError> {
+    if !value.is_finite() || value <= 0.0 || value > MAX_FILLET_RADIUS {
+        return Err(SolidInputError {
+            code: codes::SOLID_INVALID_DIMENSION,
+            message: format!("radius must be finite and in (0, {MAX_FILLET_RADIUS}], got {value}"),
+        });
+    }
+    Ok(())
+}
+pub(crate) fn require_revolve_angle(value: f64) -> Result<(), SolidInputError> {
+    if !value.is_finite() || value <= 0.0 || value > MAX_REVOLVE_ANGLE + 1e-9 {
+        return Err(SolidInputError {
+            code: codes::SOLID_INVALID_DIMENSION,
+            message: format!("revolve angle must be in (0, {MAX_REVOLVE_ANGLE}]",),
         });
     }
     Ok(())

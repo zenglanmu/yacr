@@ -377,3 +377,61 @@ pub(crate) fn weldsymbol_records_the_typed_symbol_and_prints_a_paper_annotation(
         assert!(format!("{error}").contains(code), "{error}");
     }
 }
+
+#[test]
+pub(crate) fn weldsymbol_reads_the_session_parameters_when_no_payload_is_sent() {
+    let (mut app, mut session) = member_app(vec![
+        vertical(1, 0.0, 0.0, 0.0, 100.0),
+        vertical(2, 40.0, 0.0, 0.0, 80.0),
+    ]);
+    app.set_solid_modeler(Some(Arc::new(FakeMemberModeler)));
+    select(&mut session, &[1, 2]);
+    member(&mut app, &mut session, 5.0).expect("members");
+    let members: Vec<u128> = session
+        .weldment_members
+        .iter()
+        .map(|member| member.entity.0)
+        .collect();
+    select(&mut session, &members);
+    weldbead(&mut app, &mut session, 6.0, 40.0).expect("weld");
+    let weld = session.weldment_welds[0].entity.0;
+    app.execute(
+        &mut session,
+        Command {
+            schema_version: 1,
+            id: CommandId::MakeDrawing,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::None,
+        },
+    )
+    .expect("sheet");
+    select(&mut session, &[weld]);
+    session
+        .set_tool_parameter(ToolParameter::WeldSymbolKind, ToolValue::Number(2.0))
+        .expect("kind");
+    session
+        .set_tool_parameter(ToolParameter::WeldSymbolLength, ToolValue::Number(30.0))
+        .expect("length");
+    session
+        .set_tool_parameter(ToolParameter::WeldSymbolAngle, ToolValue::Number(15.0))
+        .expect("angle");
+    let outcome = app
+        .execute(
+            &mut session,
+            Command {
+                schema_version: 1,
+                id: CommandId::WeldSymbol,
+                document: DocumentId(1),
+                viewport: ViewportId(1),
+                payload: CommandPayload::None,
+            },
+        )
+        .expect("interactive WELDSYMBOL");
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(session.weld_symbols.len(), 1);
+    assert_eq!(session.weld_symbols[0].member, EntityId(weld));
+    assert_eq!(session.weld_symbols[0].kind, "V");
+    assert_eq!(session.weld_symbols[0].length, 30.0);
+    assert_eq!(session.weld_symbols[0].angle, 15.0);
+}

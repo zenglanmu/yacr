@@ -39,6 +39,51 @@ pub(crate) fn line_entity(
         draw_order: order,
     }
 }
+/// Build the paper entities of one linear dimension: the dimension line, two end
+/// ticks and the display value. `distance` is the model measurement to show.
+pub(crate) fn linear_dimension_entities(
+    candidate: &mut DrawingDatabase,
+    layout: LayoutId,
+    start: (f64, f64),
+    end: (f64, f64),
+    distance: f64,
+) -> Vec<DbEntity> {
+    let mut entities = Vec::new();
+    {
+        let mut push_line = |candidate: &mut DrawingDatabase, a: (f64, f64), b: (f64, f64)| {
+            let id = candidate.allocate_entity_id();
+            entities.push(line_entity(id, layout, a, b, 100 + entities.len() as i64));
+        };
+        push_line(candidate, start, end);
+        let dx = end.0 - start.0;
+        let dy = end.1 - start.1;
+        let length = dx.hypot(dy);
+        if length.is_finite() && length > 1e-9 {
+            let (nx, ny) = (-dy / length * 2.0, dx / length * 2.0);
+            for (px, py) in [start, end] {
+                push_line(
+                    candidate,
+                    (px - nx * 0.5, py - ny * 0.5),
+                    (px + nx * 0.5, py + ny * 0.5),
+                );
+            }
+        }
+    }
+    let id = candidate.allocate_entity_id();
+    entities.push(crate::drawing_title::paper_text(
+        id,
+        layout,
+        Point3 {
+            x: (start.0 + end.0) * 0.5,
+            y: (start.1 + end.1) * 0.5 + 3.0,
+            z: 0.0,
+        },
+        format!("{distance:.2}"),
+        3.5,
+        100 + entities.len() as i64,
+    ));
+    entities
+}
 /// The model-space XY bounds of every drawable row this build projects.
 pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)> {
     let mut min = Point3 {

@@ -18,11 +18,17 @@ use cad_domain::{
 
 #[path = "assembly_roundtrip/assembly_roundtrip_a_parallel_mate_copies_the_first_components_x.rs"]
 mod assembly_roundtrip_a_parallel_mate_copies_the_first_components_x;
+#[path = "assembly_roundtrip/assembly_roundtrip_an_angle_mate_rotates_the_second_component.rs"]
+mod assembly_roundtrip_an_angle_mate_rotates_the_second_component;
 #[path = "assembly_roundtrip/assembly_roundtrip_member.rs"]
 mod assembly_roundtrip_member;
 pub(crate) use assembly_roundtrip_a_parallel_mate_copies_the_first_components_x::{
     a_parallel_mate_copies_the_first_components_x_axis_and_persists,
     distance_payload_validation_and_duplicate_dedupe,
+};
+pub(crate) use assembly_roundtrip_an_angle_mate_rotates_the_second_component::{
+    an_angle_mate_rotates_the_second_component_and_persists,
+    angle_payload_validation_bounds_the_value_to_zero_and_one_hundred_eighty,
 };
 pub(crate) use assembly_roundtrip_member::{
     a_coincident_mate_moves_the_second_component_and_survives_install,

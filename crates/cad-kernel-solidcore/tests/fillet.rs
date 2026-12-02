@@ -49,7 +49,9 @@ use cad_domain::{
 use cad_kernel_adapter::{
     execute_solid, BooleanOp, SolidEdgeSelector, SolidOperation, SolidOutcome, SolidRequest,
 };
-use cad_kernel_solidcore::{box_brep, SolidCoreModeler, LIFT_UNSUPPORTED, PCURVE_NOT_EXACT};
+use cad_kernel_solidcore::{
+    box_brep, SolidCoreModeler, EDGE_NOT_FOUND, LIFT_UNSUPPORTED, PCURVE_NOT_EXACT,
+};
 use solidcore_ops::{blend_ordered, make_box, Blend, BlendOptions, Body, Corners};
 use solidcore_record::brep::{Brep as Record, Curve, Loop, OrientedEdge, Shell, Surface};
 

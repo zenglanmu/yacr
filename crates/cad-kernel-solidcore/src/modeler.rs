@@ -45,12 +45,12 @@ impl SolidCoreModeler {
 
 /// The capability declaration of this build.
 ///
-/// `booleans`, `mass_properties` and `chamfer` are `true` for bodies whose faces
-/// are planes **and** for bodies with a curved face (P2.1b): a curved shell is
-/// lifted back into the kernel with its exact NURBS form and exact pcurves, so
-/// the same gate serves both. `nurbs: true` is the flag that gate reads (see
-/// [`cad_kernel_adapter::requires_nurbs`]); it does not imply a fillet, a shell
-/// or a NURBS *edit*, which stay out of this build. `fillet` and `shell` remain
+/// `booleans`, `mass_properties`, `chamfer` and `fillet` are `true` for bodies
+/// whose faces are planes **and** for bodies with a curved face (P2.1b): a
+/// curved shell is lifted back into the kernel with its exact NURBS form and
+/// exact pcurves, so the same gate serves both. `nurbs: true` is the flag that
+/// gate reads (see [`cad_kernel_adapter::requires_nurbs`]); it does not imply a
+/// shell or a NURBS *edit*, which stay out of this build. `shell` remains
 /// `false`.
 fn declared_capabilities() -> ModelerCapabilities {
     ModelerCapabilities {
@@ -60,7 +60,8 @@ fn declared_capabilities() -> ModelerCapabilities {
         chamfer: true,
         offset_face: true,
         extrude_profile: true,
-        fillet: false,
+        revolve_profile: true,
+        fillet: true,
         shell: false,
         nurbs: true,
     }
@@ -93,10 +94,15 @@ impl SolidModeler for SolidCoreModeler {
                 "boolean.subtract".into(),
                 "boolean.intersect".into(),
                 "chamfer.sides".into(),
+                // One constant-radius round on one straight edge (FILLETEDGE).
+                "fillet.round".into(),
                 // The signed one-face move (Push/Pull's atomic operation).
                 "offset.face".into(),
                 // One closed planar profile extruded into a capped solid.
                 "extrude.profile".into(),
+                "revolve.profile".into(),
+                "revolve.profile".into(),
+                "revolve.profile".into(),
                 "mass_properties".into(),
                 "transform.similarity".into(),
                 // The curved-lift capability the `nurbs` flag stands for: a
@@ -140,6 +146,11 @@ impl SolidModeler for SolidCoreModeler {
                     distance,
                     second,
                 } => ops::chamfer::chamfer(brep, *selector, *distance, *second, cancelled)?,
+                SolidOperation::Fillet {
+                    brep,
+                    selector,
+                    radius,
+                } => ops::fillet::fillet(brep, *selector, *radius, cancelled)?,
                 SolidOperation::OffsetFace {
                     brep,
                     selector,
@@ -151,6 +162,14 @@ impl SolidModeler for SolidCoreModeler {
                     distance,
                 } => ops::extrude_profile::extrude_profile(
                     profile, *direction, *distance, cancelled,
+                )?,
+                SolidOperation::RevolveProfile {
+                    profile,
+                    origin,
+                    axis,
+                    angle,
+                } => ops::revolve_profile::revolve_profile(
+                    profile, *origin, *axis, *angle, cancelled,
                 )?,
                 SolidOperation::Transform { brep, transform } => {
                     ops::transform::transform(brep, transform)?

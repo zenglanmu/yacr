@@ -100,17 +100,17 @@ const INSERT_FEATURE = panel('mechanical.menu.insert_feature', 'mechanical.panel
   { id: 'mechanical.menu.union', labelKey: 'draw.kind.union', icon: 'dot', command: 'UNION' },
   { id: 'mechanical.menu.intersect', labelKey: 'draw.kind.intersect', icon: 'dot', command: 'INTERSECT' },
   { id: 'mechanical.menu.chamferedge', labelKey: 'draw.kind.chamferedge', icon: 'chamfer', command: 'CHAMFEREDGE' },
+  { id: 'mechanical.menu.filletedge', labelKey: 'draw.kind.filletedge', icon: 'fillet', command: 'FILLETEDGE', hintKey: 'draw.kind.filletedge.hint' },
   { id: 'mechanical.menu.extrudecut', labelKey: 'draw.kind.extrudecut', icon: 'trim', command: 'EXTRUDECUT' },
   { id: 'mechanical.menu.shell', labelKey: 'draw.kind.shell', icon: 'offset', command: 'SHELLBOX' },
-  pending('mechanical.menu.revolve', 'draw.kind.revolve', 'rotate', NO_KERNEL),
+  { id: 'mechanical.menu.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE', hintKey: 'draw.kind.revolve.hint' },
   pending('mechanical.menu.sweep', 'draw.kind.sweep', 'spline', NO_KERNEL),
-  pending('mechanical.menu.loft', 'draw.kind.loft', 'polyline', NO_KERNEL),
-  pending('mechanical.menu.filletedge', 'mechanical.item.filletedge', 'fillet', NO_KERNEL),
+  { id: 'mechanical.menu.loft', labelKey: 'mechanical.item.loft', icon: 'polyline', command: 'LOFT', hintKey: 'mechanical.item.loft.hint' },
 ]);
 
 const INSERT_REFERENCE = panel('mechanical.menu.insert_reference', 'mechanical.panel.feature_reference', [
-  pending('mechanical.menu.datum_plane', 'mechanical.item.datum_plane', 'axes', NO_KERNEL),
-  pending('mechanical.menu.datum_axis', 'mechanical.item.datum_axis', 'axes', NO_KERNEL),
+  { id: 'mechanical.menu.datum_plane', labelKey: 'mechanical.item.datum_plane', icon: 'axes', command: 'DATUMPLANE', hintKey: 'mechanical.item.datum_plane.hint' },
+  { id: 'mechanical.menu.datum_axis', labelKey: 'mechanical.item.datum_axis', icon: 'axes', command: 'DATUMAXIS', hintKey: 'mechanical.item.datum_axis.hint' },
   { id: 'mechanical.menu.block', labelKey: 'draw.kind.blockdefine', icon: 'copy', command: 'BLOCK' },
   { id: 'mechanical.menu.insert_block', labelKey: 'draw.kind.insertblock', icon: 'copy', command: 'INSERT' },
 ]);
@@ -147,7 +147,7 @@ const TOOLS_INQUIRY = panel('mechanical.menu.tools_inquiry', 'mechanical.panel.o
   { id: 'mechanical.menu.status', labelKey: 'draw.kind.status', icon: 'info', command: 'STATUS' },
   { id: 'mechanical.menu.audit', labelKey: 'audit.title', icon: 'diagnostics', command: 'AUDIT' },
   { id: 'mechanical.menu.purge', labelKey: 'draw.kind.purge', icon: 'erase', command: 'PURGE' },
-  pending('mechanical.menu.interference', 'mechanical.item.interference', 'check', NO_ASSEMBLY),
+  { id: 'mechanical.menu.interference', labelKey: 'mechanical.item.interference', icon: 'check', command: 'INTERFERENCECHECK', hintKey: 'mechanical.item.interference.hint' },
 ]);
 
 const WINDOW_DOCUMENT = panel('mechanical.menu.window_document', 'mechanical.section.window', [

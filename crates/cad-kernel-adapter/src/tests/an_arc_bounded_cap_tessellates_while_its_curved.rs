@@ -80,6 +80,7 @@ pub(crate) fn an_arc_bounded_cap_tessellates_while_its_curved_neighbour_is_named
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let tolerance = crate::solid_tolerance::shape_relative_tolerance(&brep).0;
     let result = crate::brep_tessellator::tessellate_exchange(
@@ -155,6 +156,7 @@ pub(crate) fn brep_nurbs_face_is_partial_and_names_solidcore_tess() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let req = brep_request(brep);
     let result = BrepTessellator.tessellate(&req, &no_cancel).unwrap();

@@ -19,8 +19,8 @@ mod registration;
 mod request_validation_rejects_invalid_transforms;
 pub(crate) use p::{
     assert_dimension_error, box_spec, chamfer_validation_rejects_bad_distances_and_selectors,
-    cube_brep, cylinder_spec, p, primitive_validation_accepts_well_formed_specs,
-    primitive_validation_rejects_non_finite_origin,
+    cube_brep, cylinder_spec, fillet_validation_rejects_bad_radii_and_selectors, p,
+    primitive_validation_accepts_well_formed_specs, primitive_validation_rejects_non_finite_origin,
     primitive_validation_rejects_zero_negative_and_non_finite, request,
     request_validation_rejects_bad_density, request_validation_rejects_empty_operands, square_face,
     stamp,

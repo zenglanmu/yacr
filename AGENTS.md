@@ -228,8 +228,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   ADR-0080）、逐面材质涂刷（`tables/materials.json` 行的 `faces`，25，ADR-0081）、构造参考线
   `tables/guides.json`（26，ADR-0084）、point 参考线（同行 point-only 行，27，ADR-0085）、场景显式柔化快照（`tables/scenes.json`
   行的 `soften`，28，ADR-0090）、场景柔化清除表（`soften_cleared`，29，ADR-0094）、guide 样式行（`tables/guides.json` 的
-  `style`，30，ADR-0101）、场景隐藏实体快照（`hidden`，31，ADR-0102）、剖面（`tables/sections.json` 与场景 `section`，32，ADR-0103）、二维约束（`tables/constraints.json`，33，ADR-0054 P2 首片）、轴/坐标尺寸（同行，34）、终点坐标（同行，35）、POINT 坐标（同行，36）、装配配合（`tables/mates.json`，37）、已应用特征历史（`tables/feature-history.json`，38；`FEATUREEDIT` 可重跑 extrude 并重算下游 cut/shell 链，`FEATURESUPPRESS/UNSUPPRESS` 抑制/恢复并按 target 过滤下游，`ROLLBACK <order>`/`ROLLFORWARD` 截断/恢复已应用链并持久化标记，支持多 target body 各自重建）、可编辑工程图 BOM 行集（`tables/drawing-bom.json`，39）、BOM 列模板（`tables/drawing-bom-template.json`，40）、额外 BOM 列（`tables/drawing-bom-columns.json`，41）、特征回滚标记（`tables/feature-rollback.json`，42）、跨图纸 BOM 汇总（`tables/bom-rollup.json`，43）、焊件结构件（`tables/weldment.json`，44）、焊件端盖（`tables/weldment-features.json`，45）、焊件角撑板（`tables/weldment-gussets.json`，46）、焊件焊缝（`tables/weldment-welds.json`，47）、焊件型材库（`tables/weldment-profiles.json`，48）、焊件切割清单（`tables/weldment-cutlist.json`，49）、BOM 派生列（`tables/drawing-bom-derived.json`，50）、焊件端部修剪（`tables/weldment.json` 行 `end_trim`，51）、多体回滚标记（`tables/feature-rollback.json` 行 `{target,order}`，52）、焊缝符号（`tables/weldment-symbols.json`，53）、命名 BOM 模板（`tables/bom-templates.json`，54）、材质行纹理（`tables/materials.json` 行 `texture`，55，ADR-0112）、太阳投射阴影开关（`tables/display.json` 的 `shadows.cast`，56，ADR-0113）；写入按文档取
-  **4/5/7/8/9/10/11/12/13/14/15/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/34/35/36/37/38/39/40/41/42/43/44/45/46/47/48/49/50/51/52/53/54/55/56**，未产生的档位不抬高普通文档）。条目压缩自 ADR-0046 起是
+  `style`，30，ADR-0101）、场景隐藏实体快照（`hidden`，31，ADR-0102）、剖面（`tables/sections.json` 与场景 `section`，32，ADR-0103）、二维约束（`tables/constraints.json`，33，ADR-0054 P2 首片）、轴/坐标尺寸（同行，34）、终点坐标（同行，35）、POINT 坐标（同行，36）、装配配合（`tables/mates.json`，37）、已应用特征历史（`tables/feature-history.json`，38；`FEATUREEDIT` 可重跑 extrude 并重算下游 cut/shell 链，`FEATURESUPPRESS/UNSUPPRESS` 抑制/恢复并按 target 过滤下游，`ROLLBACK <order>`/`ROLLFORWARD` 截断/恢复已应用链并持久化标记，支持多 target body 各自重建）、可编辑工程图 BOM 行集（`tables/drawing-bom.json`，39）、BOM 列模板（`tables/drawing-bom-template.json`，40）、额外 BOM 列（`tables/drawing-bom-columns.json`，41）、特征回滚标记（`tables/feature-rollback.json`，42）、跨图纸 BOM 汇总（`tables/bom-rollup.json`，43）、焊件结构件（`tables/weldment.json`，44）、焊件端盖（`tables/weldment-features.json`，45）、焊件角撑板（`tables/weldment-gussets.json`，46）、焊件焊缝（`tables/weldment-welds.json`，47）、焊件型材库（`tables/weldment-profiles.json`，48）、焊件切割清单（`tables/weldment-cutlist.json`，49）、BOM 派生列（`tables/drawing-bom-derived.json`，50）、焊件端部修剪（`tables/weldment.json` 行 `end_trim`，51）、多体回滚标记（`tables/feature-rollback.json` 行 `{target,order}`，52）、焊缝符号（`tables/weldment-symbols.json`，53）、命名 BOM 模板（`tables/bom-templates.json`，54）、材质行纹理（`tables/materials.json` 行 `texture`，55，ADR-0112）、太阳投射阴影开关（`tables/display.json` 的 `shadows.cast`，56，ADR-0113）、body payload 的 kernel-record sidecar（`kernel_record`，57，REVOLVE 的精确 pcurve）；写入按文档取
+  **4/5/7/8/9/10/11/12/13/14/15/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/34/35/36/37/38/39/40/41/42/43/44/45/46/47/48/49/50/51/52/53/54/55/56/57**，未产生的档位不抬高普通文档）。条目压缩自 ADR-0046 起是
   标准 zstd 帧（zip `Stored` + `structured-zstd =0.4.3`，level 6），`FORMAT_READ/WRITE = 2`；
   `read != 2` 的归档以 `unsupported_version` 拒绝，`sha256_c`/`len_c` 已写入并在解压前校验。`PARAM` 的 create/delete/
   rename/bind/unbind/config 与 `SETENTITYPROPERTY param.<name>` 是**命令层**实现（尚无 payload producer /
@@ -287,19 +287,44 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `mechanical`，均已接线：`bim` 是域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘且无命令行，`concept` 是
   菜单栏+左工具栏+右托盘，`mechanical` 是域 ribbon + 左侧管理器托盘且无命令行（数值走状态栏工具参数；
   配置列表+激活已接线，创建/编辑仍 pending）。**机械设计是一个域**：零件/装配体/工程图是同一 ribbon
-  的选项卡和同一托盘的面板，不是三个可切换的应用域（`assembly`/`drawing` 不再是域 token）。装配体
+  的选项卡和同一托盘的面板，不是三个可切换的应用域（`assembly`/`drawing` 不再是域 token）。零件
+  选项卡的“扫掠”按钮分派 `SWEEP`（闭合轮廓 + 一条可多段的**直线**开放路径 → 精确实体；单段走
+  内核 `ExtrudeProfile`，多段按段平移并缝合成一个 B-Rep，轮廓不在拐点旋转；`ARC`/`SPLINE`/带 bulge 的开放多段线
+  路径采样成短段后走同一链并标注 `sweep.approx_path` 多边形近似；会话参数 `sweepTwist`（度）
+  让截面绕路径累计扭转，`sweepTwistLaw` 选择线性/每段等分/缓入缓出分布，侧面带拆三角并标注
+  `sweep.approx_twist`；路径之后的第二条开放链是逐顶点引导线
+  （顶点数必须等于轮廓、须与轮廓共面；每站点把各顶点线性映射到对应引导点，标注 `sweep.guide_mapped`）；轮廓也可选一个
+  平面 B-rep 面子元素，取其唯一直线边界环（曲面/非平面/多环/非 B-rep 按名拒绝））；`LOFT` 把两条或更多
+  闭合平面轮廓（平面可平行或倾斜，按质心投影排序；同站点按 `loft.section_order` 拒绝）放样成实体（直边轮廓精确；圆/完整椭圆采样为 48 点环，
+  LINE/ARC/部分 ELLIPSE 组成的闭合链每条曲边采样 16 点，并标注多边形近似；两端盖 + 每对相邻截面
+  每条对应边一个平面四边形，一条事务/一步撤销，裸命令走零拾取工具；非平面（扭转）侧面四边形拆成两个平面三角形并标注
+  `loft.approx_side` 近似）。`DATUMPLANE X|Y|Z <offset> [name]` 以 100×100 闭合 LINE 轮廓在
+  `DATUM_<name>` 图层创建命名参考平面（普通持久实体，裸命令走零拾取工具），仅参考几何；
+  `DATUMAXIS X|Y|Z <offset> [name]` 以 200 单位长 LINE 创建命名参考轴（偏移沿下一正轴施加），
+  同样一条事务/一步撤销；`SECTIONPROPS` 复用 `MASSPROP` 的区域算术，对选中闭合平面轮廓报告面积/
+  形心/`Ix`/`Iy`/`Ixy`/`J`/主轴矩/回转半径/截面模量 `Sx`/`Sy`/`S1`/`S2` 与塑性模量 `Zx`/`Zy`/`Z1`/`Z2`（只读；圆/完整椭圆、闭合 bulge 多段线与直线/圆弧边界 HATCH 可在同一选择中混合、走同一解析闭式、
+  无近似标注（解析来源边（直线/圆弧/椭圆弧，可混合、部分或整圈）按边界积分精确；闭合非有理多项式样条
+  （degree 2..7）按精确曲线积分（等面积/极值求根）；有理 2..7 次圆/椭圆样条拟合验证后用 conic 闭式；
+  非圆/椭圆的有理自由曲线与样条来源边仍近似），其余采样轮廓标注近似，孔环按嵌套奇偶减除）；`INTERFERENCECHECK` 对选中两个
+  体/网格做只读 AABB 筛查：分离即证明无干涉，相交只报告候选并明示精确布尔干涉未实现；
+  `DRAFTCHECK <X|Y|Z> [<min°>]` 对一个精确体按世界拉向计算平面面的拔模角并列出低于阈值的面，
+  非平面/无法向的面只计数不猜（只读，裸命令走零拾取工具）；`THICKEN <distance>` 把一个平面片体
+  沿外法向偏移成闭合实体并替换源片体（单壳/单平面/单直线外环，曲面与孔按名拒绝；裸命令走零拾取工具）。装配体
   选项卡（组件是 INSERT 块引用；重合/平行也接受精确体平面或网格边子元素，面/边键随
-  `tables/mates.json` 持久化；托盘含距离输入与可逐行删除的配合列表）与工程图选项卡/托盘
+  `tables/mates.json` 持久化；角度配合按 `MATE ANGLE <deg>` 旋转第二组件的局部 X 轴或面/边方向，
+  距离/角度都按行 `value` 持久化；托盘含距离/角度输入与可逐行删除的配合列表）与工程图选项卡/托盘
   （`MAKEDRAWING`
   建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
-  显示的线性尺寸、`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 改行、
+  显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图的每条可见模型 LINE 写一个线性尺寸
+  （>64 条按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型 LINE
+  投影后写一条线性尺寸（非 LINE/未选/不在视图按名拒绝）、`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 改行、
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
   `tables/drawing-bom-template.json`/minor 40），`BOMCOLUMN ADD|DELETE` 定义文档级额外列
   （`tables/drawing-bom-columns.json`/minor 41；行值走 `BOMSET`，列变化重排所有图纸）、`BOMROLLUP`
   汇总所有图纸到活动空表图纸（只读、只含 ITEM/PART/QTY，存 `tables/bom-rollup.json`/minor 43），`BOMDERIVED ADD|DELETE`
   定义 `QTY×额外列` 派生列（存 `tables/drawing-bom-derived.json`/minor 50，只读单元格），`BOMTEMPLATESAVE|APPLY|DELETE`
-  管理文档级命名模板（存 `tables/bom-templates.json`/minor 54）；`DRAWVIEW FRONT|RIGHT`
-  在专用图层写扁平投影副本并加第二个 paper viewport（静态、仅线/折线/点），`SECTIONVIEW x1 y1 x2 y2`
+  管理文档级命名模板（存 `tables/bom-templates.json`/minor 54）；`DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD`
+  在专用图层写扁平投影副本并加 paper viewport（STANDARD 写顶/前/右三视图与三个 viewport；静态、仅线/折线/点），`SECTIONVIEW x1 y1 x2 y2`
   对单个实体体的显示包围盒取轴对齐直剖：`SECTION_<id>` 图层写剖面矩形 + 固定 45° 剖面线、第二个
   paper viewport 与 `SECTION A-A` 标签（空腔/阶梯/局部剖、父视图剖切线/箭头、关联更新未实现；
   每张图纸最多一个额外视图）；`DETAILVIEW cx cy r` 用模型坐标圆裁剪顶部模型线副本，写 `DETAIL_<id>`

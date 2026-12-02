@@ -332,6 +332,7 @@ pub(crate) fn an_arc_off_the_quarter_grid_still_lifts_a_plane_body() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let record = relift(&body);
     for edge in &record.edges {

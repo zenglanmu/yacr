@@ -29,6 +29,30 @@ impl DrawTool {
         if self.kind == DrawToolKind::Extrude {
             return Some(DrawIntent::Extrude);
         }
+        if self.kind == DrawToolKind::Revolve {
+            return Some(DrawIntent::Revolve);
+        }
+        if self.kind == DrawToolKind::WeldSymbol {
+            return Some(DrawIntent::WeldSymbol);
+        }
+        if self.kind == DrawToolKind::DatumPlane {
+            return Some(DrawIntent::DatumPlane);
+        }
+        if self.kind == DrawToolKind::DatumAxis {
+            return Some(DrawIntent::DatumAxis);
+        }
+        if self.kind == DrawToolKind::DraftCheck {
+            return Some(DrawIntent::DraftCheck);
+        }
+        if self.kind == DrawToolKind::Thicken {
+            return Some(DrawIntent::Thicken);
+        }
+        if self.kind == DrawToolKind::Sweep {
+            return Some(DrawIntent::Sweep);
+        }
+        if self.kind == DrawToolKind::Loft {
+            return Some(DrawIntent::Loft);
+        }
         // FOLLOWME is the same zero-point pre-selection shape: the selected
         // profile and path are the whole input and there is no parameter.
         if self.kind == DrawToolKind::FollowMe {

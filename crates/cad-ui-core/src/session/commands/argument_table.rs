@@ -3,6 +3,19 @@
 
 use super::*;
 
+/// `MATE COINCIDENT|PARALLEL|DISTANCE <v>|ANGLE <deg>`: the typed assembly mate.
+pub const MATE_SELECTOR: &str = "MATE";
+/// `INSERTCOMPONENT [<name>] <x> <y>`: the typed component placement.
+pub const INSERTCOMPONENT_SELECTOR: &str = "INSERTCOMPONENT";
+/// `DATUMPLANE <X|Y|Z> <offset> [name]`: the typed reference plane.
+pub const DATUMPLANE_SELECTOR: &str = "DATUMPLANE";
+/// `DATUMAXIS <X|Y|Z> <offset> [name]`: the typed reference axis.
+pub const DATUMAXIS_SELECTOR: &str = "DATUMAXIS";
+/// `DRAFTCHECK <X|Y|Z> [<min-deg>]`: the typed draft analysis.
+pub const DRAFTCHECK_SELECTOR: &str = "DRAFTCHECK";
+/// `THICKEN <distance>`: the typed sheet-to-solid offset.
+pub const THICKEN_SELECTOR: &str = "THICKEN";
+
 /// The selectors that accept a **typed argument** on the command line.
 ///
 /// An argument is admitted by its base selector and then validated against its
@@ -355,4 +368,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     super::super::action_recorder::ACTUSERMESSAGE_SELECTOR,
     super::super::action_recorder::DASH_ACTUSERMESSAGE_SELECTOR,
     super::super::action_recorder::ACTMANAGER_SELECTOR,
+    // The mechanical assembly lines: `MATE ...` and `INSERTCOMPONENT ...`.
+    MATE_SELECTOR,
+    INSERTCOMPONENT_SELECTOR,
+    DATUMPLANE_SELECTOR,
+    DATUMAXIS_SELECTOR,
+    DRAFTCHECK_SELECTOR,
+    THICKEN_SELECTOR,
 ];

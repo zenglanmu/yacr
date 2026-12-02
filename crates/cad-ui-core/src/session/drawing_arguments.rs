@@ -12,5 +12,9 @@
 use cad_app::{CommandId, CommandPayload, DrawingTitleInput};
 use cad_domain::Point3;
 
+mod datumaxis_argument;
+mod datumplane_argument;
+mod draftcheck_argument;
 mod drawtitle_argument;
 mod rollback_argument;
+mod thicken_argument;

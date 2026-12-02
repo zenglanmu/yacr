@@ -165,6 +165,119 @@ impl ToolParameter {
                     cad_kernel_adapter::MAX_EXTRUDE_DISTANCE
                 )))
             }
+            // REVOLVE angle: degrees, strictly positive and at most one turn.
+            (Self::RevolveAngle, ToolValue::Number(number))
+                if number.is_finite() && number > 0.0 && number <= 360.0 =>
+            {
+                Ok(())
+            }
+            (Self::RevolveAngle, ToolValue::Number(number)) => {
+                Err(CadError::InvalidInput(format!(
+                    "tool parameter '{}' must be finite and in (0, 360], got {number}",
+                    self.key()
+                )))
+            }
+            (Self::RevolveAxis, ToolValue::Number(number)) => {
+                closed_choice(self, number, &[0.0, 1.0, 2.0], "0 (X), 1 (Y) or 2 (Z)")
+            }
+            (Self::ExplodeDistance, ToolValue::Number(number)) => {
+                finite_at_least(self, number, 0.0)
+            }
+            (Self::WeldSymbolKind, ToolValue::Number(number)) => closed_choice(
+                self,
+                number,
+                &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+                "0 (FILLET), 1 (SQUARE), 2 (V), 3 (BEVEL), 4 (U) or 5 (J)",
+            ),
+            (Self::WeldSymbolLength, ToolValue::Number(number)) => {
+                if number.is_finite() && number > 0.0 && number <= 1_000.0 {
+                    Ok(())
+                } else {
+                    Err(CadError::InvalidInput(format!(
+                        "tool parameter '{}' must be finite and within (0, 1000], got {number}",
+                        self.key()
+                    )))
+                }
+            }
+            (Self::WeldSymbolAngle, ToolValue::Number(number)) => {
+                if number.is_finite() && (0.0..=90.0).contains(&number) {
+                    Ok(())
+                } else {
+                    Err(CadError::InvalidInput(format!(
+                        "tool parameter '{}' must be finite and within [0, 90], got {number}",
+                        self.key()
+                    )))
+                }
+            }
+            (Self::DatumPlaneAxis, ToolValue::Number(number)) => {
+                closed_choice(self, number, &[0.0, 1.0, 2.0], "0 (X), 1 (Y) or 2 (Z)")
+            }
+            (Self::DatumPlaneOffset, ToolValue::Number(number)) => {
+                if number.is_finite() && number.abs() <= 1_000_000.0 {
+                    Ok(())
+                } else {
+                    Err(CadError::InvalidInput(format!(
+                        "tool parameter '{}' must be finite and at most 1000000 in magnitude, got {number}",
+                        self.key()
+                    )))
+                }
+            }
+            (Self::DatumAxisAxis, ToolValue::Number(number)) => {
+                closed_choice(self, number, &[0.0, 1.0, 2.0], "0 (X), 1 (Y) or 2 (Z)")
+            }
+            (Self::DatumAxisOffset, ToolValue::Number(number)) => {
+                if number.is_finite() && number.abs() <= 1_000_000.0 {
+                    Ok(())
+                } else {
+                    Err(CadError::InvalidInput(format!(
+                        "tool parameter '{}' must be finite and at most 1000000 in magnitude, got {number}",
+                        self.key()
+                    )))
+                }
+            }
+            (Self::DraftCheckAxis, ToolValue::Number(number)) => {
+                closed_choice(self, number, &[0.0, 1.0, 2.0], "0 (X), 1 (Y) or 2 (Z)")
+            }
+            (Self::DraftCheckMinAngle, ToolValue::Number(number)) => {
+                if number.is_finite() && (0.0..=90.0).contains(&number) {
+                    Ok(())
+                } else {
+                    Err(CadError::InvalidInput(format!(
+                        "tool parameter '{}' must be finite and within [0, 90], got {number}",
+                        self.key()
+                    )))
+                }
+            }
+            (Self::ThickenDistance, ToolValue::Number(number)) => {
+                if number.is_finite() && number > 0.0 && number <= 1_000_000.0 {
+                    Ok(())
+                } else {
+                    Err(CadError::InvalidInput(format!(
+                        "tool parameter '{}' must be finite and within (0, 1000000], got {number}",
+                        self.key()
+                    )))
+                }
+            }
+            (Self::SweepTwist, ToolValue::Number(number)) => {
+                if number.is_finite() && number.abs() <= SWEEP_TWIST_MAX_DEGREES {
+                    Ok(())
+                } else {
+                    Err(CadError::InvalidInput(format!(
+                        "tool parameter '{}' must be finite and within [-{SWEEP_TWIST_MAX_DEGREES}, {SWEEP_TWIST_MAX_DEGREES}] degrees, got {number}",
+                        self.key()
+                    )))
+                }
+            }
+            (Self::SweepTwistLaw, ToolValue::Number(number)) => closed_choice(
+                self,
+                number,
+                &[
+                    SWEEP_TWIST_LAW_LINEAR,
+                    SWEEP_TWIST_LAW_PER_SEGMENT,
+                    SWEEP_TWIST_LAW_EASED,
+                ],
+                "0 (linear), 1 (per segment) or 2 (eased)",
+            ),
             // STRETCH window mode: the three documented shapes, read by name in
             // the refusal. `3`, a fraction and a negative code are refused, never
             // clamped onto a neighbouring shape.

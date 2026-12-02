@@ -230,6 +230,7 @@ pub(super) const ROWS: &[Row] = &[
     ),
     ("EDGE", CommandId::Extended(ExtendedCommandId::Edge)),
     ("XEDGES", CommandId::Extended(ExtendedCommandId::Xedges)),
+    ("EXPLODEASSEMBLY", CommandId::Extended(ExtendedCommandId::ExplodeAssembly)),
     ("MIRROR3D", CommandId::Extended(ExtendedCommandId::Mirror3D)),
     ("ROTATE3D", CommandId::Extended(ExtendedCommandId::Rotate3D)),
     // Wave 15 (2026-11-09): stable named refusals.

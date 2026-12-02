@@ -103,6 +103,7 @@ pub(crate) fn from_record(record: &Record) -> Result<BrepData, LiftRefusal> {
         // record really carries); its authorship is not.
         tolerance: Some(record.tolerance)
             .filter(|tolerance| tolerance.is_finite() && *tolerance > 0.0),
+        kernel_record: None,
     })
 }
 pub(crate) fn shell_of(

@@ -279,10 +279,12 @@ pub enum SolidOperationFamily {
     Primitive,
     Boolean,
     Chamfer,
+    Fillet,
     /// Move one selected face of a solid along its outward normal.
     OffsetFace,
     /// Extrude one closed planar profile into a new solid.
     ExtrudeProfile,
+    RevolveProfile,
     Transform,
     MassProperties,
 }
@@ -293,8 +295,10 @@ impl SolidOperationFamily {
             SolidOperationFamily::Primitive => "primitive",
             SolidOperationFamily::Boolean => "boolean",
             SolidOperationFamily::Chamfer => "chamfer",
+            SolidOperationFamily::Fillet => "fillet",
             SolidOperationFamily::OffsetFace => "offset_face",
             SolidOperationFamily::ExtrudeProfile => "extrude_profile",
+            SolidOperationFamily::RevolveProfile => "revolve_profile",
             SolidOperationFamily::Transform => "transform",
             SolidOperationFamily::MassProperties => "mass_properties",
         }
@@ -320,6 +324,7 @@ pub const MAX_PYRAMID_NGON_SIDES: u32 = 1024;
 /// kernel work. Within the bound the kernel still decides whether the size fits
 /// the faces it cuts, and may refuse it (`solid.chamfer_failed`).
 pub const MAX_CHAMFER_DISTANCE: f64 = 1e6;
+pub const MAX_FILLET_RADIUS: f64 = 1e6;
 /// A seam-level sanity bound on a face-offset distance, in drawing units.
 ///
 /// Like [`MAX_CHAMFER_DISTANCE`] this is **not** a geometric claim: it exists so
@@ -334,6 +339,7 @@ pub const MAX_OFFSET_FACE_DISTANCE: f64 = 1e6;
 /// profile is a closed loop it can extrude and reports
 /// `solid.extrude_profile_failed` when it cannot.
 pub const MAX_EXTRUDE_DISTANCE: f64 = 1e6;
+pub const MAX_REVOLVE_ANGLE: f64 = std::f64::consts::TAU;
 /// How a modeler picks the single edge a [`SolidOperation::Chamfer`] cuts.
 ///
 /// P2.0 deliberately keeps the seam free of kernel record ids: a caller that

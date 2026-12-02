@@ -76,12 +76,12 @@ pub(crate) fn solid_body_uses_the_injected_mesher_and_keeps_the_neutral_refusal_
     ));
     assert!(matches!(body.exact, BodyExact::Exact(_)));
 
-    // A body the seam is never consulted for (no NURBS face) still refuses with
-    // the existing code even when a mesher is injected: delegation is per body,
-    // not per carrier.
-    let error =
-        crate::app_drawing::solids::solid_body(unsupported_surface_body(), Some(&StubTessellator))
-            .expect_err("an unsupported surface is still the neutral path's to refuse");
+    // The fallback is per **neutral failure**, not per body: a body the neutral
+    // path cannot draw also delegates. Without a mesher it keeps the neutral
+    // refusal by name; with one, the seam's mesh is the display (the exact B-rep
+    // stays the authority).
+    let error = crate::app_drawing::solids::solid_body(unsupported_surface_body(), None)
+        .expect_err("without a mesher the neutral refusal stands");
     let CadError::Unsupported(reason) = error else {
         panic!("a failed tessellation is Unsupported, got {error:?}");
     };
@@ -89,4 +89,8 @@ pub(crate) fn solid_body_uses_the_injected_mesher_and_keeps_the_neutral_refusal_
         reason.starts_with("solid.tessellation_failed: kernel.unsupported_surface:"),
         "{reason}"
     );
+    let body =
+        crate::app_drawing::solids::solid_body(unsupported_surface_body(), Some(&StubTessellator))
+            .expect("an injected mesher draws the body the neutral path cannot");
+    assert_eq!(body.display.mesh.triangles.len(), 1);
 }

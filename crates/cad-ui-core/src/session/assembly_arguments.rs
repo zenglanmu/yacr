@@ -42,8 +42,8 @@ impl super::CadSession {
         )
     }
 
-    /// `MATE COINCIDENT|PARALLEL` or `MATE DISTANCE <value>` between two
-    /// selected components.
+    /// `MATE COINCIDENT|PARALLEL` or `MATE DISTANCE <value>` or
+    /// `MATE ANGLE <degrees>` between two selected components.
     pub(super) fn mate_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         let spec = match parts.as_slice() {
@@ -79,9 +79,29 @@ impl super::CadSession {
                     value: Some(value),
                 }
             }
+            [kind, value] if kind.eq_ignore_ascii_case("ANGLE") => {
+                let degrees = value.parse::<f64>().map_err(|_| {
+                    "assembly.mate.invalid_value: MATE ANGLE takes a number".to_string()
+                });
+                let Ok(degrees) = degrees else {
+                    return self.refuse_argument(format!(
+                        "assembly.mate.invalid_value: MATE ANGLE takes a number; got {text}"
+                    ));
+                };
+                if !degrees.is_finite() || !(0.0..=180.0).contains(&degrees) {
+                    return self.refuse_argument(
+                        "assembly.mate.invalid_value: the angle must be finite and in [0, 180] degrees"
+                            .to_string(),
+                    );
+                }
+                AssemblyMateSpec {
+                    kind: MateKind::Angle,
+                    value: Some(degrees),
+                }
+            }
             _ => {
                 return self.refuse_argument(format!(
-                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL or DISTANCE <value>; got {text}"
+                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL, DISTANCE <value> or ANGLE <degrees>; got {text}"
                 ))
             }
         };

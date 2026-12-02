@@ -137,10 +137,10 @@ const SKETCH_RELATIONS = panel('mechanical.sketch.relations', 'mechanical.panel.
 
 const FEATURE_BASE = panel('mechanical.feature.base', 'mechanical.panel.feature_base', [
   { id: 'mechanical.extrude', labelKey: 'draw.kind.extrude', icon: 'pushPull', command: 'EXTRUDE', hintKey: 'draw.kind.extrude.hint', large: true },
-  pending('mechanical.revolve', 'draw.kind.revolve', 'rotate', NO_KERNEL, true),
-  pending('mechanical.sweep', 'draw.kind.sweep', 'spline', NO_KERNEL),
-  pending('mechanical.loft', 'draw.kind.loft', 'polyline', NO_KERNEL),
-  pending('mechanical.thicken', 'draw.kind.thicken', 'offset', NO_KERNEL),
+  { id: 'mechanical.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE', hintKey: 'draw.kind.revolve.hint', large: true },
+  { id: 'mechanical.sweep', labelKey: 'mechanical.item.sweep', icon: 'spline', command: 'SWEEP', hintKey: 'mechanical.item.sweep.hint' },
+  { id: 'mechanical.loft', labelKey: 'mechanical.item.loft', icon: 'polyline', command: 'LOFT', hintKey: 'mechanical.item.loft.hint' },
+  { id: 'mechanical.thicken', labelKey: 'mechanical.item.thicken', icon: 'offset', command: 'THICKEN', hintKey: 'mechanical.item.thicken.hint' },
 ]);
 
 const FEATURE_CUT = panel('mechanical.feature.cut', 'mechanical.panel.feature_cut', [
@@ -154,7 +154,7 @@ const FEATURE_CUT = panel('mechanical.feature.cut', 'mechanical.panel.feature_cu
 const FEATURE_FILLET = panel('mechanical.feature.fillet', 'mechanical.panel.feature_fillet', [
   { id: 'mechanical.chamferedge', labelKey: 'draw.kind.chamferedge', icon: 'chamfer', command: 'CHAMFEREDGE', hintKey: 'draw.kind.chamferedge.hint', large: true },
   { id: 'mechanical.shell', labelKey: 'draw.kind.shell', icon: 'offset', command: 'SHELLBOX', hintKey: 'draw.kind.shell.hint', large: true },
-  pending('mechanical.filletedge', 'mechanical.item.filletedge', 'fillet', NO_KERNEL, true),
+  { id: 'mechanical.filletedge', labelKey: 'mechanical.item.filletedge', icon: 'fillet', command: 'FILLETEDGE', hintKey: 'draw.kind.filletedge.hint', large: true },
 ]);
 
 const FEATURE_PATTERN = panel('mechanical.feature.pattern', 'mechanical.panel.feature_pattern', [
@@ -167,8 +167,8 @@ const FEATURE_PATTERN = panel('mechanical.feature.pattern', 'mechanical.panel.fe
 ]);
 
 const FEATURE_REFERENCE = panel('mechanical.feature.reference', 'mechanical.panel.feature_reference', [
-  pending('mechanical.datum_plane', 'mechanical.item.datum_plane', 'axes', NO_KERNEL),
-  pending('mechanical.datum_axis', 'mechanical.item.datum_axis', 'axes', NO_KERNEL),
+  { id: 'mechanical.datum_plane', labelKey: 'mechanical.item.datum_plane', icon: 'axes', command: 'DATUMPLANE', hintKey: 'mechanical.item.datum_plane.hint' },
+  { id: 'mechanical.datum_axis', labelKey: 'mechanical.item.datum_axis', icon: 'axes', command: 'DATUMAXIS', hintKey: 'mechanical.item.datum_axis.hint' },
   { id: 'mechanical.hatch', labelKey: 'draw.kind.hatch', icon: 'hatch', command: 'HATCH' },
 ]);
 
@@ -185,13 +185,13 @@ const ASSEMBLY_MATES = panel('mechanical.assembly.mates', 'mechanical.panel.asse
   { id: 'mechanical.mate_coincident', labelKey: 'assembly.item.mate_coincident', icon: 'align', command: 'MATE COINCIDENT', large: true },
   { id: 'mechanical.mate_parallel', labelKey: 'assembly.item.mate_parallel', icon: 'align', command: 'MATE PARALLEL' },
   pending('mechanical.more_mates', 'assembly.item.more_mates', 'align', 'assembly.pending.more_mates'),
-  pending('mechanical.interference', 'mechanical.item.interference', 'check', NO_ASSEMBLY),
+  { id: 'mechanical.interference', labelKey: 'mechanical.item.interference', icon: 'check', command: 'INTERFERENCECHECK', hintKey: 'mechanical.item.interference.hint' },
 ]);
 
 const ASSEMBLY_MOVE = panel('mechanical.assembly.move', 'mechanical.panel.assembly_move', [
   { id: 'mechanical.assembly_move', labelKey: 'draw.kind.move', icon: 'move', command: 'MOVE' },
   { id: 'mechanical.assembly_rotate', labelKey: 'draw.kind.rotate', icon: 'rotate', command: 'ROTATE' },
-  pending('mechanical.explode', 'mechanical.item.explode', 'explode', NO_ASSEMBLY),
+  { id: 'mechanical.explode', labelKey: 'mechanical.item.explode', icon: 'explode', command: 'EXPLODEASSEMBLY', hintKey: 'mechanical.item.explode.hint' },
 ]);
 
 // --- Drawing --------------------------------------------------------------
@@ -200,8 +200,11 @@ const DRAWING_VIEWS = panel('mechanical.drawing.views', 'mechanical.panel.drawin
   { id: 'mechanical.make_drawing', labelKey: 'drawing.item.make', icon: 'file', command: 'MAKEDRAWING', large: true },
   { id: 'mechanical.new_sheet', labelKey: 'drawing.item.new_sheet', icon: 'file', command: 'NEWSHEET' },
   { id: 'mechanical.projected_view', labelKey: 'drawing.item.projected_view', icon: 'viewFront', command: 'DRAWVIEW FRONT' },
-  pending('mechanical.projected_more', 'drawing.item.projected_more', 'viewRight', 'drawing.pending.projected_more'),
-  pending('mechanical.standard_3_view', 'mechanical.item.standard_3_view', 'viewTop', NO_DRAWING),
+  { id: 'mechanical.projected_right', labelKey: 'drawing.item.view_right', icon: 'viewRight', command: 'DRAWVIEW RIGHT' },
+  { id: 'mechanical.projected_left', labelKey: 'drawing.item.view_left', icon: 'viewLeft', command: 'DRAWVIEW LEFT' },
+  { id: 'mechanical.projected_back', labelKey: 'drawing.item.view_back', icon: 'viewBack', command: 'DRAWVIEW BACK' },
+  { id: 'mechanical.projected_bottom', labelKey: 'drawing.item.view_bottom', icon: 'viewBottom', command: 'DRAWVIEW BOTTOM' },
+  { id: 'mechanical.standard_3_view', labelKey: 'mechanical.item.standard_3_view', icon: 'viewTop', command: 'DRAWVIEW STANDARD', hintKey: 'mechanical.item.standard_3_view.hint' },
   { id: 'mechanical.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', hintKey: 'draw.kind.vports.hint' },
 ]);
 
@@ -212,21 +215,21 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   { id: 'mechanical.text', labelKey: 'draw.kind.text', icon: 'text', command: 'TEXT' },
   { id: 'mechanical.mtext', labelKey: 'draw.kind.mtext', icon: 'mtext', command: 'MTEXT' },
   { id: 'mechanical.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
-  pending('mechanical.drawing_smart_dimension', 'drawing.item.smart_dimension', 'dimension', 'drawing.pending.smart_dimension'),
-  pending('mechanical.model_items', 'drawing.item.model_items', 'insert', 'drawing.pending.model_items'),
+  { id: 'mechanical.drawing_smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimension', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint' },
+  { id: 'mechanical.model_items', labelKey: 'drawing.item.model_items', icon: 'insert', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
 ]);
 
 const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
   { id: 'mechanical.bom', labelKey: 'drawing.item.bom', icon: 'table', command: 'DRAWBOM', large: true },
   { id: 'mechanical.bom_rollup', labelKey: 'drawing.item.bom_rollup', icon: 'table', command: 'BOMROLLUP' },
-  pending('mechanical.weld_symbol', 'drawing.item.weld_symbol', 'hatch', 'drawing.pending.weld_symbol'),
+  { id: 'mechanical.weld_symbol', labelKey: 'drawing.item.weld_symbol', icon: 'hatch', command: 'WELDSYMBOL', hintKey: 'drawing.item.weld_symbol.hint' },
 ]);
 
 // --- Evaluate -------------------------------------------------------------
 
 const EVALUATE_MASS = panel('mechanical.evaluate.mass', 'mechanical.panel.evaluate_mass', [
   { id: 'mechanical.massprop', labelKey: 'draw.kind.massprop', icon: 'properties', command: 'MASSPROP', hintKey: 'draw.kind.massprop.hint', large: true },
-  pending('mechanical.section_props', 'mechanical.item.section_props', 'area', NO_KERNEL),
+  { id: 'mechanical.section_props', labelKey: 'mechanical.item.section_props', icon: 'area', command: 'SECTIONPROPS', hintKey: 'mechanical.item.section_props.hint' },
 ]);
 
 const EVALUATE_MEASURE = panel('mechanical.evaluate.measure', 'mechanical.panel.evaluate_measure', [
@@ -236,8 +239,8 @@ const EVALUATE_MEASURE = panel('mechanical.evaluate.measure', 'mechanical.panel.
 ]);
 
 const EVALUATE_CHECK = panel('mechanical.evaluate.check', 'mechanical.panel.evaluate_check', [
-  pending('mechanical.interference_check', 'mechanical.item.interference', 'check', NO_ASSEMBLY),
-  pending('mechanical.draft_check', 'mechanical.item.draft_check', 'check', NO_KERNEL),
+  { id: 'mechanical.interference_check', labelKey: 'mechanical.item.interference', icon: 'check', command: 'INTERFERENCECHECK', hintKey: 'mechanical.item.interference.hint' },
+  { id: 'mechanical.draft_check', labelKey: 'mechanical.item.draft_check', icon: 'check', command: 'DRAFTCHECK', hintKey: 'mechanical.item.draft_check.hint' },
 ]);
 
 // --- View -----------------------------------------------------------------

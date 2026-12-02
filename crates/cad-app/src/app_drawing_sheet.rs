@@ -34,5 +34,6 @@ use cad_history::{drawing_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 mod draw_title;
 mod sheet_w;
 pub(crate) use sheet_w::{
-    invalid, line_entity, model_bounds, SHEET_H, SHEET_W, VIEW_MAX, VIEW_MIN,
+    invalid, line_entity, linear_dimension_entities, model_bounds, SHEET_H, SHEET_W, VIEW_MAX,
+    VIEW_MIN,
 };

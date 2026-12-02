@@ -79,6 +79,7 @@ pub fn sat_to_brep(document: &SatDocument) -> BrepData {
         placement,
         // See the function docs: the record set states no body tolerance.
         tolerance: None,
+        kernel_record: None,
     }
 }
 /// Build the kernel-facing exchange for a solid/surface entity.

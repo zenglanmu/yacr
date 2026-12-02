@@ -240,7 +240,7 @@ impl Application {
         let mut meshes = Vec::new();
         for entity in entities {
             match classify_boolean_operand(&entity) {
-                Some(BooleanOperand::Exact(brep)) => exact.push((entity, brep)),
+                Some(BooleanOperand::Exact(brep)) => exact.push((entity, *brep)),
                 Some(BooleanOperand::Mesh) => meshes.push(entity),
                 None => {
                     return Err(invalid(

@@ -154,6 +154,12 @@ pub(crate) fn interaction_request_for(
         CommandId::Extended(cad_app::ExtendedCommandId::ChamferEdge) => {
             Some(InteractionRequest::BeginDraw(DrawToolKind::ChamferEdge))
         }
+        // FILLETEDGE (ADR-0036 P2.1c-2) is the same one-pick tool over the
+        // selected exact solid; the radius is the session typed channel. The host
+        // validates modeler + selection at tool start.
+        CommandId::Extended(cad_app::ExtendedCommandId::FilletEdge) => {
+            Some(InteractionRequest::BeginDraw(DrawToolKind::FilletEdge))
+        }
         // PRESSPULL is the same one-pick tool shape over the selected exact
         // solid: the pick names a face, and the signed distance is the session
         // typed channel. The host validates modeler + selection at tool start.
@@ -164,6 +170,27 @@ pub(crate) fn interaction_request_for(
         // profile is the input and the distance is the session typed channel.
         CommandId::Extended(cad_app::ExtendedCommandId::Extrude) => {
             Some(InteractionRequest::BeginDraw(DrawToolKind::Extrude))
+        }
+        CommandId::Extended(cad_app::ExtendedCommandId::Revolve) => {
+            Some(InteractionRequest::BeginDraw(DrawToolKind::Revolve))
+        }
+        // WELDSYMBOL is the zero-point pre-selection shape over one weld bead;
+        // the typed argument form (WELDSYMBOL <kind> <length> <angle>) is handled
+        // before routing and still dispatches directly.
+        CommandId::WeldSymbol => Some(InteractionRequest::BeginDraw(DrawToolKind::WeldSymbol)),
+        // DATUMPLANE is the zero-point tool over world axis/offset parameters; the
+        // typed argument form is handled before routing and dispatches directly.
+        CommandId::DatumPlane => Some(InteractionRequest::BeginDraw(DrawToolKind::DatumPlane)),
+        CommandId::DatumAxis => Some(InteractionRequest::BeginDraw(DrawToolKind::DatumAxis)),
+        CommandId::DraftCheck => Some(InteractionRequest::BeginDraw(DrawToolKind::DraftCheck)),
+        CommandId::Extended(cad_app::ExtendedCommandId::Thicken) => {
+            Some(InteractionRequest::BeginDraw(DrawToolKind::Thicken))
+        }
+        CommandId::Extended(cad_app::ExtendedCommandId::Sweep) => {
+            Some(InteractionRequest::BeginDraw(DrawToolKind::Sweep))
+        }
+        CommandId::Extended(cad_app::ExtendedCommandId::Loft) => {
+            Some(InteractionRequest::BeginDraw(DrawToolKind::Loft))
         }
         // FOLLOWME is the same zero-point pre-selection shape: the selected
         // closed profile and open path are the whole input, there is no parameter.

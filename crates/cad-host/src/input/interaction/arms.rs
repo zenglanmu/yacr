@@ -21,7 +21,9 @@ impl HostCore {
                 // silently consumed by a capture that can never commit.
                 if matches!(
                     kind,
-                    cad_app::DrawToolKind::ChamferEdge | cad_app::DrawToolKind::PressPull
+                    cad_app::DrawToolKind::ChamferEdge
+                        | cad_app::DrawToolKind::FilletEdge
+                        | cad_app::DrawToolKind::PressPull
                 ) {
                     self.begin_solid_face_tool(kind)?;
                 } else {
@@ -138,7 +140,11 @@ impl HostCore {
                 // view). This branch precedes `world_point` on purpose.
                 if matches!(
                     self.controller.borrow().session.draw_kind(),
-                    Some(cad_app::DrawToolKind::ChamferEdge | cad_app::DrawToolKind::PressPull)
+                    Some(
+                        cad_app::DrawToolKind::ChamferEdge
+                            | cad_app::DrawToolKind::FilletEdge
+                            | cad_app::DrawToolKind::PressPull
+                    )
                 ) {
                     // A second click would run a whole pixel pick and target
                     // resolve only to be refused by the capture ("that step
@@ -210,7 +216,11 @@ impl HostCore {
                     // `z` into the tool cursor. No highlight exists to promise.
                     if matches!(
                         self.controller.borrow().session.draw_kind(),
-                        Some(cad_app::DrawToolKind::ChamferEdge | cad_app::DrawToolKind::PressPull)
+                        Some(
+                            cad_app::DrawToolKind::ChamferEdge
+                                | cad_app::DrawToolKind::FilletEdge
+                                | cad_app::DrawToolKind::PressPull
+                        )
                     ) {
                         *scope = DirtyScope::Overlay;
                         self.resolve_hover(point)?;

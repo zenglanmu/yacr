@@ -166,6 +166,7 @@ impl SolidModeler for FakeOffsetModeler {
             chamfer: false,
             offset_face: true,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,

@@ -799,7 +799,7 @@ pub enum ExtendedCommandId {
     Paint,
     /// `MATERIALS`: the read-only material report (the command-level browser).
     Materials,
-    /// `REVOLVE`: 3D revolution is not implemented.
+    /// `REVOLVE`: one selected closed profile revolved into a new exact solid.
     Revolve,
     /// `SWEEP`: 3D sweep is not implemented.
     Sweep,
@@ -832,7 +832,7 @@ pub enum ExtendedCommandId {
     /// `EXTRUDECUT`: extrudes the selected closed planar profile through the
     /// selected exact solid and subtracts the exact cutter (Work-only).
     ExtrudeCut,
-    /// `FILLETEDGE`: no 3D edge fillet model.
+    /// `FILLETEDGE`: rounds one edge of the selected exact solid (Work-only; ADR-0036).
     FilletEdge,
     /// `EDGE`: no 3D face-edge visibility model.
     Edge,
@@ -988,11 +988,11 @@ pub enum ExtendedCommandId {
     DashActUserMessage,
     /// `ACTMANAGER [LIST|PLAY <name>|DELETE <name>|CONTINUE]`: manage macros.
     ActManager,
-
-    // Waves 17-24: 197 named refusals (action macros, palettes, OLE/hyperlinks,
-    // LISP, lights/materials/constraints, data extraction, DWF/DGN underlays,
-    // markup, GIS, compare, sheet sets). The selectors, reasons and variant set
-    // live in `refusal_names.rs`; every one is Viewer-legal and writes nothing.
+    // Waves 17-24: 197 named refusals (action macros, palettes, hyperlinks, LISP,
+    // lights/materials/constraints, data extraction, DWF/DGN, markup, GIS, compare,
+    // sheet sets); selectors/reasons live in `refusal_names.rs`, all Viewer-legal.
+    /// `EXPLODEASSEMBLY`: move selected INSERT components radially (Work-only).
+    ExplodeAssembly,
     /// `Refusal(name)`: one Wave 17-24 feature with no model in this build.
     Refusal(RefusalId),
 }

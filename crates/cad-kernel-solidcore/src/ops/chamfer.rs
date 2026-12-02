@@ -163,7 +163,7 @@ fn not_found(detail: impl Into<String>) -> SolidOutcome {
 /// to the kernel would cut nothing and answer "this edge has no blend (Smooth)",
 /// naming an edge the user never selected. The test is exact: both uses of the
 /// edge are on the **same** face.
-fn nearest_edge(record: &Record, at: Point3) -> Option<(usize, f64)> {
+pub(super) fn nearest_edge(record: &Record, at: Point3) -> Option<(usize, f64)> {
     let mut best: Option<(usize, f64)> = None;
     for (index, edge) in record.edges.iter().enumerate() {
         if is_seam(edge) {

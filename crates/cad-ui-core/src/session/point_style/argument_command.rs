@@ -215,8 +215,14 @@ impl CadSession {
             "GEOMCONSTRAINT" => self.geomconstraint_argument(argument, text),
             // `DIMCONSTRAINT <length>`: one driving dimension.
             "DIMCONSTRAINT" => self.dimconstraint_argument(argument, text),
-            "INSERTCOMPONENT" => self.insertcomponent_argument(argument, text),
-            "MATE" => self.mate_argument(argument, text),
+            super::super::commands::INSERTCOMPONENT_SELECTOR => {
+                self.insertcomponent_argument(argument, text)
+            }
+            super::super::commands::MATE_SELECTOR => self.mate_argument(argument, text),
+            super::super::commands::DATUMPLANE_SELECTOR => self.datumplane_argument(argument, text),
+            super::super::commands::DATUMAXIS_SELECTOR => self.datumaxis_argument(argument, text),
+            super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
+            super::super::commands::THICKEN_SELECTOR => self.thicken_argument(argument, text),
             "DRAWTITLE" => self.drawtitle_argument(argument, text),
             "DRAWDIM" => self.drawdim_argument(argument, text),
             "FEATUREEDIT" => self.featureedit_argument(argument, text),

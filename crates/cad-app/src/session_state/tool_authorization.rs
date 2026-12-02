@@ -39,7 +39,31 @@ pub(crate) fn authorizing_commands(parameter: ToolParameter) -> &'static [Comman
         }
         // EXTRUDE's signed distance is read by the profile-extrusion command.
         ToolParameter::ExtrudeDistance => &[CommandId::Extended(crate::ExtendedCommandId::Extrude)],
-        ToolParameter::FilletRadius => &[CommandId::FilletLines],
+        ToolParameter::RevolveAngle | ToolParameter::RevolveAxis => {
+            &[CommandId::Extended(crate::ExtendedCommandId::Revolve)]
+        }
+        ToolParameter::ExplodeDistance => &[CommandId::Extended(
+            crate::ExtendedCommandId::ExplodeAssembly,
+        )],
+        ToolParameter::WeldSymbolKind
+        | ToolParameter::WeldSymbolLength
+        | ToolParameter::WeldSymbolAngle => &[CommandId::WeldSymbol],
+        ToolParameter::DatumPlaneAxis | ToolParameter::DatumPlaneOffset => &[CommandId::DatumPlane],
+        ToolParameter::DatumAxisAxis | ToolParameter::DatumAxisOffset => &[CommandId::DatumAxis],
+        ToolParameter::DraftCheckAxis | ToolParameter::DraftCheckMinAngle => {
+            &[CommandId::DraftCheck]
+        }
+        ToolParameter::ThickenDistance => &[CommandId::Extended(crate::ExtendedCommandId::Thicken)],
+        // SWEEP reads the total twist when it builds the swept solid, so a
+        // Viewer-mode set is refused exactly like the other Work-only tools.
+        ToolParameter::SweepTwist | ToolParameter::SweepTwistLaw => {
+            &[CommandId::Extended(crate::ExtendedCommandId::Sweep)]
+        }
+        ToolParameter::FilletRadius => &[
+            CommandId::FilletLines,
+            // ADR-0036 P2.1c-2: FILLETEDGE reads the one session radius.
+            CommandId::Extended(crate::ExtendedCommandId::FilletEdge),
+        ],
         ToolParameter::ChamferDistanceA | ToolParameter::ChamferDistanceB => &[
             CommandId::ChamferLines,
             CommandId::Extended(crate::ExtendedCommandId::ChamferEdge),

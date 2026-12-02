@@ -183,6 +183,7 @@ fn a_cylindrical_face_is_refused_by_name() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let refusal =
         brep_to_sat(&cylinder, AcisVersion::default()).expect_err("a cylinder is not planar");
@@ -231,6 +232,7 @@ fn an_empty_body_and_a_shelless_body_are_refused() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     assert_eq!(
         brep_to_sat(&shelless, AcisVersion::default()).expect_err("a shell without faces"),

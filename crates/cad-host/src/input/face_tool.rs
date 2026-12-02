@@ -21,6 +21,11 @@ pub(crate) fn solid_face_tool(kind: cad_app::DrawToolKind) -> CadResult<SolidFac
             code: "chamferedge",
             target: cad_app::chamfer_edge_target,
         }),
+        cad_app::DrawToolKind::FilletEdge => Ok(SolidFaceTool {
+            command: cad_app::CommandId::Extended(cad_app::ExtendedCommandId::FilletEdge),
+            code: "filletedge",
+            target: cad_app::fillet_edge_target,
+        }),
         cad_app::DrawToolKind::PressPull => Ok(SolidFaceTool {
             command: cad_app::CommandId::Extended(cad_app::ExtendedCommandId::PressPull),
             code: "presspull",

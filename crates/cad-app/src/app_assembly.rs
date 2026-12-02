@@ -98,6 +98,17 @@ impl Application {
                         .into(),
                 ));
             }
+            (MateKind::Angle, Some(value))
+                if value.is_finite() && (0.0..=180.0).contains(&value) =>
+            {
+                Some(value)
+            }
+            (MateKind::Angle, _) => {
+                return Err(CadError::InvalidInput(
+                    "assembly.mate.invalid_value: an angle mate needs a finite value in [0, 180] degrees"
+                        .into(),
+                ));
+            }
             (_, Some(_)) => {
                 return Err(CadError::InvalidInput(
                     "assembly.mate.value: only a distance mate takes a value".into(),

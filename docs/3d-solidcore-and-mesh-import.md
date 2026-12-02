@@ -63,7 +63,7 @@
 （`BrepCurve::Arc`）与 B-Rep 容差已落地；**P2.1b（2026-11-17）** 曲面 lift 已落地：
 `BrepSurface::Nurbs` + `BrepFace.domain` 进入中性模型，`Cylinder`/`Cone`/`Sphere`/`Torus` 面带
 **解析 label + 精确有理 NURBS form + 精确 pcurve** 回写 record，`ModelerCapabilities::nurbs` 置 `true`
-且承载曲面操作数；**仍缺 NURBS 面的显示**（`solidcore-tess`，P2.1c）与圆角/抽壳。
+且承载曲面操作数；**仍缺 NURBS 面的显示**（`solidcore-tess`，P2.1c）与抽壳；常数半径直线边圆角自 2026-12-02 接成 `FILLETEDGE`。
 
 ---
 
@@ -78,7 +78,7 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
 | 基本体 | `create_box`/`create_sphere`/`create_cylinder`/`create_cone`/`create_torus`/`create_pyramid` | 已接线（C1，七族命令；曲面图元自 P2.1b 起可再 lift） |
 | 拉伸/旋转/扫掠 | `sweep` 模块、`primitive_creation` | **拉伸已接线**：`SolidOperation::ExtrudeProfile` → `sweep::extrude`，由 `EXTRUDE` 命令把闭合平面轮廓（LINE 闭环 / 闭合直线 LWPOLYLINE / CIRCLE）拉成新的精确实体；部分圆弧壁因中性读回限制被具名拒绝。旋转/放样/扫掠仍无 seam 操作与命令（`REVOLVE`/`LOFT`/`SWEEP`），`FOLLOWME` 仍是具名拒绝 |
 | 布尔 | `boolean_union`/`boolean_difference`/`boolean_intersection`/`boolean_merge`/`non_manifold_boolean` | C2 后台任务；平面体与**曲面体**（P2.1b）都可作为操作数 |
-| 圆角/倒角 | `fillet_edges`/`circular_fillet`/`variable_radius_fillet`/`chamfer_fillet`/`remove_fillet` | P2.0 **平面体单边直线倒角**（`chamfer_sides_ordered`）+ `CHAMFEREDGE` 命令；**圆角无**（`fillet` 仍 false） |
+| 圆角/倒角 | `fillet_edges`/`circular_fillet`/`variable_radius_fillet`/`chamfer_fillet`/`remove_fillet` | P2.0 **平面体单边直线倒角**（`chamfer_sides_ordered`）+ `CHAMFEREDGE` 命令；P2.1c-2 **单边常数半径圆角**（`blend_ordered(Blend::Round)`）+ `FILLETEDGE` 命令（2026-12-02）；角部、变半径与 G² 圆角仍无 |
 | 抽壳/偏置 | `api_shell_brep_full`/`offset_brep`/`offset_faces` | **单面偏置已接线**（`SolidOperation::OffsetFace` → `offset_faces`，带符号距离，平面与曲面面都可移动），并由 `PRESSPULL` 命令 + 一次面拾取 + `pressPullDistance` 通道接通（2026-11-25）；抽壳仍无（`shell` false） |
 | 精确质量属性 | `brep_mass_properties`/`brep_volume`/`brep_area` | 已接线（C3a）；**曲面体自 P2.1b 起可测**（`nurbs` 能力位承载） |
 | 拓扑遍历 | `Brep::{faces,edges,vertices,loops,shells,regions}` + 公开字段 | 只有中性子集 |
@@ -148,7 +148,7 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
 
 ### 4.3 P1：接入内核（最小可用建模）
 
-- 状态（2026-11-17）：**B2 已落地、命令侧 C1/C2/C3 已落地、P2.1b 曲面 lift 已落地**；圆角/抽壳仍属 P2。
+- 状态（2026-11-17）：**B2 已落地、命令侧 C1/C2/C3 已落地、P2.1b 曲面 lift 已落地**；抽壳仍属 P2，圆角已于 2026-12-02 接线。
   `cad-kernel-solidcore` 存在并实现 `SolidModeler`；**平面体**的创建/布尔/质量属性/相似变换可用；
   曲面 primitives 可创建、可显示、可导出，自 **P2.1b** 起其**布尔与质量属性也可用**（解析曲面按
   精确 NURBS form + 精确 pcurve 回写 record，`ModelerCapabilities::nurbs` 为 `true` 且承载）；**仍然
@@ -174,7 +174,7 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
   `Sphere`/`Torus` 面带解析 label + `solidcore::eval::form::surface` 的精确有理 NURBS form +
   form 参数的 `(u,v)` box + 精确 pcurve 回写 record（未命中 ⇒ `solid.pcurve_not_exact`）；
   `ModelerCapabilities::nurbs = true` 且承载（`solid.nurbs_not_supported`）。**仍 NOT IMPLEMENTED**：
-  AutoCAD 的交互式尺寸提示、NURBS **面显示**（`solidcore-tess`）与圆角（P2.1c）、`SURFACE` 家族
+  AutoCAD 的交互式尺寸提示、NURBS **面显示**（`solidcore-tess`）、`SURFACE` 家族
   （P2.2）。证据只有 Linux 契约/单元（真实固定内核，无 mock）；其它载体 NOT VERIFIED。
   详见 ADR-0036 §7/§10。
 - **拒绝边界（能力是 family 级，不是逐操作数）**：`capabilities().booleans` /
@@ -310,13 +310,17 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
   `solid.lift_requires_planar`；两个**不同**面共享的光滑 seam 仍会答 `solid.chamfer_failed`，但本
   构建没有可构造的 body 产生这种边，该路径只在谓词级钉住。曲面**边**倒角是 P2.2。
 
-**P2.1c（未实现）：显示与圆角。**
+**P2.1c：显示（未实现）与圆角（2026-12-02 已接线）。**
 
 - **NURBS 面显示**：没有任何网格器。中性离散器对 `BrepSurface::Nurbs` 按名拒绝并点名
   `solidcore-tess`（`nurbs-face: no NURBS mesher in this build (solidcore-tess, phase P2.1c)`），
   该面进 `missing_faces`，整条 body 是 `Partial`。被**剪裁**的圆柱/圆锥侧壁同样报缺面
   （`cylinder boundary is not a single full circle`，条带要求两个整圆）——**lift 成功 ≠ 显示完整**。
-- 圆角：`fillet` 能力仍 `false`；产物是否为有理 NURBS 必须实测，显示同样卡在上一条。
+- 圆角：`SolidOperation::Fillet` + `ModelerCapabilities::fillet = true` 与 `FILLETEDGE` 已接线；
+  `cad-kernel-solidcore::ops::fillet` 调 `blend_ordered(Blend::Round, 一条直边)`，几何拒绝为
+  `solid.fillet_failed`。产物是否为有理 NURBS 已实测（见 ADR-0036 §13）。圆角侧面是裁剪圆柱带：中性网格器
+  仍报缺面，但 `tessellate_exchange_with` 在解析体中性网格**失败**时委派注入的 `SolidCoreTessellator`，Linux
+  载体因此能剖分并提交；无内核网格器的载体按 `solid.tessellation_failed` 拒绝。
   2026-11-26 在 pin `f17599cb` 复测：`Blend::Round` 的 label 已是 `Surface::Cylinder`（旧 pin 的
   零斜率 cone 兼容映射保留），`Blend::Curvature` 改为 `Surface::Blend` + `Face.nurbs`，所以
   G² 圆角现在被 “blend” 具名拒绝挡住（还需要 NURBS 边界曲线）；圆角体的质量属性/布尔闭式数字
@@ -330,8 +334,8 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
 
 - `SURFACE` 家族：`PLANESURF`/`EXTRUDEDSURF`/`LOFTEDSURF`/`REVOLVEDSURF`/`SWEPTSURF`
   → `BodyKind::Sheet`；是否保留 `exact` 取决于能否从 ACIS/SolidWorks 读入。
-- 抽壳/`Fillet`：`SolidRequest::Shell/Fillet` 不存在；圆角/抽壳产物是 B-spline 面，必须能进
-  `BrepSurface::Nurbs`。
+- 抽壳：`SolidRequest::Shell` 不存在；圆角 `SolidRequest::Fillet` 已实现（单边、常数半径，
+  2026-12-02），产物是 B-spline 面，经 `BrepSurface::Nurbs` lift；抽壳仍无。
 - 曲面**边**倒角：选择器只认真实共享边（合成 seam 被跳过，所以 rim 上是 `solid.edge_not_found`）；
   切 rim 需要曲线边选择器与沿曲线的退距约定。
 - 空腔（void region）在布尔本身就被拒绝（`record → BrepData` 不映射 void region）；`reversed`
@@ -658,7 +662,7 @@ StepImporter::import
 | P2.0 | **已实现（2026-11-17）：平面体单边直线倒角，模型器能力 + `CHAMFEREDGE` 命令接线**（`SolidOperation::Chamfer`；边由最近点选、两距离、对称 45° 缺省；产物仍全平面并可再 lift；命令为一次边拾取、种子取 `PickHit.point`、原地改写同一实体） | Linux 契约/单元（真实内核）：单位立方体一边 0.1 倒角 → 体积 `1 - 0.1²/2`（闭式）、全平面、`tessellate_exchange` 水密、再 lift 质量属性；非对称 `distance=0.1, second=0.2` → `1 - 0.1·0.2/2 = 0.99`；wedge 底/背面凸 90° 交线 → `L·W·H/2 - d²/2·W = 11.985`；倒角→UNION→质量属性链；拒绝：离边过远 `solid.edge_not_found`、距离 0/负 InvalidInput、预取消 Cancelled、几何上建不出该倒角 `solid.chamfer_failed`（与内核完整性 `solid.kernel_failed` 分开）；**曲面体自 P2.1b 起可达 pick**：写入方重建的合成 seam（两个 use 同属一个面）被跳过，点在圆柱 rim 上答 `solid.edge_not_found`（点名 seam），不再是 `solid.chamfer_failed`、也不再是 `solid.lift_requires_planar`；两个不同面共享的光滑 seam 仍答 `solid.chamfer_failed`，但本构建没有可构造的 body 产生它（仅谓词级钉住）。命令侧为合成 `cad-app`/`cad-host` 契约 + `cad-cli-tools/tests/solid_command.rs` 的真实内核用例。**凹边/非 90° 二面角未测**；无子边身份/高亮/预览/链式/NURBS；GPU/像素/非 Linux **NOT VERIFIED** |
 | P2.1a | **已实现（2026-11-17）**：`BrepCurve::Arc`（逆时针绕 `normal`，两端为点；跨度 = `(end_param − start_param).rem_euclid(2π)`，非半弧由跨度定方向、**半弧**按 ACIS 逆时针约定；跨度 ≤ `1e-9` = `arc-without-span`，而 **v400 SAT 的 Arc 边不可导入**）+ `BrepData.tolerance`/`BrepFace.tolerance`（**模型单位长度**、`Option`，`None` = 源未给出）；圆弧边界的**平面**面可 lift/离散/回写 record | Linux 单元/契约：圆弧环在接缝精确闭合、四分之一圆盘面积对 `π/4` 在 1e-5 弦高预算内 0.1 %、半弧 bulge 有界、跨度跨 seam 回绕（不镜像到补弧）与方向判定、容差在相似变换下仍是同一模型长度（只有 `record::bake` 缩放一次）、非均匀缩放降级、面级容差的聚合/冲突拒绝与 `from_record` 恒 `None`；**含圆弧的全平面闭合壳被内核以 status `1001` 拒绝**（`solid.kernel_failed`，退化体而非转换缺口）；圆弧边界的圆柱/圆锥侧面的 lift 由 P2.1b 补齐 |
 | P2.1b | **已实现（2026-11-17）：NURBS 中性载体 + 曲面 lift**（`BrepSurface::Nurbs{u_knots,v_knots,points}`（齐次、隐式次数、无周期性标志）+ `BrepFace.domain`；读侧 `Spline`/`RationalSpline` → `Nurbs`；写侧 `Cylinder`/`Cone`/`Sphere`/`Torus` 面带解析 label + `eval::form::surface` 的精确有理 NURBS form + `(u,v)` 包围盒 + 精确 pcurve（纬圆先 `align_curved_frames` 重标到面 frame，再由 `verify_pcurves` 6 样本/1e-9 相对证明）；`ModelerCapabilities::nurbs = true` 且承载（族优先：未声明族答 `solid.unsupported`）；新码 `solid.pcurve_not_exact`（含偏网格裁剪）、`solid.nurbs_not_supported`；**完整圆锥**也 lift） | Linux 契约/单元（真实固定内核 `f17599cb`，断言为内核请求的 **1e-6 相对精度**；实测误差远小于它，数值不钉成界）：圆柱 r=1 h=2 → `V=2π`/`A=6π`；球 `4π/3`；圆环 R=2 r=0.5 → `V=π²`/`A=4π²Rr`；截头圆锥 `πh(r1²+r1r2+r2²)/3`；**完整圆锥** `V=πr²h/3`、`A=πr²+πr√(h²+r²)`、形心 `h/4`（`a_full_cone_measures_its_apex_band`）；圆柱∪/∖/∩盒 `8+π/2`/`π/2`/`3π/2`；被剪裁半圆柱 `V=π`/`A=3π+4`/形心 y=`4/(3π)`；二次 lift 稳定。**显示仍 `Partial`**（NURBS 面无网格器；被剪裁侧壁报缺面） |
-| P2.1c（未实现） | **NURBS 面显示**（`solidcore-tess`）与**圆角**（`fillet` 仍 false）；`eval::form` 多圈 `u` box 与 `BrepFace.domain` 语义待定 | 网格器接入后逐面比较；圆角产物是否为有理 NURBS 必须实测 |
+| P2.1c | **NURBS 面显示**未实现（`solidcore-tess`）；**圆角已接线**（2026-12-02：`SolidOperation::Fillet` + `FILLETEDGE`，单边常数半径）；`eval::form` 多圈 `u` box 与 `BrepFace.domain` 语义待定 | 网格器接入后逐面比较；圆角产物已实测为精确 cylinder + 有理网（`cad-kernel-solidcore/tests/fillet.rs`） |
 | P2.2（未实现） | `SURFACE` 家族（`PLANESURF`/`EXTRUDEDSURF`/`LOFTEDSURF`/`REVOLVEDSURF`/`SWEPTSURF`）、抽壳、曲面**边**倒角 | 逐命令契约 + 能力表 |
 | P3 | **P3a/P3b 已实现（2026-11-17）**：同一份 `SatDocument` → DXF 内联 SAT 文本（AC1024）/ DWG 二进制 SAB（AC1032 AcDs）；只覆盖单壳全平面直线子集，`BODY`/`REGION`/`SURFACE` 不写回 | DXF 与 DWG 的往返样本（后者经 acadrust `DwgReader` 自读）；**无第三方 CAD 读取器**，SAB 头 ACIS 7.0（700，非 ASM）的 vendor 接受性未验证 |
 
@@ -667,11 +671,11 @@ StepImporter::import
 - solidcore 的路径已在 `cad-kernel-solidcore` 的 Linux 测试进程里真实执行（真实固定内核，
   create → boolean → chamfer → mass properties，以及 P2.1b 的曲面 lift / 曲面布尔 / 二次 lift；
   体积/面积/质心/惯性用闭式值断言），这是**有界契约/单元证据**，不是其它载体/GPU/性能结论。
-  **曲面 lift（P2.1b）本身已实现**，但 **NURBS 面的显示**（`solidcore-tess`）、圆角、抽壳、
+  **曲面 lift（P2.1b）本身已实现**，但 **NURBS 面的显示**（`solidcore-tess`）、抽壳、
   `SURFACE` 家族仍未实现，其行为是 **NOT VERIFIED**；被剪裁的曲面侧壁 lift 成功而显示为缺面。
-  P2.0 的倒角、P2.1a 的圆弧 lift 与 P2.1b 的曲面 lift 都只有 Linux 契约/单元与固定 revision 内核
-  证据；`CHAMFEREDGE` 的宿主/命令接线是合成契约（UI 只由前端套件覆盖），无 GPU/像素/非 Linux
-  证据。P3a/P3b 的写出证据是本仓库自写 + acadrust 自读往返，**没有第三方 CAD 读取器**。
+  P2.0 的倒角、P2.1a 的圆弧 lift、P2.1b 的曲面 lift 与 P2.1c-2 的圆角都只有 Linux 契约/单元与固定
+  revision 内核证据；`CHAMFEREDGE`/`FILLETEDGE` 的宿主/命令接线是合成契约（UI 只由前端套件覆盖），
+  无 GPU/像素/非 Linux 证据。P3a/P3b 的写出证据是本仓库自写 + acadrust 自读往返，**没有第三方 CAD 读取器**。
 - SKP/STL 的映射结论基于已提交的导入器代码；`P-SKP-1/2` 与 `P-MESH-0…3` 仍未实现（`P-SKP-3`
   已实现，见 §5.3/ADR-0049–0051；网格内核选择见 [ADR-0061](adr/0061-mesh-kernel-selection.md)）。
 - STEP 的 §6 是**方案**：lifter 未实现。"`cadmpeg-ir` 已含精确拓扑"来自 0.6.12 源码

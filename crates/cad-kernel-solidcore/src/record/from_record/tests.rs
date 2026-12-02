@@ -91,6 +91,7 @@ fn disc_brep() -> BrepData {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 

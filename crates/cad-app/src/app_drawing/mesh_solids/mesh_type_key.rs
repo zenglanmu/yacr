@@ -23,7 +23,7 @@ pub(crate) const MESH_JOB_SETTLEMENT: &str = if cfg!(target_arch = "wasm32") {
 /// The operand classes a boolean can accept.
 pub(crate) enum BooleanOperand {
     /// One exact `Body3d { Solid, Exact }` stored as `AcDb3dSolid`.
-    Exact(cad_domain::BrepData),
+    Exact(Box<cad_domain::BrepData>),
     /// One closed triangle mesh, either a `Mesh` row or an imported preview body.
     ///
     /// No payload: the row itself is moved into the job plan, which derives the
@@ -37,7 +37,7 @@ pub(crate) enum BooleanOperand {
 /// body; the caller turns that into `boolean.non_solid_operand`.
 pub(crate) fn classify_boolean_operand(entity: &DbEntity) -> Option<BooleanOperand> {
     if let Some(brep) = boolean_operand_brep(entity) {
-        return Some(BooleanOperand::Exact(brep));
+        return Some(BooleanOperand::Exact(Box::new(brep)));
     }
     is_mesh_operand(entity).then_some(BooleanOperand::Mesh)
 }

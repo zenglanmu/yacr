@@ -560,6 +560,15 @@ pub enum DrawIntent {
     /// ([`super::ToolParameter::ChamferDistanceA`] / `B`), read at execute time,
     /// so the intent carries no distance.
     ChamferEdge { body: SelectionRef, seed: Point3 },
+    /// `FILLETEDGE`: round one edge of the selected exact solid body by the
+    /// session typed radius.
+    ///
+    /// Same shape as [`DrawIntent::ChamferEdge`]: `body` is the collapsed body
+    /// ref, `seed` is the pixel pick's hit point (the kernel's nearest-edge seed,
+    /// never a work-plane projection), and the radius is
+    /// [`super::ToolParameter::FilletRadius`], read at execute time, so the intent
+    /// carries no radius.
+    FilletEdge { body: SelectionRef, seed: Point3 },
     /// `PRESSPULL`: move one face of the selected exact solid body by the signed
     /// session distance.
     ///
@@ -575,6 +584,24 @@ pub enum DrawIntent {
     /// input and the signed distance is the session typed channel
     /// ([`super::ToolParameter::ExtrudeDistance`]), read by the command layer.
     Extrude,
+    /// `REVOLVE`: the selection is the closed profile; axis/angle are the typed channel.
+    Revolve,
+    /// `WELDSYMBOL`: the selection is the one weld bead; kind/length/angle are the
+    /// typed channel read by the command layer.
+    WeldSymbol,
+    /// `DATUMPLANE`: no selection; axis/offset are the typed channel read by the
+    /// command layer, and the name is auto-generated.
+    DatumPlane,
+    /// `DATUMAXIS`: the same zero-point shape as DATUMPLANE.
+    DatumAxis,
+    /// `DRAFTCHECK`: one selected exact body; pull/min-angle are the typed channel.
+    DraftCheck,
+    /// `THICKEN`: one selected planar sheet body; the distance is the typed channel.
+    Thicken,
+    /// `SWEEP`: one closed profile plus one open straight path in the selection.
+    Sweep,
+    /// `LOFT`: two closed planar profiles on parallel planes in the selection.
+    Loft,
     /// `RECTANGROTATED`: the corner, the far end of the first edge, and a point
     /// that sets the plane and the width.
     RectangRotated {

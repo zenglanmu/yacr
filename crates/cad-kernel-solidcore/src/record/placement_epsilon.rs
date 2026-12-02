@@ -179,6 +179,7 @@ pub(crate) fn bake(brep: &BrepData, placement: BrepPlacement) -> Result<BrepData
         shells,
         placement: None,
         tolerance: brep.tolerance.map(|tolerance| tolerance * scale),
+        kernel_record: None,
     })
 }
 /// Bake the placement into one surface.

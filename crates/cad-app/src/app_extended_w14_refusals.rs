@@ -34,7 +34,6 @@ fn reason(ext: ExtendedCommandId) -> String {
             "polysolid.unsupported: 3D solid primitives are not implemented"
         }
         ExtendedCommandId::Extrude => "extrude.unsupported: 3D extrusion is not implemented",
-        ExtendedCommandId::Revolve => "revolve.unsupported: 3D revolution is not implemented",
         ExtendedCommandId::Sweep => "sweep.unsupported: 3D sweep is not implemented",
         ExtendedCommandId::Loft => "loft.unsupported: 3D loft is not implemented",
         ExtendedCommandId::Slice => "slice.unsupported: no 3D slicing model",
@@ -42,7 +41,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         ExtendedCommandId::PressPull => "presspull.unsupported: no press/pull model",
         ExtendedCommandId::Imprint => "imprint.unsupported: no 3D imprint model",
         ExtendedCommandId::OffsetEdge => "offsetedge.unsupported: no 3D face/edge offset model",
-        ExtendedCommandId::FilletEdge => "filletedge.unsupported: no 3D edge fillet model",
         ExtendedCommandId::Edge => "edge.unsupported: no 3D face-edge visibility model",
         ExtendedCommandId::Mirror3D => "mirror3d.unsupported: no 3D mirror-plane model",
         ExtendedCommandId::Rotate3D => "rotate3d.unsupported: no 3D rotate-axis model",

@@ -144,6 +144,7 @@ pub fn prism(sides: usize, height: f64) -> BrepData {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 

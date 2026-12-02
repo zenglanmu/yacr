@@ -372,6 +372,7 @@ pub(crate) fn a_torus_on_a_generic_frame_keeps_one_seam_vertex() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let expected = 2.0 * PI * PI * 2.0 * 0.25;
     let measured = volume(&SolidCoreModeler::new(), &body);

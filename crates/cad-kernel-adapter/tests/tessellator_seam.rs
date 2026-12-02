@@ -1,6 +1,7 @@
 //! The adapter's seam entry (`tessellate_exchange_with`): a NURBS-bearing body is
-//! handed to an injected `SolidTessellator`, everything else stays on the neutral
-//! path, and a seam refusal is never dropped.
+//! handed to an injected `SolidTessellator`; every other body stays on the neutral
+//! path whenever that path succeeds, and a neutral failure (a trimmed cylinder
+//! band) is the one analytic case that delegates. A seam refusal is never dropped.
 //!
 //! The stub here is a **test double**: it proves the delegation rule and the
 //! fallback plumbing, not any mesher. The real mesher is exercised by
@@ -105,6 +106,7 @@ fn unit_box() -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 
@@ -408,4 +410,43 @@ fn an_empty_seam_partial_falls_back_to_the_neutral_path() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     let mesh = outcome.mesh().expect("the neutral facets");
     assert!(!mesh.mesh.triangles.is_empty());
+}
+
+#[test]
+fn an_analytic_body_the_neutral_mesher_cannot_draw_falls_back_to_the_seam() {
+    // A fillet's round face is an analytic cylinder bounded by two tangency lines
+    // and two end arcs. The neutral mesher only has a full-cylinder form (two
+    // circular boundaries) and reports the face missing; the injected kernel
+    // mesher can plan the same analytic face from its exact `(u, v)` form. The
+    // fallback must therefore run, while a neutral **success** still never calls
+    // the seam (the test above pins that).
+    let mut body = unit_box();
+    body.shells[0].faces[0].surface = BrepSurface::Cylinder {
+        origin: p(0.0, 0.0, 0.0),
+        axis: p(0.0, 0.0, 1.0),
+        ref_dir: p(1.0, 0.0, 0.0),
+        radius: 1.0,
+    };
+    let (stub, calls) = StubTessellator::new(TessellationOutcome::Success {
+        geometry: stub_mesh(),
+        diagnostics: Vec::new(),
+    });
+    let outcome = tessellate_exchange_with(
+        &SolidExchange::Brep(body),
+        tolerance(),
+        TessellationBudget::default(),
+        Some(&stub),
+        &|| false,
+    );
+    assert_eq!(
+        calls.load(Ordering::Relaxed),
+        1,
+        "a neutral failure is the one analytic case that delegates"
+    );
+    assert!(outcome.is_success(), "{outcome:?}");
+    assert_eq!(
+        outcome.mesh().map(|geometry| geometry.mesh.triangles.len()),
+        Some(1),
+        "the seam's mesh is the display, not the neutral partial"
+    );
 }

@@ -142,8 +142,17 @@ impl DrawToolKind {
             // CHAMFEREDGE and PRESSPULL share the locale-neutral ASCII fallback
             // rule.
             Self::ChamferEdge => "CHAMFEREDGE",
+            Self::FilletEdge => "FILLETEDGE",
             Self::PressPull => "PRESSPULL",
             Self::Extrude => "EXTRUDE",
+            Self::Revolve => "REVOLVE",
+            Self::WeldSymbol => "WELDSYMBOL",
+            Self::DatumPlane => "DATUMPLANE",
+            Self::DatumAxis => "DATUMAXIS",
+            Self::DraftCheck => "DRAFTCHECK",
+            Self::Thicken => "THICKEN",
+            Self::Sweep => "SWEEP",
+            Self::Loft => "LOFT",
             Self::FollowMe => "FOLLOWME",
             Self::RectangRotated => "RECTANGROTATED",
             Self::Pie => "PIE",
@@ -217,6 +226,7 @@ impl DrawToolKind {
             // CHAMFEREDGE/PRESSPULL capture the one pixel pick hit point (the
             // kernel's edge/face selector seed).
             | Self::ChamferEdge
+            | Self::FilletEdge
             | Self::PressPull
             // INSERT captures its one insertion point; the block name is the
             // terminal typed text, not a point. BLOCK captures its one base
@@ -227,7 +237,16 @@ impl DrawToolKind {
             // profile is the input and the distance is the typed channel.
             // FOLLOWME is the same shape with no parameter at all: the selected
             // profile and path are the whole input.
-            Self::Extrude | Self::FollowMe => PointArity::Exact(0),
+            Self::Extrude
+            | Self::Revolve
+            | Self::FollowMe
+            | Self::WeldSymbol
+            | Self::DatumPlane
+            | Self::DatumAxis
+            | Self::DraftCheck
+            | Self::Thicken
+            | Self::Sweep
+            | Self::Loft => PointArity::Exact(0),
             // ARRAYRECT captures no points: it is defined entirely by the session
             // typed parameters plus the selection snapshot, so its complement is
             // the zero-point exact arity (ready as soon as the selection is
@@ -339,12 +358,19 @@ impl DrawToolKind {
                 // **selected** exact solid, so an empty selection must never be
                 // confirmable.
                 | Self::ChamferEdge
+                | Self::FilletEdge
                 | Self::PressPull
                 // EXTRUDE reads the selected closed profile and FOLLOWME reads
                 // the profile **and** the path, so an empty selection must never
                 // be confirmable.
                 | Self::Extrude
+                | Self::Revolve
                 | Self::FollowMe
+                | Self::WeldSymbol
+                | Self::DraftCheck
+                | Self::Thicken
+                | Self::Sweep
+                | Self::Loft
         )
     }
 
@@ -381,7 +407,7 @@ impl DrawToolKind {
             Self::TextEdit => 1,
             // CHAMFEREDGE/PRESSPULL pick the solid edge/face they edit as their
             // only step (the pick resolves a seed point, not an identity).
-            Self::ChamferEdge | Self::PressPull => 1,
+            Self::ChamferEdge | Self::FilletEdge | Self::PressPull => 1,
             // DIMANGULAR's first step is the **mixed** line-pick-or-vertex step
             // ([`Self::has_mixed_first_step`]) and its second is the second line;
             // both count here so a two-line capture has two resolved refs. The

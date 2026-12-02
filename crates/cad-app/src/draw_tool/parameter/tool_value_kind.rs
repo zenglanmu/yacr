@@ -151,6 +151,20 @@ pub const STRETCH_WINDOW_POLYGON: f64 = 1.0;
 /// The **freehand lasso** mode: one drag traces the boundary ring (the host
 /// samples the pointer path) and its release closes it.
 pub const STRETCH_WINDOW_LASSO: f64 = 2.0;
+/// The largest total SWEEP twist the channel accepts, in **degrees** (ten full
+/// turns). A twist distributed over enough path length is still refused later by
+/// `sweep.twist_fold` when one segment would carry more than the band budget, so
+/// this is only the channel's outer bound, never a silent clamp.
+pub const SWEEP_TWIST_MAX_DEGREES: f64 = 3600.0;
+/// SWEEP twist law `0`: the cumulative angle is proportional to arc length, i.e.
+/// a constant twist per unit length (the historical default).
+pub const SWEEP_TWIST_LAW_LINEAR: f64 = 0.0;
+/// SWEEP twist law `1`: every path segment receives the same share of the total
+/// twist, regardless of its length.
+pub const SWEEP_TWIST_LAW_PER_SEGMENT: f64 = 1.0;
+/// SWEEP twist law `2`: the cumulative angle follows a smoothstep of the arc
+/// length, so the twist eases in and out and is fastest at mid-path.
+pub const SWEEP_TWIST_LAW_EASED: f64 = 2.0;
 /// A session-scoped tool parameter with a stable machine key (ADR 0016 decision A).
 ///
 /// The member set and the machine keys are the frozen channel vocabulary: the
@@ -339,4 +353,38 @@ pub enum ToolParameter {
     /// negative along `-Z`. `0` is the unset sentinel; the command refuses it by
     /// name. Bounded by the seam's own extrusion limit.
     ExtrudeDistance,
+    /// REVOLVE angle in **degrees**: finite, `> 0` and at most `360`.
+    RevolveAngle,
+    /// REVOLVE axis: `0` X, `1` Y, `2` Z (world axes through the origin).
+    RevolveAxis,
+    /// EXPLODEASSEMBLY radial distance in world units; the command refuses `0`.
+    ExplodeDistance,
+    /// WELDSYMBOL kind: index into `WeldSymbol::KINDS`
+    /// (`0` FILLET, `1` SQUARE, `2` V, `3` BEVEL, `4` U, `5` J).
+    WeldSymbolKind,
+    /// WELDSYMBOL length in world units: finite and in `(0, 1000]`.
+    WeldSymbolLength,
+    /// WELDSYMBOL angle in degrees: finite and in `[0, 90]`.
+    WeldSymbolAngle,
+    /// DATUMPLANE axis: `0` X, `1` Y, `2` Z (world planes).
+    DatumPlaneAxis,
+    /// DATUMPLANE offset along the axis normal, in world units.
+    DatumPlaneOffset,
+    /// DATUMAXIS direction: `0` X, `1` Y, `2` Z.
+    DatumAxisAxis,
+    /// DATUMAXIS offset along the next canonical axis, in world units.
+    DatumAxisOffset,
+    /// DRAFTCHECK pull direction: `0` X, `1` Y, `2` Z.
+    DraftCheckAxis,
+    /// DRAFTCHECK minimum draft angle in degrees: finite and in `[0, 90]`.
+    DraftCheckMinAngle,
+    /// THICKEN wall thickness in world units: finite and in `(0, 1e6]`.
+    ThickenDistance,
+    /// SWEEP total twist along the path in **degrees**: finite and at most 3600
+    /// in magnitude. Positive rotates the section right-handed about the local
+    /// path direction; `0` keeps the translated-section behaviour.
+    SweepTwist,
+    /// SWEEP twist distribution: a closed set — `0` linear (constant per unit
+    /// length), `1` equal twist per path segment, `2` eased smoothstep.
+    SweepTwistLaw,
 }

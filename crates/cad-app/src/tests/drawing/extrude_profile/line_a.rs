@@ -43,7 +43,7 @@ pub(crate) fn refs() -> Vec<SelectionRef> {
 pub(crate) fn command_with_refs(refs: Vec<SelectionRef>) -> (CommandId, CommandPayload) {
     (
         CommandId::Extended(ExtendedCommandId::Extrude),
-        CommandPayload::ExtrudeProfile(refs),
+        CommandPayload::ProfileRefs(refs),
     )
 }
 #[derive(Debug, Clone, PartialEq)]
@@ -74,6 +74,7 @@ impl SolidModeler for FakeExtrudeModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: true,
+            revolve_profile: true,
             fillet: false,
             shell: false,
             nurbs: false,
@@ -366,6 +367,7 @@ impl SolidModeler for FakeCutModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: true,
+            revolve_profile: true,
             fillet: false,
             shell: false,
             nurbs: false,

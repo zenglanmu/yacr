@@ -63,6 +63,24 @@ impl Application {
                         second_xy: 0.0,
                     },
                     exact: true,
+                    outline: vec![(0..64)
+                        .map(|index| {
+                            let angle = std::f64::consts::TAU * index as f64 / 64.0;
+                            Point3 {
+                                x: center.x
+                                    + u.x * *radius * angle.cos()
+                                    + v.x * *radius * angle.sin(),
+                                y: center.y
+                                    + u.y * *radius * angle.cos()
+                                    + v.y * *radius * angle.sin(),
+                                z: center.z
+                                    + u.z * *radius * angle.cos()
+                                    + v.z * *radius * angle.sin(),
+                            }
+                        })
+                        .collect()],
+                    outline_signs: vec![1.0],
+                    outline_exact: false,
                     notes: Vec::new(),
                 })
             }
@@ -181,6 +199,24 @@ impl Application {
                         second_xy: along_major * e1[0] * e1[1] + along_minor * e2[0] * e2[1],
                     },
                     exact: true,
+                    outline: vec![(0..64)
+                        .map(|index| {
+                            let angle = std::f64::consts::TAU * index as f64 / 64.0;
+                            Point3 {
+                                x: center.x
+                                    + major_unit.x * major * angle.cos()
+                                    + minor_unit.x * minor * angle.sin(),
+                                y: center.y
+                                    + major_unit.y * major * angle.cos()
+                                    + minor_unit.y * minor * angle.sin(),
+                                z: center.z
+                                    + major_unit.z * major * angle.cos()
+                                    + minor_unit.z * minor * angle.sin(),
+                            }
+                        })
+                        .collect()],
+                    outline_signs: vec![1.0],
+                    outline_exact: false,
                     // The perimeter above is Ramanujan's second approximation, so the
                     // ellipse — and only the ellipse — carries this note. Its area and
                     // second moments are exact and do not depend on it.
@@ -267,6 +303,9 @@ impl Application {
                     v: ring.plane.v,
                     moments,
                     exact: true,
+                    outline: vec![points.clone()],
+                    outline_signs: vec![1.0],
+                    outline_exact: bulges.iter().all(|bulge| bulge.abs() <= 1e-12),
                     notes: Vec::new(),
                 })
             }

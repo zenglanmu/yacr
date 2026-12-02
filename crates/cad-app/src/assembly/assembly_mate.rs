@@ -360,9 +360,47 @@ pub(crate) fn rotated_about(pivot: Point3, rotation: &Transform3) -> Transform3 
         z: -pivot.z,
     }))
 }
+/// A unit direction at `angle` radians from `reference`, in the plane spanned by
+/// `reference` and `current`; when `current` is collinear with `reference`, a
+/// deterministic perpendicular direction is used.
+pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64) -> Option<Point3> {
+    let reference = normalized(reference)?;
+    let projection = dot(current, reference);
+    let perpendicular = Point3 {
+        x: current.x - projection * reference.x,
+        y: current.y - projection * reference.y,
+        z: current.z - projection * reference.z,
+    };
+    let perpendicular = match normalized(perpendicular) {
+        Some(unit) => unit,
+        None => {
+            let helper = if reference.x.abs() < 0.9 {
+                Point3 {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                }
+            } else {
+                Point3 {
+                    x: 0.0,
+                    y: 1.0,
+                    z: 0.0,
+                }
+            };
+            normalized(cross(reference, helper))?
+        }
+    };
+    let (sin, cos) = angle.sin_cos();
+    Some(Point3 {
+        x: reference.x * cos + perpendicular.x * sin,
+        y: reference.y * cos + perpendicular.y * sin,
+        z: reference.z * cos + perpendicular.z * sin,
+    })
+}
 /// The placement delta for one face/edge mate.
 pub(crate) fn sub_element_delta(
     kind: MateKind,
+    value: Option<f64>,
     first: MateRef,
     second: MateRef,
 ) -> Option<Transform3> {
@@ -398,6 +436,12 @@ pub(crate) fn sub_element_delta(
         },
         MateKind::Coincident | MateKind::Parallel => first_normal,
         MateKind::Distance => return None,
+        MateKind::Angle => {
+            let degrees = value.filter(|v| v.is_finite() && (0.0..=180.0).contains(v))?;
+            let target = direction_at_angle(first_normal, second_normal, degrees.to_radians())?;
+            let rotation = rotation_between(second_normal, target)?;
+            return Some(rotated_about(second_anchor, &rotation));
+        }
     };
     let rotation = rotation_between(second_normal, target)?;
     let rotated = rotated_about(second_anchor, &rotation);
@@ -410,4 +454,117 @@ pub(crate) fn sub_element_delta(
         z: first_anchor.z - second_anchor.z,
     });
     Some(translation.matrix_mul(&rotated))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn direction(angle: f64) -> Point3 {
+        Point3 {
+            x: angle.cos(),
+            y: angle.sin(),
+            z: 0.0,
+        }
+    }
+
+    fn ref_direction(reference: MateRef) -> Point3 {
+        match reference {
+            MateRef::Face { normal, .. } => normal,
+            MateRef::Edge { direction, .. } => direction,
+        }
+    }
+
+    fn apply_direction(transform: &Transform3, vector: Point3) -> Point3 {
+        let m = &transform.matrix;
+        Point3 {
+            x: m[0][0] * vector.x + m[0][1] * vector.y + m[0][2] * vector.z,
+            y: m[1][0] * vector.x + m[1][1] * vector.y + m[1][2] * vector.z,
+            z: m[2][0] * vector.x + m[2][1] * vector.y + m[2][2] * vector.z,
+        }
+    }
+
+    #[test]
+    fn direction_at_angle_lands_at_the_requested_angle() {
+        let reference = Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let current = direction(0.3);
+        for degrees in [0.0_f64, 30.0, 90.0, 180.0] {
+            let target = direction_at_angle(reference, current, degrees.to_radians())
+                .expect("a target direction");
+            let angle = dot(reference, target).clamp(-1.0, 1.0).acos();
+            assert!((angle - degrees.to_radians()).abs() < 1e-9, "{degrees}");
+        }
+    }
+
+    #[test]
+    fn a_face_angle_mate_rotates_the_second_normal_to_the_requested_angle() {
+        let first = MateRef::Face {
+            anchor: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        let second = MateRef::Face {
+            anchor: Point3 {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        for degrees in [30.0_f64, 90.0, 180.0] {
+            let delta = sub_element_delta(MateKind::Angle, Some(degrees), first, second)
+                .expect("an angle delta");
+            let rotated = apply_direction(&delta, ref_direction(second));
+            let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
+            assert!((angle - degrees.to_radians()).abs() < 1e-9, "{degrees}");
+        }
+    }
+
+    #[test]
+    fn an_edge_angle_mate_rotates_the_second_direction_to_the_requested_angle() {
+        let first = MateRef::Edge {
+            anchor: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            direction: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        let second = MateRef::Edge {
+            anchor: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            direction: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        let delta =
+            sub_element_delta(MateKind::Angle, Some(60.0), first, second).expect("an angle delta");
+        let rotated = apply_direction(&delta, ref_direction(second));
+        let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
+        assert!((angle - 60.0_f64.to_radians()).abs() < 1e-9);
+    }
 }

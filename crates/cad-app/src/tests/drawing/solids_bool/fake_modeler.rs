@@ -23,6 +23,7 @@ impl SolidModeler for FakeModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,
@@ -184,6 +185,7 @@ pub(crate) fn unit_box() -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 

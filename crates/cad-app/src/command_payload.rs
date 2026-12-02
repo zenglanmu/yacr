@@ -95,20 +95,15 @@ pub enum CommandPayload {
         base: Point3,
         factor: f64,
     },
-    /// Mirror a set of selected refs across the line through `axis_start` and
-    /// `axis_end`, keeping the originals and adding mirrored copies (MIRROR,
-    /// spec F-EDIT). Same interaction shape as `Copy`. `Arc`/`Ellipse` (including
-    /// elliptical arcs) are reflected explicitly — the plane normal is negated and
-    /// the arc's start angle is re-derived from its mirrored start point
-    /// (`app_drawing::mirror_curves`); kinds with no honest reflection (`Text`,
+    /// Mirror a set of selected refs across the line through `axis_start` and `axis_end`, keeping the originals and adding mirrored copies (MIRROR, spec F-EDIT). Same interaction shape as `Copy`. `Arc`/`Ellipse` (including elliptical arcs) are reflected explicitly — the plane normal is negated and
+    /// the arc's start angle is re-derived from its mirrored start point (`app_drawing::mirror_curves`); kinds with no honest reflection (`Text`,
     /// `Shape`, `Opaque`, `MultiLeader`) still refuse the whole command.
     Mirror {
         refs: Vec<SelectionRef>,
         axis_start: Point3,
         axis_end: Point3,
     },
-    /// The full MIRROR option set: `MIRRTEXT` and `Erase source objects`
-    /// (`crate::app_drawing::drawing_edit::mirror_entities_with_options`).
+    /// The full MIRROR option set: `MIRRTEXT` and `Erase source objects` (`crate::app_drawing::drawing_edit::mirror_entities_with_options`).
     ///
     /// The typed `MIRROR TEXT 0|1` / `MIRROR ERASE YES|NO` lines store these
     /// session defaults, and a capture that runs with a non-default set travels
@@ -813,6 +808,10 @@ pub enum CommandPayload {
         length: f64,
         angle: f64,
     },
+    DatumPlane(crate::DatumPlaneInput),
+    DatumAxis(crate::DatumAxisInput),
+    DraftCheck(crate::DraftCheckInput),
+    Thicken(f64),
     BomDerived(crate::BomDerivedInput),
     BomTemplatePreset(crate::BomTemplatePresetInput),
     EndCap(f64),
@@ -979,8 +978,8 @@ pub enum CommandPayload {
     ScaleList(crate::app_extended_scale_list::ScaleListCommand),
     /// `REFCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_refedit`.
     RefClose(RefCloseOption),
-    /// Solid-edit payloads (exact body + pick seed).
-    ChamferSolidEdge {
+    /// Solid-edit payloads (exact body + pick seed; edge for `CHAMFEREDGE`/`FILLETEDGE`, face for `PRESSPULL`).
+    SolidEdgeSeed {
         body: SelectionRef,
         seed: Point3,
     },
@@ -990,9 +989,10 @@ pub enum CommandPayload {
         seed: Point3,
     },
     /// `EXTRUDE`: the selected closed profile rows (the distance is the channel).
-    ExtrudeProfile(Vec<SelectionRef>),
+    ProfileRefs(Vec<SelectionRef>),
     /// `FOLLOWME`: profile and path rows.
     FollowMeProfile(Vec<SelectionRef>),
+    SweepProfile(Vec<SelectionRef>),
     /// `PAINT`: the material name to apply to the current selection.
     PaintMaterial(String),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].

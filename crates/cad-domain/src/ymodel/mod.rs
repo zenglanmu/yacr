@@ -184,7 +184,13 @@ pub const FORMAT_WRITE: u32 = 2;
 /// shadows writes `shadows.cast: true` and is stamped `56`. The renderer does
 /// not draw the shadow pass yet, but a pre-56 reader refuses the flag instead of
 /// silently dropping a user's request.
-pub const FORMAT_MINOR: u32 = 56;
+///
+/// `57` adds a body payload's `kernel_record` sidecar (a serialized kernel
+/// record). Only a revolved body carries it; it preserves the source pcurves so
+/// a reopened body's mass properties do not re-derive a mirrored lateral band
+/// with the wrong `(u, v)` winding. A pre-57 reader refuses the unknown field
+/// instead of dropping the record.
+pub const FORMAT_MINOR: u32 = 57;
 
 /// Stable failure markers.
 ///

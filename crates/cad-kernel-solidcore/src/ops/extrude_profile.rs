@@ -69,7 +69,7 @@ pub(crate) fn extrude_profile(
 }
 
 /// The neutral loop as the kernel's sweep curves, exactly.
-fn sweep_curves(profile: &[BrepCurve]) -> Result<Vec<Curve>, LiftRefusal> {
+pub(super) fn sweep_curves(profile: &[BrepCurve]) -> Result<Vec<Curve>, LiftRefusal> {
     let mut out = Vec::with_capacity(profile.len());
     for (index, curve) in profile.iter().enumerate() {
         out.push(match curve {

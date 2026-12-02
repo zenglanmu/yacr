@@ -26,6 +26,7 @@
 //! | weld symbols (`tables/weldment-symbols.json`) | `53` | the symbol rows |
 //! | named BOM templates (`tables/bom-templates.json`) | `54` | the preset rows |
 //! | material textures (`texture` in `tables/materials.json`) | `55` | the material texture key |
+//! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
 //! | POINT coordinate rows (`tables/constraints.json`) | `36` | the point drives |
@@ -85,7 +86,8 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_CAST_SHADOWS, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_KERNEL_RECORD, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_KERNEL_RECORD - 1);
         assert_eq!(
             FORMAT_MINOR_MATERIAL_TEXTURES,
             FORMAT_MINOR_CAST_SHADOWS - 1
@@ -204,9 +206,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_FEATURES,
     FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES,
-    FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_MATERIALS,
-    FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES,
-    FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PARAMS, FORMAT_MINOR_PLAIN,
+    FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_KERNEL_RECORD,
+    FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_MATES, FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PARAMS, FORMAT_MINOR_PLAIN,
     FORMAT_MINOR_POINT_COORDINATES, FORMAT_MINOR_RELATIONS, FORMAT_MINOR_RESOURCES,
     FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY, FORMAT_MINOR_SCENE_HIDDEN,
     FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED, FORMAT_MINOR_SCENE_TAGS,

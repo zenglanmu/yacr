@@ -142,6 +142,7 @@ pub(crate) fn an_empty_exact_brep_refuses_by_name() {
             shells: Vec::new(),
             placement: None,
             tolerance: None,
+            kernel_record: None,
         })),
     )]);
     with_modeler(&mut app, Answer::Mass);

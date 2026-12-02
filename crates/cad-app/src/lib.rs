@@ -75,13 +75,16 @@ mod app_camera_two_point;
 mod app_chamfer_edge;
 mod app_concept_shapes;
 mod app_display;
+mod app_explode;
 mod app_extrude;
+mod app_fillet_edge;
 mod app_flip;
 mod app_follow_me;
 mod app_guide;
 mod app_materials;
 mod app_panels;
 mod app_press_pull;
+mod app_revolve;
 mod app_scene;
 mod app_section;
 mod app_text3d;
@@ -177,7 +180,9 @@ pub use app_weldment::{
     WeldmentGusset, WeldmentMember, WeldmentWeld,
 };
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
-pub use command_payload::{AssemblyInsertComponent, SketchDimensionKind};
+pub use command_payload::{
+    AssemblyInsertComponent, DatumAxisInput, DatumPlaneInput, DraftCheckInput, SketchDimensionKind,
+};
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{
     BomColumn, BomDerivedColumn, BomDerivedInput, BomRow, BomSetInput, BomTemplate,
@@ -206,7 +211,7 @@ pub use view_placement::{ViewModeRequest, ViewPlacement, ViewPreset};
 pub mod command_aliases;
 pub mod command_id;
 pub use app_chamfer_edge::{
-    chamfer_edge_target, press_pull_target, ChamferEdgeTarget, SolidEditTarget,
+    chamfer_edge_target, fillet_edge_target, press_pull_target, ChamferEdgeTarget, SolidEditTarget,
 };
 pub use app_drawing::solids::SOLID_MODELER_UNSUPPORTED;
 pub use command_id::{AppMode, CommandId, ExtendedCommandId, RefusalId};
@@ -415,7 +420,17 @@ pub use app_drawing::table_payload::{
 pub use app_drawing::OverkillSettings;
 pub use ssx::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};
 
+mod app_datum;
+mod app_draft_check;
 mod app_drawing;
+mod app_interference;
+mod app_loft;
+mod app_section_props;
+mod app_section_props_arc;
+mod app_section_props_spline;
+mod app_sweep;
+mod app_sweep_guide;
+mod app_thicken;
 
 mod app_assembly;
 mod app_drawing_bom;
@@ -425,6 +440,7 @@ mod app_drawing_bom_edit;
 mod app_drawing_bom_rollup;
 mod app_drawing_bom_templates;
 mod app_drawing_detail;
+mod app_drawing_items;
 mod app_drawing_note;
 mod app_drawing_section;
 mod app_drawing_sheet;

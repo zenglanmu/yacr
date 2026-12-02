@@ -276,6 +276,7 @@ pub(crate) fn a_curved_exact_body_exports_the_polyface_and_names_the_refusal() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     for format in BOTH_FORMATS {
         let (bytes, report) =

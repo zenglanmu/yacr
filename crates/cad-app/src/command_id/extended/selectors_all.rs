@@ -421,5 +421,6 @@ impl ExtendedCommandId {
         Self::ActUserMessage,
         Self::DashActUserMessage,
         Self::ActManager,
+        Self::ExplodeAssembly,
     ];
 }

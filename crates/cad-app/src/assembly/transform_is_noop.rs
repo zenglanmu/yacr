@@ -49,7 +49,7 @@ pub(crate) fn solved_mate_entities(
                 ) else {
                     continue;
                 };
-                sub_element_delta(mate.kind, first_ref, second_ref)
+                sub_element_delta(mate.kind, mate.value, first_ref, second_ref)
             } else {
                 None
             };
@@ -90,6 +90,28 @@ pub(crate) fn solved_mate_entities(
                             continue;
                         }
                         let Some(rotation) = rotation_about(&second, angle) else {
+                            continue;
+                        };
+                        rotation
+                    }
+                    MateKind::Angle => {
+                        let Some(degrees) = mate
+                            .value
+                            .filter(|value| value.is_finite() && (0.0..=180.0).contains(value))
+                        else {
+                            continue;
+                        };
+                        let first_x = local_x(first);
+                        let second_x = local_x(&second);
+                        let current = (first_x.x * second_x.y - first_x.y * second_x.x)
+                            .atan2(first_x.x * second_x.x + first_x.y * second_x.y);
+                        let radians = degrees.to_radians();
+                        let target = if current < 0.0 { -radians } else { radians };
+                        let delta = target - current;
+                        if delta.abs() < 1e-9 {
+                            continue;
+                        }
+                        let Some(rotation) = rotation_about(&second, delta) else {
                             continue;
                         };
                         rotation

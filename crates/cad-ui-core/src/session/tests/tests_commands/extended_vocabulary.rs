@@ -133,11 +133,13 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // PRESSPULL (2026-11-25) moves one face of it in place; EXTRUDE
                 // inserts a new body from the selected profile.
                 | ExtendedCommandId::ChamferEdge
+                | ExtendedCommandId::FilletEdge
                 | ExtendedCommandId::Shell
                 | ExtendedCommandId::GeomConstraint
                 | ExtendedCommandId::ExtrudeCut
                 | ExtendedCommandId::PressPull
                 | ExtendedCommandId::Extrude
+                | ExtendedCommandId::Revolve
                 // XEDGES inserts one LINE per stored display-edge segment.
                 | ExtendedCommandId::Xedges
                 // ADR-0055 M3: block-attribute definitions and value edits
@@ -170,6 +172,11 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::FollowMe
                 | ExtendedCommandId::RectangRotated
                 | ExtendedCommandId::Pie
+                // THICKEN replaces one planar sheet row with a solid; SWEEP inserts
+                // one new exact body from a profile and a straight path.
+                | ExtendedCommandId::Thicken
+                | ExtendedCommandId::Sweep
+                | ExtendedCommandId::Loft
                 // PAINT writes the material table (one transaction / one undo);
                 // MATERIALS is a read-only report and stays Viewer-legal.
                 | ExtendedCommandId::Paint

@@ -151,6 +151,19 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // through locally and the host decides coplanarity/kind by name); the sentence
   // is the command's own hint, so the disabled button and the refusal agree.
   MASSPROP: Object.freeze({ count: 1, reasonKey: 'draw.kind.massprop.hint' }),
+  // SECTIONPROPS measures the selected closed planar profiles, so at least one
+  // profile must be selected before the entry is enabled.
+  SECTIONPROPS: Object.freeze({ count: 1, reasonKey: 'mechanical.item.section_props.hint' }),
+  // INTERFERENCECHECK screens exactly two selected bodies/meshes.
+  INTERFERENCECHECK: Object.freeze({ count: 2, reasonKey: 'mechanical.item.interference.hint' }),
+  // DRAFTCHECK analyses exactly one selected exact body.
+  DRAFTCHECK: Object.freeze({ count: 1, reasonKey: 'mechanical.item.draft_check.hint' }),
+  // THICKEN converts exactly one selected sheet body into a solid.
+  THICKEN: Object.freeze({ count: 1, reasonKey: 'draw.kind.thicken.hint' }),
+  // SWEEP needs one closed profile and one open straight path.
+  SWEEP: Object.freeze({ count: 2, reasonKey: 'draw.kind.sweep.hint' }),
+  // LOFT needs two closed planar profiles on parallel planes.
+  LOFT: Object.freeze({ count: 2, reasonKey: 'draw.kind.loft.hint' }),
   // UNION / SUBTRACT / INTERSECT (ADR-0036 phase C2) replace at least two solid
   // bodies with one combined body, so two is the real minimum. The table states
   // the minimum; the host refuses a non-body, a curved operand, a layer/space
@@ -176,6 +189,14 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // sentence is the command's own hint so the disabled row and the refusal word
   // the rule once.
   CHAMFEREDGE: Object.freeze({ count: 1, reasonKey: 'draw.kind.chamferedge.hint' }),
+  REVOLVE: Object.freeze({ count: 1, reasonKey: 'draw.kind.revolve.hint' }),
+  EXPLODEASSEMBLY: Object.freeze({ count: 1, reasonKey: 'mechanical.item.explode.hint' }),
+  // FILLETEDGE (ADR-0036 P2.1c-2) is the same one-body shape as CHAMFEREDGE:
+  // one selected exact solid whose picked edge is rounded. The host refuses an
+  // empty/multi-body selection, a non-body, a non-exact body, a paper-space body
+  // and an instance path by name (`filletedge.*`); the sentence is the command's
+  // own hint so the disabled row and the refusal word the rule once.
+  FILLETEDGE: Object.freeze({ count: 1, reasonKey: 'draw.kind.filletedge.hint' }),
   // PRESSPULL is the same one-body shape: one selected exact solid whose picked
   // face moves. The host refuses an empty/multi-body selection, a non-body, a
   // non-exact body, a paper-space body, an instance path (`presspull.*`), an

@@ -361,6 +361,9 @@ pub(crate) fn encode_brep(brep: &BrepData) -> Value {
         "tolerance".to_string(),
         json::encode_opt_f64(brep.tolerance),
     );
+    if let Some(record) = &brep.kernel_record {
+        map.insert("kernel_record".to_string(), record.clone());
+    }
     Value::Object(map)
 }
 pub(crate) fn decode_brep(value: &Value) -> Result<BrepData, PayloadError> {
@@ -380,11 +383,16 @@ pub(crate) fn decode_brep(value: &Value) -> Result<BrepData, PayloadError> {
         value => Some(decode_brep_placement(&value)?),
     };
     let tolerance = reader.opt_f64("tolerance")?;
+    let kernel_record = match reader.opt_value("kernel_record") {
+        Some(Value::Null) | None => None,
+        Some(value) => Some(value),
+    };
     reader.finish()?;
     Ok(BrepData {
         shells,
         placement,
         tolerance,
+        kernel_record,
     })
 }
 pub(crate) fn encode_brep_placement(placement: &BrepPlacement) -> Value {

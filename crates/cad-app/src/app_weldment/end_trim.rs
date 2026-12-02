@@ -254,6 +254,41 @@ impl Application {
                 length,
                 angle,
             } => (kind.to_ascii_uppercase(), *length, *angle),
+            // The interactive WELDSYMBOL tool sends no payload: the kind, length
+            // and angle are the session typed channel, exactly like REVOLVE's
+            // axis/angle. The typed command line still carries an explicit
+            // payload and takes the arm above.
+            CommandPayload::None => {
+                let index = session
+                    .tool_parameter(ToolParameter::WeldSymbolKind)
+                    .number()
+                    .ok_or_else(|| {
+                        invalid("weldment.symbol_kind", "the weld-symbol kind is not set")
+                    })?;
+                let index = index.round() as usize;
+                let kind = WeldSymbol::KINDS.get(index).copied().ok_or_else(|| {
+                    invalid(
+                        "weldment.symbol_kind",
+                        format!("weld-symbol kind index {index} is not one of the six kinds"),
+                    )
+                })?;
+                let length = session
+                    .tool_parameter(ToolParameter::WeldSymbolLength)
+                    .number()
+                    .ok_or_else(|| {
+                        invalid(
+                            "weldment.symbol_length",
+                            "the weld-symbol length is not set",
+                        )
+                    })?;
+                let angle = session
+                    .tool_parameter(ToolParameter::WeldSymbolAngle)
+                    .number()
+                    .ok_or_else(|| {
+                        invalid("weldment.symbol_angle", "the weld-symbol angle is not set")
+                    })?;
+                (kind.to_string(), length, angle)
+            }
             _ => {
                 return Err(invalid(
                     "weldment.payload",

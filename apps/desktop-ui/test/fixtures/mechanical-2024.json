@@ -111,24 +111,7 @@
   "pendingTools": [
     "mechanical.slot",
     "mechanical.pierce",
-    "mechanical.revolve",
-    "mechanical.sweep",
-    "mechanical.loft",
-    "mechanical.thicken",
-    "mechanical.filletedge",
-    "mechanical.datum_plane",
-    "mechanical.datum_axis",
     "mechanical.new_part",
-    "mechanical.more_mates",
-    "mechanical.interference",
-    "mechanical.explode",
-    "mechanical.projected_more",
-    "mechanical.standard_3_view",
-    "mechanical.drawing_smart_dimension",
-    "mechanical.model_items",
-    "mechanical.weld_symbol",
-    "mechanical.section_props",
-    "mechanical.interference_check",
-    "mechanical.draft_check"
+    "mechanical.more_mates"
   ]
 }

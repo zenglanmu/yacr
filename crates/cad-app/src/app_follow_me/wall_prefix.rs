@@ -10,8 +10,8 @@ pub(crate) const CAP_END: &str = "followme.cap.end";
 pub(crate) const PLANAR_TOLERANCE: f64 = 1e-7;
 /// A profile/path pair extracted from the selection.
 pub(crate) struct SweepInput {
-    profile: Vec<Point3>,
-    path: Vec<Point3>,
+    pub(crate) profile: Vec<Point3>,
+    pub(crate) path: Vec<Point3>,
 }
 impl Application {
     /// `FOLLOWME`: sweep the selected profile along the selected path.
@@ -56,7 +56,11 @@ impl Application {
     }
 
     /// Partition the selected top-level rows into one profile loop and one path.
-    fn sweep_input(&self, document: DocumentId, refs: &[SelectionRef]) -> CadResult<SweepInput> {
+    pub(crate) fn sweep_input(
+        &self,
+        document: DocumentId,
+        refs: &[SelectionRef],
+    ) -> CadResult<SweepInput> {
         if refs.is_empty() {
             return Err(invalid(
                 "followme.selection_required",

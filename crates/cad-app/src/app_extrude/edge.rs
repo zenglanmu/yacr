@@ -14,15 +14,16 @@ impl Application {
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let refs =
-            match &command.payload {
-                CommandPayload::ExtrudeProfile(refs) => refs.as_slice(),
-                _ => return Err(invalid(
+        let refs = match &command.payload {
+            CommandPayload::ProfileRefs(refs) => refs.as_slice(),
+            _ => {
+                return Err(invalid(
                     "extrude.requires_profile",
-                    "EXTRUDE takes the host-built ExtrudeProfile { refs } payload; it is started \
+                    "EXTRUDE takes the host-built ProfileRefs payload; it is started \
                      by its pre-selection tool or an explicit payload, never a bare typed line",
-                )),
-            };
+                ))
+            }
+        };
         let distance = validate_extrude_distance(
             session
                 .tool_parameter(ToolParameter::ExtrudeDistance)

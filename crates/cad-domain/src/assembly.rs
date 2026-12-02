@@ -22,6 +22,10 @@ pub enum MateKind {
     Distance,
     /// The second component's local X axis matches the first's.
     Parallel,
+    /// The second component's local X axis sits at a fixed angle from the first's.
+    /// For a face/edge mate it is the angle between the two normals/directions.
+    /// The value is in degrees and lies in `[0, 180]`.
+    Angle,
 }
 
 impl MateKind {
@@ -30,6 +34,7 @@ impl MateKind {
             Self::Coincident => "coincident",
             Self::Distance => "distance",
             Self::Parallel => "parallel",
+            Self::Angle => "angle",
         }
     }
 }
@@ -40,8 +45,8 @@ impl MateKind {
 pub struct MateRow {
     pub kind: MateKind,
     pub components: Vec<u128>,
-    /// The positive separation for [`MateKind::Distance`]; absent for the other
-    /// kinds, which carry no scalar.
+    /// The positive separation for [`MateKind::Distance`] or the angle in degrees
+    /// for [`MateKind::Angle`]; absent for the other kinds, which carry no scalar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
@@ -127,6 +132,18 @@ impl MateTable {
                         "assembly.mate.value: row {index} is a distance mate without a value"
                     ));
                 }
+                (MateKind::Angle, Some(value))
+                    if value.is_finite() && (0.0..=180.0).contains(&value) => {}
+                (MateKind::Angle, Some(_)) => {
+                    return Err(format!(
+                        "assembly.mate.value: row {index} needs a finite angle in [0, 180] degrees"
+                    ));
+                }
+                (MateKind::Angle, None) => {
+                    return Err(format!(
+                        "assembly.mate.value: row {index} is an angle mate without a value"
+                    ));
+                }
                 (_, Some(_)) => {
                     return Err(format!(
                         "assembly.mate.value: row {index} is not a distance mate but carries a value"
@@ -180,6 +197,25 @@ mod tests {
         assert_eq!(MateKind::Coincident.token(), "coincident");
         assert_eq!(MateKind::Distance.token(), "distance");
         assert_eq!(MateKind::Parallel.token(), "parallel");
+        assert_eq!(MateKind::Angle.token(), "angle");
+    }
+
+    #[test]
+    fn an_angle_row_needs_a_finite_value_in_degrees() {
+        assert!(MateTable::from_rows(vec![row(MateKind::Angle, Some(0.0))]).is_ok());
+        assert!(MateTable::from_rows(vec![row(MateKind::Angle, Some(45.0))]).is_ok());
+        assert!(MateTable::from_rows(vec![row(MateKind::Angle, Some(180.0))]).is_ok());
+        for value in [
+            None,
+            Some(-1.0),
+            Some(180.5),
+            Some(f64::NAN),
+            Some(f64::INFINITY),
+        ] {
+            let error =
+                MateTable::from_rows(vec![row(MateKind::Angle, value)]).expect_err("invalid angle");
+            assert!(error.contains("assembly.mate.value"), "{error}");
+        }
     }
 
     #[test]

@@ -31,6 +31,12 @@ pub(crate) const CHAMFER_WORDS: FaceEditWords = FaceEditWords {
     code: "chamferedge",
     command: "CHAMFEREDGE",
 };
+/// The words the one-edge **round** (`FILLETEDGE`) refusals use. Same body
+/// rules as [`CHAMFER_WORDS`]; only the code prefix and command name differ.
+pub(crate) const FILLET_WORDS: FaceEditWords = FaceEditWords {
+    code: "filletedge",
+    command: "FILLETEDGE",
+};
 pub(crate) const PRESS_PULL_WORDS: FaceEditWords = FaceEditWords {
     code: "presspull",
     command: "PRESSPULL",
@@ -70,6 +76,15 @@ pub fn chamfer_edge_target(
     references: &[SelectionRef],
 ) -> CadResult<ChamferEdgeTarget> {
     solid_face_edit_target(app, document, references, CHAMFER_WORDS)
+}
+/// Resolve the one body `FILLETEDGE` rounds an edge of (same rules and collapse
+/// as [`chamfer_edge_target`], with `filletedge.*` refusals).
+pub fn fillet_edge_target(
+    app: &Application,
+    document: DocumentId,
+    references: &[SelectionRef],
+) -> CadResult<SolidEditTarget> {
+    solid_face_edit_target(app, document, references, FILLET_WORDS)
 }
 /// Resolve the one body `PRESSPULL` moves a face of (same rules and collapse as
 /// [`chamfer_edge_target`], with `presspull.*` refusals).

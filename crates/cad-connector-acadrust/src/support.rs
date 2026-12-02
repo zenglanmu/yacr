@@ -43,6 +43,7 @@ mod body_support_tests {
             }],
             placement: None,
             tolerance: None,
+            kernel_record: None,
         }
     }
 

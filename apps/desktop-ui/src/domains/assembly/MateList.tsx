@@ -19,6 +19,7 @@ export function AssemblyMatesBody() {
   const [mates, setMates] = useState<readonly MechanicalRow[]>([]);
   const [error, setError] = useState('');
   const [distance, setDistance] = useState('10');
+  const [angle, setAngle] = useState('45');
 
   useEffect(() => {
     if (documentLabel === null) {
@@ -63,6 +64,14 @@ export function AssemblyMatesBody() {
     }
     void apply(`MATE DISTANCE ${value}`);
   };
+  const applyAngle = () => {
+    const value = Number(angle);
+    if (!Number.isFinite(value) || value < 0 || value > 180) {
+      setError(t('assembly.mates.angle_invalid'));
+      return;
+    }
+    void apply(`MATE ANGLE ${value}`);
+  };
   const remove = async (row: MechanicalRow) => {
     setError('');
     try {
@@ -94,6 +103,20 @@ export function AssemblyMatesBody() {
         </label>
         <button type="button" className="assembly-mates__apply-button" onClick={applyDistance}>
           {t('assembly.mates.apply_distance')}
+        </button>
+        <label className="assembly-mates__field">
+          <span>{t('assembly.mates.angle')}</span>
+          <input
+            type="number"
+            min={0}
+            max={180}
+            step="any"
+            value={angle}
+            onChange={event => setAngle(event.currentTarget.value)}
+          />
+        </label>
+        <button type="button" className="assembly-mates__apply-button" onClick={applyAngle}>
+          {t('assembly.mates.apply_angle')}
         </button>
         <button
           type="button"

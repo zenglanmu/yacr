@@ -76,6 +76,7 @@ pub(crate) fn single_shell(faces: Vec<BrepFace>) -> BrepData {
         shells: vec![BrepShell { id: 0, faces }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 /// An axis-aligned box `l × w × h` with one corner at the origin.

@@ -29,11 +29,11 @@ test('the assembly tab exposes insert-component, mates and move', () => {
   assert.ok(ASSEMBLY_TAB, 'mechanical keeps an assembly tab');
   assert.deepEqual(
     items().filter(item => typeof item.command === 'string').map(item => item.command),
-    ['INSERTCOMPONENT', 'INSERT', 'BLOCK', 'MATE COINCIDENT', 'MATE PARALLEL', 'MOVE', 'ROTATE'],
+    ['INSERTCOMPONENT', 'INSERT', 'BLOCK', 'MATE COINCIDENT', 'MATE PARALLEL', 'INTERFERENCECHECK', 'MOVE', 'ROTATE', 'EXPLODEASSEMBLY'],
   );
   assert.deepEqual(
     items().filter(item => typeof item.pendingKey === 'string').map(item => item.id),
-    ['mechanical.new_part', 'mechanical.more_mates', 'mechanical.interference', 'mechanical.explode'],
+    ['mechanical.new_part', 'mechanical.more_mates'],
   );
   assert.deepEqual(
     ASSEMBLY_TAB?.panels.map(panel => panel.id),
@@ -41,12 +41,19 @@ test('the assembly tab exposes insert-component, mates and move', () => {
   );
 });
 
-test('the mate grammar admits the three kinds and rejects bad distances', () => {
+test('the mate grammar admits the three kinds and rejects bad distances and angles', () => {
   const parse = ASSEMBLY_ARGUMENT_COMMANDS.MATE.parse;
-  for (const text of ['COINCIDENT', 'coincidence', 'PARALLEL', 'DISTANCE 10', 'distance 0', 'DISTANCE 2.5']) {
+  for (const text of [
+    'COINCIDENT', 'coincidence', 'PARALLEL',
+    'DISTANCE 10', 'distance 0', 'DISTANCE 2.5',
+    'ANGLE 0', 'angle 45', 'ANGLE 180', 'ANGLE 22.5',
+  ]) {
     assert.equal(parse(text), true, text);
   }
-  for (const text of ['', 'DISTANCE', 'DISTANCE -1', 'DISTANCE 1 2', 'ANGLE 30', 'PARALLEL 3', 'DISTANCE x']) {
+  for (const text of [
+    '', 'DISTANCE', 'DISTANCE -1', 'DISTANCE 1 2',
+    'ANGLE', 'ANGLE -1', 'ANGLE 181', 'PARALLEL 3', 'DISTANCE x', 'ANGLE x',
+  ]) {
     assert.equal(parse(text), false, text);
   }
 });

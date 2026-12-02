@@ -8,12 +8,17 @@
 pub(crate) mod boolean;
 pub(crate) mod chamfer;
 pub(crate) mod extrude_profile;
+pub(crate) mod fillet;
 pub(crate) mod mass;
 pub(crate) mod offset_face;
 pub(crate) mod primitive;
+pub(crate) mod revolve_profile;
 pub(crate) mod transform;
 
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use cad_domain::{BrepData, Diagnostic};
@@ -78,7 +83,46 @@ pub(crate) fn body_outcome(brep: BrepData) -> SolidOutcome {
 /// stated (see `to_record::record_tolerance`). It is never derived from the
 /// geometry.
 pub(crate) fn lift(brep: &BrepData) -> Result<Record, LiftRefusal> {
+    // A record read from the kernel is kept verbatim (keyed by content): its
+    // pcurves are already exact and, for a revolved lateral band, recomputing
+    // them from the neutral loops can flip the `(u, v)` winding. A body that was
+    // edited is a different content key and is written afresh.
+    // A placed body's record is in the body's own frame; the neutral writer
+    // bakes the placement. Only an unplaced body can reuse it verbatim.
+    if brep.placement.is_none() {
+        if let Some(value) = &brep.kernel_record {
+            if let Ok(record) = serde_json::from_value::<Record>(value.clone()) {
+                return Ok(record);
+            }
+        }
+        if let Some(record) = cached_record(brep) {
+            return Ok(record);
+        }
+    }
     record::to_record(brep, brep.tolerance.unwrap_or(record::DEFAULT_TOLERANCE))
+}
+fn record_cache() -> &'static Mutex<HashMap<u64, Record>> {
+    static CACHE: OnceLock<Mutex<HashMap<u64, Record>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+fn cache_key(brep: &BrepData) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    format!("{brep:?}").hash(&mut hasher);
+    hasher.finish()
+}
+fn cached_record(brep: &BrepData) -> Option<Record> {
+    record_cache().lock().ok()?.get(&cache_key(brep)).cloned()
+}
+pub(crate) fn remember_record(brep: &BrepData, record: &Record) {
+    // Only a single closed shell is a body this seam can carry. A multi-shell
+    // result (a disjoint union) must keep being refused by its next lift, not be
+    // served from a cache that would bypass the check.
+    if brep.shells.len() != 1 || brep.placement.is_some() {
+        return;
+    }
+    if let Ok(mut cache) = record_cache().lock() {
+        cache.insert(cache_key(brep), record.clone());
+    }
 }
 
 /// Kernel record → neutral body.

@@ -30,6 +30,13 @@ pub(crate) struct MassRegion {
     /// the importer flattened) is `false`: its second moments are the sample
     /// polygon's, exactly like its area and perimeter.
     pub(crate) exact: bool,
+    /// The region's boundary loops in world space (vertices or a sample), used
+    /// by `SECTIONPROPS` for extreme-fibre distances and plastic modulus.
+    pub(crate) outline: Vec<Vec<Point3>>,
+    /// Per-loop sign from the hatch nesting parity: `+1` outer, `-1` hole.
+    pub(crate) outline_signs: Vec<f64>,
+    /// Whether `outline` is the exact boundary (`true` only for straight polygons).
+    pub(crate) outline_exact: bool,
     /// Extra per-object diagnostics, emitted right after `massprop.object`.
     ///
     /// Only the sampled/loop-derived kinds carry notes: a closed SPLINE's values

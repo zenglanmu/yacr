@@ -189,6 +189,7 @@ fn intent_group(intent: &DrawIntent) -> IntentGroup {
         | HatchPoint { .. }
         | Boundary { .. }
         | Extrude
+        | Revolve
         | FollowMe => IntentGroup::Create,
         Move { .. }
         | Copy { .. }
@@ -206,6 +207,7 @@ fn intent_group(intent: &DrawIntent) -> IntentGroup {
         | Chamfer { .. }
         | Fillet { .. }
         | ChamferEdge { .. }
+        | FilletEdge { .. }
         | PressPull { .. }
         | Align(..)
         | Stretch { .. }

@@ -260,7 +260,15 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "ACTUSERINPUT",
             "ACTUSERMESSAGE",
             "-ACTUSERMESSAGE",
-            "ACTMANAGER"
+            "ACTMANAGER",
+            // The mechanical assembly typed lines.
+            "MATE",
+            "INSERTCOMPONENT",
+            // The mechanical reference-geometry typed lines.
+            "DATUMPLANE",
+            "DATUMAXIS",
+            "DRAFTCHECK",
+            "THICKEN"
         ]
     );
     assert_eq!(

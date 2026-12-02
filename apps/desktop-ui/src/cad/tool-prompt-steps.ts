@@ -91,15 +91,26 @@ export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Ob
   // solid. The single sentence names the pick and the two distance controls; it
   // must not promise an edge highlight or a preview (neither exists).
   'draw.chamferedge': ['tool.prompt.chamferedge.pick_edge'],
+  // FILLETEDGE (ADR-0036 P2.1c-2) is the same one-pick shape; the radius is
+  // the shared `filletRadius` control (0 is refused by the command).
+  'draw.filletedge': ['tool.prompt.filletedge.pick_edge'],
   // PRESSPULL is the same one-pick shape over a selected exact solid; the
   // sentence names the face pick and must not promise a highlight or preview.
   'draw.presspull': ['tool.prompt.presspull.pick_face'],
   // EXTRUDE is zero-point and pre-selection based: the sentence names the
   // profile and the typed distance, never a pick.
   'draw.extrude': ['tool.prompt.extrude.profile'],
+  'draw.revolve': ['tool.prompt.revolve.profile'],
   // FOLLOWME is the same zero-point pre-selection shape over a profile **and** a
   // path; the sentence names both and no parameter.
   'draw.followme': ['tool.prompt.followme.select'],
+  'draw.weldsymbol': ['tool.prompt.weldsymbol.bead'],
+  'draw.datumplane': ['tool.prompt.datumplane.plane'],
+  'draw.datumaxis': ['tool.prompt.datumaxis.axis'],
+  'draw.draftcheck': ['tool.prompt.draftcheck.body'],
+  'draw.thicken': ['tool.prompt.thicken.sheet'],
+  'draw.sweep': ['tool.prompt.sweep.profile'],
+  'draw.loft': ['tool.prompt.loft.profiles'],
   // RECTANGROTATED and PIE take three named free points each.
   'draw.rectangrotated': [
     'tool.prompt.rectangrotated.corner',

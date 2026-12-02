@@ -295,6 +295,7 @@ pub(crate) fn plane_brep() -> BrepData {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     }
 }
 pub(crate) fn triangle_mesh() -> Mesh {

@@ -208,6 +208,7 @@ pub(super) fn transform_geometry(
                     // placement into a record scales geometry and tolerance
                     // together; scaling it here too would count it twice.
                     tolerance: brep.tolerance,
+                    kernel_record: None,
                 })),
                 BodyExact::Exact(_) => BodyExact::Unavailable {
                     reason: "body.nonuniform_scale".to_string(),

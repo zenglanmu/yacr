@@ -84,6 +84,7 @@ pub(crate) fn transform_brep(brep: &BrepData, transform: &Transform3) -> BrepDat
         // database path cannot drift.
         placement: Some(placement.composed_with(transform)),
         tolerance: brep.tolerance,
+        kernel_record: None,
     }
 }
 pub(crate) fn mapped_normal(transform: &Transform3, normal: Point3) -> Point3 {

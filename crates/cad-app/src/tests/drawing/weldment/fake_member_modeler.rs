@@ -21,6 +21,7 @@ impl SolidModeler for FakeMemberModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: true,
+            revolve_profile: true,
             fillet: false,
             shell: false,
             nurbs: false,

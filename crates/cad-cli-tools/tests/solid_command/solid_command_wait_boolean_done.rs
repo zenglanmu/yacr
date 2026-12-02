@@ -375,7 +375,7 @@ pub(crate) fn chamfer_edge(
             document,
             viewport,
             CommandId::Extended(ExtendedCommandId::ChamferEdge),
-            CommandPayload::ChamferSolidEdge {
+            CommandPayload::SolidEdgeSeed {
                 body: SelectionRef {
                     document,
                     entity: body,
@@ -386,4 +386,52 @@ pub(crate) fn chamfer_edge(
             },
         ),
     )
+}
+pub(crate) fn set_fillet_radius(controller: &mut HostController, radius: f64) {
+    controller
+        .session
+        .set_tool_parameter(ToolParameter::FilletRadius, ToolValue::Number(radius))
+        .expect("a positive radius is a legal fillet");
+}
+/// Run FILLETEDGE with the host-built payload, mirroring [`chamfer_edge`].
+pub(crate) fn fillet_edge(
+    controller: &mut HostController,
+    body: EntityId,
+    seed: Point3,
+) -> cad_domain::CadResult<cad_app::CommandOutcome> {
+    let document = controller.document_id;
+    let viewport = controller.viewport_id;
+    controller.application.execute(
+        &mut controller.session,
+        command(
+            document,
+            viewport,
+            CommandId::Extended(ExtendedCommandId::FilletEdge),
+            CommandPayload::SolidEdgeSeed {
+                body: SelectionRef {
+                    document,
+                    entity: body,
+                    instance: InstancePath::default(),
+                    sub_element: None,
+                },
+                seed,
+            },
+        ),
+    )
+}
+/// The volume `MASSPROP` printed for the first body row (six decimals, the
+/// report's own precision).
+pub(crate) fn massprop_volume(controller: &mut HostController) -> f64 {
+    let text = massprop_object(controller).message;
+    let start = text
+        .find("volume=")
+        .unwrap_or_else(|| panic!("no volume in the massprop row: {text}"))
+        + "volume=".len();
+    let rest = &text[start..];
+    let end = rest
+        .find(' ')
+        .unwrap_or_else(|| panic!("the volume is not terminated: {text}"));
+    rest[..end]
+        .parse()
+        .unwrap_or_else(|error| panic!("volume {:?} is not a number: {error}", &rest[..end]))
 }

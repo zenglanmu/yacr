@@ -36,6 +36,7 @@ pub(crate) fn brep_sphere_is_closed_and_monotone_in_tolerance() {
             }],
             placement: None,
             tolerance: None,
+            kernel_record: None,
         };
         let mut req = brep_request(brep);
         req.tolerance.linear_deflection = tolerance;
@@ -126,6 +127,7 @@ pub(crate) fn brep_partial_reports_missing_face_and_open_edge() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let req = brep_request(brep);
     let result = BrepTessellator.tessellate(&req, &no_cancel).unwrap();
@@ -166,6 +168,7 @@ pub(crate) fn brep_all_unsupported_is_unsupported_not_empty_success() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let req = brep_request(brep);
     let result = BrepTessellator.tessellate(&req, &no_cancel).unwrap();
@@ -286,6 +289,7 @@ pub(crate) fn brep_cylinder_facets_carry_the_face_id() {
         }],
         placement: None,
         tolerance: None,
+        kernel_record: None,
     };
     let req = brep_request(brep);
     let result = BrepTessellator.tessellate(&req, &no_cancel).unwrap();

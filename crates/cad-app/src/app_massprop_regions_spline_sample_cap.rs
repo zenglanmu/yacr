@@ -133,6 +133,9 @@ pub(crate) fn mass_spline_region(
         v: ring.plane.v,
         moments,
         exact: false,
+        outline: vec![samples.clone()],
+        outline_signs: vec![1.0],
+        outline_exact: false,
         notes: vec![(
             "massprop.approx_spline_region",
             format!(
@@ -236,6 +239,7 @@ pub(crate) fn mass_hatch_region(
                     .iter()
                     .any(|edge| !matches!(edge, BoundaryEdge::Line { .. }))
             }),
+            outline: points,
         });
     }
 
@@ -372,6 +376,12 @@ pub(crate) fn mass_hatch_region(
         v,
         moments,
         exact,
+        outline: measured.iter().map(|loop_| loop_.outline.clone()).collect(),
+        outline_signs: measured
+            .iter()
+            .map(|loop_| if loop_.signed_area < 0.0 { -1.0 } else { 1.0 })
+            .collect(),
+        outline_exact: false,
         notes,
     })
 }
@@ -394,4 +404,6 @@ pub(crate) struct HatchLoopMetrics {
     max: Point3,
     external: bool,
     sampled: bool,
+    /// The loop's world-space vertices, kept for the section-modulus outline walk.
+    outline: Vec<Point3>,
 }

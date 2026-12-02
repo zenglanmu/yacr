@@ -119,9 +119,13 @@ impl Application {
             | CommandId::InsertComponent
             | CommandId::Mate
             | CommandId::DelMate
+            | CommandId::DatumPlane
+            | CommandId::DatumAxis
             | CommandId::MakeDrawing
             | CommandId::DrawTitle
             | CommandId::DrawDim
+            | CommandId::DrawModelItems
+            | CommandId::DrawSmartDim
             | CommandId::DrawBom
             | CommandId::FeatureEdit
             | CommandId::FeatureSuppress

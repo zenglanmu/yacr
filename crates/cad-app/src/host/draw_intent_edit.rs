@@ -227,7 +227,13 @@ impl HostController {
             // typed channel, so they never ride the payload.
             DrawIntent::ChamferEdge { body, seed } => (
                 crate::CommandId::Extended(crate::ExtendedCommandId::ChamferEdge),
-                crate::CommandPayload::ChamferSolidEdge { body, seed },
+                crate::CommandPayload::SolidEdgeSeed { body, seed },
+            ),
+            // FILLETEDGE: the same body+seed payload; the radius is the session
+            // typed channel read by the command layer.
+            DrawIntent::FilletEdge { body, seed } => (
+                crate::CommandId::Extended(crate::ExtendedCommandId::FilletEdge),
+                crate::CommandPayload::SolidEdgeSeed { body, seed },
             ),
             // PRESSPULL: the same body+seed payload; the signed distance is the
             // session typed channel read by the command layer.

@@ -53,8 +53,8 @@ mod chamfer_solid_edge;
 mod solid_edit_target;
 pub(crate) use chamfer_solid_edge::{describe_entity, invalid, validate_chamfer_distance};
 pub use solid_edit_target::{
-    chamfer_edge_target, extrude_cut_target, press_pull_target, shell_target, ChamferEdgeTarget,
-    SolidEditTarget,
+    chamfer_edge_target, extrude_cut_target, fillet_edge_target, press_pull_target, shell_target,
+    ChamferEdgeTarget, SolidEditTarget,
 };
 pub(crate) use solid_edit_target::{
     solid_face_edit_target, FaceEditWords, CHAMFER_WORDS, EXTRUDECUT_WORDS, PRESS_PULL_WORDS,

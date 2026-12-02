@@ -19,36 +19,23 @@
 //! exact solid (`tests/drawing/press_pull.rs`): it is a Work-only drawing write,
 //! not a refusal.
 //!
+//! FILLETEDGE graduated with ADR-0036 P2.1c-2: it is a one-pick round whose
+//! contracts live in `tests/drawing/fillet_edge.rs`.
+//!
 //! Every **remaining** name is admitted by the vocabulary and refused with
 //! `CadError::Unsupported` carrying a stable reason; nothing is written, no
 //! revision is bumped and no history entry appears. All are Viewer-legal.
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 12] = [
+const REFUSALS: [(ExtendedCommandId, &str); 7] = [
     (
         ExtendedCommandId::PolySolid,
         "polysolid.unsupported: 3D solid primitives are not implemented",
     ),
     (
-        ExtendedCommandId::Revolve,
-        "revolve.unsupported: 3D revolution is not implemented",
-    ),
-    (
-        ExtendedCommandId::Sweep,
-        "sweep.unsupported: 3D sweep is not implemented",
-    ),
-    (
-        ExtendedCommandId::Loft,
-        "loft.unsupported: 3D loft is not implemented",
-    ),
-    (
         ExtendedCommandId::Slice,
         "slice.unsupported: no 3D slicing model",
-    ),
-    (
-        ExtendedCommandId::Thicken,
-        "thicken.unsupported: no surface-to-solid model",
     ),
     (
         ExtendedCommandId::Imprint,
@@ -57,10 +44,6 @@ const REFUSALS: [(ExtendedCommandId, &str); 12] = [
     (
         ExtendedCommandId::OffsetEdge,
         "offsetedge.unsupported: no 3D face/edge offset model",
-    ),
-    (
-        ExtendedCommandId::FilletEdge,
-        "filletedge.unsupported: no 3D edge fillet model",
     ),
     (
         ExtendedCommandId::Edge,

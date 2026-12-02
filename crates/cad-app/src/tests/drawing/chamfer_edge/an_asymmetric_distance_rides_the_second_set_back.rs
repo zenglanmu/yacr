@@ -249,6 +249,7 @@ impl SolidModeler for BlockingBooleanModeler {
             chamfer: false,
             offset_face: false,
             extrude_profile: false,
+            revolve_profile: false,
             fillet: false,
             shell: false,
             nurbs: false,

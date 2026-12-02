@@ -316,6 +316,7 @@ mod param;
 mod param_value;
 // ADR-0036 P2.0: the real one-pick `CHAMFEREDGE` command.
 mod chamfer_edge;
+// ADR-0036 P2.1c-2: the real one-pick `FILLETEDGE` round.
 mod circle_options;
 mod clipboard;
 mod concept_shapes;
@@ -342,8 +343,10 @@ mod draw2_donut;
 mod drawing_sheet;
 mod ellipse;
 mod explode;
+mod explode_assembly;
 mod extrim;
 mod extrude_profile;
+mod fillet_edge;
 mod follow_me;
 mod press_pull;
 // The imported-content (picture-branch DIMENSION / spline-path MULTILEADER)
@@ -428,6 +431,24 @@ mod scale_text;
 mod selection_reconcile;
 // ADR-0036 phase C3a: MASSPROP for exact 3D solid bodies (fake modeler).
 mod massprop_solid;
+// `DATUMPLANE`: named world-parallel reference planes.
+mod datum_plane;
+// `SECTIONPROPS`: read-only section properties of closed planar profiles.
+mod section_props;
+// `INTERFERENCECHECK`: read-only AABB screening of two bodies/meshes.
+mod interference;
+// `DRAFTCHECK`: read-only draft analysis of one exact body.
+mod draft_check;
+// `THICKEN`: one planar sheet body offset into a closed solid.
+mod thicken;
+// `LOFT`: two parallel closed profiles joined into an exact solid.
+mod loft;
+// `SWEEP`: single and multi-segment straight paths.
+mod sweep;
+// `DRAWMODELITEMS`: derived drawing dimensions from visible model lines.
+mod model_items;
+// `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
+mod smart_dim;
 // ADR-0036 phase C1: the seven primitive create commands (fake modeler).
 mod mesh_edit;
 mod mesh_solids;

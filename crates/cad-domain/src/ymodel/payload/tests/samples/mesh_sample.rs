@@ -131,6 +131,7 @@ pub(crate) fn brep_sample() -> BrepData {
             scale: 2.0,
         }),
         tolerance: Some(0.001),
+        kernel_record: None,
     }
 }
 pub(crate) fn body_sample() -> Body3d {

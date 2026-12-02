@@ -92,6 +92,14 @@ const DRAW_SELECTORS: &[(&str, &str)] = &[
     // BREAKATPOINT is its own capture: entity pick, then a projected break point
     // (not BREAK's "first click is also the first break point" shape).
     ("BREAKATPOINT", "draw.breakatpoint"),
+    // WELDSYMBOL is the zero-point pre-selection shape over one weld bead; the
+    // kind/length/angle are the typed parameter channel. The typed argument form
+    // (`WELDSYMBOL FILLET 40 45`) is handled before routing and still dispatches.
+    ("WELDSYMBOL", "draw.weldsymbol"),
+    // FOLLOWME is the kernel-free sweep over a closed profile plus an open path;
+    // SWEEP is the exact solid sweep over one straight path (two selections).
+    ("FOLLOWME", "draw.followme"),
+    ("SWEEP", "draw.sweep"),
 ];
 
 fn fresh_session() -> CadSession {
@@ -115,4 +123,135 @@ fn command_routing_starts_every_draw_tool_with_its_cad_app_key() {
         assert_eq!(tool.points, 0, "{selector} starts with no captured point");
         assert!(!tool.ready, "{selector} must not be ready before any point");
     }
+}
+
+#[test]
+fn the_typed_weldsymbol_argument_does_not_start_the_weld_symbol_tool() {
+    let session = fresh_session();
+    let outcome = session.command("WELDSYMBOL FILLET 40 45");
+    assert!(
+        outcome.is_err(),
+        "the app must refuse without a selected weld bead"
+    );
+    assert!(
+        session.snapshot(None, None, 0).tool.is_none(),
+        "the typed payload form dispatches directly, never through the tool"
+    );
+}
+
+#[test]
+fn the_typed_datumplane_argument_dispatches_instead_of_starting_the_tool() {
+    let session = fresh_session();
+    for refused in [
+        "DATUMPLANE Z",
+        "DATUMPLANE W 0",
+        "DATUMPLANE Z not-a-number",
+    ] {
+        let text = match session.command(refused) {
+            Err(text) => text,
+            Ok(()) => panic!("{refused} must be refused"),
+        };
+        assert!(text.contains("datum."), "{refused}: {text}");
+    }
+    session
+        .command("DATUMPLANE Z 10 Top")
+        .expect("the typed line is admitted");
+    assert!(
+        session.snapshot(None, None, 0).tool.is_none(),
+        "the typed payload form dispatches directly, never through the tool"
+    );
+}
+
+#[test]
+fn the_datumplane_selector_starts_the_zero_point_reference_plane_tool() {
+    let session = fresh_session();
+    session
+        .command("DATUMPLANE")
+        .expect("the bare selector starts the tool");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("DATUMPLANE started a tool");
+    assert_eq!(tool.key, "draw.datumplane");
+    assert_eq!(tool.points, 0, "a zero-point tool");
+    assert!(
+        tool.ready,
+        "a world-plane tool needs no selection or captured point"
+    );
+}
+
+#[test]
+fn the_datumaxis_selector_starts_the_zero_point_reference_axis_tool() {
+    let session = fresh_session();
+    session
+        .command("DATUMAXIS")
+        .expect("the bare selector starts the tool");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("DATUMAXIS started a tool");
+    assert_eq!(tool.key, "draw.datumaxis");
+    assert_eq!(tool.points, 0, "a zero-point tool");
+    assert!(
+        tool.ready,
+        "a world-axis tool needs no selection or captured point"
+    );
+}
+
+#[test]
+fn the_typed_datumaxis_argument_dispatches_instead_of_starting_the_tool() {
+    let session = fresh_session();
+    for refused in ["DATUMAXIS Z", "DATUMAXIS W 0", "DATUMAXIS Z not-a-number"] {
+        let text = match session.command(refused) {
+            Err(text) => text,
+            Ok(()) => panic!("{refused} must be refused"),
+        };
+        assert!(text.contains("datum."), "{refused}: {text}");
+    }
+    session
+        .command("DATUMAXIS X 5 Axis 1")
+        .expect("the typed line is admitted");
+    assert!(
+        session.snapshot(None, None, 0).tool.is_none(),
+        "the typed payload form dispatches directly, never through the tool"
+    );
+}
+
+#[test]
+fn the_draftcheck_selector_starts_the_zero_point_draft_tool() {
+    let session = fresh_session();
+    session
+        .command("DRAFTCHECK")
+        .expect("the bare selector starts the tool");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("DRAFTCHECK started a tool");
+    assert_eq!(tool.key, "draw.draftcheck");
+    assert_eq!(tool.points, 0, "a zero-point tool");
+    assert!(
+        !tool.ready,
+        "a body must be selected before the draft check is ready"
+    );
+}
+
+#[test]
+fn the_typed_draftcheck_argument_dispatches_instead_of_starting_the_tool() {
+    let session = fresh_session();
+    for refused in ["DRAFTCHECK W", "DRAFTCHECK Z 91"] {
+        let text = match session.command(refused) {
+            Err(text) => text,
+            Ok(()) => panic!("{refused} must be refused"),
+        };
+        assert!(text.contains("draftcheck."), "{refused}: {text}");
+    }
+    let outcome = session.command("DRAFTCHECK Z 1");
+    assert!(
+        matches!(outcome, Err(ref text) if text.contains("draftcheck.selection")),
+        "the typed form reaches the command layer (and refuses the empty selection)"
+    );
+    assert!(
+        session.snapshot(None, None, 0).tool.is_none(),
+        "the typed payload form dispatches directly, never through the tool"
+    );
 }

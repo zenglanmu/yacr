@@ -41,6 +41,9 @@ impl Application {
             CommandId::DimDisassociate => self.dim_disassociate(command),
             // MASSPROP / MEASUREGEOM RADIUS are report-only (Viewer-legal).
             CommandId::MassProp => self.mass_prop(session, command),
+            CommandId::SectionProps => self.section_props(session, command),
+            CommandId::InterferenceCheck => self.interference_check(session, command),
+            CommandId::DraftCheck => self.draft_check(session, command),
             CommandId::MeasureGeom => self.measure_geom(session, command),
             CommandId::FitDrawing => self.fit_drawing(session, command),
             CommandId::RestoreLayers => {

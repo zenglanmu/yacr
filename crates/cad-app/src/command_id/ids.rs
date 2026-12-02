@@ -585,6 +585,12 @@ pub enum CommandId {
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.
     DelMate,
+    /// `DATUMPLANE` (Work-only): a named reference plane parallel to a world
+    /// plane, drawn as a persisted rectangular outline.
+    DatumPlane,
+    /// `DATUMAXIS` (Work-only): a named reference axis parallel to a world axis,
+    /// drawn as a persisted line.
+    DatumAxis,
     /// `MAKEDRAWING` (Work-only): create one drawing sheet with a title block
     /// and one projected model view.
     MakeDrawing,
@@ -592,6 +598,12 @@ pub enum CommandId {
     DrawTitle,
     /// `DRAWDIM` (Work-only): one linear dimension annotation on the active view.
     DrawDim,
+    /// `DRAWMODELITEMS` (Work-only): one derived linear dimension per visible
+    /// model line on the active sheet's first supported viewport.
+    DrawModelItems,
+    /// `DRAWSMARTDIM` (Work-only): one auto-typed linear dimension on the
+    /// selected model line in the active sheet's view.
+    DrawSmartDim,
     /// `DRAWBOM` (Work-only): derived bill-of-materials table on the active sheet.
     DrawBom,
     /// `FEATUREEDIT` (Work-only): rebuild one applied EXTRUDE at a new distance.
@@ -662,6 +674,12 @@ pub enum CommandId {
     Fs,
     /// `MASSPROP`: read-only mass properties; full contract in [`crate::command_id::massprop`].
     MassProp,
+    /// `SECTIONPROPS`: read-only section properties of closed planar profiles.
+    SectionProps,
+    /// `INTERFERENCECHECK`: read-only AABB interference screening of two bodies.
+    InterferenceCheck,
+    /// `DRAFTCHECK`: read-only draft analysis of one exact body's planar faces.
+    DraftCheck,
     /// `MEASUREGEOM`: the inquiry router; full contract in [`crate::command_id::measuregeom`].
     MeasureGeom,
     /// `REVERSE`: see [`crate::command_id::reverse`].

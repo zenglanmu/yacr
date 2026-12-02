@@ -101,6 +101,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   { id: 'SHELLBOX', labelKey: 'draw.kind.shell', icon: 'offset', group: 'modify' },
   { id: 'EXTRUDECUT', labelKey: 'draw.kind.extrudecut', icon: 'trim', group: 'modify' },
   { id: 'FILLETEDGE', labelKey: 'draw.kind.filletedge', icon: 'fillet', group: 'modify' },
+  { id: 'EXPLODEASSEMBLY', labelKey: 'mechanical.item.explode', icon: 'explode', group: 'modify' },
   { id: 'EDGE', labelKey: 'draw.kind.edge', icon: 'dot', group: 'modify' },
   { id: 'MIRROR3D', labelKey: 'draw.kind.mirror3d', icon: 'mirror', group: 'modify' },
   { id: 'ROTATE3D', labelKey: 'draw.kind.rotate3d', icon: 'rotate', group: 'modify' },

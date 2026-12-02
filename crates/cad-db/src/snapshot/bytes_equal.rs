@@ -192,6 +192,24 @@ impl DocumentSnapshot {
             .is_some_and(|rows| !rows.is_empty())
     }
 
+    /// Whether any element payload carries the kernel-record sidecar
+    /// (`kernel_record` in a `cad:Body3d` payload, minor 57).
+    pub fn has_kernel_record(&self) -> bool {
+        fn hit(value: &serde_json::Value) -> bool {
+            match value {
+                serde_json::Value::Object(map) => map
+                    .iter()
+                    .any(|(key, value)| (key == "kernel_record" && !value.is_null()) || hit(value)),
+                serde_json::Value::Array(items) => items.iter().any(hit),
+                _ => false,
+            }
+        }
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| hit(&element.payload))
+    }
+
     /// Whether the display record asks for cast shadows (`shadows.cast`,
     /// minor 56).
     ///

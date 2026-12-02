@@ -16,7 +16,7 @@ pub(crate) fn command_normalization_covers_every_variant() {
     // without a selector here. Each variant must then appear in
     // `COMMAND_TABLE` exactly once (no missing row, no duplicate mapping).
     assert_eq!(
-        EXPECTED_COMMAND_COUNT, 299,
+        EXPECTED_COMMAND_COUNT, 306,
         "the cad_app CommandId set changed; update COMMAND_TABLE and this contract"
     );
     assert_eq!(ALL_COMMAND_IDS.len(), EXPECTED_COMMAND_COUNT);
@@ -403,5 +403,68 @@ pub(crate) fn chamfer_edge_routes_to_its_one_pick_tool_and_the_host_refuses_with
         session.snapshot(None, None, 0).tool,
         None,
         "a refused start arms no capture"
+    );
+}
+
+#[test]
+pub(crate) fn fillet_edge_routes_to_its_one_pick_tool_and_the_host_refuses_without_a_modeler() {
+    // ADR-0036 P2.1c-2: FILLETEDGE is the same one-pick shape as CHAMFEREDGE.
+    // This synthetic session has no solid modeler, so the host's tool-start gate
+    // answers the stable capability refusal before any capture is armed.
+    assert_eq!(
+        normalize_command("FILLETEDGE"),
+        Some(CommandId::Extended(ExtendedCommandId::FilletEdge))
+    );
+    assert!(admissible_names().contains(&"FILLETEDGE"));
+    assert!(CommandId::Extended(ExtendedCommandId::FilletEdge).requires_work_mode());
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let error = session.command("FILLETEDGE").unwrap_err();
+    assert!(
+        error.contains("unsupported-runtime: solid-modeler"),
+        "the router started the tool, whose start gate refused by name: {error}"
+    );
+    assert_eq!(
+        session.snapshot(None, None, 0).tool,
+        None,
+        "a refused start arms no capture"
+    );
+}
+
+#[test]
+pub(crate) fn drawview_standard_passes_argument_validation_and_reaches_the_sheet_gate() {
+    // The parser accepts STANDARD; a blank session has no paper sheet, so the
+    // command must stop at the sheet gate rather than the direction refusal.
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let error = session
+        .drawview_argument("STANDARD", "DRAWVIEW STANDARD")
+        .unwrap_err();
+    assert!(
+        !error.contains("drawing.view_unsupported"),
+        "STANDARD is a supported DRAWVIEW argument: {error}"
+    );
+    assert!(
+        error.contains("drawing.no_sheet") || error.contains("drawing.no_view"),
+        "the typed line reached the drawing command's sheet gate: {error}"
+    );
+    // Every sibling direction still parses; an unknown one is refused by name.
+    for direction in ["FRONT", "RIGHT", "LEFT", "BACK", "BOTTOM"] {
+        let error = session
+            .drawview_argument(direction, &format!("DRAWVIEW {direction}"))
+            .unwrap_err();
+        assert!(
+            !error.contains("drawing.view_unsupported"),
+            "{direction}: {error}"
+        );
+    }
+    let error = session
+        .drawview_argument("SIDE", "DRAWVIEW SIDE")
+        .unwrap_err();
+    assert!(
+        error.contains("drawing.view_unsupported"),
+        "an unknown direction is refused by name: {error}"
     );
 }
