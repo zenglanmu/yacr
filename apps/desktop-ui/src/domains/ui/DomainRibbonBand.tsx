@@ -43,6 +43,21 @@ export function DomainRibbonBand({ tabs }: DomainRibbonBandProps) {
 
   // Re-registering the domain layout (or a plugin patch) can remove the active
   // tab; fall back to the first one instead of rendering an empty band.
+  //
+  // Revit's contextual "Modify" tab is selection-time: when it appears the band
+  // opens it, and when the selection clears it returns to the first permanent
+  // tab. The tab list is the only input, so this is a pure presentation rule and
+  // no dispatch path changes.
+  const contextual = tabs.find(entry => entry.contextual);
+  const previousContextual = useRef<string | null>(null);
+  useEffect(() => {
+    const next = contextual?.id ?? null;
+    if (next !== null && next !== previousContextual.current) setActiveId(next);
+    if (next === null && previousContextual.current !== null) {
+      setActiveId((tabs.find(entry => !entry.contextual) ?? tabs[0])?.id ?? '');
+    }
+    previousContextual.current = next;
+  }, [contextual?.id, tabs]);
   useEffect(() => {
     if (!tabs.some(entry => entry.id === activeId)) setActiveId(tabs[0]?.id ?? '');
   }, [tabs, activeId]);
@@ -79,7 +94,7 @@ export function DomainRibbonBand({ tabs }: DomainRibbonBandProps) {
             type="button"
             role="tab"
             aria-selected={entry.id === active.id}
-            className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
+            className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.contextual ? 'is-contextual' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
             onClick={() => { setOpenMenu(null); setActiveId(entry.id); }}
           >
             {entry.icon ? <Icon name={entry.icon as IconName} size={14} /> : null}

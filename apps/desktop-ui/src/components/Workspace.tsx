@@ -54,6 +54,7 @@ import { useRecorderPanelOpen } from '../recorder/use-recorder-panel.ts';
 import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
 import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
+import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
@@ -185,6 +186,11 @@ export function Workspace() {
             component gates itself on the rendered profile and a visible
             document, so no other domain carries the row. */}
         <MechanicalHeadsUpToolbar />
+        {/* Revit's View Control Bar: a lower-left overlay inside the drawing
+            area. It is absolute (no layout space, so the native partition rect
+            is unchanged), gates itself on the BIM profile and a desktop carrier,
+            and re-enables pointer input only on its own bounds. */}
+        <ViewControlBar />
         {/* Floating palettes: an overlay sibling *after* `.native-input`, so it
             paints above the CAD surface and takes no layout space. The layer
             itself is pointer-transparent; each window re-enables input. DOM order

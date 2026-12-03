@@ -40,6 +40,8 @@ export type TrayPanelKind =
   | 'scenes'
   | 'instructor'
   | 'bimQuery'
+  | 'bimProperties'
+  | 'bimBrowser'
   | 'mechanicalTree'
   | 'assemblyMates'
   | 'configurations'

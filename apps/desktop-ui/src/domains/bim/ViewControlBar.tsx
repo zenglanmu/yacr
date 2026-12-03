@@ -1,0 +1,190 @@
+// The BIM View Control Bar.
+//
+// Revit anchors a compact state bar at the lower-left of the drawing area: view
+// scale, detail level, visual style, shadows, crop and the temporary
+// hide/isolate run. This component renders the controls this build can actually
+// service, plus explicit pending rows for the three it has no data for.
+// It is an absolute overlay **inside** `.workspace__canvas`: it takes no layout
+// space, so the native partition rect is unchanged, and only the bar's own
+// bounds take pointer input.
+//
+// Every live button dispatches through `shell.runCommand` and is gated by
+// `shell.canCommand`; every pending row is disabled and its tooltip is the
+// sentence that names the missing capability. The bar never guesses a state:
+// an unrecognised `visualStyle` or an unreadable `cad_display` answer produces a
+// pending sentence, not a fake toggle.
+import React, { useEffect, useState } from 'react';
+import { Icon } from '../../icons.tsx';
+import { useI18n, useShell } from '../../context.ts';
+import { invoke } from '../../host/invoke.ts';
+import { readDisplay } from '../concept/display.ts';
+import { styleLabelKey } from '../concept/styles.ts';
+import { renderedDomain } from '../store.ts';
+import {
+  nextStyleToken,
+  shadowsToggleCommand,
+  viewBarDisabledReason,
+  viewBarItems,
+  visualStyleReadout,
+  visualStyleToggleCommand,
+} from './viewbar-model.ts';
+import type { ShadowsPhase, ViewBarItem } from './viewbar-model.ts';
+import './viewbar.css';
+
+/** The last good shadow read; the note replaces the toggle while not `ready`. */
+interface ShadowsState {
+  readonly phase: ShadowsPhase;
+  readonly enabled: boolean | null;
+  readonly reason: string;
+}
+
+const INITIAL_SHADOWS: ShadowsState = { phase: 'loading', enabled: null, reason: '' };
+
+export function ViewControlBar() {
+  const { t } = useI18n();
+  const shell = useShell();
+  const rendered = renderedDomain(shell.status);
+  const documentLabel = shell.status?.documentLabel ?? null;
+  const entityCount = shell.status?.entityCount ?? null;
+  const commandCount = shell.status?.commandLog?.length ?? 0;
+  const active = rendered === 'bim' && !shell.mobile && shell.documentVisible;
+  const [nonce, setNonce] = useState(0);
+  const [shadows, setShadows] = useState<ShadowsState>(INITIAL_SHADOWS);
+
+  // The shadow flag lives in the host's display record (`tables/display.json`).
+  // Re-read on document/tick/save changes and after this bar dispatches a
+  // `SHADOWS` line. A failure is kept as a sentence, never as a stale toggle.
+  useEffect(() => {
+    if (!active || documentLabel === null) {
+      setShadows({ phase: 'ready', enabled: null, reason: '' });
+      return undefined;
+    }
+    let live = true;
+    setShadows(previous => ({ phase: 'loading', enabled: previous.enabled, reason: '' }));
+    readDisplay(invoke)
+      .then(answer => {
+        if (live) setShadows({ phase: 'ready', enabled: answer.shadows.enabled, reason: '' });
+      })
+      .catch((error: unknown) => {
+        if (!live) return;
+        const reason = error instanceof Error ? error.message : String(error);
+        setShadows(previous => ({ phase: 'error', enabled: previous.enabled, reason }));
+      });
+    return () => { live = false; };
+  }, [active, documentLabel, entityCount, commandCount, nonce]);
+
+  // Presentation gate: only the BIM profile on a desktop carrier has this bar.
+  // A start page has no view to control, so it is absent there too.
+  if (!active) return null;
+
+  const style = visualStyleReadout(shell.status?.visualStyle);
+  const items = viewBarItems({ visualStyle: shell.status?.visualStyle, shadows });
+  const styleItem = items.find(item => item.id === 'visualStyle') as ViewBarItem;
+  const shadowNote = shadows.phase === 'error'
+    ? t('bim.viewbar.shadows.error', { reason: shadows.reason })
+    : shadows.phase === 'loading' || shadows.enabled === null
+      ? t('bim.viewbar.shadows.loading')
+      : '';
+
+  const pendingLabel = (item: ViewBarItem): string => (
+    item.pendingKey === null ? t(item.labelKey) : t(item.pendingKey)
+  );
+
+  const renderButton = (item: ViewBarItem) => {
+    const pending = item.pendingKey !== null;
+    const label = pendingLabel(item);
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className={['bim-viewbar__button', pending ? 'is-pending' : ''].filter(Boolean).join(' ')}
+        title={label}
+        aria-label={label}
+        disabled={viewBarDisabledReason(item, shell.canCommand) !== null}
+        data-pending={pending ? 'true' : undefined}
+        onClick={() => {
+          if (item.command !== null) shell.runCommand(item.command);
+        }}
+      >
+        <Icon name={item.icon} size={16} />
+      </button>
+    );
+  };
+
+  return (
+    <div className="bim-viewbar" role="toolbar" aria-label={t('bim.viewbar.label')}>
+      {/* Scale and detail level: Revit prints these first; this build has no
+          data model for either, so they stay visibly disabled in place. */}
+      {items
+        .filter(item => item.id === 'scale' || item.id === 'detail')
+        .map(renderButton)}
+
+      {/* Visual style: the readout is the host's token; the button cycles to the
+          other admitted token. An unknown token leaves the readout verbatim and
+          disables the cycle (no guessed next style). */}
+      <div className="bim-viewbar__group">
+        <button
+          type="button"
+          className="bim-viewbar__button"
+          title={style.token === null
+            ? t(styleItem.pendingKey ?? 'bim.viewbar.visual_style.unreadable')
+            : t('bim.viewbar.visual_style.next', { style: t(styleLabelKey(nextStyleToken(style.token))) })}
+          aria-label={t('draw.kind.vscurrent')}
+          disabled={viewBarDisabledReason(styleItem, shell.canCommand) !== null}
+          onClick={() => {
+            const line = visualStyleToggleCommand(shell.status?.visualStyle);
+            if (line !== null) shell.runCommand(line);
+          }}
+        >
+          <Icon name="view" size={16} />
+        </button>
+        <span className="bim-viewbar__readout" title={t('draw.kind.vscurrent')}>
+          {style.token !== null
+            ? t(styleLabelKey(style.token))
+            : (style.raw ?? t('bim.viewbar.visual_style.unreadable'))}
+        </span>
+      </div>
+
+      {/* Shadows: a toggle only while the host's record is readable. */}
+      <div className="bim-viewbar__group">
+        <button
+          type="button"
+          className={['bim-viewbar__button', shadows.phase === 'ready' && shadows.enabled === true ? 'is-on' : ''].filter(Boolean).join(' ')}
+          title={shadowNote !== '' ? shadowNote : t('draw.kind.shadows')}
+          aria-label={shadowNote !== '' ? shadowNote : t('draw.kind.shadows')}
+          aria-pressed={shadows.phase === 'ready' && shadows.enabled !== null ? shadows.enabled : undefined}
+          disabled={viewBarDisabledReason(items.find(item => item.id === 'shadows') as ViewBarItem, shell.canCommand) !== null}
+          onClick={() => {
+            const line = shadowsToggleCommand(shadows);
+            if (line !== null) {
+              shell.runCommand(line);
+              setNonce(value => value + 1);
+            }
+          }}
+        >
+          <Icon name="sun" size={16} />
+        </button>
+        {shadowNote !== '' ? (
+          <span
+            className={['bim-viewbar__note', shadows.phase === 'error' ? 'is-error' : ''].filter(Boolean).join(' ')}
+            title={shadowNote}
+            role="status"
+          >
+            {shadowNote}
+          </span>
+        ) : null}
+      </div>
+
+      {items
+        .filter(item => item.id === 'crop')
+        .map(renderButton)}
+
+      <span className="bim-viewbar__sep" aria-hidden="true" />
+
+      {/* The live temporary hide/isolate run, last as the reference draws it. */}
+      {items
+        .filter(item => item.id === 'hide' || item.id === 'isolate' || item.id === 'unhide')
+        .map(renderButton)}
+    </div>
+  );
+}

@@ -24,6 +24,7 @@ import { currentDomain, domainStoreSnapshot, subscribeDomainStore, toggleTray } 
 import { useDomainUi } from './use-ui-layout.ts';
 import type { TrayPanel } from './slots.ts';
 import { Body } from './tray-body.tsx';
+import { BimDock } from '../bim/BimDock.tsx';
 
 function Section({ panel }: { readonly panel: TrayPanel }) {
   const { t } = useI18n();
@@ -72,6 +73,16 @@ export function DomainTray({ side }: DomainTrayProps) {
   // data and its body are the same registered ones the generic tray renders.
   const [manager, setManager] = useState('mechanical.tree');
   if (hidden || !layout.tray || layout.tray.length === 0) return null;
+  if (domain === 'bim' && side === 'left') {
+    // Revit's left dock is two stacked palettes (Properties + Project Browser)
+    // over the profile's remaining panels. The two palette kinds are rendered by
+    // `BimDock` itself; the rest keep the generic `Body` renderer and stay
+    // collapsed below. The dock is still one flex column, so the CAD partition
+    // rect is unchanged.
+    const rest = layout.tray.filter(panel =>
+      panel.kind !== 'bimProperties' && panel.kind !== 'bimBrowser');
+    return <BimDock panels={rest} renderPanel={panel => <Body panel={panel} />} />;
+  }
   if (domain === 'mechanical' && side === 'left') {
     // The drawing surface contributes several panels; they share one tab so the
     // manager strip stays readable.

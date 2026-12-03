@@ -7,6 +7,9 @@
 import { registerDomainUi } from '../ui/registry.ts';
 import { BIM_RIBBON_TABS } from './ribbon.ts';
 import { BIM_TRAY } from './tray.ts';
+// The Revit-style ribbon styling, scoped to `:root[data-domain="bim"]` and the
+// domain band. A separate file keeps the shared drafting ribbon untouched.
+import './ribbon.css';
 
 registerDomainUi('bim', {
   ribbon: BIM_RIBBON_TABS,

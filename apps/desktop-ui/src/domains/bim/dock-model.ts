@@ -1,0 +1,317 @@
+// Pure model for the BIM left dock's two palettes.
+//
+// Everything here is plain data derived from the host's `cad_status`: the
+// selection rows, the layout tabs, block definitions, session groups and
+// external references. No React, no DOM and no writes live in this module, which
+// is what lets the Node contract test exercise the tree/filter/grouping helpers
+// without a renderer.
+//
+// Nothing is invented. A section with no host rows keeps an explicit empty
+// sentence key, and a tree row carries `entityIds` only when the host itself
+// reported exact entity ids (a group member's `entityId`). Rows without a real
+// target stay informational; the dock never fabricates a "selected" row.
+import type {
+  CadBlockStatus,
+  CadGroupStatus,
+  CadReferenceStatus,
+  CadSelectionRow,
+} from '../../cad/cad-status.ts';
+import type { CadLayoutTab } from '../../cad/cad-status.ts';
+
+/** The host fields the dock reads (the shell status is a superset). */
+export interface BrowserHostStatus {
+  readonly documentLabel?: string | null;
+  readonly layouts?: readonly CadLayoutTab[];
+  readonly blocks?: readonly CadBlockStatus[];
+  readonly groups?: readonly CadGroupStatus[];
+  readonly references?: readonly CadReferenceStatus[];
+}
+
+/** The kind of a project-browser row; it only chooses the row's glyph. */
+export type BrowserNodeKind =
+  | 'model'
+  | 'layout'
+  | 'family'
+  | 'group'
+  | 'member'
+  | 'link'
+  | 'schedule';
+
+/** The one non-selection action a tree row can carry today. */
+export type BrowserNodeAction = 'bimBrowse';
+
+/** One project-browser row, already shaped for rendering. */
+export interface BrowserNode {
+  /** Stable key for React and for the local expand/collapse set. */
+  readonly key: string;
+  /** Literal host name (a layout, block, group or reference name). */
+  readonly label?: string | null;
+  /** Catalog key; wins over `label` when both exist. */
+  readonly labelKey?: string;
+  /** Placeholder values for `labelKey` (`{id}`, …). */
+  readonly labelParams?: Readonly<Record<string, string | number>>;
+  readonly kind: BrowserNodeKind;
+  /** Catalog key for the trailing meta cell (a count or a reference state). */
+  readonly metaKey?: string;
+  /** When set, the meta key resolves with `{count}`. */
+  readonly metaCount?: number;
+  /** Exact host entity ids one click may select; absent means informational. */
+  readonly entityIds?: readonly number[];
+  /** A non-selection action (the schedule leaf opens the BIM browse panel). */
+  readonly action?: BrowserNodeAction;
+  readonly children?: readonly BrowserNode[];
+}
+
+/** One top-level category of the project browser. */
+export interface BrowserSection {
+  readonly key: string;
+  /** Catalog key of the category title. */
+  readonly titleKey: string;
+  /** Catalog key of the sentence shown when the category has no rows. */
+  readonly emptyKey: string;
+  readonly nodes: readonly BrowserNode[];
+}
+
+/** The catalog lookup the filter uses (the bound `t` fits). */
+export type BrowserTranslate = (
+  key: string,
+  params?: Readonly<Record<string, unknown>> | null,
+) => string;
+
+/** One selection group (the host's `row.group`, in first-seen order). */
+export interface SelectionGroup {
+  readonly group: string;
+  readonly rows: readonly CadSelectionRow[];
+}
+
+/** The visible stand-in for a null or mixed selection value. */
+export const EMPTY_VALUE = '\u2014';
+
+function textOf(node: BrowserNode, t: BrowserTranslate): string {
+  return node.labelKey ? t(node.labelKey, node.labelParams) : (node.label ?? '');
+}
+
+/**
+ * Group the host's selection rows by their stable `row.group`.
+ *
+ * The host already orders the rows; this only buckets them, keeping the first
+ * group's appearance order and the row order inside each bucket. It never
+ * merges two machine groups into one heading.
+ */
+export function groupSelectionRows(
+  rows: readonly CadSelectionRow[],
+): readonly SelectionGroup[] {
+  const order: string[] = [];
+  const buckets = new Map<string, CadSelectionRow[]>();
+  for (const row of rows) {
+    let bucket = buckets.get(row.group);
+    if (!bucket) {
+      bucket = [];
+      buckets.set(row.group, bucket);
+      order.push(row.group);
+    }
+    bucket.push(row);
+  }
+  return order.map(group => ({ group, rows: buckets.get(group) ?? [] }));
+}
+
+/** The cell text for one selection row: the value, or an em dash. */
+export function selectionValue(row: CadSelectionRow): string {
+  return row.mixed || row.value === null ? EMPTY_VALUE : row.value;
+}
+
+/** A group member's entity id, parsed only when the wire string is safe. */
+function memberId(raw: string): number | null {
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id >= 0 ? id : null;
+}
+
+function layoutNode(layout: CadLayoutTab, kind: 'layout' | 'view'): BrowserNode {
+  return {
+    key: `${kind}:layout:${layout.id}`,
+    label: layout.name,
+    kind: 'layout',
+    metaKey: 'bim.dock.tree.viewports',
+    metaCount: layout.viewportCount,
+  };
+}
+
+/**
+ * Build the project-browser tree from the host's own status blocks.
+ *
+ * The category order follows Revit's Project Browser reading order. Views show
+ * model space plus the real layout tabs; Sheets repeats the layout tabs because
+ * this build has no separate sheet model; Families are block definitions (their
+ * member counts are the real block member counts); Groups expose each captured
+ * member with its exact entity id; Links are the external references; the
+ * schedule leaf is only a launcher for the existing BIM browse panel and says so
+ * in its label.
+ */
+export function buildBrowserTree(
+  status: BrowserHostStatus | null | undefined,
+): readonly BrowserSection[] {
+  const layouts = status?.layouts ?? [];
+  const blocks = status?.blocks ?? [];
+  const groups = status?.groups ?? [];
+  const references = status?.references ?? [];
+  const hasDocument = typeof status?.documentLabel === 'string'
+    && status.documentLabel.length > 0;
+
+  const views: BrowserNode[] = [
+    ...(hasDocument ? [{
+      key: 'view:model',
+      labelKey: 'bim.dock.tree.model_space',
+      kind: 'model' as const,
+    }] : []),
+    ...layouts.map(layout => layoutNode(layout, 'view')),
+  ];
+
+  const sheets: BrowserNode[] = layouts.map(layout => layoutNode(layout, 'layout'));
+
+  const families: BrowserNode[] = blocks.map((block, index) => ({
+    key: `family:${index}:${block.name ?? 'unnamed'}`,
+    ...(block.name === null
+      ? { labelKey: 'bim.dock.tree.unnamed_block' }
+      : { label: block.name }),
+    kind: 'family',
+    metaKey: 'bim.dock.tree.members',
+    metaCount: block.memberCount,
+  }));
+
+  const groupNodes: BrowserNode[] = groups.map((group, index) => {
+    const members: BrowserNode[] = [];
+    group.members.forEach((member, memberIndex) => {
+      const id = memberId(member.entityId);
+      if (id === null) return;
+      members.push({
+        key: `group:${index}:member:${memberIndex}`,
+        labelKey: 'bim.dock.tree.member',
+        labelParams: { id },
+        kind: 'member',
+        // A member inside a block instance has no top-level selectable entity
+        // id: keep the row readable but informational instead of sending the
+        // block-local id to `cad_select_entities`.
+        ...(member.instancePath.length === 0 ? { entityIds: [id] } : {}),
+      });
+    });
+    return {
+      key: `group:${index}:${group.name}`,
+      label: group.name,
+      kind: 'group',
+      metaKey: 'bim.dock.tree.members',
+      metaCount: group.memberCount,
+      children: members,
+    };
+  });
+
+  const links: BrowserNode[] = references.map((reference, index) => ({
+    key: `link:${index}:${reference.name}`,
+    label: reference.name,
+    kind: 'link',
+    metaKey: referenceStateKey(reference.status),
+  }));
+
+  const schedules: BrowserNode[] = hasDocument
+    ? [{
+      key: 'schedule:browse',
+      labelKey: 'bim.dock.tree.schedule_open',
+      kind: 'schedule',
+      action: 'bimBrowse',
+    }]
+    : [];
+
+  return [
+    {
+      key: 'views',
+      titleKey: 'bim.dock.tree.views',
+      emptyKey: 'bim.dock.tree.views.empty',
+      nodes: views,
+    },
+    {
+      key: 'sheets',
+      titleKey: 'bim.dock.tree.sheets',
+      emptyKey: 'bim.dock.tree.sheets.empty',
+      nodes: sheets,
+    },
+    {
+      key: 'families',
+      titleKey: 'bim.dock.tree.families',
+      emptyKey: 'bim.dock.tree.families.empty',
+      nodes: families,
+    },
+    {
+      key: 'groups',
+      titleKey: 'bim.dock.tree.groups',
+      emptyKey: 'bim.dock.tree.groups.empty',
+      nodes: groupNodes,
+    },
+    {
+      key: 'links',
+      titleKey: 'bim.dock.tree.links',
+      emptyKey: 'bim.dock.tree.links.empty',
+      nodes: links,
+    },
+    {
+      key: 'schedules',
+      titleKey: 'bim.dock.tree.schedules',
+      emptyKey: 'bim.dock.tree.schedules.empty',
+      nodes: schedules,
+    },
+  ];
+}
+
+/** The catalog key of one reference state (the host's closed status set). */
+export function referenceStateKey(status: string): string {
+  switch (status) {
+    case 'browser-unavailable': return 'bim.dock.ref.browser_unavailable';
+    case 'refused-path': return 'bim.dock.ref.refused_path';
+    case 'depth-exceeded': return 'bim.dock.ref.depth_exceeded';
+    case 'skipped-overlay': return 'bim.dock.ref.skipped_overlay';
+    default: return `bim.dock.ref.${status.replaceAll('-', '_')}`;
+  }
+}
+
+/** Whether a category has no rows (so the dock shows its empty sentence). */
+export function browserSectionIsEmpty(section: BrowserSection): boolean {
+  return section.nodes.length === 0;
+}
+
+function filterNode(node: BrowserNode, needle: string, t: BrowserTranslate): BrowserNode | null {
+  if (textOf(node, t).toLowerCase().includes(needle)) return node;
+  const children = (node.children ?? [])
+    .map(child => filterNode(child, needle, t))
+    .filter((child): child is BrowserNode => child !== null);
+  if (children.length === 0) return null;
+  return { ...node, children };
+}
+
+/**
+ * Filter the tree by a case-insensitive row label.
+ *
+ * A matching parent keeps all of its children (searching a group name should
+ * show its members); a matching child keeps the parent chain so the hit is
+ * reachable. Categories with no hit are dropped, which is what lets the dock
+ * show one "no matches" sentence instead of six empty categories. An empty
+ * query returns the input unchanged.
+ */
+export function filterBrowserTree(
+  sections: readonly BrowserSection[],
+  query: string,
+  t: BrowserTranslate = key => key,
+): readonly BrowserSection[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return sections;
+  return sections
+    .map(section => ({
+      ...section,
+      nodes: section.nodes
+        .map(node => filterNode(node, needle, t))
+        .filter((node): node is BrowserNode => node !== null),
+    }))
+    .filter(section => section.nodes.length > 0);
+}
+
+/** The catalog key of a browser row's label (also used by the filter). */
+export function browserNodeLabel(node: BrowserNode, t: BrowserTranslate): string {
+  return textOf(node, t);
+}

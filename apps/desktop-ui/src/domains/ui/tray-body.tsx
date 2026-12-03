@@ -24,6 +24,7 @@ import {
   TagsBody,
 } from './tray-bodies.tsx';
 import { DisplayBody, ScenesBody, SoftenBody } from './tray-display-bodies.tsx';
+import { BimBrowserBody, BimPropertiesBody } from '../bim/BimDock.tsx';
 
 export function Body({ panel }: { readonly panel: TrayPanel }) {
   switch (panel.kind) {
@@ -33,6 +34,8 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'tags': return <TagsBody />;
     case 'instructor': return <InstructorBody />;
     case 'bimQuery': return <BimQueryBody />;
+    case 'bimProperties': return <BimPropertiesBody />;
+    case 'bimBrowser': return <BimBrowserBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;
     case 'assemblyMates': return <AssemblyMatesBody />;
     case 'configurations': return <ConfigurationManagerBody />;

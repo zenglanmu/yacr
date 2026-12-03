@@ -240,6 +240,9 @@ const P = {
   cleanScreen: <><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></>,
   terminal: <><rect x="3.5" y="5" width="17" height="14" rx="1" /><path d="M7 10l3 2-3 2M12.5 14h4" /></>,
   palette: <><rect x="4" y="5" width="16" height="14" rx="1" /><path d="M10 5v14" /></>,
+  // Clipboard: the body plus the clip prongs, the conventional cut/copy/paste
+  // mark for the contextual Modify tab.
+  clipboard: <><rect x="6" y="5" width="12" height="16" rx="1.5" /><path d="M9.5 5V3.5h5V5" /><path d="M9 9.5h6M9 13h6M9 16.5h4" /></>,
   language: <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4a12 12 0 0 1 0 16 12 12 0 0 1 0-16z" /></>,
   // Theme switch: a sun and a moon on the same 24px grid, one ray/disc stroke
   // weight so the toggle does not jump in optical size when it changes target.

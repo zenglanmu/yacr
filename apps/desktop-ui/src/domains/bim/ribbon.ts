@@ -8,10 +8,11 @@
 // A tool is wired only when the kernel actually has it:
 //
 //   * construction elements (walls, doors, windows, floors, roofs, stairs,
-//     structural framing, rebar, levels/grids, rooms, spaces, schedules,
-//     worksharing, coordination) have **no kernel operation** in this build and
-//     are `RibbonPendingItem`s. They keep their Revit position, are disabled,
-//     and name the missing BIM element kernel instead of pretending to run;
+//     structural framing, rebar, levels/grids, rooms, spaces, MEP systems,
+//     schedules, worksharing, coordination) have **no kernel operation** in this
+//     build and are `RibbonPendingItem`s. They keep their Revit position, are
+//     disabled, and name the missing BIM element kernel instead of pretending to
+//     run;
 //   * generic commands that do exist (`MOVE`, `EXTRUDE`, `DIST`, `XATTACH`,
 //     `PDFIMPORT`, `PURGE`, `AUDIT`, `PARAMETERS`, the BIM browse panel, ...)
 //     keep their stable token and therefore pass the one shared admission.
@@ -20,7 +21,6 @@
 // the document/carrier cannot service it.
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
-import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
@@ -39,19 +39,15 @@ function pending(
   labelKey: string,
   icon: string,
   large = false,
+  pendingKey = 'bim.pending.kernel',
 ): RibbonPendingItem {
   return {
     id,
     labelKey,
     icon,
-    pendingKey: 'bim.pending.kernel',
+    pendingKey,
     ...(large ? { large: true } : {}),
   };
-}
-
-/** The seven standard views, shared with the drafting band (same typed IPC). */
-function standardViewItems(): readonly RibbonItem[] {
-  return STANDARD_VIEWS.map(entry => ({ ...entry }));
 }
 
 // --- File -----------------------------------------------------------------
@@ -77,16 +73,25 @@ const BUILD = panel('bim.build', 'bim.panel.build', [
   pending('bim.wall', 'bim.item.wall', 'rectang', true),
   pending('bim.door', 'bim.item.door', 'copy', true),
   pending('bim.window', 'bim.item.window', 'rectang', true),
-  pending('bim.floor', 'bim.item.floor', 'drawing'),
-  pending('bim.roof', 'bim.item.roof', 'home'),
-  pending('bim.ceiling', 'bim.item.ceiling', 'grid'),
-  pending('bim.stair', 'bim.item.stair', 'arrayrect'),
+]);
+
+const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
+  pending('bim.stair', 'bim.item.stair', 'arrayrect', true),
   pending('bim.ramp', 'bim.item.ramp', 'align'),
+  pending('bim.railing', 'bim.item.railing', 'line'),
+]);
+
+const MODEL = panel('bim.model', 'bim.panel.model', [
+  pending('bim.floor', 'bim.item.floor', 'drawing', true),
+  pending('bim.ceiling', 'bim.item.ceiling', 'grid'),
+  pending('bim.roof', 'bim.item.roof', 'home'),
+  pending('bim.opening', 'bim.item.opening', 'rectang'),
 ]);
 
 const ROOMS = panel('bim.rooms', 'bim.panel.rooms', [
   pending('bim.room', 'bim.item.room', 'area', true),
   pending('bim.area', 'bim.item.area', 'area'),
+  pending('bim.color_scheme', 'bim.item.color_scheme', 'palette'),
 ]);
 
 const DATUM = panel('bim.datum', 'bim.panel.datum', [
@@ -95,27 +100,34 @@ const DATUM = panel('bim.datum', 'bim.panel.datum', [
   pending('bim.reference_plane', 'bim.item.reference_plane', 'axes'),
 ]);
 
-// Revit's contextual "Modify" tab is a selection-time surface we do not model;
-// the real generic editing commands keep a permanent panel on this tab instead
-// of a fake contextual tab.
-const MODIFY = panel('bim.modify', 'bim.panel.modify', [
-  { id: 'bim.move', labelKey: 'draw.kind.move', icon: 'move', command: 'MOVE' },
-  { id: 'bim.copy', labelKey: 'draw.kind.copy', icon: 'copy', command: 'COPY' },
-  { id: 'bim.rotate', labelKey: 'draw.kind.rotate', icon: 'rotate', command: 'ROTATE' },
-  { id: 'bim.mirror', labelKey: 'draw.kind.mirror', icon: 'mirror', command: 'MIRROR' },
-  { id: 'bim.arrayrect', labelKey: 'draw.kind.arrayrect', icon: 'arrayrect', command: 'ARRAYRECT' },
-  { id: 'bim.align', labelKey: 'draw.kind.align', icon: 'align', command: 'ALIGN' },
-  { id: 'bim.trim', labelKey: 'draw.kind.trim', icon: 'trim', command: 'TRIM' },
-  { id: 'bim.offset', labelKey: 'draw.kind.offset', icon: 'offset', command: 'OFFSET' },
-  { id: 'bim.erase', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
-  { id: 'bim.matchprop', labelKey: 'draw.kind.matchprop', icon: 'matchprop', command: 'MATCHPROP' },
-  // Real solid operations stand in for Revit's Join/Cut Geometry: they are the
-  // kernel's own boolean tools, not a claim that BIM joins are modelled.
-  { id: 'bim.union', labelKey: 'draw.kind.union', icon: 'dot', command: 'UNION' },
-  { id: 'bim.subtract', labelKey: 'draw.kind.subtract', icon: 'dot', command: 'SUBTRACT' },
-  { id: 'bim.intersect', labelKey: 'draw.kind.intersect', icon: 'dot', command: 'INTERSECT' },
-  { id: 'bim.slice', labelKey: 'draw.kind.slice', icon: 'trim', command: 'SLICE' },
+// Revit's Architecture tab opens with a Select panel: the idle Select tool plus
+// the real selection commands this build has. It is a permanent panel, not a
+// fake copy of the contextual tab (that one appears only with a selection).
+const SELECT = panel('bim.select', 'bim.panel.select', [
+  { id: 'bim.select_tool', labelKey: 'concept.tool.select', icon: 'select', action: SHELL_ACTIONS.select, large: true },
+  { id: 'bim.select_properties', labelKey: 'properties.panel', icon: 'properties', action: SHELL_ACTIONS.properties, large: true },
+  { id: 'bim.select_similar', labelKey: 'draw.kind.selectsimilar', icon: 'selectAll', command: 'SELECTSIMILAR' },
+  { id: 'bim.qselect', labelKey: 'draw.kind.qselect', icon: 'filter', command: 'QSELECT' },
 ]);
+
+// Revit's contextual "Modify" tab is a selection-time surface (see
+// `contextual.ts`), but every discipline tab also carries a permanent "Modify"
+// panel with the real generic edit run. These are the kernel's own commands, not
+// a claim that BIM joins are modelled.
+function modifyPanel(): RibbonPanel {
+  return panel('bim.modify', 'bim.panel.modify', [
+    { id: 'bim.move', labelKey: 'draw.kind.move', icon: 'move', command: 'MOVE' },
+    { id: 'bim.copy', labelKey: 'draw.kind.copy', icon: 'copy', command: 'COPY' },
+    { id: 'bim.rotate', labelKey: 'draw.kind.rotate', icon: 'rotate', command: 'ROTATE' },
+    { id: 'bim.mirror', labelKey: 'draw.kind.mirror', icon: 'mirror', command: 'MIRROR' },
+    { id: 'bim.arrayrect', labelKey: 'draw.kind.arrayrect', icon: 'arrayrect', command: 'ARRAYRECT' },
+    { id: 'bim.align', labelKey: 'draw.kind.align', icon: 'align', command: 'ALIGN' },
+    { id: 'bim.trim', labelKey: 'draw.kind.trim', icon: 'trim', command: 'TRIM' },
+    { id: 'bim.offset', labelKey: 'draw.kind.offset', icon: 'offset', command: 'OFFSET' },
+    { id: 'bim.erase', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
+    { id: 'bim.matchprop', labelKey: 'draw.kind.matchprop', icon: 'matchprop', command: 'MATCHPROP' },
+  ]);
+}
 
 // --- Structure ------------------------------------------------------------
 
@@ -141,6 +153,88 @@ const REINFORCEMENT = panel('bim.reinforcement', 'bim.panel.reinforcement', [
 const CONNECTIONS = panel('bim.connections', 'bim.panel.connections', [
   pending('bim.connection', 'bim.item.connection', 'dot', true),
   pending('bim.modify_connection', 'bim.item.modify_connection', 'settings'),
+]);
+
+// --- Steel ----------------------------------------------------------------
+//
+// Revit 2024+ ships a dedicated Steel tab. This build has no steel connection or
+// fabrication kernel, so every row is an explicit pending item under its own
+// sentence instead of a dead live button.
+const STEEL_CONNECTIONS = panel('bim.steel_connections', 'bim.panel.connections', [
+  pending('bim.structural_connection', 'bim.item.structural_connection', 'dot', true, 'bim.pending.steel'),
+  pending('bim.steel_automation', 'bim.item.steel_automation', 'settings', false, 'bim.pending.steel'),
+]);
+
+const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
+  pending('bim.plate', 'bim.item.plate', 'rectang', true, 'bim.pending.steel'),
+  pending('bim.bolts', 'bim.item.bolts', 'dot', false, 'bim.pending.steel'),
+  pending('bim.welds', 'bim.item.welds', 'line', false, 'bim.pending.steel'),
+]);
+
+const MODIFIERS = panel('bim.modifiers', 'bim.panel.modifiers', [
+  pending('bim.corner_cut', 'bim.item.corner_cut', 'trim', false, 'bim.pending.steel'),
+  pending('bim.cope', 'bim.item.cope', 'offset', false, 'bim.pending.steel'),
+  pending('bim.shorten', 'bim.item.shorten', 'stretch', false, 'bim.pending.steel'),
+]);
+
+const PARAMETRIC_CUTS = panel('bim.parametric_cuts', 'bim.panel.parametric_cuts', [
+  pending('bim.miter', 'bim.item.miter', 'trim', true, 'bim.pending.steel'),
+]);
+
+const WORK_PLANE = panel('bim.work_plane', 'bim.panel.work_plane', [
+  pending('bim.work_plane_set', 'bim.item.work_plane_set', 'axes', true, 'bim.pending.steel'),
+  pending('bim.work_plane_show', 'bim.item.work_plane_show', 'eye', false, 'bim.pending.steel'),
+]);
+
+// --- Precast --------------------------------------------------------------
+//
+// Revit's Precast tab follows Steel. No precast kernel exists here, so the tab
+// keeps the reference position with pending rows.
+const PRECAST_MODEL = panel('bim.precast_model', 'bim.panel.model', [
+  pending('bim.precast_element', 'bim.item.precast_element', 'rectang', true, 'bim.pending.precast'),
+]);
+
+const PRECAST_REINFORCEMENT = panel('bim.precast_reinforcement', 'bim.panel.reinforcement', [
+  pending('bim.precast_rebar', 'bim.item.precast_rebar', 'line', true, 'bim.pending.precast'),
+]);
+
+const PRECAST_CONNECTIONS = panel('bim.precast_connections', 'bim.panel.connections', [
+  pending('bim.precast_connection', 'bim.item.connection', 'dot', true, 'bim.pending.precast'),
+]);
+
+const SEGMENTATION = panel('bim.segmentation', 'bim.panel.segmentation', [
+  pending('bim.segmentation', 'bim.item.segmentation', 'grid', true, 'bim.pending.precast'),
+]);
+
+// --- Systems (MEP) --------------------------------------------------------
+//
+// Revit's Systems tab is the MEP discipline: mechanical, plumbing and
+// electrical. This build has no MEP element kernel at all, so every row is an
+// explicit pending item under its own sentence instead of a dead live button.
+
+const MECHANICAL = panel('bim.mechanical', 'bim.panel.mechanical', [
+  pending('bim.duct', 'bim.item.duct', 'polyline', true, 'bim.pending.mep'),
+  pending('bim.duct_fitting', 'bim.item.duct_fitting', 'offset', false, 'bim.pending.mep'),
+  pending('bim.mechanical_equipment', 'bim.item.mechanical_equipment', 'rectang', false, 'bim.pending.mep'),
+  pending('bim.hvac_zone', 'bim.item.hvac_zone', 'area', false, 'bim.pending.mep'),
+]);
+
+const PLUMBING = panel('bim.plumbing', 'bim.panel.plumbing', [
+  pending('bim.pipe', 'bim.item.pipe', 'line', true, 'bim.pending.mep'),
+  pending('bim.pipe_fitting', 'bim.item.pipe_fitting', 'align', false, 'bim.pending.mep'),
+  pending('bim.plumbing_fixture', 'bim.item.plumbing_fixture', 'dot', false, 'bim.pending.mep'),
+]);
+
+const ELECTRICAL = panel('bim.electrical', 'bim.panel.electrical', [
+  pending('bim.cable_tray', 'bim.item.cable_tray', 'polyline', true, 'bim.pending.mep'),
+  pending('bim.conduit', 'bim.item.conduit', 'line', false, 'bim.pending.mep'),
+  pending('bim.electrical_equipment', 'bim.item.electrical_equipment', 'rectang', false, 'bim.pending.mep'),
+  pending('bim.lighting_fixture', 'bim.item.lighting_fixture', 'sun', false, 'bim.pending.mep'),
+]);
+
+const SYSTEMS_CHECK = panel('bim.systems_check', 'bim.panel.systems_check', [
+  pending('bim.system_browser', 'bim.item.system_browser', 'filter', true, 'bim.pending.mep'),
+  pending('bim.check_systems', 'bim.item.check_systems', 'check', false, 'bim.pending.mep'),
 ]);
 
 // --- Insert ---------------------------------------------------------------
@@ -192,10 +286,18 @@ const TAG = panel('bim.tag', 'bim.panel.tag', [
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
 ]);
 
+const SYMBOL = panel('bim.symbol', 'bim.panel.symbol', [
+  pending('bim.symbol', 'bim.item.symbol', 'filter', true),
+]);
+
 const DETAIL = panel('bim.detail', 'bim.panel.detail', [
   { id: 'bim.detail_line', labelKey: 'draw.kind.line', icon: 'line', command: 'LINE', large: true },
   { id: 'bim.hatch', labelKey: 'draw.kind.hatch', icon: 'hatch', command: 'HATCH', large: true },
   { id: 'bim.revcloud', labelKey: 'draw.kind.revcloud', icon: 'polyline', command: 'REVCLOUD' },
+]);
+
+const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
+  pending('bim.color_fill_legend', 'bim.item.color_fill_legend', 'palette', true),
 ]);
 
 // --- Analyze --------------------------------------------------------------
@@ -203,6 +305,7 @@ const DETAIL = panel('bim.detail', 'bim.panel.detail', [
 const SCHEDULES = panel('bim.schedules', 'bim.panel.schedules', [
   { id: 'bim.browse', labelKey: 'bim.panel', icon: 'bim', action: BIM_ACTION, large: true },
   pending('bim.schedule', 'bim.item.schedule', 'properties', true),
+  pending('bim.material_takeoff', 'bim.item.material_takeoff', 'properties', false),
 ]);
 
 const MEASURE = panel('bim.measure', 'bim.panel.measure', [
@@ -224,6 +327,12 @@ const MASSING = panel('bim.massing', 'bim.panel.massing', [
   { id: 'bim.sweep', labelKey: 'draw.kind.sweep', icon: 'spline', command: 'SWEEP' },
   { id: 'bim.loft', labelKey: 'draw.kind.loft', icon: 'polyline', command: 'LOFT' },
   pending('bim.mass_insitu', 'bim.item.mass_insitu', 'bim'),
+]);
+
+const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
+  pending('bim.wall_by_face', 'bim.item.wall_by_face', 'rectang', true),
+  pending('bim.roof_by_face', 'bim.item.roof_by_face', 'home'),
+  pending('bim.curtain_by_face', 'bim.item.curtain_by_face', 'grid'),
 ]);
 
 const SITE = panel('bim.site', 'bim.panel.site', [
@@ -268,6 +377,20 @@ const GRAPHICS = panel('bim.graphics', 'bim.panel.graphics', [
   { id: 'bim.clean_screen', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: SHELL_ACTIONS.cleanScreen },
 ]);
 
+// Revit's Create panel: the real view-creation commands this build has. A
+// Walkthrough is the camera walk (`WALK`), a section is the section plane, and
+// `PLAN` returns the view to the plan orientation. Elevation, callout and
+// duplicate-view remain explicit pending rows.
+const CREATE = panel('bim.create', 'bim.panel.create', [
+  { id: 'bim.camera', labelKey: 'draw.kind.camera', icon: 'view', command: 'CAMERA', large: true },
+  { id: 'bim.walkthrough', labelKey: 'draw.kind.walk', icon: 'pan', command: 'WALK' },
+  { id: 'bim.section', labelKey: 'concept.tool.section_plane', icon: 'view', command: 'SECTIONPLANE' },
+  { id: 'bim.plan', labelKey: 'bim.item.plan_view', icon: 'viewTop', command: 'PLAN' },
+  pending('bim.elevation', 'bim.item.elevation', 'viewFront'),
+  pending('bim.callout', 'bim.item.callout', 'rectang'),
+  pending('bim.duplicate_view', 'bim.item.duplicate_view', 'copy'),
+]);
+
 const NAVIGATE = panel('bim.navigate', 'bim.panel.navigate', [
   { id: 'bim.orbit', labelKey: 'view.orbit_label', icon: 'orbit', command: 'ORBIT', large: true },
   { id: 'bim.pan', labelKey: 'toolbar.pan', icon: 'pan', command: 'PAN' },
@@ -278,14 +401,18 @@ const NAVIGATE = panel('bim.navigate', 'bim.panel.navigate', [
   { id: 'bim.switch2d3d', labelKey: 'ribbon.command.view_switch2d3d', icon: 'view', command: 'SWITCH2D3D' },
 ]);
 
-const STANDARD = panel('bim.standard_views', 'bim.panel.standard_views', standardViewItems());
-
 const WINDOWS = panel('bim.windows', 'bim.panel.windows', [
   { id: 'bim.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', large: true },
   // Revit's View > Windows panel hosts User Interface (Properties/Project
   // Browser visibility). This chrome has one tray slot, so the same place owns
   // showing/hiding it; the tray's own header runs the identical action.
   { id: 'bim.domain_tray', labelKey: 'domain.tray_toggle', icon: 'menu', action: SHELL_ACTIONS.domainTray },
+]);
+
+// Revit's Visibility/Graphics lives on the View tab. The real surface for that
+// state in this build is the Layers palette, so the row opens it by name.
+const VISIBILITY = panel('bim.visibility_graphics', 'bim.panel.visibility', [
+  { id: 'bim.visibility', labelKey: 'bim.panel.visibility', icon: 'layers', command: 'LAYER', large: true },
 ]);
 
 // --- Manage ---------------------------------------------------------------
@@ -308,25 +435,45 @@ const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
   { id: 'bim.sysvdlg', labelKey: 'draw.kind.sysvdlg', icon: 'terminal', command: 'SYSVDLG' },
 ]);
 
+const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settings', [
+  { id: 'bim.units', labelKey: 'bim.item.project_units', icon: 'distance', command: 'UNITS', large: true },
+  pending('bim.phasing', 'bim.item.phasing', 'layers'),
+]);
+
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [
   { id: 'bim.layers', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
   { id: 'bim.block_list', labelKey: 'draw.kind.block_list', icon: 'properties', command: 'BLOCK?' },
 ]);
 
-/** The ten tabs, in the reference order: File first, then the nine Revit tabs. */
+// --- Add-Ins --------------------------------------------------------------
+//
+// The reference application's last tab lists loaded third-party add-ins. This
+// build's extension surface is the plugin page of the Options dialog, which is a
+// real entry; a Revit add-in manifest is not modelled, so that row names the
+// missing manifest kernel instead of pretending to load one.
+const EXTERNAL = panel('bim.external', 'bim.panel.external', [
+  { id: 'bim.addin_manager', labelKey: 'bim.item.addin_manager', icon: 'settings', action: SHELL_ACTIONS.plugins, large: true },
+  pending('bim.addin_manifest', 'bim.item.addin_manifest', 'reference', false, 'bim.pending.addins'),
+]);
+
+/** The fourteen tabs, in the reference order: File first, then the thirteen Revit tabs. */
 export const BIM_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   // The reference application's File tab is the first tab and is accented; the
   // band opens on the first non-accented tab (`DomainRibbonBand`), like the
   // drafting ribbon opens on `home` rather than `file`. The shared `DOMAIN_PANEL`
   // is the one application-domain entry every profile puts under File.
   { id: 'bim.file', labelKey: 'bim.tab.file', accent: true, panels: [FILE, DOMAIN_PANEL] },
-  tab('bim.architecture', 'bim.tab.architecture', [BUILD, ROOMS, DATUM, MODIFY]),
-  tab('bim.structure', 'bim.tab.structure', [FRAMING, FOUNDATION, REINFORCEMENT, CONNECTIONS]),
+  tab('bim.architecture', 'bim.tab.architecture', [SELECT, BUILD, CIRCULATION, MODEL, ROOMS, DATUM, modifyPanel()]),
+  tab('bim.structure', 'bim.tab.structure', [FRAMING, FOUNDATION, REINFORCEMENT, CONNECTIONS, modifyPanel()]),
+  tab('bim.steel', 'bim.tab.steel', [STEEL_CONNECTIONS, FABRICATION, MODIFIERS, PARAMETRIC_CUTS, WORK_PLANE]),
+  tab('bim.precast', 'bim.tab.precast', [PRECAST_MODEL, PRECAST_REINFORCEMENT, PRECAST_CONNECTIONS, SEGMENTATION]),
+  tab('bim.systems', 'bim.tab.systems', [MECHANICAL, PLUMBING, ELECTRICAL, SYSTEMS_CHECK]),
   tab('bim.insert', 'bim.tab.insert', [LINK, IMPORT, FAMILY, LIBRARY]),
-  tab('bim.annotate', 'bim.tab.annotate', [DIMENSION, TEXT, TAG, DETAIL]),
+  tab('bim.annotate', 'bim.tab.annotate', [DIMENSION, TEXT, TAG, SYMBOL, DETAIL, COLOR_FILL]),
   tab('bim.analyze', 'bim.tab.analyze', [SCHEDULES, MEASURE, SPACES]),
-  tab('bim.massing', 'bim.tab.massing', [MASSING, SITE]),
+  tab('bim.massing', 'bim.tab.massing', [MASSING, MODEL_BY_FACE, SITE]),
   tab('bim.collaborate', 'bim.tab.collaborate', [COORDINATION, WORKSHARING, LINK_MODELS]),
-  tab('bim.view', 'bim.tab.view', [BIM_VIEWS, GRAPHICS, NAVIGATE, STANDARD, WINDOWS]),
-  tab('bim.manage', 'bim.tab.manage', [PARAMETERS, PROJECT, SETTINGS, INQUIRY]),
+  tab('bim.view', 'bim.tab.view', [BIM_VIEWS, GRAPHICS, CREATE, NAVIGATE, VISIBILITY, WINDOWS]),
+  tab('bim.manage', 'bim.tab.manage', [PARAMETERS, PROJECT, PROJECT_SETTINGS, SETTINGS, INQUIRY]),
+  tab('bim.addins', 'bim.tab.addins', [EXTERNAL]),
 ]);

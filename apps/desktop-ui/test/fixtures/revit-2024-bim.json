@@ -3,13 +3,17 @@
     "bim.file",
     "bim.architecture",
     "bim.structure",
+    "bim.steel",
+    "bim.precast",
+    "bim.systems",
     "bim.insert",
     "bim.annotate",
     "bim.analyze",
     "bim.massing",
     "bim.collaborate",
     "bim.view",
-    "bim.manage"
+    "bim.manage",
+    "bim.addins"
   ],
   "tabs": {
     "bim.file": [
@@ -17,7 +21,10 @@
       "domain"
     ],
     "bim.architecture": [
+      "bim.select",
       "bim.build",
+      "bim.circulation",
+      "bim.model",
       "bim.rooms",
       "bim.datum",
       "bim.modify"
@@ -26,7 +33,27 @@
       "bim.framing",
       "bim.foundation",
       "bim.reinforcement",
-      "bim.connections"
+      "bim.connections",
+      "bim.modify"
+    ],
+    "bim.steel": [
+      "bim.steel_connections",
+      "bim.fabrication",
+      "bim.modifiers",
+      "bim.parametric_cuts",
+      "bim.work_plane"
+    ],
+    "bim.precast": [
+      "bim.precast_model",
+      "bim.precast_reinforcement",
+      "bim.precast_connections",
+      "bim.segmentation"
+    ],
+    "bim.systems": [
+      "bim.mechanical",
+      "bim.plumbing",
+      "bim.electrical",
+      "bim.systems_check"
     ],
     "bim.insert": [
       "bim.link",
@@ -38,7 +65,9 @@
       "bim.dimension",
       "bim.text",
       "bim.tag",
-      "bim.detail"
+      "bim.symbol",
+      "bim.detail",
+      "bim.color_fill"
     ],
     "bim.analyze": [
       "bim.schedules",
@@ -47,6 +76,7 @@
     ],
     "bim.massing": [
       "bim.massing",
+      "bim.model_by_face",
       "bim.site"
     ],
     "bim.collaborate": [
@@ -57,15 +87,20 @@
     "bim.view": [
       "bim.views",
       "bim.graphics",
+      "bim.create",
       "bim.navigate",
-      "bim.standard_views",
+      "bim.visibility_graphics",
       "bim.windows"
     ],
     "bim.manage": [
       "bim.parameters",
       "bim.project",
+      "bim.project_settings",
       "bim.settings",
       "bim.inquiry"
+    ],
+    "bim.addins": [
+      "bim.external"
     ]
   },
   "tray": [
@@ -77,21 +112,39 @@
     "bim.instructor"
   ],
   "pendingTools": [
+    "bim.addin_manifest",
     "bim.area",
     "bim.beam",
+    "bim.bolts",
     "bim.brace",
     "bim.building_pad",
+    "bim.cable_tray",
+    "bim.callout",
     "bim.ceiling",
+    "bim.check_systems",
+    "bim.color_fill_legend",
+    "bim.color_scheme",
     "bim.column",
+    "bim.conduit",
     "bim.connection",
     "bim.coordination_review",
+    "bim.cope",
     "bim.copy_monitor",
+    "bim.corner_cut",
     "bim.cover",
+    "bim.curtain_by_face",
     "bim.door",
+    "bim.duct",
+    "bim.duct_fitting",
+    "bim.duplicate_view",
+    "bim.electrical_equipment",
+    "bim.elevation",
     "bim.floor",
     "bim.grid",
+    "bim.hvac_zone",
     "bim.isolated_foundation",
     "bim.level",
+    "bim.lighting_fixture",
     "bim.link_ifc",
     "bim.link_ifc_model",
     "bim.link_revit",
@@ -100,26 +153,50 @@
     "bim.load_family_type",
     "bim.mass_insitu",
     "bim.material_tag",
+    "bim.material_takeoff",
+    "bim.mechanical_equipment",
+    "bim.miter",
     "bim.modify_connection",
+    "bim.opening",
+    "bim.phasing",
     "bim.pile_foundation",
+    "bim.pipe",
+    "bim.pipe_fitting",
+    "bim.plate",
+    "bim.plumbing_fixture",
+    "bim.precast_connection",
+    "bim.precast_element",
+    "bim.precast_rebar",
+    "bim.railing",
     "bim.ramp",
     "bim.rebar",
     "bim.rebar_set",
     "bim.reference_plane",
     "bim.reload_latest",
     "bim.roof",
+    "bim.roof_by_face",
     "bim.room",
     "bim.schedule",
+    "bim.segmentation",
+    "bim.shorten",
     "bim.site_split",
     "bim.space",
     "bim.stair",
+    "bim.steel_automation",
+    "bim.structural_connection",
+    "bim.symbol",
     "bim.sync",
+    "bim.system_browser",
     "bim.tag",
     "bim.toposurface",
     "bim.truss",
     "bim.wall",
+    "bim.wall_by_face",
     "bim.wall_foundation",
+    "bim.welds",
     "bim.window",
+    "bim.work_plane_set",
+    "bim.work_plane_show",
     "bim.worksets",
     "bim.zone"
   ]

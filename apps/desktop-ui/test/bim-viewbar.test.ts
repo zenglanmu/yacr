@@ -1,0 +1,155 @@
+// BIM View Control Bar: the pure control model.
+//
+// The rendered bar is only as honest as this list: each row must be exactly one
+// live dispatch line or one pending explanation, the pending rows must be
+// disabled, and an unrecognised visual style or unreadable shadow record must not
+// turn into a guessed toggle. These tests walk the model without a DOM.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  VIEWBAR_ORDER,
+  itemEnabled,
+  nextStyleToken,
+  shadowsToggleCommand,
+  viewBarDisabledReason,
+  viewBarItems,
+  visualStyleReadout,
+  visualStyleToggleCommand,
+} from '../src/domains/bim/viewbar-model.ts';
+
+const SHADOWS_ON = { phase: 'ready', enabled: true } as const;
+const SHADOWS_OFF = { phase: 'ready', enabled: false } as const;
+
+function items(overrides: Record<string, unknown> = {}) {
+  return viewBarItems({
+    visualStyle: 'SHADED',
+    shadows: SHADOWS_ON,
+    ...overrides,
+  });
+}
+
+function byId(id: string, overrides: Record<string, unknown> = {}) {
+  const item = items(overrides).find(entry => entry.id === id);
+  assert.ok(item, `missing control ${id}`);
+  return item;
+}
+
+test('the control list is in the lane order', () => {
+  assert.deepEqual(items().map(item => item.id), [
+    'scale',
+    'detail',
+    'visualStyle',
+    'shadows',
+    'crop',
+    'hide',
+    'isolate',
+    'unhide',
+  ]);
+  assert.deepEqual([...VIEWBAR_ORDER], [
+    'scale',
+    'detail',
+    'visualStyle',
+    'shadows',
+    'crop',
+    'hide',
+    'isolate',
+    'unhide',
+  ]);
+});
+
+test('every item has exactly one of command and pendingKey', () => {
+  const states = [
+    items(),
+    items({ visualStyle: 'SKETCHY' }),
+    items({ visualStyle: null }),
+    items({ shadows: { phase: 'loading', enabled: null } }),
+    items({ shadows: { phase: 'error', enabled: null } }),
+  ];
+  for (const list of states) {
+    for (const item of list) {
+      assert.equal(
+        (item.command !== null) !== (item.pendingKey !== null),
+        true,
+        `${item.id} must carry exactly one dispatch or pending key`,
+      );
+    }
+  }
+});
+
+test('an unknown visual style is never guessed', () => {
+  assert.deepEqual(visualStyleReadout('SHADED'), { token: 'SHADED', raw: 'SHADED' });
+  assert.deepEqual(visualStyleReadout('SKETCHY'), { token: null, raw: 'SKETCHY' });
+  assert.deepEqual(visualStyleReadout('  '), { token: null, raw: null });
+  assert.deepEqual(visualStyleReadout(null), { token: null, raw: null });
+  assert.equal(visualStyleToggleCommand('SKETCHY'), null);
+  assert.equal(visualStyleToggleCommand(undefined), null);
+
+  const unknown = byId('visualStyle', { visualStyle: 'SKETCHY' });
+  assert.equal(unknown.command, null);
+  assert.equal(unknown.pendingKey, 'bim.viewbar.visual_style.unreadable');
+});
+
+test('pending rows are disabled even when every command is admitted', () => {
+  const pending = items({ visualStyle: 'SKETCHY', shadows: { phase: 'error', enabled: null } })
+    .filter(item => item.pendingKey !== null);
+  assert.deepEqual(pending.map(item => item.id), [
+    'scale',
+    'detail',
+    'visualStyle',
+    'shadows',
+    'crop',
+  ]);
+  for (const item of pending) {
+    assert.equal(itemEnabled(item, () => true), false, `${item.id} must stay disabled`);
+    assert.equal(viewBarDisabledReason(item, () => true), 'pending');
+  }
+});
+
+test('a live row follows the shell admission', () => {
+  const hide = byId('hide');
+  assert.equal(itemEnabled(hide, command => command === 'HIDEOBJECTS'), true);
+  assert.equal(itemEnabled(hide, () => false), false);
+  assert.equal(viewBarDisabledReason(hide, () => false), 'unavailable');
+});
+
+test('the dispatch lines are exact', () => {
+  assert.equal(byId('visualStyle', { visualStyle: 'WIREFRAME' }).command, 'VSCURRENT SHADED');
+  assert.equal(byId('visualStyle', { visualStyle: 'SHADED' }).command, 'VSCURRENT WIREFRAME');
+  assert.equal(nextStyleToken('SHADED'), 'WIREFRAME');
+  assert.equal(nextStyleToken('WIREFRAME'), 'SHADED');
+
+  assert.equal(byId('shadows', { shadows: SHADOWS_ON }).command, 'SHADOWS OFF');
+  assert.equal(byId('shadows', { shadows: SHADOWS_OFF }).command, 'SHADOWS ON');
+  assert.equal(shadowsToggleCommand(SHADOWS_ON), 'SHADOWS OFF');
+  assert.equal(shadowsToggleCommand(SHADOWS_OFF), 'SHADOWS ON');
+
+  assert.equal(byId('hide').command, 'HIDEOBJECTS');
+  assert.equal(byId('isolate').command, 'ISOLATEOBJECTS');
+  assert.equal(byId('unhide').command, 'UNISOLATEOBJECTS');
+  // The section plane belongs to the View tab's Create panel, not this bar:
+  // Revit's view control bar has no section-box button.
+  assert.equal(items().some(entry => entry.command === 'SECTIONPLANE'), false);
+});
+
+test('an unreadable shadow record has no toggle and names the state', () => {
+  for (const shadows of [
+    { phase: 'loading', enabled: null },
+    { phase: 'error', enabled: null },
+  ] as const) {
+    assert.equal(shadowsToggleCommand(shadows), null);
+    const item = byId('shadows', { shadows });
+    assert.equal(item.command, null);
+    assert.ok(item.pendingKey?.startsWith('bim.viewbar.shadows.'));
+    assert.equal(itemEnabled(item, () => true), false);
+  }
+});
+
+test('the three missing capabilities name their own pending key', () => {
+  assert.equal(byId('scale').pendingKey, 'bim.viewbar.scale.pending');
+  assert.equal(byId('detail').pendingKey, 'bim.viewbar.detail.pending');
+  assert.equal(byId('crop').pendingKey, 'bim.viewbar.crop.pending');
+  for (const id of ['scale', 'detail', 'crop']) {
+    assert.equal(byId(id).command, null);
+    assert.ok(byId(id).pendingKey?.startsWith('bim.viewbar.'));
+  }
+});

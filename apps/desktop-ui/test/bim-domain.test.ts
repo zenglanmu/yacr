@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog } from './helpers.ts';
 import { BIM_RIBBON_TABS } from '../src/domains/bim/ribbon.ts';
+import { bimContextualTab } from '../src/domains/bim/contextual.ts';
 import { BIM_TRAY } from '../src/domains/bim/tray.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
@@ -41,7 +42,7 @@ function allItems(tabs: readonly RibbonTab[]): readonly RibbonItem[] {
   return allPanels(tabs).flatMap(panel => [...panel.items]);
 }
 
-test('the ten tabs (File + the nine reference tabs) and their panel order are the reference order', async () => {
+test('the fourteen tabs (File + the thirteen reference tabs) and their panel order are the reference order', async () => {
   const expected = await fixture();
   assert.deepEqual(BIM_RIBBON_TABS.map(tab => tab.id), expected.ribbonOrder);
   for (const tab of BIM_RIBBON_TABS) {
@@ -67,6 +68,57 @@ test('the View tab owns showing/hiding the tray', () => {
   assert.equal(item?.pendingKey, undefined);
 });
 
+test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position and stay honest', () => {
+  const ids = BIM_RIBBON_TABS.map(tab => tab.id);
+  const at = (id: string) => ids.indexOf(id);
+  assert.ok(at('bim.structure') < at('bim.steel'), 'Steel follows Structure');
+  assert.ok(at('bim.steel') < at('bim.precast'), 'Precast follows Steel');
+  assert.ok(at('bim.precast') < at('bim.systems'), 'Systems follows Precast');
+  assert.ok(at('bim.systems') < at('bim.insert'), 'Systems precedes Insert');
+  assert.equal(ids.at(-1), 'bim.addins', 'Add-Ins is the last tab');
+  const systems = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.systems');
+  const systemsItems = systems?.panels.flatMap(panel => [...panel.items]) ?? [];
+  assert.ok(systemsItems.length >= 10, 'the MEP tab keeps its tool rows');
+  assert.ok(systemsItems.every(item => item.pendingKey === 'bim.pending.mep'),
+    'every MEP tool names the missing MEP kernel');
+  const pendingTabs: readonly (readonly [string, string])[] = [
+    ['bim.steel', 'bim.pending.steel'],
+    ['bim.precast', 'bim.pending.precast'],
+  ];
+  for (const [tabId, pendingKey] of pendingTabs) {
+    const tab = BIM_RIBBON_TABS.find(entry => entry.id === tabId);
+    const items = tab?.panels.flatMap(panel => [...panel.items]) ?? [];
+    assert.ok(items.length > 0, `${tabId} keeps its tool rows`);
+    assert.ok(items.every(item => item.pendingKey === pendingKey),
+      `every ${tabId} tool names its missing kernel`);
+  }
+  const addins = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.addins');
+  const addinItems = addins?.panels.flatMap(panel => [...panel.items]) ?? [];
+  assert.equal(addinItems.find(item => item.id === 'bim.addin_manager')?.action, SHELL_ACTIONS.plugins);
+  assert.equal(addinItems.find(item => item.id === 'bim.addin_manifest')?.pendingKey, 'bim.pending.addins');
+});
+
+test('the contextual Modify tab appears only with a selection and appends last', async () => {
+  const { BIM_CONTEXTUAL_TAB_ID, bimContextualTab, withBimContextualTab } = await import('../src/domains/bim/contextual.ts');
+  assert.equal(bimContextualTab(null), null);
+  assert.equal(bimContextualTab({ count: 0, empty: true }), null);
+  const tab = bimContextualTab({ count: 2, empty: false });
+  assert.ok(tab);
+  assert.equal(tab.id, BIM_CONTEXTUAL_TAB_ID);
+  assert.equal(tab.contextual, true);
+  assert.deepEqual(tab.panels.map(panel => panel.id), [
+    'bim.context.select', 'bim.context.modify', 'bim.context.geometry', 'bim.context.clipboard',
+  ]);
+  const commands = tab.panels.flatMap(panel => panel.items).map(item => item.command);
+  for (const expected of ['MOVE', 'COPY', 'ROTATE', 'ERASE', 'UNION', 'CUTCLIP', 'PASTECLIP', 'SELECTSIMILAR']) {
+    assert.ok(commands.includes(expected), `contextual tab is missing ${expected}`);
+  }
+  const withTab = withBimContextualTab(BIM_RIBBON_TABS, { count: 1, empty: false });
+  assert.equal(withTab.length, BIM_RIBBON_TABS.length + 1);
+  assert.equal(withTab.at(-1)?.id, BIM_CONTEXTUAL_TAB_ID);
+  assert.equal(withBimContextualTab(BIM_RIBBON_TABS, { count: 0, empty: true }), BIM_RIBBON_TABS);
+});
+
 test('the tray carries the documented panel list', async () => {
   const expected = await fixture();
   assert.deepEqual(BIM_TRAY.map(panel => panel.id), expected.tray);
@@ -81,7 +133,9 @@ test('every item is either exactly one dispatch token or an explicit pending sen
   for (const id of ['CUTCLIP', 'COPYCLIP', 'PASTECLIP']) knownCommands.add(id);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   const actions = new Set<string>([...Object.values(SHELL_ACTIONS), BIM_ACTION]);
-  for (const item of allItems(BIM_RIBBON_TABS)) {
+  const contextual = bimContextualTab({ count: 1, empty: false });
+  const items = [...allItems(BIM_RIBBON_TABS), ...(contextual ? contextual.panels.flatMap(panel => [...panel.items]) : [])];
+  for (const item of items) {
     const tokens = [
       typeof item.command === 'string' ? item.command : null,
       typeof item.standardView === 'string' ? item.standardView : null,
@@ -118,10 +172,13 @@ test('the pending tool set is exactly the BIM tools this kernel cannot run', asy
 });
 
 test('every label, title and pending sentence resolves in both catalogs', async () => {
+  const { bimContextualTab } = await import('../src/domains/bim/contextual.ts');
+  const contextual = bimContextualTab({ count: 1, empty: false });
+  const tabs = contextual ? [...BIM_RIBBON_TABS, contextual] : BIM_RIBBON_TABS;
   const keys = new Set<string>();
-  for (const tab of BIM_RIBBON_TABS) keys.add(tab.labelKey);
-  for (const panel of allPanels(BIM_RIBBON_TABS)) keys.add(panel.titleKey);
-  for (const item of allItems(BIM_RIBBON_TABS)) {
+  for (const tab of tabs) keys.add(tab.labelKey);
+  for (const panel of tabs.flatMap(tab => [...tab.panels])) keys.add(panel.titleKey);
+  for (const item of tabs.flatMap(tab => tab.panels.flatMap(panel => [...panel.items]))) {
     keys.add(item.labelKey);
     if (item.hintKey) keys.add(item.hintKey);
     if (item.pendingKey) keys.add(item.pendingKey);

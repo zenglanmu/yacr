@@ -171,6 +171,13 @@ export interface RibbonTab {
   readonly accent?: boolean;
   /** Optional tab glyph (the domain bands' icon + label tab, not the drafting strip). */
   readonly icon?: string;
+  /**
+   * A selection-time tab (Revit's contextual "Modify"). The band opens it when
+   * it appears and falls back to the first permanent tab when it goes away; a
+   * permanent tab never sets this flag. Presentation-only: the tab's dispatch
+   * still goes through the same shared admission.
+   */
+  readonly contextual?: boolean;
   readonly panels: readonly RibbonPanel[];
 }
 

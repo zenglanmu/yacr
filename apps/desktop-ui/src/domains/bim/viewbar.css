@@ -1,0 +1,119 @@
+/* BIM View Control Bar.
+ *
+ * A compact absolute overlay at the lower-left of `.workspace__canvas`, the
+ * Revit View Control Bar's position. It is deliberately not a layout row: its
+ * height and width never reach the host's partition measurement, and only the
+ * bar's own bounds take pointer input. The palette layer (z-index 10) and the
+ * navigation dock still paint above it (bar is z-index 7, just above the CAD
+ * carriers and below the palettes).
+ */
+.bim-viewbar {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 20px);
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome-3);
+  box-shadow: 0 1px 5px rgba(var(--shadow-rgb), .35);
+  pointer-events: auto;
+}
+
+.bim-viewbar__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bim-viewbar__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.bim-viewbar__button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.bim-viewbar__button:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.bim-viewbar__button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.bim-viewbar__button:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+/* A live toggle keeps the accent as its "on" state. */
+.bim-viewbar__button.is-on {
+  color: var(--accent);
+  background: var(--hover);
+}
+
+/* Pending controls are visibly disabled even when the carrier would otherwise
+ * service a command: the dashed frame and the reduced weight say "no data",
+ * while the tooltip names the capability that is missing. */
+.bim-viewbar__button.is-pending {
+  border-style: dashed;
+  border-color: var(--line);
+  opacity: .55;
+}
+
+.bim-viewbar__readout {
+  max-width: 9ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.bim-viewbar__note {
+  max-width: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.bim-viewbar__note.is-error {
+  color: var(--danger);
+}
+
+.bim-viewbar__sep {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 4px;
+  background: var(--line);
+}
+
+/* The compact layout has no desktop drawing-area chrome; the component also
+ * gates itself on `shell.mobile`, and this rule is the defensive duplicate. */
+:root[data-layout="mobile"] .bim-viewbar {
+  display: none;
+}

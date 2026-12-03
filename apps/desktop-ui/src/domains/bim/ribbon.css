@@ -1,0 +1,529 @@
+/* BIM domain ribbon — the Revit-style light ribbon.
+ *
+ * Loaded for the BIM profile only, and scoped twice on every rule:
+ *
+ *   :root[data-domain="bim"]   the profile switch on <html>
+ *   .domain-ribbon             the band container `DomainRibbonBand` renders
+ *
+ * `cad2d` has no `data-domain` attribute, `concept` renders a menubar, and
+ * `mechanical` reports its own value, so all three keep the drafting chrome.
+ *
+ * The structure is entirely the shared renderer's (no JSX, icon or model edit):
+ * `section.ribbon-panel` → `.ribbon-panel__body` holding
+ * `.ribbon-panel__group.is-large` / `.is-small` clusters, plus a
+ * `.ribbon-panel__title` footer. The tab strip is `.ribbon__tabs` with
+ * `.ribbon-tab` buttons (the first one carries `.is-accent`: the File block).
+ *
+ * What this file changes, relative to the drafting ribbon:
+ *   * the strip is grey and the band is one step lighter; the active tab is
+ *     painted as the band's own page, joined to it across the strip's hairline,
+ *     with the reference's 2px accent on its TOP edge;
+ *   * File is a filled blue block at the far left instead of a tinted label;
+ *   * panel titles are centred, and small buttons show their label beside the
+ *     glyph (the drafting band hides it), three compact rows per column.
+ *
+ * The band height stays a single fixed token for every tab: switching tabs must
+ * never reflow the chrome or the CAD partition rect the host samples. Only the
+ * BIM scope raises it; the drafting ribbon keeps 92px.
+ */
+
+:root[data-domain="bim"] {
+  /* Geometry. A taller band than the drafting ribbon because a small row now
+     carries visible text and the reference gives the title row its own line. */
+  --ribbon-bar-h: 30px;
+  --ribbon-h: 110px;
+
+  /* Surfaces: the strip sits between the title bar and the band, so the band
+     must read lighter than the strip for the active tab to join it. */
+  --bim-strip-bg: #e3e5e8;
+  --bim-band-bg: #f6f7f8;
+  --bim-face: #ffffff;
+  --bim-panel-rule: #d5d8dc;
+  --bim-edge: #c2c7cd;
+
+  /* Interaction: a blue-grey wash and its hairline, never a saturated fill, so
+     a hovered tool still reads as chrome and the glyph stays the focus. */
+  --bim-hover-bg: #e9eff7;
+  --bim-hover-edge: #b9c8d9;
+  --bim-pressed-bg: #d8e4f2;
+  --bim-active-bg: #e2edfa;
+  --bim-active-edge: #a8bfd8;
+
+  /* The File block: a deep, accessible blue (white label ≈ 6.5:1), with a
+     darker active step and a near-black bottom edge to lift it off the strip. */
+  --bim-file-bg: #2b7bb3;
+  --bim-file-hover: #266d9f;
+  --bim-file-active: #21608d;
+  --bim-file-edge: #1a4f75;
+
+  /* Line glyphs get one blue-steel ink so a large cell reads as a drawn icon,
+     not as body text; labels keep the shared text tokens. */
+  --bim-icon: #36536f;
+  --bim-tab-accent: #1f6fb2;
+
+  /* Revit paints the selection-time contextual tab green. */
+  --bim-contextual-bg: #87b340;
+  --bim-contextual-hover: #7aa838;
+  --bim-contextual-active: #6f9a32;
+  --bim-contextual-edge: #5d8229;
+}
+
+/* Region + tab strip ----------------------------------------------------- */
+
+/* The band is the base fill of the whole region; the strip paints over it. */
+:root[data-domain="bim"] .domain-ribbon {
+  background: var(--bim-band-bg);
+  border-bottom-color: var(--bim-edge);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon__tabs {
+  /* No left padding: the File block is flush with the window's leading edge. */
+  align-items: stretch;
+  gap: 1px;
+  padding: 0 8px 0 0;
+  background: var(--bim-strip-bg);
+  border-bottom: 1px solid var(--bim-edge);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab {
+  height: 100%;
+  padding: 0 13px;
+  border: 0;
+  /* The accent lives on the top edge, exactly as the reference draws it; the
+     transparent border reserves that 2px on every tab so labels stay aligned. */
+  border-top: 2px solid transparent;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .25px;
+  white-space: nowrap;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab:hover:not(.is-active) {
+  /* A step down from the strip, not up: a hover must never read as the white
+     active page. */
+  background: rgba(31, 48, 71, .055);
+  color: var(--text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-active {
+  /* The band's own page: same fill, so the two read as one surface. Every tab
+     keeps the same weight, so selecting one never resizes the strip. */
+  position: relative;
+  background: var(--bim-band-bg);
+  border-top-color: var(--bim-tab-accent);
+  color: var(--text);
+}
+
+/* Cover the strip's bottom hairline under the active tab only: this is what
+   makes the tab and the band below it read as one continuous page. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--bim-band-bg);
+  pointer-events: none;
+}
+
+/* File: the application-menu block. Filled, white, and wider than a tab so it
+   reads as a separate affordance rather than as the first in a row of tabs. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent {
+  margin-right: 6px;
+  padding: 0 16px;
+  border-radius: 0;
+  background: var(--bim-file-bg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 var(--bim-file-edge);
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: .3px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .18);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent:hover:not(.is-active) {
+  background: var(--bim-file-hover);
+  color: #ffffff;
+}
+
+/* Open File: the block darkens and grows a band-coloured bottom edge, which
+   seats it on the page below instead of leaving it floating above the band. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent.is-active {
+  background: var(--bim-file-active);
+  box-shadow: inset 0 -2px 0 var(--bim-band-bg);
+  color: #ffffff;
+}
+
+/* The generic "join the band" strip would paint a light band line under a blue
+   block; the File block carries its own seating edge instead. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent.is-active::after {
+  display: none;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent:focus-visible {
+  outline-color: #ffffff;
+}
+
+/* Contextual "Modify": Revit paints the selection-time tab green and keeps it
+   at the far right of the strip. The band opens it when a selection appears. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual {
+  background: var(--bim-contextual-bg);
+  box-shadow: inset 0 -1px 0 var(--bim-contextual-edge);
+  color: #1b2a10;
+  font-weight: 600;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual:hover:not(.is-active) {
+  background: var(--bim-contextual-hover);
+  color: #142009;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual.is-active {
+  background: var(--bim-contextual-active);
+  border-top-color: var(--bim-contextual-edge);
+  box-shadow: inset 0 -2px 0 var(--bim-band-bg);
+  color: #ffffff;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual.is-active::after {
+  display: none;
+}
+
+/* Band + panel frame ----------------------------------------------------- */
+
+:root[data-domain="bim"] .domain-ribbon .ribbon__band {
+  background: var(--bim-band-bg);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon__panels {
+  /* A 2px top inset is all the air the band needs: the panel hairlines then run
+     from just under the tab strip to the bottom, as in the reference. */
+  padding: 2px 4px 0;
+  gap: 0;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel {
+  /* Horizontal padding is the group gutter; the border is the 1px separator. */
+  padding: 0 10px;
+  border-right: 1px solid var(--bim-panel-rule);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel:last-child {
+  border-right: 0;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__body {
+  gap: 4px;
+}
+
+/* Panel title: centred at the bottom, with the launcher pinned to the right so
+   it never pushes the label off centre. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__title {
+  position: relative;
+  justify-content: center;
+  gap: 0;
+  min-height: 20px;
+  padding: 2px 20px 3px;
+  /* The reference's panel captions are a neutral #666, not the chrome's
+     blue-grey muted ink. */
+  color: #666666;
+  font-size: 10px;
+  letter-spacing: .2px;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button .icon {
+  width: 12px;
+  height: 12px;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button:hover:not(:disabled) {
+  background: var(--bim-hover-bg);
+  color: var(--text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button:disabled {
+  color: var(--text-disabled);
+  opacity: .7;
+}
+
+/* A panel this build has not wired: same message, tuned to the 10px title
+   rhythm and the narrower small-button columns. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__pending {
+  max-width: 130px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* Large buttons: glyph over label ---------------------------------------- */
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large {
+  gap: 2px;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button {
+  min-width: 64px;
+  max-width: 72px;
+  padding: 5px 5px 4px;
+  gap: 5px;
+  border-radius: 3px;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--bim-icon);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: 2.4em;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+
+/* Small buttons: glyph beside a VISIBLE label ---------------------------- */
+
+/* The drafting band hides small labels to keep its 92px band narrow. The
+   reference shows them, so the BIM scope restores the text and grows the column
+   instead: three 20px rows, 96–120px wide. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small {
+  grid-template-rows: repeat(3, 20px);
+  /* One column width for every cluster, so the glyphs and labels line up like
+     the reference's compact matrices instead of sizing per longest label. */
+  grid-auto-columns: 108px;
+  align-items: stretch;
+  align-content: center;
+  gap: 1px 2px;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small.is-rows-2 {
+  grid-template-rows: repeat(2, 20px);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small .ribbon-panel__item {
+  min-height: 0;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small .ribbon-button {
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 96px;
+  max-width: 120px;
+  height: 100%;
+  padding: 0 7px;
+  border-radius: 3px;
+  color: var(--text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small .ribbon-button .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--bim-icon);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small .ribbon-button__label {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Shared button states --------------------------------------------------- */
+
+/* Transparent at rest, a light blue-grey cell with a 1px edge under the
+   pointer, and the same cell darker while pressed — the reference's large
+   buttons are only boxed when they are live. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-button:hover:not(:disabled) {
+  background: var(--bim-hover-bg);
+  border-color: var(--bim-hover-edge);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:hover:not(:disabled) .icon,
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:hover:not(:disabled) .ribbon-button__label {
+  color: var(--text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-button:active:not(:disabled) {
+  background: var(--bim-pressed-bg);
+  border-color: var(--bim-hover-edge);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* A live toggle (a host flag such as GRID) or an open variant popover keeps the
+   blue-grey cell and tints its glyph, so "on" is distinguishable from "hover". */
+:root[data-domain="bim"] .domain-ribbon .ribbon-button.is-active,
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__item.is-open .ribbon-button {
+  background: var(--bim-active-bg);
+  border-color: var(--bim-active-edge);
+  color: var(--text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button.is-active .icon,
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small .ribbon-button.is-active .icon,
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-panel__item.is-open .ribbon-button .icon,
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small .ribbon-panel__item.is-open .ribbon-button .icon {
+  color: var(--accent-text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-button.is-active .ribbon-button__label {
+  color: var(--text);
+}
+
+/* Disabled tools stay in place and stay readable, but muted: a forbidden name
+   must still be legible enough to explain itself in its tooltip. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-button:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .icon {
+  color: var(--text-disabled);
+  opacity: .8;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .ribbon-button__label {
+  color: var(--text-disabled);
+}
+
+/* Variant dropdown (an in-band popover, never a floating element) ---------- */
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu {
+  padding: 4px;
+  gap: 1px;
+  background: var(--bim-face);
+  border: 1px solid var(--bim-edge);
+  border-radius: 3px;
+  box-shadow: 0 10px 24px -8px rgba(31, 42, 58, .38);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item {
+  padding: 4px 7px;
+  gap: 7px;
+  border-radius: 2px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item .icon {
+  color: var(--bim-icon);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item:hover:not(:disabled) {
+  background: var(--bim-hover-bg);
+  color: var(--text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item:hover:not(:disabled) .icon {
+  color: var(--text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item.is-disabled {
+  color: var(--text-disabled);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item.is-disabled .icon {
+  color: var(--text-disabled);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item__badge {
+  border-color: var(--bim-edge);
+  color: var(--text-muted);
+}
+
+/* The caret that opens a variant menu: a small, square hit box on the item's
+   trailing edge, bright enough to find without competing with the glyph. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-item__caret {
+  width: 16px;
+  height: 20px;
+  align-self: center;
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon-item__caret:hover {
+  background: var(--bim-hover-bg);
+  color: var(--text);
+}
+
+/* Overflow cues ---------------------------------------------------------- */
+
+/* A cue stands on band width the strip gave up, so it paints the band fill and
+   its inner edge only: no gradient over the flat band. */
+:root[data-domain="bim"] .domain-ribbon .ribbon__overflow {
+  background: var(--bim-band-bg);
+  color: var(--text-muted);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon__overflow.is-start {
+  box-shadow: inset -1px 0 0 var(--bim-panel-rule);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon__overflow.is-end {
+  box-shadow: inset 1px 0 0 var(--bim-panel-rule);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon__overflow:hover {
+  background: var(--bim-hover-bg);
+  color: var(--accent-text);
+}
+
+:root[data-domain="bim"] .domain-ribbon .ribbon__overflow:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}

@@ -17,6 +17,7 @@ import { Ribbon } from '../components/Ribbon.tsx';
 import { MobileCommandSurface } from '../components/MobileCommandSurface.tsx';
 import { DomainMenuBar } from './ui/DomainMenuBar.tsx';
 import { DomainRibbonBand } from './ui/DomainRibbonBand.tsx';
+import { withBimContextualTab } from './bim/contextual.ts';
 import { useDomainUi } from './ui/use-ui-layout.ts';
 import { useRenderedDomain } from './ui/use-domain.ts';
 // Side-effects: each wired profile registers its own slot data.
@@ -39,7 +40,12 @@ export function DomainRibbon() {
     // profile keeps a real menu bar (File/Edit/View/Insert/Tools/Window/Help)
     // **above** its ribbon. The menubar is the same shared renderer and the band
     // is unchanged, so this is one extra row, not a second chrome model.
-    const band = layout.ribbon && layout.ribbon.length > 0 ? <DomainRibbonBand tabs={layout.ribbon} /> : null;
+    // The BIM band appends Revit's selection-time Modify tab; every other
+    // domain-ribbon profile renders exactly its registered tabs.
+    const tabs = domain === 'bim' && layout.ribbon
+      ? withBimContextualTab(layout.ribbon, shell.status?.selection)
+      : layout.ribbon;
+    const band = tabs && tabs.length > 0 ? <DomainRibbonBand tabs={tabs} /> : null;
     const menu = layout.menu && layout.menu.length > 0 ? <DomainMenuBar /> : null;
     if (!menu) return band;
     return <>{menu}{band}</>;
