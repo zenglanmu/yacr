@@ -71,6 +71,36 @@ export interface UiTrayPanel {
   readonly pendingReason: string;
 }
 
+/** One item on a plugin-owned status bar. */
+export interface UiStatusBarItem {
+  /** Stable id within the bar. */
+  readonly id: string;
+  /** Literal label, rendered verbatim (never a catalog key). */
+  readonly label: string;
+  /** A host glyph name; unknown names render the host's `dot` fallback. */
+  readonly icon?: string;
+  /** Exactly one of `command` / `pendingReason` is present. */
+  readonly command?: string;
+  /** Why the item cannot run (literal sentence); disabled, never a fake button. */
+  readonly pendingReason?: string;
+  /** Where the item sits; the default is the trailing (right) group. */
+  readonly align?: 'start' | 'end';
+}
+
+/**
+ * A plugin-owned bottom status bar.
+ *
+ * Replacing the bar is a **rewrite**, not an extension: the contribution's items
+ * become the whole bar for the targeted domain. The host still projects live
+ * readouts only for its own specs; a plugin bar shows its literal items.
+ */
+export interface UiStatusBar {
+  /** At least one item; an empty bar would erase the surface. */
+  readonly items: readonly UiStatusBarItem[];
+  /** Optional literal accessible name for the `contentinfo` region. */
+  readonly ariaLabel?: string;
+}
+
 /**
  * One declarative contribution.
  *
@@ -83,6 +113,7 @@ export interface UiContribution {
   readonly menu?: readonly UiMenu[];
   readonly toolbar?: readonly UiGroup[];
   readonly tray?: readonly UiTrayPanel[];
+  readonly statusBar?: UiStatusBar;
 }
 
 /** The frozen, validated contribution the host hook receives. */
@@ -91,6 +122,7 @@ export interface UiRegistration extends UiContribution {
   readonly menu?: readonly UiMenu[];
   readonly toolbar?: readonly UiGroup[];
   readonly tray?: readonly UiTrayPanel[];
+  readonly statusBar?: UiStatusBar;
 }
 
 /** The host hooks a UI namespace reports to. Both are optional. */
@@ -221,6 +253,56 @@ function readTray(value: unknown): readonly UiTrayPanel[] {
   return Object.freeze(panels);
 }
 
+function readStatusBar(value: unknown): UiStatusBar {
+  if (!isRecord(value)) throw invalidArgument('statusBar');
+  const rawItems = value['items'];
+  if (!Array.isArray(rawItems) || rawItems.length === 0) throw invalidArgument('statusBar.items');
+  const seen = new Set<string>();
+  const items = rawItems.map((entry, index) => {
+    if (!isRecord(entry)) throw invalidArgument(`statusBar.items[${index}]`);
+    const id = readId(entry['id'], `statusBar.items[${index}].id`);
+    if (seen.has(id)) throw invalidArgument(`statusBar.items[${index}].id.duplicate`);
+    seen.add(id);
+    const label = readText(entry['label'], `statusBar.items[${index}].label`);
+    const icon = entry['icon'];
+    if (icon !== undefined && !nonEmpty(icon)) throw invalidArgument(`statusBar.items[${index}].icon`);
+    const command = entry['command'];
+    const pendingReason = entry['pendingReason'];
+    if ((command === undefined) === (pendingReason === undefined)) {
+      throw invalidArgument(`statusBar.items[${index}].dispatch`);
+    }
+    let readonlyCommand: string | undefined;
+    if (command !== undefined) {
+      if (typeof command !== 'string' || !COMMAND_PATTERN.test(command) || command !== command.trim()) {
+        throw invalidArgument(`statusBar.items[${index}].command`);
+      }
+      readonlyCommand = command;
+    }
+    let readonlyReason: string | undefined;
+    if (pendingReason !== undefined) {
+      readonlyReason = readText(pendingReason, `statusBar.items[${index}].pendingReason`);
+    }
+    const align = entry['align'];
+    if (align !== undefined && align !== 'start' && align !== 'end') {
+      throw invalidArgument(`statusBar.items[${index}].align`);
+    }
+    return Object.freeze({
+      id,
+      label,
+      ...(icon === undefined ? {} : { icon: icon as string }),
+      ...(readonlyCommand === undefined ? {} : { command: readonlyCommand }),
+      ...(readonlyReason === undefined ? {} : { pendingReason: readonlyReason }),
+      ...(align === undefined ? {} : { align: align as 'start' | 'end' }),
+    });
+  });
+  const ariaLabel = value['ariaLabel'];
+  if (ariaLabel !== undefined && !nonEmpty(ariaLabel)) throw invalidArgument('statusBar.ariaLabel');
+  return Object.freeze({
+    items: Object.freeze(items),
+    ...(ariaLabel === undefined ? {} : { ariaLabel: ariaLabel as string }),
+  });
+}
+
 function readDomain(value: unknown): string {
   if (value === undefined) return '*';
   if (value === '*') return '*';
@@ -241,7 +323,8 @@ function readContribution(value: unknown): UiRegistration {
   const menu = value['menu'] === undefined ? undefined : readGroups(value['menu'], 'menu');
   const toolbar = value['toolbar'] === undefined ? undefined : readGroups(value['toolbar'], 'toolbar');
   const tray = value['tray'] === undefined ? undefined : readTray(value['tray']);
-  if (menu === undefined && toolbar === undefined && tray === undefined) {
+  const statusBar = value['statusBar'] === undefined ? undefined : readStatusBar(value['statusBar']);
+  if (menu === undefined && toolbar === undefined && tray === undefined && statusBar === undefined) {
     throw invalidArgument('ui.slots');
   }
   return Object.freeze({
@@ -250,6 +333,7 @@ function readContribution(value: unknown): UiRegistration {
     ...(menu === undefined ? {} : { menu }),
     ...(toolbar === undefined ? {} : { toolbar }),
     ...(tray === undefined ? {} : { tray }),
+    ...(statusBar === undefined ? {} : { statusBar }),
   });
 }
 

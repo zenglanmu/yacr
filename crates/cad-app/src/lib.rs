@@ -427,6 +427,7 @@ mod app_interference;
 mod app_loft;
 mod app_section_props;
 mod app_section_props_arc;
+mod app_section_props_geom;
 mod app_section_props_spline;
 mod app_sweep;
 mod app_sweep_guide;

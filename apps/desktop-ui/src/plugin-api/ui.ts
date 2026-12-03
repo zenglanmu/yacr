@@ -19,7 +19,7 @@ import type { UiRegistration, UiItem } from '../../../cad-plugin-api/src/index.t
 import { DOMAIN_IDS } from '../domains/domains.ts';
 import type { DomainId } from '../domains/domains.ts';
 import { registerPluginUi, unregisterPluginUi } from '../domains/ui/registry.ts';
-import type { DomainUiPatch, TrayPanel } from '../domains/ui/slots.ts';
+import type { DomainUiPatch, StatusBarSpec, TrayPanel } from '../domains/ui/slots.ts';
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../ribbon/ribbon-model.ts';
 
 /** One stable synthetic catalog key. It is never shown; literal text wins. */
@@ -83,6 +83,31 @@ function trayFor(registration: UiRegistration): readonly TrayPanel[] {
   }));
 }
 
+function statusBarFor(registration: UiRegistration): StatusBarSpec | undefined {
+  const bar = registration.statusBar;
+  if (bar === undefined) return undefined;
+  const barKey = key(registration.id, 'statusbar', 'bar');
+  return {
+    id: barKey,
+    // A plugin bar has literal labels only; the accessibility name falls back to
+    // the host catalog unless the plugin supplied its own text.
+    ariaLabelKey: 'plugin.statusbar.aria',
+    ...(bar.ariaLabel === undefined ? {} : { ariaLabel: bar.ariaLabel }),
+    items: bar.items.map(item => ({
+      id: item.id,
+      labelKey: `${barKey}.${item.id}`,
+      label: item.label,
+      ...(item.icon === undefined ? {} : { icon: item.icon }),
+      ...(item.command === undefined ? {} : { command: item.command }),
+      ...(item.pendingReason === undefined ? {} : {
+        pendingKey: `${barKey}.${item.id}.pending`,
+        pendingText: item.pendingReason,
+      }),
+      ...(item.align === undefined ? {} : { align: item.align }),
+    })),
+  };
+}
+
 function domainOf(registration: UiRegistration): DomainId | '*' {
   if (registration.domain === '*') return '*';
   if (!(DOMAIN_IDS as readonly string[]).includes(registration.domain)) {
@@ -104,12 +129,14 @@ export function uiPatchFor(registration: UiRegistration): DomainUiPatch {
   const menu = menusFor(registration);
   const toolbar = panelsFor(registration.id, 'toolbar', registration.toolbar);
   const tray = trayFor(registration);
+  const statusBar = statusBarFor(registration);
   return {
     id: registration.id,
     domain: domainOf(registration),
     ...(menu.length === 0 ? {} : { menu }),
     ...(toolbar.length === 0 ? {} : { toolbar }),
     ...(tray.length === 0 ? {} : { tray }),
+    ...(statusBar === undefined ? {} : { statusBar }),
   };
 }
 

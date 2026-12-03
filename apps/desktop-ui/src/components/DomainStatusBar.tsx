@@ -1,0 +1,141 @@
+// A domain-owned bottom status bar.
+//
+// The drafting profile keeps the full AutoCAD bar (`StatusBar`). A profile that
+// registers a `statusBar` slot gets this renderer instead: a quiet Revit-style
+// strip whose **readouts** are live `cad_status` projections and whose **items**
+// are ordinary shell actions or router commands. A plugin can replace the whole
+// spec through the domain registry, so this is a real rewrite surface rather
+// than a hard-coded BIM branch.
+//
+// Nothing here is a second data path: readouts ask the same helpers the drafting
+// bar uses (`toolStepPromptKey`, `viewModeReadout`, `activeSpaceOf`), items go
+// through `shell.canCommand` / `shell.runCommand` / `shell.runAction`, and a
+// pending item is disabled with its own sentence.
+import React from 'react';
+import { Icon } from '../icons.tsx';
+import type { IconName } from '../icons.tsx';
+import { useI18n, useShell } from '../context.ts';
+import { activeSpaceOf } from '../cad/cad-status.ts';
+import { toolStepPromptKey } from '../cad/cad.ts';
+import { viewModeReadout } from '../cad/view-mode.ts';
+import { statusBannerText } from '../host/notice.ts';
+import { reportError } from '../errors/error-report.ts';
+import type { StatusBarItem, StatusBarReadout, StatusBarSpec } from '../domains/ui/slots.ts';
+import './domain-statusbar.css';
+
+function Readout({ kind }: { readonly kind: StatusBarReadout }) {
+  const { t } = useI18n();
+  const shell = useShell();
+  switch (kind) {
+    case 'toolStep': {
+      const key = toolStepPromptKey(shell.status?.tool);
+      return (
+        <span className="domain-statusbar__hint">
+          {key === null ? t('status.hint.select') : t(key)}
+        </span>
+      );
+    }
+    case 'selection': {
+      const count = shell.status?.selection?.count ?? 0;
+      if (count <= 0) return null;
+      return (
+        <span className="domain-statusbar__readout">
+          {t('status.selection', { count })}
+        </span>
+      );
+    }
+    case 'viewMode': {
+      const view = viewModeReadout(shell.status?.view ?? null);
+      if (view === null) return null;
+      return (
+        <span className="domain-statusbar__readout" title={t(view.titleKey)}>
+          {t(view.labelKey)}
+        </span>
+      );
+    }
+    case 'space': {
+      const space = activeSpaceOf(shell.status);
+      return (
+        <span className="domain-statusbar__readout">
+          {t(space.kind === 'paper' ? 'status.space.sheet' : 'status.space.model')}
+        </span>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+function Item({ item }: { readonly item: StatusBarItem }) {
+  const { t } = useI18n();
+  const shell = useShell();
+  const label = item.label ?? t(item.labelKey);
+  const pendingKey = item.pendingKey;
+  const enabled = pendingKey !== undefined ? false
+    : item.command !== undefined ? shell.canCommand(item.command)
+      : item.action !== undefined;
+  const title = pendingKey !== undefined
+    ? (item.pendingText ?? t(pendingKey))
+    : item.hintKey !== undefined ? t(item.hintKey) : label;
+  return (
+    <button
+      type="button"
+      className="domain-statusbar__item"
+      disabled={!enabled}
+      title={title}
+      onClick={() => {
+        if (item.command !== undefined) shell.runCommand(item.command);
+        else if (item.action !== undefined) shell.runAction(item.action);
+      }}
+    >
+      {item.icon === undefined ? null : <Icon name={item.icon as IconName} size={13} />}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
+  const { t } = useI18n();
+  const shell = useShell();
+  const items = spec.items ?? [];
+  const startItems = items.filter(item => item.align === 'start');
+  const endItems = items.filter(item => item.align !== 'start');
+  const bannerText = shell.errorText ? statusBannerText(shell.errorText, t) : '';
+  return (
+    <div
+      className="region region--status domain-statusbar app-region"
+      role="contentinfo"
+      aria-label={spec.ariaLabel ?? t(spec.ariaLabelKey)}
+      data-spec={spec.id}
+    >
+      <div className="domain-statusbar__group">
+        {(spec.readouts ?? []).map(kind => <Readout key={kind} kind={kind} />)}
+        {startItems.map(item => <Item key={item.id} item={item} />)}
+      </div>
+
+      <span className="domain-statusbar__spacer" />
+
+      {bannerText === '' ? null : (
+        <button
+          type="button"
+          className="domain-statusbar__error"
+          role="alert"
+          title={shell.errorText ?? undefined}
+          aria-label={t('error.status.open')}
+          onClick={() => reportError({
+            kind: 'host',
+            message: shell.errorText ?? '',
+            detail: shell.errorText ?? '',
+          })}
+        >
+          <Icon name="alert" size={13} />
+          <span>{bannerText}</span>
+        </button>
+      )}
+
+      <div className="domain-statusbar__group domain-statusbar__group--end">
+        {endItems.map(item => <Item key={item.id} item={item} />)}
+      </div>
+    </div>
+  );
+}

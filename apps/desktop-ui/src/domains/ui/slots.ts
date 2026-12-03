@@ -22,7 +22,59 @@ import type { RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { DomainId } from '../domains.ts';
 
 /** The slots a domain (or plugin) can fill today. */
-export type DomainSlot = 'ribbon' | 'menu' | 'toolbar' | 'tray';
+export type DomainSlot = 'ribbon' | 'menu' | 'toolbar' | 'tray' | 'statusBar';
+
+/**
+ * A live status-bar readout the host knows how to bind.
+ *
+ * Readouts are the **host's** state, not a plugin mirror: a domain names which
+ * ones its bar shows, and the renderer reads `cad_status` for each. A plugin
+ * cannot invent new readout sources (that would be a second data path); it can
+ * only contribute its own items.
+ */
+export type StatusBarReadout =
+  | 'toolStep'
+  | 'selection'
+  | 'viewMode'
+  | 'space';
+
+/** One status-bar action: a router command or a chrome action. */
+export interface StatusBarItem {
+  readonly id: string;
+  /** Catalog key; a plugin supplies literal text instead (never both shown). */
+  readonly labelKey: string;
+  /** Literal label from a plugin contribution; wins over `labelKey`. */
+  readonly label?: string;
+  readonly icon?: string;
+  /** Exactly one of `command`, `action` or `pendingKey`. */
+  readonly command?: string;
+  readonly action?: string;
+  /** A capability this build cannot service; rendered disabled with its sentence. */
+  readonly pendingKey?: string;
+  readonly pendingText?: string;
+  /** Extra hover sentence (a catalog key). */
+  readonly hintKey?: string;
+  /** Placement; the default is the trailing (right) group. */
+  readonly align?: 'start' | 'end';
+}
+
+/**
+ * A domain status bar.
+ *
+ * Replacing the drafting bar is a **profile** choice: a domain registers a spec
+ * here, and `StatusBarRegion` renders it instead of the default bar. Plugins
+ * travel the same registry path and may replace it (the later registration
+ * wins), which is what "the status bar supports a plugin rewrite" means.
+ */
+export interface StatusBarSpec {
+  readonly id: string;
+  readonly ariaLabelKey: string;
+  /** Literal accessibility label from a plugin; wins over `ariaLabelKey`. */
+  readonly ariaLabel?: string;
+  readonly readouts?: readonly StatusBarReadout[];
+  readonly items?: readonly StatusBarItem[];
+}
+
 
 /**
  * A default-tray panel.
@@ -87,6 +139,12 @@ export interface DomainUiLayout {
   readonly toolbar?: readonly RibbonPanel[];
   /** Right default-tray panels. */
   readonly tray?: readonly TrayPanel[];
+  /**
+   * The profile's own bottom status bar. Absent means the drafting bar renders;
+   * present replaces it for that domain. A plugin patch with a spec replaces the
+   * domain's value wholesale (the later registration wins).
+   */
+  readonly statusBar?: StatusBarSpec;
 }
 
 /**

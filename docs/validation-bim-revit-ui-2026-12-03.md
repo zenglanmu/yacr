@@ -19,8 +19,12 @@
   属性 + 项目浏览器两段停靠，数据只来自 `cad_status`（selection/layouts/blocks/groups/references）。
 - `apps/desktop-ui/src/domains/bim/ViewControlBar.tsx` + `viewbar-model.ts` + `viewbar.css`：
   绘图区左下视图控制栏（比例/详细程度/视觉样式/阴影/裁剪/临时隐藏·隔离），无数据的项显式 pending。
+- `apps/desktop-ui/src/domains/bim/statusbar.ts` + `src/components/DomainStatusBar.tsx` +
+  `src/components/StatusBarRegion.tsx`：底部状态栏成为域槽（`StatusBarSpec`）。BIM 注册 Revit 风格
+  条（当前步骤/选择/视图/空间 + 全屏/属性/文件信息/诊断/选项）；未注册的域仍是制图 `StatusBar`。
+  插件 `api.ui.register({ statusBar })` 通过同一 registry 整体替换该条（后注册者胜）。
 - `crates/cad-ui-core/i18n/{zh-CN,en}.json`：新增 `bim.tab.*` / `bim.panel.*` / `bim.item.*` /
-  `bim.dock.*` / `bim.viewbar.*` 键，两侧键集一致。
+  `bim.dock.*` / `bim.viewbar.*` / `bim.status.aria` / `status.*` / `plugin.statusbar.aria` 键，两侧键集一致。
 - 契约测试：`test/bim-domain.test.ts`（14 选项卡顺序、上下文选项卡、pending 集、i18n）、
   `test/bim-dock.test.ts`（树/筛选/分组）、`test/bim-viewbar.test.ts`（控制顺序/派发行/pending）。
 - fixture `test/fixtures/revit-2024-bim.json` 重新生成（14 选项卡、87 个 pending 工具）。
@@ -47,6 +51,8 @@
 | `docs/evidence/bim-revit-ui-2026-12-03/04-view.png` | 视图页：BIM 视图/图形/创建/导航/可见性/窗口 |
 | `docs/evidence/bim-revit-ui-2026-12-03/05-systems.png` | 系统页：机械/卫浴/电气/系统检查（全部具名 pending） |
 | `docs/evidence/bim-revit-ui-2026-12-03/06-steel.png` | 钢铁页：连接/制作图元/修改器/参数化切割/工作平面（全部具名 pending） |
+| `docs/evidence/bim-revit-ui-2026-12-03/07-status-bar.png` | 底部 Revit 风格状态栏：选择 / 3D·透视 / 模型 + 右侧真实命令 |
+| `docs/evidence/bim-revit-ui-2026-12-03/08-status-bar-selection.png` | 选中后状态栏显示“已选择 1 个对象” |
 
 截图对应的脚本读回（`window.__yacr_cad_script`）显示
 `domain = "bim"`、14 个选项卡标签为
@@ -57,21 +63,45 @@
 | 命令 | 结果 |
 |---|---|
 | `(cd apps/desktop-ui && npx tsc --noEmit)` | exit 0 |
-| `(cd apps/desktop-ui && node --test test/bim-domain.test.ts test/bim-dock.test.ts test/bim-viewbar.test.ts)` | 27 tests, 27 pass |
-| `(cd apps/desktop-ui && npm test)` | exit 0；2235 tests, 2235 pass（含 `tsc` 与 plugin-api 工程） |
-| `python3 scripts/check-i18n.py` | `i18n OK: 4220 keys, 2 catalogs, keys/placeholders consistent` |
+| `(cd apps/desktop-ui && node --test test/bim-domain.test.ts test/bim-dock.test.ts test/bim-viewbar.test.ts test/bim-statusbar.test.ts)` | 31 tests, 31 pass |
+| `(cd apps/desktop-ui && npm test)` | exit 0；2241 tests, 2241 pass（含 `tsc` 与 plugin-api 工程） |
+| `python3 scripts/check-i18n.py` | `i18n OK: 4226 keys, 2 catalogs, keys/placeholders consistent` |
 | `python3 scripts/check-architecture.py` | `Architecture OK: 41 packages, acyclic and core boundaries intact` |
-| `python3 scripts/check-file-size.py` | **FAILED**：3 个既有 Rust 文件超 1000 行（`cad-cli-tools/tests/section_props.rs`、`cad-app/src/tests/drawing/section_props.rs`、`cad-app/src/app_section_props.rs`），均非本轮改动文件；本轮新增前端文件全部 < 1000 行 |
+| `python3 scripts/check-file-size.py` | `file-size OK: 5213 code file(s), limit 1000 lines` |
 
 未运行：`cargo fmt`/`clippy`/workspace 全量测试（本轮无 Rust 源码改动；仅重编 `app-linux`
 嵌入新前端）；Windows/macOS/Android/Web 运行。
 
-## 5. 证据边界
+## 5. 超大文件拆分（同轮）
+
+`check-file-size` 原先报 3 个超过 1000 行的文件；本轮全部拆开，行为不变：
+
+| 原文件 | 拆分后 | 行数 |
+|---|---|---|
+| `crates/cad-app/src/app_section_props.rs`（1223） | `app_section_props.rs` + 新 `app_section_props_geom.rs` | 759 + 491 |
+| `crates/cad-app/src/tests/drawing/section_props.rs`（1289） | 原文件 + 新 `section_props_hatch_spline.rs` | 535 + 771 |
+| `crates/cad-cli-tools/tests/section_props.rs`（1393） | 原文件 + 新 `section_props_exact.rs` + `tests/common/section_props_helpers.rs` | 299 + 879 + 244 |
+
+验证：
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test -p cad-app --locked section_props` | 20 passed, 0 failed |
+| `cargo test -p cad-cli-tools --locked --test section_props` | 4 passed |
+| `cargo test -p cad-cli-tools --locked --test section_props_exact` | 9 passed |
+| `cargo fmt --all -- --check` | exit 0 |
+| `python3 scripts/check-file-size.py` | OK（5213 files） |
+
+测试函数名/函数体逐字保留（拆分代理用 `git show HEAD:` 做过 whitespace-insensitive 比对）；
+没有删除、重命名或改写断言。
+
+## 6. 证据边界
 
 - 只验证 Linux GNOME Wayland + Quadro P620 + scale=1 的有界运行；**不是** GPU、像素、性能或
   多显示器验收。
 - 选项卡切换与选择是合成 DOM/IPC 驱动，不是鼠标验收；“真实鼠标点击未验证”。
-- 底部状态栏仍是本应用的制图状态栏，未改成 Revit 状态栏；没有停靠/浮动/拖动重排。
+- BIM 底部状态栏已是域注册的 Revit 风格条（插件可整体重写）；其它域仍是制图状态栏。没有
+  停靠/浮动/拖动重排。
 - 未实现的内核工具保持具名 pending（墙体/门窗/族/钢筋/房间/MEP/钢结构/预制/工作共享等），
   截图中的禁用行不是“已实现”。
 - `file-size` 的 3 个失败为仓库既有债务，本轮未修改这些文件。

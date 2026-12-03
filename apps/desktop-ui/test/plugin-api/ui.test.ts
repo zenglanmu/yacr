@@ -71,6 +71,34 @@ test('the adapter maps literal text, commands and pending reasons into one patch
   assert.equal(patch.tray?.[0]?.pendingText, 'no panel body yet');
 });
 
+test('a plugin status bar rewrites the targeted domain bar', () => {
+  resetDomainUi();
+  const contribution = {
+    id: 'acme.status',
+    domain: 'bim',
+    statusBar: {
+      ariaLabel: 'Acme bar',
+      items: [
+        { id: 'RUN', label: 'Run', icon: 'line', command: 'LINE' },
+        { id: 'SOON', label: 'Soon', pendingReason: 'kernel has no command', align: 'start' },
+      ],
+    },
+  };
+  const patch = uiPatchFor(contribution);
+  assert.equal(patch.statusBar?.id, 'plugin.acme.status.statusbar.bar');
+  assert.equal(patch.statusBar?.ariaLabel, 'Acme bar');
+  assert.equal(patch.statusBar?.items?.[0]?.label, 'Run');
+  assert.equal(patch.statusBar?.items?.[1]?.pendingText, 'kernel has no command');
+  assert.equal(patch.statusBar?.items?.[1]?.align, 'start');
+
+  installPluginUi(contribution);
+  const layout = uiLayoutFor('bim');
+  assert.equal(layout.statusBar?.id, 'plugin.acme.status.statusbar.bar');
+  assert.equal(layout.statusBar?.items?.length, 2);
+  assert.equal(removePluginUi('acme.status'), true);
+  assert.equal(uiLayoutFor('bim').statusBar, undefined);
+});
+
 test('installing a contribution extends the concept layout and removing it restores it', () => {
   fresh();
   installPluginUi(CONTRIBUTION);

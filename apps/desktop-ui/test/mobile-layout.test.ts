@@ -320,7 +320,7 @@ test('App renders the compact regions on mobile only and keeps the desktop regio
   assert.ok(app.includes('{mobile || cleanScreen || !chromeVisibility.ribbon ? null : <DomainRibbon />}'));
   assert.ok(app.includes('{mobile || cleanScreen || !chromeVisibility.fileTabs ? null : <DocTabs />}'));
   assert.ok(app.includes('{mobile || cleanScreen ? null : <LayoutTabs />}'));
-  assert.ok(app.includes('{mobile ? null : <StatusBar />}'));
+  assert.ok(app.includes('{mobile ? null : <StatusBarRegion />}'));
   // One CAD partition in the tree, at the same position in both layouts: the
   // session must never be remounted by a breakpoint crossing.
   assert.equal((app.match(/^\s*<Workspace \/>$/gm) ?? []).length, 1, 'exactly one Workspace element');

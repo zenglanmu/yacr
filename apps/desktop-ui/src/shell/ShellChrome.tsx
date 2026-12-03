@@ -15,7 +15,7 @@ import { Workspace } from '../components/Workspace.tsx';
 import { LayoutTabs } from '../components/LayoutTabs.tsx';
 import { ReferencesPanel } from '../components/ReferencesPanel.tsx';
 import { FontsPanel } from '../components/FontsPanel.tsx';
-import { StatusBar } from '../components/StatusBar.tsx';
+import { StatusBarRegion } from '../components/StatusBarRegion.tsx';
 import { PopupOverlay } from '../components/PopupOverlay.tsx';
 import { ContextMenu } from '../components/ContextMenu.tsx';
 import { MOBILE_DRAWER_ID, MobileRibbonDrawer } from '../components/MobileRibbonDrawer.tsx';
@@ -95,7 +95,7 @@ export function ShellChrome({
               status bar on desktop, the compact command surface (the bar and its
               floating trigger, which own the hidden-by-default rule) on mobile. */}
           {mobile ? <DomainMobileCommandSurface /> : commandLineOpen ? <DomainCommandLine /> : null}
-          {mobile ? null : <StatusBar />}
+          {mobile ? null : <StatusBarRegion />}
         </main>
         {/* The chrome-local surfaces: Quick View panels, QuickCalc, the workspace
             selector and the workspace settings dialog. One renderer for every

@@ -17,7 +17,7 @@
 import { DOMAIN_IDS } from '../domains.ts';
 import type { DomainId } from '../domains.ts';
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
-import type { DomainUiLayout, DomainUiPatch, TrayPanel } from './slots.ts';
+import type { DomainUiLayout, DomainUiPatch, StatusBarItem, StatusBarSpec, TrayPanel } from './slots.ts';
 
 /** Stable error prefix for a malformed registration or patch. */
 const ERROR = 'domain.ui';
@@ -109,6 +109,60 @@ function validTrayPanel(value: unknown): value is TrayPanel {
   return value['pendingKey'] === undefined;
 }
 
+/** The readout bindings the renderer knows how to answer from `cad_status`. */
+const STATUS_BAR_READOUTS: readonly string[] = Object.freeze([
+  'toolStep', 'selection', 'viewMode', 'space',
+]);
+
+function validStatusItem(value: unknown): value is StatusBarItem {
+  if (!isRecord(value)) return false;
+  if (!nonEmpty(value['id']) || !nonEmpty(value['labelKey'])) return false;
+  if (value['label'] !== undefined && !nonEmpty(value['label'])) return false;
+  if (value['icon'] !== undefined && !nonEmpty(value['icon'])) return false;
+  if (value['pendingText'] !== undefined && !nonEmpty(value['pendingText'])) return false;
+  if (value['hintKey'] !== undefined && !nonEmpty(value['hintKey'])) return false;
+  const align = value['align'];
+  if (align !== undefined && align !== 'start' && align !== 'end') return false;
+  // Exactly one dispatch token, or one pending sentence. Two would make the
+  // click order undefined; zero would render a button that cannot answer.
+  const tokens = ['command', 'action', 'pendingKey'].filter(key => nonEmpty(value[key]));
+  return tokens.length === 1;
+}
+
+function validStatusBar(value: unknown): value is StatusBarSpec {
+  if (!isRecord(value)) return false;
+  if (!nonEmpty(value['id']) || !nonEmpty(value['ariaLabelKey'])) return false;
+  if (value['ariaLabel'] !== undefined && !nonEmpty(value['ariaLabel'])) return false;
+  const readouts = value['readouts'];
+  if (readouts !== undefined) {
+    if (!Array.isArray(readouts)
+      || !readouts.every(entry => typeof entry === 'string' && STATUS_BAR_READOUTS.includes(entry))) {
+      return false;
+    }
+  }
+  const items = value['items'];
+  if (items !== undefined) {
+    if (!Array.isArray(items) || items.length === 0 || !items.every(validStatusItem)) return false;
+    const ids = new Set<string>();
+    for (const item of items) {
+      if (ids.has(item.id)) return false;
+      ids.add(item.id);
+    }
+  }
+  // A bar must say something: either live readouts or contributed items.
+  return readouts !== undefined || items !== undefined;
+}
+
+function freezeStatusBar(spec: StatusBarSpec): StatusBarSpec {
+  return Object.freeze({
+    ...spec,
+    ...(spec.readouts === undefined ? {} : { readouts: Object.freeze([...spec.readouts]) }),
+    ...(spec.items === undefined
+      ? {}
+      : { items: Object.freeze(spec.items.map(item => Object.freeze({ ...item }))) }),
+  });
+}
+
 function validateLayout(value: unknown, label: string): DomainUiLayout {
   if (!isRecord(value)) fail(`${label} must be an object`);
   if (value['ribbon'] !== undefined) {
@@ -122,6 +176,9 @@ function validateLayout(value: unknown, label: string): DomainUiLayout {
   }
   if (value['tray'] !== undefined) {
     if (!Array.isArray(value['tray']) || !value['tray'].every(validTrayPanel)) fail(`${label}.tray`);
+  }
+  if (value['statusBar'] !== undefined && !validStatusBar(value['statusBar'])) {
+    fail(`${label}.statusBar`);
   }
   return value as DomainUiLayout;
 }
@@ -165,7 +222,8 @@ export function registerPluginUi(patch: DomainUiPatch): void {
   if (PATCHES.has(patch.id)) fail(`duplicate patch: ${patch.id}`);
   if (patch.domain !== '*' && !isKnownDomain(patch.domain)) fail(`patch.domain: ${String(patch.domain)}`);
   validateLayout(patch, `patch ${patch.id}`);
-  if (patch.ribbon === undefined && patch.menu === undefined && patch.toolbar === undefined && patch.tray === undefined) {
+  if (patch.ribbon === undefined && patch.menu === undefined && patch.toolbar === undefined
+    && patch.tray === undefined && patch.statusBar === undefined) {
     fail(`patch ${patch.id} contributes no slot`);
   }
   PATCHES.set(patch.id, { ...patch, ...(patch.menu ? { menu: [...patch.menu] } : {}) });
@@ -237,18 +295,24 @@ export function uiLayoutFor(domain: DomainId): DomainUiLayout {
   let menu = base.menu ? [...base.menu] : undefined;
   let toolbar = base.toolbar ? [...base.toolbar] : undefined;
   let tray = base.tray ? [...base.tray] : undefined;
+  // The status bar is one surface, not a mergeable list: a later spec replaces
+  // the domain's bar wholesale (a plugin rewrite), exactly like a tray panel id
+  // replacing its row.
+  let statusBar = base.statusBar;
   for (const patch of PATCHES.values()) {
     if (patch.domain !== '*' && patch.domain !== domain) continue;
     if (patch.ribbon) ribbon = mergeTabs(ribbon ?? [], patch.ribbon);
     if (patch.menu) menu = mergeTabs(menu ?? [], patch.menu);
     if (patch.toolbar) toolbar = mergePanels(toolbar ?? [], patch.toolbar);
     if (patch.tray) tray = mergeTray(tray ?? [], patch.tray);
+    if (patch.statusBar) statusBar = patch.statusBar;
   }
   return Object.freeze({
     ...(ribbon ? { ribbon: freezeTabs(ribbon) } : {}),
     ...(menu ? { menu: freezeTabs(menu) } : {}),
     ...(toolbar ? { toolbar: freezePanels(toolbar) } : {}),
     ...(tray ? { tray: Object.freeze([...tray]) } : {}),
+    ...(statusBar ? { statusBar: freezeStatusBar(statusBar) } : {}),
   });
 }
 

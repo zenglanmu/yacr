@@ -1,0 +1,87 @@
+/* A domain-owned status bar (the BIM profile's Revit-style strip).
+ *
+ * One flat row, ~26px, no drafting chips: a live hint on the left, quiet
+ * readouts, and text commands on the right. Scoped to the component's own
+ * `domain-statusbar` block; the drafting `StatusBar` is untouched. */
+
+.domain-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  padding: 0 8px;
+  background: var(--chrome);
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.domain-statusbar__group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.domain-statusbar__group--end { gap: 2px; }
+
+/* The left hint is the bar's anchor: the active tool's real next step, or
+   "Select" when no tool is active. */
+.domain-statusbar__hint {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.domain-statusbar__readout {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.domain-statusbar__spacer { flex: 1 1 auto; }
+
+/* Text commands, not pill toggles: the reference bar draws them as quiet
+   links that only gain a wash on hover. */
+.domain-statusbar__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.domain-statusbar__item:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.domain-statusbar__item:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.domain-statusbar__item:disabled { color: var(--text-disabled); cursor: not-allowed; }
+
+.domain-statusbar__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 44ch;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  font-size: 11.5px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.domain-statusbar__error span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.domain-statusbar__error:hover { text-decoration: underline; }
+.domain-statusbar__error:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }

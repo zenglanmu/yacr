@@ -136,6 +136,33 @@ test('the hook receives the normalized, frozen contribution', async () => {
   assert.equal(Object.prototype.hasOwnProperty.call(tool, 'pendingReason'), false);
 });
 
+test('a status bar contribution is normalized, frozen and keeps its placement', async () => {
+  const seen: UiRegistration[] = [];
+  const api = await createCadApi(silentBridge(), {
+    onUiRegister: (registration) => {
+      seen.push(registration);
+    },
+  });
+  const registration = api.ui.register({
+    id: 'acme.status',
+    domain: 'bim',
+    statusBar: {
+      ariaLabel: 'Acme bar',
+      items: [
+        { id: 'RUN', label: 'Run', icon: 'line', command: 'LINE' },
+        { id: 'SOON', label: 'Soon', pendingReason: 'kernel has no command', align: 'start' },
+      ],
+    },
+  });
+  assert.equal(registration.statusBar?.ariaLabel, 'Acme bar');
+  assert.equal(Object.isFrozen(registration.statusBar), true);
+  assert.equal(Object.isFrozen(registration.statusBar?.items), true);
+  assert.equal(Object.isFrozen(registration.statusBar?.items[0]), true);
+  assert.equal(registration.statusBar?.items[1]?.align, 'start');
+  assert.equal(registration.statusBar?.items[1]?.pendingReason, 'kernel has no command');
+  assert.equal(seen.length, 1);
+});
+
 test('a duplicate contribution id is refused and the hook is not called twice', async () => {
   const seen: UiRegistration[] = [];
   const api = await createCadApi(silentBridge(), {
@@ -218,6 +245,22 @@ test('a malformed contribution is refused by field and never reaches the hook', 
       id: 'x',
       tray: [{ id: 'p', title: 'P' }],
     } as unknown as UiContribution), 'api.invalid_argument: tray[0].pendingReason'],
+    [() => api.ui.register({
+      id: 'x',
+      statusBar: { items: [] },
+    } as unknown as UiContribution), 'api.invalid_argument: statusBar.items'],
+    [() => api.ui.register({
+      id: 'x',
+      statusBar: { items: [{ id: 'i', label: 'I' }] },
+    } as unknown as UiContribution), 'api.invalid_argument: statusBar.items[0].dispatch'],
+    [() => api.ui.register({
+      id: 'x',
+      statusBar: { items: [{ id: 'i', label: 'I', command: 'LINE', pendingReason: 'no' }] },
+    } as unknown as UiContribution), 'api.invalid_argument: statusBar.items[0].dispatch'],
+    [() => api.ui.register({
+      id: 'x',
+      statusBar: { items: [{ id: 'i', label: 'I', command: 'LINE', align: 'middle' }] },
+    } as unknown as UiContribution), 'api.invalid_argument: statusBar.items[0].align'],
   ];
 
   for (const [run, code] of cases) expectSyncCode(run, code);
