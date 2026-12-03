@@ -362,7 +362,7 @@ pub(crate) fn a_glb_without_a_scene_is_refused() {
 // ---- Unit 2: glTF texture references (must never appear from rvt) --------
 #[test]
 pub(crate) fn glb_texture_references_are_counted_not_ignored() {
-    // `rvt` 0.24.0 writes no `TEXCOORD_*`, `images` or `textures` (ADR-0038 D6).
+    // `rvt` 0.27.0 writes no `TEXCOORD_*`, `images` or `textures` (ADR-0038 D6).
     // Injecting them proves the reader notices: the shared mesh is visited by two
     // nodes, plus one image and one texture.
     let (mut json, bin) = glb_parts(&glb_fixture());

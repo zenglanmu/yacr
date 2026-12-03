@@ -1,6 +1,6 @@
 //! glTF PBR scalar contract tests for the RVT preview lane (ADR-0039 D4).
 //!
-//! `rvt` 0.24.0 writes `metallicFactor`/`roughnessFactor` derived from the
+//! `rvt` 0.27.0 writes `metallicFactor`/`roughnessFactor` derived from the
 //! material **name**; these tests pin that the reader imports the declared
 //! pair, never substitutes glTF's spec default for an absent one, never clamps
 //! an unusable pair, and names the heuristic provenance once per document.
@@ -15,7 +15,7 @@ use cad_connector_core::MeshImportOutcome;
 
 #[test]
 fn a_declared_metallic_and_roughness_factor_becomes_mesh_pbr() {
-    // `rvt` 0.24.0 writes both factors for every material, derived from the
+    // `rvt` 0.27.0 writes both factors for every material, derived from the
     // material name; the reader imports them and stores only those two scalars.
     let scene = read_glb(&materials_glb_fixture(), &ImportLimits::default(), &|| {
         false
@@ -148,7 +148,7 @@ fn a_quarter_and_three_quarter_pair_reaches_the_imported_entity() {
     let scene = read_glb(&rebuild_glb(&json, &bin), &ImportLimits::default(), &|| {
         false
     })
-    .expect("the patched materials GLB reads");
+    .expect("the GLB with modified PBR factors reads");
     assert_eq!(
         placed(&scene, "opaque").mesh.pbr,
         Some(MeshPbr {

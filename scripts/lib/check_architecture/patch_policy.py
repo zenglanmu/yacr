@@ -53,7 +53,9 @@ def check_patch_policy(
     * that dependency's ledger must exist and must name the workspace's
       resolved version, so a patch cannot exist without a ledger row.
 
-    No patch at all is the normal state; the current exception is `rvt`.
+    No patch at all is the normal state (2026-12-03: no patch exists). The
+    policy remains for a future `acadrust`/`rvt` patch, which must first
+    register its ledger and fixed source path.
     """
     patch = manifest.get("patch")
     if patch is None:

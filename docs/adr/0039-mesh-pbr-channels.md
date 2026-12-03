@@ -50,6 +50,9 @@ ADR-0038 只支持"UV0 + 基色贴图"。本 ADR 增加 glTF 2.0 的 metallic-ro
 `docs/rvt-patches.md`）；PBR 标量从 0.25.0 的 `src/ifc/pbr.rs` 读取，仍只是名称启发式，
 不是 Revit 作者数据。
 
+> 2026-12-03：`rvt` 升到 **0.27.0**，`vendor/rvt` 补丁已移除。0.27.0 仍不写
+> `images`/`textures`/`TEXCOORD_0`；PBR 标量仍来自 `src/ifc/pbr.rs` 的名称启发式。
+
 ---
 
 ## 1. 决策

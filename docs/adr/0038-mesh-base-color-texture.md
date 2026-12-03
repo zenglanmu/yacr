@@ -158,8 +158,9 @@ impl MeshImport<'_> {
 - **OBJ / PLY / STL / OFF**：Phase A 不导入 UV 或纹理。OBJ 记
   `import.obj.texture_not_imported`（MTL 未加载，字节不可得），PLY 记
   `import.ply.texture_coords_not_imported`（不再静默）。
-- **RVT**：**不加纹理**。`vendor/rvt` 的 glTF 写出没有 `images`/`textures`/`TEXCOORD_0`，
-  要支持必须先扩展 ADR-0035 的补丁台账并重算 `vendor/rvt/SHA256SUMS`；本轮明确不做，
+- **RVT**：**不加纹理**。`rvt` 0.27.0 的 glTF 写出没有 `images`/`textures`/`TEXCOORD_0`
+  （2026-12-03：`vendor/rvt` 补丁已移除）；要支持必须重新建立受控补丁台账（ADR-0035
+  机制仍在）。本轮明确不做，
   `docs/compatibility.md` 保留"纹理不存在是设计边界"。`cad-import-rvt` 若在 GLB 里看到
   `TEXCOORD_0`/`images`，记 `import.rvt.texture_not_imported` 而不是静默。
 

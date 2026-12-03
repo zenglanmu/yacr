@@ -1,11 +1,5 @@
 [workspace]
 resolver = "2"
-# `vendor/rvt` is a path-patched copy of the pinned `rvt` 0.25.0 (ADR-0035,
-# `docs/rvt-patches.md`). Cargo makes a path dependency inside the workspace
-# directory a member unless it is excluded; keeping it out of the workspace
-# keeps the upstream crate's own tests, formatting and 1000-line rule out of
-# this repository's gates. It is *not* a general vendoring area.
-exclude = ["vendor/rvt"]
 members = [
     "crates/cad-domain",
     "crates/cad-db",
@@ -55,7 +49,7 @@ version = "0.1.21"
 edition = "2021"
 # True MSRV floor, not a preference: `structured-zstd` 0.4.3 (the entry payload
 # codec, ADR-0046) declares `rust-version = "1.92"`, above `cadmpeg-*` 0.6.12
-# (1.88) and `rvt` 0.24.0 (1.87), so 1.92 is the honest floor. Every crate takes
+# (1.88) and `rvt` 0.27.0 (1.87), so 1.92 is the honest floor. Every crate takes
 # this single value via `rust-version.workspace = true`; do not re-declare it per
 # crate. The pinned toolchain (`rust-toolchain.toml`, 1.99.1) is unrelated.
 rust-version = "1.92"
@@ -208,28 +202,28 @@ cadkit-core = { version = "=0.5.4" }
 
 # Autodesk Revit reader (`cad-connector-rvt`). Apache-2.0, pure Rust, pinned
 # exactly: pre-1.0, and the crate publishes faster than any range can track
-# (0.22.0 on 2026-11-13, 0.23.0/0.24.0 on 2026-11-14, 0.25.0 on 2026-11-15). It is a **preview**
-# reader: element bodies are bounding boxes on Revit 2008-2023, 2024/2025 are
-# `partial`, 2026/2027 `experimental`, and family files carry no geometry.
-# 0.22.0 → 0.24.0 changed no glTF structure (the pinned GLB shape this crate
-# reads is unchanged); it selects invalid material indices away instead of
-# writing them, and its element-body recovery moved on (wall tops, redirected
-# roofs, multistorey stairs, embed hosts) — so the preview *geometry* differs,
-# the hand-off *format* does not. 0.24.0 → 0.25.0 extracts the name-based
-# metallic/roughness mapping into `src/ifc/pbr.rs` and revises element-body
-# placement/extrusion math; the material-selection chain (the one our patch
-# touches) and the GLB shape are unchanged, and 0.25.0 still writes **no**
-# textures (no `images`/`textures`/`TEXCOORD_0`). Upstream's support matrix also lowered two
-# capability ceilings (`cfb-container-open`,
-# `record-elevation-storey-bind`: `verified` → `partial`); this crate's own
-# ceiling follows the per-release status instead, which did not change.
-# Its MSRV is 1.87, below the workspace floor of 1.88 which `cadmpeg-*` sets;
+# (0.22.0 on 2026-11-13, 0.23.0/0.24.0 on 2026-11-14, 0.25.0 on 2026-11-15,
+# 0.26.0 on 2026-11-27, 0.27.0 on 2026-11-30). It is a **preview** reader:
+# element bodies are bounding boxes on Revit 2008-2023, 2024/2025 are `partial`,
+# 2026/2027 `experimental`, and family files carry no geometry.
+# 0.25.0 → 0.27.0 keeps the pinned GLB hand-off shape but changes what it
+# carries: more bodies are drawn from saved graphics (Hermite profiles,
+# two-loop cylinders, joined trim loops), and a door/window/lamp with glass and
+# other saved parts is emitted as one primitive per material. The material
+# alpha rule we used to patch is upstream since 0.26.0 (#2109), so there is
+# **no** `[patch.crates-io]`/`vendor/rvt` any more: a body made only of
+# transparent materials keeps their alpha; a mixed body keeps the category
+# alpha unless its saved parts name the glass (#2187). 0.27.0 still writes
+# **no** textures (no `images`/`textures`/`TEXCOORD_0`). `unstable-research`
+# exposes `rvt::research` (views/sheets/viewports) and the feature-gated
+# `rvt-views` binary; it is an empty feature, not an extra dependency.
+# Its MSRV is 1.87, below the workspace floor (1.92, set by `structured-zstd`);
 # `cad-connector-rvt` therefore takes `rust-version` from the workspace rather than
 # re-declaring a value. The pinned toolchain is 1.99.
 # glTF is only its internal hand-off format (the crate has no gltf dependency);
 # `gltf` reads that single-buffer GLB. `default-features = false` drops the
 # `image` importer, which this lane never needs, and keeps `utils`/`names`.
-rvt = "=0.25.0"
+rvt = { version = "=0.27.0", features = ["unstable-research"] }
 gltf = { version = "=1.4.1", default-features = false, features = ["utils", "names", "extras"] }
 # `KHR_draco_mesh_compression` decoder for the glTF importer: pure-Rust
 # (MIT OR Apache-2.0), wasm-safe, mesh-only (no encoder, no point-cloud tier).
@@ -342,10 +336,6 @@ opt-level = 1
 [profile.dev.package."*"]
 debug = 1
 
-# Only these two dependencies may be path-patched, each with a tracked ledger
-# row (ADR-0031 for `acadrust`, ADR-0035 for `rvt`); `scripts/check-architecture.py`
-# fails closed on any other key. `vendor/rvt` is a fixed copy of the pinned
-# 0.25.0 source with `src/ifc/gltf.rs` patched (see `docs/rvt-patches.md`);
-# the workspace dependency above still pins `=0.25.0`.
-[patch.crates-io]
-rvt = { path = "vendor/rvt" }
+# No dependency is patched today. The policy still accepts only `acadrust` and
+# `rvt`, each with a tracked ledger row (ADR-0031 / ADR-0035) and a pass from
+# `scripts/check-architecture.py`; `rvt` no longer needs its `vendor/rvt` copy.

@@ -6,7 +6,7 @@ use super::*;
 pub const FAMILY_NO_GEOMETRY: &str = "import.rvt.family_no_geometry";
 /// Stable refusal code: a compound file without the invariant Revit streams.
 pub const NOT_A_REVIT_FILE: &str = "import.rvt.not_a_revit_file";
-/// Stable refusal code: `rvt` 0.25.0 could not open or export the file.
+/// Stable refusal code: `rvt` 0.27.0 could not open or export the file.
 pub const DECODE_FAILED: &str = "import.rvt.decode_failed";
 /// Stable refusal code: a decodable project produced no drawable geometry.
 pub const NO_GEOMETRY: &str = "import.rvt.no_geometry";
@@ -46,15 +46,15 @@ pub const DIAG_EMPTY_NODE: &str = "import.rvt.empty_node";
 /// affected faces kept the layer colour.
 pub const DIAG_MATERIAL_IGNORED: &str = "import.rvt.material_ignored";
 /// Diagnostic code: an imported mesh's opacity was chosen by the exporter
-/// (`extras.alphaSource = "rvt-rs"`, ADR-0035) — a category default, or the most
-/// transparent constituent of a body drawn whole — not read for one material.
+/// (`extras.alphaSource = "rvt-rs"`) — a category default (windows, spaces) —
+/// rather than read from the element's own material.
 pub const DIAG_ALPHA_CHOSEN: &str = "import.rvt.alpha_chosen";
 /// Partial reason: the intermediate GLB carries texture references
 /// (`TEXCOORD_*`, `images` or `textures`) that this importer does not import.
 ///
-/// `rvt` 0.25.0 emits no textures at all (ADR-0038 D6), so this code firing means
-/// the vendored writer changed; decoding images is out of phase-A scope and
-/// `vendor/rvt` gains no texture patch (ADR-0035).
+/// `rvt` 0.27.0 emits no textures at all (ADR-0038 D6), so this code firing
+/// means the upstream writer changed; decoding images is out of phase-A scope
+/// and no texture patch is planned.
 pub const DIAG_TEXTURE_NOT_IMPORTED: &str = "import.rvt.texture_not_imported";
 /// Note: the imported metallic/roughness values are `rvt`'s **name-based
 /// heuristics** (`rvt` `src/ifc/pbr.rs`), not Revit-authored material data
@@ -170,7 +170,7 @@ impl Importer for RvtImporter {
         }
         if !decoded.has_geometry {
             return Err(CadError::Unsupported(format!(
-                "{NO_GEOMETRY}: rvt 0.25.0 decoded Revit {} with confidence level {:?} \
+                "{NO_GEOMETRY}: rvt 0.27.0 decoded Revit {} with confidence level {:?} \
                  ({} building element(s), {} with geometry) but produced no drawable body; \
                  this is a metadata/scaffold result, not an empty success",
                 decoded
@@ -210,9 +210,9 @@ impl Importer for RvtImporter {
         let ceiling = ceiling_for(&decoded.release_status);
         if ceiling == SupportStatus::Unsupported {
             // `decode_to_glb` refuses the known `unsupported` value; this also
-            // covers a status word 0.25.0 did not document.
+            // covers a status word 0.27.0 did not document.
             return Err(CadError::Unsupported(format!(
-                "{RELEASE_UNSUPPORTED}: rvt 0.25.0 reports release status {:?}, which this \
+                "{RELEASE_UNSUPPORTED}: rvt 0.27.0 reports release status {:?}, which this \
                  adapter cannot rate above Unsupported",
                 decoded.release_status
             )));
@@ -229,7 +229,7 @@ impl Importer for RvtImporter {
             Diagnostic {
                 object: None,
                 code: DIAG_UNITS_METRES.into(),
-                message: "rvt 0.25.0 writes glTF with one root matrix of 0.3048 that scales its \
+                message: "rvt 0.27.0 writes glTF with one root matrix of 0.3048 that scales its \
                           feet-based body coordinates to metres and swaps to +Y up; this adapter \
                           applies every node's world transform and maps the glTF +Y-up frame to \
                           CAD +Z up, so stored coordinates are metres"
@@ -285,7 +285,7 @@ impl Importer for RvtImporter {
         // always Partial for the reason below.
         let preview_reason = format!(
             "Revit bodies are preview geometry (bounding boxes on Revit 2008-2023, partial on \
-             2024/2025, experimental on 2026/2027); rvt 0.25.0's release status is {:?} and its \
+             2024/2025, experimental on 2026/2027); rvt 0.27.0's release status is {:?} and its \
              documentation says not to rely on the output for measurement or coordination",
             decoded.release_status
         );

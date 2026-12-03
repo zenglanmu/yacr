@@ -77,11 +77,10 @@ pub(crate) fn linear_base_colours_use_the_srgb_transfer_function() {
 }
 #[test]
 pub(crate) fn an_exporter_chosen_opacity_is_stored_and_counted() {
-    // The patched exporter (ADR-0035) draws a body whose type uses several
-    // materials with its most transparent constituent's alpha and marks it
-    // `extras.alphaSource = "rvt-rs"`. The reader still stores the opacity (it
-    // is a real material's, applied to the whole body) but counts it, so the
-    // import report can say the body's opacity was chosen rather than read.
+    // When the exporter chooses an alpha (a category default, or any future
+    // upstream rule) it marks `extras.alphaSource = "rvt-rs"`. The reader still
+    // stores the opacity but counts it, so the import report can say the
+    // opacity was chosen rather than read.
     let (mut json, bin) = glb_parts(&materials_glb_fixture());
     json["materials"][1]["extras"] = json!({
         "colourSource": "rvt-rs",

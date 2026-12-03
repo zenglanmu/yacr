@@ -66,9 +66,8 @@ impl MaterialLosses {
 pub(crate) struct MaterialStyle {
     pub(crate) color: [u8; 3],
     pub(crate) opacity: Option<f32>,
-    /// The exporter chose this opacity instead of reading it for the body's own
-    /// single material: a category default, or a body drawn whole taking its
-    /// most transparent constituent material's opacity.
+    /// The exporter chose this opacity instead of reading it from the element's
+    /// own material: a category default (windows, spaces).
     pub(crate) alpha_chosen: bool,
     /// The material's `metallicFactor`/`roughnessFactor`, when it declared at
     /// least one and both survived validation. `None` means the material
@@ -100,21 +99,19 @@ pub struct GlbScene {
     /// `TEXCOORD_*` attribute, plus one per document-level `images`/`textures`
     /// entry.
     ///
-    /// `rvt` 0.24.0 emits none of these (ADR-0038 D6), so a non-zero count means
-    /// the vendored writer changed. The importer reports it as
+    /// `rvt` 0.27.0 emits none of these (ADR-0038 D6), so a non-zero count means
+    /// the upstream writer changed. The importer reports it as
     /// `import.rvt.texture_not_imported` and imports no UVs/texture: decoding the
-    /// images is out of phase-A scope and `vendor/rvt` must not gain a texture
-    /// patch (ADR-0035).
+    /// images is out of phase-A scope and no texture patch is planned.
     pub texture_references: usize,
     /// Meshes whose stored opacity the exporter **chose** (`extras.alphaSource =
-    /// "rvt-rs"`, ADR-0035) rather than read for the body's own single material:
-    /// a category's default alpha (e.g. `IFCSPACE` 0.12), or a body drawn whole
-    /// that took its most transparent constituent material's opacity. Reported
-    /// so neither is mistaken for the file's own transparency of that body.
+    /// "rvt-rs"`) rather than read from the element's own material: a category's
+    /// default alpha (e.g. `IFCSPACE` 0.12, `IFCWINDOW` 0.45). Reported so it is
+    /// not mistaken for the file's own transparency of that body.
     pub alpha_chosen: usize,
     /// Meshes that stored a `MeshPbr` from the intermediate glTF.
     ///
-    /// Reported once as `import.rvt.pbr_heuristic` (ADR-0039 D4): `rvt` 0.24.0
+    /// Reported once as `import.rvt.pbr_heuristic` (ADR-0039 D4): `rvt` 0.27.0
     /// derives `metallicFactor`/`roughnessFactor` heuristically from the
     /// material **name** (`rvt` `src/ifc/pbr.rs`), not from Revit-authored
     /// material data. That is a note about provenance, not a loss, so it does
@@ -167,8 +164,8 @@ pub fn read_glb(
     };
 
     let mut scene_out = GlbScene::default();
-    // ADR-0038 D6: `rvt` 0.24.0 writes no `images`/`textures`; seeing them means
-    // the vendored writer changed. Count them once per document and report the
+    // ADR-0038 D6: `rvt` 0.27.0 writes no `images`/`textures`; seeing them means
+    // the upstream writer changed. Count them once per document and report the
     // loss instead of ignoring the entries.
     scene_out.texture_references += document.images().len() + document.textures().len();
     // Presence of `metallicFactor`/`roughnessFactor` is invisible in the typed
@@ -235,15 +232,17 @@ pub(crate) fn visit_node(
         // material is used only when all of them agree on it. Differing
         // materials keep the layer colour and are counted (`conflicting`):
         // silently applying one primitive's colour to the others would invent
-        // a colour for geometry the source did not give it. `rvt` 0.24.0 emits
-        // exactly one primitive per mesh, so this only fires on foreign input.
+        // a colour for geometry the source did not give it. `rvt` 0.27.0 emits
+        // one primitive per mesh except a Revit 2024 door/window/lamp whose saved
+        // parts name both glass and other materials (#2187), so a conflict can
+        // come from upstream too; it still degrades explicitly.
         let mut agreed: Option<PrimitiveMaterial> = None;
         let mut conflict = false;
         for primitive in mesh.primitives() {
             if cancelled() {
                 return Err(CadError::Cancelled);
             }
-            // ADR-0038 D6: no `TEXCOORD_*` is emitted by `rvt` 0.24.0 and none
+            // ADR-0038 D6: no `TEXCOORD_*` is emitted by `rvt` 0.27.0 and none
             // is imported here, so a present attribute is counted (once per
             // visited primitive instance) rather than silently ignored.
             if primitive
@@ -282,7 +281,7 @@ pub(crate) fn visit_node(
         if style.is_some_and(|style| style.alpha_chosen) {
             out.alpha_chosen += 1;
         }
-        // ADR-0039 D4: only the two scalars are filled in; `rvt` 0.24.0 emits no
+        // ADR-0039 D4: only the two scalars are filled in; `rvt` 0.27.0 emits no
         // emissive/occlusion data and no textures, so those stay at their
         // "source declared nothing" defaults. The provenance of the two values
         // (name-based heuristics inside `rvt`) is reported once per document by

@@ -6,7 +6,7 @@
 //! after [`rvt::ifc::gltf::model_to_glb`] read it. The model is the only place
 //! Revit's storeys, types, materials and property sets survive: the
 //! intermediate GLB's node `extras` carry only `entityIndex`/`ifcType`
-//! (`vendor/rvt/src/ifc/gltf.rs`), and rebuilding the rest from them would be
+//! (`rvt` `src/ifc/gltf.rs`), and rebuilding the rest from them would be
 //! a lossy guess (ADR-0042 D8).
 //!
 //! # What is read, and where it goes
@@ -38,7 +38,7 @@
 //! # Status ceiling
 //!
 //! Everything here is **declared by the file but unverified as a whole**: the
-//! mapping is a code contract built on `rvt` 0.25.0's model, no real Revit
+//! mapping is a code contract built on `rvt` 0.27.0's model, no real Revit
 //! project has been validated, and `rvt` itself says its output must not be used
 //! for measurement or coordination. The importer reports
 //! [`crate::DIAG_BIM_UNVERIFIED`] once; `evidence` stays

@@ -228,7 +228,7 @@ fn one_element_with_several_nodes_shares_one_bim_element() {
     let scene = read_glb(&rebuild_glb(&json, &bin), &ImportLimits::default(), &|| {
         false
     })
-    .expect("the patched GLB reads");
+    .expect("the GLB with node extras reads");
     assert_eq!(scene.meshes.len(), 2, "one row per node/mesh instance");
 
     let semantics = map_model(&full_model());
@@ -247,7 +247,7 @@ fn one_element_with_several_nodes_shares_one_bim_element() {
     let scene = read_glb(&rebuild_glb(&json, &bin), &ImportLimits::default(), &|| {
         false
     })
-    .expect("the unpatched GLB reads");
+    .expect("the GLB without extras reads");
     for placed in &scene.meshes {
         assert_eq!(placed.entity_index, None);
         assert!(semantics.element_for_index(placed.entity_index).is_none());

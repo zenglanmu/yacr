@@ -138,7 +138,7 @@ pub(crate) fn resolve_material(
     let Some((color, alpha)) = validate_factor(factor, losses) else {
         return PrimitiveMaterial::Unusable;
     };
-    // ADR-0039 D4: `rvt` 0.24.0 writes `metallicFactor`/`roughnessFactor` for
+    // ADR-0039 D4: `rvt` 0.27.0 writes `metallicFactor`/`roughnessFactor` for
     // every material, derived heuristically from the material **name** (its
     // `src/ifc/pbr.rs`), so they are read as PBR scalars and reported as a
     // heuristic. A material that declares neither keeps `pbr: None` — no glTF
@@ -172,12 +172,10 @@ pub(crate) fn resolve_material(
 }
 /// Whether `rvt` chose this material's alpha instead of reading it.
 ///
-/// The patched exporter (ADR-0035) writes `extras.alphaSource`: `"file"` when
-/// the alpha is one minus the material's own Revit transparency, `"rvt-rs"`
-/// when the exporter chose it — a category's default alpha, or the most
-/// transparent constituent applied to a body drawn whole. A GLB without the
-/// field (a synthetic fixture, or a pre-patch `rvt`) is read as the file's own
-/// alpha, which is what this reader assumed before the patch.
+/// `rvt` writes `extras.alphaSource`: `"file"` when the alpha is one minus the
+/// material's own Revit transparency, `"rvt-rs"` when the exporter chose it —
+/// a category's default alpha. A GLB without the field (a synthetic fixture)
+/// is read as the file's own alpha.
 pub(crate) fn alpha_is_chosen(material: &gltf::Material<'_>) -> bool {
     let Some(raw) = material.extras().as_ref() else {
         return false;

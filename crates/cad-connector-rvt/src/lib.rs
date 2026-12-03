@@ -1,6 +1,6 @@
 //! Autodesk Revit (`.rvt` / `.rte`) **preview** import adapter.
 //!
-//! This is a preview path, not a measurement path. [`rvt`] 0.25.0 recovers
+//! This is a preview path, not a measurement path. [`rvt`] 0.27.0 recovers
 //! Revit element records and exports them as glTF; on Revit **2008–2023** an
 //! element's body is its **bounding box** (cut at readable joins), 2024/2025
 //! are `partial`, 2026/2027 are `experimental`, and `.rfa`/`.rft` family files

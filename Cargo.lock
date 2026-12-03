@@ -4903,7 +4903,9 @@ dependencies = [
 
 [[package]]
 name = "rvt"
-version = "0.25.0"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a696b775781e4c651cccdf87c1ec1d9bb24d9f022b761d7673bebb08e82f80e6"
 dependencies = [
  "anyhow",
  "cfb 0.16.0",

@@ -253,7 +253,7 @@ pub fn normalize_ifc_category(ifc_type: &str) -> Option<String> {
         chars.as_str().to_ascii_lowercase()
     ))
 }
-/// The IFC4 spellings of the entities `vendor/rvt/src/ifc/category_map.rs` maps
+/// The IFC4 spellings of the entities `rvt`'s `src/ifc/category_map.rs` maps
 /// Revit classes to. Sorted by STEP name; looked up with `==` (the list is
 /// small and the scan happens once per element).
 pub(crate) const CANONICAL_IFC_TYPES: &[(&str, &str)] = &[

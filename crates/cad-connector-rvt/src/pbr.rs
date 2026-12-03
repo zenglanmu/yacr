@@ -1,6 +1,6 @@
 //! glTF PBR scalars for the RVT preview lane (ADR-0039 D4).
 //!
-//! `rvt` 0.24.0 writes `pbrMetallicRoughness.metallicFactor`/`roughnessFactor`
+//! `rvt` 0.27.0 writes `pbrMetallicRoughness.metallicFactor`/`roughnessFactor`
 //! for every material it emits, but its own `src/ifc/pbr.rs` derives both
 //! **heuristically from the material name**; `src/ifc/gltf.rs` says as much
 //! ("Metallic and roughness are always rvt-rs's"). They are therefore imported
@@ -48,7 +48,7 @@ pub(crate) fn json_chunk(bytes: &[u8]) -> Option<serde_json::Value> {
 /// `Mesh.pbr = None`: glTF's default `metallicFactor = 1.0` would turn an unlit
 /// CAD body into black metal.
 ///
-/// `rvt` 0.24.0 always writes both, so "declares neither" appears only on
+/// `rvt` 0.27.0 always writes both, so "declares neither" appears only on
 /// foreign or synthetic input; the reader states the rule instead of relying on
 /// that.
 pub(crate) fn declares_pbr_factor(raw: Option<&serde_json::Value>, index: usize) -> bool {

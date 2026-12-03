@@ -1,9 +1,13 @@
 # ADR 0035：`rvt` 受控补丁（透明度）与 `vendor/rvt`
 
-- 状态：**Accepted（2026-11-13）；2026-11-14 重挂到上游 0.22.0；2026-11-15 重挂到上游
-  0.24.0；2026-11-20 重挂到上游 0.25.0（当前）**。验证边界：Linux 上的契约测试/真实 Revit
-  样本（真实样本最近一次实跑在 0.24.0，0.25.0 上 **NOT RUN**）；补丁的 Revit 透明度保真度
-  **NOT VERIFIED**；本轮未重跑逐像素/GPU 证据；Windows/macOS/Android/Web 只有编译/契约状态。
+- 状态：**Closed / Superseded（2026-12-03）**。Accepted 2026-11-13；2026-11-14 重挂到上游
+  0.22.0；0.24.0（2026-11-15）；0.25.0（2026-11-20）。上游 PR #2109 合并并随 **0.26.0**
+  发布（“全透明材质才取 alpha”），**0.27.0** 再加 #2187 的逐材质 primitive；随后
+  `vendor/rvt`、`[patch.crates-io]` 与 `scripts/test-rvt-patch.sh` 已删除。本 ADR 仅保留为
+  历史决策，当前台账见 [`docs/rvt-patches.md`](../rvt-patches.md)（关闭记录）。
+- 历史验证边界：Linux 上的契约测试/真实 Revit 样本（真实样本最近一次实跑在 0.24.0，0.25.0
+  上 **NOT RUN**）；补丁的 Revit 透明度保真度 **NOT VERIFIED**；未重跑逐像素/GPU 证据；
+  Windows/macOS/Android/Web 只有编译/契约状态。
 - 日期：2026-11-13（决策）；2026-11-14（0.22.0 重挂）；2026-11-15（0.24.0 重挂）；2026-11-20
   （0.25.0 重挂）。
 - 相关：[ADR-0031](0031-acadrust-vendored-patch-policy.md)（acadrust 补丁策略与台账）、

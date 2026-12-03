@@ -19,8 +19,8 @@ rvt.workspace = true
 # Reads the single-buffer GLB `rvt` emits. GLB/glTF is an implementation detail:
 # it is not a user-visible format and is never sniffed by the dispatcher.
 gltf.workspace = true
-# Reads the patched exporter's `extras.alphaSource` provenance (ADR-0035), so a
-# chosen opacity is reported instead of being stored as the file's own.
+# Reads the exporter's `extras.alphaSource` provenance, so a chosen category
+# alpha is reported instead of being stored as the file's own.
 serde_json.workspace = true
 # `std::time::Instant::now()` panics on wasm32-unknown-unknown; `web_time` uses
 # `Performance.now()` there and re-exports std elsewhere.

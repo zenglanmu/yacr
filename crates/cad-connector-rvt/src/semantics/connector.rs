@@ -219,7 +219,7 @@ impl RvtSemantics {
                 object: None,
                 code: DIAG_BIM_UNVERIFIED.into(),
                 message: "RVT BIM semantics (category/name/source/level/type/material/property \
-                          sets) are read from rvt 0.25.0's IfcModel of the file, not from the \
+                          sets) are read from rvt 0.27.0's IfcModel of the file, not from the \
                           intermediate GLB; the mapping is a code contract — no real Revit \
                           project has been verified, and rvt's own output must not be used for \
                           measurement or coordination"

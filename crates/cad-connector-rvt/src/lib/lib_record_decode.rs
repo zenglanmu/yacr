@@ -7,7 +7,7 @@ pub(crate) fn record_decode(import: &mut MeshImport, decoded: &RvtDecode) {
             object: None,
             code: DIAG_RELEASE_STATUS.into(),
             message: format!(
-                "Revit release {:?} has rvt 0.25.0 status {:?} (capability {:?}); read, render \
+                "Revit release {:?} has rvt 0.27.0 status {:?} (capability {:?}); read, render \
                  and pick are capped at that status, and measure stays Unsupported",
                 decoded.revit_version, decoded.release_status, decoded.release_capability
             ),
@@ -166,7 +166,7 @@ pub(crate) fn record_scene(import: &mut MeshImport, scene: &GlbScene) {
                 object: None,
                 code: DIAG_PRIMITIVE_MODE_SKIPPED.into(),
                 message: format!(
-                    "{} glTF primitive(s) were not TRIANGLES and were skipped; rvt 0.25.0 only \
+                    "{} glTF primitive(s) were not TRIANGLES and were skipped; rvt 0.27.0 only \
                      emits triangle lists, so this is unexpected input",
                     scene.primitives_skipped
                 ),
@@ -198,14 +198,14 @@ pub(crate) fn record_scene(import: &mut MeshImport, scene: &GlbScene) {
                 code: DIAG_TEXTURE_NOT_IMPORTED.into(),
                 message: format!(
                     "the intermediate GLB declares {} texture reference(s) (a `TEXCOORD_*` \
-                     attribute, an `images` entry or a `textures` entry); rvt 0.25.0 emits no \
-                     textures, so this means the vendored glTF writer changed — no UVs or texture \
+                     attribute, an `images` entry or a `textures` entry); rvt 0.27.0 emits no \
+                     textures, so this means the upstream glTF writer changed — no UVs or texture \
                      were imported",
                     scene.texture_references
                 ),
             },
             Some(format!(
-                "{} texture reference(s) in the rvt glTF were not imported; rvt 0.25.0 does not \
+                "{} texture reference(s) in the rvt glTF were not imported; rvt 0.27.0 does not \
                  emit textures, so this is unexpected input",
                 scene.texture_references
             )),
@@ -218,9 +218,8 @@ pub(crate) fn record_scene(import: &mut MeshImport, scene: &GlbScene) {
                 code: DIAG_ALPHA_CHOSEN.into(),
                 message: format!(
                     "{} imported mesh(es) store an opacity the exporter chose \
-                     (`extras.alphaSource = \"rvt-rs\"`), not the body's own single \
-                     material: a category's default alpha, or a body drawn whole (one \
-                     box) taking its most transparent constituent material's opacity",
+                     (`extras.alphaSource = \"rvt-rs\"`), not one read from the body's \
+                     own material: a category's default alpha (windows, spaces)",
                     scene.alpha_chosen
                 ),
             },
@@ -228,7 +227,7 @@ pub(crate) fn record_scene(import: &mut MeshImport, scene: &GlbScene) {
         );
     }
     if scene.pbr_meshes > 0 {
-        // ADR-0039 D4: read, but named as what it is. `rvt` 0.25.0 derives both
+        // ADR-0039 D4: read, but named as what it is. `rvt` 0.27.0 derives both
         // values from the material name alone; its `extras` mark only colour and
         // alpha provenance, so nothing here is Revit-authored PBR.
         import.record(
@@ -237,7 +236,7 @@ pub(crate) fn record_scene(import: &mut MeshImport, scene: &GlbScene) {
                 code: DIAG_PBR_HEURISTIC.into(),
                 message: format!(
                     "{} imported mesh(es) carry a metallic/roughness factor from the intermediate \
-                     glTF; rvt 0.25.0 derives both heuristically from the material name \
+                     glTF; rvt 0.27.0 derives both heuristically from the material name \
                      (`src/ifc/pbr.rs`), not from Revit-authored material data, so they approximate \
                      a plausible surface rather than the file's own PBR values (only colour and \
                      alpha provenance are marked in the material extras)",
@@ -326,9 +325,8 @@ pub(crate) fn summarize(items: &[String]) -> String {
 /// refusal.
 ///
 /// `spec` is [`SpecVisibility::ReverseEngineered`]: `rvt` is a clean-room reader
-/// recovering element records (`THIRD_PARTY_NOTICES.md`:54-55;
-/// `vendor/rvt/README.md`:116 and :159 name the published reverse-engineering
-/// work it rests on).
+/// recovering element records (`THIRD_PARTY_NOTICES.md`; upstream's README
+/// names the published reverse-engineering work it rests on).
 pub const DESCRIPTOR_RVT: ConnectorDescriptor = ConnectorDescriptor {
     id: "rvt",
     name_key: "connector.rvt.name",

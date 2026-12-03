@@ -366,6 +366,9 @@ level/文字/精确曲线与测量语义，等于把“能看”冒充成“能�
 > `[patch.crates-io]` 键。`ifc-lite-export` 的默认 feature 现在会编入 CityJSON 写出器
 > （传递依赖 `i_overlay`，MIT OR Apache-2.0）与 native result cache（unix 编 `libc`），
 > 仍与 AGPL-3.0 主仓兼容。
+>
+> 2026-12-03：`rvt` 升到 **0.27.0**；上游 PR #2109 已随 0.26.0 发布，`vendor/rvt`
+> 透明度补丁与 `[patch.crates-io]` 已移除（见 ADR-0035 关闭记录）。许可结论不变。
 
 ## 4. 测试与证据
 
