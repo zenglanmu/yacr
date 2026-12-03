@@ -15,6 +15,8 @@ pub const DATUMAXIS_SELECTOR: &str = "DATUMAXIS";
 pub const DRAFTCHECK_SELECTOR: &str = "DRAFTCHECK";
 /// `THICKEN <distance>`: the typed sheet-to-solid offset.
 pub const THICKEN_SELECTOR: &str = "THICKEN";
+/// `MAKE2D ...`: the typed 2D projection with hidden-line removal.
+pub const MAKE2D_SELECTOR: &str = "MAKE2D";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -344,6 +346,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     MLEADERALIGN_SELECTOR,
     MLEADEREDIT_SELECTOR,
     TOLERANCE_SELECTOR,
+    // `MAKE2D [TOP|BOTTOM|FRONT|BACK|RIGHT|LEFT] [CUT <coordinate>]
+    // [VISIBLE|HIDDEN|BOTH]`: the domain-neutral 2D projection with hidden-line
+    // removal. A bare `MAKE2D` keeps the `TOP`, no-cut, visible-only default.
+    MAKE2D_SELECTOR,
     // The 2026-11-12 in-place block-edit option lines: `REFSET ADD|REMOVE` and
     // `REFCLOSE SAVE|DISCARD`. A bare `REFSET` keeps the application's `ADD`
     // default; a bare `REFCLOSE` is `refclose.needs_option`.

@@ -27,11 +27,25 @@ export interface DomainSnapshot {
   readonly switcherOpen: boolean;
   /** Whether the domain tray is hidden. */
   readonly trayHidden: boolean;
+  /**
+   * A tray panel that should open and scroll into view on the next render.
+   *
+   * Set by a menu/ribbon action that opens a specific panel (for example
+   * Tools > Other > Make 2D). The tray clears it after the panel consumes the
+   * request; it is presentation state, never a document fact.
+   */
+  readonly focusedPanel: string | null;
   /** Bumped when a preview is explicitly chosen, so a repeated choice re-applies. */
   readonly revision: number;
 }
 
-const CLOSED: DomainSnapshot = Object.freeze({ preview: null, switcherOpen: false, trayHidden: false, revision: 0 });
+const CLOSED: DomainSnapshot = Object.freeze({
+  preview: null,
+  switcherOpen: false,
+  trayHidden: false,
+  focusedPanel: null,
+  revision: 0,
+});
 
 let snapshot: DomainSnapshot = CLOSED;
 const LISTENERS = new Set<() => void>();
@@ -119,6 +133,28 @@ export function setTrayHidden(hidden: boolean): void {
 /** Flip the domain tray (`SHELL_ACTIONS.domainTray`). */
 export function toggleTray(): void {
   publish({ trayHidden: !snapshot.trayHidden });
+}
+
+/**
+ * Show the tray and ask one panel to open/scroll into view.
+ *
+ * This is the path behind a menu item that owns a panel (Make 2D): the click
+ * must produce a visible options surface even when the tray was hidden.
+ */
+export function focusTrayPanel(id: string): void {
+  const panel = id.trim();
+  if (panel === '') return;
+  publish({ trayHidden: false, focusedPanel: panel });
+}
+
+/** The panel a surface should open next, or `null`. */
+export function focusedTrayPanel(): string | null {
+  return snapshot.focusedPanel;
+}
+
+/** Consume one focus request after the panel opened. */
+export function clearFocusedTrayPanel(): void {
+  if (snapshot.focusedPanel !== null) publish({ focusedPanel: null });
 }
 
 /** Reset for tests. */

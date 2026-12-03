@@ -5,7 +5,7 @@
 // one branch each. The stores are plain modules (no React), so this table has no
 // hook dependency and a test can resolve an action without a DOM.
 import { openBimPanel } from '../bim/panel.ts';
-import { toggleSwitcher, toggleTray } from '../domains/store.ts';
+import { focusTrayPanel, toggleSwitcher, toggleTray } from '../domains/store.ts';
 import { openParamsPanel } from '../params/panel.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
 
@@ -18,6 +18,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // Show/Hide Tray). It is a plain store transition, so it belongs here rather
   // than as another `runAction` branch in `App.tsx`.
   domainTray: toggleTray,
+  // The concept menu's Make 2D row: show the tray and open/scroll the panel that
+  // owns direction, cut coordinate and the hidden-line switch. The panel itself
+  // dispatches the real `MAKE2D` command.
+  make2d: () => focusTrayPanel('concept.make2d'),
   // The application-domain switcher: one popover flag shared with the dock's
   // app button and the typed `DOMAIN` command. BIM/concept have no command line,
   // so their ribbon/menu entries are the in-profile path to it.

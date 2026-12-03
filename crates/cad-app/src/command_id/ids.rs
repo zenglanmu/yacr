@@ -594,6 +594,10 @@ pub enum CommandId {
     /// `MAKEDRAWING` (Work-only): create one drawing sheet with a title block
     /// and one projected model view.
     MakeDrawing,
+    /// `MAKE2D` (Work-only): project the 3D model onto a 2D view with
+    /// tessellation-based hidden-line removal and an optional section cut.
+    /// Shared by every application domain; see `crate::app_make2d`.
+    Make2D,
     /// `DRAWTITLE` (Work-only): rewrite one title-block text field.
     DrawTitle,
     /// `DRAWDIM` (Work-only): one linear dimension annotation on the active view.

@@ -122,6 +122,7 @@ impl Application {
             | CommandId::DatumPlane
             | CommandId::DatumAxis
             | CommandId::MakeDrawing
+            | CommandId::Make2D
             | CommandId::DrawTitle
             | CommandId::DrawDim
             | CommandId::DrawModelItems

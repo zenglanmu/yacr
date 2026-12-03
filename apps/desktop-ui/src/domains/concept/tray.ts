@@ -23,6 +23,7 @@ export const CONCEPT_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'concept.shadows', titleKey: 'concept.panel.shadows', kind: 'shadows' },
   { id: 'concept.fog', titleKey: 'concept.panel.fog', kind: 'fog' },
   { id: 'concept.match_photo', titleKey: 'concept.panel.match_photo', kind: 'matchPhoto' },
+  { id: 'concept.make2d', titleKey: 'concept.panel.make2d', kind: 'make2d' },
   { id: 'concept.soften_edges', titleKey: 'concept.panel.soften_edges', kind: 'soften' },
   { id: 'concept.overlays', titleKey: 'concept.panel.overlays', kind: 'overlays' },
   { id: 'concept.instructor', titleKey: 'concept.panel.instructor', kind: 'instructor' },

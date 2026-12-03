@@ -40,6 +40,7 @@ impl Application {
             CommandId::DatumPlane => self.datum_plane(session, command),
             CommandId::DatumAxis => self.datum_axis(session, command),
             CommandId::MakeDrawing => self.make_drawing(session, command),
+            CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),
             CommandId::DrawTitle => self.draw_title(session, command),
             CommandId::DrawDim => self.draw_dim(session, command),

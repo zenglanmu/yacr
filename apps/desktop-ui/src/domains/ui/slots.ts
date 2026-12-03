@@ -103,6 +103,7 @@ export type TrayPanelKind =
   | 'drawingDetail'
   | 'drawingNote'
   | 'drawingBom'
+  | 'make2d'
   | 'materials'
   | 'soften'
   | 'shadows'

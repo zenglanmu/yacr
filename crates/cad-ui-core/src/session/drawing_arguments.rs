@@ -16,5 +16,6 @@ mod datumaxis_argument;
 mod datumplane_argument;
 mod draftcheck_argument;
 mod drawtitle_argument;
+mod make2d_argument;
 mod rollback_argument;
 mod thicken_argument;

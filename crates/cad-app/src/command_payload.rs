@@ -770,8 +770,7 @@ pub enum CommandPayload {
     /// over the modelled `SETVAR` names; `LIST` compares against the last
     /// snapshot. There is no background notification.
     SysVarMonitor(SysVarMonitorAction),
-    /// `SPACETRANS <distance>`: one model/paper distance conversion; a
-    /// conversion that cannot be resolved exactly is refused, never guessed.
+    /// `SPACETRANS <distance>`: one model/paper distance conversion; an inexact one is refused, never guessed.
     SpaceTrans(f64),
     MRedo(u32),
     /// `MULTIPLE [command]`: the session repeat arm; `None` is bare `MULTIPLE`.
@@ -794,6 +793,7 @@ pub enum CommandPayload {
         suppressed: bool,
     },
     DrawingView(String),
+    Make2D(crate::Make2DInput),
     SectionView(crate::SectionViewInput),
     DetailView(crate::DetailViewInput),
     DrawNote(crate::DrawNoteInput),

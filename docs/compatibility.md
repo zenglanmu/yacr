@@ -79,7 +79,18 @@ HEADER|WIDTH|HEIGHT|RESET` 改三个表头文字、列宽（8–200 mm，总宽 
 图层写剖面矩形轮廓 + 固定 45° 线状剖面线，加第二个 paper viewport 和 `SECTION A-A` 纸张标签，
 父视图冻结该图层；每次一个 revision/一步撤销。只切一个实体、只画外轮廓（空腔/阶梯/偏移/局部剖
 未实现），父视图不画剖切线/箭头，剖面视图不随模型更新，每张图纸最多一个额外视图（已有侧视图或
-`STANDARD` 三视图组时按 `drawing.section_limit` 拒绝）。`DETAILVIEW cx cy r` 用模型坐标圆形边界裁剪顶部视图的
+`STANDARD` 三视图组时按 `drawing.section_limit` 拒绝）。
+`MAKE2D [TOP|BOTTOM|FRONT|BACK|RIGHT|LEFT] [CUT <coordinate>] [VISIBLE|HIDDEN|BOTH]` 是跨域二维
+投影（概念建模域已接菜单/托盘，机械/BIM 复用同一命令）：读取模型空间显示三角网与存储边，沿视图轴
+正交投影；可选 `CUT` 是视图轴上的世界坐标，保留远离观察者一侧，省略时使用活动且对齐的
+`SECTIONPLANE`。可见线/隐藏线/剖切边界分别写到 `MAKE2D_VISIBLE`/`MAKE2D_HIDDEN`/`MAKE2D_SECTION`
+（重名追加序号），全部是模型空间内平行于投影面的普通 `AcDbPolyline`（有 `CUT` 时在剖切面，
+否则在模型观察侧外侧留 `extent*0.5%` 间隙，避免被着色模型遮住），一条事务/一步撤销并随
+`.ymodel` 持久化。隐藏线用投影三角形网格 + `模型对角线/1024` 步长采样判定，**不是精确 B-rep HLR**；遮挡面与
+平滑轮廓受导入显示三角剖分精度限制，INSERT 块引用不展开（`make2d.insert_skipped` 报告），结果是
+静态副本（无关联更新/剖切线箭头/局部剖/封盖填充/隐藏线型/纸张视图）。真实 `house.skp` 的
+Linux 运行与 `.ymodel` 往返证据见 `docs/validation-make2d-2026-12-03.md`；其它载体运行时
+**NOT VERIFIED**。`DETAILVIEW cx cy r` 用模型坐标圆形边界裁剪顶部视图的
 LINE/POLYLINE 副本，写到 `DETAIL_<id>` 图层（含边界 CIRCLE 与 `DETAIL A` 纸张标签），新增一个
 paper viewport（已有第二个视图时把该视图收到右上带、局部视图放右下带）；圆内/圆外交点按线段裁剪，
 一个 revision/一步撤销，几何随 `.ymodel` 持久化。父视图局部圆圈/标记、非圆形边界、从侧视/剖视取

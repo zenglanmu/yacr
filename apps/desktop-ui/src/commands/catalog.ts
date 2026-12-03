@@ -77,6 +77,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   { id: 'SHADOWS', labelKey: 'draw.kind.shadows', icon: 'sun', group: 'view' },
   { id: 'FOG', labelKey: 'draw.kind.fog', icon: 'view', group: 'view' },
   { id: 'SECTIONPLANE', labelKey: 'concept.tool.section_plane', icon: 'view', group: 'view' },
+  { id: 'MAKE2D', labelKey: 'concept.tool.make2d', icon: 'viewTop', group: 'view' },
   { id: 'MATERIALS', labelKey: 'draw.kind.materials', icon: 'palette', group: 'modify' },
   { id: 'REVOLVE', labelKey: 'draw.kind.revolve', icon: 'dot', group: 'modify' },
   { id: 'SWEEP', labelKey: 'draw.kind.sweep', icon: 'dot', group: 'modify' },

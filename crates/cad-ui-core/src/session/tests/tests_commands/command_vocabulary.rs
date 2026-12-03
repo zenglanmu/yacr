@@ -88,6 +88,7 @@ command_selector_contract! {
     Mate => "MATE",
     DelMate => "DELMATE",
     MakeDrawing => "MAKEDRAWING",
+    Make2D => "MAKE2D",
     DrawTitle => "DRAWTITLE",
     DrawDim => "DRAWDIM",
     DrawModelItems => "DRAWMODELITEMS",

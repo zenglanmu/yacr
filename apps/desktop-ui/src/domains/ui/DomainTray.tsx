@@ -17,24 +17,47 @@
 //     (features then bodies) and never derives geometry itself;
 //   * Instructor names the active tool and its real next step;
 //   * `pending` names the missing panel instead of drawing an empty one.
-import React, { useSyncExternalStore, useState } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
-import { currentDomain, domainStoreSnapshot, subscribeDomainStore, toggleTray } from '../store.ts';
+import {
+  clearFocusedTrayPanel,
+  currentDomain,
+  domainStoreSnapshot,
+  subscribeDomainStore,
+  toggleTray,
+} from '../store.ts';
 import { useDomainUi } from './use-ui-layout.ts';
 import type { TrayPanel } from './slots.ts';
 import { Body } from './tray-body.tsx';
 import { BimDock } from '../bim/BimDock.tsx';
 
-function Section({ panel }: { readonly panel: TrayPanel }) {
+function Section({
+  panel,
+  focused,
+}: {
+  readonly panel: TrayPanel;
+  readonly focused: boolean;
+}) {
   const { t } = useI18n();
   const pending = panel.kind === 'pending';
   // `open` is controlled by the section's own state so a tap/click toggles it:
   // React's DOM types do not expose `defaultOpen`, and a permanently open body
   // would ignore the user.
   const [open, setOpen] = useState(!pending);
+  const details = useRef<HTMLDetailsElement>(null);
+  // A menu action can name this panel (`focusTrayPanel`). Opening the tray is
+  // not enough if the section sits below the fold, so open it and scroll it into
+  // view, then consume the request.
+  useEffect(() => {
+    if (!focused) return;
+    setOpen(true);
+    details.current?.scrollIntoView({ block: 'nearest' });
+    clearFocusedTrayPanel();
+  }, [focused]);
   return (
     <details
+      ref={details}
       className="concept-tray__section"
       data-kind={panel.kind}
       open={open}
@@ -64,6 +87,11 @@ export function DomainTray({ side }: DomainTrayProps) {
     subscribeDomainStore,
     () => domainStoreSnapshot().trayHidden,
     () => domainStoreSnapshot().trayHidden,
+  );
+  const focusedPanel = useSyncExternalStore(
+    subscribeDomainStore,
+    () => domainStoreSnapshot().focusedPanel,
+    () => domainStoreSnapshot().focusedPanel,
   );
   const domain = currentDomain(status);
   const layout = useDomainUi(domain);
@@ -139,7 +167,9 @@ export function DomainTray({ side }: DomainTrayProps) {
         ) : null}
         {drawingTab ? (
           <div className="sw-tray__panel" role="tabpanel" aria-label={t('drawing.panel.sheets')}>
-            {drawingPanels.map(panel => <Section key={panel.id} panel={panel} />)}
+            {drawingPanels.map(panel => (
+              <Section key={panel.id} panel={panel} focused={focusedPanel === panel.id} />
+            ))}
           </div>
         ) : null}
         {instructor ? (
@@ -173,7 +203,9 @@ export function DomainTray({ side }: DomainTrayProps) {
           <Icon name="close" size={13} />
         </button>
       </div>
-      {layout.tray.map(panel => <Section key={panel.id} panel={panel} />)}
+      {layout.tray.map(panel => (
+        <Section key={panel.id} panel={panel} focused={focusedPanel === panel.id} />
+      ))}
     </aside>
   );
 }

@@ -16,7 +16,7 @@ pub(crate) fn command_normalization_covers_every_variant() {
     // without a selector here. Each variant must then appear in
     // `COMMAND_TABLE` exactly once (no missing row, no duplicate mapping).
     assert_eq!(
-        EXPECTED_COMMAND_COUNT, 306,
+        EXPECTED_COMMAND_COUNT, 307,
         "the cad_app CommandId set changed; update COMMAND_TABLE and this contract"
     );
     assert_eq!(ALL_COMMAND_IDS.len(), EXPECTED_COMMAND_COUNT);
@@ -467,4 +467,29 @@ pub(crate) fn drawview_standard_passes_argument_validation_and_reaches_the_sheet
         error.contains("drawing.view_unsupported"),
         "an unknown direction is refused by name: {error}"
     );
+}
+
+#[test]
+pub(crate) fn make2d_accepts_the_six_views_and_refuses_a_bad_form() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    for direction in ["TOP", "BOTTOM", "FRONT", "BACK", "RIGHT", "LEFT"] {
+        session
+            .make2d_argument(direction, &format!("MAKE2D {direction}"))
+            .unwrap_or_else(|error| panic!("{direction} must parse: {error}"));
+    }
+    session
+        .make2d_argument("TOP CUT 2.5 HIDDEN", "MAKE2D TOP CUT 2.5 HIDDEN")
+        .unwrap_or_else(|error| panic!("cut/visibility words must parse: {error}"));
+    for text in ["SIDE", "TOP CUT nope", "TOP CUT", "TOP BOGUS"] {
+        let argument = text.strip_prefix("MAKE2D ").unwrap_or(text);
+        let error = session
+            .make2d_argument(argument, &format!("MAKE2D {argument}"))
+            .unwrap_err();
+        assert!(
+            error.contains("make2d."),
+            "a malformed form is refused by name: {text}: {error}"
+        );
+    }
 }

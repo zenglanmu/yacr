@@ -13,6 +13,7 @@ import { DrawingSectionBody } from '../drawing/SectionPanel.tsx';
 import { DrawingDetailBody } from '../drawing/DetailPanel.tsx';
 import { DrawingNoteBody } from '../drawing/NotePanel.tsx';
 import { DrawingBomBody } from '../drawing/BomPanel.tsx';
+import { Make2dBody } from '../concept/Make2dPanel.tsx';
 import { MatchPhotoBody, MaterialsBody, OutlinerBody, OverlaysBody } from './tray-panels.tsx';
 import {
   BimQueryBody,
@@ -45,6 +46,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'drawingDetail': return <DrawingDetailBody />;
     case 'drawingNote': return <DrawingNoteBody />;
     case 'drawingBom': return <DrawingBomBody />;
+    case 'make2d': return <Make2dBody />;
     case 'materials': return <MaterialsBody />;
     case 'scenes': return <ScenesBody />;
     case 'soften': return <SoftenBody />;

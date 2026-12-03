@@ -112,6 +112,7 @@ pub(super) const ROWS: &[Row] = &[
     ("DATUMAXIS", CommandId::DatumAxis),
     ("DELMATE", CommandId::DelMate),
     ("MAKEDRAWING", CommandId::MakeDrawing),
+    ("MAKE2D", CommandId::Make2D),
     ("NEWSHEET", CommandId::NewSheet),
     ("DRAWTITLE", CommandId::DrawTitle),
     ("DRAWDIM", CommandId::DrawDim),

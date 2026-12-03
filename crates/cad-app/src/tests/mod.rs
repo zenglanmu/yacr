@@ -205,6 +205,7 @@ mod dash_layer_writes;
 mod drafting_toggles;
 mod drawing;
 mod drawing_space;
+mod make2d;
 // The 2026-11-07 extras batch contract tests.
 mod extra_reports;
 mod extras;

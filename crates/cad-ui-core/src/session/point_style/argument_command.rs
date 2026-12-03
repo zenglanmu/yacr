@@ -228,6 +228,7 @@ impl CadSession {
             "FEATUREEDIT" => self.featureedit_argument(argument, text),
             "FEATURESUPPRESS" => self.feature_suppress_argument(argument, text, true),
             "FEATUREUNSUPPRESS" => self.feature_suppress_argument(argument, text, false),
+            "MAKE2D" => self.make2d_argument(argument, text),
             "DRAWVIEW" => self.drawview_argument(argument, text),
             "SECTIONVIEW" => self.sectionview_argument(argument, text),
             "DETAILVIEW" => self.detailview_argument(argument, text),

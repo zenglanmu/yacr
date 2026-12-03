@@ -4325,6 +4325,9 @@ button, input, select { font: inherit; color: inherit; }
 .drawing-fields__coords { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .drawing-fields__coord { display: flex; flex-direction: column; gap: 2px; color: var(--text-muted); font-size: 10px; }
 .drawing-fields__coord input { width: 100%; height: 22px; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; background: var(--field); color: var(--text); font: inherit; }
+.make2d { display: flex; flex-direction: column; gap: 6px; }
+.make2d__select { width: 100%; height: 22px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; background: var(--field); color: var(--text); font: inherit; }
+.make2d__check { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 10.5px; }
 
 :root[data-layout="mobile"] .sw-headsup { display: none; }
 

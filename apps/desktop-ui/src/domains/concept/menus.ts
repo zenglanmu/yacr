@@ -143,6 +143,7 @@ const TOOLS_SOLID = panel('concept.tools.solid', 'concept.section.solid', [
 ]);
 
 const TOOLS_OTHER = panel('concept.tools.other', 'concept.section.other', [
+  { id: 'MAKE2D', labelKey: 'concept.tool.make2d', icon: 'viewTop', action: SHELL_ACTIONS.make2d, hintKey: 'concept.tool.make2d.hint' },
   { id: 'FOLLOWME', labelKey: 'concept.tool.follow_me', icon: 'spline', command: 'FOLLOWME', hintKey: 'concept.tool.follow_me.hint' },
   { id: 'LAYER', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
 ]);

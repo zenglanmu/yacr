@@ -193,10 +193,10 @@ test('a plugin patch extends a menu, a tool group and the tray additively', () =
   assert.ok(other?.items.some(item => item.id === 'EXTRA'));
   assert.equal(after.toolbar?.find(group => group.id === 'concept.standard')?.items.at(-1)?.id, 'EXTRA');
   assert.ok(after.tray?.some(panel => panel.id === 'concept.extension'));
-  assert.equal(before.menu?.find(tab => tab.id === 'tools')?.panels.find(panel => panel.id === 'concept.tools.other')?.items.length, 2);
+  assert.equal(before.menu?.find(tab => tab.id === 'tools')?.panels.find(panel => panel.id === 'concept.tools.other')?.items.length, 3);
   assert.deepEqual(pluginUiIds(), ['test.extension']);
   assert.equal(unregisterPluginUi('test.extension'), true);
-  assert.equal(uiLayoutFor('concept').menu?.find(tab => tab.id === 'tools')?.panels.find(panel => panel.id === 'concept.tools.other')?.items.length, 2);
+  assert.equal(uiLayoutFor('concept').menu?.find(tab => tab.id === 'tools')?.panels.find(panel => panel.id === 'concept.tools.other')?.items.length, 3);
   assert.deepEqual(pluginUiIds(), []);
   resetDomainUi();
 });

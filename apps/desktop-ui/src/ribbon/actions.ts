@@ -49,6 +49,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   domainTray: 'domainTray',
   /**
+   * Opens the concept Make2D tray panel (direction, cut coordinate, hidden-line
+   * toggle) instead of firing the bare command. A bare `MAKE2D` still works from
+   * a command line, but the menu must present the options surface first.
+   */
+  make2d: 'make2d',
+  /**
    * Opens the application-domain switcher — the same popover the navigation
    * dock's app button and the typed `DOMAIN` command open. BIM and concept have
    * no command line, so without a menu/ribbon entry those profiles could not

@@ -153,6 +153,7 @@ impl CommandId {
                 | Self::DatumPlane
                 | Self::DatumAxis
                 | Self::MakeDrawing
+                | Self::Make2D
                 | Self::DrawTitle
                 | Self::DrawDim
                 | Self::DrawModelItems
