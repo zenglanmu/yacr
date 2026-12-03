@@ -199,7 +199,9 @@ pub(crate) fn check_edge_budget(
     let max = limits.max_mesh_edges.unwrap_or(DEFAULT_MAX_MESH_EDGES);
     if stats.edges.emitted > max {
         return Err(CadError::InvalidInput(format!(
-            "import.skp.limits_exceeded: {} edge segment(s) over the {max} segment budget",
+            "import.skp.limits_exceeded: {} edge segment(s) over the {max} segment budget; \
+             raise importMaxMeshEdges in Options > Files (config import.maxMeshEdges) for a \
+             larger model",
             stats.edges.emitted
         )));
     }

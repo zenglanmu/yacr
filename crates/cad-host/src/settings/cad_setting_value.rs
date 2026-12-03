@@ -100,6 +100,7 @@ impl HostCore {
                 self.apply_root_flag(&value, |preferences| &mut preferences.format_notice_enabled)
             }
             CadSettingKey::MsaaMode => self.apply_msaa_mode(&value),
+            CadSettingKey::ImportMaxMeshEdges => self.apply_import_max_mesh_edges(&value),
         }
     }
 

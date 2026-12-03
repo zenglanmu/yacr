@@ -25,6 +25,7 @@ function snapshot(overrides: Record<string, unknown> = {}): Record<string, unkno
   return {
     drawingUnit: 'drawing',
     displayUnit: 'drawing',
+    importMaxMeshEdges: 8_000_000,
     unitPrecision: 3,
     recoveryInterval: 60,
     ...overrides,
@@ -37,6 +38,7 @@ test('the files tab holds one units block and the recovery interval', () => {
   assert.deepEqual(
     fieldsForTab('files').map(field => [field.id, field.kind, field.wire, field.key]),
     [
+      ['importMaxMeshEdges', 'number', 'importMaxMeshEdges', 'importMaxMeshEdges'],
       ['drawingUnit', 'select', 'drawingUnit', 'drawingUnit'],
       ['displayUnit', 'select', 'displayUnit', 'displayUnit'],
       ['unitPrecision', 'number', 'unitPrecision', 'unitPrecision'],

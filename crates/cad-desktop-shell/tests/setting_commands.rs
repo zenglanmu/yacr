@@ -41,6 +41,7 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         gpu_budget_percent: 80,
         gpu_storage_disabled: true,
         msaa_mode: "4x".to_string(),
+        import_max_mesh_edges: 8_000_000,
         wgpu_backend: "auto".to_string(),
         theme: "dark".to_string(),
         navbar_visible: true,

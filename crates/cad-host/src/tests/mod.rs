@@ -71,6 +71,7 @@ mod settings_backend;
 mod settings_drafting;
 mod settings_export;
 mod settings_gpu;
+mod settings_import;
 mod settings_input;
 mod settings_msaa;
 mod settings_orbit;

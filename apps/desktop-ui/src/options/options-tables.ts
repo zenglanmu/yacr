@@ -1,5 +1,6 @@
 // The Options dialog's tab/field tables and the host command names they use.
 import { GPU_FIELDS, fieldVisible } from './gpu-fields.ts';
+import { IMPORT_FIELDS } from './import-fields.ts';
 import { MSAA_FIELDS } from './msaa-fields.ts';
 import { ORBIT_POLE_FIELDS } from './orbit-fields.ts';
 import type { OptionField } from './unit-fields.ts';
@@ -334,6 +335,7 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     labelKey: 'options.setting.acis_version.label',
     helpKey: 'options.setting.acis_version.help',
   },
+  ...IMPORT_FIELDS,
   ...UNIT_FIELDS,
   {
     // The persisted **choice** for the drawing's font directory

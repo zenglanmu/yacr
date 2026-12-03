@@ -160,6 +160,9 @@ impl HostCore {
         // path gets the native filesystem carrier rooted at the drawing's own
         // directory; a path-less (browser/external-byte) open gets `None`.
         let xref = xref_options_for(&target);
+        // Install the effective `import.maxMeshEdges` before the worker captures
+        // its request: one open must never split across two budgets.
+        self.install_import_limits();
         if self.capabilities.import_worker {
             self.presenting_open.set(true);
             self.full_dirty.set(true);

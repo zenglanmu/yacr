@@ -74,6 +74,7 @@ function snapshot(overrides = {}) {
     orbitSensitivityPercent: 100,
     gpuStorageDisabled: true,
     gpuBudgetPercent: 80,
+    importMaxMeshEdges: 8_000_000,
     plotFormat: 'svg',
     // The two Save-As export versions: the host always reports them (its own
     // defaults are `2010` and `7.0`).

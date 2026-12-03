@@ -44,6 +44,7 @@ impl HostController {
             api_prompt_results: Vec::new(),
             tolerance: TolerancePolicy::default(),
             export_options: ExportOptions::default(),
+            import_limits: crate::import::ImportLimits::default(),
             dirty_scope: cad_db::ChangeScope::default(),
         };
         controller.new_blank_document()?;
@@ -91,6 +92,7 @@ impl HostController {
             api_prompt_results: Vec::new(),
             tolerance: TolerancePolicy::default(),
             export_options: ExportOptions::default(),
+            import_limits: crate::import::ImportLimits::default(),
             dirty_scope: cad_db::ChangeScope::default(),
         })
     }

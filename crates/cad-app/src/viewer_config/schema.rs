@@ -3,8 +3,10 @@ use super::*;
 
 use cad_domain::TolerancePolicy;
 
+mod import_config;
 mod layout_mode;
 mod ui_config;
+pub use import_config::ImportConfig;
 pub use layout_mode::{
     Breakpoints, CommandOverride, Components, ExportConfig, LayoutConfig, LayoutMode,
     NavigationToolbarComponent, PanelComponent, Placement, PlotExportFormat, RecoveryConfig,

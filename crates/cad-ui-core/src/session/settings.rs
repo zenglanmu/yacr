@@ -1,6 +1,6 @@
 //! Typed settings wire surface for the Options dialog.
 //!
-//! The session exposes the same closed thirty-five-key surface the host
+//! The session exposes the same closed thirty-six-key surface the host
 //! persists; it adds no second validation and no raw-JSON entry point. A UI
 //! writes one typed key/value pair, the host validates it against the closed
 //! table, persists the matching preference leaf and applies it to the live
@@ -22,7 +22,7 @@ pub use cad_host::{
 /// the font directory actually used and `fontsDirOverride` the persisted choice
 /// behind it; both are omitted when the carrier cannot answer them (the Web
 /// `dom-canvas` host has no local font directory), which renders the row
-/// disabled rather than inventing a path. The other thirty-five fields correspond
+/// disabled rather than inventing a path. The other thirty-six fields correspond
 /// one-to-one with [`CadSettingKey`] (`fontsDir` included), the two
 /// backgrounds as canonical `#rrggbb` strings, the crosshair and the GPU memory
 /// budget as integer percentages, the pickbox/aperture as integer pixel counts,
@@ -91,6 +91,10 @@ pub struct CadSettings {
     /// (default `"4x"`). The host resolves the token to the renderer's sample
     /// count (`1`/`2`/`4`) on the next frame; `off` is exactly one sample.
     pub msaa_mode: String,
+    /// Stored edge segments one import may emit (`import.maxMeshEdges`):
+    /// `100000..=100000000`, default `8000000`. Read by the next open; an open
+    /// already in flight keeps the budget it started with.
+    pub import_max_mesh_edges: u32,
     /// Graphics backend preference: `"auto"` (default), `"vulkan"` or `"dx12"`.
     ///
     /// Deliberately the **snake_case** wire key, unlike every other field: the
@@ -181,6 +185,7 @@ impl From<HostSettings> for CadSettings {
             gpu_budget_percent: value.gpu_budget_percent,
             gpu_storage_disabled: value.gpu_storage_disabled,
             msaa_mode: value.msaa_mode,
+            import_max_mesh_edges: value.import_max_mesh_edges,
             wgpu_backend: value.wgpu_backend,
             theme: value.theme,
             navbar_visible: value.navbar_visible,
@@ -204,6 +209,16 @@ impl CadSession {
     /// `preference.json`, plus the live session switches).
     pub fn settings(&self) -> CadSettings {
         self.core.settings().into()
+    }
+
+    /// The import limits every open through this session uses.
+    ///
+    /// The shared contract for every carrier: `import.maxMeshEdges` from the
+    /// effective config, with every other connector budget left at its reader
+    /// default. A worker path that builds its own `ImportRequest` must call
+    /// this rather than `ImportLimits::default()`.
+    pub fn import_limits(&self) -> cad_app::import::ImportLimits {
+        self.core.import_limits()
     }
 
     /// Apply one typed setting and return the new effective snapshot.

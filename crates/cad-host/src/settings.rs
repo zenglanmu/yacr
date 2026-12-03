@@ -8,7 +8,8 @@
 //! `SNAPUNIT` spacing), the persisted 2D left-drag input scheme, the renderer
 //! backend preference (`wgpu_backend`, read by the next presenter construction),
 //! the GPU memory budget percentage the renderer lane reads
-//! (`view.gpuBudget.percent`), the accelerated-GPU-storage opt-out
+//! (`view.gpuBudget.percent`), the import edge-segment budget the next open
+//! reads (`import.maxMeshEdges`), the accelerated-GPU-storage opt-out
 //! (`view.gpuStorage.disabled`), the canvas anti-aliasing choice
 //! (`view.msaa.mode`, resolved into the next `ViewSnapshot`'s sample count), the
 //! six host-owned appearance/navigation/notice leaves (`theme`, `navbarVisible`,
@@ -37,6 +38,7 @@ use cad_app::viewer_config::HexColor;
 // inside the file-size gate.
 mod gpu;
 pub(crate) use gpu::migrate_persisted_gpu_budget_percent;
+mod import;
 pub(crate) mod paths;
 
 use crate::settings_root::RootPreferences;

@@ -9,7 +9,14 @@ pub const MAX_DEPTH: usize = 64;
 ///
 /// This is the reader's own budget, never a truncation: exceeding it is
 /// `import.skp.limits_exceeded` with the real count.
-pub const DEFAULT_MAX_MESH_EDGES: usize = 2_000_000;
+///
+/// Calibration (2026-12-03): a real 90 MB site model emits 2,525,302 stored
+/// segments (2,012,893 face boundary + 512,409 standalone wire) across 29,046
+/// placements, so the original 2,000,000 default refused a genuine model by
+/// three segments. 8,000,000 keeps a finite amplification guard (a hostile file
+/// still cannot make the walk emit unbounded edges) while covering real models
+/// of that shape; see `docs/validation-skp-large-model-2026-12-03.md`.
+pub const DEFAULT_MAX_MESH_EDGES: usize = 8_000_000;
 /// Why one face produced no triangles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FaceSkip {

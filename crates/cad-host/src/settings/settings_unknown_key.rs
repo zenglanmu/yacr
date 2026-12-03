@@ -112,10 +112,14 @@ pub enum CadSettingKey {
     /// `msaa_samples` the host resolves from this choice (`1`/`2`/`4`); the
     /// renderer clamps the request to the device and reports the effective count.
     MsaaMode,
+    /// Stored edge segments one import may emit (`import.maxMeshEdges`):
+    /// `100000..=100000000` (default `8000000`). Read by the **next** open; an
+    /// open already in flight captured the previous value.
+    ImportMaxMeshEdges,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 36] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -151,20 +155,23 @@ impl CadSettingKey {
         Self::FontsDir,
         Self::FormatNoticeEnabled,
         Self::MsaaMode,
+        Self::ImportMaxMeshEdges,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
     ///
     /// Every key but [`Self::WgpuBackend`], [`Self::GpuBudgetPercent`],
-    /// [`Self::GpuStorageDisabled`], [`Self::MsaaMode`] and the six
-    /// [`ROOT_PREFERENCE_KEYS`] leaves is the final segment of a camelCase
-    /// `ViewerConfig` path. The backend and the appearance/navigation/notice keys
-    /// are root-level host preferences, so their wire key, `cad_set_setting` key
-    /// and persisted key are identical; the GPU budget is persisted under
-    /// `view.gpuBudget.percent` and the storage opt-out under
-    /// `view.gpuStorage.disabled`, whose leaves are `percent`/`disabled`; the
-    /// MSAA choice is persisted under `view.msaa.mode`, whose leaf is `mode` while
-    /// the wire key names the option.
+    /// [`Self::GpuStorageDisabled`], [`Self::MsaaMode`],
+    /// [`Self::ImportMaxMeshEdges`] and the six [`ROOT_PREFERENCE_KEYS`] leaves
+    /// is the final segment of a camelCase `ViewerConfig` path. The backend and
+    /// the appearance/navigation/notice keys are root-level host preferences, so
+    /// their wire key, `cad_set_setting` key and persisted key are identical; the
+    /// GPU budget is persisted under `view.gpuBudget.percent` and the storage
+    /// opt-out under `view.gpuStorage.disabled`, whose leaves are
+    /// `percent`/`disabled`; the MSAA choice is persisted under `view.msaa.mode`,
+    /// whose leaf is `mode`; the import budget is persisted under
+    /// `import.maxMeshEdges`, whose leaf is `maxMeshEdges`, while the wire key
+    /// names the option.
     pub fn key(self) -> &'static str {
         match self {
             Self::Grid => "grid",
@@ -202,6 +209,7 @@ impl CadSettingKey {
             Self::FontsDir => "fontsDir",
             Self::FormatNoticeEnabled => "formatNoticeEnabled",
             Self::MsaaMode => "msaaMode",
+            Self::ImportMaxMeshEdges => "importMaxMeshEdges",
         }
     }
 
@@ -372,6 +380,17 @@ impl CadSettingKey {
             Self::FontsDir => match value {
                 CadSettingValue::Text(path) if path.is_empty() => Ok(()),
                 CadSettingValue::Text(path) if paths::fonts_dir_is_usable(path) => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The edge-segment import budget: the schema's own range, refused
+            // rather than clamped. `0` is not a sentinel here (the reader
+            // default is the default value), so it is an out-of-range refusal.
+            Self::ImportMaxMeshEdges => match value {
+                CadSettingValue::Number(segments)
+                    if cad_app::viewer_config::ImportConfig::RANGE.contains(segments) =>
+                {
+                    Ok(())
+                }
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
             // Canvas anti-aliasing: exactly the schema's three tokens. A number

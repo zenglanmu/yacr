@@ -70,6 +70,9 @@ pub struct HostSettings {
     /// (default `"4x"`). The host resolves it to the frame's sample count
     /// (`1`/`2`/`4`) when it publishes the next view snapshot.
     pub msaa_mode: String,
+    /// Stored edge segments one import may emit (`import.maxMeshEdges`):
+    /// `100_000..=100_000_000`, default `8_000_000`. Read by the next open.
+    pub import_max_mesh_edges: u32,
     /// Renderer graphics backend: one of [`WGPU_BACKEND_VALUES`], `"auto"` when
     /// the user never chose one. Takes effect on the next presenter
     /// construction (the renderer backend cannot change inside a live surface).
@@ -226,6 +229,12 @@ impl HostCore {
                 controller.snap_spacing(),
             )
         };
+        let import_max_mesh_edges = self
+            .viewer_config
+            .borrow()
+            .effective()
+            .import
+            .max_mesh_edges;
         HostSettings {
             grid,
             axes,
@@ -250,6 +259,7 @@ impl HostCore {
             gpu_budget_percent,
             gpu_storage_disabled,
             msaa_mode,
+            import_max_mesh_edges,
             wgpu_backend: normalize_wgpu_backend(self.wgpu_backend.borrow().as_deref()).to_string(),
             // The six host-owned appearance/navigation/notice leaves live outside
             // the `ViewerConfig` schema; the documented defaults apply when the

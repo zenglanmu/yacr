@@ -1513,7 +1513,7 @@ Distance/Angle/Delta X/Y/Z，点不足两个时只显示距离，`unit:null` 不
 **选项设置** **类型化键**（如 grid/axes/selectionHighlight/snapHints/plotFormat/snapEnabled/
 hoverPreview/gridSnapEnabled/orthoEnabled/snapSpacing/backgroundModel/backgroundPaper/
 crosshairSize/pickboxSize/apertureSize/gpuStorageDisabled/gpuBudgetPercent/wgpu_backend/leftDragPans/
-orbitSensitivityPercent/orbitPoleMode/msaaMode，另有 `theme`/`navbarVisible`/`navvcubeDisplay`/
+orbitSensitivityPercent/orbitPoleMode/msaaMode/importMaxMeshEdges，另有 `theme`/`navbarVisible`/`navvcubeDisplay`/
 `viewCubeIn2d`/`viewCubeIn3d` 五个根级叶子见导航一节），持久化到
 `preference.json`、**实时生效**并在 open/替换后重新播种（八个 `interaction.*` 叶子：对象捕捉、悬停预览、
 `SNAP`、`ORTHO`、`SNAPUNIT` 间距、左键拖动平移、3D 旋转灵敏度倍率、3D 极点行为）；`gpuStorageDisabled`
@@ -1521,7 +1521,10 @@ orbitSensitivityPercent/orbitPoleMode/msaaMode，另有 `theme`/`navbarVisible`/
 （universal 路径），关闭它才允许有能力的设备构建 pulled 加速组织；绘制层级（draw tier）每设备只选一次，
 所以该写入在**下次设备 attach**（新窗口/重启）生效，预算行只在该项关闭时显示。`gpuBudgetPercent`
 的可接受范围收窄为 **10..=80**（默认 80，越界拒绝不裁剪；CLI 的 `--gpu-budget-percent` 仍是渲染器
-自身的 10..=100 专家入口）。**证据边界**：tier 选择、宿主设置/快照/持久化契约与前端的模型测试；
+自身的 10..=100 专家入口）。`importMaxMeshEdges`（`import.maxMeshEdges`，默认 **8,000,000**，
+范围 **100,000..=100,000,000**，越界拒绝不裁剪）是导入期的边段预算：只由 SKP reader 消费，
+写入后对**下一次打开**生效；超限仍按 `import.skp.limits_exceeded` 按名拒绝并提示该选项，绝不截断。
+**证据边界**：tier 选择、宿主设置/快照/持久化契约与前端的模型测试；
 真实 GPU（Linux `native-below`，P620，`fixtures/complex-test.dwg`，2026-11-25）已跑通默认 universal
 路径：`budget_percent=80`、`cap=3,435,973,836 B`、渲染器记账 1.07 GB；分段上传每 tick flush、提交后
 释放 CPU payload（`cpu_payload_bytes_released=548,732,592`）并由 Linux/glibc 归还空闲堆后，进程树

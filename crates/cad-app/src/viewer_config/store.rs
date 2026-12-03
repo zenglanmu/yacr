@@ -55,6 +55,16 @@ impl ViewerConfig {
                 "GPU budget must be an integer percentage from 10 to 80",
             ));
         }
+        // The edge-segment import budget is a real count of stored segments:
+        // refused outside `100_000..=100_000_000` rather than clamped, so a
+        // typed value the reader will not honour is visible instead of being
+        // replaced by a number the user did not choose.
+        if !ImportConfig::RANGE.contains(&self.import.max_mesh_edges) {
+            return Err(ConfigError::new(
+                "import.maxMeshEdges",
+                "edge-segment import budget must be an integer from 100000 to 100000000",
+            ));
+        }
         // Canvas anti-aliasing has no numeric leaf to bound: `MsaaMode` is a
         // closed enum whose serde tokens (`off`/`2x`/`4x`) are the accepted set,
         // so an unknown token (including `8x`) is refused by name at

@@ -347,6 +347,9 @@ pub struct ViewerConfig {
     pub features: FeaturesConfig,
     pub view: ViewConfig,
     pub interaction: InteractionConfig,
+    /// Read-side import budgets (`import.maxMeshEdges`). Not a view/scene
+    /// value: it is consumed by the format dispatch before a document exists.
+    pub import: super::ImportConfig,
 }
 impl Default for ViewerConfig {
     fn default() -> Self {
@@ -356,6 +359,7 @@ impl Default for ViewerConfig {
             features: FeaturesConfig::default(),
             view: ViewConfig::default(),
             interaction: InteractionConfig::default(),
+            import: super::ImportConfig::default(),
         }
     }
 }

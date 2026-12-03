@@ -9,6 +9,12 @@
   与 [ADR-0051](0051-skp-single-run-free-edge-export.md)（单一合并 root run + 自由边写出）取代。
   下文历史决策文本按原样保留，**不得**据此描述当前行为；载体、反伪造不变量与 RVT 无边的结论仍然
   有效。
+- **修订（2026-12-03）**：D5 的 SKP reader 默认边段预算由 **2,000,000** 调整为 **8,000,000**。
+  触发是一个 90 MB 真实模型发出 2,525,302 段（边界 2,012,893 + 游离 512,409），旧默认只差 3 段即
+  拒绝。拒绝语义（不截断、真实计数、caller `Some(n)` 优先）**不变**。宿主另把该值暴露为
+  Options → Files 的 `importMaxMeshEdges`（persisted `import.maxMeshEdges`，`100_000..=100_000_000`，
+  默认 8,000,000，下一次打开生效；越界拒绝不裁剪）；拒绝信息点名该选项。证据见
+  `docs/validation-skp-large-model-2026-12-03.md`。
 - 日期：2026-11-23。
 - 相关：[ADR-0045](0045-mesh-wireframe-is-surface-boundary.md)（表面边界叠加、三角剖分对角线不是边、
   D3 的不伪造判据）、[ADR-0033](0033-multi-format-import.md)（SKP/RVT 的 preview 上限与

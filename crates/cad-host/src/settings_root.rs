@@ -54,6 +54,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "view.gpuStorage.disabled",
     "view.gpuBudget.percent",
     "view.msaa.mode",
+    "import.maxMeshEdges",
     "ui.export.plotFormat",
     "ui.export.acisVersion",
     "ui.export.dxfVersion",

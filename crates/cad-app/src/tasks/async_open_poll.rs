@@ -58,7 +58,7 @@ impl HostController {
             document: self.document_id,
             database: cad_domain::DatabaseId(1),
             bytes,
-            limits: cad_connector_acadrust::ImportLimits::default(),
+            limits: self.import_limits,
             generation: self.session.generation,
             xref,
         };

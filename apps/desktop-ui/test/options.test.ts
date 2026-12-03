@@ -74,6 +74,7 @@ function snapshot(overrides = {}) {
     orbitSensitivityPercent: 100,
     gpuStorageDisabled: true,
     gpuBudgetPercent: 80,
+    importMaxMeshEdges: 8_000_000,
     plotFormat: 'svg',
     // The two Save-As export versions: the host always reports them (its own
     // defaults are `2010` and `7.0`).
@@ -157,7 +158,8 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
     'plotFormat', 'dxfVersion', 'acisVersion',
   ]);
   assert.deepEqual(fieldsForTab('files').map(field => field.id), [
-    'drawingUnit', 'displayUnit', 'unitPrecision', 'recoveryInterval', 'fontsDir', 'fontsDirEffective',
+    'importMaxMeshEdges', 'drawingUnit', 'displayUnit', 'unitPrecision', 'recoveryInterval',
+    'fontsDir', 'fontsDirEffective',
   ]);
   assert.deepEqual(fieldsForTab('user').map(field => field.id), ['language', 'wgpuBackend', 'formatNoticeEnabled']);
 });
@@ -188,6 +190,7 @@ test('each control is the editor its backend value really needs', () => {
     acisVersion: 'select',
     drawingUnit: 'select',
     displayUnit: 'select',
+    importMaxMeshEdges: 'number',
     unitPrecision: 'number',
     recoveryInterval: 'number',
     fontsDir: 'path', fontsDirEffective: 'readonly',
@@ -198,7 +201,8 @@ test('each control is the editor its backend value really needs', () => {
     OPTIONS_FIELDS.filter(field => field.kind === 'number').map(field => [field.id, field.min, field.max]),
     [
       ['crosshairSize', 1, 100], ['gpuBudgetPercent', 10, 80], ['pickboxSize', 1, 50],
-      ['apertureSize', 1, 50], ['unitPrecision', 0, 8], ['recoveryInterval', 0, 3600],
+      ['apertureSize', 1, 50], ['importMaxMeshEdges', 100000, 100000000],
+      ['unitPrecision', 0, 8], ['recoveryInterval', 0, 3600],
     ],
   );
   // The orbit sensitivity is the `real` percentage (the host range is f64, not an

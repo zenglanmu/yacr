@@ -89,9 +89,50 @@ pub(crate) fn the_edge_segment_budget_refuses_by_name_and_writes_nothing() {
                 message.contains('2'),
                 "the refusal carries the real count: {message}"
             );
+            assert!(
+                message.contains("importMaxMeshEdges") && message.contains("Options"),
+                "the refusal tells the user which option raises the budget: {message}"
+            );
         }
         other => panic!("expected InvalidInput, got {other:?}"),
     }
+}
+/// The reader's own segment budget must admit a real, large model. Calibration
+/// (2026-12-03): a 90 MB site model emits 2,525,302 stored segments, so the
+/// original 2,000,000 default refused it by three segments. A caller budget
+/// below the count must still refuse by name — raising the default is not a
+/// licence to truncate, and `Some(n)` keeps winning.
+#[test]
+pub(crate) fn the_default_edge_budget_admits_a_large_real_model_and_a_caller_budget_still_refuses()
+{
+    let mut stats = crate::SkpStats::default();
+    stats.edges.emitted = 2_525_302;
+    crate::convert::check_edge_budget(&stats, &ImportLimits::default()).expect(
+        "the reader default must admit the real 90 MB model (ADR-0049 D5, 2026-12-03 calibration)",
+    );
+    assert!(
+        stats.edges.emitted * 2 < crate::DEFAULT_MAX_MESH_EDGES,
+        "the default keeps real headroom above the observed model"
+    );
+
+    let error = crate::convert::check_edge_budget(
+        &stats,
+        &ImportLimits {
+            max_mesh_edges: Some(2_000_000),
+            ..ImportLimits::default()
+        },
+    )
+    .expect_err("a caller budget below the real count is still a refusal");
+    assert!(
+        format!("{error}").contains(crate::LIMITS_EXCEEDED),
+        "the refusal carries the stable code: {error}"
+    );
+
+    stats.edges.emitted = crate::DEFAULT_MAX_MESH_EDGES + 1;
+    assert!(
+        crate::convert::check_edge_budget(&stats, &ImportLimits::default()).is_err(),
+        "the reader default is still a finite guard"
+    );
 }
 /// Complete records whose every boundary edge was pruned must not become an
 /// edge-less body: the group keeps the mesh carrier, and the fallback is named.

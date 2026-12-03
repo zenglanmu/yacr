@@ -8,7 +8,7 @@ pub(crate) fn the_orbit_pole_mode_key_is_in_the_closed_table() {
     let key = CadSettingKey::OrbitPoleMode;
     assert_eq!(
         CadSettingKey::ALL.len(),
-        35,
+        36,
         "one writable key per contract"
     );
     assert_eq!(

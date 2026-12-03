@@ -27,6 +27,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         gpu_budget_percent: 80,
         gpu_storage_disabled: false,
         msaa_mode: "4x".to_string(),
+        import_max_mesh_edges: 12_345_678,
         wgpu_backend: "dx12".to_string(),
         theme: "light".to_string(),
         navbar_visible: false,
@@ -67,6 +68,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
             "gpuBudgetPercent": 80,
             "gpuStorageDisabled": false,
             "msaaMode": "4x",
+            "importMaxMeshEdges": 12345678,
             "wgpu_backend": "dx12",
             "theme": "light",
             "navbarVisible": false,
@@ -83,8 +85,8 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
             "fontsDirMissing": true,
         })
     );
-    // Exactly the thirty-five documented fields; no unrelated Options fields.
-    assert_eq!(wire.as_object().expect("object").len(), 35);
+    // Exactly the thirty-six documented fields; no unrelated Options fields.
+    assert_eq!(wire.as_object().expect("object").len(), 36);
     // The backend choice keeps the shared snake_case key on the snapshot wire
     // (`settings.wgpu_backend` in the UI), never camelCased into `wgpuBackend`.
     assert!(

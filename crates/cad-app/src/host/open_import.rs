@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use cad_domain::*;
 
-use crate::import::{FormatImporter, ImportLimits, ImportRequest, Importer};
+use crate::import::{FormatImporter, ImportRequest, Importer};
 
 use super::{HostController, OpenedDrawing, XrefOptions};
 
@@ -44,7 +44,7 @@ impl HostController {
             document: self.document_id,
             database: DatabaseId(1),
             bytes,
-            limits: ImportLimits::default(),
+            limits: self.import_limits,
             generation: self.session.generation,
             xref,
         };

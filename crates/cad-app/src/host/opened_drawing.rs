@@ -72,6 +72,14 @@ pub struct HostController {
     /// Host-set app option, **not** document state (no `cad-db` write, no
     /// revision, no history). See [`HostController::set_export_options`].
     pub(crate) export_options: ExportOptions,
+    /// The import limits every open uses (`import.maxMeshEdges`, ADR-0049 D5).
+    ///
+    /// Host-set policy, **not** document state: the owner installs the effective
+    /// preference before an open, and a caller that never sets it
+    /// keeps [`crate::import::ImportLimits::default`] — the reader's own budget.
+    /// The async worker captures this value when the job starts, so a setting
+    /// changed mid-open cannot split one import across two budgets.
+    pub import_limits: crate::import::ImportLimits,
     /// Every commit's [`cad_db::ChangeScope`] accumulated since the last
     /// save/open/close (ADR-0037 D8/D12 Phase 2).
     ///
