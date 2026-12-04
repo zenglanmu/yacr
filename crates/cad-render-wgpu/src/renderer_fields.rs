@@ -37,6 +37,15 @@ pub(crate) struct GpuResources {
 pub(crate) struct GeometryResources {
     pub(crate) layout: Option<wgpu::BindGroupLayout>,
     pub(crate) line_pipeline: Option<wgpu::RenderPipeline>,
+    /// Native-only cluster-culling compute pipeline and layout (ADR-0114 P4).
+    /// `None` on a carrier without `MULTI_DRAW_INDIRECT_COUNT` (WebGL2/wasm and
+    /// any native adapter that lacks it); the cluster LOD then draws whole levels.
+    pub(crate) mesh_cluster_cull_pipeline: Option<wgpu::ComputePipeline>,
+    pub(crate) mesh_cluster_cull_layout: Option<wgpu::BindGroupLayout>,
+    /// Six frustum planes (`6 × vec4<f32>`, 96 bytes), rewritten once per frame.
+    pub(crate) mesh_cluster_planes: Option<wgpu::Buffer>,
+    #[allow(dead_code)]
+    pub(crate) mesh_cluster_planes_charge: Option<GpuCharge>,
     /// Instanced line pipeline: one instance per 2-vertex segment, expanded into
     /// an anti-aliased quad against [`Renderer::unit_quad_buffer`].
     pub(crate) line_instanced_pipeline: Option<wgpu::RenderPipeline>,

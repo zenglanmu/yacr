@@ -124,8 +124,8 @@ HATCH 的检测需要上游提供 3D 边界。渐变 HATCH 仍只绘制边界。
 
 逐条证据见 `docs/validation-frame-pacing-2026-10-17.md`；决策与基线见 `docs/render-optimization-backlog.md`。
 
-- **两个预算**：`Renderer::frame_budget` 是**未 pacing 的上限**（静态默认 8,000,000 顶点 /
-  2,000,000 三角形）；`active_frame_budget()` 是分页规划点**实际使用**的**活动预算**——上限乘上
+- **两个预算**：`Renderer::frame_budget` 是**未 pacing 的上限**（静态默认 32,000,000 顶点 /
+  8,000,000 三角形（ADR-0114，2026-12-04 加大））；`active_frame_budget()` 是分页规划点**实际使用**的**活动预算**——上限乘上
   自适应 `scale` 的结果。`max_bytes` **不**随 scale 缩放。
 - **三种 `pacing=` 状态**（`FrameStats::pacing`，逐帧上报）：
   `active`（渐进渲染 + 有完成信号：活动预算是缩放预算，每帧喂控制器）、

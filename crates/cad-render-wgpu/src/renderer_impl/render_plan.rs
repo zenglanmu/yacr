@@ -189,6 +189,39 @@ impl Renderer {
             }
         };
         cull.hide_text = self.scene.navigation_lod;
+        // ADR-0114 P2: per-batch screen-space edge LOD. The stored edges are
+        // untouched; only this frame's line runs are suppressed for a batch
+        // whose whole edge extent is sub-pixel or off-screen. The unculled test
+        // hook keeps every edge so an "uncensored" reference still exists.
+        let edge_lod = if self.scene.cull_disabled {
+            crate::edge_lod::EdgeLodPlan::default()
+        } else {
+            crate::edge_lod::plan_edge_lod(&self.scene.batches, projection)
+        };
+        cull = cull.with_edge_lod(
+            edge_lod.hidden,
+            edge_lod.total_segments,
+            edge_lod.skipped_segments,
+            edge_lod.skipped_pixels,
+        );
+        // ADR-0114 P3: choose a simplified cluster level per eligible large mesh
+        // from the same projection scale. The original mesh is always level 0;
+        // picking plans with the identity cull and never reads this mask.
+        let mesh_lod = if self.scene.cull_disabled {
+            crate::mesh_lod::MeshLodSelection {
+                levels: vec![0; self.scene.batches.len()],
+                ..crate::mesh_lod::MeshLodSelection::default()
+            }
+        } else {
+            crate::mesh_lod::plan_frame(&self.scene.batches, Some(projection.world_per_px()))
+        };
+        cull = cull.with_mesh_lod(
+            mesh_lod.levels,
+            mesh_lod.clusters_total,
+            mesh_lod.clusters_selected,
+            mesh_lod.max_error_px,
+            mesh_lod.triangles_selected,
+        );
         // The frame's encode-participation set, from the batch facts and the cull
         // just built. Derived from the same facts/restart invalidation, not a
         // second truth.

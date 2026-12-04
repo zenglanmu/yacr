@@ -7,6 +7,9 @@ use super::*;
 pub(super) struct DevicePipelines {
     pub(super) layout: wgpu::BindGroupLayout,
     pub(super) line_pipeline: wgpu::RenderPipeline,
+    pub(super) mesh_cluster_cull_pipeline: Option<wgpu::ComputePipeline>,
+    pub(super) mesh_cluster_cull_layout: Option<wgpu::BindGroupLayout>,
+    pub(super) mesh_cluster_planes: Option<wgpu::Buffer>,
     pub(super) line_instanced_pipeline: wgpu::RenderPipeline,
     pub(super) arc_pipeline: wgpu::RenderPipeline,
     pub(super) unit_quad_buffer: wgpu::Buffer,
@@ -446,9 +449,97 @@ impl Renderer {
             "cad-shadow-merged-pipeline",
         );
 
+        // ADR-0114 P4: native compute culling for LOD clusters. The capability
+        // is explicit: without `MULTI_DRAW_INDIRECT_COUNT` (and on wasm/WebGL2)
+        // this is `None` and the selected LOD level draws whole.
+        #[cfg(not(target_arch = "wasm32"))]
+        let (mesh_cluster_cull_pipeline, mesh_cluster_cull_layout, mesh_cluster_planes) = if device
+            .features()
+            .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT)
+        {
+            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("cad-mesh-cluster-cull-layout"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: wgpu::BufferSize::new(96),
+                        },
+                        count: None,
+                    },
+                ],
+            });
+            let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("cad-mesh-cluster-cull-pipeline-layout"),
+                bind_group_layouts: &[Some(&layout)],
+                immediate_size: 0,
+            });
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("cad-mesh-cluster-cull"),
+                source: wgpu::ShaderSource::Wgsl(
+                    include_str!("../../shaders/mesh_cluster_cull.wgsl").into(),
+                ),
+            });
+            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("cad-mesh-cluster-cull-pipeline"),
+                layout: Some(&pipeline_layout),
+                module: &shader,
+                entry_point: Some("main"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+            let planes = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("cad-mesh-cluster-planes"),
+                size: 96,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            (Some(pipeline), Some(layout), Some(planes))
+        } else {
+            (None, None, None)
+        };
+        #[cfg(target_arch = "wasm32")]
+        let (mesh_cluster_cull_pipeline, mesh_cluster_cull_layout, mesh_cluster_planes) =
+            (None, None, None);
         DevicePipelines {
             layout,
             line_pipeline,
+            mesh_cluster_cull_pipeline,
+            mesh_cluster_cull_layout,
+            mesh_cluster_planes,
             line_instanced_pipeline,
             arc_pipeline,
             unit_quad_buffer,

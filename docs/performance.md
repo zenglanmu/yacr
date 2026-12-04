@@ -34,6 +34,10 @@
 | `max_vertices_per_frame` | `FrameBudget::charge` | `OverBudget{category:"vertices"}` |
 | `max_triangles_per_frame` | `FrameBudget::charge` | `OverBudget{category:"triangles"}` |
 
+> 2026-12-04（ADR-0114）：帧预算默认值加大为 **32M 顶点 / 8M 三角形 / 64 MiB 上传**；
+> 网格纹理驻留与边线 LOD 的实测计数见 `docs/validation-adr-0114-2026-12-04.md`。
+> 这些仍是**工程默认上限**，不是某台设备或某张图纸的性能承诺。
+
 字节数是**精确打包大小**（`RenderBatch::upload_size_bytes`＝位置/法线/边位置
 12 B/顶点 + 三角索引 `[u32;3]` 12 B），不是估算；线框边位置按 12 B/位置计入，
 反锯齿 line quad 缓冲在上传预算中**单独**计入，不存在 `u32` 边索引缓冲；网格法线
@@ -102,10 +106,10 @@ cargo run -p cad-cli-tools -- benchmark <sample.dwg> --out bench.json
   },
   "budgets": {
     "cpu_bytes": 134217728,
-    "upload_bytes_per_frame": 4194304,
+    "upload_bytes_per_frame": 67108864,
     "queued_tasks": 8,
-    "max_vertices_per_frame": 8000000,
-    "max_triangles_per_frame": 2000000
+    "max_vertices_per_frame": 32000000,
+    "max_triangles_per_frame": 8000000
   },
   "over_budget": [],
   "scene": { "primitives": 42, "batches": 42, "vertices": 512, "triangles": 128 },

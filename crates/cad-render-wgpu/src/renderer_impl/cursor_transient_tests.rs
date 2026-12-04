@@ -48,6 +48,7 @@ fn overlay_batch(draw_order: i64) -> GpuBatch {
         sources: Vec::new(),
         vertex_charge: None,
         index_charge: None,
+        lod: None,
     }
 }
 

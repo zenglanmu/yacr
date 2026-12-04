@@ -18,6 +18,14 @@ pub(crate) struct GpuTexture {
     /// mesh material texture adds one such figure per generated mip level.
     /// Charged once per key against the frame byte budget.
     pub(crate) upload_bytes: usize,
+    /// How many top mip levels were skipped at upload (ADR-0114 P1). `0` means
+    /// the texture starts at full resolution; `s > 0` means the resident chain
+    /// starts at level `s` and is rebuilt from [`Self::decoded`] when the view
+    /// needs more detail. A skipped level is **never** written back as level 0.
+    pub(crate) mip_skip: u32,
+    /// The CPU mip filtering rule this texture was built with, retained so a
+    /// residency rebuild regenerates the same (sRGB/normal/linear) chain.
+    pub(crate) mip_role: Option<crate::renderer_impl::MipRole>,
     /// The decoded image this texture was uploaded from, held by identity so the
     /// cache can tell whether a reused [`ResourceKey`] still refers to the same
     /// bytes. A new [`DecodedImageCache`] produces a new `Arc`, so a different

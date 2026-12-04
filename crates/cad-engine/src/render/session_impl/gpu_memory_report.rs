@@ -16,6 +16,20 @@ impl RenderSessionHandle {
             .map(cad_render_wgpu::Renderer::gpu_memory_report)
     }
 
+    /// The renderer's texture/edge/cluster residency counters (ADR-0114 P0), or
+    /// `None` while no device is attached.
+    ///
+    /// Diagnostics only: a cheap snapshot of counters the renderer already
+    /// maintains, never a re-plan or a GPU query.
+    pub fn residency_stats(&self) -> Option<cad_render_wgpu::RenderResidencyStats> {
+        self.0
+            .borrow()
+            .runtime
+            .renderer
+            .as_ref()
+            .map(cad_render_wgpu::Renderer::residency_stats)
+    }
+
     /// The most recent GPU-memory refusal, for callers on the `CadResult` path.
     ///
     /// [`RenderSessionHandle::apply_ready_updates`] cannot widen

@@ -48,9 +48,10 @@ pub(crate) fn mip_level_count(width: u32, height: u32) -> u32 {
 /// Exact device texel bytes of an RGBA8 texture with the **full** mip chain:
 /// `Σ max(1, w >> i) × max(1, h >> i) × 4`.
 ///
-/// Used for the pre-flight budget request. Deliberately not
-/// `gpu_memory::texture_alloc_bytes`, which treats every level as full size
-/// (conservative for a one-level texture, wildly oversized for a chain).
+/// Used for the pre-flight budget request. `gpu_memory::texture_alloc_bytes`
+/// now sums the same levels (including block-padding), so a chain is charged
+/// `4/3 × level 0`, not `level 0 × mip_level_count`.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn mipped_rgba8_bytes(width: u32, height: u32) -> u64 {
     let mut total = 0u64;
     let (mut w, mut h) = (width.max(1), height.max(1));

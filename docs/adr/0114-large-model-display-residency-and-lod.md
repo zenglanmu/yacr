@@ -1,6 +1,7 @@
 # ADR-0114：大体量显示——纹理驻留、边线 LOD 与簇层级（借鉴 Nanite 的可移植部分）
 
-- 状态：**草案 / Proposed（2026-12-03，仅决策，未实现）**
+- 状态：**已实现 P0–P4（2026-12-04）；P3 为按批次簇 LOD，P4 为 native 视锥剔除（无 HZB）**。实现与证据见
+  `docs/validation-adr-0114-2026-12-04.md`；本文保留原始决策与阶段计划。
 - 关联：ADR-0026（GPU 内存记账与预算）、ADR-0038（网格基色纹理与图像注册）、
   ADR-0045 / ADR-0049 / ADR-0050 / ADR-0051（真实边、显示边、吸附与写出）、
   ADR-0057（提交后释放 CPU payload）、ADR-0061（网格布尔与预览网格）、
@@ -184,6 +185,29 @@
   `docs/validation-*.md` 记录命令、退出码与边界；模拟器/软件渲染/无头浏览器结论不得写成
   真机/GPU/像素/性能结论。
 
+## 5.1 实现状态（2026-12-04）
+
+- **P0 已实现**：`RenderResidencyStats` + `Renderer/engine` 只读访问器 + CLI
+  `render-residency:` 稳定行；`FrameStats` 增加边线 LOD 计数。
+- **P1 已实现（mip 级别）**：分配前按预算选 skip，相机变化时按屏幕面积重排，最多
+  4 张/帧；只从保留的 `DecodedImage` 重建，不永久写回降采样 level 0。同时修正
+  `texture_alloc_bytes` 的 mip 计费（逐层求和，而非 level 0 × 层数）——旧计费把
+  5143×5148 RGBA 链记为 1.38 GB，真实约 140 MB，是原 3.4 GB 纹理预算压力的主因。
+- **P2 已实现（批次级）**：整批线段完全离屏或投影 < 0.75 px 且 ≥256 段时本帧跳过；
+  存储边与拾取/测量/导出路径不变。
+- **P3 已实现（按批次）**：对 20k..=4M 三角形的无纹理/无顶点色/PBR 网格，用顶点
+  聚类生成 3 级简化网格（每级带世界误差界），按屏幕误差 ≤2 px 选择；原始网格与
+  原缓冲区保留给拾取/测量/导出。约 128 三角形空间簇用于诊断与 P4 剔除。200×200 以上
+  的**合并小批次**当前不建 LOD（会在后续按 chunk 覆盖）。
+- **P4 已实现（native 视锥剔除）**：native wgpu 在 `MULTI_DRAW_INDIRECT_COUNT` 可用时，
+  compute 对选中 LOD 级别的簇做 6 平面视锥剔除并写 compacted `DrawIndexedIndirectArgs`，
+  渲染用 `multi_draw_indexed_indirect_count`。**没有 HZB 遮挡剔除、没有 visibility
+  buffer/软件光栅器**；wasm/WebGL2 或无该 feature 时显式回退为整级绘制
+  （`culling=cpu`），不冒充同一路径。
+- **默认加大**：mesh 帧预算 8M 顶点/2M 三角形 → **32M/8M**，帧上传字节 4 MiB →
+  **64 MiB**；导入边段默认 8M → **16M**（仍可配置、仍按名拒绝）。
+- 验证与 NOT VERIFIED 边界见 `docs/validation-adr-0114-2026-12-04.md`。
+
 ## 6. 后果与风险
 
 - 收益：4 GiB 卡可以打开并近景保持全分辨率；大 mesh 的帧提交量随屏幕占比下降；降级路径
@@ -201,3 +225,78 @@
 3. 网格 LOD 在导入期构建还是后台惰性构建？导入期会增加打开延迟，后台需要取消/陈旧检查；
    建议先惰性、只在模型超过阈值时构建。
 4. 精确视图（测量/出图/隐藏线）是否强制关闭 LOD？建议是，并以设置或命令显式切换。
+
+## 8. 下一轮方案（2026-12-04 决定）
+
+P0–P4 已经落地，但有两处按当前实现仍是**有界版本**：
+
+- 纹理驻留是整张纹理的 **mip 级别**，不是 tile 页；按需解码尚未接入；
+- P3 是**按批次** LOD，真实 29k 小批次 SketchUp 场景不触发（它们进入 flat-merge）。
+
+下一轮按以下顺序完整实现；每一阶段都保持“渲染派生、权威不动”：
+
+### 8.1 P1b — 按需解码（先做，shader 中性）
+
+**目标**：`DecodedImageCache` 的 256 MiB 上限不再让一张纹理永久 unresolved；大纹理
+只在需要时解码，不再把所有解码 RGBA 常驻。
+
+- 新增 `TextureSource`：内容寻址的 `ResourceKey -> Arc<[u8]>`（压缩 PNG/JPEG 源字节），
+  由宿主从 `cad-db.textures()`（Web/CLI 同源）填充，经 `RenderSessionHandle` 或
+  `Renderer::set_texture_sources` 安装；不把 `cad-db` 句柄带进渲染线程。
+- 上传/驻留重建在 cache miss 时从源字节解码；`ResourceLimits` 用“单张图可解码”的
+  显式上限，不再受 256 MiB 缓存总和限制。
+- 解码预算：上传期每 tick、运行期每帧都有上限（张数/字节）；超出的键保留为
+  `pending`，下一帧继续，不阻塞当前帧。
+- 源字节保留策略：小图可同时保留 `DecodedImage`；超过阈值的大图只保留源字节，
+  重建时按需解码，避免 4K 纹理把 CPU 撑满。
+- 诊断：`render.texture.decode`（已解码/待解码字节）、`render.texture.fallback`
+  （连最低 mip 都不放行）；`RenderResidencyStats` 增加 pending decode 计数。
+- 载体：native 与 `dom-canvas` 共用 provider；没有源字节的载体仍然只读解码缓存，
+  不伪装成按需解码。
+
+### 8.2 P3b — per-chunk LOD（再做的收益点）
+
+**目标**：覆盖 29k 小批次进入 merged chunk 的场景，同时不破坏拾取/测量/导出。
+
+- 在 `cad-render-wgpu` 的 merged mesh 构建之后（`MeshChunkData`），按空间簇
+  （约 128 三角形）建立 chunk 级 LOD；每个简化级别带世界误差界。
+- **身份约束**：聚类不跨实体/不跨语义组；LOD 顶点保留可回退的实体代表或把
+  per-entity 高亮从原始 chunk 走。拾取、测量、导出继续读原始 `GpuMeshChunk`。
+- **裂缝约束**：chunk 边界顶点锁定；必要时加裙边。允许按屏幕误差在 chunk 内选
+  不同簇级别，但边界簇必须一致。
+- 选择：CPU 先行，屏幕误差阈值 + 视锥；native P4 再对簇做 indirect 剔除。
+- 保留 per-batch LOD 作为**单个大网格 batch**的快速路径；两种粒度分开统计：
+  `render.mesh.cluster_lod.batch` / `render.mesh.cluster_lod.chunk`。
+- 退出条件：真实 29k 小批次 SKP 的 `mesh-triangles_selected` 明显小于原值，且拾取/
+  测量/导出读原始数据；跨 chunk 视觉裂缝有显式误差界/裙边证据。
+
+### 8.3 P1c — tile 页虚拟纹理（最后做，改 shader）
+
+**目标**：按 tile 驻留，而不是整张 mip 级别；远景/小屏占比只驻留低级别 tile。
+
+- **GPU 结构**：atlas（一个或多个大纹理）+ page table（tile 坐标 → atlas slot）；
+  shader 从 UV 算 tile、查 page table、采样 atlas。native 与 WebGL2 共用这套
+  CPU 调度；WebGL2 没有 sparse/bindless，atlas + page table 是唯一可移植路径。
+- **mip**：per-tile mip 或 atlas 内 tile mip 布局；必须定义接缝/过滤规则，
+  不允许“看起来还行”的无界近似。
+- **页预算**：tile 页面进入现有 `GpuMemoryLedger`；先淘汰后上传，按屏幕面积 ×
+  texel 密度 × 材质角色排序；页面数与 atlas 碎片计入诊断。
+- **按需解码**：tile 级解码需要 tiled 源；若源仍是 PNG/JPEG，则首次仍整图解码，
+  只是 GPU/CPU 驻留按 tile。是否在 `.ymodel` 写 tiled 源作为独立 ADR 决策，
+  本轮先不改变 `FORMAT_MINOR`。
+- **诊断**：`render.texture.page`（驻留/淘汰页、atlas 碎片）、`render.texture.decode`
+  （按需解码）、`render.texture.fallback`。Web 显式报告 atlas tier，不冒充 native。
+- **边界**：拾取/测量/导出不读 tile 代理；tile 页只是显示派生缓存。没有 tile 源的
+  载体必须显式拒绝或退回 mip 级，并报告 tier。
+
+### 8.4 验收顺序与证据
+
+1. **P1b**：cache miss 的纹理能按需解码；同一真实 SKP 在 80% 预算下打开；
+   解码 pending/预算可观测；没有永久 level-0 替换。
+2. **P3b**：29k 小批次场景 `mesh_triangles_selected` 下降；拾取/测量/导出仍读原始
+   chunk；跨 chunk 裂缝有误差界/裙边证据。
+3. **P1c**：真实 SKP 的 tile 驻留/淘汰可观测；近景 tile 为高 mip、远景为低 mip；
+   WebGL2 显式 atlas tier；像素/性能验收仍按各自载体记录，不跨载体推广。
+
+每阶段都在 `docs/validation-*.md` 记录命令、退出码、真实文件/合成场景和 NOT VERIFIED
+边界；窗口截图/软件渲染/模拟器结论不得写成 GPU、真机或性能验收。

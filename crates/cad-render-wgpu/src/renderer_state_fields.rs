@@ -189,6 +189,9 @@ pub(crate) struct SceneState {
     /// (decode/upload failure, or no upload yet); those batches drew untextured.
     /// Rebuilt every frame, sorted and deduplicated, so the drop is observable.
     pub(crate) mesh_texture_fallbacks: Vec<ResourceKey>,
+    /// Texture-residency bookkeeping and the public `RenderResidencyStats`
+    /// snapshot (ADR-0114 P0/P1).
+    pub(crate) residency: crate::texture_residency::ResidencyState,
     /// Renderer-owned transient cursor (ADR 0028): a per-frame crosshair/pickbox
     /// that is **not** scene content. Never in `batches`/`draw_plan`/`BatchFacts`,
     /// never pick-keyed, never drawn by the id/pick pass. Kept across device loss

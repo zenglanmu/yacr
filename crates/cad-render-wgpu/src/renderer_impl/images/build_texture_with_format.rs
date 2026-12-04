@@ -13,7 +13,7 @@ impl Renderer {
     /// with the full chain and **every** level is written, so the sampler can
     /// select any of them.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn build_texture_with_format(
+    pub(crate) fn build_texture_with_format(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         texture_layout: &wgpu::BindGroupLayout,
@@ -22,6 +22,7 @@ impl Renderer {
         ledger: &Arc<GpuMemoryLedger>,
         format: wgpu::TextureFormat,
         mip_role: Option<MipRole>,
+        mip_skip: u32,
     ) -> Result<GpuTexture, PulledAllocationError> {
         // Levels 1..end, generated here on the CPU: the bytes are already
         // decoded, the result is deterministic and no backend-specific render
@@ -29,18 +30,37 @@ impl Renderer {
         let levels = mip_role.map_or_else(Vec::new, |role| {
             generate_mip_levels(decoded.rgba.as_ref(), decoded.width, decoded.height, role)
         });
-        // Level 0 plus every generated level; an empty `levels` is exactly one
-        // level, so both paths share the same arithmetic.
-        let mip_levels = 1 + levels.len() as u32;
+        // ADR-0114 P1: a residency level of `s` starts the chain at the `s`-th
+        // generated mip. The skipped levels are simply not uploaded; the decoded
+        // source stays in `GpuTexture::decoded`, so the texture can be rebuilt at
+        // a sharper level later. A raster image (no mip chain) cannot skip.
+        let skip = if mip_role.is_some() {
+            mip_skip.min(levels.len() as u32)
+        } else {
+            0
+        };
+        let (base_width, base_height, base_rgba) = if skip == 0 {
+            (decoded.width, decoded.height, decoded.rgba.as_ref())
+        } else {
+            let level = &levels[skip as usize - 1];
+            (level.width, level.height, level.rgba.as_slice())
+        };
+        let chain = &levels[skip as usize..];
+        // Level 0 (of the resident chain) plus every remaining generated level.
+        let mip_levels = 1 + chain.len() as u32;
         if mip_role.is_some() {
-            debug_assert_eq!(mip_levels, mip_level_count(decoded.width, decoded.height));
+            debug_assert_eq!(
+                mip_levels,
+                mip_level_count(base_width, base_height),
+                "a skipped chain must still cover its own base"
+            );
         }
         let texture = allocation_guard(device, || {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("cad-image-texture"),
                 size: wgpu::Extent3d {
-                    width: decoded.width,
-                    height: decoded.height,
+                    width: base_width,
+                    height: base_height,
                     depth_or_array_layers: 1,
                 },
                 mip_level_count: mip_levels,
@@ -53,15 +73,9 @@ impl Renderer {
         })?;
         // One `write_texture` per level, each with that level's own size and
         // 256-byte-padded row stride (level 0 included).
-        let mut upload_bytes = write_texture_level(
-            queue,
-            &texture,
-            0,
-            decoded.width,
-            decoded.height,
-            decoded.rgba.as_ref(),
-        );
-        for (index, level) in levels.iter().enumerate() {
+        let mut upload_bytes =
+            write_texture_level(queue, &texture, 0, base_width, base_height, base_rgba);
+        for (index, level) in chain.iter().enumerate() {
             upload_bytes += write_texture_level(
                 queue,
                 &texture,
@@ -98,9 +112,11 @@ impl Renderer {
         Ok(GpuTexture {
             texture,
             bind_group,
-            // Every level's padded bytes: a mip-chained texture reports (and is
-            // charged) more than level 0 alone.
+            // Every resident level's padded bytes: a mip-chained texture reports
+            // (and is charged) more than level 0 alone.
             upload_bytes,
+            mip_skip: skip,
+            mip_role,
             decoded: Arc::clone(decoded),
             texture_charge,
         })

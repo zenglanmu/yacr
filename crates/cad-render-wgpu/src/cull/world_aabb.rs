@@ -55,6 +55,26 @@ pub(crate) struct ChunkCull {
     /// only to charge zero work for glyph batches; [`EncodeEmitMask`] drops their
     /// draws.
     pub(crate) hide_text: bool,
+    /// Per-batch screen-space edge LOD (ADR-0114 P2): a batch whose stored edge
+    /// geometry projects to less than a pixel (or is fully off-screen) draws no
+    /// line runs this frame. Empty on the identity/pick path.
+    pub(crate) edge_lod_hidden: Vec<bool>,
+    /// Stored line segments this frame's batch set would submit before the LOD.
+    pub(crate) edge_segments_total: u64,
+    /// Segments dropped by this frame's edge LOD.
+    pub(crate) edge_segments_skipped: u64,
+    /// Estimated screen length of the dropped segments, in pixels.
+    pub(crate) edge_pixels_skipped: u64,
+    /// Per-batch cluster-LOD level (`0` = original mesh, `n` = LOD level `n`).
+    pub(crate) mesh_lod_levels: Vec<u8>,
+    /// Original ~128-triangle clusters across the LOD batches.
+    pub(crate) mesh_clusters_total: u64,
+    /// Clusters in the selected levels this frame (scaled by triangle ratio).
+    pub(crate) mesh_clusters_selected: u64,
+    /// Largest projected error among the selected levels, in pixels.
+    pub(crate) mesh_cluster_error_px: f64,
+    /// Triangle count the selected levels actually submit (original when no LOD).
+    pub(crate) mesh_triangles_selected: u64,
 }
 impl ChunkCull {
     /// The identity mask: nothing is culled. Used by the pick path, which must
@@ -66,7 +86,59 @@ impl ChunkCull {
             arc: Vec::new(),
             culled: 0,
             hide_text: false,
+            edge_lod_hidden: Vec::new(),
+            edge_segments_total: 0,
+            edge_segments_skipped: 0,
+            edge_pixels_skipped: 0,
+            mesh_lod_levels: Vec::new(),
+            mesh_clusters_total: 0,
+            mesh_clusters_selected: 0,
+            mesh_cluster_error_px: 0.0,
+            mesh_triangles_selected: 0,
         }
+    }
+
+    /// Whether this batch's line runs are dropped by the edge LOD this frame.
+    /// Out-of-range indices are visible (conservative).
+    pub(crate) fn edge_batch_hidden(&self, index: usize) -> bool {
+        self.edge_lod_hidden.get(index).copied().unwrap_or(false)
+    }
+
+    /// Install the edge-LOD mask and counters (ADR-0114 P2).
+    pub(crate) fn with_edge_lod(
+        mut self,
+        hidden: Vec<bool>,
+        total: u64,
+        skipped: u64,
+        pixels: u64,
+    ) -> Self {
+        self.edge_lod_hidden = hidden;
+        self.edge_segments_total = total;
+        self.edge_segments_skipped = skipped;
+        self.edge_pixels_skipped = pixels;
+        self
+    }
+
+    /// The cluster-LOD level selected for batch `index` (`0` = original).
+    pub(crate) fn lod_level(&self, index: usize) -> u8 {
+        self.mesh_lod_levels.get(index).copied().unwrap_or(0)
+    }
+
+    /// Install the frame's cluster-LOD selection and counters (ADR-0114 P3).
+    pub(crate) fn with_mesh_lod(
+        mut self,
+        levels: Vec<u8>,
+        clusters_total: u64,
+        clusters_selected: u64,
+        error_px: f64,
+        triangles_selected: u64,
+    ) -> Self {
+        self.mesh_lod_levels = levels;
+        self.mesh_clusters_total = clusters_total;
+        self.mesh_clusters_selected = clusters_selected;
+        self.mesh_cluster_error_px = error_px;
+        self.mesh_triangles_selected = triangles_selected;
+        self
     }
 
     /// Whether instance stream `index` survives. An out-of-range index is
@@ -106,6 +178,15 @@ impl ChunkCull {
             arc,
             culled,
             hide_text: false,
+            edge_lod_hidden: Vec::new(),
+            edge_segments_total: 0,
+            edge_segments_skipped: 0,
+            edge_pixels_skipped: 0,
+            mesh_lod_levels: Vec::new(),
+            mesh_clusters_total: 0,
+            mesh_clusters_selected: 0,
+            mesh_cluster_error_px: 0.0,
+            mesh_triangles_selected: 0,
         }
     }
 
@@ -200,6 +281,15 @@ pub(crate) fn build(
         arc: arc_visible,
         culled,
         hide_text: false,
+        edge_lod_hidden: Vec::new(),
+        edge_segments_total: 0,
+        edge_segments_skipped: 0,
+        edge_pixels_skipped: 0,
+        mesh_lod_levels: Vec::new(),
+        mesh_clusters_total: 0,
+        mesh_clusters_selected: 0,
+        mesh_cluster_error_px: 0.0,
+        mesh_triangles_selected: 0,
     }
 }
 /// Whether `aabb` (padded by `pad` on every axis) intersects the view.

@@ -79,6 +79,25 @@ pub(crate) fn mesh_batch_is_mergeable(batch: &cad_scene::RenderBatch) -> bool {
         && classify_alpha(batch.alpha) == AlphaClass::Opaque
         && batch.texture.is_none()
         && batch.pbr.is_none()
+        // ADR-0114 P3: an eligible large mesh keeps its per-batch buffers so the
+        // renderer can build and draw simplified levels. Flat-merging it would
+        // erase the per-batch identity the LOD is selected and drawn by.
+        && !mesh_lod_eligible(batch)
+}
+/// Whether a batch is a candidate for the render-derived cluster LOD.
+///
+/// Only a plain opaque untextured mesh with enough triangles qualifies: welding
+/// a coloured/textured/PBR mesh would also have to merge UVs and per-vertex
+/// attributes, and a wrong merge is worse than no LOD.
+pub(crate) fn mesh_lod_eligible(batch: &cad_scene::RenderBatch) -> bool {
+    batch.topology == RenderTopology::Mesh
+        && classify_alpha(batch.alpha) == AlphaClass::Opaque
+        && batch.texture.is_none()
+        && batch.pbr.is_none()
+        && batch.colors.is_empty()
+        && !batch.is_text_glyph()
+        && (crate::mesh_lod::MIN_LOD_TRIANGLES..=crate::mesh_lod::MAX_LOD_SOURCE_TRIANGLES)
+            .contains(&batch.indices.len())
 }
 /// One member batch's triangle range inside a merged mesh chunk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

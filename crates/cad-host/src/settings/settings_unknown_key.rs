@@ -113,7 +113,7 @@ pub enum CadSettingKey {
     /// renderer clamps the request to the device and reports the effective count.
     MsaaMode,
     /// Stored edge segments one import may emit (`import.maxMeshEdges`):
-    /// `100000..=100000000` (default `8000000`). Read by the **next** open; an
+    /// `100000..=100000000` (default `16000000`). Read by the **next** open; an
     /// open already in flight captured the previous value.
     ImportMaxMeshEdges,
 }

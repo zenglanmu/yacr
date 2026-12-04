@@ -71,7 +71,7 @@ pub struct HostSettings {
     /// (`1`/`2`/`4`) when it publishes the next view snapshot.
     pub msaa_mode: String,
     /// Stored edge segments one import may emit (`import.maxMeshEdges`):
-    /// `100_000..=100_000_000`, default `8_000_000`. Read by the next open.
+    /// `100_000..=100_000_000`, default `16_000_000`. Read by the next open.
     pub import_max_mesh_edges: u32,
     /// Renderer graphics backend: one of [`WGPU_BACKEND_VALUES`], `"auto"` when
     /// the user never chose one. Takes effect on the next presenter

@@ -42,7 +42,7 @@
 use cad_domain::CadError;
 use cad_render_wgpu::{
     GpuBudgetConfig, GpuMemoryCategory, GpuMemoryRefusal, GpuMemoryReport, GpuMemorySource,
-    RenderError, Renderer,
+    RenderError, RenderResidencyStats, Renderer,
 };
 
 use crate::{
@@ -148,6 +148,42 @@ pub(crate) fn gpu_memory_detail_line(report: &GpuMemoryReport) -> String {
         // Writing into a `String` cannot fail; the result is ignored on purpose.
         let _ = write!(line, " {}={}", category.label(), report.category(category));
     }
+    line
+}
+
+/// The renderer's residency counters (ADR-0114 P0) as stable machine fields.
+///
+/// Printed only with `--gpu-memory-detail`. Every value is a real renderer
+/// counter; `budget=none` means the texture plan was uncapped.
+pub(crate) fn residency_detail_line(stats: &RenderResidencyStats) -> String {
+    use std::fmt::Write as _;
+
+    let budget = stats
+        .texture_budget_bytes
+        .map_or_else(|| "none".to_string(), |bytes| bytes.to_string());
+    let mut line = String::from("render-residency:");
+    let _ = write!(
+        line,
+        " textures={} downgraded={} mip-skips={} texture-bytes={} budget={budget} fallbacks={} pending={}",
+        stats.texture_keys_resident,
+        stats.texture_keys_downgraded,
+        stats.texture_mip_skip_sum,
+        stats.texture_bytes_resident,
+        stats.texture_fallbacks,
+        stats.pending_texture_rebuilds,
+    );
+    let _ = write!(
+        line,
+        " edge-segments={} edge-skipped={} edge-pixels={} clusters={}/{} cluster-error={} mesh-triangles={} culling={}",
+        stats.edge_segments_total,
+        stats.edge_segments_skipped,
+        stats.edge_pixels_skipped,
+        stats.mesh_clusters_selected,
+        stats.mesh_clusters_total,
+        stats.mesh_cluster_error_px,
+        stats.mesh_triangles_selected,
+        if stats.mesh_cluster_culling { "gpu" } else { "cpu" },
+    );
     line
 }
 
@@ -276,6 +312,7 @@ pub(crate) fn print_gpu_memory_report(renderer: &Renderer, invocation: &CliInvoc
     eprintln!("{}", gpu_memory_line(&report));
     if invocation.gpu_memory_detail {
         eprintln!("{}", gpu_memory_detail_line(&report));
+        eprintln!("{}", residency_detail_line(&renderer.residency_stats()));
     }
     if report.cap_bytes.is_none() {
         eprintln!("{GPU_BUDGET_UNCAPPED_LINE}");

@@ -275,9 +275,21 @@ pub fn request_device_with_negotiated_limits(
     let supported = adapter.limits();
     let requested = negotiated_device_limits(&supported);
     let gpu_time_report = crate::gpu_time::negotiate_gpu_time(adapter.features(), gpu_time);
+    // ADR-0114 P4: request the multi-draw-count feature only when the adapter
+    // advertises it. Native cluster culling needs it for a compacted indirect
+    // draw; a carrier without it keeps the explicit CPU fallback (the selected
+    // LOD level draws whole). This is a capability, not a measurement opt-in.
+    let multi_draw = adapter
+        .features()
+        .contains(wgpu::Features::MULTI_DRAW_INDIRECT_COUNT);
+    let required_features = if multi_draw {
+        gpu_time_report.granted | wgpu::Features::MULTI_DRAW_INDIRECT_COUNT
+    } else {
+        gpu_time_report.granted
+    };
     let descriptor = |limits: &wgpu::Limits| wgpu::DeviceDescriptor {
         label: Some(label),
-        required_features: gpu_time_report.granted,
+        required_features,
         required_limits: limits.clone(),
         ..Default::default()
     };

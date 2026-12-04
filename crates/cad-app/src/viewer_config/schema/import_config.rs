@@ -2,7 +2,7 @@
 //!
 //! One leaf, one meaning: the total number of **stored edge segments** one
 //! staged edge import may emit before the connector refuses the file by name.
-//! The connector's own reader default is 8,000,000 (ADR-0049 D5, calibrated on
+//! The connector's own reader default is 16,000,000 (ADR-0049 D5, calibrated on
 //! a real 90 MB site model that needed 2,525,302 segments); this preference is
 //! the host-writable override for larger models. `0` is deliberately not a
 //! sentinel: the reader default is the default value, so the Options row shows
@@ -25,7 +25,7 @@ impl Default for ImportConfig {
         // The connector's own reader default (ADR-0049 D5). Keeping the two in
         // sync here is what makes "unset" and "the default" the same number.
         Self {
-            max_mesh_edges: 8_000_000,
+            max_mesh_edges: 16_000_000,
         }
     }
 }

@@ -38,16 +38,16 @@ fn a_persisted_import_budget_seeds_the_controller_policy() {
 
 /// The schema default, the snapshot and the controller policy are one number.
 #[test]
-fn the_import_edge_budget_defaults_to_eight_million() {
+fn the_import_edge_budget_defaults_to_sixteen_million() {
     let core = core();
-    assert_eq!(core.settings().import_max_mesh_edges, 8_000_000);
+    assert_eq!(core.settings().import_max_mesh_edges, 16_000_000);
     assert_eq!(
         core.config_snapshot().effective.import.max_mesh_edges,
-        8_000_000
+        16_000_000
     );
     assert_eq!(
         core.import_limits().max_mesh_edges,
-        Some(8_000_000),
+        Some(16_000_000),
         "the controller policy is derived from the effective config"
     );
 }
@@ -73,7 +73,7 @@ fn the_import_edge_budget_key_is_in_the_closed_table() {
     );
     assert_eq!(
         cad_app::viewer_config::ImportConfig::default().max_mesh_edges,
-        8_000_000,
+        16_000_000,
         "the schema default and the snapshot default are the same number"
     );
 }
@@ -130,8 +130,8 @@ fn invalid_import_edge_budgets_are_refused_without_writing() {
     }
     for value in [
         CadSettingValue::Bool(true),
-        CadSettingValue::Text("8000000".to_string()),
-        CadSettingValue::Real(8_000_000.5),
+        CadSettingValue::Text("16000000".to_string()),
+        CadSettingValue::Real(16_000_000.5),
     ] {
         let error = core
             .apply_setting(CadSettingKey::ImportMaxMeshEdges, value)
@@ -141,6 +141,6 @@ fn invalid_import_edge_budgets_are_refused_without_writing() {
             "a wrong shape is refused with the stable code: {error:?}"
         );
     }
-    assert_eq!(core.settings().import_max_mesh_edges, 8_000_000);
+    assert_eq!(core.settings().import_max_mesh_edges, 16_000_000);
     assert_eq!(persisted(&config), before, "a refusal writes nothing");
 }

@@ -1,12 +1,11 @@
 //! Read-only GPU capability probe: what does this machine's adapter actually
 //! **support** for indirect / multi-draw?
 //!
-//! `Renderer::device_features()` only ever reports the **enabled** device
-//! features, which is `Features::empty()` by construction (no feature is ever
-//! requested when the device is created — see `crates/cad-render-wgpu/src/headless.rs`
-//! and `src/native_presenter.rs`, both of which use `DeviceDescriptor::default()`).
-//! That says nothing about what the adapter **supports**, which is the set the
-//! next design decision depends on. This probe prints the *supported* set.
+//! `Renderer::device_features()` reports the **enabled** device features. Since
+//! ADR-0114 P4 the shared device request enables `MULTI_DRAW_INDIRECT_COUNT` when
+//! the adapter advertises it (native cluster culling); the measurement probe
+//! below still uses `DeviceDescriptor::default()` and therefore prints the
+//! **supported** set, which is the set design decisions depend on.
 //!
 //! # Read-only contract
 //!
@@ -331,8 +330,7 @@ fn gpu_capabilities_indirect_multi_draw() {
                 println!("  device.enabled_features.bits = {:?}", enabled.bits());
                 println!("  device.enabled_features.debug = {enabled:?}");
                 println!(
-                    "  device.enabled_features.is_empty = {} (matches Renderer::device_features() \
-                     being empty by construction)",
+                    "  device.enabled_features.is_empty = {} (this probe requested no feature)",
                     enabled.is_empty()
                 );
                 println!(

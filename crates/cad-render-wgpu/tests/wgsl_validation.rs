@@ -462,3 +462,20 @@ fn mesh_shaders_declare_the_eighty_byte_shadow_group() {
         );
     }
 }
+
+#[test]
+fn mesh_cluster_cull_shader_is_valid_compute_wgsl() {
+    let source = include_str!("../shaders/mesh_cluster_cull.wgsl");
+    let module = naga::front::wgsl::parse_str(source).expect("mesh cluster cull shader must parse");
+    let mut validator = Validator::new(ValidationFlags::all(), Capabilities::empty());
+    validator
+        .validate(&module)
+        .expect("mesh cluster cull shader must validate");
+    assert!(
+        module
+            .entry_points
+            .iter()
+            .any(|e| e.name == "main" && e.stage == naga::ShaderStage::Compute),
+        "mesh cluster cull shader must expose a compute entry point `main`"
+    );
+}

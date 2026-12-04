@@ -58,6 +58,9 @@ impl Renderer {
         let DevicePipelines {
             layout,
             line_pipeline,
+            mesh_cluster_cull_pipeline,
+            mesh_cluster_cull_layout,
+            mesh_cluster_planes,
             line_instanced_pipeline,
             arc_pipeline,
             unit_quad_buffer,
@@ -161,6 +164,12 @@ impl Renderer {
         self.pipelines.layout = Some(layout);
         self.pipelines.ui_geometry = ui_geometry;
         self.pipelines.line_pipeline = Some(line_pipeline);
+        self.pipelines.mesh_cluster_cull_pipeline = mesh_cluster_cull_pipeline;
+        self.pipelines.mesh_cluster_cull_layout = mesh_cluster_cull_layout;
+        self.pipelines.mesh_cluster_planes_charge = mesh_cluster_planes
+            .as_ref()
+            .map(|buffer| self.gpu_charge(GpuMemoryCategory::Other, buffer.size()));
+        self.pipelines.mesh_cluster_planes = mesh_cluster_planes;
         self.pipelines.line_instanced_pipeline = Some(line_instanced_pipeline);
         self.pipelines.arc_pipeline = Some(arc_pipeline);
         self.targets.unit_quad_charge =

@@ -75,6 +75,7 @@ fn gpu_batch(
         sources: Vec::new(),
         vertex_charge: None,
         index_charge: None,
+        lod: None,
     }
 }
 

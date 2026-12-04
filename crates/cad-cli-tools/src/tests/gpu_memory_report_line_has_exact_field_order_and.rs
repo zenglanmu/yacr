@@ -71,6 +71,36 @@ pub(crate) fn gpu_memory_detail_line_lists_every_category_in_a_stable_order() {
 }
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+pub(crate) fn residency_detail_line_is_stable_and_names_absent_budget() {
+    use cad_render_wgpu::RenderResidencyStats;
+
+    let stats = RenderResidencyStats {
+        texture_keys_resident: 25,
+        texture_keys_downgraded: 21,
+        texture_mip_skip_sum: 44,
+        texture_bytes_resident: 357_522_540,
+        texture_budget_bytes: None,
+        texture_fallbacks: 2,
+        pending_texture_rebuilds: 3,
+        edge_segments_total: 3_681_294,
+        edge_segments_skipped: 2_261_326,
+        edge_pixels_skipped: 237_308,
+        mesh_clusters_selected: 0,
+        mesh_clusters_total: 0,
+        mesh_cluster_error_px: 0.0,
+        mesh_triangles_selected: 0,
+        mesh_cluster_culling: false,
+    };
+    assert_eq!(
+        residency_detail_line(&stats),
+        "render-residency: textures=25 downgraded=21 mip-skips=44 texture-bytes=357522540 \
+         budget=none fallbacks=2 pending=3 edge-segments=3681294 edge-skipped=2261326 \
+         edge-pixels=237308 clusters=0/0 cluster-error=0 mesh-triangles=0 culling=cpu"
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 pub(crate) fn a_gpu_memory_refusal_has_its_own_code_and_exit_status() {
     let facts = sample_budget_refusal_facts();
     // One stable line: origin, category, used, requested, cap, limit.

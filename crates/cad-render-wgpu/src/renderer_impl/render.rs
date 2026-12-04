@@ -19,6 +19,10 @@ impl Renderer {
         // ring). Returns the effective light for the rest of the frame.
         let light =
             self.prepare_render_frame(projection, camera_matrix, camera_position, light, target)?;
+        // ADR-0114 P1: refine resident mesh-texture mip levels for this view
+        // before planning draws. Bounded work (a few rebuilds per frame); a
+        // failure is recorded as a named texture fallback, never a dead frame.
+        let _ = self.refresh_texture_residency(projection, camera_position, target);
         // Missing pipeline/attachment checks run before any scratch buffer is
         // taken, exactly as the inline path did.
         self.ensure_frame_resources()?;
@@ -32,6 +36,10 @@ impl Renderer {
             retain_progressive_page,
             clear_color_value,
         )?;
+        // ADR-0114 P4: native compute cluster culling runs before the visible
+        // pass. Queue order makes the indirect args/count readable; the no-op
+        // path (wasm/unsupported) draws the selected level whole.
+        self.encode_mesh_cluster_cull(projection, &frame.cull);
         // Phase 3: this page's uniforms, then the accelerated camera tables.
         let uniforms =
             self.write_frame_uniforms(projection, camera_matrix, light, clear_color_value, &frame);
@@ -329,6 +337,16 @@ impl Renderer {
         // Return the scratch index buffers so the next frame reuses them.
         self.arena.scratch_opaque = std::mem::take(&mut frame.opaque);
         self.arena.scratch_transparent = std::mem::take(&mut frame.transparent);
+        // Publish this frame's edge-LOD counters on the residency snapshot so a
+        // host reading `RenderResidencyStats` sees the same numbers as
+        // `FrameStats` (ADR-0114 P0/D2).
+        self.scene.residency.stats.edge_segments_total = frame.cull.edge_segments_total;
+        self.scene.residency.stats.edge_segments_skipped = frame.cull.edge_segments_skipped;
+        self.scene.residency.stats.edge_pixels_skipped = frame.cull.edge_pixels_skipped;
+        self.scene.residency.stats.mesh_clusters_total = frame.cull.mesh_clusters_total;
+        self.scene.residency.stats.mesh_clusters_selected = frame.cull.mesh_clusters_selected;
+        self.scene.residency.stats.mesh_cluster_error_px = frame.cull.mesh_cluster_error_px;
+        self.scene.residency.stats.mesh_triangles_selected = frame.cull.mesh_triangles_selected;
         Ok(FrameStats {
             cpu_ms,
             gpu_ms,
@@ -391,6 +409,9 @@ impl Renderer {
                 0
             },
             line_odd_vertex_skips: self.state.line_odd_vertex_skips,
+            edge_segments_total: frame.cull.edge_segments_total,
+            edge_segments_skipped: frame.cull.edge_segments_skipped,
+            edge_pixels_skipped: frame.cull.edge_pixels_skipped,
             pulled_state: self.scene.pulled_state.clone(),
         })
     }

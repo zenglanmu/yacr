@@ -47,21 +47,21 @@ mod tests {
     #[test]
     fn canonical_budget_matches_the_product_ceiling() {
         let budget = canonical_budget(1.0);
-        assert_eq!(budget.max_vertices, 8_000_000);
-        assert_eq!(budget.max_triangles, 2_000_000);
+        assert_eq!(budget.max_vertices, 32_000_000);
+        assert_eq!(budget.max_triangles, 8_000_000);
         assert_eq!(budget.max_bytes, usize::MAX);
     }
 
     #[test]
     fn apply_scale_preserves_the_ratio_and_the_byte_limit() {
         let ceiling = FrameBudget {
-            max_vertices: 8_000_000,
-            max_triangles: 2_000_000,
+            max_vertices: 32_000_000,
+            max_triangles: 8_000_000,
             max_bytes: 4_000_000,
         };
         let half = apply_scale(&ceiling, 0.5);
-        assert_eq!(half.max_vertices, 4_000_000);
-        assert_eq!(half.max_triangles, 1_000_000);
+        assert_eq!(half.max_vertices, 16_000_000);
+        assert_eq!(half.max_triangles, 4_000_000);
         assert_eq!(
             half.max_bytes, 4_000_000,
             "byte semantics must not be scaled"
@@ -90,7 +90,7 @@ mod tests {
         assert!(state.seeded);
         assert_eq!(state.cost_ema_ms, 100.0);
         assert_eq!(state.scale, 1.0, "seeding must not adapt the scale");
-        assert_eq!(budget.max_vertices, 8_000_000);
+        assert_eq!(budget.max_vertices, 32_000_000);
     }
 
     #[test]
@@ -268,12 +268,12 @@ mod tests {
     #[test]
     fn apply_scale_clamps_out_of_range_and_non_finite_scales() {
         let ceiling = FrameBudget {
-            max_vertices: 8_000_000,
-            max_triangles: 2_000_000,
+            max_vertices: 32_000_000,
+            max_triangles: 8_000_000,
             max_bytes: usize::MAX,
         };
-        assert_eq!(apply_scale(&ceiling, 0.0001).max_vertices, 400_000);
-        assert_eq!(apply_scale(&ceiling, 100.0).max_vertices, 32_000_000);
+        assert_eq!(apply_scale(&ceiling, 0.0001).max_vertices, 1_600_000);
+        assert_eq!(apply_scale(&ceiling, 100.0).max_vertices, 128_000_000);
         assert_eq!(apply_scale(&ceiling, f64::NAN), apply_scale(&ceiling, 1.0));
         // A tiny injectable ceiling never collapses to zero (which would make
         // no batch fit even at the floor).

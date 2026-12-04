@@ -130,10 +130,10 @@ impl Renderer {
         // as a base-colour key (the pre-ADR-0039 contract).
         let mut unresolved: std::collections::BTreeSet<ResourceKey> =
             std::collections::BTreeSet::new();
-        let mut uploaded_any = 0usize;
+        // Resolve once so the budget plan and the upload loop see the same
+        // decoded bytes (the cache cannot change between the two).
+        let mut resolved: HashMap<ResourceKey, Arc<DecodedImage>> = HashMap::new();
         for key in keys {
-            let wants_colour = colour_role.contains(key) || !data_role.contains(key);
-            let wants_data = data_role.contains(key);
             let Some(decoded) = cache.get(key) else {
                 unresolved.insert(key.clone());
                 continue;
@@ -143,66 +143,186 @@ impl Renderer {
                 unresolved.insert(key.clone());
                 continue;
             }
+            resolved.insert(key.clone(), decoded);
+        }
+        // ADR-0114 P1: decide every texture's resident mip level **before** any
+        // allocation, from the renderer's own budget. Geometry and raster image
+        // textures are reserved first; the remainder bounds the mesh texture set.
+        let current_mesh_bytes: u64 = self
+            .scene
+            .mesh_textures
+            .values()
+            .chain(self.pipelines.pbr_data_textures.values())
+            .map(|texture| gpu_memory::texture_bytes(&texture.texture))
+            .sum();
+        let memory = self.gpu_memory_report();
+        let non_mesh_bytes = memory.total_bytes.saturating_sub(current_mesh_bytes);
+        let texture_budget = crate::texture_residency::mesh_texture_budget_bytes(
+            memory.budget_bytes,
+            non_mesh_bytes,
+        );
+        let mut entries = Vec::new();
+        let mut entry_meta: Vec<(ResourceKey, bool)> = Vec::new();
+        for (key, decoded) in &resolved {
+            let wants_colour = colour_role.contains(key) || !data_role.contains(key);
+            let wants_data = data_role.contains(key);
+            // At upload no camera is known, so texel count is the priority
+            // proxy; the first rendered frame refines it by screen area.
+            let priority = f64::from(decoded.width) * f64::from(decoded.height);
             if wants_colour {
-                let reusable = self
-                    .scene
-                    .mesh_textures
-                    .get(key)
-                    .is_some_and(|existing| Arc::ptr_eq(&existing.decoded, &decoded));
-                if !reusable {
-                    // The request is the **whole** chain (level 0 plus every
-                    // generated level), not just level 0: a budget refusal that
-                    // ignored the mips would admit a texture the ledger then
-                    // charges more for.
-                    let requested = mipped_rgba8_bytes(decoded.width, decoded.height);
-                    self.admit_gpu_memory(&[(GpuMemoryCategory::ImageTexture, requested)])?;
-                    let created = Self::build_texture_with_format(
-                        &device,
-                        &queue,
-                        &texture_layout,
-                        &sampler,
-                        &decoded,
-                        &self.gpu.gpu_memory,
-                        wgpu::TextureFormat::Rgba8UnormSrgb,
-                        Some(MipRole::SrgbColour),
-                    )
-                    .map_err(|error| self.image_allocation_error(key, error))?;
-                    report.bytes += created.upload_bytes as u64;
-                    self.scene.mesh_textures.insert(key.clone(), created);
+                entries.push(crate::texture_residency::ResidencyEntry {
+                    key: key.clone(),
+                    colour: true,
+                    width: decoded.width,
+                    height: decoded.height,
+                    priority,
+                });
+                entry_meta.push((key.clone(), true));
+                if std::env::var_os("YACR_RESIDENCY_TRACE").is_some() {
+                    eprintln!(
+                        "residency-entry: key={} colour=true {}x{} chain={}",
+                        key.as_str(),
+                        decoded.width,
+                        decoded.height,
+                        crate::texture_residency::chain_bytes_at_skip(
+                            decoded.width,
+                            decoded.height,
+                            0
+                        )
+                    );
                 }
-                live_colour.insert(key.clone());
-                uploaded_any += 1;
             }
             if wants_data {
-                let reusable = self
-                    .pipelines
-                    .pbr_data_textures
-                    .get(key)
-                    .is_some_and(|existing| Arc::ptr_eq(&existing.decoded, &decoded));
-                if !reusable {
-                    let role = data_mip_role.get(key).copied().unwrap_or(MipRole::Linear);
-                    let requested = mipped_rgba8_bytes(decoded.width, decoded.height);
-                    self.admit_gpu_memory(&[(GpuMemoryCategory::ImageTexture, requested)])?;
-                    let created = Self::build_texture_with_format(
-                        &device,
-                        &queue,
-                        &texture_layout,
-                        &sampler,
-                        &decoded,
-                        &self.gpu.gpu_memory,
-                        wgpu::TextureFormat::Rgba8Unorm,
-                        Some(role),
-                    )
-                    .map_err(|error| self.image_allocation_error(key, error))?;
-                    report.bytes += created.upload_bytes as u64;
-                    self.pipelines
-                        .pbr_data_textures
-                        .insert(key.clone(), created);
-                }
-                live_data.insert(key.clone());
-                uploaded_any += 1;
+                entries.push(crate::texture_residency::ResidencyEntry {
+                    key: key.clone(),
+                    colour: false,
+                    width: decoded.width,
+                    height: decoded.height,
+                    priority,
+                });
+                entry_meta.push((key.clone(), false));
             }
         }
+        let plan = crate::texture_residency::plan_residency(&entries, texture_budget);
+        if std::env::var_os("YACR_RESIDENCY_TRACE").is_some() {
+            eprintln!(
+                "residency-plan: budget={texture_budget:?} total={} current_mesh={current_mesh_bytes} non_mesh={non_mesh_bytes} entries={} plan_bytes={} downgraded={} fallbacks={}",
+                memory.total_bytes,
+                entries.len(),
+                plan.bytes,
+                plan.downgraded,
+                plan.fallbacks
+            );
+        }
+        let mut skips: HashMap<(ResourceKey, bool), crate::texture_residency::ResidencyChoice> =
+            HashMap::new();
+        for (meta, choice) in entry_meta.iter().zip(plan.choices.iter()) {
+            skips.insert(meta.clone(), *choice);
+        }
+        let mut uploaded_any = 0usize;
+        for key in keys {
+            let wants_colour = colour_role.contains(key) || !data_role.contains(key);
+            let wants_data = data_role.contains(key);
+            let Some(decoded) = resolved.get(key).cloned() else {
+                continue;
+            };
+            if wants_colour {
+                let choice = skips
+                    .get(&(key.clone(), true))
+                    .copied()
+                    .unwrap_or(crate::texture_residency::ResidencyChoice::Level(0));
+                if let crate::texture_residency::ResidencyChoice::Level(skip) = choice {
+                    let reusable = self.scene.mesh_textures.get(key).is_some_and(|existing| {
+                        existing.mip_skip == skip && Arc::ptr_eq(&existing.decoded, &decoded)
+                    });
+                    if !reusable {
+                        let requested = crate::texture_residency::chain_bytes_at_skip(
+                            decoded.width,
+                            decoded.height,
+                            skip,
+                        );
+                        self.admit_gpu_memory(&[(GpuMemoryCategory::ImageTexture, requested)])?;
+                        let created = Self::build_texture_with_format(
+                            &device,
+                            &queue,
+                            &texture_layout,
+                            &sampler,
+                            &decoded,
+                            &self.gpu.gpu_memory,
+                            wgpu::TextureFormat::Rgba8UnormSrgb,
+                            Some(MipRole::SrgbColour),
+                            skip,
+                        )
+                        .map_err(|error| self.image_allocation_error(key, error))?;
+                        report.bytes += created.upload_bytes as u64;
+                        if std::env::var_os("YACR_RESIDENCY_TRACE").is_some() {
+                            eprintln!(
+                                "residency-upload: key={} colour=true skip={skip} requested={requested} actual={}",
+                                key.as_str(),
+                                gpu_memory::texture_bytes(&created.texture)
+                            );
+                        }
+                        self.scene.mesh_textures.insert(key.clone(), created);
+                    }
+                    live_colour.insert(key.clone());
+                    uploaded_any += 1;
+                }
+            }
+            if wants_data {
+                let choice = skips
+                    .get(&(key.clone(), false))
+                    .copied()
+                    .unwrap_or(crate::texture_residency::ResidencyChoice::Level(0));
+                if let crate::texture_residency::ResidencyChoice::Level(skip) = choice {
+                    let reusable =
+                        self.pipelines
+                            .pbr_data_textures
+                            .get(key)
+                            .is_some_and(|existing| {
+                                existing.mip_skip == skip
+                                    && Arc::ptr_eq(&existing.decoded, &decoded)
+                            });
+                    if !reusable {
+                        let role = data_mip_role.get(key).copied().unwrap_or(MipRole::Linear);
+                        let requested = crate::texture_residency::chain_bytes_at_skip(
+                            decoded.width,
+                            decoded.height,
+                            skip,
+                        );
+                        self.admit_gpu_memory(&[(GpuMemoryCategory::ImageTexture, requested)])?;
+                        let created = Self::build_texture_with_format(
+                            &device,
+                            &queue,
+                            &texture_layout,
+                            &sampler,
+                            &decoded,
+                            &self.gpu.gpu_memory,
+                            wgpu::TextureFormat::Rgba8Unorm,
+                            Some(role),
+                            skip,
+                        )
+                        .map_err(|error| self.image_allocation_error(key, error))?;
+                        report.bytes += created.upload_bytes as u64;
+                        self.pipelines
+                            .pbr_data_textures
+                            .insert(key.clone(), created);
+                    }
+                    live_data.insert(key.clone());
+                    uploaded_any += 1;
+                }
+            }
+        }
+        self.scene.residency.fallback_keys = entry_meta
+            .iter()
+            .zip(plan.choices.iter())
+            .filter(|(_, choice)| {
+                matches!(choice, crate::texture_residency::ResidencyChoice::Fallback)
+            })
+            .map(|((key, _), _)| key.clone())
+            .collect();
+        self.scene.residency.texture_budget_bytes = texture_budget;
+        self.scene.residency.last_view = None;
+        self.refresh_residency_stats();
         report.unresolved = unresolved.into_iter().collect();
         report.uploaded = uploaded_any;
         // Prune textures no batch references any more: the maps track the resident
@@ -216,7 +336,21 @@ impl Renderer {
 
         // Rebuild one group-2 bind group per distinct PBR channel set. A missing
         // slot binds its identity texture (channel disabled), never a placeholder.
-        self.pipelines.pbr_bind_groups.clear();
+        self.rebuild_pbr_bind_groups(&device, &sampler);
+        Ok(report)
+    }
+
+    /// Rebuild every PBR group-2 bind group from the current resident maps.
+    ///
+    /// Shared by the upload path and the per-frame residency rebuild
+    /// (ADR-0114 P1): a residency change replaces a texture handle, so any bind
+    /// group that sampled the old view must be recreated.
+    pub(crate) fn rebuild_pbr_bind_groups(
+        &mut self,
+        device: &wgpu::Device,
+        sampler: &wgpu::Sampler,
+    ) {
+        let mut groups = std::collections::BTreeMap::new();
         if let (Some(layout), Some(identities), Some(_)) = (
             self.pipelines.pbr_texture_layout.as_ref(),
             self.pipelines.pbr_identities.as_ref(),
@@ -227,22 +361,22 @@ impl Renderer {
                     continue;
                 }
                 let set = PbrTextureSet::of(batch);
-                if self.pipelines.pbr_bind_groups.contains_key(&set) {
+                if groups.contains_key(&set) {
                     continue;
                 }
                 let bind_group = Self::build_pbr_bind_group(
-                    &device,
+                    device,
                     layout,
-                    &sampler,
+                    sampler,
                     &set,
                     identities,
                     &self.scene.mesh_textures,
                     &self.pipelines.pbr_data_textures,
                 );
-                self.pipelines.pbr_bind_groups.insert(set, bind_group);
+                groups.insert(set, bind_group);
             }
         }
-        Ok(report)
+        self.pipelines.pbr_bind_groups = groups;
     }
 
     /// One group-2 bind group for a PBR channel set.
@@ -411,6 +545,7 @@ impl Renderer {
             ledger,
             wgpu::TextureFormat::Rgba8UnormSrgb,
             None,
+            0,
         )
     }
 }

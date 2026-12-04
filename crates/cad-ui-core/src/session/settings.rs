@@ -92,7 +92,7 @@ pub struct CadSettings {
     /// count (`1`/`2`/`4`) on the next frame; `off` is exactly one sample.
     pub msaa_mode: String,
     /// Stored edge segments one import may emit (`import.maxMeshEdges`):
-    /// `100000..=100000000`, default `8000000`. Read by the next open; an open
+    /// `100000..=100000000`, default `16000000`. Read by the next open; an open
     /// already in flight keeps the budget it started with.
     pub import_max_mesh_edges: u32,
     /// Graphics backend preference: `"auto"` (default), `"vulkan"` or `"dx12"`.

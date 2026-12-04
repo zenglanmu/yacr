@@ -1521,9 +1521,21 @@ orbitSensitivityPercent/orbitPoleMode/msaaMode/importMaxMeshEdges，另有 `them
 （universal 路径），关闭它才允许有能力的设备构建 pulled 加速组织；绘制层级（draw tier）每设备只选一次，
 所以该写入在**下次设备 attach**（新窗口/重启）生效，预算行只在该项关闭时显示。`gpuBudgetPercent`
 的可接受范围收窄为 **10..=80**（默认 80，越界拒绝不裁剪；CLI 的 `--gpu-budget-percent` 仍是渲染器
-自身的 10..=100 专家入口）。`importMaxMeshEdges`（`import.maxMeshEdges`，默认 **8,000,000**，
+自身的 10..=100 专家入口）。`importMaxMeshEdges`（`import.maxMeshEdges`，默认 **16,000,000**，
 范围 **100,000..=100,000,000**，越界拒绝不裁剪）是导入期的边段预算：只由 SKP reader 消费，
 写入后对**下一次打开**生效；超限仍按 `import.skp.limits_exceeded` 按名拒绝并提示该选项，绝不截断。
+**ADR-0114（2026-12-04，P0–P2）**：mesh 纹理按 **mip 级别**驻留（预算内选级、相机变化时重排、
+只从保留的解码源重建，不永久写回降采样）；边线按**批次级**屏幕空间 LOD（整批离屏或投影
+<0.75 px 且 ≥256 段时本帧跳过，存储边/拾取/测量/导出不变）；`texture_alloc_bytes` 修正为
+逐 mip 求和（旧值把 level 0 × 层数，5143×5148 RGBA 链 1.38 GB → 真实约 140 MB）。
+帧预算默认 **32M 顶点 / 8M 三角形 / 64 MiB 上传**。P3 对 20k..=4M 三角形的纯网格批次
+生成 3 级顶点聚类 LOD（按屏幕误差 ≤2 px 选级；原始数据仍服务拾取/测量/导出）；P4 在
+native 支持 `MULTI_DRAW_INDIRECT_COUNT` 时用 compute 做 6 平面视锥剔除 +
+`multi_draw_indexed_indirect_count`，**无 HZB/遮挡剔除/visibility buffer**，其它载体显式
+`culling=cpu` 整级绘制。证据：真实 SKP 默认 80% 预算 CLI exit 0（总账 1.41 GB）、
+Linux Wayland 宿主渐进上传完成、合成 1.62M 三角形降为 98,869 三角形且图像逐像素不变；
+窗口截图/像素/性能与其它载体 **NOT VERIFIED**，详见
+`docs/validation-adr-0114-2026-12-04.md`。
 **证据边界**：tier 选择、宿主设置/快照/持久化契约与前端的模型测试；
 真实 GPU（Linux `native-below`，P620，`fixtures/complex-test.dwg`，2026-11-25）已跑通默认 universal
 路径：`budget_percent=80`、`cap=3,435,973,836 B`、渲染器记账 1.07 GB；分段上传每 tick flush、提交后

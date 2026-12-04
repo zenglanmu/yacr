@@ -265,6 +265,7 @@ pub(crate) fn draw_batch(
     line_pipeline: &wgpu::RenderPipeline,
     mesh_pipeline: &wgpu::RenderPipeline,
     shadow: Option<(&wgpu::BindGroup, u32)>,
+    lod_level: u8,
 ) {
     match batch.topology {
         // Line geometry (`Lines` and `MeshEdges`) is uploaded pre-expanded into
@@ -280,6 +281,46 @@ pub(crate) fn draw_batch(
             pass.draw(0..batch.line_quad_count, 0..1);
         }
         RenderTopology::Mesh => {
+            // ADR-0114 P3: an eligible large mesh may draw a simplified level.
+            // Level 0 (or an out-of-range level) is the original mesh below.
+            let lod = lod_level.checked_sub(1).and_then(|level| {
+                batch
+                    .lod
+                    .as_ref()
+                    .and_then(|lod| lod.levels.get(level as usize))
+            });
+            if let Some(level) = lod {
+                state.set_pipeline(pass, mesh_pipeline);
+                state.set_bind_group0(pass, bind_group, uniform_offset);
+                if let Some((shadow_group, shadow_offset)) = shadow {
+                    state.set_bind_group2_dynamic(pass, shadow_group, shadow_offset);
+                }
+                state.set_vertex_buffer(pass, 0, &level.vertices);
+                state.set_vertex_buffer(pass, 1, &level.normals);
+                state.set_vertex_buffer(pass, 2, &level.colors);
+                state.set_index_buffer(pass, &level.indices);
+                if let (Some(args), Some(count)) = (&level.indirect_args, &level.indirect_count) {
+                    if level.max_clusters > 0 {
+                        pass.multi_draw_indexed_indirect_count(
+                            args,
+                            0,
+                            count,
+                            0,
+                            level.max_clusters,
+                        );
+                    }
+                } else {
+                    pass.draw_indexed(0..level.index_count, 0, 0..1);
+                }
+                // Stored edges stay authoritative and are drawn unchanged; the
+                // simplified surface is only the triangle payload.
+                if let Some(quads) = batch.line_quads.as_ref() {
+                    state.set_pipeline(pass, line_pipeline);
+                    state.set_vertex_buffer(pass, 0, quads);
+                    pass.draw(0..batch.line_quad_count, 0..1);
+                }
+                return;
+            }
             // A mesh converted to a merged chunk owns no per-batch vertex buffer;
             // it is never routed through `draw_batch`. A batch whose edge overlay
             // was instanced keeps its triangle buffer but owns no overlay quads.

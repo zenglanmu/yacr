@@ -126,8 +126,19 @@ impl Renderer {
             }
             let batch = &self.scene.batches[i];
             let has_mesh = !batch.mesh_runs.is_empty();
-            let has_line = !batch.instanced.is_empty();
+            // ADR-0114 P2: a batch whose whole edge extent is sub-pixel (or
+            // off-screen) submits no line runs this frame. Stored edges are
+            // unchanged; picking never uses this mask (`all_visible`).
+            let has_line = !batch.instanced.is_empty() && !cull.edge_batch_hidden(i);
             let has_arc = !batch.arc_runs.is_empty();
+            if cull.edge_batch_hidden(i)
+                && matches!(
+                    batch.topology,
+                    cad_scene::RenderTopology::Lines | cad_scene::RenderTopology::MeshEdges
+                )
+            {
+                continue;
+            }
             if !has_mesh && !has_line && !has_arc {
                 // Legacy per-batch draw: flush every pending run.
                 if flush_pending_mesh(
@@ -186,6 +197,7 @@ impl Renderer {
                     false,
                     &mut counters.mesh_texture_fallbacks,
                     shadow.binding_for_batch(i),
+                    cull,
                 );
                 continue;
             }

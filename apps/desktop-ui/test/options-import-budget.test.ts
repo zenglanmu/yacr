@@ -20,7 +20,7 @@ import { readCatalog, readModule } from './helpers.ts';
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 
-const BASELINE = 8_000_000;
+const BASELINE = 16_000_000;
 
 test('the import edge budget is a generic numeric row on the files tab', async () => {
   const field = fieldById('importMaxMeshEdges');

@@ -254,6 +254,189 @@ impl Renderer {
             let index_charge = (charged_index_bytes > 0)
                 .then(|| self.gpu_charge(GpuMemoryCategory::Index, charged_index_bytes));
 
+            // ADR-0114 P3: build simplified cluster levels for an eligible large
+            // untextured mesh. The original buffers above stay resident for
+            // picking and level 0; these are render-only copies.
+            let lod_cpu = if is_mesh
+                && !instanced
+                && !merged
+                && !arc_instanced
+                && plan::mesh_lod_eligible(batch)
+            {
+                crate::mesh_lod::build_levels(&batch.vertices, &batch.indices)
+            } else {
+                None
+            };
+            let mut lod_upload_bytes = 0usize;
+            let lod = if let Some(levels) = lod_cpu {
+                // Cluster/indirect buffers are small but real device memory;
+                // admit them with the rest before any of them is created.
+                if self.pipelines.mesh_cluster_cull_layout.is_some()
+                    && self.pipelines.mesh_cluster_planes.is_some()
+                {
+                    let culling_bytes: u64 = levels
+                        .iter()
+                        .filter(|level| !level.cluster_bounds.is_empty())
+                        .map(|level| (level.cluster_bounds.len() as u64) * (32 + 20) + 4)
+                        .sum();
+                    if culling_bytes > 0 {
+                        self.admit_gpu_memory(&[(GpuMemoryCategory::Other, culling_bytes)])?;
+                    }
+                }
+                let vertex_request: u64 = levels
+                    .iter()
+                    .map(|level| (level.positions.len() * 3 * 12) as u64)
+                    .sum();
+                let index_request: u64 = levels
+                    .iter()
+                    .map(|level| (level.indices.len() * 3 * 4) as u64)
+                    .sum();
+                self.admit_gpu_memory(&[
+                    (GpuMemoryCategory::Vertex, vertex_request),
+                    (GpuMemoryCategory::Index, index_request),
+                ])?;
+                let original_clusters = crate::mesh_lod::cluster_count(batch.indices.len());
+                let levels = levels
+                    .into_iter()
+                    .map(|level| {
+                        let white = vec![[1.0f32; 3]; level.positions.len()];
+                        let positions = pack_positions(&level.positions);
+                        let normals = pack_positions(&level.normals);
+                        let colors = pack_positions(&white);
+                        let indices: Vec<u32> = level
+                            .indices
+                            .iter()
+                            .flat_map(|t| [t[0], t[1], t[2]])
+                            .collect();
+                        let vertices =
+                            Self::vertex_buffer(device, self.gpu.queue.as_ref(), &positions);
+                        let normals_buffer =
+                            Self::vertex_buffer(device, self.gpu.queue.as_ref(), &normals);
+                        let colors_buffer =
+                            Self::vertex_buffer(device, self.gpu.queue.as_ref(), &colors);
+                        let index_buffer =
+                            Self::index_buffer(device, self.gpu.queue.as_ref(), &indices);
+                        let vertex_bytes =
+                            vertices.size() + normals_buffer.size() + colors_buffer.size();
+                        let index_bytes = index_buffer.size();
+                        lod_upload_bytes += vertex_bytes as usize + index_bytes as usize;
+                        let (
+                            cluster_buffer,
+                            indirect_args,
+                            indirect_count,
+                            cluster_bind_group,
+                            max_clusters,
+                            cluster_charge,
+                        ) = if let (Some(layout), Some(planes), Some(queue)) = (
+                            self.pipelines.mesh_cluster_cull_layout.as_ref(),
+                            self.pipelines.mesh_cluster_planes.as_ref(),
+                            self.gpu.queue.as_ref(),
+                        ) {
+                            let max_clusters = level.cluster_bounds.len() as u32;
+                            if max_clusters == 0 {
+                                (None, None, None, None, 0, None)
+                            } else {
+                                let packed = crate::mesh_lod::pack_clusters(
+                                    &level.cluster_bounds,
+                                    [
+                                        batch.local_origin.x as f32,
+                                        batch.local_origin.y as f32,
+                                        batch.local_origin.z as f32,
+                                    ],
+                                );
+                                let cluster_buffer =
+                                    device.create_buffer(&wgpu::BufferDescriptor {
+                                        label: Some("cad-mesh-lod-clusters"),
+                                        size: packed.len() as u64,
+                                        usage: wgpu::BufferUsages::STORAGE
+                                            | wgpu::BufferUsages::COPY_DST,
+                                        mapped_at_creation: false,
+                                    });
+                                queue.write_buffer(&cluster_buffer, 0, &packed);
+                                let indirect_args = device.create_buffer(&wgpu::BufferDescriptor {
+                                    label: Some("cad-mesh-lod-indirect-args"),
+                                    size: u64::from(max_clusters) * 20,
+                                    usage: wgpu::BufferUsages::STORAGE
+                                        | wgpu::BufferUsages::INDIRECT
+                                        | wgpu::BufferUsages::COPY_DST,
+                                    mapped_at_creation: false,
+                                });
+                                let indirect_count =
+                                    device.create_buffer(&wgpu::BufferDescriptor {
+                                        label: Some("cad-mesh-lod-indirect-count"),
+                                        size: 4,
+                                        usage: wgpu::BufferUsages::STORAGE
+                                            | wgpu::BufferUsages::INDIRECT
+                                            | wgpu::BufferUsages::COPY_DST,
+                                        mapped_at_creation: false,
+                                    });
+                                queue.write_buffer(&indirect_count, 0, &0u32.to_ne_bytes());
+                                let cluster_bind_group =
+                                    device.create_bind_group(&wgpu::BindGroupDescriptor {
+                                        label: Some("cad-mesh-lod-cluster-bind"),
+                                        layout,
+                                        entries: &[
+                                            wgpu::BindGroupEntry {
+                                                binding: 0,
+                                                resource: cluster_buffer.as_entire_binding(),
+                                            },
+                                            wgpu::BindGroupEntry {
+                                                binding: 1,
+                                                resource: indirect_args.as_entire_binding(),
+                                            },
+                                            wgpu::BindGroupEntry {
+                                                binding: 2,
+                                                resource: indirect_count.as_entire_binding(),
+                                            },
+                                            wgpu::BindGroupEntry {
+                                                binding: 3,
+                                                resource: planes.as_entire_binding(),
+                                            },
+                                        ],
+                                    });
+                                let bytes = cluster_buffer.size()
+                                    + indirect_args.size()
+                                    + indirect_count.size();
+                                (
+                                    Some(cluster_buffer),
+                                    Some(indirect_args),
+                                    Some(indirect_count),
+                                    Some(cluster_bind_group),
+                                    max_clusters,
+                                    Some(self.gpu_charge(GpuMemoryCategory::Other, bytes)),
+                                )
+                            }
+                        } else {
+                            (None, None, None, None, 0, None)
+                        };
+                        GpuMeshLodLevel {
+                            vertices,
+                            normals: normals_buffer,
+                            colors: colors_buffer,
+                            indices: index_buffer,
+                            index_count: indices.len() as u32,
+                            triangles: level.triangles(),
+                            error_world: level.error_world,
+                            clusters: level.clusters,
+                            vertex_charge: self.gpu_charge(GpuMemoryCategory::Vertex, vertex_bytes),
+                            index_charge: self.gpu_charge(GpuMemoryCategory::Index, index_bytes),
+                            cluster_buffer,
+                            indirect_args,
+                            indirect_count,
+                            cluster_bind_group,
+                            max_clusters,
+                            cluster_charge,
+                        }
+                    })
+                    .collect();
+                Some(GpuMeshLod {
+                    levels,
+                    original_clusters,
+                })
+            } else {
+                None
+            };
+
             // The exact bytes this batch uploads: its instance-stream share
             // (56 B per segment; 64 B on the accelerated tier, whose segment
             // buffer is also the pulled storage) and/or its merged-chunk share
@@ -311,6 +494,7 @@ impl Renderer {
                     + tangents.len()
                     + indices.len() * 4
                     + line_quads.len()
+                    + lod_upload_bytes
             };
             uploaded_bytes += bytes as u64;
             staged.push(GpuBatch {
@@ -361,6 +545,7 @@ impl Renderer {
                 sources: batch.sources.clone(),
                 vertex_charge,
                 index_charge,
+                lod,
             });
         }
         Ok((staged, line_odd_vertex_skips, uploaded_bytes))

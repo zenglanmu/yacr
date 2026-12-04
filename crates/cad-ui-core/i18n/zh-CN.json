@@ -1215,7 +1215,7 @@
   "options.help.displayUnit": "长度显示时所用的单位。要使用具名单位，图形单位也必须是具名单位。",
   "options.help.unitPrecision": "显示长度时保留的小数位数，0–8。",
   "options.help.recoveryInterval": "修改过的图形写入恢复快照的间隔（秒）；0 表示关闭。修改后从下一次计时刷新开始生效。",
-  "options.help.importMaxMeshEdges": "单次导入允许发出的存储边段总数（100000–100000000，默认 8000000）。超过此值的模型会按名拒绝；更改在下一次打开时生效。",
+  "options.help.importMaxMeshEdges": "单次导入允许发出的存储边段总数（100000–100000000，默认 16000000）。超过此值的模型会按名拒绝；更改在下一次打开时生效。",
   "options.help.fontsDir": "图形字体的读取位置。可指定一个目录；留空则使用程序旁的 fonts/。",
   "options.help.language": "界面语言。应用于此窗口和主窗口。",
   "options.help.wgpuBackend": "绘图使用的图形后端。选择“自动”时由系统决定。",

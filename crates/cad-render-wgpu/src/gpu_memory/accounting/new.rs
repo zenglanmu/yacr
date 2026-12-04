@@ -312,11 +312,14 @@ impl Drop for GpuCharge {
         self.ledger.release(self.category, self.bytes);
     }
 }
-/// Exact device bytes one texture occupies: `block copy size × blocks × layers ×
-/// mip levels × samples`.
+/// Exact device bytes one texture occupies: the **sum over every mip level** of
+/// `block copy size × blocks × layers × samples`.
 ///
 /// Derived from the **created handle** (`Texture::size`/`format`/…), so it cannot
-/// drift from the descriptor that produced it.
+/// drift from the descriptor that produced it. A full chain is approximately
+/// `4/3` of level 0, never `level 0 × mip_level_count`: the old multiplication
+/// charged a 5143×5148 RGBA chain `1.38 GB` where the real allocation is
+/// `~140 MB`, which made the application budget refuse drawings that fit.
 pub fn texture_bytes(texture: &wgpu::Texture) -> u64 {
     texture_alloc_bytes(
         texture.format(),
@@ -337,12 +340,20 @@ pub(crate) fn texture_alloc_bytes(
         return 0;
     };
     let (block_width, block_height) = format.block_dimensions();
-    let width_blocks = u64::from(size.width).div_ceil(u64::from(block_width));
-    let height_blocks = u64::from(size.height).div_ceil(u64::from(block_height));
-    width_blocks
-        .saturating_mul(height_blocks)
-        .saturating_mul(u64::from(block_bytes))
+    let levels = mip_level_count.max(1);
+    let mut texel_bytes = 0u64;
+    for level in 0..levels {
+        let width = (size.width >> level).max(1);
+        let height = (size.height >> level).max(1);
+        let width_blocks = u64::from(width).div_ceil(u64::from(block_width));
+        let height_blocks = u64::from(height).div_ceil(u64::from(block_height));
+        texel_bytes = texel_bytes.saturating_add(
+            width_blocks
+                .saturating_mul(height_blocks)
+                .saturating_mul(u64::from(block_bytes)),
+        );
+    }
+    texel_bytes
         .saturating_mul(u64::from(size.depth_or_array_layers))
-        .saturating_mul(u64::from(mip_level_count))
         .saturating_mul(u64::from(sample_count))
 }

@@ -98,6 +98,7 @@ impl Renderer {
         transparent: bool,
         fallbacks: &mut Vec<ResourceKey>,
         shadow: (&wgpu::BindGroup, u32),
+        cull: &ChunkCull,
     ) {
         let batch = &self.scene.batches[index];
         // A PBR batch takes the dedicated `mesh_pbr` channel on every tier: it is
@@ -155,6 +156,7 @@ impl Renderer {
             line_pipeline,
             mesh_pipeline,
             Some(shadow),
+            cull.lod_level(index),
         );
     }
 
@@ -318,6 +320,7 @@ impl Renderer {
                     mesh_pipeline,
                     mesh_pipeline_mirrored,
                     shadow,
+                    cull,
                 );
             } else {
                 self.encode_universal_opaque(
@@ -363,6 +366,7 @@ impl Renderer {
                     true,
                     &mut counters.mesh_texture_fallbacks,
                     shadow.binding_for_batch(i),
+                    cull,
                 );
             }
             // Pass 3 — raster images, after opaque/transparent geometry. Full

@@ -18,6 +18,24 @@ fn ledger(budget: GpuBudget) -> Arc<GpuMemoryLedger> {
 const TEST_CAP: u64 = 64 * 1024 * 1024;
 
 #[test]
+fn a_mip_chain_is_charged_as_the_sum_of_its_levels() {
+    // 4x4 + 2x2 + 1x1 RGBA8 = 64 + 16 + 4 = 84 bytes. The old accounting
+    // multiplied level 0 by the level count (192), over-charging a chain by the
+    // number of levels and refusing drawings that fit.
+    let bytes = texture_alloc_bytes(
+        wgpu::TextureFormat::Rgba8UnormSrgb,
+        wgpu::Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 1,
+        },
+        3,
+        1,
+    );
+    assert_eq!(bytes, 84);
+}
+
+#[test]
 fn every_category_is_in_the_breakdown_exactly_once() {
     assert_eq!(GpuMemoryCategory::ALL.len(), GpuMemoryCategory::COUNT);
     for (index, category) in GpuMemoryCategory::ALL.iter().enumerate() {

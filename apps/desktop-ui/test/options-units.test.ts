@@ -25,7 +25,7 @@ function snapshot(overrides: Record<string, unknown> = {}): Record<string, unkno
   return {
     drawingUnit: 'drawing',
     displayUnit: 'drawing',
-    importMaxMeshEdges: 8_000_000,
+    importMaxMeshEdges: 16_000_000,
     unitPrecision: 3,
     recoveryInterval: 60,
     ...overrides,

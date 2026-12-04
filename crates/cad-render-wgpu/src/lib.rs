@@ -158,7 +158,9 @@ impl Default for Renderer {
 /// per-chunk world AABBs. Kept separate from the planners so it is unit-testable
 /// without a GPU.
 mod cull;
+mod edge_lod;
 mod gpu_batch;
+mod mesh_lod;
 mod pbr_texture;
 /// Native id-pass + readback (`Renderer::pick_at`). The browser tiers keep CPU
 /// picking (`cad_spatial`); a blocking GPU→CPU readback is not available there.
@@ -166,11 +168,13 @@ mod pbr_texture;
 mod pick;
 mod plan;
 mod renderer_impl;
+mod texture_residency;
+pub use texture_residency::RenderResidencyStats;
 mod shadow;
-pub(crate) use cull::{ChunkCull, WorldAabb};
+pub(crate) use cull::{class_visible, ChunkCull, WorldAabb};
 pub(crate) use shadow::{ShadowFrame, ShadowPlan};
 mod mask_coverage;
-pub(crate) use gpu_batch::GpuBatch;
+pub(crate) use gpu_batch::{GpuBatch, GpuMeshLod, GpuMeshLodLevel};
 pub(crate) use mask_coverage::MaskCoverage;
 pub(crate) use pbr_texture::{PbrIdentities, PbrTextureSet};
 pub(crate) use plan::*;

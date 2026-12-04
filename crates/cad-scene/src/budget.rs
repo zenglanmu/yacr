@@ -168,9 +168,9 @@ impl Default for SceneBudget {
             cpu_bytes: 128 * 1024 * 1024,
             image_bytes: 16 * 1024 * 1024,
             queued_tasks: 8,
-            upload_bytes_per_frame: 4 * 1024 * 1024,
-            max_vertices_per_frame: 8_000_000,
-            max_triangles_per_frame: 2_000_000,
+            upload_bytes_per_frame: 64 * 1024 * 1024,
+            max_vertices_per_frame: 32_000_000,
+            max_triangles_per_frame: 8_000_000,
         }
     }
 }

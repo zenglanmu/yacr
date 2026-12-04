@@ -2,9 +2,9 @@
 use super::*;
 
 /// Un-paced product ceiling on vertices per frame (the static pre-pacing budget).
-pub const DEFAULT_MAX_VERTICES: usize = 8_000_000;
+pub const DEFAULT_MAX_VERTICES: usize = 32_000_000;
 /// Un-paced product ceiling on triangles per frame (the static pre-pacing budget).
-pub const DEFAULT_MAX_TRIANGLES: usize = 2_000_000;
+pub const DEFAULT_MAX_TRIANGLES: usize = 8_000_000;
 /// Un-paced product ceiling on upload bytes per frame (not enforced in product).
 pub const DEFAULT_MAX_BYTES: usize = usize::MAX;
 /// Default target for `cpu_ms + wait_ms`: ~13 ms leaves headroom inside 16.7 ms.

@@ -111,6 +111,53 @@ pub(crate) struct GpuBatch {
     // Held only for its `Drop` impl, which releases the ledger charge.
     #[allow(dead_code)]
     pub(crate) index_charge: Option<GpuCharge>,
+    /// Optional render-derived cluster LOD (ADR-0114 P3). `None` for a small,
+    /// textured, coloured or PBR batch: those always draw the original mesh.
+    /// The original buffers remain resident for picking and the level-0 draw.
+    pub(crate) lod: Option<GpuMeshLod>,
+}
+
+/// One batch's simplified cluster levels (ADR-0114 P3).
+pub(crate) struct GpuMeshLod {
+    /// Levels ordered by increasing error; index `0` is the first simplification
+    /// (the original mesh is level `0` in the frame's selection, not in this
+    /// list).
+    pub(crate) levels: Vec<GpuMeshLodLevel>,
+    /// Number of ~128-triangle clusters in the original mesh.
+    pub(crate) original_clusters: u64,
+}
+
+/// One GPU-resident simplified level.
+pub(crate) struct GpuMeshLodLevel {
+    pub(crate) vertices: wgpu::Buffer,
+    pub(crate) normals: wgpu::Buffer,
+    /// Constant white per-vertex colours, so the existing mesh pipeline's
+    /// `@location(2)` binding stays valid without a second colour convention.
+    pub(crate) colors: wgpu::Buffer,
+    pub(crate) indices: wgpu::Buffer,
+    /// Triangle indices (3 per triangle).
+    pub(crate) index_count: u32,
+    pub(crate) triangles: u32,
+    /// Maximum world-space error this level introduces.
+    pub(crate) error_world: f32,
+    /// Number of ~128-triangle clusters in this level.
+    pub(crate) clusters: u64,
+    // Held only for their `Drop` impls, which release the ledger charges.
+    #[allow(dead_code)]
+    pub(crate) vertex_charge: GpuCharge,
+    #[allow(dead_code)]
+    pub(crate) index_charge: GpuCharge,
+    /// Native GPU cluster-culling resources (ADR-0114 P4). `None` on a carrier
+    /// without compute/multi-draw, in which case the whole level draws directly.
+    #[allow(dead_code)]
+    pub(crate) cluster_buffer: Option<wgpu::Buffer>,
+    pub(crate) indirect_args: Option<wgpu::Buffer>,
+    pub(crate) indirect_count: Option<wgpu::Buffer>,
+    pub(crate) cluster_bind_group: Option<wgpu::BindGroup>,
+    pub(crate) max_clusters: u32,
+    // Held only for its `Drop` impl, which releases the ledger charge.
+    #[allow(dead_code)]
+    pub(crate) cluster_charge: Option<GpuCharge>,
 }
 
 impl GpuBatch {

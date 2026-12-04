@@ -95,6 +95,7 @@ pub(crate) fn gpu_batch(
         // No device buffers are charged: these fixtures carry CPU data only.
         vertex_charge: None,
         index_charge: None,
+        lod: None,
     }
 }
 /// A random resident batch mixing runs, legacy geometry and line quads.

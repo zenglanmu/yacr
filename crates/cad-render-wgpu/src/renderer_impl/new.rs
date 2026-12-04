@@ -10,8 +10,8 @@ impl Renderer {
             preference,
             recovery_limit: 2,
             frame_budget: FrameBudget {
-                max_vertices: 8_000_000,
-                max_triangles: 2_000_000,
+                max_vertices: 32_000_000,
+                max_triangles: 8_000_000,
                 max_bytes: usize::MAX,
             },
             gpu: GpuResources {
@@ -35,6 +35,10 @@ impl Renderer {
             pipelines: GeometryResources {
                 layout: None,
                 line_pipeline: None,
+                mesh_cluster_cull_pipeline: None,
+                mesh_cluster_cull_layout: None,
+                mesh_cluster_planes: None,
+                mesh_cluster_planes_charge: None,
                 line_instanced_pipeline: None,
                 arc_pipeline: None,
                 unit_quad_buffer: None,
@@ -179,6 +183,7 @@ impl Renderer {
                 image_textures: HashMap::new(),
                 mesh_textures: HashMap::new(),
                 mesh_texture_fallbacks: Vec::new(),
+                residency: crate::texture_residency::ResidencyState::default(),
                 cursor_transient: None,
                 cursor_transient_buffer: None,
                 cursor_transient_dirty: false,

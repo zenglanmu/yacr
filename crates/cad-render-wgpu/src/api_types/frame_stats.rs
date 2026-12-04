@@ -212,6 +212,14 @@ pub struct FrameStats {
     /// the converted path drop the same trailing vertex; this counts the drop so
     /// it is reported rather than silent (see `docs/render-order.md`).
     pub line_odd_vertex_skips: u64,
+    /// Resident render line segments the batches own this frame (stored edges
+    /// plus derived mesh boundary/overlay lines), before the screen-space edge
+    /// LOD. ADR-0114 P2.
+    pub edge_segments_total: u64,
+    /// Segments skipped by the screen-space edge LOD this frame.
+    pub edge_segments_skipped: u64,
+    /// Estimated screen length of the skipped segments, in pixels.
+    pub edge_pixels_skipped: u64,
     /// Observable state of the accelerated pulled organisation at this frame
     /// (see [`PulledState`]). `Active` never appears while the pulled path was
     /// skipped: a skip is reported with its reason and byte numbers.

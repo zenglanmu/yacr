@@ -24,6 +24,7 @@ mod images;
 mod init;
 mod masks;
 mod memory;
+mod mesh_cluster_cull;
 mod msaa;
 mod msaa_geometry;
 mod new;
@@ -48,6 +49,7 @@ mod render_uniforms;
 mod shadow;
 mod state;
 mod texture_mip;
+mod texture_residency;
 mod types;
 mod upload;
 mod upload_prepare;
@@ -75,7 +77,7 @@ pub(crate) use encode::merged_texture_fallbacks;
 // The CPU mip-chain builder (`texture_mip`) is shared with the GPU contract in
 // `mesh_mip_gpu_tests`, so the test generates its levels with exactly the code
 // the upload path runs.
-pub(crate) use texture_mip::{
-    generate_mip_levels, mip_level_count, mipped_rgba8_bytes, write_texture_level, MipRole,
-};
+#[cfg(test)]
+pub(crate) use texture_mip::mipped_rgba8_bytes;
+pub(crate) use texture_mip::{generate_mip_levels, mip_level_count, write_texture_level, MipRole};
 pub(crate) use types::{prefix_outcome, CheckpointFacts, IncomingResources, PrefixOutcome};

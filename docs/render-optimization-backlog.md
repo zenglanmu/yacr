@@ -359,7 +359,7 @@ bonus，永远不是架构依赖**；每项此类增强**必须**有 capability 
 
 - **现状/问题**：
   - **(a) 预算策略（顶点/tri 记账 vs 时间驱动）**：`FrameBudget` 是 **`pub` 字段**
-    （`crates/cad-render-wgpu/src/lib.rs:1236`），默认 **8,000,000 顶点 / 2,000,000 三角形**
+    （`crates/cad-render-wgpu/src/lib.rs:1236`），默认 **32,000,000 顶点 / 8,000,000 三角形**（ADR-0114 加大）
     （`crates/cad-render-wgpu/src/renderer_impl.rs:76-81`）。**同一预算在两个 fixture 上产出
     6.7× 不同的 `wait_ms`**（complex 19.382 vs debug 2.895，**实测**）⇒ 固定顶点/tri 记账与
     **实测**帧成本脱钩。改进方向：**按时间驱动**（先测量再定）。

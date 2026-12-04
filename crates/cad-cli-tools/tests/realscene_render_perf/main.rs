@@ -74,8 +74,8 @@ use report::write_report;
 /// The renderer's default per-frame budget (`Renderer::new`): a single frame is
 /// a *page* of the scene, not the whole drawing.
 pub(crate) const DEFAULT_FRAME_BUDGET: FrameBudget = FrameBudget {
-    max_vertices: 8_000_000,
-    max_triangles: 2_000_000,
+    max_vertices: 32_000_000,
+    max_triangles: 8_000_000,
     max_bytes: usize::MAX,
 };
 

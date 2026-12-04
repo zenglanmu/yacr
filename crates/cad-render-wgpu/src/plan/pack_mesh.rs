@@ -113,9 +113,9 @@ mod mesh_vertex_stride;
 mod position_only_layout;
 mod push_mesh_vertices;
 pub(crate) use mesh_vertex_stride::{
-    build_mesh_chunks, mesh_batch_is_mergeable, mesh_merged_layout, mesh_pieces, mesh_vertex_bytes,
-    piece_world_aabb, MeshChunkBuilder, MeshChunkData, MeshPiece, MeshRun, MeshVertex,
-    MAX_VERTICES_PER_MESH_STREAM, MESH_VERTEX_STRIDE,
+    build_mesh_chunks, mesh_batch_is_mergeable, mesh_lod_eligible, mesh_merged_layout, mesh_pieces,
+    mesh_vertex_bytes, piece_world_aabb, MeshChunkBuilder, MeshChunkData, MeshPiece, MeshRun,
+    MeshVertex, MAX_VERTICES_PER_MESH_STREAM, MESH_VERTEX_STRIDE,
 };
 pub(crate) use position_only_layout::{
     generate_tangents, mesh_color_layout, mesh_normal_layout, mesh_tangent_layout, mesh_uv_layout,
