@@ -222,6 +222,35 @@ impl Renderer {
             mesh_lod.max_error_px,
             mesh_lod.triangles_selected,
         );
+        let chunk_lod =
+            if self.scene.cull_disabled || std::env::var_os("YACR_CHUNK_LOD_OFF").is_some() {
+                crate::mesh_lod::ChunkLodSelection {
+                    levels: vec![0; self.scene.mesh_chunks.len()],
+                    ..crate::mesh_lod::ChunkLodSelection::default()
+                }
+            } else {
+                crate::mesh_lod::plan_chunk_frame(
+                    &self.scene.mesh_chunks,
+                    Some(projection.world_per_px()),
+                )
+            };
+        if std::env::var_os("YACR_RESIDENCY_TRACE").is_some() {
+            eprintln!(
+                "chunk-lod: chunks={} levels={:?} triangles={} clusters={}/{}",
+                self.scene.mesh_chunks.len(),
+                chunk_lod.levels,
+                chunk_lod.triangles_selected,
+                chunk_lod.clusters_selected,
+                chunk_lod.clusters_total
+            );
+        }
+        cull = cull.with_chunk_lod(
+            chunk_lod.levels,
+            chunk_lod.triangles_selected,
+            chunk_lod.clusters_total,
+            chunk_lod.clusters_selected,
+            chunk_lod.max_error_px,
+        );
         // The frame's encode-participation set, from the batch facts and the cull
         // just built. Derived from the same facts/restart invalidation, not a
         // second truth.
@@ -476,6 +505,19 @@ impl Renderer {
             self.state.cast_shadows && matches!(projection, FrameProjection::Perspective { .. });
         let use_pulled =
             plan::resolve_use_pulled(pulled_ready, all_accepted_converted, cast_shadows);
+        // The pulled tier draws the whole original chunk storage, not the
+        // per-chunk LOD buffers. Report and draw level 0 there rather than
+        // claiming a reduction the accelerated path did not make.
+        if use_pulled {
+            let original = crate::mesh_lod::plan_chunk_frame(&self.scene.mesh_chunks, None);
+            cull = cull.with_chunk_lod(
+                original.levels,
+                original.triangles_selected,
+                original.clusters_total,
+                original.clusters_selected,
+                original.max_error_px,
+            );
+        }
         let shadow = self.prepare_shadow_plan(projection, &opaque, &transparent, &cull)?;
 
         let plan_ms = plan_started.elapsed().as_secs_f64() * 1000.0;

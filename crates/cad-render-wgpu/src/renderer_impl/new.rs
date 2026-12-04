@@ -184,6 +184,7 @@ impl Renderer {
                 mesh_textures: HashMap::new(),
                 mesh_texture_fallbacks: Vec::new(),
                 residency: crate::texture_residency::ResidencyState::default(),
+                texture_sources: None,
                 cursor_transient: None,
                 cursor_transient_buffer: None,
                 cursor_transient_dirty: false,

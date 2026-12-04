@@ -192,6 +192,9 @@ pub(crate) struct SceneState {
     /// Texture-residency bookkeeping and the public `RenderResidencyStats`
     /// snapshot (ADR-0114 P0/P1).
     pub(crate) residency: crate::texture_residency::ResidencyState,
+    /// Compressed source bytes for on-demand decode (ADR-0114 P1b). `None` keeps
+    /// the historical cache-only path.
+    pub(crate) texture_sources: Option<TextureSourceMap>,
     /// Renderer-owned transient cursor (ADR 0028): a per-frame crosshair/pickbox
     /// that is **not** scene content. Never in `batches`/`draw_plan`/`BatchFacts`,
     /// never pick-keyed, never drawn by the id/pick pass. Kept across device loss

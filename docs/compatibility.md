@@ -1524,10 +1524,12 @@ orbitSensitivityPercent/orbitPoleMode/msaaMode/importMaxMeshEdges，另有 `them
 自身的 10..=100 专家入口）。`importMaxMeshEdges`（`import.maxMeshEdges`，默认 **16,000,000**，
 范围 **100,000..=100,000,000**，越界拒绝不裁剪）是导入期的边段预算：只由 SKP reader 消费，
 写入后对**下一次打开**生效；超限仍按 `import.skp.limits_exceeded` 按名拒绝并提示该选项，绝不截断。
-**ADR-0114（2026-12-04，P0–P2）**：mesh 纹理按 **mip 级别**驻留（预算内选级、相机变化时重排、
-只从保留的解码源重建，不永久写回降采样）；边线按**批次级**屏幕空间 LOD（整批离屏或投影
-<0.75 px 且 ≥256 段时本帧跳过，存储边/拾取/测量/导出不变）；`texture_alloc_bytes` 修正为
-逐 mip 求和（旧值把 level 0 × 层数，5143×5148 RGBA 链 1.38 GB → 真实约 140 MB）。
+**ADR-0114（2026-12-04，P0–P4 + P1b/P3b）**：mesh 纹理按 **mip 级别**驻留（预算内选级、
+相机变化时重排、不永久写回降采样），并按需从 `cad-db` 压缩源字节解码（cache miss 不再
+永久 unresolved）；边线按**批次级**屏幕空间 LOD；大 batch 走按批次 LOD，可合并无纹理
+小批次走按 chunk LOD（原始 chunk/边仍服务拾取/测量/导出）；native 有 compute 时做视锥
+簇剔除。tile 页虚拟纹理仍未实现。`texture_alloc_bytes` 修正为逐 mip 求和（旧值把
+level 0 × 层数，5143×5148 RGBA 链 1.38 GB → 真实约 140 MB）。
 帧预算默认 **32M 顶点 / 8M 三角形 / 64 MiB 上传**。P3 对 20k..=4M 三角形的纯网格批次
 生成 3 级顶点聚类 LOD（按屏幕误差 ≤2 px 选级；原始数据仍服务拾取/测量/导出）；P4 在
 native 支持 `MULTI_DRAW_INDIRECT_COUNT` 时用 compute 做 6 平面视锥剔除 +

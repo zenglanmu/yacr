@@ -75,6 +75,14 @@ pub(crate) struct ChunkCull {
     pub(crate) mesh_cluster_error_px: f64,
     /// Triangle count the selected levels actually submit (original when no LOD).
     pub(crate) mesh_triangles_selected: u64,
+    /// Per-merged-chunk LOD level (`0` = original chunk).
+    pub(crate) mesh_chunk_lod_levels: Vec<u8>,
+    /// Triangles the selected chunk levels submit (original when level 0).
+    pub(crate) mesh_chunk_triangles_selected: u64,
+    /// Clusters across merged chunks and the selected levels.
+    pub(crate) mesh_chunk_clusters_total: u64,
+    pub(crate) mesh_chunk_clusters_selected: u64,
+    pub(crate) mesh_chunk_cluster_error_px: f64,
 }
 impl ChunkCull {
     /// The identity mask: nothing is culled. Used by the pick path, which must
@@ -95,6 +103,11 @@ impl ChunkCull {
             mesh_clusters_selected: 0,
             mesh_cluster_error_px: 0.0,
             mesh_triangles_selected: 0,
+            mesh_chunk_lod_levels: Vec::new(),
+            mesh_chunk_triangles_selected: 0,
+            mesh_chunk_clusters_total: 0,
+            mesh_chunk_clusters_selected: 0,
+            mesh_chunk_cluster_error_px: 0.0,
         }
     }
 
@@ -138,6 +151,28 @@ impl ChunkCull {
         self.mesh_clusters_selected = clusters_selected;
         self.mesh_cluster_error_px = error_px;
         self.mesh_triangles_selected = triangles_selected;
+        self
+    }
+
+    /// The merged-chunk LOD level selected for chunk `index` (`0` = original).
+    pub(crate) fn chunk_lod_level(&self, index: usize) -> u8 {
+        self.mesh_chunk_lod_levels.get(index).copied().unwrap_or(0)
+    }
+
+    /// Install the frame's merged-chunk LOD selection and counters.
+    pub(crate) fn with_chunk_lod(
+        mut self,
+        levels: Vec<u8>,
+        triangles_selected: u64,
+        clusters_total: u64,
+        clusters_selected: u64,
+        error_px: f64,
+    ) -> Self {
+        self.mesh_chunk_lod_levels = levels;
+        self.mesh_chunk_triangles_selected = triangles_selected;
+        self.mesh_chunk_clusters_total = clusters_total;
+        self.mesh_chunk_clusters_selected = clusters_selected;
+        self.mesh_chunk_cluster_error_px = error_px;
         self
     }
 
@@ -187,6 +222,11 @@ impl ChunkCull {
             mesh_clusters_selected: 0,
             mesh_cluster_error_px: 0.0,
             mesh_triangles_selected: 0,
+            mesh_chunk_lod_levels: Vec::new(),
+            mesh_chunk_triangles_selected: 0,
+            mesh_chunk_clusters_total: 0,
+            mesh_chunk_clusters_selected: 0,
+            mesh_chunk_cluster_error_px: 0.0,
         }
     }
 
@@ -290,6 +330,11 @@ pub(crate) fn build(
         mesh_clusters_selected: 0,
         mesh_cluster_error_px: 0.0,
         mesh_triangles_selected: 0,
+        mesh_chunk_lod_levels: Vec::new(),
+        mesh_chunk_triangles_selected: 0,
+        mesh_chunk_clusters_total: 0,
+        mesh_chunk_clusters_selected: 0,
+        mesh_chunk_cluster_error_px: 0.0,
     }
 }
 /// Whether `aabb` (padded by `pad` on every axis) intersects the view.

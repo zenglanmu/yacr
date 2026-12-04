@@ -5,10 +5,11 @@ mod draw_instance_run;
 mod lineweight_reason;
 mod uniform_struct_bytes;
 pub(crate) use draw_instance_run::{
-    batch_uniform, draw_arc_instance_run, draw_instance_run, flush_pending_arc, flush_pending_mesh,
-    flush_pending_run, pack_positions, renderer_color, uniform_bytes, uniform_bytes_fog,
-    uniform_bytes_pbr, PbrUniforms, PBR_CHANNEL_BASE_COLOUR, PBR_CHANNEL_EMISSIVE,
-    PBR_CHANNEL_METALLIC_ROUGHNESS, PBR_CHANNEL_NORMAL, PBR_CHANNEL_OCCLUSION,
+    batch_uniform, draw_arc_instance_run, draw_instance_run, draw_mesh_chunk_lod,
+    flush_pending_arc, flush_pending_mesh, flush_pending_run, pack_positions, renderer_color,
+    uniform_bytes, uniform_bytes_fog, uniform_bytes_pbr, PbrUniforms, PBR_CHANNEL_BASE_COLOUR,
+    PBR_CHANNEL_EMISSIVE, PBR_CHANNEL_METALLIC_ROUGHNESS, PBR_CHANNEL_NORMAL,
+    PBR_CHANNEL_OCCLUSION,
 };
 pub(crate) use lineweight_reason::{lineweight_reason, translate_left};
 pub(crate) use uniform_struct_bytes::{

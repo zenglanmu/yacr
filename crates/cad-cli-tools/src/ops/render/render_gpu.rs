@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::ops::resources::document_texture_sources;
 
 /// Map the CLI-local [`GpuPreference`] onto the renderer's `GpuSelection`.
 ///
@@ -148,6 +149,7 @@ pub(crate) fn render_document(
     // Headless evidence waits longer instead of misreporting a device loss.
     renderer.set_poll_timeout(std::time::Duration::from_secs(600));
     renderer.initialize_with_device(device, queue)?;
+    renderer.set_texture_sources(document_texture_sources(controller));
     // PBR environment lighting for this frame: the session's own switch (IBL by
     // default) unless `--legacy-shading` asks for the pre-IBL single-light path.
     // This is what makes a metallic asset readable at all in a headless frame.

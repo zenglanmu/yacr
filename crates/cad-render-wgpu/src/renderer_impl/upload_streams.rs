@@ -120,6 +120,55 @@ impl Renderer {
                 let vertex_bytes = mesh_vertex_bytes(&chunk.vertices);
                 let index_bytes: Vec<u8> =
                     chunk.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+                // ADR-0114 P3b: build chunk-level LOD after flat-merging. The
+                // clustering key preserves pick key + flags + quantised colour,
+                // so LOD never welds two entities together. Original buffers
+                // stay resident for picking and level 0.
+                let lod_cpu = crate::mesh_lod::build_chunk_levels(&chunk.vertices, &chunk.indices);
+                let lod = if let Some(levels) = lod_cpu {
+                    let vertex_request: u64 = levels
+                        .iter()
+                        .map(|level| mesh_vertex_bytes(&level.vertices).len() as u64)
+                        .sum();
+                    let index_request: u64 = levels
+                        .iter()
+                        .map(|level| (level.indices.len() * 4) as u64)
+                        .sum();
+                    self.admit_gpu_memory(&[
+                        (GpuMemoryCategory::Vertex, vertex_request),
+                        (GpuMemoryCategory::Index, index_request),
+                    ])?;
+                    let levels = levels
+                        .into_iter()
+                        .map(|level| {
+                            let vertices = mesh_vertex_bytes(&level.vertices);
+                            let index_bytes: Vec<u8> =
+                                level.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+                            let vertex_buffer =
+                                Self::vertex_buffer(device, self.gpu.queue.as_ref(), &vertices);
+                            let index_buffer =
+                                Self::index_buffer(device, self.gpu.queue.as_ref(), &level.indices);
+                            GpuMeshChunkLodLevel {
+                                vertex_buffer,
+                                index_buffer,
+                                index_count: level.indices.len() as u32,
+                                triangles: level.triangles(),
+                                error_world: level.error_world,
+                                clusters: level.clusters,
+                                vertex_charge: self
+                                    .gpu_charge(GpuMemoryCategory::Vertex, vertices.len() as u64),
+                                index_charge: self
+                                    .gpu_charge(GpuMemoryCategory::Index, index_bytes.len() as u64),
+                            }
+                        })
+                        .collect();
+                    Some(GpuMeshChunkLod {
+                        levels,
+                        original_clusters: crate::mesh_lod::cluster_count(chunk.indices.len() / 3),
+                    })
+                } else {
+                    None
+                };
                 if vertex_bytes.len() as u64 > max_buffer_size
                     || index_bytes.len() as u64 > max_buffer_size
                 {
@@ -160,6 +209,7 @@ impl Renderer {
                     },
                     vertex_charge,
                     index_charge,
+                    lod,
                 });
             }
         }

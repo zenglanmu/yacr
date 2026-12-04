@@ -38,9 +38,16 @@ mesh/边预算加大；P3（网格簇层级/QEM LOD）与 P4（GPU 驱动剔除/
   `multi_draw_indexed_indirect_count`；设备创建在 adapter 支持时请求
   `MULTI_DRAW_INDIRECT_COUNT`。无该能力（wasm/WebGL2/适配器不支持）显式回退为
   整级绘制，`render-residency` 报 `culling=cpu`。
-- 新契约：`texture_residency`（5）、`edge_lod`（3）、`mesh_lod`（5）、
-  `gpu_memory::tests` 的 mip 求和、WGSL compute 校验；`cad-host`/`cad-app`/前端/
-  桌面壳相关默认值断言同步更新。
+- **P1b 按需解码**：`TextureSourceMap`（`ResourceKey -> 压缩 PNG/JPEG 字节`）由宿主从
+  `cad-db.textures()` 安装；渲染器在 `DecodedImageCache` miss 时按需解码，超过
+  `MAX_RETAINED_DECODED_BYTES` 的大图只保留源字节，驻留升级时再解码。诊断
+  `render-residency` 的 `decode-count`/`decode-bytes`。
+- **P3b 按 chunk LOD**：merged `MeshChunkData` 之后建 3 级简化（聚类键含 pick key、
+  flags、量化颜色，不跨实体焊接），帧按屏幕误差选级；原始 chunk 缓冲保留给拾取/测量/
+  导出；`culling=chunk` 路径在 universal tier 用整 chunk 简化 index buffer 绘制。
+- 新契约：`texture_residency`（5）、`texture_source`（2）、`edge_lod`（3）、
+  `mesh_lod`（6）、`gpu_memory::tests` 的 mip 求和、WGSL compute 校验；
+  `cad-host`/`cad-app`/前端/桌面壳相关默认值断言同步更新。
 
 ## 2. 真实文件（仓库外）
 
@@ -116,21 +123,25 @@ YACR_PROBE_CAD_LOG=1 YACR_PROBE_NO_MAXIMIZE=1 timeout --signal=INT 160 \
 | 合成 1.62M 三角形 OBJ `render --gpu-memory-detail` | exit **0**；`mesh-triangles=98,869`，`clusters=773/12,657`，`cluster-error=1.91`，`culling=gpu`，与 P4 前图像逐像素相同 |
 | `cargo test -p cad-render-wgpu --test headless_render -- --test-threads=1` | **56 passed** |
 | `cargo test -p cad-render-wgpu --test wgsl_validation` | **17 passed**（含 compute shader） |
+| 真实 SKP `render --gpu-budget-percent 80`（P1b） | exit **0**；`textures=34`、`decode-count=9`、`decode-bytes=153,124,636`、总账 1.62 GB |
+| `fixtures/complex-test.dwg`（P3b） | exit **0**；`chunks=1326`、`chunk-triangles=1,612,949`、`chunk-clusters=13,414/57,388`；与 `YACR_CHUNK_LOD_OFF=1` 只差 3 像素 |
 
 全量 `cargo test --workspace` 与全量门禁 **NOT RUN**。
 
 ## 5. 明确边界 / NOT VERIFIED
 
-- **P3 是按批次**：约 128 三角形簇用于诊断/P4 剔除，但 LOD 选择是每批一个级别，不是
-  逐簇选择；很多小批次的合并 chunk（本真实 SKP 的 29k 批）当前不建 LOD，因此该文件
-  的 `mesh-triangles` 仍等于原值。逐 chunk 层级、QEM 边折叠与跨簇裙边未做。
+- **P3 有两种粒度**：大 batch 走按批次 LOD；可合并的 opaque 无纹理小批次走按 chunk LOD
+  （`chunks=1326` 的 DWG 已验证）。真实 SKP 的大量批次带纹理，按现有架构不进入 flat
+  merge，因此该文件仍不触发 P3b；这需要纹理批次合并/UV 保持，未做。逐簇选择、QEM 边
+  折叠与跨 chunk 裙边未做。
 - **P4 只有视锥剔除**：没有 HZB/遮挡剔除、visibility buffer 或软件光栅器；映射到
   `multi_draw_indexed_indirect_count`，不是 Nanite 的完整虚拟几何。缺少 feature 的
   载体明确 `culling=cpu`。
 - **P2 是批次级**，不是逐段：一个大幅在屏批次内部的亚像素段仍会提交。真正的线段页/
   逐段合并需要帧时重打包或 shader 可见位，未做。
-- **纹理页**：P1 是整张纹理的 mip 级别，不是 tile/虚拟纹理页。
-- **解码源**：重建只使用 `GpuTexture` 已持有的 `DecodedImage`；从未进入缓存的键仍是
-  fallback，宿主不会在渲染线程重新读 `cad-db` 纹理字节。
+- **P1c tile 页虚拟纹理未实现**：P1b 按需解码已实现，但驻留仍是整张纹理的 mip 级别，
+  不是 atlas + page table 的 tile 页；tile 页需要 shader/atlas/page-table 的独立一轮。
+- **按需解码的边界**：源字节来自宿主的 `cad-db` 映射；PNG/JPEG 仍是整图解码，tile 级
+  解码需要 tiled 源，未做。
 - **载体**：Windows/macOS/Android/Web 未运行，仅编译/既有契约；无 GPU/像素/性能验收。
 - 窗口未截图；`--probe` 不是视觉证据。

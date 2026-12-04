@@ -58,6 +58,12 @@ impl Renderer {
             mesh_cluster_error_px: previous.mesh_cluster_error_px,
             mesh_triangles_selected: previous.mesh_triangles_selected,
             mesh_cluster_culling: self.pipelines.mesh_cluster_cull_pipeline.is_some(),
+            texture_decode_count: self.scene.residency.decode_count,
+            texture_decode_bytes: self.scene.residency.decode_bytes,
+            mesh_chunk_triangles_selected: previous.mesh_chunk_triangles_selected,
+            mesh_chunk_clusters_total: previous.mesh_chunk_clusters_total,
+            mesh_chunk_clusters_selected: previous.mesh_chunk_clusters_selected,
+            mesh_chunk_cluster_error_px: previous.mesh_chunk_cluster_error_px,
             ..RenderResidencyStats::default()
         };
         for texture in self
@@ -138,23 +144,23 @@ impl Renderer {
         let mut entries = Vec::new();
         let mut metas: Vec<(ResourceKey, bool)> = Vec::new();
         for (key, texture) in &self.scene.mesh_textures {
-            let texels = f64::from(texture.decoded.width) * f64::from(texture.decoded.height);
+            let texels = f64::from(texture.width) * f64::from(texture.height);
             entries.push(ResidencyEntry {
                 key: key.clone(),
                 colour: true,
-                width: texture.decoded.width,
-                height: texture.decoded.height,
+                width: texture.width,
+                height: texture.height,
                 priority: priorities.get(&(key.clone(), true)).copied().unwrap_or(0.0) * texels,
             });
             metas.push((key.clone(), true));
         }
         for (key, texture) in &self.pipelines.pbr_data_textures {
-            let texels = f64::from(texture.decoded.width) * f64::from(texture.decoded.height);
+            let texels = f64::from(texture.width) * f64::from(texture.height);
             entries.push(ResidencyEntry {
                 key: key.clone(),
                 colour: false,
-                width: texture.decoded.width,
-                height: texture.decoded.height,
+                width: texture.width,
+                height: texture.height,
                 priority: priorities
                     .get(&(key.clone(), false))
                     .copied()
@@ -242,14 +248,15 @@ impl Renderer {
         let mut changed = false;
         let mut deferred = 0u64;
         for rebuild in rebuilds {
-            let (format, role, decoded, old_bytes) = if rebuild.colour {
+            let (format, role, retained, source, old_bytes) = if rebuild.colour {
                 let Some(texture) = self.scene.mesh_textures.get(&rebuild.key) else {
                     continue;
                 };
                 (
                     wgpu::TextureFormat::Rgba8UnormSrgb,
                     texture.mip_role,
-                    Arc::clone(&texture.decoded),
+                    texture.decoded.clone(),
+                    texture.source.clone(),
                     gpu_memory::texture_bytes(&texture.texture),
                 )
             } else {
@@ -259,9 +266,38 @@ impl Renderer {
                 (
                     wgpu::TextureFormat::Rgba8Unorm,
                     texture.mip_role,
-                    Arc::clone(&texture.decoded),
+                    texture.decoded.clone(),
+                    texture.source.clone(),
                     gpu_memory::texture_bytes(&texture.texture),
                 )
+            };
+            // A large texture drops its decoded RGBA after upload; re-decode its
+            // compressed source only when this level is actually rebuilt.
+            let decoded_from_source = retained.is_none();
+            let decoded = match retained {
+                Some(decoded) => decoded,
+                None => {
+                    let Some(source) = source.as_deref() else {
+                        deferred += 1;
+                        continue;
+                    };
+                    match crate::texture_source::decode_texture_source(source) {
+                        Ok(decoded) => {
+                            self.scene.residency.decode_count =
+                                self.scene.residency.decode_count.saturating_add(1);
+                            self.scene.residency.decode_bytes = self
+                                .scene
+                                .residency
+                                .decode_bytes
+                                .saturating_add(decoded.byte_len() as u64);
+                            decoded
+                        }
+                        Err(_) => {
+                            deferred += 1;
+                            continue;
+                        }
+                    }
+                }
             };
             let Some(to) = rebuild.to else {
                 // Reclaim before allocating anything else.
@@ -312,6 +348,14 @@ impl Renderer {
                 to,
             ) {
                 Ok(texture) => {
+                    let mut texture = texture;
+                    texture.source = source.clone();
+                    if decoded_from_source
+                        && source.is_some()
+                        && decoded.byte_len() > crate::texture_source::MAX_RETAINED_DECODED_BYTES
+                    {
+                        texture.decoded = None;
+                    }
                     let bytes = gpu_memory::texture_bytes(&texture.texture);
                     if rebuild.colour {
                         self.scene

@@ -132,9 +132,25 @@ impl Renderer {
             std::collections::BTreeSet::new();
         // Resolve once so the budget plan and the upload loop see the same
         // decoded bytes (the cache cannot change between the two).
-        let mut resolved: HashMap<ResourceKey, Arc<DecodedImage>> = HashMap::new();
+        type ResolvedTexture = (Arc<DecodedImage>, Option<Arc<[u8]>>);
+        let sources = self.scene.texture_sources.clone();
+        let mut resolved: HashMap<ResourceKey, ResolvedTexture> = HashMap::new();
+        let mut decoded_source_bytes = 0u64;
+        let mut decoded_source_count = 0u64;
         for key in keys {
-            let Some(decoded) = cache.get(key) else {
+            let source = sources.as_ref().and_then(|map| map.get(key).cloned());
+            let decoded = cache.get(key).or_else(|| {
+                let bytes = source.as_deref()?;
+                match crate::texture_source::decode_texture_source(bytes) {
+                    Ok(decoded) => {
+                        decoded_source_count += 1;
+                        decoded_source_bytes += decoded.byte_len() as u64;
+                        Some(decoded)
+                    }
+                    Err(_) => None,
+                }
+            });
+            let Some(decoded) = decoded else {
                 unresolved.insert(key.clone());
                 continue;
             };
@@ -143,7 +159,7 @@ impl Renderer {
                 unresolved.insert(key.clone());
                 continue;
             }
-            resolved.insert(key.clone(), decoded);
+            resolved.insert(key.clone(), (decoded, source));
         }
         // ADR-0114 P1: decide every texture's resident mip level **before** any
         // allocation, from the renderer's own budget. Geometry and raster image
@@ -163,7 +179,7 @@ impl Renderer {
         );
         let mut entries = Vec::new();
         let mut entry_meta: Vec<(ResourceKey, bool)> = Vec::new();
-        for (key, decoded) in &resolved {
+        for (key, (decoded, _source)) in &resolved {
             let wants_colour = colour_role.contains(key) || !data_role.contains(key);
             let wants_data = data_role.contains(key);
             // At upload no camera is known, so texel count is the priority
@@ -223,7 +239,7 @@ impl Renderer {
         for key in keys {
             let wants_colour = colour_role.contains(key) || !data_role.contains(key);
             let wants_data = data_role.contains(key);
-            let Some(decoded) = resolved.get(key).cloned() else {
+            let Some((decoded, source)) = resolved.get(key).cloned() else {
                 continue;
             };
             if wants_colour {
@@ -233,7 +249,7 @@ impl Renderer {
                     .unwrap_or(crate::texture_residency::ResidencyChoice::Level(0));
                 if let crate::texture_residency::ResidencyChoice::Level(skip) = choice {
                     let reusable = self.scene.mesh_textures.get(key).is_some_and(|existing| {
-                        existing.mip_skip == skip && Arc::ptr_eq(&existing.decoded, &decoded)
+                        existing.mip_skip == skip && existing.same_bytes(&decoded, source.as_ref())
                     });
                     if !reusable {
                         let requested = crate::texture_residency::chain_bytes_at_skip(
@@ -262,6 +278,14 @@ impl Renderer {
                                 gpu_memory::texture_bytes(&created.texture)
                             );
                         }
+                        let mut created = created;
+                        created.source = source.clone();
+                        if source.is_some()
+                            && decoded.byte_len()
+                                > crate::texture_source::MAX_RETAINED_DECODED_BYTES
+                        {
+                            created.decoded = None;
+                        }
                         self.scene.mesh_textures.insert(key.clone(), created);
                     }
                     live_colour.insert(key.clone());
@@ -280,7 +304,7 @@ impl Renderer {
                             .get(key)
                             .is_some_and(|existing| {
                                 existing.mip_skip == skip
-                                    && Arc::ptr_eq(&existing.decoded, &decoded)
+                                    && existing.same_bytes(&decoded, source.as_ref())
                             });
                     if !reusable {
                         let role = data_mip_role.get(key).copied().unwrap_or(MipRole::Linear);
@@ -303,6 +327,14 @@ impl Renderer {
                         )
                         .map_err(|error| self.image_allocation_error(key, error))?;
                         report.bytes += created.upload_bytes as u64;
+                        let mut created = created;
+                        created.source = source.clone();
+                        if source.is_some()
+                            && decoded.byte_len()
+                                > crate::texture_source::MAX_RETAINED_DECODED_BYTES
+                        {
+                            created.decoded = None;
+                        }
                         self.pipelines
                             .pbr_data_textures
                             .insert(key.clone(), created);
@@ -312,6 +344,16 @@ impl Renderer {
                 }
             }
         }
+        self.scene.residency.decode_bytes = self
+            .scene
+            .residency
+            .decode_bytes
+            .saturating_add(decoded_source_bytes);
+        self.scene.residency.decode_count = self
+            .scene
+            .residency
+            .decode_count
+            .saturating_add(decoded_source_count);
         self.scene.residency.fallback_keys = entry_meta
             .iter()
             .zip(plan.choices.iter())
@@ -378,6 +420,9 @@ impl Renderer {
         }
         self.pipelines.pbr_bind_groups = groups;
     }
+
+    /// Whether an existing texture came from the same decoded/source bytes.
+    fn _same_texture_placeholder() {}
 
     /// One group-2 bind group for a PBR channel set.
     ///

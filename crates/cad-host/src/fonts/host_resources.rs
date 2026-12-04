@@ -308,6 +308,19 @@ impl HostResources for DesktopResources {
             *core.last_image_report.borrow_mut() = None;
             return Ok(());
         };
+        // ADR-0114 P1b: give the renderer the document's compressed texture
+        // bytes so a bounded decoded-cache miss can be re-decoded on demand.
+        // Content-addressed keys make this a plain map, not a `cad-db` handle.
+        let sources: std::collections::HashMap<_, _> = drawing
+            .textures()
+            .map(|(key, bytes)| {
+                (
+                    cad_resources::ResourceKey(key.to_string()),
+                    std::sync::Arc::clone(bytes),
+                )
+            })
+            .collect();
+        render.set_texture_sources((!sources.is_empty()).then(|| std::sync::Arc::new(sources)));
         let requested = cad_platform::images::requested_images(drawing.as_ref());
         let owns_textures = cad_platform::images::has_document_textures(drawing.as_ref());
         if requested.is_empty() && !owns_textures {

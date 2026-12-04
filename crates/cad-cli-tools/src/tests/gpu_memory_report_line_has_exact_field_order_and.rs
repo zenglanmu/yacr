@@ -90,12 +90,18 @@ pub(crate) fn residency_detail_line_is_stable_and_names_absent_budget() {
         mesh_cluster_error_px: 0.0,
         mesh_triangles_selected: 0,
         mesh_cluster_culling: false,
+        texture_decode_count: 0,
+        texture_decode_bytes: 0,
+        mesh_chunk_triangles_selected: 0,
+        mesh_chunk_clusters_total: 0,
+        mesh_chunk_clusters_selected: 0,
+        mesh_chunk_cluster_error_px: 0.0,
     };
     assert_eq!(
         residency_detail_line(&stats),
         "render-residency: textures=25 downgraded=21 mip-skips=44 texture-bytes=357522540 \
          budget=none fallbacks=2 pending=3 edge-segments=3681294 edge-skipped=2261326 \
-         edge-pixels=237308 clusters=0/0 cluster-error=0 mesh-triangles=0 culling=cpu"
+         edge-pixels=237308 clusters=0/0 cluster-error=0 mesh-triangles=0 chunk-clusters=0/0 chunk-error=0 chunk-triangles=0 culling=cpu decode-count=0 decode-bytes=0"
     );
 }
 

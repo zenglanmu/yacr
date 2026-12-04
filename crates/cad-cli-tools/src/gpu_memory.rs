@@ -174,7 +174,7 @@ pub(crate) fn residency_detail_line(stats: &RenderResidencyStats) -> String {
     );
     let _ = write!(
         line,
-        " edge-segments={} edge-skipped={} edge-pixels={} clusters={}/{} cluster-error={} mesh-triangles={} culling={}",
+        " edge-segments={} edge-skipped={} edge-pixels={} clusters={}/{} cluster-error={} mesh-triangles={} chunk-clusters={}/{} chunk-error={} chunk-triangles={} culling={} decode-count={} decode-bytes={}",
         stats.edge_segments_total,
         stats.edge_segments_skipped,
         stats.edge_pixels_skipped,
@@ -182,7 +182,13 @@ pub(crate) fn residency_detail_line(stats: &RenderResidencyStats) -> String {
         stats.mesh_clusters_total,
         stats.mesh_cluster_error_px,
         stats.mesh_triangles_selected,
+        stats.mesh_chunk_clusters_selected,
+        stats.mesh_chunk_clusters_total,
+        stats.mesh_chunk_cluster_error_px,
+        stats.mesh_chunk_triangles_selected,
         if stats.mesh_cluster_culling { "gpu" } else { "cpu" },
+        stats.texture_decode_count,
+        stats.texture_decode_bytes,
     );
     line
 }

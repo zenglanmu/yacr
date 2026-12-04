@@ -160,8 +160,16 @@ impl Renderer {
         // Resource keys still referenced after this call; textures for any other
         // key are dropped so the cache tracks the resident set, not history.
         let mut live: std::collections::HashSet<ResourceKey> = std::collections::HashSet::new();
+        let sources = self.scene.texture_sources.clone();
         for (index, batch) in images.iter().enumerate() {
-            let Some(decoded) = cache.get(&batch.resource) else {
+            let source = sources
+                .as_ref()
+                .and_then(|map| map.get(&batch.resource).cloned());
+            let decoded = cache.get(&batch.resource).or_else(|| {
+                let bytes = source.as_deref()?;
+                crate::texture_source::decode_texture_source(bytes).ok()
+            });
+            let Some(decoded) = decoded else {
                 report.unresolved.push(batch.resource.clone());
                 continue;
             };
@@ -186,7 +194,9 @@ impl Renderer {
                 .scene
                 .image_textures
                 .get(&batch.resource)
-                .is_some_and(|existing| Arc::ptr_eq(&existing.decoded, &decoded));
+                .is_some_and(|existing| {
+                    existing.mip_skip == 0 && existing.same_bytes(&decoded, source.as_ref())
+                });
             if !reusable {
                 // The texture is the expensive part of an image: gate it before the
                 // allocation (the refusal is recorded, so a `CadResult` caller can
@@ -204,6 +214,13 @@ impl Renderer {
                 )
                 .map_err(|error| self.image_allocation_error(&batch.resource, error))?;
                 report.bytes += created.upload_bytes as u64;
+                let mut created = created;
+                created.source = source.clone();
+                if source.is_some()
+                    && decoded.byte_len() > crate::texture_source::MAX_RETAINED_DECODED_BYTES
+                {
+                    created.decoded = None;
+                }
                 self.scene
                     .image_textures
                     .insert(batch.resource.clone(), created);

@@ -204,6 +204,15 @@
   渲染用 `multi_draw_indexed_indirect_count`。**没有 HZB 遮挡剔除、没有 visibility
   buffer/软件光栅器**；wasm/WebGL2 或无该 feature 时显式回退为整级绘制
   （`culling=cpu`），不冒充同一路径。
+- **P1b 已实现（按需解码）**：宿主安装 `TextureSourceMap`；cache miss 时按需解码，
+  大图只保留压缩源字节，驻留升级时再解码；真实 SKP 从 25 张纹理变为 **34 张全部驻留**，
+  `decode-count=9`。PNG/JPEG 仍是整图解码。
+- **P3b 已实现（按 chunk LOD）**：merged chunk 之后建 3 级简化（聚类键含 pick key/
+  flags/量化颜色，不跨实体焊接），原始 chunk 保留给拾取；`fixtures/complex-test.dwg`
+  的 `chunk-triangles=1,612,949`（`chunks=1326`），与关闭 chunk LOD 只差 3 像素。
+  真实 SKP 的大量批次带纹理，不进入 flat-merge，因此不触发 P3b。
+- **P1c tile 页仍未实现**：驻留仍是整张纹理的 mip 级别；atlas + page table + shader
+  的独立一轮见 §8.3。
 - **默认加大**：mesh 帧预算 8M 顶点/2M 三角形 → **32M/8M**，帧上传字节 4 MiB →
   **64 MiB**；导入边段默认 8M → **16M**（仍可配置、仍按名拒绝）。
 - 验证与 NOT VERIFIED 边界见 `docs/validation-adr-0114-2026-12-04.md`。

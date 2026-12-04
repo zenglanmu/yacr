@@ -26,20 +26,40 @@ pub(crate) struct GpuTexture {
     /// The CPU mip filtering rule this texture was built with, retained so a
     /// residency rebuild regenerates the same (sRGB/normal/linear) chain.
     pub(crate) mip_role: Option<crate::renderer_impl::MipRole>,
-    /// The decoded image this texture was uploaded from, held by identity so the
-    /// cache can tell whether a reused [`ResourceKey`] still refers to the same
-    /// bytes. A new [`DecodedImageCache`] produces a new `Arc`, so a different
-    /// document's `logo.png` is re-uploaded instead of sampling the previous
-    /// drawing's texture. Holding the `Arc` (rather than a raw pointer) keeps the
-    /// allocation alive, so `Arc::ptr_eq` cannot report a false match after the
-    /// old image is freed.
-    pub(crate) decoded: Arc<DecodedImage>,
+    /// The decoded image this texture was uploaded from, when retained. A large
+    /// texture with a compressed [`Self::source`] drops this after upload and is
+    /// re-decoded on a residency upgrade instead of keeping the whole RGBA.
+    pub(crate) decoded: Option<Arc<DecodedImage>>,
+    /// Compressed source bytes (ADR-0114 P1b) retained for on-demand decode.
+    pub(crate) source: Option<Arc<[u8]>>,
+    /// Source dimensions, retained even when `decoded` is dropped.
+    pub(crate) width: u32,
+    pub(crate) height: u32,
     /// GPU memory charge of `texture` (released with it). A quad that samples this
     /// texture holds a handle clone but no second charge: the allocation is
     /// counted once, where it was created.
     // Held only for its `Drop` impl, which releases the ledger charge.
     #[allow(dead_code)]
     pub(crate) texture_charge: GpuCharge,
+}
+
+impl GpuTexture {
+    /// Whether this resident texture came from the same bytes as `decoded` /
+    /// `source`. Content-addressed document keys make the source `Arc` identity a
+    /// stable check; cache-only textures fall back to the decoded `Arc`.
+    pub(crate) fn same_bytes(
+        &self,
+        decoded: &Arc<DecodedImage>,
+        source: Option<&Arc<[u8]>>,
+    ) -> bool {
+        match (self.source.as_ref(), source) {
+            (Some(existing), Some(candidate)) => Arc::ptr_eq(existing, candidate),
+            _ => self
+                .decoded
+                .as_ref()
+                .is_some_and(|existing| Arc::ptr_eq(existing, decoded)),
+        }
+    }
 }
 
 /// One uploaded raster image: a textured quad plus the bind groups needed to

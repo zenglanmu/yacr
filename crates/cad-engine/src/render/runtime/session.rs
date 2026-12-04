@@ -65,6 +65,7 @@ impl CadRenderRuntime {
                 // is a 16-byte control-uniform write; with no entity flags set it
                 // is pixel-identical to the pre-flags renderer.
                 renderer.set_selection_flags_enabled(true);
+                renderer.set_texture_sources(self.texture_sources.clone());
                 // Measurement-only: apply the explicit opt-in against the live
                 // device's granted features. Never a runtime dependency; the
                 // verdict (enabled/disabled/unsupported) is carried per frame.

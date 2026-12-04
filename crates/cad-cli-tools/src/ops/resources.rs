@@ -23,6 +23,26 @@ pub(crate) fn drawing_needs_text(controller: &HostController) -> bool {
         .unwrap_or(false)
 }
 
+/// Compressed document texture bytes for on-demand decode (ADR-0114 P1b).
+///
+/// Keys are the content-addressed `cad-db` texture keys, not filesystem paths.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn document_texture_sources(
+    controller: &HostController,
+) -> Option<cad_render_wgpu::TextureSourceMap> {
+    let drawing = controller.drawing()?;
+    let sources: std::collections::HashMap<_, _> = drawing
+        .textures()
+        .map(|(key, bytes)| {
+            (
+                cad_resources::ResourceKey(key.to_string()),
+                std::sync::Arc::clone(bytes),
+            )
+        })
+        .collect();
+    (!sources.is_empty()).then(|| std::sync::Arc::new(sources))
+}
+
 /// The drawing's text locale, from its own declared code page.
 ///
 /// `None` (no code page) is the Latin default, never a guessed CJK page.

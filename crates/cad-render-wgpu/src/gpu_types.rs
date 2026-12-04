@@ -32,6 +32,29 @@ pub(crate) struct GpuMeshChunk {
     // Held only for its `Drop` impl, which releases the ledger charge.
     #[allow(dead_code)]
     pub(crate) index_charge: GpuCharge,
+    /// Optional merged-chunk LOD (ADR-0114 P3b). The original buffers remain
+    /// resident for picking and level 0.
+    pub(crate) lod: Option<GpuMeshChunkLod>,
+}
+
+/// One merged chunk's simplified levels, ordered by increasing error.
+pub(crate) struct GpuMeshChunkLod {
+    pub(crate) levels: Vec<GpuMeshChunkLodLevel>,
+    pub(crate) original_clusters: u64,
+}
+
+/// One GPU-resident merged-chunk level.
+pub(crate) struct GpuMeshChunkLodLevel {
+    pub(crate) vertex_buffer: wgpu::Buffer,
+    pub(crate) index_buffer: wgpu::Buffer,
+    pub(crate) index_count: u32,
+    pub(crate) triangles: u32,
+    pub(crate) error_world: f32,
+    pub(crate) clusters: u64,
+    #[allow(dead_code)]
+    pub(crate) vertex_charge: GpuCharge,
+    #[allow(dead_code)]
+    pub(crate) index_charge: GpuCharge,
 }
 
 /// One device-resident instanced line stream plus its `f64` reference origin.

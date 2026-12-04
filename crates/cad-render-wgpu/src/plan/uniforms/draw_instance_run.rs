@@ -167,6 +167,50 @@ pub(crate) fn flush_pending_mesh(
     pass.draw_indexed(start..end, 0, 0..1);
     true
 }
+/// Draw one whole merged-chunk LOD level once. Returns whether a draw was issued.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_mesh_chunk_lod(
+    pass: &mut wgpu::RenderPass<'_>,
+    state: &mut EncodeState,
+    uniforms: &UniformArena,
+    chunk_slots: &[u32],
+    chunks: &[GpuMeshChunk],
+    chunk: usize,
+    level: u8,
+    pipeline: &wgpu::RenderPipeline,
+    pipeline_mirrored: &wgpu::RenderPipeline,
+    shadow: &crate::shadow::ShadowFrame<'_>,
+) -> bool {
+    let Some(mesh) = chunks.get(chunk) else {
+        return false;
+    };
+    let Some(level) = level
+        .checked_sub(1)
+        .and_then(|index| mesh.lod.as_ref()?.levels.get(index as usize))
+    else {
+        return false;
+    };
+    if level.index_count == 0 {
+        return false;
+    }
+    let (bind_group, offset) = uniforms.binding(chunk_slots[chunk] as usize);
+    state.set_pipeline(
+        pass,
+        if mesh.mirrored {
+            pipeline_mirrored
+        } else {
+            pipeline
+        },
+    );
+    state.set_bind_group0(pass, bind_group, offset);
+    let shadow_binding = shadow.binding_for_chunk(chunk);
+    state.set_bind_group2_dynamic(pass, shadow_binding.0, shadow_binding.1);
+    state.set_vertex_buffer(pass, 0, &level.vertex_buffer);
+    state.set_index_buffer(pass, &level.index_buffer);
+    pass.draw_indexed(0..level.index_count, 0, 0..1);
+    true
+}
+
 pub(crate) fn pack_positions(vectors: &[[f32; 3]]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(vectors.len() * 12);
     for v in vectors {

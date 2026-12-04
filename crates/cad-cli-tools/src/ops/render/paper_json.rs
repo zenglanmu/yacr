@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::ops::resources::document_texture_sources;
 
 /// The stable `paper` object of the plot result JSON.
 #[cfg(not(target_arch = "wasm32"))]
@@ -148,6 +149,7 @@ pub(crate) fn run_plot_png(invocation: &CliInvocation) -> Result<serde_json::Val
     apply_resolved_gpu_budget(&mut renderer, invocation);
     renderer.set_poll_timeout(std::time::Duration::from_secs(600));
     renderer.initialize_with_device(device, queue)?;
+    renderer.set_texture_sources(document_texture_sources(&controller));
     if let Err(error) = renderer.upload(&delta) {
         return Err(staging_error(&renderer, error));
     }

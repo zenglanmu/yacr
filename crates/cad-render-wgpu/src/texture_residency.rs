@@ -225,6 +225,9 @@ pub(crate) struct ResidencyState {
     pub(crate) fallback_keys: std::collections::BTreeSet<ResourceKey>,
     /// The mesh-texture budget target the last plan used (`None` = uncapped).
     pub(crate) texture_budget_bytes: Option<u64>,
+    /// Cumulative source decodes performed on cache misses (ADR-0114 P1b).
+    pub(crate) decode_bytes: u64,
+    pub(crate) decode_count: u64,
 }
 
 /// Render-residency counters (ADR-0114 P0/D2).
@@ -265,6 +268,15 @@ pub struct RenderResidencyStats {
     /// CPU fallback (wasm/WebGL2 or no multi-draw feature), which draws the
     /// selected level whole rather than pretending the same path.
     pub mesh_cluster_culling: bool,
+    /// Cumulative on-demand source decodes (ADR-0114 P1b).
+    pub texture_decode_count: u64,
+    /// Cumulative decoded RGBA bytes produced by those on-demand decodes.
+    pub texture_decode_bytes: u64,
+    /// Merged-chunk LOD (ADR-0114 P3b): selected triangles/clusters/error.
+    pub mesh_chunk_triangles_selected: u64,
+    pub mesh_chunk_clusters_total: u64,
+    pub mesh_chunk_clusters_selected: u64,
+    pub mesh_chunk_cluster_error_px: f64,
 }
 
 impl RenderResidencyStats {

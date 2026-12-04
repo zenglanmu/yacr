@@ -145,6 +145,19 @@ impl Renderer {
         })
     }
 
+    /// Install compressed source bytes for on-demand texture decode (ADR-0114
+    /// P1b). The map is content-addressed; the renderer never touches `cad-db`
+    /// or the filesystem on its own. Replacing it does not invalidate resident
+    /// textures: the next upload/residency rebuild uses the new bytes.
+    pub fn set_texture_sources(&mut self, sources: Option<TextureSourceMap>) {
+        self.scene.texture_sources = sources;
+    }
+
+    /// The installed on-demand texture source map, if any.
+    pub fn texture_sources(&self) -> Option<&TextureSourceMap> {
+        self.scene.texture_sources.as_ref()
+    }
+
     /// The most recent GPU memory refusal, if no later staging attempt cleared it.
     ///
     /// This is the structured counterpart of

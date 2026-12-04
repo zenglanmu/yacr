@@ -117,7 +117,10 @@ impl Renderer {
             upload_bytes,
             mip_skip: skip,
             mip_role,
-            decoded: Arc::clone(decoded),
+            decoded: Some(Arc::clone(decoded)),
+            source: None,
+            width: decoded.width,
+            height: decoded.height,
             texture_charge,
         })
     }

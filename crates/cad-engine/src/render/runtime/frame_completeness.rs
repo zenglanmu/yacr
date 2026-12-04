@@ -150,6 +150,9 @@ pub struct CadRenderRuntime {
     pub(crate) pending_upload_timing: Option<UploadTimingObservation>,
     /// Upload-timing sequence already handed out.
     pub(crate) last_taken_upload_timing_seq: Option<u64>,
+    /// Compressed source bytes for on-demand texture decode (ADR-0114 P1b).
+    /// Retained across attach so a device rebuild re-installs it.
+    pub(crate) texture_sources: Option<cad_render_wgpu::TextureSourceMap>,
 }
 impl Default for CadRenderRuntime {
     fn default() -> Self {
@@ -192,6 +195,7 @@ impl Default for CadRenderRuntime {
             upload_timing_seq: 0,
             pending_upload_timing: None,
             last_taken_upload_timing_seq: None,
+            texture_sources: None,
         }
     }
 }

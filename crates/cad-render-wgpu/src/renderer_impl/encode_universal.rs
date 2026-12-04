@@ -34,6 +34,7 @@ impl Renderer {
         let mut pending: Option<(usize, u32, u32)> = None;
         let mut pending_mesh: Option<(usize, u32, u32)> = None;
         let mut pending_arc: Option<(usize, u32, u32)> = None;
+        let mut drawn_chunk_lod = vec![false; self.scene.mesh_chunks.len()];
         for &i in opaque {
             if i == plan::TRANSIENT_CURSOR {
                 // Renderer-owned transient cursor (ADR 0028): not a resident
@@ -205,11 +206,79 @@ impl Renderer {
                 // A batch over the vertex cap contributes several runs (one
                 // per piece); a normal batch one.
                 for run in &batch.mesh_runs {
+                    let chunk_index = run.chunk as usize;
                     // Culled chunk: skip this run entirely (never drawn,
                     // never charged). The next visible run's offset is not
                     // contiguous with the pending run across the gap, so a
                     // merge can never span a culled chunk.
-                    if !cull.mesh_visible(run.chunk as usize) {
+                    if !cull.mesh_visible(chunk_index) {
+                        continue;
+                    }
+                    // ADR-0114 P3b: a chunk with a selected LOD level draws its
+                    // simplified whole-chunk index buffer once, at the first
+                    // member run. The original chunk stays resident for picking.
+                    let chunk_lod = cull.chunk_lod_level(chunk_index);
+                    if chunk_lod > 0 {
+                        if drawn_chunk_lod[chunk_index] {
+                            continue;
+                        }
+                        drawn_chunk_lod[chunk_index] = true;
+                        // Pending original ranges for this same chunk are
+                        // discarded (the LOD draw replaces them).
+                        if matches!(pending_mesh, Some((chunk, _, _)) if chunk == chunk_index) {
+                            pending_mesh = None;
+                        }
+                        if flush_pending_mesh(
+                            pass,
+                            encode_state,
+                            &mut pending_mesh,
+                            &self.arena.uniforms,
+                            chunk_slots,
+                            &self.scene.mesh_chunks,
+                            mesh_pipeline_merged,
+                            mesh_pipeline_merged_mirrored,
+                            shadow,
+                        ) {
+                            counters.mesh_draws += 1;
+                        }
+                        if flush_pending_arc(
+                            pass,
+                            encode_state,
+                            &mut pending_arc,
+                            &self.arena.uniforms,
+                            arc_slots,
+                            &self.scene.arc_streams,
+                            unit_quad_buffer,
+                            arc_pipeline,
+                        ) {
+                            counters.arc_draws += 1;
+                        }
+                        if flush_pending_run(
+                            pass,
+                            encode_state,
+                            &mut pending,
+                            &self.arena.uniforms,
+                            stream_slots,
+                            &self.scene.instance_streams,
+                            unit_quad_buffer,
+                            line_instanced_pipeline,
+                        ) {
+                            counters.instanced_draws += 1;
+                        }
+                        if draw_mesh_chunk_lod(
+                            pass,
+                            encode_state,
+                            &self.arena.uniforms,
+                            chunk_slots,
+                            &self.scene.mesh_chunks,
+                            chunk_index,
+                            chunk_lod,
+                            mesh_pipeline_merged,
+                            mesh_pipeline_merged_mirrored,
+                            shadow,
+                        ) {
+                            counters.mesh_draws += 1;
+                        }
                         continue;
                     }
                     let contiguous = matches!(

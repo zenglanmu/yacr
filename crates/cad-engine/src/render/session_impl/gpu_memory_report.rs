@@ -16,6 +16,17 @@ impl RenderSessionHandle {
             .map(cad_render_wgpu::Renderer::gpu_memory_report)
     }
 
+    /// Install compressed texture source bytes for on-demand decode (ADR-0114
+    /// P1b). The host builds this from the document's `cad-db` textures; the
+    /// renderer never touches the database or the filesystem.
+    pub fn set_texture_sources(&self, sources: Option<cad_render_wgpu::TextureSourceMap>) {
+        let mut state = self.0.borrow_mut();
+        state.runtime.texture_sources = sources.clone();
+        if let Some(renderer) = state.runtime.renderer.as_mut() {
+            renderer.set_texture_sources(sources);
+        }
+    }
+
     /// The renderer's texture/edge/cluster residency counters (ADR-0114 P0), or
     /// `None` while no device is attached.
     ///
