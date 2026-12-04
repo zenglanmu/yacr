@@ -246,6 +246,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "MLEADERALIGN",
             "MLEADEREDIT",
             "TOLERANCE",
+            // `MAKE2D [view] [CUT <coordinate>] [VISIBLE|HIDDEN|BOTH]`: the
+            // hidden-line 2D projection argument form.
+            "MAKE2D",
             // The 2026-11-12 in-place block-edit option lines.
             "REFSET",
             "REFCLOSE",

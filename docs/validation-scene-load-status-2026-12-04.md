@@ -113,10 +113,10 @@ Release、无头 Vulkan、Quadro P620、1280×720。测试用当前渲染器 API
 | `cargo clippy -p cad-engine -p cad-ui-core -p cad-cli-tools --all-targets --locked -- -D warnings` | **通过** |
 | `cargo fmt --all -- --check` | **通过** |
 
-**已知既有失败（非本轮引入）**：`cargo test -p cad-ui-core --lib` 的
-`the_snapunit_grammar_is_the_documented_one_and_r...` 在 HEAD 上失败，
-`ARGUMENT_SELECTORS` 比 golden 列表多一个 `MAKE2D`（位置 180）。本轮没有改命令表；
-未修该断言。
+**既有失败（本轮顺手修复）**：`the_snapunit_grammar_is_the_documented_one_and_r...` 在 HEAD 上
+失败，`ARGUMENT_SELECTORS` 比 golden 列表多一个 `MAKE2D`。本轮把 `MAKE2D` 补到 golden 列表
+（`TOLERANCE` 之后、`REFSET` 之前）；修后 `cargo test -p cad-ui-core --lib --locked` →
+**1033 passed, 1 ignored**。
 
 **NOT RUN / 未验证**：
 
