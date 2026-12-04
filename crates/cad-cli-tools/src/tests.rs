@@ -4,6 +4,8 @@
 use super::*;
 
 mod mesh_textures;
+#[cfg(not(target_arch = "wasm32"))]
+mod nav_perf_skp;
 mod render_camera;
 mod texture_images;
 

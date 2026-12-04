@@ -235,6 +235,17 @@ pub struct RuntimeDiagnostics {
     /// Whether navigation-time text hiding is active on the attached renderer
     /// (`false` when no renderer is attached).
     pub navigation_lod: bool,
+    /// Progressive cursor / total read from the renderer's live plan, or `None`
+    /// when it is not paging. A status reader sees the state between frames; it
+    /// never consumes the actual-render observation.
+    pub progressive_cursor: Option<usize>,
+    pub progressive_total: Option<usize>,
+    /// Whether the progressive walk has pages left **right now**.
+    pub progressive_pending: bool,
+    /// Whether the next render is still owed for an invalidated frame (input,
+    /// camera or overlay change). Keeps a status `complete` from claiming a
+    /// newer view while its first page is only queued.
+    pub frame_dirty: bool,
     /// Cumulative frames the renderer actually produced (`frames_rendered`).
     pub frames_rendered: u64,
     /// Cumulative CPU base payload releases after a committed GPU upload.

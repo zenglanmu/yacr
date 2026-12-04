@@ -29,7 +29,8 @@ import React from 'react';
 import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { importProgressView } from '../cad/cad-status.ts';
-import type { CadImportProgress } from '../cad/cad-status.ts';
+import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
+import { sceneLoadView } from '../cad/scene-load.ts';
 
 export interface MobileMenuButtonProps {
   /** Whether the ribbon drawer is open (`aria-expanded`). */
@@ -48,8 +49,13 @@ export function MobileMenuButton({ menuOpen, onMenu, drawerId }: MobileMenuButto
     t,
     shell.openProgress,
   );
-  const percent = progress && progress.determinate ? Math.round((progress.ratio ?? 1) * 100) : null;
-  const running = progress !== null || shell.loading;
+  // A partial scene page walk (including the intentional navigation pause) is
+  // reported with the same 2 px strip, so a compact host also sees that loading
+  // is still running.
+  const scene = sceneLoadView((shell.status?.sceneLoad ?? null) as CadSceneLoad | null, t);
+  const bar = progress ?? scene;
+  const percent = bar && bar.determinate ? Math.round((bar.ratio ?? 1) * 100) : null;
+  const running = bar !== null || shell.loading;
   return (
     <div className="mobile-topbar app-region">
       <button
@@ -64,16 +70,16 @@ export function MobileMenuButton({ menuOpen, onMenu, drawerId }: MobileMenuButto
       </button>
       {running ? (
         <span
-          className={['mobile-topbar__progress', progress && progress.determinate ? '' : 'is-indeterminate'].filter(Boolean).join(' ')}
+          className={['mobile-topbar__progress', bar && bar.determinate ? '' : 'is-indeterminate'].filter(Boolean).join(' ')}
           role="progressbar"
-          aria-label={progress ? progress.phase : t('import.panel')}
-          aria-valuemin={progress && progress.determinate ? 0 : undefined}
-          aria-valuemax={progress && progress.determinate ? 100 : undefined}
-          aria-valuenow={progress && progress.determinate && percent !== null ? percent : undefined}
+          aria-label={bar ? bar.phase : t('import.panel')}
+          aria-valuemin={bar && bar.determinate ? 0 : undefined}
+          aria-valuemax={bar && bar.determinate ? 100 : undefined}
+          aria-valuenow={bar && bar.determinate && percent !== null ? percent : undefined}
         >
           <span
             className="mobile-topbar__progress-fill"
-            style={progress && progress.determinate ? { width: `${percent}%` } : undefined}
+            style={bar && bar.determinate ? { width: `${percent}%` } : undefined}
           />
         </span>
       ) : null}

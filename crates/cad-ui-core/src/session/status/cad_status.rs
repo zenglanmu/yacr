@@ -30,6 +30,14 @@ pub struct CadStatus {
     /// fabricates a stage. Once ready it is `null` again and
     /// [`Self::open_summary`] keeps the terminal outcome.
     pub open_progress: Option<CadOpenProgress>,
+    /// Live scene-painting progress, or `null` when no renderer is attached.
+    ///
+    /// This is the progressive-page/gate state of the **current** frame. A
+    /// `complete` phase means the last presented frame carries the whole current
+    /// scene; `paused` means an active pan/zoom gesture intentionally shows only
+    /// the first page until the view settles. It is never an import/open stage
+    /// (see [`Self::import_progress`]/[`Self::open_progress`]).
+    pub scene_load: Option<CadSceneLoad>,
     /// Whether the **current authoritative document** finished its open pipeline
     /// (vendor settled, derived snapshot installed).
     ///

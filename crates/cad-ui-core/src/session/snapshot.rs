@@ -282,6 +282,10 @@ impl CadSession {
             .import_snapshot()
             .as_ref()
             .and_then(CadImportProgress::from_snapshot);
+        // The live scene-painting state (progressive pages / upload gate / the
+        // paused navigation gesture). Read from the render session handle the
+        // shared host already owns, so no carrier has to project it separately.
+        status.scene_load = CadSceneLoad::from_render_diagnostics(&self.core.render.diagnostics());
         // One open pipeline (ADR-0030 D9): while the connector import is live it
         // *is* the current stage, and the document is not ready to write yet.
         if let Some(import) = status.import_progress.as_ref() {

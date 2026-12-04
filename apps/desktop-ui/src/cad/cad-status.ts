@@ -21,3 +21,5 @@ export * from './cad-status-drawing.ts';
 export * from './cad-status-shape.ts';
 export * from './cad-status-parse.ts';
 export * from './cad-status-import.ts';
+export type { CadSceneLoad, SceneLoadView } from './scene-load.ts';
+export { parseSceneLoad, sceneLoadView } from './scene-load.ts';

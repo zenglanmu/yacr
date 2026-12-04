@@ -4,6 +4,7 @@ import { parseOrbitCapability } from './host-profile.ts';
 import { parseCadUnits } from './units-format.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
+import { parseSceneLoad } from './scene-load.ts';
 import type { CadImportProgress } from './open-progress.ts';
 import { isActiveSpace, isDrawingBom, isLayoutTab } from './drawing-status.ts';
 import type {
@@ -248,6 +249,7 @@ export function parseCadStatus(value: unknown): CadStatus {
   parseImportProgress(status.importProgress);
   parseOpenProgress(status.openProgress);
   parseOpenSummary(status.openSummary);
+  parseSceneLoad(status.sceneLoad);
   if (status.documentReady !== undefined && typeof status.documentReady !== 'boolean') {
     throw Error('CAD_STATUS_INVALID');
   }

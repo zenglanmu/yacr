@@ -56,6 +56,9 @@ pub(crate) fn assemble_status(
         // The carrier overlays the live open stage; the assembler never invents
         // one, exactly like `import_progress`.
         open_progress: None,
+        // The render session owns the live page/gate state; `CadSession::snapshot`
+        // projects it (never inferred here).
+        scene_load: None,
         document_ready,
         open_summary,
         // The session owns the document: `CadSession::snapshot` projects the

@@ -314,6 +314,13 @@ pub(crate) fn session_builds_and_reports_the_demo_document() {
     assert!(!status.loading);
     assert_eq!(status.import_count, 0, "the demo document is not an import");
     assert!(status.camera.is_some(), "the demo view is a 2D plan view");
+    // No device is attached in this fixture, so the scene-painting block is an
+    // explicit `null` on the wire (never a fabricated `complete`).
+    assert!(status.scene_load.is_none());
+    let wire = serde_json::to_value(&status).expect("status serializes");
+    assert!(wire
+        .get("sceneLoad")
+        .is_some_and(serde_json::Value::is_null));
 }
 #[test]
 pub(crate) fn resource_install_failure_is_propagated_not_ignored() {

@@ -11,7 +11,9 @@ import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { importProgressView } from '../cad/cad-status.ts';
-import type { CadImportProgress } from '../cad/cad-status.ts';
+import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
+import { sceneLoadView } from '../cad/scene-load.ts';
+import { useSceneLoadAck } from '../cad/use-scene-load-ack.ts';
 
 export function DocTabs() {
   const { t } = useI18n();
@@ -22,7 +24,16 @@ export function DocTabs() {
     t,
     shell.openProgress,
   );
-  const percent = progress && progress.determinate ? Math.round((progress.ratio ?? 1) * 100) : null;
+  // The live scene-painting block (`cad_status.sceneLoad`). An open/import
+  // progress owns the strip while it runs; otherwise a partial progressive frame
+  // (including the intentional navigation pause) is shown here, and the
+  // incomplete → complete transition flashes a short acknowledgement.
+  const sceneBlock = (shell.status?.sceneLoad ?? null) as CadSceneLoad | null;
+  const scene = sceneLoadView(sceneBlock, t);
+  const sceneAcknowledged = useSceneLoadAck(sceneBlock);
+  const bar = progress ?? scene;
+  const showSceneAck = !progress && !scene && sceneAcknowledged;
+  const percent = bar && bar.determinate ? Math.round((bar.ratio ?? 1) * 100) : null;
   return (
     <div className="region region--doctabs doctabs app-region" aria-label={t('doctabs.label')}>
       <div className="doctabs__list" role="tablist" aria-label={t('doctabs.label')}>
@@ -56,25 +67,25 @@ export function DocTabs() {
           </div>
         ) : null}
       </div>
-      {progress ? (
+      {bar ? (
         <div className="doctabs__progress">
           <Icon name="spinner" size={13} className="spin" />
-          <span className="import-progress__phase">{progress.phase}</span>
+          <span className="import-progress__phase">{bar.phase}</span>
           <span
-            className={['import-progress__bar', progress.determinate ? '' : 'is-indeterminate'].filter(Boolean).join(' ')}
+            className={['import-progress__bar', bar.determinate ? '' : 'is-indeterminate'].filter(Boolean).join(' ')}
             role="progressbar"
-            aria-label={progress.phase}
-            aria-valuemin={progress.determinate ? 0 : undefined}
-            aria-valuemax={progress.determinate ? 100 : undefined}
-            aria-valuenow={progress.determinate && percent !== null ? percent : undefined}
+            aria-label={bar.phase}
+            aria-valuemin={bar.determinate ? 0 : undefined}
+            aria-valuemax={bar.determinate ? 100 : undefined}
+            aria-valuenow={bar.determinate && percent !== null ? percent : undefined}
           >
             <span
               className="import-progress__fill"
-              style={progress.determinate ? { width: `${percent}%` } : undefined}
+              style={bar.determinate ? { width: `${percent}%` } : undefined}
             />
           </span>
-          <span className="import-progress__detail">{progress.detail}</span>
-          {progress.cancellable ? (
+          <span className="import-progress__detail">{bar.detail}</span>
+          {'cancellable' in bar && bar.cancellable ? (
             <IconButton
               icon="close"
               size="xs"
@@ -83,6 +94,11 @@ export function DocTabs() {
             />
           ) : null}
         </div>
+      ) : showSceneAck ? (
+        <span className="doctabs__progress" role="status">
+          <Icon name="check" size={13} />
+          {t('scene.load.complete')}
+        </span>
       ) : shell.loading ? (
         <span className="doctabs__progress" role="status">
           <Icon name="spinner" size={13} className="spin" />

@@ -21,7 +21,26 @@ pub fn same_status_ignoring_volatile(previous: &CadStatus, next: &CadStatus) -> 
     next.cursor_world = None;
     previous.view = None;
     next.view = None;
+    // Scene-painting progress moves on every progressive page. Coalesce it to
+    // ten steps of the current plan so a settle emits a bounded number of
+    // `status-changed` events; the emitted payload still carries the exact
+    // `done` value, and phase/complete transitions always compare unequal.
+    quantize_scene_load(&mut previous);
+    quantize_scene_load(&mut next);
     previous == next
+}
+
+fn quantize_scene_load(status: &mut CadStatus) {
+    let Some(load) = status.scene_load.as_mut() else {
+        return;
+    };
+    let Some(total) = load.total else {
+        return;
+    };
+    if total > 1 {
+        let step = (total / 10).max(1);
+        load.done = (load.done / step) * step;
+    }
 }
 /// Whether any per-frame volatile field changed (`cursor_world`, `frame_count`
 /// or the view orientation).

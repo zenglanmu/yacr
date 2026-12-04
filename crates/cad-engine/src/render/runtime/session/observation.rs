@@ -172,6 +172,18 @@ impl CadRenderRuntime {
                 .as_ref()
                 .map_or(0, |renderer| renderer.draw_plan_rebuilds()),
             navigation_lod: self.renderer.as_ref().is_some_and(Renderer::navigation_lod),
+            progressive_cursor: self
+                .renderer
+                .as_ref()
+                .and_then(Renderer::frame_progress)
+                .map(|(cursor, _)| cursor),
+            progressive_total: self
+                .renderer
+                .as_ref()
+                .and_then(Renderer::frame_progress)
+                .map(|(_, total)| total),
+            progressive_pending: self.renderer.as_ref().is_some_and(Renderer::frame_pending),
+            frame_dirty: self.dirty.dirty(),
             frames_rendered: self.frames_rendered,
             cpu_payload_releases: self.cpu_payload_releases,
             cpu_payload_bytes_released: self.cpu_payload_bytes_released,

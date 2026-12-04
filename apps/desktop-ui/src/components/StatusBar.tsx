@@ -14,7 +14,6 @@ import { Icon } from '../icons.tsx';
 import { Button, IconButton, Toggle } from './primitives.tsx';
 import { ParameterChoices, ParameterFlag, ParameterGridChoices, ParameterStepper, ParameterSwatch } from './ParameterControls.tsx';
 import { useI18n, useShell } from '../context.ts';
-import type { CadImportProgress } from '../cad/cad-status.ts';
 import type { ToolParameterPending } from '../tools/tool-parameters.ts';
 import { toolLabelKey } from '../commands/commands.ts';
 import { palettesOffered } from '../cad/surface.ts';
@@ -25,6 +24,8 @@ import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSna
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { importProgressView } from '../cad/cad-status.ts';
+import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
+import { sceneLoadView } from '../cad/scene-load.ts';
 import { statusBannerText } from '../host/notice.ts';
 import { toolParameterViews } from '../tools/tool-parameters.ts';
 import { reportError } from '../errors/error-report.ts';
@@ -70,6 +71,10 @@ export function StatusBar() {
     t,
     shell.openProgress,
   );
+  // The live scene-painting phase. Shown only while the frame is genuinely
+  // incomplete, so the state word names the wait during a load or a navigation
+  // pause and returns to "Ready" once the settle completes.
+  const scene = sceneLoadView((shell.status?.sceneLoad ?? null) as CadSceneLoad | null, t);
   // A known host token gets its short translated label; every other sentence is
   // shown verbatim. The raw technical string stays the banner's `title`, so the
   // byte counts remain available on hover without filling the bar.
@@ -151,7 +156,8 @@ export function StatusBar() {
   const stateLabel = shell.error ? t('diagnostics.severity.error')
     : shell.pollError ? t('diagnostics.severity.error')
       : progress ? progress.phase
-        : shell.loading ? t('import.panel')
+        : scene ? scene.phase
+          : shell.loading ? t('import.panel')
           : shell.documentVisible
             ? t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')
             : t('plot.no_document');

@@ -77,6 +77,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         loading: false,
         import_progress: None,
         open_progress: None,
+        scene_load: None,
         document_ready: true,
         open_summary: None,
         opened_source: None,

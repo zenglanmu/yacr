@@ -16,6 +16,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No session runs no open pipeline: no progress, nothing ready and no
         // terminal summary are invented.
         open_progress: None,
+        // No session runs no render session: no scene progress to report.
+        scene_load: None,
         document_ready: false,
         open_summary: None,
         // No session means no opened connector: absent, never a fabricated object.

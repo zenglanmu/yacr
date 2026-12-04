@@ -68,6 +68,7 @@ mod profile;
 mod recent;
 mod recovery_list;
 mod reference_status;
+mod scene_load;
 mod section_arguments;
 mod walk_arguments;
 // The typed `REFSET ADD|REMOVE` / `REFCLOSE SAVE|DISCARD` option lines.
@@ -228,6 +229,10 @@ pub use self::refedit_arguments::{
 pub use self::registry::{
     SHARED_WIRE_COMMAND_NAMES, TAURI_ONLY_WIRE_COMMAND_NAMES, WASM_EXPORT_WIRE_COMMAND_NAMES,
     WIRE_COMMAND_NAMES,
+};
+pub use self::scene_load::{
+    CadSceneLoad, SCENE_LOAD_COMPLETE, SCENE_LOAD_PAGINATING, SCENE_LOAD_PAUSED,
+    SCENE_LOAD_PREPARING, SCENE_LOAD_UNIT, SCENE_LOAD_UPLOADING,
 };
 pub use self::settings::{
     CadSettingKey, CadSettingValue, CadSettings, SETTINGS_INVALID_PLOT_FORMAT,

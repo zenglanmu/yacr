@@ -161,6 +161,36 @@ pub(crate) fn volatile_fields_do_not_make_a_status_semantically_different() {
     assert!(!cursor_changed(&previous, &previous));
 }
 #[test]
+pub(crate) fn scene_load_progress_is_coalesced_but_phase_changes_are_semantic() {
+    let mut previous = status();
+    previous.scene_load = Some(crate::session::CadSceneLoad {
+        phase: crate::session::SCENE_LOAD_PAGINATING.to_string(),
+        done: 11,
+        total: Some(100),
+        unit: crate::session::SCENE_LOAD_UNIT.to_string(),
+        complete: false,
+        paused: false,
+    });
+    // Within the same 10% bucket the per-page `done` change is coalesced.
+    let mut same_bucket = previous.clone();
+    same_bucket.scene_load.as_mut().unwrap().done = 19;
+    assert!(same_status_ignoring_volatile(&previous, &same_bucket));
+    // Crossing a bucket is a status update (the payload carries the real value).
+    let mut next_bucket = previous.clone();
+    next_bucket.scene_load.as_mut().unwrap().done = 21;
+    assert!(!same_status_ignoring_volatile(&previous, &next_bucket));
+    // A phase change is always semantic even at the same cursor.
+    let mut paused = previous.clone();
+    paused.scene_load.as_mut().unwrap().phase = crate::session::SCENE_LOAD_PAUSED.to_string();
+    paused.scene_load.as_mut().unwrap().paused = true;
+    assert!(!same_status_ignoring_volatile(&previous, &paused));
+    // Completing is a transition, never missed by the coalescing.
+    let mut complete = previous.clone();
+    complete.scene_load.as_mut().unwrap().complete = true;
+    complete.scene_load.as_mut().unwrap().phase = crate::session::SCENE_LOAD_COMPLETE.to_string();
+    assert!(!same_status_ignoring_volatile(&previous, &complete));
+}
+#[test]
 pub(crate) fn document_ready_is_derived_once_from_the_transition_and_never_by_derive_batch() {
     let mut previous = status();
     previous.document_ready = false;

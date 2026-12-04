@@ -1,5 +1,6 @@
 // The status snapshot and the tolerant readers the chrome calls.
 import type { CadImportProgress, CadOpenProgress, CadOpenSummary } from './open-progress.ts';
+import type { CadSceneLoad } from './scene-load.ts';
 import type { CadNavigationSettings } from './navigation.ts';
 import { parseCadUnits } from './units-format.ts';
 import type {
@@ -46,6 +47,8 @@ export interface CadStatus {
   readonly importProgress: CadImportProgress | null;
   /** One live open pipeline (import → vendor → representations), or `null`. */
   readonly openProgress?: CadOpenProgress | null;
+  /** Live scene-painting progress, or `null`/absent with no attached renderer. */
+  readonly sceneLoad?: CadSceneLoad | null;
   /** Whether the current document finished its open pipeline (SAVE gate). */
   readonly documentReady?: boolean;
   /** The terminal summary of the last successful open, or `null`. */
