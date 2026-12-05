@@ -37,7 +37,29 @@ const BANNER_TOKEN_KEYS: ReadonlyArray<readonly [string, string]> = [
   [GPU_FALLBACK_TOKEN, GPU_FALLBACK_SHORT_KEY],
   // Android cannot keep a previous copy when it overwrites a SAF document.
   ['save.no_backup', 'save.no_backup'],
+  // Background MAKE2D settlement: a finished job is a success notice; a stale
+  // or cancelled job is informational and still has to explain itself.
+  ['make2d.done', 'make2d.done'],
+  ['make2d.done_insert_skipped', 'make2d.done_insert_skipped'],
+  ['make2d.stale', 'make2d.stale'],
+  ['make2d.cancelled', 'make2d.cancelled'],
 ];
+
+/** How the status bar should present one host status line. */
+export type BannerTone = 'error' | 'success' | 'notice';
+
+/**
+ * The banner tone for one `cad_status.error` value.
+ *
+ * The wire has one free-text channel, so its closed set of informational keys is
+ * classified here: a completed background job must not be painted as a failure.
+ * Every unknown string is an error, exactly as before.
+ */
+export function bannerTone(error: string): BannerTone {
+  if (error.startsWith('make2d.done')) return 'success';
+  if (error.startsWith('make2d.stale') || error.startsWith('make2d.cancelled')) return 'notice';
+  return 'error';
+}
 
 /** Whether `error` is the renderer's pulled-copy fallback report. */
 export function isGpuFallbackError(error: string | null | undefined): boolean {

@@ -52,6 +52,7 @@ mod layer_arguments;
 mod layers;
 mod layout_arguments;
 mod layout_tabs;
+mod make2d_progress;
 mod material_arguments;
 mod measuregeom;
 mod mechanical;
@@ -210,6 +211,7 @@ pub use self::hatchedit::{
 use self::input::{cancel_target, plan_input, CancelTarget, PointerPress};
 pub use self::input::{native_pinch_input, NativePinch, PinchViewport};
 pub use self::layers::{CadLayer, CadLayerColor, CadLayerWrite, CadLayers};
+pub use self::make2d_progress::CadMake2DProgress;
 pub use self::open_progress::{
     CadOpenProgress, CadOpenStage, CadOpenSummary, CadVendorOpenStatus, CadVendorSummary,
     OPEN_SUMMARY_DIAGNOSTIC_CAP,

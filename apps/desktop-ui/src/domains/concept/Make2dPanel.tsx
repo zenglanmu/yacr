@@ -6,17 +6,20 @@
 // only writes the documented command line, so the same command remains
 // available to the mechanical and BIM profiles.
 import React, { useState } from 'react';
-import { useI18n } from '../../context.ts';
+import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
+import { make2dProgressView } from '../../cad/make2d-progress.ts';
 import { MAKE2D_DIRECTIONS, make2dCommand } from './make2d.ts';
 
 export function Make2dBody() {
   const { t } = useI18n();
+  const shell = useShell();
   const [direction, setDirection] = useState<string>('TOP');
   const [cut, setCut] = useState('');
   const [hidden, setHidden] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const progress = make2dProgressView(shell.status?.make2dProgress, t);
 
   const apply = async () => {
     setError('');
@@ -31,7 +34,10 @@ export function Make2dBody() {
       if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
         throw new Error(command);
       }
-      setNotice(command);
+      // Admission only: the geometry runs in the background, so this is a
+      // "started" notice, never a fake completion. The status bar carries the
+      // live progress and the host's own done/stale message.
+      setNotice(t('concept.make2d.started'));
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
@@ -41,6 +47,7 @@ export function Make2dBody() {
     <div className="make2d">
       <p className="concept-panel__hint">{t('concept.make2d.hint')}</p>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
+      {progress !== null ? <p className="concept-panel__hint">{progress.label}</p> : null}
       {notice !== '' ? <p className="concept-panel__hint">{notice}</p> : null}
       <label className="drawing-fields__field">
         <span>{t('concept.make2d.direction')}</span>

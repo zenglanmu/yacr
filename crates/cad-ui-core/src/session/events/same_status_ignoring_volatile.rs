@@ -27,7 +27,21 @@ pub fn same_status_ignoring_volatile(previous: &CadStatus, next: &CadStatus) -> 
     // `done` value, and phase/complete transitions always compare unequal.
     quantize_scene_load(&mut previous);
     quantize_scene_load(&mut next);
+    quantize_make2d_progress(&mut previous);
+    quantize_make2d_progress(&mut next);
     previous == next
+}
+
+fn quantize_make2d_progress(status: &mut CadStatus) {
+    let Some(progress) = status.make2d_progress.as_mut() else {
+        return;
+    };
+    if progress.total > 1 {
+        // One status event per percent: a multi-minute job still moves the bar
+        // visibly without emitting a full snapshot on every tick.
+        let step = (progress.total / 100).max(1);
+        progress.done = (progress.done / step) * step;
+    }
 }
 
 fn quantize_scene_load(status: &mut CadStatus) {

@@ -28,13 +28,20 @@ pub(super) fn camera_status(params: cad_app::Camera2dParams) -> Option<CadCamera
 /// `cad_status.error` is the wire's only free-text channel: the React shell
 /// renders it as a one-shot dismissible banner. A recovery snapshot that is newer
 /// than the saved file is worthless if nobody is told about it, and there is no
-/// second notice channel, so these three keys are surfaced through the same
+/// second notice channel, so these keys are surfaced through the same
 /// string. They are deliberately a closed list, not a prefix: an informational
 /// key must be added here on purpose.
-const NOTICE_KEYS: [&str; 3] = [
+const NOTICE_KEYS: [&str; 7] = [
     "recovery.available",
     "recovery.available_no_hint",
     "recovery.unavailable",
+    // Background MAKE2D settlement: a completed job must reach the user even
+    // though it is not a failure, and a stale/cancelled run must explain why
+    // nothing was written. The UI classifies the tone from the key itself.
+    "make2d.done",
+    "make2d.done_insert_skipped",
+    "make2d.stale",
+    "make2d.cancelled",
 ];
 
 /// A locale-neutral failure or notice string from a host status, or `None` for a

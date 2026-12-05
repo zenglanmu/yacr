@@ -42,6 +42,7 @@ import { runVendorPass } from '../vendor/vendor-pass.ts';
 import { dispatchCadStatus, ensurePluginRegistered } from '../plugins/host.ts';
 import { recordVendorSettled } from '../plugins/plugin-manager.ts';
 import { observeStatusError } from '../host/notice.ts';
+import { bannerTone } from '../host/notice.ts';
 import type { InvokeRoute } from '../host/invoke.ts';
 import type { CadSubscription, CadEventFrame } from './cad-events.ts';
 import type { CadStatus } from './cad-status.ts';
@@ -114,7 +115,7 @@ export function useCadEvents(handlers: CadEventHandlers): void {
         next.cursorWorld,
         next.units ?? null,
         next.frameCount,
-        Boolean(next && !next.error && !document.hidden),
+        Boolean(next && (next.error === null || bannerTone(next.error) !== 'error') && !document.hidden),
         next.view ?? null,
       );
       // Everything else is semantic state: apply it immediately, and skip the

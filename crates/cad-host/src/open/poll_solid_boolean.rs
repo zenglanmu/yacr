@@ -93,6 +93,67 @@ impl HostCore {
         Ok(())
     }
 
+    /// Advance the background `MAKE2D` job and commit a current result.
+    ///
+    /// The application commits the flat polylines (one transaction/one undo
+    /// step) before this returns `Done`; the render side is then told to rebuild.
+    /// `Idle`/`Running` change nothing; the terminal failures are reported
+    /// explicitly and leave the drawing untouched.
+    pub(crate) fn poll_make2d_job(&self) -> CadResult<()> {
+        let poll = self.controller.borrow_mut().poll_make2d_job();
+        self.apply_make2d_job_poll(poll)
+    }
+
+    /// Live `MAKE2D` progress, or `None` when no job is current.
+    pub fn make2d_progress(&self) -> Option<cad_app::Make2DProgressSnapshot> {
+        self.controller.borrow().make2d_progress()
+    }
+
+    /// The status/document half of [`Self::poll_make2d_job`].
+    pub(crate) fn apply_make2d_job_poll(&self, poll: Make2DJobPoll) -> CadResult<()> {
+        match poll {
+            Make2DJobPoll::Idle | Make2DJobPoll::Running => {}
+            Make2DJobPoll::Stale => {
+                self.set_catalog_status("make2d.stale", &[])?;
+            }
+            Make2DJobPoll::Done {
+                visible,
+                hidden,
+                section,
+                insert_references,
+            } => {
+                self.controller.borrow_mut().cancel_tool()?;
+                self.render.sync_drawing(self.controller.borrow().drawing());
+                self.full_dirty.set(true);
+                // Name the documented boundary instead of silently claiming a
+                // complete projection when block definitions were skipped.
+                let key = if insert_references > 0 {
+                    "make2d.done_insert_skipped"
+                } else {
+                    "make2d.done"
+                };
+                let visible = visible.to_string();
+                let hidden = hidden.to_string();
+                let section = section.to_string();
+                self.set_catalog_status(
+                    key,
+                    &[
+                        ("visible", &visible),
+                        ("hidden", &hidden),
+                        ("section", &section),
+                    ],
+                )?;
+            }
+            Make2DJobPoll::Cancelled => {
+                self.set_catalog_status("make2d.cancelled", &[])?;
+            }
+            Make2DJobPoll::Failed { error } => {
+                self.set_catalog_status("make2d.failed", &[("error", &error_text(&error))])?;
+            }
+        }
+        Ok(())
+    }
+
     /// Advance the asynchronous import and refresh availability/presentation.
     ///
     /// Always sets an explicit status and never returns an error the timer would

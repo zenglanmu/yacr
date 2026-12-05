@@ -87,9 +87,9 @@ pub use session::{
     parse_zoom_argument, typed_command_argument, unsupported_command_reason, unsupported_status,
     BytesDocument, CadActiveSpace, CadBlockStatus, CadCamera, CadCommandLogEntry,
     CadCommandLogKind, CadGroupMember, CadGroupStatus, CadImageClipStatus, CadImageStatus,
-    CadLayer, CadLayers, CadLayoutTab, CadMeasurementEcho, CadReferenceStatus, CadSelection,
-    CadSelectionRow, CadSession, CadSettingKey, CadSettingValue, CadSettings, CadStatus,
-    LayerStateOption, TorientArgument, ZoomArgument, ARGUMENT_SELECTOR, COMMAND_ALIASES,
+    CadLayer, CadLayers, CadLayoutTab, CadMake2DProgress, CadMeasurementEcho, CadReferenceStatus,
+    CadSelection, CadSelectionRow, CadSession, CadSettingKey, CadSettingValue, CadSettings,
+    CadStatus, LayerStateOption, TorientArgument, ZoomArgument, ARGUMENT_SELECTOR, COMMAND_ALIASES,
     COMMAND_TABLE, SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
 pub use shell::{

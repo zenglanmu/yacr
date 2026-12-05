@@ -23,6 +23,10 @@ impl Application {
             // by name with `unsupported-runtime: mesh-modeler`.
             mesh_modeler: None,
             mesh_jobs: crate::tasks::MeshJobManager::new(cad_domain::DocumentId(0)),
+            // One background MAKE2D job. It is document-neutral (it only reads a
+            // snapshot and writes ordinary rows), so no kernel injection decides
+            // whether the command exists.
+            make2d_jobs: crate::app_make2d::Make2DManager::new(cad_domain::DocumentId(0)),
         }
     }
 

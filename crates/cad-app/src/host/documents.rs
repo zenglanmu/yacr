@@ -109,6 +109,9 @@ impl HostController {
         self.application.abort_solid_boolean();
         // The mesh boolean/repair slot has the same rule (ADR-0061 D7).
         self.application.abort_mesh_job();
+        // A MAKE2D product computed against the old drawing must never publish
+        // into the replacement either; its frozen scene identity cannot match.
+        self.application.abort_make2d_job();
         let tool_generation = self.session.tool_generation.saturating_add(1);
         self.application.history.remove(&self.document_id);
         self.application.query = cad_query::QueryService::new();

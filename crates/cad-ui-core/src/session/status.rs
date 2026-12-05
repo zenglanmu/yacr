@@ -18,6 +18,7 @@ use super::command_log::CadCommandLogEntry;
 use super::performance::CadPerformance;
 
 pub use super::import_progress::CadImportProgress;
+pub use super::make2d_progress::CadMake2DProgress;
 pub use super::open_progress::{CadOpenProgress, CadOpenSummary};
 pub use super::reference_status::CadReferenceStatus;
 pub use super::scene_load::CadSceneLoad;

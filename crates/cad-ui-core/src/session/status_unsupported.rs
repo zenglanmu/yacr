@@ -99,5 +99,6 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         view: None,
         units: None,
         navigation: CadNavigation::default(),
+        make2d_progress: None,
     }
 }

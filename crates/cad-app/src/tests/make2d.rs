@@ -106,7 +106,7 @@ fn run(
     cut: Option<f64>,
     hidden: bool,
 ) -> CadResult<CommandOutcome> {
-    app.execute(
+    let outcome = app.execute(
         session,
         Command {
             schema_version: 1,
@@ -119,7 +119,35 @@ fn run(
                 hidden,
             }),
         },
-    )
+    )?;
+    // The command only starts the job; commit the product exactly like the host
+    // tick does, bounded so a broken worker fails the test instead of hanging.
+    settle(app)?;
+    Ok(outcome)
+}
+
+/// Poll/commit one job exactly like the host tick, bounded for tests.
+fn settle(app: &mut Application) -> CadResult<()> {
+    for _ in 0..10_000 {
+        match app.poll_make2d_job_take() {
+            crate::app_make2d::Make2DTake::Running => {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            crate::app_make2d::Make2DTake::Done { plan, product } => {
+                app.commit_make2d_job(&plan, &product)?;
+                return Ok(());
+            }
+            crate::app_make2d::Make2DTake::Failed(error) => return Err(error),
+            crate::app_make2d::Make2DTake::Cancelled => return Err(CadError::Cancelled),
+            crate::app_make2d::Make2DTake::Stale => return Err(CadError::StaleResult),
+            crate::app_make2d::Make2DTake::Idle => {
+                return Err(CadError::Invariant(
+                    "make2d test job disappeared before settling".into(),
+                ))
+            }
+        }
+    }
+    Err(CadError::Invariant("make2d test job did not settle".into()))
 }
 
 fn layer_entities(app: &Application, prefix: &str) -> Vec<DbEntity> {
@@ -156,10 +184,11 @@ fn bare_make2d_uses_the_top_visible_default() {
         outcome
             .diagnostics
             .iter()
-            .any(|row| row.code == "make2d.created"),
+            .any(|row| row.code == "make2d.started"),
         "{:?}",
         outcome.diagnostics
     );
+    settle(&mut app).expect("the bare job settles");
     assert!(!layer_entities(&app, "MAKE2D_VISIBLE").is_empty());
     assert!(layer_entities(&app, "MAKE2D_HIDDEN").is_empty());
 }
@@ -173,7 +202,7 @@ fn make2d_writes_visible_and_hidden_layers_with_flat_lines_and_undoes_once() {
         outcome
             .diagnostics
             .iter()
-            .any(|row| row.code == "make2d.created"),
+            .any(|row| row.code == "make2d.started"),
         "{:?}",
         outcome.diagnostics
     );
@@ -237,6 +266,44 @@ fn make2d_cut_removes_material_and_writes_a_section_layer() {
             "a cut result sits on the section plane"
         );
     }
+}
+
+#[test]
+fn make2d_returns_before_commit_and_reports_live_progress() {
+    let (mut app, mut session) = make2d_app();
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    app.execute(
+        &mut session,
+        Command {
+            schema_version: 1,
+            id: CommandId::Make2D,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::None,
+        },
+    )
+    .expect("MAKE2D starts");
+    // The command returned without writing: the job owns the product until the
+    // host polls it, and the live progress block is already present.
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before
+    );
+    assert!(layer_entities(&app, "MAKE2D_").is_empty());
+    let progress = app
+        .make2d_progress()
+        .expect("a running job reports progress");
+    assert!(
+        matches!(progress.phase.key(), "collect" | "classify"),
+        "unknown phase: {:?}",
+        progress.phase
+    );
+    settle(&mut app).expect("the job settles");
+    assert!(app.make2d_progress().is_none());
+    assert_ne!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before
+    );
 }
 
 #[test]

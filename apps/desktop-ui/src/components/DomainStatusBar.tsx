@@ -19,6 +19,8 @@ import { activeSpaceOf } from '../cad/cad-status.ts';
 import { toolStepPromptKey } from '../cad/cad.ts';
 import { viewModeReadout } from '../cad/view-mode.ts';
 import { statusBannerText } from '../host/notice.ts';
+import { bannerTone } from '../host/notice.ts';
+import { make2dProgressView } from '../cad/make2d-progress.ts';
 import { reportError } from '../errors/error-report.ts';
 import type { StatusBarItem, StatusBarReadout, StatusBarSpec } from '../domains/ui/slots.ts';
 import './domain-statusbar.css';
@@ -101,6 +103,7 @@ export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
   const startItems = items.filter(item => item.align === 'start');
   const endItems = items.filter(item => item.align !== 'start');
   const bannerText = shell.errorText ? statusBannerText(shell.errorText, t) : '';
+  const make2d = make2dProgressView(shell.status?.make2dProgress, t);
   return (
     <div
       className="region region--status domain-statusbar app-region"
@@ -111,11 +114,16 @@ export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
       <div className="domain-statusbar__group">
         {(spec.readouts ?? []).map(kind => <Readout key={kind} kind={kind} />)}
         {startItems.map(item => <Item key={item.id} item={item} />)}
+        {make2d === null ? null : (
+          <span className="domain-statusbar__progress" title={make2d.label}>
+            {make2d.label}
+          </span>
+        )}
       </div>
 
       <span className="domain-statusbar__spacer" />
 
-      {bannerText === '' ? null : (
+      {bannerText === '' ? null : bannerTone(shell.errorText ?? '') === 'error' ? (
         <button
           type="button"
           className="domain-statusbar__error"
@@ -131,6 +139,15 @@ export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
           <Icon name="alert" size={13} />
           <span>{bannerText}</span>
         </button>
+      ) : (
+        <span
+          className={`domain-statusbar__notice domain-statusbar__notice--${bannerTone(shell.errorText ?? '')}`}
+          role="status"
+          title={shell.errorText ?? undefined}
+        >
+          <Icon name={bannerTone(shell.errorText ?? '') === 'success' ? 'check' : 'alert'} size={13} />
+          <span>{bannerText}</span>
+        </span>
       )}
 
       <div className="domain-statusbar__group domain-statusbar__group--end">

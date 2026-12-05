@@ -29,6 +29,7 @@ mod draw_intent_map;
 mod draw_pick;
 mod export_options;
 mod import_constraints;
+mod make2d;
 mod mesh;
 mod multiple;
 mod open_import;
@@ -64,6 +65,7 @@ pub use databases::{
 /// Re-exported so host-side code can name the option types without a direct
 /// `cad-connector-acadrust` dependency, exactly like [`XrefOptions`].
 pub use export_options::{AcisVersion, DxfTarget, ExportOptions};
+pub use make2d::Make2DJobPoll;
 pub use mesh::MeshJobPoll;
 /// The background solid boolean and mesh job poll results (ADR-0036 / ADR-0061).
 pub use solids::SolidBooleanPoll;

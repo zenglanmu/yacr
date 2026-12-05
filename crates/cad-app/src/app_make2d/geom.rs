@@ -142,11 +142,21 @@ pub(crate) struct Scene {
     pub triangles: Vec<[Point3; 3]>,
     /// Candidate visible/hidden curve segments, de-duplicated.
     pub edges: Vec<Segment>,
+    /// `INSERT` block references seen but not traversed (reported on settle).
     pub insert_references: usize,
 }
 
 /// Collect display triangles and candidate edges from one drawing.
-pub(crate) fn collect(drawing: &DrawingDatabase, axes: &ViewAxes) -> Scene {
+///
+/// `progress(done, total)` is called at bounded intervals (and with the final
+/// total); `cancelled` is polled at the same points. `None` means the caller
+/// cancelled and no partial scene may be used.
+pub(crate) fn collect(
+    drawing: &DrawingDatabase,
+    axes: &ViewAxes,
+    progress: &mut dyn FnMut(u64, u64),
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Option<Scene> {
     let params = TessellationParams {
         tolerance: 0.001,
         max_segments: 2048,
@@ -164,10 +174,24 @@ pub(crate) fn collect(drawing: &DrawingDatabase, axes: &ViewAxes) -> Scene {
         insert_references: 0,
     };
     let mut seen: HashMap<EdgeKey, Segment> = HashMap::new();
-    for entity in drawing
+    let total = drawing
         .entities()
         .filter(|entity| entity.space == SpaceId::Model)
+        .count() as u64;
+    progress(0, total);
+    for (scanned, entity) in drawing
+        .entities()
+        .filter(|entity| entity.space == SpaceId::Model)
+        .enumerate()
     {
+        // A bounded cancellation/progress interval: the callback itself is
+        // cheap, and a long scan must not leave the host waiting for the end.
+        if scanned % 256 == 0 {
+            if cancelled() {
+                return None;
+            }
+            progress(scanned as u64, total);
+        }
         match &entity.geometry {
             SemanticGeometry::Body3d(body) => {
                 collect_body(body, view_point, &mut scene, &mut seen);
@@ -194,7 +218,11 @@ pub(crate) fn collect(drawing: &DrawingDatabase, axes: &ViewAxes) -> Scene {
             _ => {}
         }
     }
-    scene
+    if cancelled() {
+        return None;
+    }
+    progress(total, total);
+    Some(scene)
 }
 
 fn collect_body(

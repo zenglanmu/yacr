@@ -24,9 +24,10 @@ import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSna
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { importProgressView } from '../cad/cad-status.ts';
+import { make2dProgressView } from '../cad/make2d-progress.ts';
 import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
-import { statusBannerText } from '../host/notice.ts';
+import { bannerTone, statusBannerText } from '../host/notice.ts';
 import { toolParameterViews } from '../tools/tool-parameters.ts';
 import { reportError } from '../errors/error-report.ts';
 
@@ -75,6 +76,8 @@ export function StatusBar() {
   // incomplete, so the state word names the wait during a load or a navigation
   // pause and returns to "Ready" once the settle completes.
   const scene = sceneLoadView((shell.status?.sceneLoad ?? null) as CadSceneLoad | null, t);
+  // The live background Make 2D job, shown while a large model is projected.
+  const make2d = make2dProgressView(shell.status?.make2dProgress, t);
   // A known host token gets its short translated label; every other sentence is
   // shown verbatim. The raw technical string stays the banner's `title`, so the
   // byte counts remain available on hover without filling the bar.
@@ -153,14 +156,15 @@ export function StatusBar() {
   // Announce only the phase here (rare changes); the steadily-incrementing
   // count/bytes stay in the document-tab bar, so a polite live region never
   // chatters on every tick.
-  const stateLabel = shell.error ? t('diagnostics.severity.error')
+  const stateLabel = shell.error && bannerTone(shell.error) === 'error' ? t('diagnostics.severity.error')
     : shell.pollError ? t('diagnostics.severity.error')
-      : progress ? progress.phase
-        : scene ? scene.phase
-          : shell.loading ? t('import.panel')
-          : shell.documentVisible
-            ? t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')
-            : t('plot.no_document');
+      : make2d ? make2d.phaseLabel
+        : progress ? progress.phase
+          : scene ? scene.phase
+            : shell.loading ? t('import.panel')
+              : shell.documentVisible
+                ? t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')
+                : t('plot.no_document');
   return (
     <div className="region region--status statusbar app-region" role="contentinfo">
       {/* The bar's left anchor. The state word and the drafting toggles are the
@@ -169,6 +173,10 @@ export function StatusBar() {
           chips either. Everything that changes width on every frame is rendered
           to their right. */}
       <span className="statusbar__state" aria-live="polite">{stateLabel}</span>
+
+      {make2d === null ? null : (
+        <span className="statusbar__make2d" title={make2d.label}>{make2d.label}</span>
+      )}
 
       {viewMode ? (
         // The host's own 2D/3D observation: a fixed-width chip next to the state
@@ -298,20 +306,31 @@ export function StatusBar() {
       <span className="statusbar__spacer" />
 
       {shell.errorText ? (
-        // The red line is the trigger, not the whole story: the technical string
-        // is hard-clipped at 44ch, so the button opens the copyable dialog with
-        // the same host sentence plus any detail the store can add.
-        <button
-          type="button"
-          className="statusbar__error"
-          role="alert"
-          title={shell.errorText}
-          aria-label={t('error.status.open')}
-          onClick={() => reportError({ kind: 'host', message: shell.errorText, detail: shell.errorText })}
-        >
-          <Icon name="alert" size={13} />
-          {bannerText}
-        </button>
+        bannerTone(shell.errorText) === 'error' ? (
+          // The red line is the trigger, not the whole story: the technical string
+          // is hard-clipped at 44ch, so the button opens the copyable dialog with
+          // the same host sentence plus any detail the store can add.
+          <button
+            type="button"
+            className="statusbar__error"
+            role="alert"
+            title={shell.errorText}
+            aria-label={t('error.status.open')}
+            onClick={() => reportError({ kind: 'host', message: shell.errorText, detail: shell.errorText })}
+          >
+            <Icon name="alert" size={13} />
+            {bannerText}
+          </button>
+        ) : (
+          <span
+            className={`statusbar__notice statusbar__notice--${bannerTone(shell.errorText)}`}
+            role="status"
+            title={shell.errorText}
+          >
+            <Icon name={bannerTone(shell.errorText) === 'success' ? 'check' : 'alert'} size={13} />
+            {bannerText}
+          </span>
+        )
       ) : null}
 
       <div className="statusbar__group statusbar__group--end">

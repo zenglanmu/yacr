@@ -85,3 +85,34 @@
 
 .domain-statusbar__error:hover { text-decoration: underline; }
 .domain-statusbar__error:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+
+.domain-statusbar__notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 44ch;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.domain-statusbar__notice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.domain-statusbar__notice--success { color: var(--ok); }
+.domain-statusbar__notice--notice { color: var(--text-dim); }
+
+.domain-statusbar__progress {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  max-width: 32ch;
+  padding: 0 6px;
+  color: var(--accent-text);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -86,11 +86,16 @@ HEADER|WIDTH|HEIGHT|RESET` 改三个表头文字、列宽（8–200 mm，总宽 
 `SECTIONPLANE`。可见线/隐藏线/剖切边界分别写到 `MAKE2D_VISIBLE`/`MAKE2D_HIDDEN`/`MAKE2D_SECTION`
 （重名追加序号），全部是模型空间内平行于投影面的普通 `AcDbPolyline`（有 `CUT` 时在剖切面，
 否则在模型观察侧外侧留 `extent*0.5%` 间隙，避免被着色模型遮住），一条事务/一步撤销并随
-`.ymodel` 持久化。隐藏线用投影三角形网格 + `模型对角线/1024` 步长采样判定，**不是精确 B-rep HLR**；遮挡面与
-平滑轮廓受导入显示三角剖分精度限制，INSERT 块引用不展开（`make2d.insert_skipped` 报告），结果是
-静态副本（无关联更新/剖切线箭头/局部剖/封盖填充/隐藏线型/纸张视图）。真实 `house.skp` 的
-Linux 运行与 `.ymodel` 往返证据见 `docs/validation-make2d-2026-12-03.md`；其它载体运行时
-**NOT VERIFIED**。`DETAILVIEW cx cy r` 用模型坐标圆形边界裁剪顶部视图的
+`.ymodel` 持久化。几何跑在**后台作业**：命令只校验并启动，`cad_status.make2dProgress` 在
+`collect`/`classify` 阶段报告真实 `done/total`，宿主 tick 轮询完成状态；成功/失败/陈旧/取消分别
+设置 `make2d.done`（有 INSERT 时 `make2d.done_insert_skipped`）/`make2d.failed`/`make2d.stale`/
+`make2d.cancelled` 状态，完成提示不再依赖命令返回值。`native-below` 四载体共用线程 worker；`dom-canvas`
+（Web、X11/XWayland）没有 OS 线程，同一作业在 wasm 会话线程内**同步执行**（页面阻塞、没有中途取消），
+运行时视觉证据 **NOT VERIFIED**。隐藏线用投影三角形网格 + `模型对角线/1024` 步长采样判定，
+**不是精确 B-rep HLR**；遮挡面与平滑轮廓受导入显示三角剖分精度限制，INSERT 块引用不展开
+（完成状态 `make2d.done_insert_skipped` 明示），结果是静态副本（无关联更新/剖切线箭头/局部剖/
+封盖填充/隐藏线型/纸张视图）。真实 `house.skp` 的 `.ymodel` 往返与 38 MB RVT 的 Linux 运行证据见
+`docs/validation-make2d-2026-12-03.md` 的 2026-12-05 附录；其它载体运行时 **NOT VERIFIED**。`DETAILVIEW cx cy r` 用模型坐标圆形边界裁剪顶部视图的
 LINE/POLYLINE 副本，写到 `DETAIL_<id>` 图层（含边界 CIRCLE 与 `DETAIL A` 纸张标签），新增一个
 paper viewport（已有第二个视图时把该视图收到右上带、局部视图放右下带）；圆内/圆外交点按线段裁剪，
 一个 revision/一步撤销，几何随 `.ymodel` 持久化。父视图局部圆圈/标记、非圆形边界、从侧视/剖视取

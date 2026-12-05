@@ -164,19 +164,34 @@ pub(crate) struct HiddenLineOutput {
 /// `extent` is the model-space diagonal: it scales the sampling step and the
 /// depth bias, never a pixel budget. `include_hidden` controls only whether the
 /// hidden half is returned; the visible half is always the same computation.
+///
+/// `progress(done, total)` reports classified source segments at a bounded
+/// interval; `cancelled` is polled there too. `None` means the caller cancelled
+/// and the partial classification must be discarded.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn classify(
     edges: &[(Point3, Point3)],
     axes: &ViewAxes,
     triangles: &[[Point3; 3]],
     extent: f64,
     include_hidden: bool,
-) -> HiddenLineOutput {
+    progress: &mut dyn FnMut(u64, u64),
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Option<HiddenLineOutput> {
     let occluders = Occluders::new(triangles, axes, extent);
     let step = (extent / 1024.0).max(1.0e-9);
     let epsilon = (extent * 1.0e-6).max(1.0e-9);
+    let total = edges.len() as u64;
+    progress(0, total);
     let mut visible = Vec::new();
     let mut hidden = Vec::new();
-    for (start, end) in edges {
+    for (index, (start, end)) in edges.iter().enumerate() {
+        if index % 1024 == 0 {
+            if cancelled() {
+                return None;
+            }
+            progress(index as u64, total);
+        }
         let a = axes.project(*start);
         let b = axes.project(*end);
         let length = (b[0] - a[0]).hypot(b[1] - a[1]);
@@ -210,7 +225,11 @@ pub(crate) fn classify(
             }
         }
     }
-    HiddenLineOutput { visible, hidden }
+    if cancelled() {
+        return None;
+    }
+    progress(total, total);
+    Some(HiddenLineOutput { visible, hidden })
 }
 
 fn bbox_of(p: [[f64; 2]; 3]) -> [f64; 4] {

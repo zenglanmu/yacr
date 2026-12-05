@@ -129,5 +129,8 @@ pub(crate) fn assemble_status(
         units: None,
         navigation,
         pending_prompt,
+        // The host owns no Make 2D job here: `CadSession::snapshot` projects the
+        // live job progress (never inferred).
+        make2d_progress: None,
     }
 }

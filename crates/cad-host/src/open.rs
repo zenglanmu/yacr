@@ -1,7 +1,7 @@
 //! The open pipeline: picker/read → begin_async_open (or sync) → poll → install.
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use cad_app::host::{MeshJobPoll, SolidBooleanPoll, XrefOptions};
+use cad_app::host::{Make2DJobPoll, MeshJobPoll, SolidBooleanPoll, XrefOptions};
 use cad_app::AsyncOpenPoll;
 #[cfg(not(target_arch = "wasm32"))]
 use cad_platform::FsXrefSource;

@@ -4,16 +4,17 @@ use super::*;
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
-/// an unknown value is `null`, and a count is never fabricated. The **one**
-/// exception is the additive [`Self::opened_source`] key (ADR-0041 D5), which is
-/// serialized only for a reverse-engineered source so every other document's
-/// wire is unchanged. `error` is a technical, locale-neutral string from the
-/// real host state (a command/completion failure, a resource diagnostic or a
-/// render diagnostic); it is never a localized UI label. `import_progress`
-/// carries the real, live open progress while one is running (see
-/// [`CadImportProgress`]), `selection` the real current selection (see
-/// [`CadSelection`]) and `popup` the host's open modal popup (see
-/// [`CadPopup`]).
+/// an unknown value is `null`, and a count is never fabricated. The **two**
+/// exceptions are the additive [`Self::opened_source`] key (ADR-0041 D5), which
+/// is serialized only for a reverse-engineered source so every other document's
+/// wire is unchanged, and [`Self::make2d_progress`], which is serialized only
+/// while a background Make 2D job is running. `error` is a technical,
+/// locale-neutral string from the real host state (a command/completion
+/// failure, a resource diagnostic or a render diagnostic); it is never a
+/// localized UI label. `import_progress` carries the real, live open progress
+/// while one is running (see [`CadImportProgress`]), `selection` the real
+/// current selection (see [`CadSelection`]) and `popup` the host's open modal
+/// popup (see [`CadPopup`]).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadStatus {
@@ -329,6 +330,14 @@ pub struct CadStatus {
     /// Persisted/session relation count (0 omitted).
     #[serde(skip_serializing_if = "is_zero")]
     pub constraint_count: usize,
+    /// Live `MAKE2D` progress, or **absent** when no job is running.
+    ///
+    /// Additive wire block: the command is a background job, so the chrome needs
+    /// a real phase/percentage while a large model is classified. `None` (the
+    /// host has no job) is not serialized, which keeps every idle document's
+    /// wire unchanged; a present block always carries the worker's own counts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub make2d_progress: Option<CadMake2DProgress>,
 }
 /// The document-dependent capability projection of [`CadStatus`]
 /// (`canNew`/`canSave`/`canPlot`).

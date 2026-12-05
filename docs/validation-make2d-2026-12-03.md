@@ -39,7 +39,8 @@ MAKE2D [TOP|BOTTOM|FRONT|BACK|RIGHT|LEFT] [CUT <coordinate>] [VISIBLE|HIDDEN|BOT
 
 - **不是精确 B-rep HLR**：遮挡面是存储的显示三角网，曲线是共享采样器的折线；剖切/隐藏边界精度
   受采样步长限制，平滑曲面轮廓精度受导入时三角剖分限制。`MAKE2D` 不会重新求值内核。
-- **不展开 INSERT 块引用**：块定义内的几何不在本次投影中，命令按 `make2d.insert_skipped` 报告数量。
+- **不展开 INSERT 块引用**：块定义内的几何不在本次投影中；完成后状态以 `make2d.done_insert_skipped`
+  明示（而不是把不完整结果写成普通的 `make2d.done`）。
 - **静态副本**：不随模型修改更新，没有关联视图、没有剖切线/箭头、没有局部剖/阶梯剖、没有剖切面
   封盖填充、没有隐藏线线型/打印样式表、没有纸张视图或 BOM/标注。
 - **不处理文本/标注/光栅/点**；只投影几何曲线与显示网格/边。
@@ -64,3 +65,58 @@ MAKE2D [TOP|BOTTOM|FRONT|BACK|RIGHT|LEFT] [CUT <coordinate>] [VISIBLE|HIDDEN|BOT
 
 `house.skp` 只证明该样本在 Linux 本机上的导入 → 投影 → `.ymodel` 往返；不是 SketchUp UI、
 真实 GPU、像素、性能或所有载体的验收。隐藏线是三角网可见性判定，不是解析曲面 HLR。
+
+## 2026-12-05 补充：后台作业、进度与完成提示
+
+### 问题
+
+38 MB 的真实 RVT 样本（`/home/zenglanmu/下载/rmeadvancedsampleproject.rvt`，6932 个导入实体）
+在同步命令路径上测到：`collect` 约 2.2 s、`classify` 约 99 s；`MAKE2D TOP VISIBLE` 整条命令
+耗时约 105 s，`HIDDEN` 更高。命令在宿主 tick 上同步执行，期间界面不重绘、状态栏无进度，
+完成后也没有任何用户可见提示，表现为“假死”。
+
+### 改动
+
+- `MAKE2D` 只做方向/参数校验与快照，随后启动一个 `cad-app` 后台作业；native 载体使用线程
+  worker，`dom-canvas`（wasm）在会话线程内联执行同一作业（无中途取消，页面仍会阻塞）。
+- worker 在 `collect`（扫描模型空间实体）与 `classify`（隐藏线判定）阶段通过原子量报告
+  `done/total`；`cad_status.make2dProgress` 暴露 `{phase, done, total}`，UI 在 AutoCAD 状态栏和
+  领域状态栏显示实时百分比，并按每 1% 合并状态事件以免每帧刷快照。
+- 宿主 tick 轮询后一次性提交（一个事务/一步撤销）；结果按 `SceneIdentity` 复核，运行期间图形
+  被改动则丢弃并报 `make2d.stale`。完成/失败/取消分别落到 `make2d.done`（有 INSERT 时
+  `make2d.done_insert_skipped`）/`make2d.failed`/`make2d.cancelled`，UI 用成功/提示色而不是错误色显示。
+- `CANCEL` 不是本次接线范围；文档替换/关闭会 abort 作业。Web/X11 的内联路径没有中途取消。
+
+### 本轮验证（Linux 本机，dev/test profile，非 release 性能结论）
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test -p cad-app --lib --locked make2d` | PASS（9 passed，含“命令先返回、进度存在、随后提交”） |
+| `cargo test -p app-linux --test make2d_house --locked -- --nocapture` | PASS（visible=1011 / hidden=199 / section=408，归档读回一致） |
+| `(cd apps/desktop-ui && npm test)` | PASS（2258 passed，含 `make2d-progress.test.ts`） |
+| `cargo check -p app-web --target wasm32-unknown-unknown --locked` | PASS |
+| `cargo test -p app-web --locked` | PASS（155 passed） |
+| `cargo clippy -p cad-app -p cad-host -p cad-ui-core --all-targets --locked -- -D warnings` | PASS |
+| `python3 scripts/check-i18n.py` / `check-file-size.py` / `check-architecture.py` | PASS |
+
+真实 RVT 临时探针（测试文件已删除，不进入仓库）：
+
+```text
+OPEN ok: entities=6932 elapsed=15.27s
+COMMAND returned in 58ms
+PROGRESS phase=classify done=7168/2187319 elapsed=5.07s
+PROGRESS phase=classify done=171008/2187319 elapsed=15.08s
+...（每 5 s 一次，持续到 100 s）
+PROGRESS phase=classify done=2181120/2187319 elapsed=100.22s
+DONE visible=27595 hidden=1871854 section=0 elapsed=107.48s
+```
+
+命令从“阻塞约 105 s”变为“58 ms 返回并持续报告进度”；总计算时间仍是约 107 s（隐藏线输出
+1.87 M 条 polyline），本轮没有优化算法或限制输出规模。
+
+### 证据边界
+
+- 上述数字是 Linux 本机 dev/test profile 的观测，不是 release 性能、GPU、像素或产品验收。
+- Windows/macOS/Android 只做了共享 crate 编译/契约；`dom-canvas` 只做了 wasm 编译与 host 测试，
+  **运行时 NOT VERIFIED**，且其内联路径没有进度重绘和中途取消。
+- 本轮没有运行全量 workspace 测试或全量门禁；未运行的项按 AGENTS 记 **NOT RUN**。

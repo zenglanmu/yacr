@@ -99,7 +99,22 @@ fn house_skp_make2d_writes_a_reopenable_ymodel() {
                 }),
             },
         )
-        .expect("MAKE2D");
+        .expect("MAKE2D starts");
+    // The command starts a background job; settle it exactly like the host tick.
+    let mut settled = false;
+    for _ in 0..120_000 {
+        match controller.poll_make2d_job() {
+            cad_app::host::Make2DJobPoll::Running => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            cad_app::host::Make2DJobPoll::Done { .. } => {
+                settled = true;
+                break;
+            }
+            other => panic!("MAKE2D did not settle: {other:?}"),
+        }
+    }
+    assert!(settled, "MAKE2D settled within the test budget");
 
     let drawing = controller
         .application

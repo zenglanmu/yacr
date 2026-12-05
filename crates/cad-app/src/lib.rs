@@ -177,6 +177,7 @@ pub use app_drawing_note::DrawNoteInput;
 pub use app_drawing_section::SectionViewInput;
 pub use app_extended_scale_list::ScaleListCommand;
 pub use app_make2d::Make2DInput;
+pub use app_make2d::{Make2DPhase, Make2DProgressSnapshot};
 pub use app_weldment::{
     weldment_cut_rows, WeldProfile, WeldProfileInput, WeldSymbol, WeldmentCutRow, WeldmentEndCap,
     WeldmentGusset, WeldmentMember, WeldmentWeld,

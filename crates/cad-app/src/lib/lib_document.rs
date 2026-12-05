@@ -254,6 +254,12 @@ pub struct Application {
     /// Booleans and repairs share one slot so they can never run at once; the
     /// host publishes the mesh only for a current, non-stale result.
     pub(crate) mesh_jobs: crate::tasks::MeshJobManager,
+    /// The single current background `MAKE2D` job.
+    ///
+    /// The worker owns a frozen document snapshot; the application commits the
+    /// flat polylines only when that snapshot is still current. One slot per
+    /// controller: starting another MAKE2D supersedes the old job.
+    pub(crate) make2d_jobs: crate::app_make2d::Make2DManager,
 }
 impl Default for Application {
     fn default() -> Self {

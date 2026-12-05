@@ -20,7 +20,16 @@ fn a_front_edge_is_visible_and_an_edge_behind_a_triangle_is_hidden() {
         (p(2.0, 2.0, 20.0), p(8.0, 2.0, 20.0)),
         (p(2.0, 2.0, 0.0), p(8.0, 2.0, 0.0)),
     ];
-    let output = hlr::classify(&edges, &axes, &occluder, 100.0, true);
+    let output = hlr::classify(
+        &edges,
+        &axes,
+        &occluder,
+        100.0,
+        true,
+        &mut |_, _| {},
+        &|| false,
+    )
+    .expect("not cancelled");
     assert_eq!(output.visible.len(), 1, "the front edge is one visible run");
     assert_eq!(output.hidden.len(), 1, "the back edge is one hidden run");
     assert!((output.visible[0][0][1] - 2.0).abs() < 1.0e-9);
@@ -36,7 +45,16 @@ fn an_edge_crossing_an_occluder_boundary_splits_into_visible_and_hidden_runs() {
         [p(6.0, 0.0, 10.0), p(6.0, 10.0, 10.0), p(4.0, 10.0, 10.0)],
     ];
     let edges = vec![(p(0.0, 2.0, 0.0), p(10.0, 2.0, 0.0))];
-    let output = hlr::classify(&edges, &axes, &occluder, 100.0, true);
+    let output = hlr::classify(
+        &edges,
+        &axes,
+        &occluder,
+        100.0,
+        true,
+        &mut |_, _| {},
+        &|| false,
+    )
+    .expect("not cancelled");
     assert_eq!(
         output.visible.len(),
         2,

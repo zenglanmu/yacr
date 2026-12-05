@@ -282,6 +282,12 @@ impl CadSession {
             .import_snapshot()
             .as_ref()
             .and_then(CadImportProgress::from_snapshot);
+        // A background MAKE2D projects its own live progress; the manager slot is
+        // the authority, so a finished job reports `null` immediately.
+        status.make2d_progress = self
+            .core
+            .make2d_progress()
+            .map(|snapshot| CadMake2DProgress::from_snapshot(&snapshot));
         // The live scene-painting state (progressive pages / upload gate / the
         // paused navigation gesture). Read from the render session handle the
         // shared host already owns, so no carrier has to project it separately.
