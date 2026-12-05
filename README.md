@@ -134,6 +134,11 @@ byte-for-byte so another tool's data is never re-compressed or lost.
   per entry, verified before decompression; a newer archive is refused with a
   stable reason instead of being half-read.
 
+The developer-facing format specification starts at [`docs/ymodel/`](docs/ymodel/README.md)
+(English; Chinese: [`docs/ymodel/zh-CN/`](docs/ymodel/zh-CN/README.md)): container and
+encoding, data model, versioning, save/recovery fidelity, connectors and a quick-reference
+table.
+
 ## Platforms
 
 | Platform | How to get it | Notes |

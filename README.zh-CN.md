@@ -102,6 +102,9 @@ SKP → 概念，STEP → 机械）。切换只改文档头——一个 revision
 - **有版本、有校验。** manifest 记录格式版本与每条目的摘要，解压前先校验；更新的归档按稳定
   原因拒绝，而不是读一半。
 
+面向开发者的格式说明从 [`docs/ymodel/zh-CN/`](docs/ymodel/zh-CN/README.md) 开始（英文主页见
+[`docs/ymodel/`](docs/ymodel/README.md)）：容器与编码、数据模型、版本、保存/恢复保真、连接器与速查表。
+
 ## 平台
 
 | 平台 | 怎么拿到 | 说明 |

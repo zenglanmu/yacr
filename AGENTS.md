@@ -440,7 +440,8 @@ tag 的 Release）；`web-deploy` 也只在该事件下把 `apps/app-web/dist-ui
 
 `docs/architecture.md`（边界/不变量）、`docs/core-invariants.md`、`docs/handoff-archive/`（逐轮交接，
 按月份分文件并带条目索引；新条目追加到当月文件，截至 2026-11-17 的 `docs/handoff.md` 内容已整体迁入）、
-`docs/compatibility.md`（能力表）、`docs/dgn.md`（DGN V7/V8 导入边界）、
+`docs/compatibility.md`（能力表）、`docs/ymodel/`（`.ymodel` 格式英文主页；中文见
+`docs/ymodel/zh-CN/`）、`docs/dgn.md`（DGN V7/V8 导入边界）、
 `docs/3d-solidcore-and-mesh-import.md`（solidcore 接入收益、代码改动与 SKP/STL 映射）、
 `docs/testing-dwg.md`、`docs/react-linux-app.md`、
 `docs/android-host.md`、`docs/windows-app.md`、`docs/macos-app.md`、`docs/xref.md`、`docs/ci.md`
