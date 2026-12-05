@@ -52,6 +52,14 @@ ADR 0027。
    不得静默成功。当前只在 Linux 环境做运行/契约验证；Windows/macOS/Android/Web 的结论只能写
    “仅编译 / 仅契约 / NOT VERIFIED”，不得写成已验收；这些结论记在内部文档与下方平台表，
    UI/发行说明只保留状态标签。
+10. **长耗时任务必须有进度设计**：预期可能达到秒级、或耗时随模型/文件规模无界增长的命令、
+    导入、导出、布尔、投影、重建等，不得在 owner tick 或 UI 线程同步执行。`native-below`
+    放后台 worker（可取消，完成后按 `SceneIdentity`/stamp 复核再提交）；`dom-canvas` 没有
+    OS 线程时，内联例外必须显式建模并写清阻塞与预算边界，**不得**伪装成有进度。运行时用
+    additive `cad_status.*Progress`（稳定的 `phase` + 真实 `done/total`；未知/未测量时
+    indeterminate）暴露进度，终态必须有 success/failed/stale/cancelled 状态；UI 同时显示
+    实时进度和完成提示。新增路径必须覆盖“命令先返回、进度存在、终态提交/丢弃”的契约测试，
+    避免操作系统把无响应窗口提示或杀死。
 
 ## 分层与边界（`scripts/check-architecture.py` 强制）
 
