@@ -118,6 +118,23 @@ export function isAttributeDisplayArgument(text: string): boolean {
   return ['NORMAL', 'N', 'ON', 'OFF'].includes(text.trim().toUpperCase());
 }
 
+/**
+ * `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the whole remainder is one path.
+ *
+ * There is no second argument, so a path with spaces is legal and every byte
+ * after the selector belongs to it. The host grammar
+ * (`parse_attribute_file_argument`) takes the trimmed remainder, refuses an
+ * empty path or one containing NUL, and requires the extension to be `.csv`
+ * (case-insensitive). The same shape is checked here: the host still owns the
+ * `attout.path`/`attin.path` refusal, the file access and the
+ * `unsupported-runtime: attout`/`attin` capability answer, so nothing is
+ * resolved or stat'ed locally.
+ */
+export function isAttributeFilePathArgument(text: string): boolean {
+  const path = text.trim();
+  return path.length > 0 && !path.includes('\0') && /\.csv$/i.test(path);
+}
+
 /** The typed-argument spec rows `argument-commands.ts` spreads into its table. */
 export const ATTRIBUTE_ARGUMENT_COMMANDS = Object.freeze({
   ATTDEF: Object.freeze({ parse: isAttributeDefinitionArgument }),
@@ -131,4 +148,9 @@ export const ATTRIBUTE_ARGUMENT_COMMANDS = Object.freeze({
   ATTSYNC: Object.freeze({ parse: isAttributeSyncArgument }),
   BATTORDER: Object.freeze({ parse: isAttributeOrderArgument }),
   ATTDISP: Object.freeze({ parse: isAttributeDisplayArgument }),
+  // The file half of the family. The typed path is the only form; a bare
+  // selector keeps the Wave-5 named refusal, so `requiresArgument` makes
+  // admission answer the shared `command.unsupported` before IPC.
+  ATTOUT: Object.freeze({ parse: isAttributeFilePathArgument, requiresArgument: true }),
+  ATTIN: Object.freeze({ parse: isAttributeFilePathArgument, requiresArgument: true }),
 });

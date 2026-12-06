@@ -2,6 +2,7 @@
 // host share, plus the case-preserving tail table.
 import { hatchEditArgumentCarriesPath } from './argument-hatchedit.ts';
 import { linetypeCreateCarriesDescription } from './argument-extras-grammar.ts';
+import { isAttributeFilePathArgument } from './argument-attribute-grammar.ts';
 
 /** A typed command line split into its base name and its argument. */
 export interface SplitCommandText {
@@ -64,6 +65,10 @@ export function splitCommandText(text: unknown): SplitCommandText {
  * * `TABLEEXPORT <path.csv>`: the tail is one opaque host-written path (the host
  *   resolves the one selected table and writes the CSV). It may contain spaces,
  *   so the whole remainder is preserved.
+ * * `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the tail is one opaque host
+ *   read/written path with no second argument. A path with spaces is legal, and
+ *   upper-casing it would address a different file on a case-sensitive
+ *   filesystem, so the whole remainder is preserved.
  * * `LINETYPE`/`-LINETYPE CREATE … DESCRIPTION <text>`: only the `CREATE` form
  *   with a `DESCRIPTION` is a content tail (the description is stored). The
  *   `SET`/`DELETE` tails are names the host matches, so they keep the shared
@@ -77,6 +82,8 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   HATCHEDIT: hatchEditArgumentCarriesPath,
   TOLERANCE: () => true,
   TABLEEXPORT: () => true,
+  ATTOUT: isAttributeFilePathArgument,
+  ATTIN: isAttributeFilePathArgument,
   LINETYPE: linetypeCreateCarriesDescription,
   '-LINETYPE': linetypeCreateCarriesDescription,
   '-PARAMETERS': () => true,

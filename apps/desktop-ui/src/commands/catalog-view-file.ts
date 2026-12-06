@@ -158,8 +158,9 @@ export const VIEW_FILE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   // The 2026-11-09 Wave 5 batch, updated by ADR-0055 M3: ATTDISP is the
   // session attribute-display setting; BATTMAN/BATTORDER report/rewrite
   // attributes and the XREF family stays read-only; the in-drawing attribute
-  // commands are real writes, while the file lanes (ATTIN/ATTOUT/ATTEXT/
-  // EATTEXT) remain named refusals. Appended last so no shipped row moves.
+  // commands are real writes, and ATTOUT/ATTIN are the typed CSV file lanes
+  // (read-only export and one-transaction import). ATTEXT/-ATTEXT/EATTEXT/
+  // -EATTEXT remain named refusals. Appended last so no shipped row moves.
   { id: 'ATTDISP', labelKey: 'draw.kind.attdisp', icon: 'properties', group: 'view' },
   { id: 'BATTMAN', labelKey: 'draw.kind.battman', icon: 'properties', group: 'properties' },
   { id: 'BATTORDER', labelKey: 'draw.kind.battorder', icon: 'properties', group: 'properties' },

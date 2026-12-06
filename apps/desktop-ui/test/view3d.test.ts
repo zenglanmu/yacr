@@ -197,9 +197,14 @@ test('standard views and the 3D toggles need an open drawing, with a real reason
     // A document-scoped command with a selection precondition is admitted only
     // once a document **and** enough objects are selected; `loaded` has no
     // selection, so those rows answer `unavailable` with their own hint. Every
-    // other row is admitted as soon as a document is open.
+    // other row is admitted as soon as a document is open, except a typed-only
+    // selector (`ATTOUT`/`ATTIN`): its bare form is not a command, so admission
+    // answers the shared `command.unsupported` even with a drawing open.
     const requirement = SELECTION_REQUIREMENTS[id];
-    const expected = requirement && requirement.count > 0 ? 'unavailable' : 'admitted';
+    const typedOnly = id === 'ATTOUT' || id === 'ATTIN';
+    const expected = typedOnly
+      ? 'unsupported'
+      : requirement && requirement.count > 0 ? 'unavailable' : 'admitted';
     assert.equal(admitCommandText(id, { status: loaded }).kind, expected, id);
     assert.equal(admitCommandText(id, { status: empty }).kind, 'unavailable', id);
     assert.equal(admitCommandText(id, { status: null }).kind, 'unavailable', id);

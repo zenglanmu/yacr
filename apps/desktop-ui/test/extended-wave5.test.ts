@@ -3,10 +3,11 @@
 // Thirty names are wired into the chrome so the command line can complete them:
 // one **session token** (ATTDISP), six **read-only reports** (BATTMAN,
 // BATTORDER, XREF, -XREF, EXTERNALREFERENCES, EXTERNALREFERENCESCLOSE),
-// nine **real attribute commands** (ATTDEF through GATTE), thirteen **named
-// refusals** (the file lanes plus XDATA/xref attachment) and one **chrome-local
-// panel** (CLASSICXREF). The Rust lane is
-// the behaviour authority; this suite pins only the user-facing surface: one
+// eleven **real attribute commands** (ATTDEF through GATTE plus the typed
+// ATTOUT/ATTIN CSV file lanes), eleven **named refusals** (ATTEXT/EATTEXT and
+// XDATA/xref attachment) and one **chrome-local panel** (CLASSICXREF). The Rust
+// lane is the behaviour authority; this suite pins only the user-facing
+// surface: one
 // catalog row each, real label and hint keys in both catalogs, membership in the
 // host vocabulary mirror, and the "needs an open drawing" rule with no capability
 // gate.
@@ -30,14 +31,16 @@ const REPORTS = [
 
 // ADR-0055 M3: the in-drawing attribute family is real now. Each name is a
 // canonical selector; the bare form is a report/sync and the typed line writes.
+// ATTOUT/ATTIN are the file lanes: they are typed-only, so their admitted form
+// carries a `.csv` path.
 const ATTRIBUTE_COMMANDS = [
   'ATTDEF', '-ATTDEF', 'ATTEDIT', '-ATTEDIT', 'ATTIPEDIT', 'EATTEDIT',
-  'ATTREDEF', 'ATTSYNC', 'GATTE',
+  'ATTREDEF', 'ATTSYNC', 'GATTE', 'ATTOUT', 'ATTIN',
 ];
 
-// The six file lanes remain a separate implementation slice.
+// The extraction lanes and XDATA/xref attachment remain a separate slice.
 const REFUSALS = [
-  'ATTIN', 'ATTOUT', 'ATTEXT', '-ATTEXT', 'EATTEXT', '-EATTEXT', 'XDATA',
+  'ATTEXT', '-ATTEXT', 'EATTEXT', '-EATTEXT', 'XDATA',
   'XBIND', '-XBIND', 'XATTACH', 'ATTACH', '-ATTACH', 'XOPEN',
 ];
 
@@ -45,6 +48,14 @@ const REFUSALS = [
 const LOCAL = ['CLASSICXREF'];
 
 const BATCH = [...TOKEN, ...REPORTS, ...ATTRIBUTE_COMMANDS, ...REFUSALS, ...LOCAL];
+
+// `ATTOUT`/`ATTIN` are typed-only: their bare selector keeps the host's Wave-5
+// named refusal, so admission answers `command.unsupported` and the line that
+// really runs must carry the `.csv` path.
+const TYPED_ONLY: Record<string, string> = {
+  ATTOUT: 'ATTOUT values.csv',
+  ATTIN: 'ATTIN values.csv',
+};
 
 const DOC = { documentLabel: 'drawing.dwg', loading: false };
 const NO_DOC = { documentLabel: null, loading: false };
@@ -125,8 +136,14 @@ test('the remaining file lanes still say they are named refusals', async () => {
 test('the Wave 5 names are advertised and admitted with a drawing', () => {
   for (const id of BATCH) {
     assert.equal(isSupportedCommand(id), true, `${id} must be in the loaded vocabulary`);
-    const admission = admitCommandText(id, { status: DOC });
-    assert.deepEqual(admission, { kind: 'admitted', command: id, reasonKey: null }, id);
+    const line = TYPED_ONLY[id] ?? id;
+    const admission = admitCommandText(line, { status: DOC });
+    assert.deepEqual(admission, { kind: 'admitted', command: line, reasonKey: null }, id);
+    if (TYPED_ONLY[id]) {
+      // The bare selector is not a command; the host's bare fallback is a
+      // named refusal, so the chrome refuses it with the shared key.
+      assert.equal(admitCommandText(id, { status: DOC }).kind, 'unsupported', `${id} is typed-only`);
+    }
   }
 });
 
