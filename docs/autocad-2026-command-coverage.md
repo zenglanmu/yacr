@@ -47,6 +47,19 @@
 
 > **2026-11-24 增补（图层选择收口：`LAYCUR` / `LAYMCH` / `-LAYMCH` / `LAYMCUR` / `LAYERPMODE`）**：`LAYCUR`/`LAYMCH` 的实体层写入从「仅模型空间」扩到**模型空间与任一图纸布局的顶层对象**（含顶层 `INSERT`，只改参照自身的 `layer`，块成员不动）；嵌套块成员/块定义成员/子图元仍按名拒绝（无 in-place 块编辑会话，改块定义会影响所有实例）。`LAYMCUR` 改用与 `LAYLCK`/`LAYFRZ` 相同的 `layer_named_by` 规则，接受图纸空间、块定义成员与嵌套拾取的有效层。`LAYERPMODE` 按 AutoCAD 的「存于图纸」语义落到文档头 `document.json` → `variables.layer_pmode`：默认 ON 不写键（旧档逐字节不变），`OFF` 写入 false，一条 header-only revision、无撤销；`LAYERP` 快照推送直接读该文档值，不再有会话副本。五个官方名字因此晋升**完整实现**（`-LAYMCH` 是 `LAYMCH` 的同一实现）。合计 **287 完整 + 692 部分 / 979 已实现**；证据仅 Linux Rust 契约（`laycur`/`laymch`/`laymcur`/`layerpmode`/`layerstate` + 快照往返），GUI/GPU/像素/真机 NOT VERIFIED。
 
+> **2026-12-06 增补（2D 收口与 UI 接线，不改变 979 已实现 / 289 完整 / 690 部分）**：
+> `SELECTSIMILAR` 默认改为 AutoCAD `SELECTSIMILARMODE` 130（Layer + Name），新增 Linetype scale / Plot style
+> 维度并把块成员按 INSERT 有效图层比较（实体级 plot style 未建模，只比较有效层名）；`SSX FLAG` 实现为 DXF
+> 组 66 attributes-follow（含 `Compound` 递归与模板 seed），`THICKNESS`/`VECTOR` 仍具名拒绝；`REVCLOUD` 新增
+> typed 坐标构造 `RECT|RECTANGULAR <p1> <p2>`、`POLY|POLYGONAL <p...> [CLOSE] [ARC <n>]`、
+> `FREEHAND <p...> [CLOSE] [ARC <n>]`（无坐标形态保持选择派生，`Calligraphy` 仍架构级未实现）；
+> `GEOMCONSTRAINT CONCENTRIC` 与两点 `DIMCONSTRAINT ALIGNED|DISTANCE <v>` 接线（两条 LINE 的形式仍具名拒绝，
+> 避免端点对漂移）；`CLASSICGROUP` 面板补 create/rename/delete/逐成员 remove/按组选中成员（仍缺口：无
+> “把当前选择加入编组”控件，宿主不暴露选择 id）；机械/概念域把 Smart Dimension、Sweep、Section Properties、
+> Material/Appearance、Outliner、More mates 从 pending 接到已实现命令或现有托盘。计数不变：`CLASSICGROUP`、
+> `SSX`、`REVCLOUD`、`DIMCONSTRAINT`/`GEOMCONSTRAINT` 仍有写明的界。证据仅 Linux Rust/前端契约，
+> GUI/GPU/像素/真机 NOT VERIFIED。
+
 ## 状态口径
 
 - **已实现**：可键入的命令路径存在，行为落库/落会话状态；未支持选项显式拒绝。
@@ -281,9 +294,10 @@
   `MIRROR`（`MIRRTEXT=1` 字形镜像）与 `EXPLODE`（`EXPMODE`/`EXPLMODE` 会话通道）已于
   2026-11-24 补齐并晋升为**完整实现**。
 - P3 **已完成**（2026-11-09）：按严格口径 3 条晋升（`OVERKILL` `AUDIT` `QDIM`）；其余保留
-  `部分实现`：`HATCHEDIT`（`Add/Remove Boundaries`）、
-  `SSX`（实体标志位/厚度/挤出）、`DIMTEDIT`（字形级对齐）、`REVCLOUD`（`Calligraphy`）、
-  `TEXTMASK`（`3dface`/`Solid`）。`TXT2MTXT` 的 `UNIFORM` 行距 2026-11-15 已实现并晋升为**完整实现**。
+  `部分实现`：`SSX`（`THICKNESS`/`VECTOR`；`FLAG` 已于 2026-12-06 实现）、
+  `DIMTEDIT`（字形级对齐）、`REVCLOUD`（`Calligraphy`）、
+  `TEXTMASK`（`3dface`/`Solid`）。`TXT2MTXT` 的 `UNIFORM` 行距 2026-11-15 已实现并晋升为**完整实现**；
+  `HATCHEDIT` 的 `Add/Remove Boundaries` 已实现并计入完整实现（本段历史表述已过期）。
 - P4 **基础完成**（2026-11-10）：`cad-history` 的 `LayerPatch` + 应用器已落地；`LAYDEL`/`-LAYDEL`、`LAYMRG`/`-LAYMRG`、`LAYFRZ`、`LAYLCK`、`LAYULK`、`LAYTHW`、`RENAME`/`-RENAME`、`LAYERSTATE RESTORE` 的图层表写入均纳入 `DrawingUndoRecord`（一条事务/一步撤销）。仍保留图纸空间/块内实体与 Settings 选项边界，故仍为**部分实现**，没有把边界算作完成。
 - P4 **部分推进**（2026-11-15）：`LAYDEL`/`-LAYDEL` 补齐**图纸布局与块定义内实体**（`cad-db` 单一 `entities` 表按 `layer` 过滤）并剪除各图纸视口的该层 `layer_overrides` 键，实体补丁 + 布局补丁 + 层行一条事务/一步撤销 ⇒ 两条晋升为**完整实现**；`laydel.layer_in_use` 拒码随之删除。同一轮 `LAYTHW` 补齐**每个图纸布局/视口的冻结覆盖**（`layer_overrides` 中 `true` 项清除；显式 `false` 覆盖、视口裁剪/矩阵与 `frozen_in_new_viewport` 保留），层补丁 + 布局补丁一条事务/一步撤销 ⇒ 也晋升为**完整实现**（旧文档「本构建无视口模型」的借口经测试证伪：旧实现下 2 个新测试确实失败）。同一轮 `RENAME`/`-RENAME` 补齐 **`LINETYPE` kind**：改名在 `cad-db` 的单次校验写入内把层属性/实体属性的引用一并级联（一次 revision、一次 `ChangeSet`），撤销/重做对称 ⇒ 两条晋升为**完整实现**；`Continuous` 不可改名、创建/删除线型仍不支持。同一轮 `LAYMRG`/`-LAYMRG` 补上**各图纸视口 `layer_overrides` 的源层键剪除**（此前会留下指向已删层的死键，且 `layout_patches` 硬编码为空），与实体/层行同一条记录 ⇒ 两条晋升为**完整实现**（交互 Settings 属全局范围；目标固定为当前层是声明的偏离）。仍保留 `LAYFRZ`/`LAYLCK`/`LAYULK` 的界（视口级冻结标记 + 嵌套/xref 拾取），故 P4 未整体完成。
 - P5 **部分完成**（2026-11-10）：`cad-db` 布局/视口写 API + `LayoutPatch` 已落地；`LAYOUT` 的 `NEW/RENAME/DELETE`、`LAYOUTMERGE`（升为**已实现**）、`LAYOUTWIZARD` 的布局创建、`VPORTS`/`-VPORTS`、`VPCLIP RECT`、`VPSCALE`、`PAGESETUP`/`-PAGESETUP`、`PSETUPIN`/`-PSETUPIN`、`MVIEW`、`LAYOUTWIZARD` 纸张已真实写入并一条事务/一步撤销。`CLIP`/`CLIPIT` 2026-11-15 从具名拒绝改为真实命令（两条晋升为**完整实现**）；`STRETCH` 的多边形/lasso 交互捕获接线（晋升为**完整实现**）；`JOIN` 为 `Spline` 增加 `closed` 标志（DXF 70 bit 1 往返 + 闭环出图）并让 `JOIN CLOSE` 的混合 SPLINE 真正闭合（晋升为**完整实现**）。`LAYOUTWIZARD` 2026-11-15 补齐**等分格视口排列**（`ARRANGE`，复用 `VPORTS` 的网格助手并铺在本次 Authored 纸张上）⇒ 晋升为**完整实现**（打印设备/打印样式/标题栏与交互提示属全局范围，逐条具名报告）。仍保留 `MVSETUP`、跨文件页面设置、视口选择与多边形裁剪边界；`VPMAX`/`VPMIN` 仍是会话标记。每批落地后更新本表、总计与 `docs/compatibility.md`，并单独提交。
@@ -322,6 +336,7 @@
 | M1t 图层选择收口 | `LAYCUR`/`LAYMCH`/`-LAYMCH`/`LAYMCUR` 支持模型空间与图纸布局的顶层对象（含顶层 INSERT）；`LAYERPMODE` 改为文档头设置并持久化（只有 OFF 写入 `document.json`，旧档逐字节不变） | **已合并**（+5 complete；嵌套块成员/块定义成员/子图元仍按名拒绝，交互 Select objects 属全局范围） |
 | M1u 严格收口 B7a | `PYRAMID` 的 `Top radius` 截断（`PyramidNgonFrustum` + 同一 `ngon_ring`/authored 平面 B-rep，`0`=顶点、等半径 `pyramid.equal_radii`、越界 `pyramid.top_radius`）；`DIMREASSOC` 恢复被覆盖的标注文字到测量值（预选、逐实体报告、无覆盖不写、非标注写前拒绝、一条事务/一步撤销） | **已合并**（+2 complete；`PYRAMID` 剩余 `Edge`/已有多边形作底与 `DIMREASSOC` 的源对象关联同为 ADR 全局范围） |
 | M5 其他面板 | 发布/传递/标准/CUI/点云/PDF 底图 | 分析完成；多数是 `L`/架构级缺口，按 ADR/子系统逐个评估 |
+| M1v 2D 收口/接线（2026-12-06） | `SELECTSIMILAR` 默认与图层属性、`SSX FLAG`、`REVCLOUD` typed 坐标、`GEOMCONSTRAINT CONCENTRIC` + 两点 `DIMCONSTRAINT ALIGNED/DISTANCE`、UI 接线（CLASSICGROUP/机械/概念） | **已合并**（无 complete 计数变化；`CLASSICGROUP` 面板仍 partial，缺 `GROUPEDIT ADD` 当前选择；两 LINE 距离仍具名拒绝） |
 
 **已明确的诚实缺口**：`ARCHIVE`、`STANDARDS`、`CHECKSTANDARDS`、全部 `CUI*`、`CUSTOMIZE` 仍是
 架构级未建模（sheet set / DWS / CUIx），不得靠改状态凑数；点云/PDF 内容与约束求解器属于新子系统，
@@ -569,7 +584,7 @@
 | `CHSPACE` | 完整实现 | 模型↔图纸按**活动视口已解析变换**（`to_paper`/`to_model`，与显示同一解析）改写几何并重指 space，一条事务/一步撤销；无选择/无图纸/无可用视口/视口实体/跨空间混合选择/块内成员/无法精确变换的种类（`MULTILEADER`/`SHAPE`/`OPAQUE`/`COMPOUND`）/标注（本构建无关联模型，无法排除跨空间依赖）逐条具名拒绝且不写 |
 | `CHURLS` | 部分实现 | 具名拒绝（`churls.unsupported: this build has no hyperlink storage model`）。 |
 | `CIRCLE` | 已实现 | — |
-| `CLASSICGROUP` | 部分实现 | chrome 面板：列出文档持久编组（`tables/groups.json`）与成员实体 id，行聚焦/展开/关闭；面板无 create/delete/rename/add/remove 控件，“按组选择成员”因无宿主替换选择路径仍禁用 |
+| `CLASSICGROUP` | 部分实现 | chrome 面板：列出文档持久编组（`tables/groups.json`）与成员实体 id，行聚焦/展开/关闭；create（`GROUP CREATE`，捕获当前选择）/rename/delete/逐成员 remove 走真实命令，按组选中成员走 `cad_select_entities`（空组、嵌套实例路径、非安全十进制 id 按名拒绝并显示宿主原文） | 面板无“把当前选择加入已有编组”的控件：`cad_status` 不暴露当前选择 id，无法构造 `GROUPEDIT ADD`；无面板内对话框（全局交互范围） |
 | `CLASSICIMAGE` | 部分实现 | chrome 面板：只读列出 IMAGE 实体（id/空间/file key/pixels/可见/clip 摘要），行聚焦/关闭；attach/clip/adjust 仍是独立命令 |
 | `CLASSICINSERT` | 已实现 | chrome 面板：列出真实块定义（名称/成员数/基点），插入动作走既有 `INSERT` 点位+名称流程（面板在宿主确认文字步后提交块名）；无块元数据的定义不可插入（不伪造基点） |
 | `CLASSICLAYER` | 部分实现 | chrome 本地选择子：打开现有图层面板；紧凑布局像 LAYER 一样拒绝。 |
@@ -1084,7 +1099,7 @@
 | `REPURLS` | 部分实现 | 具名拒绝（`repurls.unsupported: no hyperlink storage model`）。 |
 | `RESETBLOCK` | 部分实现 | 具名拒绝（`resetblock.unsupported`）：本构建无动态块参数重置 API。 |
 | `RESUME` | 部分实现 | 具名拒绝（`resume.unsupported: no script-file engine`）。 |
-| `REVCLOUD` | 部分实现 | `Object`/`Rectangular`/`Polygonal`/`Freehand`/`Arc Length`/`Style`/`Modify`；弧长按 payload → 会话 `REVCLOUDPROPERTIES` token → 5% 替代顺序；`Calligraphy` 未建模 |
+| `REVCLOUD` | 部分实现 | `REVCLOUD RECT|RECTANGULAR <x1,y1> <x2,y2> [ARC <n>]`、`POLY|POLYGONAL <x1,y1> ... [CLOSE] [ARC <n>]`、`FREEHAND <x1,y1> ... [CLOSE] [ARC <n>]` 直接用坐标构造且不读取选择；无坐标的 RECT/POLY/FREEHAND 与 `Object`/`Modify`/`Arc Length`/`Style` 保持原有选择派生路径；弧长按 payload → 会话 `REVCLOUDPROPERTIES` token → 5% 替代顺序；`Calligraphy` 未建模 |
 | `REVCLOUDPROPERTIES` | 已实现 | `REVCLOUDPROPERTIES <arc-length>`（有限 > 0）写会话 token，`REVCLOUD` 真实消费并改变弧长；bare 为只读报告 |
 | `REVERSE` | 部分实现 | 仅 LINE/LWPOLYLINE/SPLINE，当前选择为全部输入；无交互拾取提示，无螺旋/3D 变体 |
 | `REVERT` | 部分实现 | 具名拒绝（`revert.unsupported`）：本构建无重新打开源文件的路径。 |
@@ -1149,7 +1164,7 @@
 | `SPLINE` | 已实现 | fit 点法 + **CV 法**（degree 2/3，显式或简写 knots/weights）；`Close`/`Tangency`/`Knots` 参数化/`Object` 未建模 |
 | `SPLINEDIT` | 部分实现 | 具名拒绝（`splinedit.unsupported`）：无 NURBS 编辑面。 |
 | `SPOTLIGHT` | 部分实现 | 具名拒绝（`spotlight.unsupported: no 3D light model`）。 |
-| `SSX` | 部分实现 | Express **筛选表构建器**（不是 SELECTSIMILAR）：`BLOCK`/`COLOR`/`ENTITY`/`LAYER`/`LTYPE`/`STYLE`/`PICK`/`CLEAR`，单值覆盖/移除；模板来自当前选择；仅当前空间；替换选择；只读；**`FLAG`/`THICKNESS`/`VECTOR` 未建模**（实体标志位/厚度/挤出）⇒ 具名拒绝 |
+| `SSX` | 部分实现 | Express **筛选表构建器**（不是 SELECTSIMILAR）：`BLOCK`/`COLOR`/`ENTITY`/`LAYER`/`LTYPE`/`STYLE`/`FLAG`/`PICK`/`CLEAR`，单值覆盖/移除；`FLAG` 是 DXF 组 66 attributes-follow（带属性值的 INSERT，含 `Compound` 递归，模板 seed 读取同一谓词）；模板来自当前选择；仅当前空间；替换选择；只读 | `THICKNESS`/`VECTOR` 仍未建模（实体厚度/挤出矢量）⇒ `ssx.thickness_not_modelled`/`ssx.vector_not_modelled` 具名拒绝；无 Previous 选择集，映射为替换当前选择 |
 | `STANDARDS` | 部分实现 | 具名拒绝（`standards.unsupported: no CAD standards (DWS) model`）。 |
 | `STATUS` | 完整实现 | base/limits 现在报告真实存储值（`status.limits_base`）或按名声明缺值（`status.not_stored`）；创建/编辑时间与内存仍 `status.not_tracked` |
 | `STLOUT` | 部分实现 | 具名拒绝（`stlout.unsupported: STL export is not implemented`）。 |
@@ -2384,7 +2399,7 @@
 | `MTEXT` | 部分 | **两角宽度模型** + 终端文本；**旋转取 `textRotation`**（同上，度→弧度一次）、**附着取 `mtextAttachment`**（闭集 `1..=9` 的 3×3 网格：`1..=3` top / `4..=6` middle / `7..=9` bottom，每行左/中/右——`h = (code−1) % 3`、`row = (code−1)/3`，**永不产出 `TextAlignV::Baseline`**；默认 `1` 左上），越界 code 与非有限旋转**按名拒绝**、不钳制；**仍未实现**：行距、分栏、背景填充、绘制方向、绘制流程内 MTEXT 对话框 |
 | `TEXTEDIT` | 部分 | 拾取一个文本 → **预填当前串** → 整串替换；无光标级编辑、不解析 MTEXT 标记（MLEADER 三条入口已接） |
 
-| `REVCLOUD` | 部分 | **对象模式 v1（2026-11-07）**：恰好 1 条选中的**闭合、全直线段** LWPOLYLINE；每条边换成一段**向外**弧（bulge 幅度 `0.5`，sweep ≈ 106.26°；CCW 环取 `+0.5`、CW 取 `-0.5`，符号由 `cad_geometry` 的 bulge 约定决定），实体**原地重写**、一条事务/一步撤销。**按名拒绝**：开放折线、已有 bulge、非折线、`+Z` 外/非有限/零面积、多选或空选。**未实现**：矩形/多边形交互绘制、`Arc length` 参数、对象拾取模式、AutoCAD 的弧长/弦长样式选项 |
+| `REVCLOUD` | 部分 | **2026-12-06 更新**：新增 typed 坐标构造 `RECT|RECTANGULAR <x1,y1> <x2,y2> [ARC <n>]`、`POLY|POLYGONAL <x1,y1> ... [CLOSE] [ARC <n>]`、`FREEHAND <x1,y1> ... [CLOSE] [ARC <n>]`（见主表）。既有 Object 模式接受开放/闭合 LWPOLYLINE、CIRCLE、整/部分 ELLIPSE 与 SPLINE，bulge 路径按段采样；`ARC <n>` 与 `REVCLOUDPROPERTIES` token 均被消费。**未实现**：`Calligraphy`（多段线无样式字段，架构级）；交互绘制/对象拾取提示属全局交互范围。 |
 
 | `TRACE` | **同名不同义（不计入）** | AutoCAD 2026 的 `TRACE` 是**协作追踪**（打开/管理 trace）；本构建同名命令是**旧式宽线带**（闭合 4 顶点 LWPOLYLINE），语义不同，**不计入覆盖** |
 
