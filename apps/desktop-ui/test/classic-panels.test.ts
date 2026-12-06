@@ -110,7 +110,11 @@ test('the classic words are chrome-local selectors and their keys exist', async 
     'classicinsert.title', 'classicinsert.subtitle', 'classicinsert.action.insert',
     'classicinsert.refusal.no_metadata', 'classicinsert.refusal.no_document',
     'classicgroup.title', 'classicgroup.subtitle', 'classicgroup.showMembers',
-    'classicgroup.refusal.select',
+    'classicgroup.create.title', 'classicgroup.create.name', 'classicgroup.create.action',
+    'classicgroup.action.rename', 'classicgroup.action.delete', 'classicgroup.action.remove',
+    'classicgroup.action.select', 'classicgroup.refusal.no_members',
+    'classicgroup.refusal.instance_path', 'classicgroup.refusal.unsafe_id',
+    'classicgroup.select_failed',
     'classicimage.title', 'classicimage.subtitle', 'classicimage.space.paper',
     'classicimage.clip',
   ];

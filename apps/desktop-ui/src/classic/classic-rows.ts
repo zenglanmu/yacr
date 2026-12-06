@@ -2,8 +2,8 @@
 //
 // Every row comes from `cad_status` and nothing is synthesized: a block without
 // stored metadata stays unnamed (its Insert action is disabled with a stable
-// reason), a group lists exactly the captured `EntityGroups` members, and an
-// image row is one real `IMAGE` entity in its real space.
+// reason), a group lists exactly the persisted `tables/groups.json` members, and
+// an image row is one real `IMAGE` entity in its real space.
 
 import { blocksOf, groupsOf, imagesOf } from '../cad/cad-status.ts';
 import type {
@@ -26,7 +26,7 @@ export function blockRows(status: Partial<CadStatus> | null | undefined): readon
   }));
 }
 
-/** The session's entity groups, in creation order. */
+/** The drawing's persisted entity groups (`tables/groups.json`), in table order. */
 export function groupRows(status: Partial<CadStatus> | null | undefined): readonly CadGroupStatus[] {
   return groupsOf(status);
 }

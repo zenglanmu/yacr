@@ -105,7 +105,7 @@ export const CLASSICXREF_COMMAND = 'CLASSICXREF';
 /** The typed word that opens the classic block-insertion panel. */
 export const CLASSICINSERT_COMMAND = 'CLASSICINSERT';
 
-/** The typed word that opens the classic session-group panel. */
+/** The typed word that opens the classic document-group panel. */
 export const CLASSICGROUP_COMMAND = 'CLASSICGROUP';
 
 /** The typed word that opens the classic raster-image panel. */

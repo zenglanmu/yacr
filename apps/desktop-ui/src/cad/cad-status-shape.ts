@@ -144,7 +144,7 @@ export interface CadStatus {
   readonly references?: readonly CadReferenceStatus[];
   /** Drawing block definitions; absent means `[]`. */
   readonly blocks?: readonly CadBlockStatus[];
-  /** Session-only entity groups; absent means `[]`. */
+  /** Persisted document groups (`tables/groups.json`); absent means `[]`. */
   readonly groups?: readonly CadGroupStatus[];
   /** Document named views (`tables/views.json`); absent means `[]`. */
   readonly views?: readonly CadViewStatus[];
@@ -181,7 +181,7 @@ export function blocksOf(status: Partial<CadStatus> | null | undefined): readonl
   return status?.blocks ?? [];
 }
 
-/** The session's entity groups; an omission is an empty list. */
+/** The drawing's persisted entity groups; an omission is an empty list. */
 export function groupsOf(status: Partial<CadStatus> | null | undefined): readonly CadGroupStatus[] {
   return status?.groups ?? [];
 }

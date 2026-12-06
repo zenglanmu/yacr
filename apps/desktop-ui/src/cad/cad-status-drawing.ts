@@ -41,7 +41,7 @@ export interface CadBlockStatus {
   readonly basePoint: WorldPoint | null;
 }
 
-/** One captured member reference of a session group. */
+/** One persisted member reference of a document group. */
 export interface CadGroupMember {
   /** The entity id as a decimal string (a `u128` never loses precision). */
   readonly entityId: string;
@@ -49,7 +49,7 @@ export interface CadGroupMember {
   readonly instancePath: readonly string[];
 }
 
-/** One session-only entity group (`cad_status.groups[]`). */
+/** One persisted document group (`cad_status.groups[]`, `tables/groups.json`). */
 export interface CadGroupStatus {
   readonly name: string;
   readonly memberCount: number;

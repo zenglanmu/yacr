@@ -1,7 +1,7 @@
 // Pure model for the BIM left dock's two palettes.
 //
 // Everything here is plain data derived from the host's `cad_status`: the
-// selection rows, the layout tabs, block definitions, session groups and
+// selection rows, the layout tabs, block definitions, document groups and
 // external references. No React, no DOM and no writes live in this module, which
 // is what lets the Node contract test exercise the tree/filter/grouping helpers
 // without a renderer.

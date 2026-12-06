@@ -276,9 +276,10 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   { id: 'QDIM', labelKey: 'draw.kind.qdim', icon: 'dimlinear', group: 'annotate' },
   { id: 'DIMJOGLINE', labelKey: 'draw.kind.dimjogline', icon: 'dimlinear', group: 'annotate' },
   { id: 'DIMBREAK', labelKey: 'draw.kind.dimbreak', icon: 'trim', group: 'annotate' },
-  // The 2026-11-07 annotation/group batch. The group commands are session-only
-  // command-line forms; QLEADER/LEADER create a MULTILEADER; TEXTFIT and the
-  // hatch/xdata commands read the selection. `-GROUP` is the host alias spelling.
+  // The 2026-11-07 annotation/group batch. The group commands write the
+  // document's persisted `tables/groups.json`; QLEADER/LEADER create a
+  // MULTILEADER; TEXTFIT and the hatch/xdata commands read the selection.
+  // `-GROUP` is the host alias spelling.
   { id: 'GROUP', labelKey: 'draw.kind.group', icon: 'properties', group: 'annotate' },
   { id: '-GROUP', labelKey: 'draw.kind.group_alias', icon: 'terminal', group: 'annotate' },
   { id: 'UNGROUP', labelKey: 'draw.kind.ungroup', icon: 'explode', group: 'annotate' },
