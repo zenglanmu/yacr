@@ -1,12 +1,14 @@
 //! `SELECTSIMILAR` contract tests.
 //!
-//! Pinned here: the union with the existing selection, the AutoCAD 2026 default
-//! similarity set (**type + layer only**, with colour/linetype/lineweight/name/
-//! object style opt-in and transparency absent), each Settings dimension toggled
+//! Pinned here: the union with the existing selection, the AutoCAD
+//! `SELECTSIMILARMODE` 130 default similarity set (**type + layer + name**, with
+//! colour/linetype/linetype scale/lineweight/plot style/name/object style
+//! opt-in and transparency absent), each Settings dimension toggled
 //! independently, object-style matching for TEXT, the model-space and paper-space
-//! catalogues (matching only within the active space), the typed-payload
-//! contract, the non-empty-selection requirement, and the fact that the command
-//! writes nothing (no revision bump, no undo entry).
+//! catalogues (matching only within the active space), the resolved effective
+//! layer for layer-0 block members, the typed-payload contract, the
+//! non-empty-selection requirement, and the fact that the command writes
+//! nothing (no revision bump, no undo entry).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;

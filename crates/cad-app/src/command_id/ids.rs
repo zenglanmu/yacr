@@ -86,11 +86,13 @@ pub enum CommandId {
     /// `SELECTSIMILAR`: add every visible pick item in the **active space** that matches a currently selected item to the existing selection.
     ///
     /// Payload is [`crate::CommandPayload::None`] (default similarity set) or the typed [`crate::SelectSimilarSettings`] subset: layer, colour,
-    /// linetype, lineweight, name and object style (type is always required; default: type + layer). Model and paper space are supported; every seed
-    /// must be in the active space (`selectsimilar.space`) and matches only that space. A non-empty selection is required
-    /// (`selectsimilar.selection_required`); block-space objects are not addressable, and `selectsimilar.settings` reports the accepted dimensions. The
-    /// command is a union, never a replacement, and writes nothing: no database write, revision bump, `cad-history` entry or `ChangeSet`, so Viewer and
-    /// Work both allow it; enumeration reuses the SELECTALL preflight and visibility filter.
+    /// linetype, linetype scale, lineweight, plot style, name and object style (type is always required; default: type + layer + name, matching AutoCAD
+    /// `SELECTSIMILARMODE` 130). The `layer` dimension and plot style use the entity's **effective** layer: a layer-0 block member follows its containing
+    /// `INSERT`'s layer, chained through nested blocks. Plot style is resolved from the layer table only (entity-level plot style is not modelled).
+    /// Model and paper space are supported; every seed must be in the active space (`selectsimilar.space`) and matches only that space. A non-empty
+    /// selection is required (`selectsimilar.selection_required`); block-space objects are not addressable, and `selectsimilar.settings` reports the
+    /// accepted dimensions. The command is a union, never a replacement, and writes nothing: no database write, revision bump, `cad-history` entry or
+    /// `ChangeSet`, so Viewer and Work both allow it; enumeration reuses the SELECTALL preflight and visibility filter.
     SelectSimilar,
     /// Select model-space items in a window/crossing rectangle without editing the drawing (ADR 0014 B). Allowed in Viewer and Work; requires
     /// `CommandPayload::BoxSelect`.

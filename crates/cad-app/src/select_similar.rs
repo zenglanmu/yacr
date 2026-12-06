@@ -2,10 +2,30 @@
 //!
 //! The match follows AutoCAD 2026 semantics. Only objects of the **same type**
 //! ([`SemanticGeometry`] discriminant) are ever considered, and the default
-//! similarity set is **layer + object type only**. Every other modelled
-//! dimension is opt-in in [`SelectSimilarSettings`]: colour, linetype,
-//! lineweight, `Name` (block references) and `Object style` (text/dimension
-//! style). Transparency is not an AutoCAD criterion and is not compared.
+//! similarity set is **layer + name** (AutoCAD's `SELECTSIMILARMODE` default
+//! `130`). Every other modelled dimension is opt-in in
+//! [`SelectSimilarSettings`]: colour, linetype, linetype scale, lineweight,
+//! plot style, `Name` (block references) and `Object style` (text/dimension
+//! style). Transparency is deliberately not an AutoCAD criterion and is not
+//! compared.
+//!
+//! # Effective layer
+//!
+//! The `layer` dimension and the plot-style value use the entity's **effective
+//! layer**, not its stored `entity.layer`: a block member on layer `0` follows
+//! the containing `INSERT`'s layer, chained through nested blocks
+//! ([`cad_db::LayerScope`], the same rule the display expansion and the
+//! visibility walk use). A top-level entity's effective layer is simply its own
+//! layer, so its behaviour is unchanged.
+//!
+//! # Declared limitation
+//!
+//! Plot style is modelled **only on the layer table**
+//! ([`cad_db::LayerAttributes::plot_style`]); an entity in this build has no
+//! entity-level plot style. The `plot style`
+//! dimension therefore compares the effective layer's plot-style name, and two
+//! entities that share an effective layer can never differ on it. Names are
+//! compared as stored; the database itself does not resolve styles.
 //!
 //! `Name` applies to block-reference content: the pick catalogue expands an
 //! `INSERT` into its members (the same expansion `SELECTALL` uses), and every
@@ -41,16 +61,16 @@
 //! a replacement. No database write, revision bump, history entry or `ChangeSet`
 //! is produced, so the command is legal in Viewer and Work.
 
-use crate::picking::{drawing_pick_items_with_vendor, ref_visibility};
+use crate::picking::{drawing_pick_items_with_vendor, ref_effective_layer, ref_visibility};
 use crate::select_all::validate_branch_with_vendor;
 use crate::{
     Application, Command, CommandOutcome, CommandPayload, SelectSimilarSettings, SelectionSet,
     SelectionToolPayload, SessionState,
 };
-use cad_db::{DbEntity, DrawingDatabase, EntityRenderAttributes, MAX_INSTANCE_DEPTH};
+use cad_db::{DbEntity, DrawingDatabase, EntityRenderAttributes, LayerScope, MAX_INSTANCE_DEPTH};
 use cad_domain::{
-    BlockId, CadError, CadResult, Diagnostic, EntityId, InstancePath, SelectionRef,
-    SemanticGeometry, SpaceId,
+    sanitize_linetype_scale, BlockId, CadError, CadResult, Diagnostic, EntityId, InstancePath,
+    LayerId, SelectionRef, SemanticGeometry, SpaceId,
 };
 use cad_spatial::PickItem;
 
@@ -61,8 +81,13 @@ struct SimilarItem {
     /// The top-level space the item was enumerated from (`Model` or the active
     /// paper layout). A block member inherits the space of its root `INSERT`.
     space: SpaceId,
-    layer: cad_domain::LayerId,
+    /// The **effective** layer (a layer-0 block member follows its `INSERT`).
+    layer: LayerId,
     attributes: EntityRenderAttributes,
+    /// The sanitized stored linetype scale.
+    linetype_scale: f64,
+    /// `Plot style`: the effective layer's plot-style name.
+    plot_style: Option<String>,
     /// `Name`: the block name when this item is an `INSERT` reference.
     block_name: Option<String>,
     /// `Object style`: the resolved text-style name for TEXT/MTEXT.
@@ -243,7 +268,9 @@ fn build_catalogue(
                 )?;
             }
             for item in drawing_pick_items_with_vendor(database, document, vendor) {
-                if let Some(candidate) = candidate_from_pick_item(database, &item, SpaceId::Model) {
+                if let Some(candidate) =
+                    candidate_from_pick_item(database, scope, &item, SpaceId::Model)
+                {
                     out.push(candidate);
                 }
             }
@@ -264,6 +291,7 @@ fn build_catalogue(
             for entity in database.layout_entities(layout) {
                 collect_entity(
                     database,
+                    scope,
                     document,
                     entity,
                     paper.clone(),
@@ -281,18 +309,26 @@ fn build_catalogue(
 
 fn candidate_from_pick_item(
     database: &DrawingDatabase,
+    scope: LayerScope,
     item: &PickItem,
     space: SpaceId,
 ) -> Option<SimilarItem> {
-    let entity = database.entity(item.source.entity)?;
+    // The effective layer (a layer-0 block member follows its containing
+    // `INSERT`) owns both the `layer` dimension and the plot-style name.
+    let layer = ref_effective_layer(database, scope, &item.source)?;
     let (_, text_style, dim_style) = classify(database, &item.geometry);
     let block_name = reference_block_name(database, &item.source.instance.0, &item.geometry);
+    let attributes = database.entity_render_attributes(item.source.entity);
+    let linetype_scale = sanitize_linetype_scale(attributes.linetype_scale);
+    let plot_style = database.layer_attributes(layer).plot_style;
     Some(SimilarItem {
         source: item.source.clone(),
         geometry: item.geometry.clone(),
         space,
-        layer: entity.layer,
-        attributes: database.entity_render_attributes(item.source.entity),
+        layer,
+        attributes,
+        linetype_scale,
+        plot_style,
         block_name,
         text_style,
         dim_style,
@@ -352,6 +388,7 @@ fn classify(
 #[allow(clippy::too_many_arguments)]
 fn collect_entity(
     database: &DrawingDatabase,
+    scope: LayerScope,
     document: cad_domain::DocumentId,
     entity: &DbEntity,
     space: SpaceId,
@@ -370,6 +407,7 @@ fn collect_entity(
         for member in database.block_entities(*block) {
             collect_entity(
                 database,
+                scope,
                 document,
                 member,
                 space.clone(),
@@ -382,19 +420,31 @@ fn collect_entity(
         stack.pop();
         return;
     }
+    let source = SelectionRef {
+        document,
+        entity: entity.id,
+        instance: InstancePath(path.to_vec()),
+        sub_element: None,
+    };
+    // The effective layer (a layer-0 block member follows its containing
+    // `INSERT`) owns both the `layer` dimension and the plot-style name. A
+    // top-level entity resolves to its own layer, unchanged.
+    let Some(layer) = ref_effective_layer(database, scope, &source) else {
+        return;
+    };
     let (_, text_style, dim_style) = classify(database, &entity.geometry);
     let block_name = reference_block_name(database, path, &entity.geometry);
+    let attributes = database.entity_render_attributes(entity.id);
+    let linetype_scale = sanitize_linetype_scale(attributes.linetype_scale);
+    let plot_style = database.layer_attributes(layer).plot_style;
     out.push(SimilarItem {
-        source: SelectionRef {
-            document,
-            entity: entity.id,
-            instance: InstancePath(path.to_vec()),
-            sub_element: None,
-        },
+        source,
         geometry: entity.geometry.clone(),
         space,
-        layer: entity.layer,
-        attributes: database.entity_render_attributes(entity.id),
+        layer,
+        attributes,
+        linetype_scale,
+        plot_style,
         block_name,
         text_style,
         dim_style,
@@ -422,6 +472,12 @@ fn similar(seed: &SimilarItem, candidate: &SimilarItem, settings: &SelectSimilar
         return false;
     }
     if settings.lineweight && seed.attributes.lineweight != candidate.attributes.lineweight {
+        return false;
+    }
+    if settings.linetype_scale && seed.linetype_scale != candidate.linetype_scale {
+        return false;
+    }
+    if settings.plot_style && seed.plot_style != candidate.plot_style {
         return false;
     }
     if settings.name {
@@ -460,6 +516,12 @@ fn settings_label(settings: &SelectSimilarSettings) -> String {
     }
     if settings.lineweight {
         parts.push("lineweight");
+    }
+    if settings.linetype_scale {
+        parts.push("linetype scale");
+    }
+    if settings.plot_style {
+        parts.push("plot style");
     }
     if settings.name {
         parts.push("name");

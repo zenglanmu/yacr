@@ -311,13 +311,19 @@ pub enum LinetypeCommand {
 }
 /// The optional property dimensions `SELECTSIMILAR` compares.
 ///
-/// AutoCAD 2026's default similarity set is **Layer + Object type only**; every
-/// other modelled dimension is opt-in. Object type is not a toggle: only
-/// objects of the same type are considered at all. Transparency is *not* an
-/// AutoCAD similarity criterion and has no field here.
+/// The modelled dimensions are **layer**, **colour**, **linetype**,
+/// **linetype scale**, **lineweight**, **plot style**, **name** (block
+/// references) and **object style** (text/dimension style). Object type is not
+/// a toggle: only objects of the same type are considered at all.
+///
+/// The default mirrors AutoCAD's `SELECTSIMILARMODE` default `130` = **Layer +
+/// Name**; every other dimension is opt-in. Plot style is resolved from the
+/// entity's **effective layer** (entity-level plot style is not modelled in
+/// this build). Transparency is deliberately *not* an AutoCAD similarity
+/// criterion and has no field here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectSimilarSettings {
-    /// Compare the entity's stored layer id (on by default).
+    /// Compare the entity's effective layer id (on by default).
     pub layer: bool,
     /// Compare the stored display colour (`EntityColor`).
     pub color: bool,
@@ -325,6 +331,12 @@ pub struct SelectSimilarSettings {
     pub linetype: bool,
     /// Compare the stored display lineweight (`EntityLineWeight`).
     pub lineweight: bool,
+    /// Compare the sanitized entity linetype scale
+    /// (`EntityRenderAttributes::linetype_scale`).
+    pub linetype_scale: bool,
+    /// Compare the plot-style name of the entity's **effective layer** (the
+    /// entity-level plot style is not modelled).
+    pub plot_style: bool,
     /// Compare the block name of `INSERT` references (AutoCAD's **Name**).
     pub name: bool,
     /// Compare the text style (TEXT/MTEXT) or dimension style (DIMENSION)
@@ -333,12 +345,15 @@ pub struct SelectSimilarSettings {
 }
 impl Default for SelectSimilarSettings {
     fn default() -> Self {
+        // AutoCAD's default `SELECTSIMILARMODE` 130 = Layer + Name.
         SelectSimilarSettings {
             layer: true,
             color: false,
             linetype: false,
             lineweight: false,
-            name: false,
+            linetype_scale: false,
+            plot_style: false,
+            name: true,
             object_style: false,
         }
     }

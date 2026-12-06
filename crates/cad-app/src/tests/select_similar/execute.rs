@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use cad_db::LayerAttributes;
 
 pub(crate) fn execute(
     app: &mut Application,
@@ -164,7 +165,7 @@ pub(crate) fn text_entity(id: u128, layer: LayerId, style: StyleId, x: f64) -> D
 }
 /// ids:
 /// * 1 — seed LINE on layer 0, base attributes;
-/// * 2 — identical LINE (the only default match);
+/// * 2 — identical LINE (a default match);
 /// * 3 — LINE on layer 1, otherwise identical;
 /// * 4 — LINE on layer 0 with a different colour;
 /// * 5 — LINE on layer 0 with a different lineweight;
@@ -173,7 +174,11 @@ pub(crate) fn text_entity(id: u128, layer: LayerId, style: StyleId, x: f64) -> D
 /// * 8 — LINE on layer 0 with a different transparency;
 /// * 9/10 — two identical paper-space LINEs (layout 1);
 /// * 11 — paper-space CIRCLE;
-/// * 12/13 — two TEXT objects on layer 0 with different text styles.
+/// * 12/13 — two TEXT objects on layer 0 with different text styles;
+/// * 14 — LINE on layer 0 with a different linetype scale.
+///
+/// Layer 1 additionally carries a plot-style name, so with the `layer` toggle
+/// off the `plot style` dimension can distinguish it from layer 0.
 pub(crate) fn similar_app() -> (Application, SessionState) {
     let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name) in [(LayerId(0), "0"), (LayerId(1), "WALLS")] {
@@ -184,6 +189,14 @@ pub(crate) fn similar_app() -> (Application, SessionState) {
         })
         .unwrap();
     }
+    b.set_layer_attributes(
+        LayerId(1),
+        LayerAttributes {
+            plot_style: Some("Monochrome.ctb".into()),
+            ..LayerAttributes::default()
+        },
+    )
+    .unwrap();
     for (id, name) in [(StyleId(1), "NOTE"), (StyleId(2), "TITLE")] {
         b.insert_style(Style {
             id,
@@ -269,6 +282,14 @@ pub(crate) fn similar_app() -> (Application, SessionState) {
         (
             text_entity(13, LayerId(0), StyleId(2), 20.0),
             base_attributes(),
+        ),
+        (
+            line_entity(14, LayerId(0), SpaceId::Model, 7.0),
+            EntityRenderAttributes {
+                clip: None,
+                linetype_scale: 2.0,
+                ..base_attributes()
+            },
         ),
     ] {
         let id = entity.id;
@@ -358,13 +379,15 @@ pub(crate) fn adding_similar_objects_keeps_the_selection_and_is_read_only() {
     let settings = &outcome.diagnostics[1];
     assert_eq!(settings.code, "selectsimilar.settings");
     assert!(
-        settings.message.contains("type, layer"),
-        "the default set is type + layer only: {}",
+        settings.message.contains("type, layer, name"),
+        "the default set is type + layer + name: {}",
         settings.message
     );
     assert!(
         !settings.message.contains("color")
             && !settings.message.contains("transparency")
+            && !settings.message.contains("linetype scale")
+            && !settings.message.contains("plot style")
             && !settings.message.contains("object style"),
         "no other dimension is on by default: {}",
         settings.message
@@ -376,15 +399,33 @@ pub(crate) fn adding_similar_objects_keeps_the_selection_and_is_read_only() {
 pub(crate) fn every_optional_similarity_dimension_is_independently_toggled() {
     type Toggle = fn(&mut SelectSimilarSettings);
     // Seed 1 is a LINE on layer 0 with the base attributes; the default set is
-    // type + layer, so ids 1/2/4/5/7/8 (all layer-0 lines) match and the
-    // layer-1 line and every non-line stay out.
-    let cases: [(Toggle, Vec<u128>); 4] = [
-        (|settings| settings.color = true, vec![1, 2, 5, 7, 8]),
-        (|settings| settings.linetype = true, vec![1, 2, 4, 5, 8]),
-        (|settings| settings.lineweight = true, vec![1, 2, 4, 7, 8]),
-        // Name/Object style are not comparable for a LINE, so enabling them
+    // type + layer + name, so ids 1/2/4/5/7/8/14 (all layer-0 lines) match and
+    // the layer-1 line and every non-line stay out.
+    let cases: [(Toggle, Vec<u128>); 6] = [
+        (|settings| settings.color = true, vec![1, 2, 5, 7, 8, 14]),
+        (|settings| settings.linetype = true, vec![1, 2, 4, 5, 8, 14]),
+        (
+            |settings| settings.lineweight = true,
+            vec![1, 2, 4, 7, 8, 14],
+        ),
+        // The linetype-scale dimension excludes the scale-2 line.
+        (
+            |settings| settings.linetype_scale = true,
+            vec![1, 2, 4, 5, 7, 8],
+        ),
+        // Plot style is the effective layer's name: with the (masking) layer
+        // toggle off, the layer-1 line is excluded because its layer carries a
+        // plot-style name and layer 0 does not.
+        (
+            |settings| {
+                settings.layer = false;
+                settings.plot_style = true;
+            },
+            vec![1, 2, 4, 5, 7, 8, 14],
+        ),
+        // Name/Object style are not comparable for a LINE, so enabling Name
         // leaves the default match unchanged.
-        (|settings| settings.name = true, vec![1, 2, 4, 5, 7, 8]),
+        (|settings| settings.name = true, vec![1, 2, 4, 5, 7, 8, 14]),
     ];
 
     for (toggle, expected) in cases {
