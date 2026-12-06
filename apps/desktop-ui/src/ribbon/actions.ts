@@ -60,6 +60,17 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   schedule: 'schedule',
   /**
+   * Opens the concept Outliner tray panel (the document tree). Chrome-local like
+   * Make 2D: the panel is a view over the document and has no router command.
+   */
+  outliner: 'outliner',
+  /**
+   * Opens the mechanical assembly-mates tray panel. Chrome-local like Make 2D:
+   * the panel owns the mate list, so the ribbon must not fire a value-less
+   * `MATE` (the panel selects the kind).
+   */
+  assemblyMates: 'assemblyMates',
+  /**
    * Opens the application-domain switcher — the same popover the navigation
    * dock's app button and the typed `DOMAIN` command open. BIM and concept have
    * no command line, so without a menu/ribbon entry those profiles could not

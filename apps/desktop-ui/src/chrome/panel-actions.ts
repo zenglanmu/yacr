@@ -25,6 +25,12 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Analyze > Schedules row: show the tray and open the live component
   // schedule panel (the same `cad_bim_query` answer the browse panel reads).
   schedule: () => focusTrayPanel('bim.schedule_view'),
+  // The concept Window > Panels > Outliner row: show the tray and open the
+  // document tree panel.
+  outliner: () => focusTrayPanel('concept.outliner'),
+  // The mechanical assembly "More mates" row: show the tray and open the mate
+  // list rather than firing a value-less `MATE`.
+  assemblyMates: () => focusTrayPanel('mechanical.mates'),
   // The application-domain switcher: one popover flag shared with the dock's
   // app button and the typed `DOMAIN` command. BIM/concept have no command line,
   // so their ribbon/menu entries are the in-profile path to it.

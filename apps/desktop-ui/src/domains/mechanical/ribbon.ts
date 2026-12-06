@@ -184,7 +184,7 @@ const ASSEMBLY_COMPONENTS = panel('mechanical.assembly.components', 'mechanical.
 const ASSEMBLY_MATES = panel('mechanical.assembly.mates', 'mechanical.panel.assembly_mates', [
   { id: 'mechanical.mate_coincident', labelKey: 'assembly.item.mate_coincident', icon: 'align', command: 'MATE COINCIDENT', large: true },
   { id: 'mechanical.mate_parallel', labelKey: 'assembly.item.mate_parallel', icon: 'align', command: 'MATE PARALLEL' },
-  pending('mechanical.more_mates', 'assembly.item.more_mates', 'align', 'assembly.pending.more_mates'),
+  { id: 'mechanical.more_mates', labelKey: 'assembly.item.more_mates', icon: 'align', action: SHELL_ACTIONS.assemblyMates },
   { id: 'mechanical.interference', labelKey: 'mechanical.item.interference', icon: 'check', command: 'INTERFERENCECHECK', hintKey: 'mechanical.item.interference.hint' },
 ]);
 

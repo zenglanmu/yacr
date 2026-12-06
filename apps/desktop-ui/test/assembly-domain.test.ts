@@ -13,6 +13,7 @@ import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { ASSEMBLY_ARGUMENT_COMMANDS } from '../src/commands/argument-assembly-grammar.ts';
 import { DOMAIN_PROFILES } from '../src/domains/domains.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import {
   registerPluginUi,
   resetDomainUi,
@@ -33,8 +34,12 @@ test('the assembly tab exposes insert-component, mates and move', () => {
   );
   assert.deepEqual(
     items().filter(item => typeof item.pendingKey === 'string').map(item => item.id),
-    ['mechanical.new_part', 'mechanical.more_mates'],
+    ['mechanical.new_part'],
   );
+  const moreMates = items().find(item => item.id === 'mechanical.more_mates');
+  assert.equal(moreMates?.action, SHELL_ACTIONS.assemblyMates);
+  assert.equal(moreMates?.command, undefined, 'More mates opens the tray panel, not a value-less MATE');
+  assert.equal(moreMates?.pendingKey, undefined);
   assert.deepEqual(
     ASSEMBLY_TAB?.panels.map(panel => panel.id),
     ['mechanical.assembly.components', 'mechanical.assembly.mates', 'mechanical.assembly.move'],

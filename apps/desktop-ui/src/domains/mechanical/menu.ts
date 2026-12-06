@@ -31,10 +31,8 @@ function pending(id: string, labelKey: string, icon: string, pendingKey: string)
 }
 
 const NO_KERNEL = 'mechanical.pending.kernel';
-const NO_CONSTRAINT = 'mechanical.pending.constraint';
 const NO_ASSEMBLY = 'mechanical.pending.assembly';
 const NO_DRAWING = 'mechanical.pending.drawing';
-const NO_MATERIAL = 'mechanical.pending.material';
 
 /** The seven standard views, shared with the band (same typed IPC). */
 function standardViewItems(): readonly RibbonItem[] {
@@ -91,7 +89,7 @@ const INSERT_SKETCH = panel('mechanical.menu.insert_sketch', 'mechanical.panel.s
   { id: 'mechanical.menu.arc', labelKey: 'draw.kind.arc', icon: 'arc', command: 'ARC' },
   { id: 'mechanical.menu.spline', labelKey: 'draw.kind.spline', icon: 'spline', command: 'SPLINE' },
   pending('mechanical.menu.slot', 'mechanical.item.slot', 'rectang', NO_KERNEL),
-  pending('mechanical.menu.smart_dimension', 'mechanical.item.smart_dimension', 'dimlinear', NO_CONSTRAINT),
+  { id: 'mechanical.menu.smart_dimension', labelKey: 'mechanical.item.smart_dimension', icon: 'dimlinear', command: 'DIMCONSTRAINT' },
 ]);
 
 const INSERT_FEATURE = panel('mechanical.menu.insert_feature', 'mechanical.panel.feature_base', [
@@ -104,7 +102,7 @@ const INSERT_FEATURE = panel('mechanical.menu.insert_feature', 'mechanical.panel
   { id: 'mechanical.menu.extrudecut', labelKey: 'draw.kind.extrudecut', icon: 'trim', command: 'EXTRUDECUT' },
   { id: 'mechanical.menu.shell', labelKey: 'draw.kind.shell', icon: 'offset', command: 'SHELLBOX' },
   { id: 'mechanical.menu.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE', hintKey: 'draw.kind.revolve.hint' },
-  pending('mechanical.menu.sweep', 'draw.kind.sweep', 'spline', NO_KERNEL),
+  { id: 'mechanical.menu.sweep', labelKey: 'mechanical.item.sweep', icon: 'spline', command: 'SWEEP', hintKey: 'mechanical.item.sweep.hint' },
   { id: 'mechanical.menu.loft', labelKey: 'mechanical.item.loft', icon: 'polyline', command: 'LOFT', hintKey: 'mechanical.item.loft.hint' },
 ]);
 
@@ -130,7 +128,7 @@ const TOOLS_EVALUATE = panel('mechanical.menu.tools_evaluate', 'mechanical.panel
   { id: 'mechanical.menu.dist', labelKey: 'measure.kind.distance', icon: 'distance', command: 'DIST' },
   { id: 'mechanical.menu.area', labelKey: 'measure.kind.area', icon: 'area', command: 'AREA' },
   { id: 'mechanical.menu.measuregeom', labelKey: 'measure.kind.measuregeom', icon: 'angle', command: 'MEASUREGEOM' },
-  pending('mechanical.menu.section_props', 'mechanical.item.section_props', 'area', NO_KERNEL),
+  { id: 'mechanical.menu.section_props', labelKey: 'mechanical.item.section_props', icon: 'area', command: 'SECTIONPROPS', hintKey: 'mechanical.item.section_props.hint' },
 ]);
 
 const TOOLS_MANAGE = panel('mechanical.menu.tools_manage', 'mechanical.section.manage', [
@@ -139,8 +137,8 @@ const TOOLS_MANAGE = panel('mechanical.menu.tools_manage', 'mechanical.section.m
   { id: 'mechanical.menu.layer', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
   { id: 'mechanical.menu.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'dimlinear', command: 'DIMSTYLE' },
   { id: 'mechanical.menu.options', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options },
-  pending('mechanical.menu.material', 'mechanical.item.material', 'palette', NO_MATERIAL),
-  pending('mechanical.menu.appearance', 'mechanical.item.appearance', 'palette', NO_MATERIAL),
+  { id: 'mechanical.menu.material', labelKey: 'mechanical.item.material', icon: 'palette', command: 'MATERIALS' },
+  { id: 'mechanical.menu.appearance', labelKey: 'mechanical.item.appearance', icon: 'palette', command: 'MATERIALS' },
 ]);
 
 const TOOLS_INQUIRY = panel('mechanical.menu.tools_inquiry', 'mechanical.panel.options_inquiry', [

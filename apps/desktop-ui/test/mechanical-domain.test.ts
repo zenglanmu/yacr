@@ -240,6 +240,31 @@ test('the mechanical Loft entry dispatches the LOFT tool', () => {
   }
 });
 
+test('the mechanical menu mirrors the real smart-dimension, sweep, section-properties, material and appearance commands', () => {
+  const menuItems = allItems(MECHANICAL_MENU);
+  const expected = [
+    ['mechanical.menu.smart_dimension', 'DIMCONSTRAINT'],
+    ['mechanical.menu.sweep', 'SWEEP'],
+    ['mechanical.menu.section_props', 'SECTIONPROPS'],
+    ['mechanical.menu.material', 'MATERIALS'],
+    ['mechanical.menu.appearance', 'MATERIALS'],
+  ] as const;
+  for (const [id, command] of expected) {
+    const item = menuItems.find(entry => entry.id === id);
+    assert.ok(item, `${id} exists`);
+    assert.equal(item.command, command, `${id} dispatches ${command}`);
+    assert.equal(item.pendingKey, undefined, `${id} is no longer a pending placeholder`);
+  }
+});
+
+test('the mechanical assembly "More mates" row opens the mates tray panel', () => {
+  const item = allItems(MECHANICAL_RIBBON_TABS).find(entry => entry.id === 'mechanical.more_mates');
+  assert.ok(item, 'the More mates row exists');
+  assert.equal(item.action, SHELL_ACTIONS.assemblyMates);
+  assert.equal(item.command, undefined, 'the row must not fire a value-less MATE');
+  assert.equal(item.pendingKey, undefined);
+});
+
 test('every label, title and pending sentence resolves in both catalogs', async () => {
   const keys = new Set<string>();
   for (const tab of [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_MENU]) keys.add(tab.labelKey);

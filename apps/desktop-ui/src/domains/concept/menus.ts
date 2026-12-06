@@ -164,7 +164,7 @@ const WINDOW_PREFERENCES = panel('concept.window.preferences', 'concept.section.
 
 const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [
   { id: 'MATERIALS', labelKey: 'concept.tool.materials', icon: 'palette', command: 'MATERIALS', hintKey: 'concept.tool.materials.hint' },
-  pending('OUTLINER', 'concept.tool.outliner', 'layers'),
+  { id: 'OUTLINER', labelKey: 'concept.tool.outliner', icon: 'layers', action: SHELL_ACTIONS.outliner },
 ]);
 
 const EXTENSIONS = panel('concept.extensions.manage', 'concept.section.extensions', [

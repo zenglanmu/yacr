@@ -111,7 +111,6 @@
   "pendingTools": [
     "mechanical.slot",
     "mechanical.pierce",
-    "mechanical.new_part",
-    "mechanical.more_mates"
+    "mechanical.new_part"
   ]
 }
