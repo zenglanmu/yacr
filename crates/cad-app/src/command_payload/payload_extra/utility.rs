@@ -15,8 +15,9 @@ use crate::WipeoutFrames;
 ///
 /// `offset_factor` is AutoCAD's offset prompt: the estimated text box grows by
 /// `offset_factor × stored text height` on every side. The documented default is
-/// **0.35**. `kind` is the mask type; only [`TextMaskKind::Wipeout`] has a
-/// modelled entity (`SemanticGeometry::Mask`), the other two refuse by name.
+/// **0.35**. `kind` is the mask type; `Wipeout` stores `SemanticGeometry::Mask`
+/// (`AcDbWipeout`) and `Solid` stores the 2D SOLID mesh (`AcDbSolid`); `3dface`
+/// refuses by name because this build has no 3DFACE entity.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextMaskOptions {
     pub offset_factor: f64,
@@ -34,15 +35,16 @@ impl Default for TextMaskOptions {
 
 /// The three AutoCAD `TEXTMASK` mask types.
 ///
-/// This build stores every mask as a wipeout (`SemanticGeometry::Mask`); there is
-/// no 3D-face or solid entity, so those two are named `Unsupported` refusals.
+/// `Wipeout` and `Solid` are modelled (`AcDbWipeout` and the 2D `AcDbSolid`);
+/// `Face3d` has no entity model in this build and is a named `Unsupported`
+/// refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextMaskKind {
-    /// A `WIPEOUT` (`AcDbWipeout`) mask: the only modelled kind.
+    /// A `WIPEOUT` (`AcDbWipeout`) mask.
     Wipeout,
     /// A 3D face: no such entity exists in this build.
     Face3d,
-    /// A solid: no such entity exists in this build.
+    /// A 2D SOLID (`AcDbSolid`): the filled two-triangle mesh `SOLID` stores.
     Solid,
 }
 

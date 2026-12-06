@@ -217,6 +217,161 @@ fn textmask_refuses_a_full_group_store_and_a_non_text_target_without_writing() {
 }
 
 #[test]
+fn textmask_mask_solid_creates_one_acdbsolid_with_the_expanded_rectangle() {
+    let (mut app, mut session) = app_with(vec![simple_text(1, "abcd", p3(0.0, 0.0, 0.0), 5)]);
+    select(&mut session, &[1]);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::TextMask,
+        textmask_payload(crate::command_payload::TextMaskOptions {
+            offset_factor: 0.35,
+            kind: crate::command_payload::TextMaskKind::Solid,
+        }),
+    )
+    .expect("TEXTMASK MASK SOLID");
+
+    let solid = find_by_type(&app, "AcDbSolid").expect("the 2D SOLID mask");
+    assert!(
+        find_by_type(&app, "AcDbWipeout").is_none(),
+        "the solid mask type writes no wipeout"
+    );
+    let SemanticGeometry::Mesh(mesh) = &solid.geometry else {
+        panic!("expected the SOLID mesh representation");
+    };
+    assert_eq!(
+        mesh.vertices,
+        vec![
+            p3(-0.7, -0.7, 0.0),
+            p3(8.7, -0.7, 0.0),
+            p3(8.7, 2.7, 0.0),
+            p3(-0.7, 2.7, 0.0),
+        ],
+        "the expanded estimated text rectangle (height 2, offset 0.35)"
+    );
+    assert_eq!(mesh.triangles, vec![[0, 1, 2], [0, 2, 3]]);
+    assert_eq!(solid.layer, LayerId(7), "the text's layer");
+    assert_eq!(solid.draw_order, 4, "just below the text's draw order");
+    assert!(entity(&app, 1).is_some(), "the text is retained");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+
+    let group = session
+        .textmask_groups
+        .groups()
+        .next()
+        .expect("the text/solid pair group");
+    assert_eq!(group.members[0].entity, EntityId(1));
+    assert_eq!(group.members[1].entity, solid.id);
+}
+
+#[test]
+fn textmask_solid_rerun_replaces_the_previous_solid_inside_one_transaction() {
+    let (mut app, mut session) = app_with(vec![simple_text(1, "abcd", p3(0.0, 0.0, 0.0), 5)]);
+    select(&mut session, &[1]);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::TextMask,
+        textmask_payload(crate::command_payload::TextMaskOptions {
+            offset_factor: 0.35,
+            kind: crate::command_payload::TextMaskKind::Solid,
+        }),
+    )
+    .expect("first TEXTMASK MASK SOLID");
+    let first = find_by_type(&app, "AcDbSolid").expect("first solid").id;
+    let depth = undo_depth(&app);
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::TextMask,
+        textmask_payload(crate::command_payload::TextMaskOptions {
+            offset_factor: 1.0,
+            kind: crate::command_payload::TextMaskKind::Solid,
+        }),
+    )
+    .expect("second TEXTMASK MASK SOLID");
+    assert!(entity(&app, first.0).is_none(), "the old solid is erased");
+    let stored: Vec<_> = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter(|entity| entity.object.type_key == "AcDbSolid")
+        .collect();
+    assert_eq!(stored.len(), 1, "replacement, never a second solid");
+    let SemanticGeometry::Mesh(mesh) = &stored[0].geometry else {
+        panic!("expected the SOLID mesh representation");
+    };
+    assert_eq!(
+        mesh.vertices[0],
+        p3(-2.0, -2.0, 0.0),
+        "the new offset factor is applied"
+    );
+    assert_eq!(session.textmask_groups.len(), 1, "the pair is replaced");
+    assert_eq!(
+        undo_depth(&app),
+        depth + 1,
+        "each replacement is one undo step"
+    );
+}
+
+#[test]
+fn textmask_solid_textunmask_removes_the_paired_solid() {
+    let (mut app, mut session) = app_with(vec![simple_text(1, "abcd", p3(0.0, 0.0, 0.0), 5)]);
+    select(&mut session, &[1]);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::TextMask,
+        textmask_payload(crate::command_payload::TextMaskOptions {
+            offset_factor: 0.35,
+            kind: crate::command_payload::TextMaskKind::Solid,
+        }),
+    )
+    .expect("TEXTMASK MASK SOLID");
+    assert!(find_by_type(&app, "AcDbSolid").is_some());
+
+    // Group membership is the authority: selecting only the text removes the
+    // paired SOLID even though its geometry is a mesh, not a `Mask`.
+    select(&mut session, &[1]);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::TextUnmask,
+        CommandPayload::None,
+    )
+    .expect("TEXTUNMASK");
+    assert!(
+        find_by_type(&app, "AcDbSolid").is_none(),
+        "the paired solid is deleted"
+    );
+    assert!(entity(&app, 1).is_some(), "the text is kept");
+    assert!(session.textmask_groups.is_empty(), "the pair group is gone");
+}
+
+#[test]
+fn textmask_solid_3dface_stays_a_named_refusal_and_writes_nothing() {
+    let (mut app, mut session) = app_with(vec![simple_text(1, "abcd", p3(0.0, 0.0, 0.0), 5)]);
+    select(&mut session, &[1]);
+    let before = revision(&app);
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::TextMask,
+        textmask_payload(crate::command_payload::TextMaskOptions {
+            offset_factor: 0.35,
+            kind: crate::command_payload::TextMaskKind::Face3d,
+        }),
+    )
+    .expect_err("3DFACE still has no entity model");
+    assert_unsupported(error, "textmask.mask_type");
+    assert_eq!(revision(&app), before);
+    assert_eq!(undo_depth(&app), 0);
+    assert!(find_by_type(&app, "AcDbSolid").is_none());
+    assert!(find_by_type(&app, "AcDbWipeout").is_none());
+    assert!(session.textmask_groups.is_empty());
+}
+
+#[test]
 fn textunmask_keeps_another_texts_mask_and_group_intact() {
     let (mut app, mut session) = app_with(vec![
         simple_text(1, "ab", p3(0.0, 0.0, 0.0), 5),

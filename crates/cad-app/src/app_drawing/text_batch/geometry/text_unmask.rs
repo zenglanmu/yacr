@@ -68,7 +68,7 @@ impl Application {
                         )),
                     }
                 }
-                SemanticGeometry::Mask { .. } => {
+                _ if is_textmask_mask(&entity) => {
                     if seen.insert(entity.id) {
                         masks.push(entity);
                     }
@@ -92,9 +92,9 @@ impl Application {
                 group_names.insert(group.name.clone());
                 let has_live_mask = group.members.iter().any(|member| {
                     member.document == document_id
-                        && candidate.entity(member.entity).is_some_and(|entity| {
-                            matches!(entity.geometry, SemanticGeometry::Mask { .. })
-                        })
+                        && candidate
+                            .entity(member.entity)
+                            .is_some_and(is_textmask_mask)
                 });
                 if !has_live_mask {
                     stale_groups.insert(group.name.clone());
@@ -108,9 +108,7 @@ impl Application {
                         continue;
                     }
                     if let Some(entity) = candidate.entity(member.entity).cloned() {
-                        if matches!(entity.geometry, SemanticGeometry::Mask { .. })
-                            && seen.insert(entity.id)
-                        {
+                        if is_textmask_mask(&entity) && seen.insert(entity.id) {
                             masks.push(entity);
                         }
                     }
@@ -237,19 +235,35 @@ impl Application {
         })
     }
 }
+/// Whether `entity` is one of the two TEXTMASK mask representations.
+///
+/// `Mask` is the wipeout boundary; an `AcDbSolid` is the 2D SOLID mesh. The
+/// session `*TEXTMASK-*` group is still the association authority, but this
+/// helper keeps a directly selected/grouped SOLID distinguishable from unrelated
+/// meshes in the drawing.
+pub(crate) fn is_textmask_mask(entity: &DbEntity) -> bool {
+    match &entity.geometry {
+        SemanticGeometry::Mask { .. } => true,
+        SemanticGeometry::Mesh(_) => entity.object.type_key == "AcDbSolid",
+        _ => false,
+    }
+}
+
 /// Whether every boundary vertex of `mask` lies inside **any** of `boxes`.
 pub(crate) fn mask_lies_within_any(mask: &DbEntity, boxes: &[EstimatedTextBounds]) -> bool {
-    let SemanticGeometry::Mask { boundary, .. } = &mask.geometry else {
-        return false;
+    let points: &[Point3] = match &mask.geometry {
+        SemanticGeometry::Mask { boundary, .. } => boundary,
+        SemanticGeometry::Mesh(mesh) if mask.object.type_key == "AcDbSolid" => &mesh.vertices,
+        _ => return false,
     };
-    if boundary.is_empty() {
+    if points.is_empty() {
         return false;
     }
     boxes.iter().any(|box_| {
         // A small world tolerance so a boundary drawn from the same estimate
         // always matches its text (floating-point re-derivation is not exact).
         let tolerance = 1e-9 * (1.0 + box_.width().abs() + box_.height().abs());
-        boundary.iter().all(|point| {
+        points.iter().all(|point| {
             point.x >= box_.min_x - tolerance
                 && point.x <= box_.max_x + tolerance
                 && point.y >= box_.min_y - tolerance

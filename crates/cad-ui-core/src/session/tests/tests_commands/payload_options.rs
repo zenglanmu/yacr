@@ -273,6 +273,14 @@ fn wipeout_grammar_builds_frames_and_polyline_options() {
         Some(WipeoutArgument::Frames(WipeoutFrames::DisplayNotPlot)),
         "DISPLAY is display-but-not-plot"
     );
+    // The singular spelling is the same argument.
+    for mode in ["ON", "OFF", "DISPLAY"] {
+        assert_eq!(
+            parse_wipeout_argument(&format!("FRAME {mode}")),
+            parse_wipeout_argument(&format!("FRAMES {mode}")),
+            "FRAME {mode} parses like FRAMES {mode}"
+        );
+    }
     assert_eq!(
         parse_wipeout_argument("POLYLINE"),
         Some(WipeoutArgument::Polyline { erase: false })
@@ -289,6 +297,8 @@ fn wipeout_grammar_builds_frames_and_polyline_options() {
     for refused in [
         "FRAMES MAYBE",
         "FRAMES",
+        "FRAME MAYBE",
+        "FRAME",
         "POLYLINE ERASE MAYBE",
         "POLYLINE ERASE",
         "BOGUS",
@@ -436,13 +446,15 @@ fn option_payloads_reach_the_command_layer() {
         error.contains("txt2mtxt.uniform_line_spacing_factor"),
         "{error}"
     );
-    let error = session.command("TEXTMASK MASK SOLID").unwrap_err();
+    let error = session.command("TEXTMASK MASK 3DFACE").unwrap_err();
     assert!(error.contains("textmask.mask_type"), "{error}");
     let error = session.command("REVCLOUD STYLE CALLIGRAPHY").unwrap_err();
     assert!(error.contains("revcloud.style_unsupported"), "{error}");
 
     // These reach their option-aware entry point and refuse the empty selection
     // by name instead of falling through to the unsupported-command path.
+    let error = session.command("TEXTMASK MASK SOLID").unwrap_err();
+    assert!(error.contains("textmask.needs_selection"), "{error}");
     let error = session.command("OVERKILL TOLERANCE 1").unwrap_err();
     assert!(error.contains("overkill.selection"), "{error}");
     let error = session.command("REVCLOUD ARC 1").unwrap_err();

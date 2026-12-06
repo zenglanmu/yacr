@@ -116,8 +116,8 @@ pub enum WipeoutArgument {
 pub enum TextMaskArgument {
     /// `OFFSET <non-negative decimal>`: the mask box growth factor.
     Offset(f64),
-    /// `MASK WIPEOUT|3DFACE|SOLID`: the mask type (the last two are refused by
-    /// the command layer, which has no such entity).
+    /// `MASK WIPEOUT|3DFACE|SOLID`: the mask type (3DFACE is refused by the
+    /// command layer, which has no 3DFACE entity; SOLID stores a 2D `AcDbSolid`).
     Mask(TextMaskKind),
 }
 
@@ -359,7 +359,7 @@ pub fn parse_wipeout_argument(argument: &str) -> Option<WipeoutArgument> {
         return None;
     }
     match tokens[0].to_ascii_uppercase().as_str() {
-        "FRAMES" => match (
+        "FRAMES" | "FRAME" => match (
             tokens.len(),
             tokens.get(1).map(|word| word.to_ascii_uppercase()),
         ) {
@@ -468,7 +468,7 @@ pub fn invalid_wipeout_argument_reason(text: &str) -> String {
 pub fn invalid_textmask_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (TEXTMASK needs OFFSET <non-negative decimal> or \
-         MASK WIPEOUT|3DFACE|SOLID; 3DFACE and SOLID are refused by the command)",
+         MASK WIPEOUT|3DFACE|SOLID; 3DFACE is refused by the command)",
         text.trim()
     )
 }

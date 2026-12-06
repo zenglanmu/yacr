@@ -23,26 +23,34 @@ pub(crate) fn textmask_offset_factor_and_mask_types_are_explicit() {
     assert_eq!(boundary[2], p3(10.0, 4.0, 0.0));
 
     let before = revision(&app);
-    for kind in [
-        crate::command_payload::TextMaskKind::Face3d,
-        crate::command_payload::TextMaskKind::Solid,
-    ] {
-        let error = execute(
-            &mut app,
-            &mut session,
-            CommandId::TextMask,
-            textmask_payload(crate::command_payload::TextMaskOptions {
-                offset_factor: 0.35,
-                kind,
-            }),
-        )
-        .expect_err("unmodelled mask types refuse");
-        assert!(
-            matches!(error, CadError::Unsupported(ref message) if message.contains("textmask.mask_type")),
-            "{error:?}"
-        );
-        assert_eq!(revision(&app), before, "a refusal writes nothing");
-    }
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::TextMask,
+        textmask_payload(crate::command_payload::TextMaskOptions {
+            offset_factor: 0.35,
+            kind: crate::command_payload::TextMaskKind::Face3d,
+        }),
+    )
+    .expect_err("the 3dface mask type stays unmodelled");
+    assert!(
+        matches!(error, CadError::Unsupported(ref message) if message.contains("textmask.mask_type")),
+        "{error:?}"
+    );
+    assert_eq!(revision(&app), before, "a refusal writes nothing");
+
+    // The 2D SOLID mask type is modelled (`AcDbSolid`), so it is not refused.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::TextMask,
+        textmask_payload(crate::command_payload::TextMaskOptions {
+            offset_factor: 0.35,
+            kind: crate::command_payload::TextMaskKind::Solid,
+        }),
+    )
+    .expect("a SOLID mask");
+    assert!(find_by_type(&app, "AcDbSolid").is_some());
 
     let error = execute(
         &mut app,

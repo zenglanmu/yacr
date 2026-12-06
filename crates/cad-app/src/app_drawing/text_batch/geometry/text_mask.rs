@@ -1,12 +1,15 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::app_drawing::draw2_batch::solid_mesh;
 
 impl Application {
-    /// `TEXTMASK`: insert an `AcDbWipeout` mask behind each selected text.
+    /// `TEXTMASK`: insert a wipeout or 2D SOLID mask behind each selected text.
     ///
     /// The documented offset factor (default **0.35**) grows the estimated text
-    /// box by `factor × height` on every side. Only the `Wipeout` mask type has a
-    /// modelled entity; `3dface` and `Solid` are named `Unsupported` refusals.
+    /// box by `factor × height` on every side. `Wipeout` stores an
+    /// `AcDbWipeout` and `Solid` stores a filled two-triangle mesh (`AcDbSolid`,
+    /// the same representation the `SOLID` command uses); `3dface` stays a named
+    /// `Unsupported` refusal because this build has no 3DFACE entity model.
     /// The text and its new mask are grouped in the existing session group store
     /// (`GROUP`), so a group-aware move/copy/erase sees them together; the DWG
     /// itself still has no association record. Re-running TEXTMASK deletes the
@@ -36,17 +39,13 @@ impl Application {
                 }
             },
         };
-        if options.kind != TextMaskKind::Wipeout {
-            let kind = match options.kind {
-                TextMaskKind::Wipeout => "wipeout",
-                TextMaskKind::Face3d => "3dface",
-                TextMaskKind::Solid => "solid",
-            };
-            return Err(CadError::Unsupported(format!(
-                "textmask.mask_type: the `{kind}` mask type has no entity model in this build \
-                 (there is no 3DFACE or 2D SOLID entity); only `wipeout` (`AcDbWipeout`) is \
-                 supported"
-            )));
+        if options.kind == TextMaskKind::Face3d {
+            return Err(CadError::Unsupported(
+                "textmask.mask_type: the `3dface` mask type has no entity model in this build \
+                 (there is no 3DFACE entity); use `wipeout` (`AcDbWipeout`) or `solid` \
+                 (a 2D `AcDbSolid`)"
+                    .into(),
+            ));
         }
         if !options.offset_factor.is_finite() || options.offset_factor < 0.0 {
             return Err(refusal(
@@ -98,9 +97,11 @@ impl Application {
                         continue;
                     }
                     if let Some(entity) = candidate.entity(member.entity).cloned() {
-                        if matches!(entity.geometry, SemanticGeometry::Mask { .. })
-                            && old_seen.insert(entity.id)
-                        {
+                        // The session group is the association authority: a
+                        // TEXTMASK pair's non-text member is the mask, whether
+                        // that is an `AcDbWipeout` (`Mask`) or the 2D SOLID
+                        // (`AcDbSolid` mesh) created by `MASK SOLID`.
+                        if old_seen.insert(entity.id) {
                             old_masks.push(entity);
                         }
                     }
@@ -170,15 +171,24 @@ impl Application {
                     format!("the offset bounds of text {} enclose no area", source.id.0),
                 ));
             }
-            let geometry = SemanticGeometry::Mask {
-                boundary: expanded.corners(),
-                inverted: false,
+            let corners = expanded.corners();
+            let (geometry, type_key) = if options.kind == TextMaskKind::Solid {
+                // The same filled two-triangle representation `SOLID` stores.
+                (SemanticGeometry::Mesh(solid_mesh(&corners)?), "AcDbSolid")
+            } else {
+                (
+                    SemanticGeometry::Mask {
+                        boundary: corners,
+                        inverted: false,
+                    },
+                    "AcDbWipeout",
+                )
             };
             let entity_id = candidate.allocate_entity_id();
             entities.push(DbEntity {
                 object: cad_db::DbObject {
                     id: ObjectId(entity_id.0),
-                    type_key: class_name(&geometry).to_string(),
+                    type_key: type_key.to_string(),
                     revision: Revision(0),
                     source_handle: None,
                 },
@@ -254,6 +264,11 @@ impl Application {
             );
         }
         let count = objects.len();
+        let class = if options.kind == TextMaskKind::Solid {
+            "AcDbSolid"
+        } else {
+            "AcDbWipeout"
+        };
         Ok(CommandOutcome {
             objects,
             changes: Some(Arc::new(change_set)),
@@ -262,7 +277,7 @@ impl Application {
                     object: None,
                     code: "drawing.textmask".into(),
                     message: format!(
-                        "TEXTMASK: inserted {count} AcDbWipeout mask(s) behind the selected text \
+                        "TEXTMASK: inserted {count} {class} mask(s) behind the selected text \
                          with offset factor {} and created {count} session group(s)",
                         options.offset_factor
                     ),
