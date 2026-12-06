@@ -10,26 +10,28 @@
 use super::hatch_edit::invalid;
 use super::*;
 
-/// The first free draw order above every model-space row.
-pub(super) fn next_model_order(drawing: &DrawingDatabase) -> i64 {
+/// The first free draw order above every row in `space` (model space or one
+/// paper layout).
+pub(super) fn next_space_order(drawing: &DrawingDatabase, space: &SpaceId) -> i64 {
     drawing
         .entities()
-        .filter(|entity| entity.space == SpaceId::Model)
+        .filter(|entity| &entity.space == space)
         .map(|entity| entity.draw_order)
         .max()
         .map(|order| order.saturating_add(1))
         .unwrap_or(0)
 }
 
-/// Target orders that put the selected hatches behind every other model-space
-/// object, keeping their relative order.
+/// Target orders that put the selected hatches behind every other object in
+/// `space`, keeping their relative order.
 pub(super) fn behind_all_orders(
     drawing: &DrawingDatabase,
     selected: &std::collections::BTreeSet<EntityId>,
+    space: &SpaceId,
 ) -> CadResult<Vec<(EntityId, i64)>> {
     let min_other = drawing
         .entities()
-        .filter(|entity| entity.space == SpaceId::Model && !selected.contains(&entity.id))
+        .filter(|entity| &entity.space == space && !selected.contains(&entity.id))
         .map(|entity| entity.draw_order)
         .min();
     let Some(min_other) = min_other else {
@@ -58,15 +60,16 @@ pub(super) fn behind_all_orders(
         .collect())
 }
 
-/// Target orders that put the selected hatches in front of every other
-/// model-space object, keeping their relative order.
+/// Target orders that put the selected hatches in front of every other object
+/// in `space`, keeping their relative order.
 pub(super) fn front_all_orders(
     drawing: &DrawingDatabase,
     selected: &std::collections::BTreeSet<EntityId>,
+    space: &SpaceId,
 ) -> CadResult<Vec<(EntityId, i64)>> {
     let base = drawing
         .entities()
-        .filter(|entity| entity.space == SpaceId::Model && !selected.contains(&entity.id))
+        .filter(|entity| &entity.space == space && !selected.contains(&entity.id))
         .map(|entity| entity.draw_order)
         .max()
         .unwrap_or(0);

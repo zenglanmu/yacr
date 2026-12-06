@@ -301,9 +301,14 @@ impl Application {
             HatchEditOption::DrawOrder(order) => {
                 let selected: std::collections::BTreeSet<EntityId> =
                     targets.iter().map(|target| target.entity.id).collect();
+                // `resolve_targets` already required one common space.
+                let space = targets
+                    .first()
+                    .map(|target| target.entity.space.clone())
+                    .unwrap_or(SpaceId::Model);
                 let moves = match order {
-                    HatchDrawOrder::BehindAll => behind_all_orders(candidate, &selected)?,
-                    HatchDrawOrder::InFrontOfAll => front_all_orders(candidate, &selected)?,
+                    HatchDrawOrder::BehindAll => behind_all_orders(candidate, &selected, &space)?,
+                    HatchDrawOrder::InFrontOfAll => front_all_orders(candidate, &selected, &space)?,
                     HatchDrawOrder::BehindBoundary => unreachable!("refused above"),
                 };
                 for (id, target_order) in moves {
@@ -323,7 +328,11 @@ impl Application {
                 }
             }
             HatchEditOption::RecreateBoundary => {
-                let mut base_order = next_model_order(candidate);
+                let base_space = targets
+                    .first()
+                    .map(|target| target.entity.space.clone())
+                    .unwrap_or(SpaceId::Model);
+                let mut base_order = next_space_order(candidate, &base_space);
                 for target in targets {
                     if target.hatch.loops().is_empty() {
                         return Err(invalid(
@@ -369,7 +378,11 @@ impl Application {
                 }
             }
             HatchEditOption::SeparateHatches => {
-                let mut base_order = next_model_order(candidate);
+                let base_space = targets
+                    .first()
+                    .map(|target| target.entity.space.clone())
+                    .unwrap_or(SpaceId::Model);
+                let mut base_order = next_space_order(candidate, &base_space);
                 for target in targets {
                     let loops = target.hatch.loops();
                     if loops.len() <= 1 {

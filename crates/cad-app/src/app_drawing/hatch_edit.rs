@@ -6,7 +6,8 @@
 //! `HATCHEDIT COLOR 30`, `HATCHEDIT RECREATEBOUNDARY`, …) and carried in
 //! [`CommandPayload::HatchEdit`](crate::CommandPayload::HatchEdit). The current
 //! selection is the rest of the input: **one or more** directly addressable
-//! model-space `AcDbHatch` entities.
+//! `AcDbHatch` entities, all in the same space (model space or one paper
+//! layout).
 //!
 //! Implemented options:
 //!
@@ -43,8 +44,9 @@
 //!   store the phase in each row's base point (groups 43/44), which export
 //!   rewrites. `ORIGIN 0 0` is therefore the file's own origin, and the display
 //!   (pattern lines and dash phase) is rebuilt from the domain constructor;
-//! * `DRAWORDER BEHIND|FRONT|BOUNDARY` — model-space draw order
-//!   (`BOUNDARY` is a named refusal: there is no boundary record);
+//! * `DRAWORDER BEHIND|FRONT|BOUNDARY` — draw order within the hatch's space
+//!   (model space or its paper layout; `BOUNDARY` is a named refusal: there is
+//!   no boundary record);
 //! * `RECREATEBOUNDARY` — one closed polyline per stored loop;
 //! * `SEPARATE` — split a multi-loop hatch into one hatch per loop;
 //! * `ADDBOUNDARIES` / `REMOVEBOUNDARIES` — edit the stored loop set from the
@@ -86,7 +88,7 @@
 
 use super::*;
 
-use super::hatch_edit_draw_order::{behind_all_orders, front_all_orders, next_model_order};
+use super::hatch_edit_draw_order::{behind_all_orders, front_all_orders, next_space_order};
 use super::hatch_edit_labels::option_label;
 use super::hatch_edit_pattern_file::{resolve_file_pattern, PatternChoice};
 use super::hatch_edit_pattern_name::resolve_builtin_pattern;
@@ -113,6 +115,36 @@ pub(super) fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
 /// A named capability-gap refusal (nothing is written).
 pub(super) fn unsupported(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::Unsupported(refusal(code, detail))
+}
+
+/// The space a HATCHEDIT target or boundary source may live in: model space or
+/// a paper layout. A block-definition row is refused by name — editing it would
+/// change every instance that references the block.
+pub(super) fn edit_space(entity: &DbEntity) -> CadResult<SpaceId> {
+    match &entity.space {
+        SpaceId::Model | SpaceId::Paper(_) => Ok(entity.space.clone()),
+        SpaceId::Block(block) => Err(unsupported(
+            "block_space",
+            format!(
+                "HATCHEDIT edits model-space or paper-layout hatches; entity {} is inside block \
+                 definition {} and is shared by every instance",
+                entity.id.0, block.0
+            ),
+        )),
+    }
+}
+
+/// The named refusal for a selection whose entities span more than one space
+/// (model space, or two paper layouts). Checked before any write.
+pub(super) fn space_mismatch(entity: EntityId, next: &SpaceId, existing: &SpaceId) -> CadError {
+    invalid(
+        "space_mismatch",
+        format!(
+            "HATCHEDIT needs every selected entity in one space; entity {} is in {:?} while an \
+             earlier selection is in {existing:?}",
+            entity.0, next
+        ),
+    )
 }
 
 /// The named no-op outcome (`hatchedit.unchanged`): no transaction, no revision
@@ -184,7 +216,9 @@ impl Application {
     /// (`hatchedit.needs_option`), any other payload (`hatchedit.payload`), an
     /// empty selection (`hatchedit.selection`), a duplicate ref
     /// (`hatchedit.duplicate`), a ref that is not directly addressable
-    /// model-space (`hatchedit.not_addressable`), another geometry kind
+    /// (`hatchedit.not_addressable`), a block-definition target
+    /// (`hatchedit.block_space`), a selection spanning more than one space
+    /// (`hatchedit.space_mismatch`), another geometry kind
     /// (`hatchedit.not_hatch`), ANGLE/SCALE/ORIGIN on a Solid/Gradient fill
     /// (`hatchedit.not_pattern`), PATTERN/PATTERNFILE on a Solid/Gradient fill
     /// (`hatchedit.pattern_requires_pattern`), an empty/unknown pattern name
@@ -313,7 +347,9 @@ impl Application {
     }
 }
 
-/// Resolve every selected ref to a directly addressable model-space hatch.
+/// Resolve every selected ref to a directly addressable hatch in model space or
+/// one paper layout. Every target must live in the **same** space: a mixed
+/// selection would otherwise have no single write target.
 fn resolve_targets(
     drawing: &DrawingDatabase,
     command: &Command,
@@ -321,6 +357,7 @@ fn resolve_targets(
 ) -> CadResult<Vec<Target>> {
     let mut seen = std::collections::BTreeSet::new();
     let mut targets = Vec::with_capacity(references.len());
+    let mut space: Option<SpaceId> = None;
     for reference in references {
         if !seen.insert(reference.entity) {
             return Err(invalid(
@@ -341,8 +378,8 @@ fn resolve_targets(
             return Err(unsupported(
                 "not_addressable",
                 format!(
-                    "HATCHEDIT needs directly addressable model-space hatches; entity {} is \
-                     referenced through a block instance or a sub-element",
+                    "HATCHEDIT needs directly addressable hatches; entity {} is referenced \
+                     through a block instance or a sub-element",
                     reference.entity.0
                 ),
             ));
@@ -356,14 +393,13 @@ fn resolve_targets(
                 ),
             )
         })?;
-        if entity.space != SpaceId::Model {
-            return Err(unsupported(
-                "not_addressable",
-                format!(
-                    "HATCHEDIT edits model-space hatches only; entity {} is in another space",
-                    reference.entity.0
-                ),
-            ));
+        let entity_space = edit_space(&entity)?;
+        match &space {
+            None => space = Some(entity_space),
+            Some(existing) if existing == &entity_space => {}
+            Some(existing) => {
+                return Err(space_mismatch(reference.entity, &entity_space, existing));
+            }
         }
         let SemanticGeometry::Hatch(hatch) = entity.geometry.clone() else {
             return Err(unsupported(

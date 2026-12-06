@@ -365,6 +365,7 @@ mod hatch;
 mod hatch_edit;
 mod hatch_edit_boundaries;
 mod hatch_edit_origin;
+mod hatch_edit_paper;
 mod hatch_edit_pattern;
 mod hatch_edit_pattern_file;
 mod hatch_gradient;

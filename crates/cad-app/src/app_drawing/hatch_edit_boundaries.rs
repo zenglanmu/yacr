@@ -10,7 +10,7 @@
 //! named refusals) and the edit is one transaction / one undo step.
 
 use super::annot_batch::boundary_loop;
-use super::hatch_edit::{invalid, unsupported, Change, Target};
+use super::hatch_edit::{edit_space, invalid, space_mismatch, unsupported, Change, Target};
 use super::*;
 use crate::HatchEditOption;
 
@@ -79,8 +79,9 @@ impl Application {
 }
 
 /// Resolve the `ADDBOUNDARIES`/`REMOVEBOUNDARIES` selection: exactly one
-/// directly addressable model-space hatch plus every other selected entity as a
-/// boundary source (each is validated by `boundary_loop` when converted).
+/// directly addressable hatch plus every other selected entity as a boundary
+/// source (each is validated by `boundary_loop` when converted). The hatch and
+/// every source must live in the same space — model space or one paper layout.
 fn resolve_boundary_edit(
     drawing: &DrawingDatabase,
     command: &Command,
@@ -89,6 +90,7 @@ fn resolve_boundary_edit(
     let mut seen = std::collections::BTreeSet::new();
     let mut hatch: Option<Target> = None;
     let mut sources = Vec::new();
+    let mut space: Option<SpaceId> = None;
     for reference in references {
         if !seen.insert(reference.entity) {
             return Err(invalid(
@@ -109,8 +111,8 @@ fn resolve_boundary_edit(
             return Err(unsupported(
                 "not_addressable",
                 format!(
-                    "HATCHEDIT needs directly addressable model-space entities; entity {} is \
-                     referenced through a block instance or a sub-element",
+                    "HATCHEDIT needs directly addressable entities; entity {} is referenced \
+                     through a block instance or a sub-element",
                     reference.entity.0
                 ),
             ));
@@ -124,14 +126,13 @@ fn resolve_boundary_edit(
                 ),
             )
         })?;
-        if entity.space != SpaceId::Model {
-            return Err(unsupported(
-                "not_addressable",
-                format!(
-                    "HATCHEDIT edits model-space hatches only; entity {} is in another space",
-                    reference.entity.0
-                ),
-            ));
+        let entity_space = edit_space(&entity)?;
+        match &space {
+            None => space = Some(entity_space),
+            Some(existing) if existing == &entity_space => {}
+            Some(existing) => {
+                return Err(space_mismatch(reference.entity, &entity_space, existing));
+            }
         }
         if let SemanticGeometry::Hatch(hatch_geometry) = &entity.geometry {
             if hatch.is_some() {
