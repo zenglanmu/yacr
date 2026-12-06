@@ -97,6 +97,14 @@ test('the Wave 2 hints state the honest boundary and never promise an effect', a
       assert.match(english, /case-sensitive/i, `${id} hint names the matching mode: ${english}`);
       continue;
     }
+    if (id === 'REVCLOUDPROPERTIES') {
+      // A real session-token setter/consumer now, not a read-only refusal.
+      assert.match(english, /reports the session arc-length token/i, `${id} hint: ${english}`);
+      assert.match(english, /sets it/i, `${id} hint names the setter: ${english}`);
+      assert.match(english, /REVCLOUD consumes it/i, `${id} hint names the consumer: ${english}`);
+      assert.match(english, /explicit ARC/i, `${id} hint states the explicit override: ${english}`);
+      continue;
+    }
     assert.match(
       english,
       /read-only|session token|never|named refusal|NOT IMPLEMENTED/i,

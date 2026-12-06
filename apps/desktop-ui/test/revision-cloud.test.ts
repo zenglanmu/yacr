@@ -184,7 +184,7 @@ test('malformed coordinate forms are refused before IPC', () => {
   }
 });
 
-test('both catalogs carry the label and the Object-mode v1 hint', () => {
+test('both catalogs carry the label and the typed-construction hint', () => {
   for (const key of [LABEL_KEY, HINT_KEY]) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
@@ -193,17 +193,31 @@ test('both catalogs carry the label and the Object-mode v1 hint', () => {
   }
   assert.equal(en[LABEL_KEY], 'Revision Cloud');
   assert.equal(zh[LABEL_KEY], '修订云线');
-  // The hint states the v1 boundary plainly and promises no interactive mode.
-  assert.match(en[HINT_KEY], /closed/i);
-  assert.match(en[HINT_KEY], /straight-segment polyline/i);
-  assert.match(en[HINT_KEY], /outward arc/i);
-  assert.match(en[HINT_KEY], /Object mode v1/);
-  assert.match(zh[HINT_KEY], /闭合/);
-  assert.match(zh[HINT_KEY], /直线段多段线/);
-  assert.match(zh[HINT_KEY], /向外弧/);
-  assert.match(zh[HINT_KEY], /v1 对象模式/);
-  for (const hint of [en[HINT_KEY], zh[HINT_KEY]]) {
-    assert.equal(/rectangular|polygonal|矩形|多边形/i.test(hint), false, 'no draw-mode claim');
-    assert.equal(/arc length|弧长/i.test(hint), false, 'no Arc length option');
-  }
+  // The typed forms build from coordinates; bare/OBJECT/MODIFY still take the
+  // single selected path. The hint names both the construction modes and the
+  // Object-mode kinds, and it names Calligraphy as the one unmodelled style.
+  assert.match(en[HINT_KEY], /REVCLOUD RECT/i);
+  assert.match(en[HINT_KEY], /POLY/i);
+  assert.match(en[HINT_KEY], /FREEHAND/i);
+  assert.match(en[HINT_KEY], /CLOSE/i);
+  assert.match(en[HINT_KEY], /ARC <chord>/i);
+  assert.match(en[HINT_KEY], /build from coordinates/i);
+  assert.match(en[HINT_KEY], /bare\/OBJECT\/MODIFY use the single selected path/i);
+  assert.match(en[HINT_KEY], /open or closed polylines/i);
+  assert.match(en[HINT_KEY], /circles/i);
+  assert.match(en[HINT_KEY], /ellipses/i);
+  assert.match(en[HINT_KEY], /splines/i);
+  assert.match(en[HINT_KEY], /Calligraphy is not modelled/i);
+  assert.match(zh[HINT_KEY], /REVCLOUD RECT/);
+  assert.match(zh[HINT_KEY], /POLY/);
+  assert.match(zh[HINT_KEY], /FREEHAND/);
+  assert.match(zh[HINT_KEY], /CLOSE/);
+  assert.match(zh[HINT_KEY], /ARC <弦长>/);
+  assert.match(zh[HINT_KEY], /按坐标构造/);
+  assert.match(zh[HINT_KEY], /裸命令\/OBJECT\/MODIFY 仍用唯一选中路径/);
+  assert.match(zh[HINT_KEY], /开放\/闭合多段线/);
+  assert.match(zh[HINT_KEY], /圆/);
+  assert.match(zh[HINT_KEY], /椭圆/);
+  assert.match(zh[HINT_KEY], /样条/);
+  assert.match(zh[HINT_KEY], /Calligraphy 未建模/);
 });
