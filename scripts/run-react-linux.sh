@@ -10,7 +10,8 @@
 #      docs/adr/0006-react-native-linux-experiment.md),
 #   2. builds the shared desktop UI (`apps/desktop-ui`) with Vite: `npm ci`
 #      when `node_modules` is missing, then `npm run build`,
-#   3. runs the host with `custom-protocol` so the built `ui/dist` is embedded.
+#   3. runs the host (debug profile) with `custom-protocol` so the built
+#      `ui/dist` is embedded.
 #
 # It NEVER installs system packages, NEVER unlocks the session and NEVER takes a
 # screenshot. Required system dev packages (WebKitGTK 4.1, GTK3, Node/npm) and
@@ -52,6 +53,6 @@ fi
 echo "[run] building UI (vite build)"
 (cd "$ui_dir" && npm run build)
 
-echo "[run] starting yacr (custom-protocol)"
-exec cargo run --release --locked -p app-linux --bin yacr \
+echo "[run] starting yacr (debug, custom-protocol)"
+exec cargo run --locked -p app-linux --bin yacr \
     --features tauri/custom-protocol -- "$@"
