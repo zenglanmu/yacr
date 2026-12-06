@@ -91,6 +91,32 @@ pub struct AttributeEditCommand {
     pub rotation: Option<f64>,
 }
 
+/// One row of an `ATTIN` import: a value to write onto one `INSERT`.
+///
+/// `entity` is the decimal [`cad_domain::EntityId`] of the target `INSERT` (the
+/// stable in-drawing identity; a source handle is optional and not used as a
+/// key). `block` is the referenced block's registered name, carried so the
+/// command layer can refuse a row whose block disagrees with the `INSERT`'s
+/// actual block instead of writing it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttributeImportRow {
+    pub block: String,
+    pub entity: u128,
+    pub tag: String,
+    pub value: String,
+}
+
+/// `ATTIN <path.csv>`: the parsed rows of one attribute-value file.
+///
+/// The path is consumed by the session (the host half); this payload is the
+/// **validated file content**. The command layer treats the whole row list as
+/// one transaction and one undo step, so a file that changes several `INSERT`s
+/// never fans out into several commands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttributeImportCommand {
+    pub rows: Vec<AttributeImportRow>,
+}
+
 /// `ATTSYNC`: the block whose definition is propagated to its references.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttributeSyncCommand {
@@ -140,6 +166,8 @@ pub enum AttributeCommand {
     Definition(AttributeDefinitionCommand),
     /// `ATTEDIT` / `-ATTEDIT` / `EATTEDIT` / `ATTIPEDIT` / `GATTE`.
     Edit(AttributeEditCommand),
+    /// `ATTIN <path.csv>`: every row of one file in one transaction.
+    Import(AttributeImportCommand),
     /// `ATTSYNC`.
     Sync(AttributeSyncCommand),
     /// `BATTORDER`.

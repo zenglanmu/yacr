@@ -291,6 +291,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     ATTREDEF_SELECTOR,
     BATTORDER_SELECTOR,
     ATTDISP_SELECTOR,
+    // `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the file half of the attribute
+    // family. The path rides the typed line and the session's host strategy
+    // owns the file; a bare selector keeps the Wave-5 named refusal.
+    ATTOUT_SELECTOR,
+    ATTIN_SELECTOR,
     // `DIMSPACE` is a dimension argument form of its own (not the editing batch).
     DIMSPACE_SELECTOR,
     // The named style tables: the bare selector is the read-only report, and a

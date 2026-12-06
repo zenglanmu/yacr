@@ -296,7 +296,7 @@ pub enum ExtendedCommandId {
     DashAttEdit,
     /// `ATTIPEDIT`: in-place value edit on one selected reference.
     AttIpEdit,
-    /// `ATTIN`: file import lane (not implemented in this slice).
+    /// `ATTIN`: typed file import; a bare direct-caller form keeps the Wave-5 refusal.
     AttIn,
     /// `ATTOUT`: file export lane (not implemented in this slice).
     AttOut,

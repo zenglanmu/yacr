@@ -11,9 +11,9 @@ use cad_app::{AttributeCommand, CommandId, CommandPayload, ExtendedCommandId};
 use super::commands::{
     invalid_attribute_argument_reason, parse_attribute_definition, parse_attribute_display,
     parse_attribute_edit, parse_attribute_order, parse_attribute_sync, parse_eattedit,
-    ATTDEF_SELECTOR, ATTDISP_SELECTOR, ATTEDIT_SELECTOR, ATTIPEDIT_SELECTOR, ATTREDEF_SELECTOR,
-    ATTSYNC_SELECTOR, BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR, DASH_ATTEDIT_SELECTOR,
-    EATTEDIT_SELECTOR, GATTE_SELECTOR,
+    ATTDEF_SELECTOR, ATTDISP_SELECTOR, ATTEDIT_SELECTOR, ATTIN_SELECTOR, ATTIPEDIT_SELECTOR,
+    ATTOUT_SELECTOR, ATTREDEF_SELECTOR, ATTSYNC_SELECTOR, BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR,
+    DASH_ATTEDIT_SELECTOR, EATTEDIT_SELECTOR, GATTE_SELECTOR,
 };
 use super::diagnostics::cad_error_text;
 use super::CadSession;
@@ -26,6 +26,17 @@ impl CadSession {
         argument: &str,
         text: &str,
     ) -> Result<(), String> {
+        // `ATTOUT`/`ATTIN` carry a **host path**, not an in-drawing payload, so
+        // they run their own read/export path (and keep the session's one
+        // command funnel for the import's write). A bare selector never reaches
+        // here: the shell admits only `SELECTOR <argument>` lines, so an empty
+        // argument keeps the application's Wave-5 fallback refusal.
+        if selector == ATTOUT_SELECTOR || selector == ATTIN_SELECTOR {
+            return match selector {
+                ATTOUT_SELECTOR => self.attout_argument(argument, text),
+                _ => self.attin_argument(argument, text),
+            };
+        }
         let refused = || invalid_attribute_argument_reason(selector, text);
         let (ext, payload) = match selector {
             ATTDEF_SELECTOR => (

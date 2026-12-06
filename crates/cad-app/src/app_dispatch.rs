@@ -160,7 +160,10 @@ impl Application {
             | ExtendedCommandId::BSaveAs => self.extended_refusal4(command, ext)?,
             // ADR-0055 M3: the block-attribute command family. Every write is one
             // transaction / one undo step; `ATTDISP` stays with the Wave 5
-            // session-token handler because it is a display setting.
+            // session-token handler because it is a display setting. The typed
+            // `ATTIN <path.csv>` lane (an `AttributeCommand::Import` payload)
+            // imports one file atomically; a bare `ATTIN` keeps the Wave-5
+            // `attin.unsupported` fallback.
             ExtendedCommandId::AttDef
             | ExtendedCommandId::DashAttDef
             | ExtendedCommandId::AttEdit
@@ -172,6 +175,7 @@ impl Application {
             | ExtendedCommandId::AttSync
             | ExtendedCommandId::BattMan
             | ExtendedCommandId::BattOrder
+            | ExtendedCommandId::AttIn
             | ExtendedCommandId::Burst => self.attribute_command(session, command, ext)?,
             // Wave 5 session token + attribute/xref reports: ATTDISP flips one
             // session flag; the rest read the block and xref tables this build
@@ -183,8 +187,7 @@ impl Application {
             | ExtendedCommandId::ExternalReferencesClose
             | ExtendedCommandId::ClassicXRef => self.extended_attrs5(session, command, ext)?,
             // Wave 5 named refusals: a stable `Unsupported` reason per name.
-            ExtendedCommandId::AttIn
-            | ExtendedCommandId::AttOut
+            ExtendedCommandId::AttOut
             | ExtendedCommandId::AttExt
             | ExtendedCommandId::DashAttExt
             | ExtendedCommandId::EAttExt

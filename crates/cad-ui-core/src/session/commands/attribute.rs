@@ -39,6 +39,16 @@ pub const ATTSYNC_SELECTOR: &str = "ATTSYNC";
 pub const ATTREDEF_SELECTOR: &str = "ATTREDEF";
 pub const BATTORDER_SELECTOR: &str = "BATTORDER";
 pub const ATTDISP_SELECTOR: &str = "ATTDISP";
+/// `ATTOUT <path.csv>`: export the selected `INSERT`s' attribute values.
+pub const ATTOUT_SELECTOR: &str = "ATTOUT";
+/// `ATTIN <path.csv>`: import attribute values from one CSV file.
+pub const ATTIN_SELECTOR: &str = "ATTIN";
+
+mod attribute_csv;
+pub use attribute_csv::{
+    attribute_file_path_reason, parse_attribute_csv, parse_attribute_file_argument,
+    write_attribute_csv, AttributeCsvError, AttributeCsvRow, ATTRIBUTE_CSV_HEADER,
+};
 
 /// Parse the definition grammar shared by `ATTDEF`, `-ATTDEF` and `ATTREDEF`.
 pub fn parse_attribute_definition(argument: &str) -> Option<AttributeDefinitionCommand> {
@@ -425,6 +435,8 @@ mod tests {
             ATTREDEF_SELECTOR,
             BATTORDER_SELECTOR,
             ATTDISP_SELECTOR,
+            ATTOUT_SELECTOR,
+            ATTIN_SELECTOR,
         ] {
             assert!(
                 crate::session::commands::ARGUMENT_SELECTORS.contains(&selector),

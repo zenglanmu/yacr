@@ -1,11 +1,15 @@
 //! Wave 5 **named refusals** over the attribute and xref surfaces.
 //!
-//! Thirteen AutoCAD 2026 names remain after the block-attribute command family
-//! graduated: file-based attribute import (`ATTIN`), export (`ATTOUT`) and
-//! extraction (`ATTEXT`/`-ATTEXT`/`EATTEXT`/`-EATTEXT`), entity XDATA, xref
-//! bind/insert, external-reference/underlay attachment and an xref editing
-//! session. Those file lanes are a separate implementation slice; the in-drawing
-//! definition/value commands now live in `app_drawing::attribute_commands`.
+//! Twelve AutoCAD 2026 names remain after the block-attribute command family
+//! graduated and the typed `ATTIN <path.csv>` file import graduated: file
+//! export (`ATTOUT`), extraction (`ATTEXT`/`-ATTEXT`/`EATTEXT`/`-EATTEXT`),
+//! entity XDATA, xref bind/insert, external-reference/underlay attachment and an
+//! xref editing session. The in-drawing definition/value commands live in
+//! `app_drawing::attribute_commands`, and the typed `ATTIN` file lane lives in
+//! its `import` module; a **bare** `ATTIN` (no payload) still answers the
+//! published `attin.unsupported` reason below, which is the fallback a direct
+//! API caller sees. Those file lanes are a separate implementation slice; the
+//! typed lane never reaches this fallback.
 //!
 //! (`CLASSICXREF` graduated out of this batch: it is a real read-only xref
 //! report plus the chrome-local classic panel.)
@@ -38,7 +42,7 @@ impl Application {
 /// These strings are contract-tested and published in
 /// `docs/autocad-2026-command-coverage.md` and `docs/compatibility.md`; changing
 /// one is a behaviour change.
-fn reason(ext: ExtendedCommandId) -> String {
+pub(crate) fn reason(ext: ExtendedCommandId) -> String {
     let text = match ext {
         ExtendedCommandId::AttIn => {
             "attin.unsupported: importing attributes from an external file is not implemented"

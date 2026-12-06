@@ -6,6 +6,7 @@
 
 mod alias_table;
 mod annot_arguments;
+mod attribute_file;
 mod classic_status;
 mod clip_arguments;
 mod color_arguments;

@@ -22,6 +22,7 @@ use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
 mod burst;
 mod definition;
 mod edit;
+mod import;
 mod report;
 mod sync;
 
@@ -365,6 +366,19 @@ impl Application {
                 "GATTE",
             ),
             ExtendedCommandId::AttSync => sync::attsync(self, session, command),
+            ExtendedCommandId::AttIn => match &command.payload {
+                // The typed lane: a parsed file's rows, applied as one
+                // transaction (see `import`).
+                CommandPayload::Attribute(AttributeCommand::Import(_)) => {
+                    import::attin(self, session, command)
+                }
+                // The direct API caller keeps the Wave-5 named refusal as the
+                // fallback; the typed `ATTIN <path.csv>` line never reaches it.
+                CommandPayload::None => Err(CadError::Unsupported(
+                    crate::app_extended_refusals5::reason(ExtendedCommandId::AttIn),
+                )),
+                _ => Err(CadError::InvalidInput("ATTIN needs no payload".into())),
+            },
             ExtendedCommandId::BattOrder => {
                 if matches!(command.payload, CommandPayload::None) {
                     report::battorder_report(self, command)
