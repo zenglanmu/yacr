@@ -86,8 +86,8 @@ fn bim_element() -> cad_db::BimElement {
 fn bim_patch(id: u128) -> cad_db::BimPatch {
     cad_db::BimPatch {
         id: EntityId(id),
-        before: bim_element(),
-        after: bim_element(),
+        before: Some(bim_element()),
+        after: Some(bim_element()),
     }
 }
 

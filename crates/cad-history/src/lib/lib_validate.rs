@@ -246,16 +246,56 @@ impl DrawingHistoryStep {
                 "a drawing undo record with BIM patches cannot be merged".into(),
             ));
         }
-        // BIM patches are applied by their own write path (one revision of its
-        // own), so they cannot ride with the record's batches or a linetype row:
-        // one undo would then have to be two revisions.
+        // BIM patches are applied by their own write path when the step carries
+        // no entity batch. A command that **creates** an entity and its `bim`
+        // block (WALL/LEVEL/GRID/ROOM, ...) needs one step to carry both sides
+        // of that create, so the mixed shape is legal under one exact rule: the
+        // BIM ids must be a subset of the record's entity ids, and each patch's
+        // two sides must agree (an entity that exists after the step owns a
+        // `bim` block after it, and the same for the before side). The replay
+        // then applies both batches through the one-revision combined path, so
+        // the step is still a single revision.
         if !self.bim_patches.is_empty()
             && (!self.record.is_empty() || !self.linetype_patches.is_empty())
         {
-            return Err(CadError::InvalidInput(
-                "a drawing undo step with BIM patches cannot also carry entity or table rows"
-                    .into(),
-            ));
+            let only_entity_rows = self.linetype_patches.is_empty()
+                && self.record.block_patches.is_empty()
+                && self.record.layer_patches.is_empty()
+                && self.record.style_patches.is_empty()
+                && self.record.dim_style_patches.is_empty()
+                && self.record.mleader_style_patches.is_empty()
+                && self.record.layout_patches.is_empty()
+                && !self.record.patches.is_empty();
+            if !only_entity_rows {
+                return Err(CadError::InvalidInput(
+                    "a drawing undo step with BIM patches can only pair with entity rows, \
+                     never a linetype or another table batch"
+                        .into(),
+                ));
+            }
+            for patch in &self.bim_patches {
+                let Some(entity) = self
+                    .record
+                    .patches
+                    .iter()
+                    .find(|candidate| candidate.id == patch.id)
+                else {
+                    return Err(CadError::InvalidInput(
+                        "a mixed BIM/entity undo step must pair every BIM patch with the \
+                         entity row it belongs to"
+                            .into(),
+                    ));
+                };
+                if entity.before.is_some() != patch.before.is_some()
+                    || entity.after.is_some() != patch.after.is_some()
+                {
+                    return Err(CadError::InvalidInput(
+                        "a mixed BIM/entity undo step needs matching before/after sides: an \
+                         entity without a row cannot own a `bim` block"
+                            .into(),
+                    ));
+                }
+            }
         }
         let mut param_seqs = HashSet::new();
         for patch in &self.param_patches {

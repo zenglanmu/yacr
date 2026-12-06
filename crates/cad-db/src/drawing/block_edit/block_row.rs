@@ -150,6 +150,7 @@ impl DrawingDatabase {
             &[],
             StyleTableChanges::default(),
             &[],
+            &[],
             EntityGeometryCheck::NewWrite,
         )
     }

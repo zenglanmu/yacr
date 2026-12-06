@@ -184,7 +184,9 @@ pub use app_weldment::{
 };
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
-    AssemblyInsertComponent, DatumAxisInput, DatumPlaneInput, DraftCheckInput, SketchDimensionKind,
+    ArchCommand, AssemblyInsertComponent, DatumAxisInput, DatumPlaneInput, DraftCheckInput,
+    ElevationInput, GridInput, HostedOpeningInput, LevelInput, RoomInput, SketchDimensionKind,
+    SlabInput, WallInput, WeldSymbolInput,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{
@@ -423,6 +425,7 @@ pub use app_drawing::table_payload::{
 pub use app_drawing::OverkillSettings;
 pub use ssx::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};
 
+mod app_arch;
 mod app_datum;
 mod app_draft_check;
 mod app_drawing;

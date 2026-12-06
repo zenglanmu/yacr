@@ -332,6 +332,7 @@ impl DrawingDatabase {
             layout_changes,
             super::super::style_edit::StyleTableChanges::default(),
             &[],
+            &[],
             super::super::EntityGeometryCheck::NewWrite,
         )
     }

@@ -7,6 +7,7 @@ use cad_domain::{CadError, CadResult, LayerId, Point3, SelectionRef};
 use super::xplode::XPlodeSettings;
 use crate::grips::GripId;
 
+mod arch;
 mod dash_layer;
 mod datum_axis;
 mod datum_plane;
@@ -27,6 +28,7 @@ mod view_payload;
 mod walk_payload;
 mod xclip;
 
+pub use arch::*;
 pub use dash_layer::*;
 pub use datum_axis::*;
 pub use datum_plane::*;

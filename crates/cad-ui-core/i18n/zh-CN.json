@@ -3403,6 +3403,8 @@
   "bim.dock.tree.viewports": "{count} 个视口",
   "bim.dock.tree.views": "视图",
   "bim.dock.tree.views.empty": "没有视图。",
+  "bim.dock.tree.view_3d": "三维视图",
+  "bim.dock.tree.view_2d": "平面视图",
   "bim.viewbar.label": "视图控制栏",
   "bim.viewbar.visual_style.unreadable": "宿主未报告可识别的视觉样式；不假定任何样式。",
   "bim.viewbar.visual_style.next": "切换到{style}",

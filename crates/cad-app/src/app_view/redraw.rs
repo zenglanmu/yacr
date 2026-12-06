@@ -251,7 +251,7 @@ impl Application {
     }
 
     /// Plan and commit one named-view row, then report the result.
-    fn persist_named_view(
+    pub(crate) fn persist_named_view(
         &mut self,
         session: &SessionState,
         command: &Command,

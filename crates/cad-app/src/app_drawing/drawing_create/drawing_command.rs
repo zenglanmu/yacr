@@ -39,6 +39,18 @@ impl Application {
             CommandId::DelMate => self.delete_mates(session, command),
             CommandId::DatumPlane => self.datum_plane(session, command),
             CommandId::DatumAxis => self.datum_axis(session, command),
+            CommandId::Wall => self.build_wall(session, command),
+            CommandId::Level => self.build_level(session, command),
+            CommandId::GridLine => self.build_grid(session, command),
+            CommandId::Room => self.build_room(session, command),
+            CommandId::Door => {
+                self.host_opening(session, command, crate::app_arch::OpeningKind::Door)
+            }
+            CommandId::Window => {
+                self.host_opening(session, command, crate::app_arch::OpeningKind::Window)
+            }
+            CommandId::Floor => self.build_slab(session, command, crate::app_arch::SlabKind::Floor),
+            CommandId::Roof => self.build_slab(session, command, crate::app_arch::SlabKind::Roof),
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),

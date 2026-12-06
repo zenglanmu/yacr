@@ -90,6 +90,7 @@ pub(crate) fn assemble_status(
         references: Vec::new(),
         blocks: Vec::new(),
         groups: Vec::new(),
+        views: Vec::new(),
         images: Vec::new(),
         tool,
         hover_preview,

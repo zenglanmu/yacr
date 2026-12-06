@@ -84,6 +84,7 @@ use super::layer_patch::{validate_layer_batch, LayerRow};
 use super::layout_edit::{validate_layout_batch, LayoutRow};
 use super::style_edit::StyleTableChanges;
 use super::{DrawingDatabase, EntityDisplayState, EntityGeometryCheck};
+use crate::bim::{validate_element as validate_bim_element, BimElement};
 use crate::change::{ChangeMask, ChangeSet, ObjectChange};
 use crate::entity::DbEntity;
 use crate::scope::ChangeScope;

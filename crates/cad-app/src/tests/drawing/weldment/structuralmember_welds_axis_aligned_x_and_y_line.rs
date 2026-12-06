@@ -294,11 +294,11 @@ pub(crate) fn symbol(
             id: CommandId::WeldSymbol,
             document: DocumentId(1),
             viewport: ViewportId(1),
-            payload: CommandPayload::WeldSymbol {
+            payload: CommandPayload::WeldSymbol(crate::WeldSymbolInput {
                 kind: kind.into(),
                 length,
                 angle,
-            },
+            }),
         },
     )
 }

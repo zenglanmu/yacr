@@ -588,6 +588,29 @@ pub enum CommandId {
     /// `DATUMPLANE` (Work-only): a named reference plane parallel to a world
     /// plane, drawn as a persisted rectangular outline.
     DatumPlane,
+    /// `WALL` (Work-only): an exact wall body from one baseline, thickness and
+    /// height, tagged with its BIM identity (category `wall`).
+    Wall,
+    /// `LEVEL` (Work-only): one named horizontal datum at a given elevation.
+    Level,
+    /// `GRIDLINE` (Work-only): one named vertical grid line with a bubble label
+    /// (`GRID` itself is the display-grid toggle).
+    GridLine,
+    /// `ROOM` (Work-only): bind the selected closed boundary as a named room and
+    /// write its area label.
+    Room,
+    /// `ELEVATION` (Work-only): define one named elevation view of the model
+    /// bounds (`tables/views.json`).
+    Elevation,
+    /// `DOOR` (Work-only): one hosted opening cut into the selected wall body.
+    Door,
+    /// `WINDOW` (Work-only): one hosted opening with a sill cut into the
+    /// selected wall body.
+    Window,
+    /// `FLOOR` (Work-only): the selected closed profile extruded down into a slab.
+    Floor,
+    /// `ROOF` (Work-only): the selected closed profile extruded up into a slab.
+    Roof,
     /// `DATUMAXIS` (Work-only): a named reference axis parallel to a world axis,
     /// drawn as a persisted line.
     DatumAxis,

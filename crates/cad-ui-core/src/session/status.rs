@@ -29,6 +29,7 @@ mod tool_params;
 mod units;
 pub use self::classic::{
     CadBlockStatus, CadGroupMember, CadGroupStatus, CadImageClipStatus, CadImageStatus,
+    CadViewStatus,
 };
 pub(in crate::session) use self::tool::cad_tool;
 pub use self::tool_params::CadToolParams;

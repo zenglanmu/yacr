@@ -15,6 +15,8 @@ import { BIM_TRAY } from '../src/domains/bim/tray.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import { isSupportedCommand, setCommandCatalog } from '../src/commands/command-support.ts';
+import { HOST_NAMES } from './helpers.ts';
 import { BIM_ACTION } from '../src/ribbon/bim-panel.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
 import { SET_VIEW_PRESETS } from '../src/cad/set-view.ts';
@@ -29,6 +31,9 @@ import {
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../src/ribbon/ribbon-model.ts';
 
 const FIXTURE = new URL('./fixtures/revit-2024-bim.json', import.meta.url);
+
+// The host vocabulary mirror every admission test loads.
+setCommandCatalog(HOST_NAMES);
 
 async function fixture() {
   return JSON.parse(await readFile(FIXTURE, 'utf8'));
@@ -234,4 +239,27 @@ test('the registry stores the registered BIM ribbon and a patch appends panels',
   );
   assert.equal(unregisterPluginUi('test.bim-extension'), true);
   resetDomainUi();
+});
+
+test('the architecture and view rows dispatch the real selector commands', async () => {
+  const live: readonly (readonly [string, string])[] = [
+    ['bim.wall', 'WALL'],
+    ['bim.room', 'ROOM'],
+    ['bim.level', 'LEVEL'],
+    ['bim.grid', 'GRIDLINE'],
+    ['bim.reference_plane', 'DATUMPLANE'],
+    ['bim.elevation', 'ELEVATION'],
+    ['bim.door', 'DOOR'],
+    ['bim.window', 'WINDOW'],
+    ['bim.floor', 'FLOOR'],
+    ['bim.roof', 'ROOF'],
+  ];
+  const items = allItems(BIM_RIBBON_TABS);
+  for (const [id, command] of live) {
+    const item = items.find(entry => entry.id === id);
+    assert.ok(item, `${id} is present`);
+    assert.equal(item.command, command, `${id} dispatches ${command}`);
+    assert.equal(item.pendingKey, undefined, `${id} is not a pending row`);
+    assert.ok(isSupportedCommand(command), `${command} is admitted`);
+  }
 });

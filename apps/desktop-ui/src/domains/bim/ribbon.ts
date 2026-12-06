@@ -7,12 +7,16 @@
 //
 // A tool is wired only when the kernel actually has it:
 //
-//   * construction elements (walls, doors, windows, floors, roofs, stairs,
-//     structural framing, rebar, levels/grids, rooms, spaces, MEP systems,
-//     schedules, worksharing, coordination) have **no kernel operation** in this
-//     build and are `RibbonPendingItem`s. They keep their Revit position, are
-//     disabled, and name the missing BIM element kernel instead of pretending to
-//     run;
+//   * the architecture elements this build really has are live: `WALL` (one
+//     selected LINE + default or typed thickness/height, an exact solid body),
+//     `DOOR`/`WINDOW` (a hosted opening cut into the selected wall + a tagged
+//     leaf), `FLOOR`/`ROOF` (the selected profile extruded into a slab),
+//     `LEVEL`/`GRIDLINE` (named datums), `ROOM` (selected closed boundary with
+//     an area label) and `ELEVATION` (a named view). Stairs, structural framing,
+//     rebar, spaces, MEP systems, schedules, worksharing and coordination still
+//     have **no kernel operation** and stay
+//     `RibbonPendingItem`s in their Revit position, disabled, naming the missing
+//     capability instead of pretending to run;
 //   * generic commands that do exist (`MOVE`, `EXTRUDE`, `DIST`, `XATTACH`,
 //     `PDFIMPORT`, `PURGE`, `AUDIT`, `PARAMETERS`, the BIM browse panel, ...)
 //     keep their stable token and therefore pass the one shared admission.
@@ -69,10 +73,14 @@ const FILE = panel('bim.file.actions', 'bim.panel.file', [
 
 // --- Architecture ---------------------------------------------------------
 
+// `WALL` runs on the pre-selection path: one selected LINE is the baseline and
+// the declared default thickness/height are used; `WALL <x1> <y1> <x2> <y2>
+// <thickness> <height> [name]` is the exact form. `DOOR`/`WINDOW` cut a hosted
+// opening into the **selected wall body** (the typed forms set offset/size/sill).
 const BUILD = panel('bim.build', 'bim.panel.build', [
-  pending('bim.wall', 'bim.item.wall', 'rectang', true),
-  pending('bim.door', 'bim.item.door', 'copy', true),
-  pending('bim.window', 'bim.item.window', 'rectang', true),
+  { id: 'bim.wall', labelKey: 'bim.item.wall', icon: 'rectang', command: 'WALL', large: true },
+  { id: 'bim.door', labelKey: 'bim.item.door', icon: 'copy', command: 'DOOR', large: true },
+  { id: 'bim.window', labelKey: 'bim.item.window', icon: 'rectang', command: 'WINDOW', large: true },
 ]);
 
 const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
@@ -81,23 +89,30 @@ const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
   pending('bim.railing', 'bim.item.railing', 'line'),
 ]);
 
+// `FLOOR`/`ROOF` extrude the selected closed profile into an exact slab.
 const MODEL = panel('bim.model', 'bim.panel.model', [
-  pending('bim.floor', 'bim.item.floor', 'drawing', true),
+  { id: 'bim.floor', labelKey: 'bim.item.floor', icon: 'drawing', command: 'FLOOR', large: true },
   pending('bim.ceiling', 'bim.item.ceiling', 'grid'),
-  pending('bim.roof', 'bim.item.roof', 'home'),
+  { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'home', command: 'ROOF' },
   pending('bim.opening', 'bim.item.opening', 'rectang'),
 ]);
 
+// `ROOM` binds the selected closed boundary as a named room (area label +
+// BIM identity); the bare form auto-names the row.
 const ROOMS = panel('bim.rooms', 'bim.panel.rooms', [
-  pending('bim.room', 'bim.item.room', 'area', true),
+  { id: 'bim.room', labelKey: 'bim.item.room', icon: 'area', command: 'ROOM', large: true },
   pending('bim.area', 'bim.item.area', 'area'),
   pending('bim.color_scheme', 'bim.item.color_scheme', 'palette'),
 ]);
 
+// Levels/grids are real datum commands: `LEVEL` places a named horizontal datum
+// at the session `ELEV` (typed form takes the elevation), `GRIDLINE` reads one
+// selected LINE as the grid axis, and `DATUMPLANE` is the existing named
+// reference plane.
 const DATUM = panel('bim.datum', 'bim.panel.datum', [
-  pending('bim.level', 'bim.item.level', 'viewTop', true),
-  pending('bim.grid', 'bim.item.grid', 'grid', true),
-  pending('bim.reference_plane', 'bim.item.reference_plane', 'axes'),
+  { id: 'bim.level', labelKey: 'bim.item.level', icon: 'viewTop', command: 'LEVEL', large: true },
+  { id: 'bim.grid', labelKey: 'bim.item.grid', icon: 'grid', command: 'GRIDLINE', large: true },
+  { id: 'bim.reference_plane', labelKey: 'bim.item.reference_plane', icon: 'axes', command: 'DATUMPLANE' },
 ]);
 
 // Revit's Architecture tab opens with a Select panel: the idle Select tool plus
@@ -379,14 +394,16 @@ const GRAPHICS = panel('bim.graphics', 'bim.panel.graphics', [
 
 // Revit's Create panel: the real view-creation commands this build has. A
 // Walkthrough is the camera walk (`WALK`), a section is the section plane, and
-// `PLAN` returns the view to the plan orientation. Elevation, callout and
-// duplicate-view remain explicit pending rows.
+// `PLAN` returns the view to the plan orientation. `ELEVATION` defines a named
+// front elevation; callout and duplicate-view remain explicit pending rows (a
+// callout needs a picked rectangle, a duplicate needs a name, and no prompt
+// surface is wired to them here).
 const CREATE = panel('bim.create', 'bim.panel.create', [
   { id: 'bim.camera', labelKey: 'draw.kind.camera', icon: 'view', command: 'CAMERA', large: true },
   { id: 'bim.walkthrough', labelKey: 'draw.kind.walk', icon: 'pan', command: 'WALK' },
   { id: 'bim.section', labelKey: 'concept.tool.section_plane', icon: 'view', command: 'SECTIONPLANE' },
   { id: 'bim.plan', labelKey: 'bim.item.plan_view', icon: 'viewTop', command: 'PLAN' },
-  pending('bim.elevation', 'bim.item.elevation', 'viewFront'),
+  { id: 'bim.elevation', labelKey: 'bim.item.elevation', icon: 'viewFront', command: 'ELEVATION' },
   pending('bim.callout', 'bim.item.callout', 'rectang'),
   pending('bim.duplicate_view', 'bim.item.duplicate_view', 'copy'),
 ]);

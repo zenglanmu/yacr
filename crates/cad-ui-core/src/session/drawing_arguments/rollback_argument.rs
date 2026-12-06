@@ -301,11 +301,11 @@ impl super::super::CadSession {
         self.dispatch_typed_argument(
             "WELDSYMBOL",
             cad_app::CommandId::WeldSymbol,
-            cad_app::CommandPayload::WeldSymbol {
+            cad_app::CommandPayload::WeldSymbol(cad_app::WeldSymbolInput {
                 kind,
                 length,
                 angle,
-            },
+            }),
         )
     }
 }

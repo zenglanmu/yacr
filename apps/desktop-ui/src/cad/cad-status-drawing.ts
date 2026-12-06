@@ -151,3 +151,13 @@ export interface CadPerformance {
   /** Advertised device-local VRAM proxy (largest heap; Vulkan only). */
   readonly vramTotalBytes: number | null;
 }
+
+/** One document named view (`cad_status.views[]`). */
+export interface CadViewStatus {
+  /** The stored view name (trimmed, non-empty). */
+  readonly name: string;
+  /** Whether the saved camera was a 3D observation view. */
+  readonly is3d: boolean;
+  /** The drawing space the view was saved in. */
+  readonly space: 'model' | 'paper' | 'block';
+}

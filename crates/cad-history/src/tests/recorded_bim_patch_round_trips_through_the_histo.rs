@@ -23,9 +23,12 @@ pub(crate) fn recorded_bim_patch_round_trips_through_the_history_step() {
     let back = history.begin_drawing_undo().unwrap();
     assert_eq!(back.bim_patches, vec![patch.clone()]);
     assert_eq!(back.bim_patches[0].id, EntityId(3));
-    assert_eq!(back.bim_patches[0].before.name.as_deref(), Some("Wall A"));
     assert_eq!(
-        back.bim_patches[0].after.name.as_deref(),
+        back.bim_patches[0].before.as_ref().unwrap().name.as_deref(),
+        Some("Wall A")
+    );
+    assert_eq!(
+        back.bim_patches[0].after.as_ref().unwrap().name.as_deref(),
         Some("Wall A (edited)")
     );
     assert!(back.record.is_empty());
@@ -120,8 +123,8 @@ pub(crate) fn a_large_bim_patch_counts_towards_the_history_budget() {
     let payload = 4 * 8 * 4096;
     let patch = cad_db::BimPatch {
         id: EntityId(4),
-        before: element.clone(),
-        after: element,
+        before: Some(element.clone()),
+        after: Some(element),
     };
 
     let step = DrawingHistoryStep {
@@ -155,4 +158,35 @@ pub(crate) fn a_large_bim_patch_counts_towards_the_history_budget() {
         .unwrap();
     assert!(history.used_bytes() > 16 * 1024);
     assert_eq!(history.undo_depth(), 1, "the older step was evicted");
+}
+
+/// A command that creates an entity **and** its `bim` block records one step:
+/// the mixed shape is legal exactly when every BIM patch pairs with the entity
+/// row it belongs to and both sides agree.
+#[test]
+pub(crate) fn a_paired_entity_and_bim_create_is_one_history_step() {
+    let mut history = History::default();
+    let mut create = bim_patch(21, "Wall A", "Wall A");
+    create.before = None;
+
+    history
+        .record_drawing_with_bim(drawing_record(21), vec![create.clone()])
+        .expect("a paired create is one step");
+    assert_eq!(history.undo_depth(), 1);
+
+    let step = history.begin_drawing_undo().unwrap();
+    assert_eq!(step.record.patches[0].id, EntityId(21));
+    assert_eq!(step.bim_patches, vec![create]);
+    history.finish_drawing().unwrap();
+    assert!(history.can_redo());
+
+    // A create whose BIM side claims no row after the step contradicts the
+    // entity side and is refused before anything is retained.
+    let mut mismatch = bim_patch(22, "Wall B", "Wall B");
+    mismatch.before = None;
+    mismatch.after = None;
+    assert!(matches!(
+        history.record_drawing_with_bim(drawing_record(22), vec![mismatch]),
+        Err(CadError::InvalidInput(_))
+    ));
 }

@@ -135,6 +135,10 @@ export const HOST_NAMES_TAIL: string[] = [
   'SUBTRACT',
   'SLICE',
   'THICKEN',
+  // The BIM architecture/datum/view selectors (WALL/LEVEL/GRIDLINE/ROOM),
+  // the named elevation view and the reference-plane datum.
+  'WALL', 'LEVEL', 'GRIDLINE', 'ROOM', 'ELEVATION', 'DOOR', 'WINDOW', 'FLOOR', 'ROOF',
+  'DATUMPLANE',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

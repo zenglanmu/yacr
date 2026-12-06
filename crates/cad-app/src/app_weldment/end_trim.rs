@@ -249,11 +249,9 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let (kind, length, angle) = match &command.payload {
-            CommandPayload::WeldSymbol {
-                kind,
-                length,
-                angle,
-            } => (kind.to_ascii_uppercase(), *length, *angle),
+            CommandPayload::WeldSymbol(input) => {
+                (input.kind.to_ascii_uppercase(), input.length, input.angle)
+            }
             // The interactive WELDSYMBOL tool sends no payload: the kind, length
             // and angle are the session typed channel, exactly like REVOLVE's
             // axis/angle. The typed command line still carries an explicit

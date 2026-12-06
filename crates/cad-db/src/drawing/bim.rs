@@ -17,17 +17,17 @@ use crate::bim::{BimDefinition, BimDefinitions, BimElement, BimKey, BimRelations
 
 /// A before/after record of one element's BIM data.
 ///
-/// Both sides are always present: the BIM side table is **replace-only** (an
-/// element either has a `bim` block or it does not), so an undo restores
-/// `before` by writing it back over `after`, and a redo writes `after`. There is
-/// deliberately no `Option` here — this patch can never create or delete an
-/// element's BIM data, only overwrite an existing block (use the importer
-/// builder to attach one in the first place).
+/// `None` on either side means the element had no `bim` block before (a create)
+/// / no longer has one after (a delete). A create by a command (WALL, LEVEL,
+/// ROOM, ...) records `{ before: None, after: Some(..) }`, and its paired entity
+/// patch in the same undo step removes the row on undo; the importer builder
+/// remains the other way a row is attached. A property edit still records both
+/// sides, so the replace-only semantics are a special case of this shape.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BimPatch {
     pub id: EntityId,
-    pub before: BimElement,
-    pub after: BimElement,
+    pub before: Option<BimElement>,
+    pub after: Option<BimElement>,
 }
 
 impl DrawingDatabase {

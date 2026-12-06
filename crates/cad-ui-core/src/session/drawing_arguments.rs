@@ -14,8 +14,16 @@ use cad_domain::Point3;
 
 mod datumaxis_argument;
 mod datumplane_argument;
+mod door_argument;
 mod draftcheck_argument;
 mod drawtitle_argument;
+mod elevation_argument;
+mod gridline_argument;
+mod level_argument;
 mod make2d_argument;
 mod rollback_argument;
+mod room_argument;
+mod slab_argument;
 mod thicken_argument;
+mod wall_argument;
+mod window_argument;

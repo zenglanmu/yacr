@@ -13,6 +13,24 @@ pub const DATUMPLANE_SELECTOR: &str = "DATUMPLANE";
 pub const DATUMAXIS_SELECTOR: &str = "DATUMAXIS";
 /// `DRAFTCHECK <X|Y|Z> [<min-deg>]`: the typed draft analysis.
 pub const DRAFTCHECK_SELECTOR: &str = "DRAFTCHECK";
+/// `WALL <x1> <y1> <x2> <y2> <thickness> <height> [name]`: one exact wall.
+pub const WALL_SELECTOR: &str = "WALL";
+/// `LEVEL <elevation> [name]`: one named horizontal datum.
+pub const LEVEL_SELECTOR: &str = "LEVEL";
+/// `GRIDLINE <x1> <y1> <x2> <y2> [name]`: one named grid line.
+pub const GRIDLINE_SELECTOR: &str = "GRIDLINE";
+/// `ROOM <name>`: bind the selected closed boundary as one room.
+pub const ROOM_SELECTOR: &str = "ROOM";
+/// `ELEVATION <name> <DIR>`: define one named elevation view.
+pub const ELEVATION_SELECTOR: &str = "ELEVATION";
+/// `DOOR <offset> <width> <height>`: one hosted opening.
+pub const DOOR_SELECTOR: &str = "DOOR";
+/// `WINDOW <offset> <width> <height> <sill>`: one hosted opening.
+pub const WINDOW_SELECTOR: &str = "WINDOW";
+/// `FLOOR [thickness]`: one slab from the selected profile.
+pub const FLOOR_SELECTOR: &str = "FLOOR";
+/// `ROOF [thickness]`: one slab from the selected profile.
+pub const ROOF_SELECTOR: &str = "ROOF";
 /// `THICKEN <distance>`: the typed sheet-to-solid offset.
 pub const THICKEN_SELECTOR: &str = "THICKEN";
 /// `MAKE2D ...`: the typed 2D projection with hidden-line removal.
@@ -381,4 +399,13 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     DATUMAXIS_SELECTOR,
     DRAFTCHECK_SELECTOR,
     THICKEN_SELECTOR,
+    WALL_SELECTOR,
+    LEVEL_SELECTOR,
+    GRIDLINE_SELECTOR,
+    ROOM_SELECTOR,
+    ELEVATION_SELECTOR,
+    DOOR_SELECTOR,
+    WINDOW_SELECTOR,
+    FLOOR_SELECTOR,
+    ROOF_SELECTOR,
 ];

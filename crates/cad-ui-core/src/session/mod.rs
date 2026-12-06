@@ -245,7 +245,8 @@ pub use self::status::{
     unsupported_status, CadActiveSpace, CadBlockStatus, CadCamera, CadGroupMember, CadGroupStatus,
     CadGuideStyle, CadImageClipStatus, CadImageStatus, CadImportProgress, CadLayoutTab,
     CadNavigation, CadPopup, CadReferenceStatus, CadSelection, CadSelectionRow, CadSpecVisibility,
-    CadStatus, CadTitleField, CadTool, CadToolParams, CadUnits, CadViewOrientation, OpenedSource,
+    CadStatus, CadTitleField, CadTool, CadToolParams, CadUnits, CadViewOrientation, CadViewStatus,
+    OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

@@ -84,6 +84,7 @@ impl Application {
             CommandId::Regen => self.regen(session, command, false),
             CommandId::RegenAll => self.regen(session, command, true),
             CommandId::View => self.view_command(session, command),
+            CommandId::Elevation => self.elevation_view(session, command),
             CommandId::Scene => self.scene_command(session, command),
             CommandId::SectionPlane => self.section_command(session, command),
             CommandId::Shadows | CommandId::Fog => self.display_command(session, command),

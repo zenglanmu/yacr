@@ -46,6 +46,7 @@ impl DrawingDatabase {
             layout_changes,
             style_changes,
             linetype_changes,
+            &[],
             super::super::EntityGeometryCheck::NewWrite,
         )
     }
@@ -101,6 +102,7 @@ impl DrawingDatabase {
             layout_changes,
             style_changes,
             linetype_changes,
+            &[],
             super::super::EntityGeometryCheck::RestoreStored,
         )
     }

@@ -155,6 +155,16 @@ function isGroupStatus(value: unknown): boolean {
     && group.members.length === group.memberCount;
 }
 
+/** Whether `value` is one well-formed `views[]` row. */
+function isViewStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const view = value as Record<string, unknown>;
+  return typeof view.name === 'string'
+    && view.name.trim() !== ''
+    && typeof view.is3d === 'boolean'
+    && (view.space === 'model' || view.space === 'paper' || view.space === 'block');
+}
+
 /** Whether `value` is one well-formed image pixel pair. */
 function isPixelSize(value: unknown): boolean {
   return Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);
@@ -351,6 +361,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.images !== undefined
     && (!Array.isArray(status.images) || !status.images.every(isImageStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.views !== undefined
+    && (!Array.isArray(status.views) || !status.views.every(isViewStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
   // Performance metrics are optional (an older host, or a carrier that publishes

@@ -170,8 +170,8 @@ impl Application {
                 .ok_or_else(|| CadError::Invariant("edited BIM element vanished".into()))?;
             patches.push(BimPatch {
                 id: target.id,
-                before: target.before.clone(),
-                after,
+                before: Some(target.before.clone()),
+                after: Some(after),
             });
         }
         let objects: Vec<ObjectId> = changed.iter().map(|target| ObjectId(target.id.0)).collect();

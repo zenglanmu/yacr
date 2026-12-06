@@ -104,6 +104,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         references: Vec::new(),
         blocks: Vec::new(),
         groups: Vec::new(),
+        views: Vec::new(),
         images: Vec::new(),
         tool: None,
         hover_preview: false,

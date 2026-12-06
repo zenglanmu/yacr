@@ -432,7 +432,9 @@ mod selection_reconcile;
 // ADR-0036 phase C3a: MASSPROP for exact 3D solid bodies (fake modeler).
 mod massprop_solid;
 // `DATUMPLANE`: named world-parallel reference planes.
+mod architecture;
 mod datum_plane;
+mod elevation_view;
 // `SECTIONPROPS`: read-only section properties of closed planar profiles.
 mod section_props;
 // The HATCH-/spline-bounded `SECTIONPROPS` cases, split out for the code-size limit.

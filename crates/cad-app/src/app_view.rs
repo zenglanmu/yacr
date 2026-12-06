@@ -22,6 +22,7 @@ use cad_domain::Point3;
 use crate::camera::{add, cross, dot3, length3, normalize3, scale3, sub};
 use crate::{CommandPayload, VPointInput, ViewCommand, ViewSnapshot};
 
+mod elevation;
 mod redraw;
 mod vpoint;
 mod walk;

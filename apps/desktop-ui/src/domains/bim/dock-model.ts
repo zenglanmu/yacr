@@ -15,6 +15,7 @@ import type {
   CadGroupStatus,
   CadReferenceStatus,
   CadSelectionRow,
+  CadViewStatus,
 } from '../../cad/cad-status.ts';
 import type { CadLayoutTab } from '../../cad/cad-status.ts';
 
@@ -25,11 +26,13 @@ export interface BrowserHostStatus {
   readonly blocks?: readonly CadBlockStatus[];
   readonly groups?: readonly CadGroupStatus[];
   readonly references?: readonly CadReferenceStatus[];
+  readonly views?: readonly CadViewStatus[];
 }
 
 /** The kind of a project-browser row; it only chooses the row's glyph. */
 export type BrowserNodeKind =
   | 'model'
+  | 'view'
   | 'layout'
   | 'family'
   | 'group'
@@ -59,6 +62,8 @@ export interface BrowserNode {
   readonly entityIds?: readonly number[];
   /** A non-selection action (the schedule leaf opens the BIM browse panel). */
   readonly action?: BrowserNodeAction;
+  /** An exact command line this row dispatches (`VIEW RESTORE <name>`). */
+  readonly command?: string;
   readonly children?: readonly BrowserNode[];
 }
 
@@ -157,12 +162,23 @@ export function buildBrowserTree(
   const hasDocument = typeof status?.documentLabel === 'string'
     && status.documentLabel.length > 0;
 
+  // Named views are document rows (`tables/views.json`). A row restores its
+  // stored camera through the ordinary `VIEW RESTORE` command; no local camera
+  // mirror is kept here.
+  const namedViews: BrowserNode[] = (status?.views ?? []).map((view, index) => ({
+    key: `view:named:${index}:${view.name}`,
+    label: view.name,
+    kind: 'view',
+    command: `VIEW RESTORE ${view.name}`,
+    metaKey: view.is3d ? 'bim.dock.tree.view_3d' : 'bim.dock.tree.view_2d',
+  }));
   const views: BrowserNode[] = [
     ...(hasDocument ? [{
       key: 'view:model',
       labelKey: 'bim.dock.tree.model_space',
       kind: 'model' as const,
     }] : []),
+    ...namedViews,
     ...layouts.map(layout => layoutNode(layout, 'view')),
   ];
 

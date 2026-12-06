@@ -148,6 +148,9 @@ pub struct CadStatus {
     pub blocks: Vec<CadBlockStatus>,
     /// One row per **session-only** entity group; always present, never `null`.
     pub groups: Vec<CadGroupStatus>,
+    /// One row per document named view (`tables/views.json`), in table order;
+    /// always present, never `null`.
+    pub views: Vec<CadViewStatus>,
     /// One row per raster `IMAGE` entity in any space; always present, never `null`.
     pub images: Vec<CadImageStatus>,
     /// The active draw/measurement tool, or `null` when no capture is active.

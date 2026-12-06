@@ -174,3 +174,23 @@ test('reference states map onto their stable catalog keys', () => {
   assert.equal(referenceStateKey('depth-exceeded'), 'bim.dock.ref.depth_exceeded');
   assert.equal(referenceStateKey('skipped-overlay'), 'bim.dock.ref.skipped_overlay');
 });
+
+test('document named views are rows that restore through VIEW RESTORE', () => {
+  const tree = buildBrowserTree({
+    documentLabel: 'Project.rvt',
+    views: [
+      { name: 'Front', is3d: true, space: 'model' },
+      { name: 'Plan A', is3d: false, space: 'paper' },
+    ],
+  });
+  const views = tree.find(section => section.key === 'views');
+  assert.ok(views, 'the Views category is always present');
+  const rows = views.nodes.filter(node => node.kind === 'view');
+  assert.deepEqual(rows.map(row => row.label), ['Front', 'Plan A']);
+  assert.equal(rows[0].command, 'VIEW RESTORE Front');
+  assert.equal(rows[0].metaKey, 'bim.dock.tree.view_3d');
+  assert.equal(rows[1].command, 'VIEW RESTORE Plan A');
+  assert.equal(rows[1].metaKey, 'bim.dock.tree.view_2d');
+  // A named view is neither a selection target nor an invented entity row.
+  assert.equal(rows[0].entityIds, undefined);
+});

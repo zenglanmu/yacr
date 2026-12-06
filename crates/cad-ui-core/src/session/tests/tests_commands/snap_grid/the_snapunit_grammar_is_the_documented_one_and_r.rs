@@ -271,7 +271,16 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "DATUMPLANE",
             "DATUMAXIS",
             "DRAFTCHECK",
-            "THICKEN"
+            "THICKEN",
+            "WALL",
+            "LEVEL",
+            "GRIDLINE",
+            "ROOM",
+            "ELEVATION",
+            "DOOR",
+            "WINDOW",
+            "FLOOR",
+            "ROOF"
         ]
     );
     assert_eq!(

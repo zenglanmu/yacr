@@ -91,6 +91,7 @@ impl DrawingDatabase {
             layout_changes,
             style_changes,
             &[],
+            &[],
             super::super::EntityGeometryCheck::NewWrite,
         )
     }

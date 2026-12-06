@@ -121,6 +121,14 @@ impl Application {
             | CommandId::DelMate
             | CommandId::DatumPlane
             | CommandId::DatumAxis
+            | CommandId::Wall
+            | CommandId::Level
+            | CommandId::GridLine
+            | CommandId::Room
+            | CommandId::Door
+            | CommandId::Window
+            | CommandId::Floor
+            | CommandId::Roof
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

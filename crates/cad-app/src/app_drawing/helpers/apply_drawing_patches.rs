@@ -178,7 +178,7 @@ pub(crate) fn apply_drawing_patches(
             .map(|outcome| outcome.changes);
     }
     if !step.bim_patches.is_empty() {
-        let updates: Vec<(EntityId, cad_db::BimElement)> = step
+        let bim_changes: Vec<(EntityId, Option<cad_db::BimElement>)> = step
             .bim_patches
             .iter()
             .map(|patch| {
@@ -192,7 +192,50 @@ pub(crate) fn apply_drawing_patches(
                 )
             })
             .collect();
-        return drawing.apply_bim_updates(reason, transaction, &updates);
+        // A mixed step is the create/delete shape (an entity and its `bim`
+        // block written together), replayed through the one-revision combined
+        // path. A BIM-only step keeps its own write path.
+        if step.record.patches.is_empty() {
+            let patches: Vec<cad_db::BimPatch> = step
+                .bim_patches
+                .iter()
+                .map(|patch| cad_db::BimPatch {
+                    id: patch.id,
+                    before: if forward {
+                        patch.before.clone()
+                    } else {
+                        patch.after.clone()
+                    },
+                    after: if forward {
+                        patch.after.clone()
+                    } else {
+                        patch.before.clone()
+                    },
+                })
+                .collect();
+            return drawing.apply_bim_patches(reason, transaction, &patches);
+        }
+        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = step
+            .record
+            .patches
+            .iter()
+            .map(|patch| {
+                (
+                    patch.id,
+                    if forward {
+                        patch.after.clone()
+                    } else {
+                        patch.before.clone()
+                    },
+                )
+            })
+            .collect();
+        return drawing.replay_entity_changes_with_bim(
+            reason,
+            transaction,
+            entity_changes,
+            &bim_changes,
+        );
     }
     let patches = &step.record.patches;
     let block_patches = &step.record.block_patches;

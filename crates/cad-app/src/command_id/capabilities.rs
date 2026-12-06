@@ -152,6 +152,15 @@ impl CommandId {
                 | Self::DelMate
                 | Self::DatumPlane
                 | Self::DatumAxis
+                | Self::Wall
+                | Self::Level
+                | Self::GridLine
+                | Self::Room
+                | Self::Elevation
+                | Self::Door
+                | Self::Window
+                | Self::Floor
+                | Self::Roof
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

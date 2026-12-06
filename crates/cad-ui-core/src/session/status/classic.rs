@@ -146,3 +146,19 @@ impl CadImageStatus {
         }
     }
 }
+
+/// One document named view (`cad_status.views[]`).
+///
+/// The rows come from the document's own `tables/views.json` table, in table
+/// order. `is3d` is the stored 3D flag (an elevation view is a 3D observation
+/// camera), and `space` names the drawing space the view was saved in (`model`
+/// or `paper`). The project browser restores a row through the ordinary
+/// `VIEW RESTORE <name>` command; nothing here invents a view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadViewStatus {
+    pub name: String,
+    #[serde(rename = "is3d")]
+    pub is_3d: bool,
+    pub space: String,
+}

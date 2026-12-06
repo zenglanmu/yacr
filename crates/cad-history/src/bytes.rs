@@ -23,7 +23,12 @@ impl DrawingHistoryStep {
             bytes += std::mem::size_of::<cad_db::BimPatch>();
             // Both sides are retained, so both are counted: a property edit
             // keeps the pre-edit pset alongside its replacement.
-            bytes += bim_element_bytes(&patch.before) + bim_element_bytes(&patch.after);
+            bytes += patch
+                .before
+                .iter()
+                .chain(patch.after.iter())
+                .map(bim_element_bytes)
+                .sum::<usize>();
         }
         for patch in &self.param_patches {
             bytes += std::mem::size_of::<cad_db::ParamPatch>();

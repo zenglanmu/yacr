@@ -33,6 +33,7 @@ impl DrawingDatabase {
         layout_changes: &[(LayoutId, Option<LayoutRow>)],
         style_changes: StyleTableChanges<'_>,
         linetype_changes: &[(LinetypeId, Option<LineType>)],
+        bim_changes: &[(EntityId, Option<BimElement>)],
         geometry_check: EntityGeometryCheck,
     ) -> CadResult<ChangeSet> {
         let before = self.revision;
@@ -43,6 +44,7 @@ impl DrawingDatabase {
             && layout_changes.is_empty()
             && style_changes.is_empty()
             && linetype_changes.is_empty()
+            && bim_changes.is_empty()
         {
             // Nothing staged: no revision bump, no fabricated change.
             return Ok(ChangeSet {
@@ -97,6 +99,49 @@ impl DrawingDatabase {
                 }
             }
             validate_display_state_blocks(self, block_changes, *id, state)?;
+        }
+
+        // Phase 1a'': BIM element rows. A create/replace must name an entity
+        // that exists **after** this batch (an inserted row or one already
+        // stored); a delete must name a row that exists now. Both rules keep
+        // the side table consistent with the entity table in either direction,
+        // which is what makes a create+delete pair in one undo step legal.
+        let mut seen_bim = BTreeSet::new();
+        for (id, element) in bim_changes {
+            if !seen_bim.insert(*id) {
+                return Err(CadError::Invariant(format!(
+                    "transaction {transaction:?} modifies entity {id:?} BIM data twice"
+                )));
+            }
+            let exists_after = match changes.iter().find(|(changed, _)| changed == id) {
+                Some((_, Some(_))) => true,
+                Some((_, None)) => false,
+                None => self.entities.contains_key(id),
+            };
+            match element {
+                Some(element) => {
+                    if !exists_after {
+                        return Err(CadError::InvalidInput(format!(
+                            "{}: entity {} has no row in this batch and does not exist, so no \
+                             `bim` block can be attached",
+                            crate::bim::BIM_DANGLING_REFERENCE,
+                            id.0
+                        )));
+                    }
+                    validate_bim_element(element).map_err(|error| {
+                        CadError::InvalidInput(format!("{}: {error}", crate::bim::BIM_INVALID))
+                    })?;
+                }
+                None => {
+                    if !self.bim_elements.contains_key(id) {
+                        return Err(CadError::InvalidInput(format!(
+                            "{}: entity {} has no `bim` block to remove",
+                            crate::bim::BIM_INVALID,
+                            id.0
+                        )));
+                    }
+                }
+            }
         }
 
         // Phase 1b: the layer batch, then the block batch (shape, names,
@@ -297,6 +342,32 @@ impl DrawingDatabase {
                     self.remove_entity(id);
                     ordered.push(ObjectChange::Delete(ObjectId(id.0)));
                 }
+            }
+        }
+
+        // 2d-2: BIM element rows, once every entity row they describe exists.
+        // A create/replace writes the optional `bim` block; a delete removes
+        // it. The row lives in the element's own shard, so the id is announced
+        // as a METADATA update (a no-op for an entity the batch already
+        // inserted: the Insert change above already dirties the shard).
+        for (id, element) in bim_changes {
+            match element {
+                Some(element) => {
+                    self.bim_elements.insert(*id, element.clone());
+                }
+                None => {
+                    self.bim_elements.remove(id);
+                }
+            }
+            match ordered.iter_mut().find(
+                |change| matches!(change, ObjectChange::Update(object, _) if object.0 == id.0),
+            ) {
+                Some(ObjectChange::Update(_, mask)) => *mask = mask.union(ChangeMask::METADATA),
+                Some(ObjectChange::Insert(_)) => {}
+                _ => ordered.push(ObjectChange::Update(ObjectId(id.0), ChangeMask::METADATA)),
+            }
+            if let Some(entity) = self.entities.get(id) {
+                scope.element(&entity.space, id.0);
             }
         }
 

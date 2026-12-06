@@ -5,6 +5,7 @@
 //! state and never mutates the database, history or a preference.
 
 use super::*;
+use cad_domain::SpaceId;
 
 mod drawing_status;
 mod glyphs;
@@ -125,6 +126,26 @@ impl CadSession {
         let groups: Vec<CadGroupStatus> = drawing
             .as_deref()
             .map(|database| database.groups().map(CadGroupStatus::from_group).collect())
+            .unwrap_or_default();
+        // The document's named views (`tables/views.json`), in table order. The
+        // project browser lists them and restores one through `VIEW RESTORE`.
+        let views: Vec<CadViewStatus> = drawing
+            .as_deref()
+            .map(|database| {
+                database
+                    .named_views()
+                    .views()
+                    .map(|view| CadViewStatus {
+                        name: view.name.clone(),
+                        is_3d: view.is_3d,
+                        space: match view.space {
+                            SpaceId::Model => "model".to_string(),
+                            SpaceId::Paper(_) => "paper".to_string(),
+                            SpaceId::Block(_) => "block".to_string(),
+                        },
+                    })
+                    .collect()
+            })
             .unwrap_or_default();
         let images: Vec<CadImageStatus> = drawing
             .as_deref()
@@ -367,6 +388,7 @@ impl CadSession {
         status.references = references;
         status.blocks = blocks;
         status.groups = groups;
+        status.views = views;
         status.images = images;
         // The real bounded command echo (observational only). Cleared by the host
         // on a verified document replacement, so this never mixes drawings.

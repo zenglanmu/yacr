@@ -57,6 +57,7 @@ function sectionIcon(key: string): IconName {
 function nodeIcon(kind: BrowserNodeKind): IconName {
   switch (kind) {
     case 'model': return 'view';
+    case 'view': return 'view';
     case 'layout': return 'drawing';
     case 'family': return 'layers';
     case 'group': return 'bim';
@@ -183,7 +184,9 @@ function BrowserNodeRow({ node, depth, expanded, searching, onToggle, onActivate
   const open = hasChildren && (searching || expanded.has(node.key));
   const label = browserNodeLabel(node, t);
   const meta = nodeMeta(node, t);
-  const actionable = node.action !== undefined || (node.entityIds?.length ?? 0) > 0;
+  const actionable = node.command !== undefined
+    || node.action !== undefined
+    || (node.entityIds?.length ?? 0) > 0;
   const toggleLabel = t(open ? 'bim.dock.tree.collapse' : 'bim.dock.tree.expand');
   return (
     <li className="bim-dock__node">
@@ -337,6 +340,10 @@ export function BimBrowserBody() {
     });
   };
   const activate = (node: BrowserNode) => {
+    if (node.command !== undefined) {
+      shell.runCommand(node.command);
+      return;
+    }
     if (node.action === 'bimBrowse') {
       shell.runAction(BIM_ACTION);
       return;

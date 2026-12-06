@@ -175,4 +175,20 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'RECOVERALL', labelKey: 'draw.kind.recoverall', icon: 'open', group: 'file' },
   { id: 'PURGEAECDATA', labelKey: 'draw.kind.purgeaecdata', icon: 'erase', group: 'file' },
 
+  // The BIM architecture/datum/view selectors: real commands whose typed forms
+  // carry the exact dimensions, bounds or name (`WALL <x1> …`, `LEVEL <z>`,
+  // `GRIDLINE <x1> …`, `ROOM <name>`, `ELEVATION <name> <DIR>`). Their labels are
+  // the same catalog keys the BIM ribbon rows use, so the palette and the ribbon
+  // cannot name them differently.
+  { id: 'WALL', labelKey: 'bim.item.wall', icon: 'rectang', group: 'draw' },
+  { id: 'LEVEL', labelKey: 'bim.item.level', icon: 'viewTop', group: 'draw' },
+  { id: 'GRIDLINE', labelKey: 'bim.item.grid', icon: 'grid', group: 'draw' },
+  { id: 'ROOM', labelKey: 'bim.item.room', icon: 'area', group: 'draw' },
+  { id: 'ELEVATION', labelKey: 'bim.item.elevation', icon: 'viewFront', group: 'view' },
+  { id: 'DOOR', labelKey: 'bim.item.door', icon: 'copy', group: 'draw' },
+  { id: 'WINDOW', labelKey: 'bim.item.window', icon: 'rectang', group: 'draw' },
+  { id: 'FLOOR', labelKey: 'bim.item.floor', icon: 'drawing', group: 'draw' },
+  { id: 'ROOF', labelKey: 'bim.item.roof', icon: 'home', group: 'draw' },
+  { id: 'DATUMPLANE', labelKey: 'bim.item.reference_plane', icon: 'axes', group: 'draw' },
+
 ]);

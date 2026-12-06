@@ -394,8 +394,8 @@ pub(crate) fn bim_element(name: &str) -> cad_db::BimElement {
 pub(crate) fn bim_patch(id: u128, before: &str, after: &str) -> cad_db::BimPatch {
     cad_db::BimPatch {
         id: EntityId(id),
-        before: bim_element(before),
-        after: bim_element(after),
+        before: Some(bim_element(before)),
+        after: Some(bim_element(after)),
     }
 }
 pub(crate) fn bim_only_record(transaction: u128, label: &str) -> DrawingUndoRecord {

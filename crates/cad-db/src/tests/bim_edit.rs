@@ -358,3 +358,91 @@ fn snapshot_of(db: &DrawingDatabase) -> crate::DocumentSnapshot {
     )
     .expect("snapshot")
 }
+
+#[test]
+fn entity_and_bim_row_are_created_in_one_revision_and_removed_together() {
+    let mut db = db_with_bim();
+    let revision = db.revision();
+    let entity = line_entity(3, point(0.0, 0.0), point(2.0, 0.0));
+    let mut element = element_for("wall-3");
+    element.category = Some("wall".into());
+
+    let changes = db
+        .apply_entity_changes_with_bim(
+            "wall",
+            TransactionId(20),
+            vec![(EntityId(3), Some(entity.clone()))],
+            &[(EntityId(3), Some(element.clone()))],
+        )
+        .expect("combined create");
+
+    // One revision, one transaction, both rows present.
+    assert_eq!(changes.before, revision);
+    assert_eq!(changes.after, Revision(revision.0 + 1));
+    assert_eq!(db.revision(), changes.after);
+    assert!(db.entity(EntityId(3)).is_some());
+    assert_eq!(db.bim_element(EntityId(3)), Some(&element));
+    // The element's shard is in the published scope: a save must rewrite the
+    // row, not raw-copy the previous bytes.
+    assert_eq!(
+        changes.scope.shards,
+        BTreeSet::from([(ModelKey::ModelSpace, shard_of(3))])
+    );
+
+    // The paired delete removes the entity row and its `bim` block together.
+    let removed = db
+        .apply_entity_changes_with_bim(
+            "undo wall",
+            TransactionId(21),
+            vec![(EntityId(3), None)],
+            &[(EntityId(3), None)],
+        )
+        .expect("combined delete");
+    assert_eq!(removed.after, Revision(changes.after.0 + 1));
+    assert!(db.entity(EntityId(3)).is_none());
+    assert!(db.bim_element(EntityId(3)).is_none());
+}
+
+#[test]
+fn a_bim_row_for_an_absent_entity_is_refused_and_writes_nothing() {
+    let mut db = db_with_bim();
+    let revision = db.revision();
+
+    let error = db
+        .apply_entity_changes_with_bim(
+            "wall",
+            TransactionId(22),
+            Vec::new(),
+            &[(EntityId(99), Some(element_for("wall-99")))],
+        )
+        .expect_err("dangling bim row");
+
+    assert!(
+        format!("{error:?}").contains("ymodel.bim.dangling_reference"),
+        "{error:?}"
+    );
+    assert_eq!(db.revision(), revision);
+    assert_eq!(db.bim_elements().len(), 1);
+}
+
+#[test]
+fn removing_a_missing_bim_row_is_refused_and_writes_nothing() {
+    let mut db = db_with_bim();
+    let revision = db.revision();
+
+    let error = db
+        .apply_entity_changes_with_bim(
+            "wall",
+            TransactionId(23),
+            vec![(EntityId(2), None)],
+            &[(EntityId(2), None)],
+        )
+        .expect_err("nothing to delete");
+
+    assert!(
+        format!("{error:?}").contains("ymodel.bim.invalid"),
+        "{error:?}"
+    );
+    assert_eq!(db.revision(), revision);
+    assert!(db.entity(EntityId(2)).is_some());
+}

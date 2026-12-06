@@ -22,6 +22,7 @@ use crate::xref::ExternalReference;
 mod access;
 mod attributes;
 mod bim;
+mod bim_edit;
 mod block_edit;
 mod bounds;
 mod display;

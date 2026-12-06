@@ -3403,6 +3403,8 @@
   "bim.dock.tree.viewports": "{count} viewports",
   "bim.dock.tree.views": "Views",
   "bim.dock.tree.views.empty": "No views.",
+  "bim.dock.tree.view_3d": "3D view",
+  "bim.dock.tree.view_2d": "2D view",
   "bim.viewbar.label": "View control bar",
   "bim.viewbar.visual_style.unreadable": "The host reports no recognised visual style; no style is assumed.",
   "bim.viewbar.visual_style.next": "Switch to {style}",
