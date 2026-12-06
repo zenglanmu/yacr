@@ -887,11 +887,11 @@ Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增
 | BASE | 完整实现 | `BASE` 报告已存基点，`BASE <x> <y> [<z>]` 写 `$INSBASE`（一条记录/一次修订）并导出回写；`SETVAR INSBASE` 可读；Work-only | 导入侧尚未读 `$INSBASE`（`base.not_stored` 明说）；无撤销步（`base.no_history`） |
 | LIMITS | 完整实现 | `LIMITS <minx> <miny> <maxx> <maxy>` 一次修订写两角；`SETVAR LIMMIN/LIMMAX` 保留另一角；导出回写两个头变量（半存 `export.note.limits_half_stored`）；Work-only | `LIMITS ON\|OFF`（LIMCHECK）具名拒绝（本构建无点钳制路径）；无撤销步（`limits.no_history`） |
 | VIEWPLOTDETAILS | **具名拒绝 v1（2026-11-09）**：`viewplotdetails.unsupported: no plot-details model`；Viewer-legal | 无打印详细信息模型：不列出已完成打印/发布任务 | 拒绝，无写 |
-| VPLAYER | **具名拒绝 v1（2026-11-09）**：`vplayer.viewport_layer_state_unsupported: no per-viewport layer state`；Viewer-legal | 无逐视口图层状态 | 拒绝，无写 |
-| MVIEW | **具名拒绝 v1（2026-11-09）**：`mview.viewport_creation_unsupported: no viewport creation API`；Viewer-legal | 无创建视口 API（现有 `VPORTS` 等路径不创建视口） | 拒绝，无写 |
+| VPLAYER | **完整实现** | `FREEZE/THAW <layer,...> [<index>]` 写单视口 `layer_overrides`；裸命令报告；一次一个视口 | 无交互多视口循环；全局层表不动 |
+| MVIEW | **完整实现** | 活动图纸空间创建矩形（2 点）或多边形（≥3 点）视口，一步撤销；多边形视口经表示层真实裁剪 | 多环“孔洞”视口不建模；无平移的 3 点边界 `*.ambiguous_triangle`；交互拖拽属全局交互范围 |
 | PSBSCALE | 完整实现 | 同一 paper/model 因子作用于块参照与 `MULTILEADER`/`TABLE` 文本（标注文字高 + 宽度边界 + 样式快照高度，蒙版/非蒙版读法不分歧；根/引线/箭头/平面、列宽/行高/合并/边框不动）；独立 `TEXT` 按 `psbscale.not_block` 拒绝；一条事务/一步撤销 | 退化长度 `psbscale.degenerate`、非法结果 `psbscale.invalid_result` |
 | PSTSCALE | 完整实现 | 同一因子作用于 `TEXT`/`MTEXT`（高度 + MTEXT wrap 宽度）与 `MULTILEADER`/`TABLE` 文本（含样式快照高度）；块参照 `pstscale.not_text` 拒绝；一条事务/一步撤销 | 退化 `pstscale.degenerate`、非法结果 `pstscale.invalid_result` |
-| MVSETUP | **具名拒绝 v1（2026-11-09）**：`mvsetup.unsupported: no viewport-group model`；Viewer-legal | 无视口组模型 | 拒绝，无写 |
+| MVSETUP | **完整实现（等分格首片）**：`MVSETUP <rows> <cols> <scale>` 在活动图纸创建等分格视口（复用 `VPORTS` 网格助手），一步撤销；`MVSETUP` 裸命令报告用法 | AutoCAD 的 align/create/scale-viewports/options/title-block 交互向导属全局交互范围；不是 Standard 配置模板 |
 | MSPACE | **会话切换 v1（2026-11-09）**：payload-free，复用 `MODEL`/`SPACE` 的 `switch_space_command` 切到模型空间，`mspace.switched`；已在模型空间为 `mspace.noop`；会话状态 only，无数据库写/修订/历史，Viewer-legal | 不是第二套空间权威；不创建或移动视口，不改变图纸空间内容 | 会话状态，无写 |
 | PSPACE | 完整实现 | 复用同一 `switch_space_command`：切到活动图纸布局；**已在图纸空间时是 `pspace.noop`**（保留布局与相机，位级不变）；无图纸布局 `pspace.no_layout`；不写库/不升修订/不入历史、不动 `CVPORT`；Viewer-legal | 无交互视口双击切换 |
 | STYLE | **只读报告 v1（2026-11-09）**：列出 `drawing.styles()` 每个文字样式（名称/id/资源键数，`style.entry` + `style.summary`）；Viewer-legal | 创建或修改文字样式 NOT IMPLEMENTED；不解析字体文件内容 | 只读，无写 |
@@ -1027,8 +1027,8 @@ Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增
 | `TEXTALIGN` | 完整实现 | 15 个对齐拼写按并集包围盒两轴对齐；`DISTRIBUTE [X\|Y]`（默认 Y）按阅读序等间隙（首尾固定、≥3）；`SETSPACING <d> [X\|Y]` 固定间距（首固定）；`CURRENTVERTICAL`/`CURRENTHORIZONTAL` 按各文本自身 justification 对齐到首个目标；只移动参照点，一条事务/一步撤销 | 无交互 base-object + second-point 步骤（并集包围盒为确定性替代）；宽高为 `height × 字符数` 估算，忽略旋转 |
 | `TCOUNT` | 部分实现 | `TCOUNT <start> <step> [prefix] [suffix]`；按上→下/左→右顺序把每个选中 Text/MText 替换为 `prefix+编号+suffix`；一条事务/一步撤销 | `step` 必须 >0；AutoCAD 的逐项前缀/后缀对话框、Find & Replace 模式未实现；替换整串、不解析格式 run |
 | `TCIRCLE` | 完整实现 | `TCIRCLE CIRCLE\|SLOT\|RECTANGLE [OFFSET <factor>] [VARIABLE\|CONSTANT [BOTH\|WIDTH\|HEIGHT]]`；估算文字外框 + 默认 0.35 偏移因子；在文字图层建 `Circle` / 闭合 `Polyline`（slot 半圆端）或矩形；保留文字；一条事务/一步撤销 | 无关联性（AutoCAD 亦为非关联）；外框是估算值；无交互 Object/Multiple 提示 |
-| `TEXTMASK` | 部分实现 | 为每个选中 Text/MText 用估算外框创建独立 `SemanticGeometry::Mask`（type-key `AcDbWipeout`），`draw_order = 文字 − 1`；一条事务/一步撤销 | 无关联模型（遮罩是独立实体）；无“掩膜偏移/边框”选项；外框估算 |
-| `TEXTUNMASK` | 部分实现 | 只删除**选中**的、落在选中文字估算外框内的 `Mask`；没有选中文字时删除选中的 Mask；一条事务/一步撤销 | 启发式无法证明 Mask 由 TEXTMASK 创建；未选中的 Mask 永不扫描；无关联性 |
+| `TEXTMASK` | 部分实现 | 为每个选中 Text/MText 用估算外框创建独立遮罩：`Wipeout` → `SemanticGeometry::Mask`（`AcDbWipeout`），`SOLID` → 2D `AcDbSolid` mesh（同一 `solid_mesh` 表示）；偏移默认 0.35，`draw_order = 文字 − 1`；`*TEXTMASK-*` 会话配对，重跑替换；一条事务/一步撤销 | `3dface` 遮罩类型无实体模型（`textmask.mask_type`）；遮罩是独立实体、无文档关联；外框估算 |
+| `TEXTUNMASK` | 部分实现 | 删除会话配对中的 `Mask` **或** `AcDbSolid`（组是关联权威）；按选中文字外框匹配；一条事务/一步撤销 | 启发式无法证明对象由 TEXTMASK 创建；未选中的对象永不扫描；无文档级关联 |
 | `MTEDIT` | 部分实现 | `TEXTEDIT` 的别名（同一 `CommandId`/路径）：编辑当前单选的 Text/MText/MULTILEADER 字符串 | 无第二编辑路径；无 AutoCAD 的 MText 就地编辑器/格式工具栏 |
 | `-MTEXT` | 部分实现 | `MTEXT` 创建工具的别名（同一两角 + 终端文本捕获），无第二实现 | 命令行变体的选项提示（高度/对正/行距/旋转）未实现；见 MTEXT 行 |
 
@@ -1053,9 +1053,9 @@ Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增
 
 | 命令 | 状态 | 结果 | 显式未实现 / 有意偏离 |
 |---|---|---|---|
-| `QSELECT` | 部分实现 | `QSELECT <PROPERTY> <VALUE>`（TYPE/LAYER/COLOR/LINETYPE，ASCII 不区分大小写）；替换选择；零匹配 = 空选择 + 诊断 | 无 Quick Select 对话框、无 `Append`/`Exclude` 模式、无用户自定义对象类型/特性列表；只枚举顶层模型空间（不展开块成员）；层 off/frozen 不参与过滤 |
-| `FILTER` | 部分实现 | 同 QSELECT 语法，但**并入**现有选择（空选择也可并入） | 无命名过滤器列表/对话框/逻辑组合；只枚举顶层模型空间 |
-| `GETSEL` | 完整实现 | `GETSEL LAYER\|TYPE\|COLOR\|LINETYPE\|SPACE <value>`；替换选择；只读（不写库/不升修订/不入历史） | 无对话框；只枚举当前空间顶层实体（声明 scope）；更丰富的 QSELECT/FILTER 特性仍按名拒绝 |
+| `QSELECT` | 部分实现 | 结构化/谓词语法（TYPE/LAYER/COLOR/LINETYPE/…）；整图（模型或活动图纸）或当前选择；`Include`/`Append`/`Exclude`；嵌套块成员按 `InstancePath` 参与（`LAYER` 用 INSERT 有效层、`SPACE` 用顶层空间、`NAME` 用根块名）；100_000 候选预算；只读 | 无 Quick Select 对话框；分类/自定义对象特性未建模；命名 `.nfl` 过滤器未实现；成员 ref 对编辑命令只读；层 off/frozen 不参与过滤 |
+| `FILTER` | 部分实现 | 同 QSELECT 候选集，`AND`/`OR`/`XOR`/`NOT` 递归逻辑树；并入现有选择；嵌套块成员参与 | 无命名过滤器列表/对话框；分类/自定义特性未建模；成员 ref 只读 |
+| `GETSEL` | 完整实现 | `GETSEL LAYER\|TYPE\|COLOR\|LINETYPE\|SPACE <value>`；替换选择；与 QSELECT 同一候选集（含块成员）；只读（不写库/不升修订/不入历史） | 无对话框；分类/自定义特性未建模；更丰富的 QSELECT/FILTER 特性仍按名拒绝 |
 | `SSX` | 部分实现 | 以第一个选中对象的已建模特性为模板（类型/层/颜色/线型/空间，及 `FLAG` attributes-follow），把匹配的模型空间对象并入选择；`FLAG` 匹配带属性值的 INSERT（含 `Compound` 递归） | `THICKNESS`/`VECTOR` 无实体字段 ⇒ `ssx.*_not_modelled` 具名拒绝；只枚举顶层模型空间；空选择/不可寻址模板拒绝；无交互选择提示 |
 | `SELECTCOUNT` | 完整实现 | 只读：统计与第一个选中对象五特性相同的模型空间对象数并报告；图纸布局按 `selectcount.model_space_only` 具名拒绝 | 不修改选择、不写库、无事务；不展开块成员 |
 | `-FIND` | 完整实现 | `-FIND <needle>`：与 `FIND` 同一遍历与匹配（模型空间 + 全部图纸布局，按**画出来的文本**匹配 MTEXT/单行 TEXT/带文字 MULTILEADER/表格单元格），只报告、不写库；比较方式读取会话 `FINDMATCH`（默认 OFF = ASCII 不区分大小写，ON = 区分大小写） | 只读；块定义内命中按只读通道具名（不改块定义）；无跨块/xref 搜索（`FINDINCLUDE` 仍 partial） |
@@ -1871,13 +1871,13 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `ATTEDIT` | **完整实现**：单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝 | 无属性对话框；不处理嵌套实例成员 |
 | `-ATTEDIT` | **完整实现**：`ATTEDIT` 的命令行拼写，作用于该块全部 INSERT | 同上 |
 | `ATTIPEDIT` | **完整实现**：单选 INSERT 的值编辑 | 无对话框 |
-| `ATTIN` | **部分实现（具名拒绝）**：`attin.unsupported: this build has no block-attribute model` | 同上 |
-| `ATTOUT` | **部分实现（具名拒绝）**：`attout.unsupported: this build has no block-attribute model` | 同上 |
-| `ATTEXT` | **部分实现（具名拒绝）**：`attext.unsupported: this build has no block-attribute model` | 同上 |
-| `-ATTEXT` | **部分实现（具名拒绝）**：`-attext.unsupported: this build has no block-attribute model` | 同上 |
+| `ATTIN` | **部分实现（具名拒绝）**：`attin.unsupported: importing attributes from an external file is not implemented`（属性模型已存在，缺的是宿主文件读取通道） | 同上 |
+| `ATTOUT` | **部分实现（具名拒绝）**：`attout.unsupported: exporting attributes to an external file is not implemented` | 同上 |
+| `ATTEXT` | **部分实现（具名拒绝）**：`attext.unsupported: attribute extraction to a template/file is not implemented` | 同上 |
+| `-ATTEXT` | **部分实现（具名拒绝）**：`-attext.unsupported: attribute extraction to a template/file is not implemented` | 同上 |
 | `EATTEDIT` | **完整实现**：多选 INSERT 的值 + 块局部位置/字高/旋转编辑；一条事务/一步撤销 | Enhanced Attribute Editor 对话框属全局范围 |
-| `EATTEXT` | **部分实现（具名拒绝）**：`eatttext.unsupported: this build has no block-attribute model` | 同上（原因串按历史拼写 `eatttext`，与选择子 `EATTEXT` 一致地稳定） |
-| `-EATTEXT` | **部分实现（具名拒绝）**：`-eatttext.unsupported: this build has no block-attribute model` | 同上 |
+| `EATTEXT` | **部分实现（具名拒绝）**：`eatttext.unsupported: attribute extraction to a template/file is not implemented` | 同上（原因串按历史拼写 `eatttext`，与选择子 `EATTEXT` 一致地稳定） |
+| `-EATTEXT` | **部分实现（具名拒绝）**：`-eatttext.unsupported: attribute extraction to a template/file is not implemented` | 同上 |
 | `ATTREDEF` | **完整实现**：重定义块属性并显式重写所有引用值；一条事务/一步撤销 | 无交互对话框；真实 DWG 往返 NOT RUN |
 | `ATTSYNC` | **完整实现**：把块定义属性同步到所有引用（显式写值）；裸命令报告/同步选择 | 无对话框 |
 | `GATTE` | **完整实现**：按块名全局修改所有引用值；一条事务/一步撤销 | 无对话框 |
@@ -2498,8 +2498,8 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `STRETCH` | 完整实现 | 交叉矩形、交叉多边形（点击 + `CONFIRM`/回点首顶点闭合）与自由手绘 lasso（拖拽采样、释放闭合、CROSSING 预览）都经工具捕获进入同一 `polygon_window` 规划；even-odd 包含；部分包围逐顶点、完全包围整移；圆按圆心、块/文字按插入点；标注按定义点；一条事务/一步撤销 | `MULTILEADER` 整命令拒绝；环<3 顶点/非有限/零面积/未闭合具名拒绝；仅 2D 平面视图；lasso 采样是原始指针点（不经捕捉/正交） |
 | `MIRROR` | **完整实现** | `MIRRTEXT=0` 可读镜像（位置镜像、文字保持可读）；`MIRRTEXT=1` 真反射（`Text`/MTEXT 的字形镜像位 + 基线半转，标注测量文字同样置位）；`MIRROR ERASE YES/NO`；标注反射后重合成；镜像位随 `.ymodel` minor 15 与 DXF/DWG 往返 | `Shape`/`Opaque`/`MULTILEADER` 与块定义成员按名拒绝（无镜像表示）；块参照只反射放置、不改写块定义 |
 | `EXPLODE` | 部分实现 | 标注→线/弧/箭头网格/文字；多重引线→引线/样条/箭头网格/MTEXT；非均匀块可表示子集；嵌套一层；MINSERT/XREF 拒绝 | **多重引线的背景/分栏/自定义箭头/打断/非默认平面未导入也未产出**；块属性值丢弃（无属性模型） |
-| `QSELECT` | 部分实现 | `Equals`/`Not Equal`/`>`/`<`/`>=`/`<=`/通配符/`Select All`；整图（当前空间）或当前选择；`Include`/`Exclude`/`Append`；嵌套块不参与；只读 | **分类/自定义对象特性未建模**，属性集为基础子集；通配符仅 `*`/`?` |
-| `FILTER` | 部分实现 | `AND`/`OR`/`XOR`/`NOT` 递归逻辑树（括号、元数校验）、相对运算符、已建模属性集；只读 | **分类/自定义特性未建模**；**命名 `.nfl` 过滤器未实现**（宿主文件 I/O） |
+| `QSELECT` | 部分实现 | `Equals`/`Not Equal`/`>`/`<`/`>=`/`<=`/通配符/`Select All`；整图（模型或活动图纸）或当前选择；`Include`/`Exclude`/`Append`；嵌套块成员按 `InstancePath` 参与（有效层/顶层空间/根块名）；100_000 候选预算；只读 | **分类/自定义对象特性未建模**，属性集为基础子集；通配符仅 `*`/`?`；成员 ref 对编辑命令只读 |
+| `FILTER` | 部分实现 | `AND`/`OR`/`XOR`/`NOT` 递归逻辑树（括号、元数校验）、相对运算符、已建模属性集；嵌套块成员参与；只读 | **分类/自定义特性未建模**；**命名 `.nfl` 过滤器未实现**（宿主文件 I/O）；成员 ref 只读 |
 
 ## P3 晋升与边界更新（2026-11-09）
 
@@ -2516,7 +2516,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `HATCHEDIT` | 完整实现 | 多目标；`Style`/`PatternType`/`PATTERN <name>`/`PATTERNFILE <path.pat> [<name>]`/`ORIGIN <x> <y>`/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate Hatches`/`Add|Remove Boundaries`；一条事务/一步撤销 | 全局范围：`Associate`/`Disassociate`/`Annotative`、`DRAWORDER BOUNDARY`（需边界实体 id 即反应器模型）、逐 loop 图案原点、交互对话框 |
 | `REVCLOUD` | 部分实现 | `Object`/`Rectangular`/`Polygonal`/`Freehand`/`Arc Length`/`Style`/`Modify`；等弦弧（106.26°）；默认弦长 = 源路径 bbox 对角线 5%（声明替代）；一条事务/一步撤销 | **`Calligraphy` 样式未实现**（多段线无样式字段）；`Modify` 用确定性规则替代交互拾取；`RECT/POLY/FREEHAND/MODIFY` 的路径来自唯一选中 LWPOLYLINE |
 | `WIPEOUT` | 完整实现 | `Frames ON/OFF/DISPLAY` 与 `WIPEOUTFRAME 0|1|2`（同一会话令牌，`SETVAR` 可读写，越界 `wipeoutframe.out_of_range`）：ON = 填充 + 边框（显示与矢量出图都画边界），OFF = 仅填充，DISPLAY = 显示边框、出图不画；边框在 mask fill 之后以 Always-depth 绘制；`Polyline` + `Erase Polyline Yes/No`、自由点串；**矢量出图按页面背景 flood**（普通遮罩在几何之后按 draw order，`inverted` 为页面环 + 边界环的多环 even-odd 补集，SVG `fill-rule="evenodd"`、PDF `f*`，单环输出与旧版逐字节一致）；已有遮罩**沿边界可拾取**，`SELECTALL`/`QSELECT TYPE WIPEOUT`/`ERASE`/`MOVE`/`HIDEOBJECTS` 走通用实体路径 | **全局范围**：`FRAME` 本身（图像/xref/PDF 边框显示模型不存在）、遮罩选择/悬停高亮（渲染器只解析 GPU pick key，引擎报 `flags.unresolved`）、遮罩顶点 grip 拖拽、`inverted` 仅导入/显示/出图、跨图纸视口窗口不裁剪（`representation.viewport_clip_partial`）；自交按 even-odd 如实填充（只拒零净面积）；无真实 GPU/像素验收（Linux 编译 + 契约测试） |
-| `TEXTMASK` | 部分实现 | 偏移因子（默认 0.35）、`Wipeout` 遮罩、文本+遮罩的**会话私有配对**（不是文档 `GROUP`）、重跑替换旧遮罩、`TEXTUNMASK` 按配对优先；一条事务/一步撤销 | **`3dface`/`Solid` 遮罩类型未实现**（无对应实体）；文本/遮罩配对为会话存储（DWG 不落关联记录） |
+| `TEXTMASK` | 部分实现 | 偏移因子（默认 0.35）、`Wipeout`（`Mask`）与 `SOLID`（`AcDbSolid` mesh）两种遮罩、文本+遮罩的会话私有配对、重跑替换旧遮罩、`TEXTUNMASK` 按配对优先并识别两种表示；一条事务/一步撤销 | **`3dface` 遮罩类型未实现**（无 3DFACE 实体模型）；文本/遮罩配对为会话存储（DWG 不落关联记录） |
 | `TXT2MTXT` | 完整实现 | `COMBINE`/`SEPARATE`、`ORDER TOPDOWN/SELECT`、`WRAP`（`wrap_width`）、`UNIFORM <factor>`（0.25–4.0，写入 MTEXT `TextLineSpacing` 且样式 `Exactly`）、源对象在同一事务删除 | `UNIFORM` 之外没有 Settings 对话框（全局范围）；导入的越界 factor 仍渲染（存储契约只要求正且有限）；行距仍以 `1.2×factor×行高` 近似，不是字体真实垂直度量 |
 
 ## Wave 26 边界更新（2026-11-12）

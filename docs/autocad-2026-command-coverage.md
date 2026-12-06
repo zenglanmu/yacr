@@ -60,6 +60,16 @@
 > `SSX`、`REVCLOUD`、`DIMCONSTRAINT`/`GEOMCONSTRAINT` 仍有写明的界。证据仅 Linux Rust/前端契约，
 > GUI/GPU/像素/真机 NOT VERIFIED。
 
+> **2026-12-06 增补（2D 收口 II，计数不变）**：`HATCHEDIT` 支持模型空间与图纸布局
+> （跨空间/跨布局按 `hatchedit.space_mismatch` 拒绝，块定义 `hatchedit.block_space`；draw-order /
+> recreate-boundary / separate-hatch 按空间规划）；`TEXTMASK MASK SOLID` 用既有 `solid_mesh` 生成
+> `AcDbSolid` 背景，与 `Wipeout` 共用会话配对，`TEXTUNMASK` 识别两种表示，`3dface` 仍具名拒绝，
+> `WIPEOUT FRAME` 接受单数拼写；`QSELECT`/`FILTER`/`GETSEL` 的候选集扩到块实例成员（保留
+> `InstancePath`，`LAYER` 用 INSERT 有效层、`SPACE` 用顶层空间、`NAME` 用根块名；循环/深度与
+> 100_000 候选预算按 `select_filter.block_expansion`/`select_filter.candidate_budget` 拒绝），
+> 成员 ref 对编辑命令仍只读。计数不变：`HATCHEDIT` 仍完整，`TEXTMASK`、`QSELECT`、`FILTER` 仍有写明界。
+> 证据仅 Linux Rust 契约，GUI/GPU/像素/真机 NOT VERIFIED。
+
 ## 状态口径
 
 - **已实现**：可键入的命令路径存在，行为落库/落会话状态；未支持选项显式拒绝。
@@ -337,6 +347,7 @@
 | M1u 严格收口 B7a | `PYRAMID` 的 `Top radius` 截断（`PyramidNgonFrustum` + 同一 `ngon_ring`/authored 平面 B-rep，`0`=顶点、等半径 `pyramid.equal_radii`、越界 `pyramid.top_radius`）；`DIMREASSOC` 恢复被覆盖的标注文字到测量值（预选、逐实体报告、无覆盖不写、非标注写前拒绝、一条事务/一步撤销） | **已合并**（+2 complete；`PYRAMID` 剩余 `Edge`/已有多边形作底与 `DIMREASSOC` 的源对象关联同为 ADR 全局范围） |
 | M5 其他面板 | 发布/传递/标准/CUI/点云/PDF 底图 | 分析完成；多数是 `L`/架构级缺口，按 ADR/子系统逐个评估 |
 | M1v 2D 收口/接线（2026-12-06） | `SELECTSIMILAR` 默认与图层属性、`SSX FLAG`、`REVCLOUD` typed 坐标、`GEOMCONSTRAINT CONCENTRIC` + 两点 `DIMCONSTRAINT ALIGNED/DISTANCE`、UI 接线（CLASSICGROUP/机械/概念） | **已合并**（无 complete 计数变化；`CLASSICGROUP` 面板仍 partial，缺 `GROUPEDIT ADD` 当前选择；两 LINE 距离仍具名拒绝） |
+| M1w 2D 收口 II（2026-12-06） | `HATCHEDIT` 图纸布局、`TEXTMASK MASK SOLID` + `WIPEOUT FRAME`、`QSELECT`/`FILTER` 块实例成员 | **已合并**（无 complete 计数变化；`TEXTMASK` 的 `3dface` 与 `QSELECT`/`FILTER` 的自定义特性仍 partial） |
 
 **已明确的诚实缺口**：`ARCHIVE`、`STANDARDS`、`CHECKSTANDARDS`、全部 `CUI*`、`CUSTOMIZE` 仍是
 架构级未建模（sheet set / DWS / CUIx），不得靠改状态凑数；点云/PDF 内容与约束求解器属于新子系统，
@@ -771,7 +782,7 @@
 | `FILL` | 完整实现 | 会话令牌 `fill`（默认 ON）真正到达派生批次：`FILL OFF` 时 HATCH 画边界环（顶点/捕捉点与填充一致）、`AcDbSolid` 画奇偶关联边界边（共享对角线自动消失）、宽折线画闭合偏移轮廓（与填充带同一偏移），矢量出图同样生效；不写库/不入历史。声明不切换：裸内核/B-rep 网格、标注箭头、WIPEOUT 遮罩（自有令牌）、图像 |
 | `FILLET` | 完整实现 | `Radius`/`Trim`/`Polyline`、平行线自动半径；`R>0` 覆盖 **LINE/ARC/CIRCLE/ELLIPSE(+椭圆弧)/SPLINE** 的任意两两组合（SPLINE 用精确 `sub_curve` 修剪，椭圆/样条数值相切解 + 交替投影抛光）；`R=0` 是**全部 10 种平面对**的尖角（含 CIRCLE↔CIRCLE 用 TRIM 的两交点 CIRCLE→ARC 规则把两个圆都切成拾取侧弧、圆弧/椭圆/样条按自身区间修剪、LINE 可延伸到角点）；被修剪对象保持 id/图层/空间/draw order，一条事务/一步撤销；相切/不相交/非共面/非平面逐条具名拒绝。命令内 `Multiple`、`Undo` 与多解循环属全局交互范围 |
 | `FILLETEDGE` | 部分实现 | 一次边拾取的真实圆角（2026-12-02）：选中恰好一个精确 `AcDb3dSolid`，再拾取一条边（种子 = 像素命中点 `PickHit.point`），内核按容差选最近共享直线边并用 `filletRadius`（须 `> 0`；二维 `FILLET` 的默认 `0` 按 `filletedge.radius_invalid` 拒绝且保留拾取）倒圆；同一实体 id、一条事务/一步撤销，成功诊断 `filletedge.applied`。无子边身份/高亮/预览、无链式/多边/变半径；圆角角部与 `Blend::Curvature` 未承载；曲面 rim 因 seam 跳过仍答 `solid.edge_not_found`；几何拒绝 `solid.fillet_failed`。证据仅 Linux 真实内核契约 + 合成 `cad-app`/`cad-host` 契约，GPU/像素/非 Linux **NOT VERIFIED**。 |
-| `FILTER` | 部分实现 | `AND`/`OR`/`XOR`/`NOT` 递归逻辑树（括号、元数校验）、相对运算符、已建模属性集；只读；**分类/自定义特性未建模**；**命名 `.nfl` 过滤器未实现** |
+| `FILTER` | 部分实现 | `AND`/`OR`/`XOR`/`NOT` 递归逻辑树（括号、元数校验）、相对运算符、已建模属性集；嵌套块成员参与；只读；**分类/自定义特性未建模**；**命名 `.nfl` 过滤器未实现** |
 | `FIND` | 完整实现 | `FIND <needle> [=> <replacement>]`：**整图遍历**（模型空间 + 每个图纸布局，按空间分组报告），跨空间替换**一条事务/一步撤销**，拒绝时哪里都不写；**所有文字通道按「画出来的文本」匹配**（MTEXT/带文字 MULTILEADER/`AcDbText`（含导入成 `Text` 的 ATTRIB/ATTDEF）/表格单元格，经同一投影与转义往返）；块定义内命中按**只读通道**具名列出（`block definitions, read-only (edit with BEDIT)`），FIND 不改块定义；比较方式读取会话 `FINDMATCH`（默认 OFF = ASCII 不区分大小写，ON = 区分大小写） |
 | `FINDINCLUDE` | 完整实现 | 会话令牌 `find_include`（默认 ON）是 `-FIND`/`FIND` 的块通道开关：ON 搜索块定义与已加载外部参照物化出的块（按 `external reference 'NAME'` 命名），OFF 只搜索模型空间与各图纸布局并在报告写明 `excluded by FINDINCLUDE OFF`；未加载/无块的参照始终按名与状态（`missing` 等）列为未搜索来源；无库写/修订/历史，Viewer-legal。 |
 | `FINDMATCH` | 完整实现 | 切换会话 `find_match_case`（默认 OFF）；`-FIND`/`FIND` 的报告与替换共用该标志：ON 按精确字节（区分大小写），OFF 按 ASCII 不区分大小写；覆盖 MTEXT/单行 TEXT/MULTILEADER/表格单元格。 |
@@ -814,7 +825,7 @@
 | `GROUP` | 完整实现 | 持久编组表（`tables/groups.json`，minor 17，上限 64、名字大小写不敏感）；裸命令/`LIST` 只读、`CREATE` 从选择集建组、`DELETE` 只移除名字；一条事务/一步撤销；DXF/DWG 按 `AcDbGroup` 导入导出（名字经 `ACAD_GROUP` 字典） |
 | `GROUPEDIT` | 完整实现 | `ADD`/`REMOVE` 从选择集或键入实体 id 增删、`RENAME`（允许仅改大小写）；持久编组表一条事务/一步撤销；不写实体几何 |
 | `HATCH` | 完整实现 | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器）、实时预览与图案选择对话框 |
-| `HATCHEDIT` | 完整实现 | 多目标；`Style`/`PatternType`（含 **CUSTOM 76=2**）/`PATTERN <内置图案名>`/`PATTERNFILE <path.pat> [<name>]`/`ORIGIN <x> <y>`/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate`/`Add-Remove Boundaries`；一条事务/一步撤销；`Associate`/`Disassociate`/`Annotative`/`DRAWORDER BOUNDARY` 属全局范围按名拒绝 |
+| `HATCHEDIT` | 完整实现 | 多目标；**模型或图纸布局**（跨空间选择按 `hatchedit.space_mismatch` 拒绝）；`Style`/`PatternType`（含 **CUSTOM 76=2**）/`PATTERN <内置图案名>`/`PATTERNFILE <path.pat> [<name>]`/`ORIGIN <x> <y>`/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate`/`Add-Remove Boundaries`；一条事务/一步撤销；`Associate`/`Disassociate`/`Annotative`/`DRAWORDER BOUNDARY` 属全局范围按名拒绝 |
 | `HATCHGENERATEBOUNDARY` | 完整实现 | 预选择 hatch（模型空间或图纸布局）；每个 loop 一条非关联闭合多段线（同层同空间、保留 bulge、含内岛）；源 hatch 保留；无关联性 |
 | `HATCHSETBOUNDARY` | 完整实现 | 恰好一个 hatch + 一条闭合 Polyline/Circle/**完整 Ellipse**（整椭圆采样为单个 64 点环、无 bulge），共面性校验；部分椭圆按 `hatchsetboundary.open_ellipse` 拒绝且不开事务；用 `HatchGeometry::new` 重建、丢弃旧种子 |
 | `HATCHSETORIGIN` | 完整实现 | 绝对图案原点：以首个定义行的合成基点为锚（`absolute_pattern_origin()`）写入 `P − 合成基点`，变换后的行列/角度/比例全部参与；无定义行图案保留收窄的 `missing_field`；一条事务/一步撤销 |
@@ -1060,7 +1071,7 @@
 | `QNEW` | 部分实现 | 具名拒绝（`qnew.single_document`）：本构建只有一个文档；请用 NEW。 |
 | `QQUIT` | 部分实现 | 具名拒绝（`qquit.unsupported`）：应用退出由宿主负责。 |
 | `QSAVE` | 部分实现 | SAVE 别名：保存为原生 `.ymodel`（无损、可再次打开）；导出其它格式用 `EXPORT` |
-| `QSELECT` | 部分实现 | `Equals`/`Not Equal`/`>`/`<`/`>=`/`<=`/通配符/`Select All`；整图（当前空间）或当前选择；`Include`/`Exclude`/`Append`；嵌套块不参与；只读；**分类/自定义对象特性未建模**，属性集为基础子集 |
+| `QSELECT` | 部分实现 | `Equals`/`Not Equal`/`>`/`<`/`>=`/`<=`/通配符/`Select All`；整图（模型或活动图纸）或当前选择；`Include`/`Exclude`/`Append`；嵌套块成员按 `InstancePath` 参与（有效层/顶层空间/根块名）；100_000 候选预算；只读；**分类/自定义对象特性未建模**，属性集为基础子集 |
 | `QTEXT` | 完整实现 | 会话令牌 `qtext` 真正到达派生批次：开启时每个文字图元替换为按其本应绘制几何 bbox 得到的闭合 `Lines` 矩形；无法推导范围的文字保留原绘制并报 `qtext.extent_unknown`（不编造宽度）；不写库/不入历史 |
 | `QUICKCUI` | 部分实现 | 具名拒绝（`quickcui.unsupported: no CUI (menu-customization) model`）。 |
 | `QUICKPROPERTIES` | 部分实现 | chrome 本地选择子：打开现有特性面板；紧凑布局像 PROPERTIES 一样拒绝。 |
@@ -1204,7 +1215,7 @@
 |  `TEXTALIGN` | 完整实现 | 15 个对齐拼写按并集包围盒两轴对齐；DISTRIBUTE [X|Y] 按阅读序等间隙（首尾固定、≥3）；SETSPACING <d> [X|Y] 固定间距（首固定）；CURRENTVERTICAL/CURRENTHORIZONTAL 按各自 justification 对齐；只移动参照点，不改内容/字高/旋转/对齐；一条事务/一步撤销；宽高仍为估算值 |
 | `TEXTEDIT` | 部分实现 | 整串替换；无光标级编辑、不解析 MTEXT 标记 |
 |  `TEXTFIT` | 部分实现 | 真实：改存储宽度因子（DXF group 41），字高/位置/justification/旋转/内容/样式不变；因子 = `target_width / 批量估算宽度`（`height × 字符数`，含对齐），逐实体输出 `textfit.estimated_width` 诊断；空字符串/非正目标具名拒绝；一条事务/一步撤销。MTEXT 导出无 group 41 通道（报告导出缺口）；ATTRIB/ATTDEF/RTEXT/表格/标注派生文字仍为 1.0。 |
-| `TEXTMASK` | 部分实现 | 偏移（默认 0.35）/Wipeout 遮罩/`*TEXTMASK-*` 会话组/重跑替换/组上限/有限边界守卫；`3dface`/`solid` 遮罩类型无实体模型，按名拒绝 |
+| `TEXTMASK` | 部分实现 | 偏移（默认 0.35）/`Wipeout`（`Mask`）与 `SOLID`（`AcDbSolid` mesh）/`*TEXTMASK-*` 会话组/重跑替换/组上限/有限边界守卫；`TEXTUNMASK` 识别两种表示；`3dface` 遮罩类型无实体模型，按名拒绝 |
 | `TEXTSCR` | 完整实现 | 置会话文本屏幕旗标（`cad_status.textScreen`）；共享 chrome 的文本屏幕窗口显示**同一**命令行历史（`commandWindowRows` + `commandWindowText`，无第二套历史模型）；无历史通道时显式说明而非空窗。 |
 | `TEXTTOFRONT` | 完整实现 | 选择式；按 `SpaceId` 逐范围把 Text/MultiLeader/Dimension 上移到该范围所有非合格对象之前（保持相对顺序，`texttofront.unchanged` 不建事务，耗尽 `texttofront.order_exhausted`）；其它选中对象逐条 `texttofront.skipped` | 载荷无「全图文字」选项（声明）；无 Draw Order 对话框 |
 | `TEXTUNMASK` | 部分实现 | 组优先删除 + 估计外框启发；清理已擦除文字留下的陈旧组；未分组遮罩来源不可证明（声明）；无匹配为具名无操作成功 |
@@ -1293,7 +1304,7 @@
 | `WEBLOAD` | 部分实现 | 具名拒绝（`webload.unsupported: no JavaScript/web-load runtime`）。 |
 | `WEDGE` | 完整实现 | 显式三点 + typed Cube/Center+corner/Center+Length/Length（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；高面固定在最小 x 一侧；一条事务/一步撤销。 |
 | `WHOHAS` | 部分实现 | 只读：单文档构建，无网络查询，不列其他用户或文件锁。 |
-| `WIPEOUT` | 完整实现 | `Frames ON|OFF|DISPLAY` 与 `WIPEOUTFRAME 0|1|2`（同一会话令牌，显示/出图分离，可经 `SETVAR` 读写）；`Polyline`/`Erase`；遮罩几何与边框状态一条事务/一步撤销；矢量出图按页面背景 flood（含 `inverted` 的多环 even-odd 补集）；已有遮罩可拾取（沿边界）、`SELECTALL`/`QSELECT`/`ERASE`/`MOVE`/`HIDEOBJECTS` 可用 |
+| `WIPEOUT` | 完整实现 | `FRAME` / `FRAMES` `ON` / `OFF` / `DISPLAY` 与 `WIPEOUTFRAME 0|1|2`（同一会话令牌，显示/出图分离，可经 `SETVAR` 读写）；`Polyline`/`Erase`；遮罩几何与边框状态一条事务/一步撤销；矢量出图按页面背景 flood（含 `inverted` 的多环 even-odd 补集）；已有遮罩可拾取（沿边界）、`SELECTALL`/`QSELECT`/`ERASE`/`MOVE`/`HIDEOBJECTS` 可用 |
 | `WMFIN` | 部分实现 | 具名拒绝（`wmfin.unsupported: Windows metafile import is not implemented`）。 |
 | `WMFOPTS` | 部分实现 | 具名拒绝（`wmfopts.unsupported: no Windows metafile import model (WMFIN is not implemented)`）。 |
 | `WMFOUT` | 部分实现 | 具名拒绝（`wmfout.unsupported: Windows metafile export is not implemented`）。 |
