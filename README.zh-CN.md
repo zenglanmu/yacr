@@ -40,7 +40,7 @@
 - **出图与导出。** 界面里光栅出图到 PNG；headless CLI 还能出 SVG 与 PDF。可导出 DXF、
   DWG、STL、OBJ、PLY、OFF、IFC4、SKP、glTF。
 - **中文或英文。** 一份 i18n 目录驱动整个界面。
-- **大图也撑得住。** `fixtures/complex-test.dwg`（约 72.5 万展开图元）能打开并显示；超出
+- **大图也撑得住。** `fixtures/unpublic/complex-test.dwg`（约 72.5 万展开图元）能打开并显示；超出
   场景预算时显式失败，而不是把内存吃爆。
 
 厂商自定义对象不会被悄悄丢掉：天正一类的自定义实体按公开的代理图形缓存记录显示。

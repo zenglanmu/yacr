@@ -16,7 +16,8 @@ fn one_line_commit_on_complex_fixture() {
     let path = std::env::var_os("YACR_TEST_DWG")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/complex-test.dwg")
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../fixtures/unpublic/complex-test.dwg")
         });
     let started = Instant::now();
     let imported = AcadrustImporter::new()
@@ -114,7 +115,8 @@ fn incremental_line_commit_matches_full_fixture() {
     let path = std::env::var_os("YACR_TEST_DWG")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/complex-test.dwg")
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../fixtures/unpublic/complex-test.dwg")
         });
     let imported = AcadrustImporter::new()
         .import(

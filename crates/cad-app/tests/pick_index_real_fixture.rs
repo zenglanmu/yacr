@@ -1,7 +1,7 @@
 //! Real-fixture pick timing harness (ADR-0012 §10 S4 evidence).
 //!
-//! Not part of the default gates (`#[ignore]`): it needs the committed
-//! `fixtures/complex-test.dwg` (or `YACR_TEST_DWG`) and runs a grid of picks,
+//! Not part of the default gates (`#[ignore]`): it needs the local
+//! `fixtures/unpublic/complex-test.dwg` (or `YACR_TEST_DWG`) and runs a grid of picks,
 //! which is slow on the pre-index path.
 //!
 //! It drives the **production** entry point `cad_app::picking::pick_at_screen`
@@ -38,7 +38,12 @@ fn repo_root() -> PathBuf {
 fn fixture() -> Option<PathBuf> {
     let path = std::env::var_os("YACR_TEST_DWG")
         .map(PathBuf::from)
-        .unwrap_or_else(|| repo_root().join("fixtures").join("complex-test.dwg"));
+        .unwrap_or_else(|| {
+            repo_root()
+                .join("fixtures")
+                .join("unpublic")
+                .join("complex-test.dwg")
+        });
     path.is_file().then_some(path)
 }
 

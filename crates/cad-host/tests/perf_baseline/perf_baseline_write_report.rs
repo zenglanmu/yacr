@@ -138,7 +138,7 @@ pub(crate) fn write_report(
 
     md.push_str(
         "## Reproduce\n\n```bash\nexport PATH=\"$HOME/.cargo/bin:$PATH\"\n\
-         YACR_PERF_DWGS=\"$PWD/fixtures/debug-default-fonts.dwg:$PWD/fixtures/complex-test.dwg\" \\\n\
+         YACR_PERF_DWGS=\"$PWD/fixtures/unpublic/debug-default-fonts.dwg:$PWD/fixtures/unpublic/complex-test.dwg\" \\\n\
          cargo test -p cad-host --test perf_baseline -- --ignored --nocapture --test-threads=1\n\
          ```\n\n\
          (Release profile for a lower-overhead comparison: append `--release` before `--`.)\n\n",

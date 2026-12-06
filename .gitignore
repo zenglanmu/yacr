@@ -65,24 +65,14 @@ apps/app-web/web/pkg/
 apps/app-web/dist/
 apps/app-web/dist-ui/
 
-fixtures/complex-test.dwg
-fixtures/debug-default-fonts.dwg
+# Local-only test drawings/samples that cannot be made public (unknown or
+# non-redistributable copyright, confidential Tianzheng TCH_* drawings, local
+# HATCH/performance evidence, and the large Perseverance GLB/STEP conversion).
+# Never commit and never list in `fixtures/manifest`; use `fixtures/unpublic/`
+# for the repo-root samples. Tests read the DWG path via `YACR_TEST_DWG` where
+# documented (a skip is not evidence).
+fixtures/unpublic/
 
-# HATCH 渲染调试的本地证据（真实工程 DWG + 参考 PNG）。外部大样本不进仓库，
-# 也不进 `fixtures/manifest`；需要时从原始来源重新取。
-fixtures/test-hatch-render.dwg
-fixtures/test-hatch-render.png
-
-# Confidential Tianzheng (TCH_*) sample drawings. Never commit; tests read an
-# externally supplied path via `YACR_TEST_DWG` (a skip is not evidence).
-fixtures/test-tangent*
-
-# Public NASA Perseverance Draco GLB and its AP214 STEP conversion (~5 MB /
-# ~164 MB). Local-only evidence for the Draco and STEP import paths; never
-# committed and never listed in `fixtures/manifest`. The small synthetic
-# `fixtures/gltf/draco-triangle.glb` contract fixture stays tracked.
-fixtures/perseverance_rover.glb
-fixtures/perseverance_rover.step
 fixtures/skp/house.skp
 
 # Autodesk Revit sample project (licensed by Autodesk, ~19 MB). Local-only

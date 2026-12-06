@@ -51,7 +51,7 @@ and one React interface runs on Linux, Windows, macOS, Android and the web.
 - **Plot and export.** Raster plot to PNG in the GUI; the headless CLI also writes
   SVG and PDF. Export DXF, DWG, STL, OBJ, PLY, OFF, IFC4, SKP and glTF.
 - **Work in Chinese or English.** One i18n catalogue drives the whole UI.
-- **Stay readable on big files.** `fixtures/complex-test.dwg` (≈725K expanded
+- **Stay readable on big files.** `fixtures/unpublic/complex-test.dwg` (≈725K expanded
   entities) opens and displays; exceeding the scene budget fails explicitly
   instead of running out of memory.
 

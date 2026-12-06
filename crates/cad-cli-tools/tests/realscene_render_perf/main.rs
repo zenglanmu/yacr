@@ -119,7 +119,8 @@ pub(crate) fn repo_root() -> PathBuf {
 }
 
 /// Fixture selection: `YACR_PERF_DWGS` (colon-separated) or `YACR_TEST_DWG`
-/// (single), else the two committed real-DWG fixtures when they exist.
+/// (single), else the two local real-DWG fixtures under `fixtures/unpublic/`
+/// when they exist.
 fn fixture_paths() -> Vec<PathBuf> {
     if let Ok(raw) = std::env::var("YACR_PERF_DWGS") {
         return raw
@@ -131,7 +132,7 @@ fn fixture_paths() -> Vec<PathBuf> {
     if let Ok(raw) = std::env::var("YACR_TEST_DWG") {
         return vec![PathBuf::from(raw)];
     }
-    let root = repo_root().join("fixtures");
+    let root = repo_root().join("fixtures").join("unpublic");
     [
         root.join("debug-default-fonts.dwg"),
         root.join("complex-test.dwg"),

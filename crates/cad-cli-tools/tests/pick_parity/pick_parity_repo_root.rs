@@ -14,7 +14,7 @@ pub(crate) fn fixture_paths() -> Vec<PathBuf> {
             .map(PathBuf::from)
             .collect();
     }
-    let root = repo_root().join("fixtures");
+    let root = repo_root().join("fixtures").join("unpublic");
     [
         root.join("debug-default-fonts.dwg"),
         root.join("complex-test.dwg"),

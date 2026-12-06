@@ -23,6 +23,12 @@ third-party samples are also committed, each with provenance in its directory's
 No user/vendor drawing or third-party font is committed; reference images are
 only committed when the upstream licence permits redistribution.
 
+Local-only samples whose copyright/confidentiality status does not allow
+publication (the real performance DWGs, the HATCH evidence, the Tianzheng
+`TCH_*` drawings, and the large Perseverance GLB/STEP conversion) live under
+`fixtures/unpublic/`, which is ignored as a whole by `.gitignore` and is never
+listed in `fixtures/manifest`.
+
 Passing tests over synthetic bytes does **not** establish compatibility with
 AutoCAD, Tianzheng (天正), TSSD (探索者) or any vendor format, and the manifest
 enforces that; importing the one QCAD sample is likewise not general DXF
