@@ -15,12 +15,15 @@
 //! ([`SessionState::ssx_filter`]): it is not a drawing write, a revision bump or
 //! an undo entry.
 //!
-//! Matching uses only **modelled** properties. `Flag` (the DXF entity-flags bit /
-//! attributes-follow toggle), `Thickness` and `Vector` (extrusion) have no
-//! `cad-db` field, so setting one is recorded but applying the filter is the
-//! named `ssx.<criterion>_not_modelled` refusal, never a silently weaker match.
-//! `Style` is the resolved text-style name of TEXT/MTEXT, a MULTILEADER's
-//! annotation text style or a DIMENSION's text style.
+//! Matching uses only **modelled** properties. `Flag` is the DXF
+//! attributes-follow toggle (group 66): it matches an `INSERT` that carries at
+//! least one attribute value, including a reference nested in a
+//! [`cad_domain::SemanticGeometry::Compound`] cell. `Thickness` and `Vector`
+//! (extrusion) still have no `cad-db` field, so setting one is recorded but
+//! applying the filter is the named `ssx.thickness_not_modelled` /
+//! `ssx.vector_not_modelled` refusal, never a silently weaker match. `Style` is
+//! the resolved text-style name of TEXT/MTEXT, a MULTILEADER's annotation text
+//! style or a DIMENSION's text style.
 //!
 //! ## Result
 //!
@@ -50,7 +53,8 @@ use crate::{
 mod filter_matches;
 mod ssx_criterion;
 pub(crate) use filter_matches::{
-    block_name, color_matches, filter_matches, model_ref, space_label, style_name,
+    attributes_follow, block_name, color_matches, filter_matches, model_ref, space_label,
+    style_name,
 };
 pub(crate) use ssx_criterion::{current_space_entities, seed_filter, ssx_request};
 pub use ssx_criterion::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};

@@ -352,3 +352,107 @@ pub(crate) fn ssx_overwrites_a_criterion_and_clear_removes_it() {
     );
     assert_eq!(ids(&session), before);
 }
+
+/// A block reference carrying one concrete attribute value.
+pub(crate) fn attributed_insert(block: BlockId, tag: &str) -> SemanticGeometry {
+    SemanticGeometry::Insert {
+        block,
+        transform: Transform3::identity(),
+        attributes: vec![AttributeValue {
+            tag: tag.into(),
+            value: "A-100".into(),
+            flags: Default::default(),
+            text: Default::default(),
+            layer: LayerId(0),
+            appearance: Default::default(),
+            source_handle: None,
+        }],
+    }
+}
+#[test]
+pub(crate) fn ssx_flag_selects_only_inserts_carrying_attribute_values() {
+    // 16 is an attributed INSERT; 17 is a compound cell wrapping one; 15 is the
+    // plain INSERT built by `app_with`.
+    let attributed = EntityId(16);
+    let nested = EntityId(17);
+    let (mut app, mut session) = app_with(vec![
+        entity(
+            attributed,
+            "AcDbBlockReference",
+            LayerId(0),
+            SpaceId::Model,
+            attributed_insert(BlockId(1), "PART_NUMBER"),
+        ),
+        entity(
+            nested,
+            "AcDbBlockReference",
+            LayerId(0),
+            SpaceId::Model,
+            SemanticGeometry::Compound(vec![
+                line((0.0, 0.0), (1.0, 0.0)),
+                attributed_insert(BlockId(1), "TAG"),
+            ]),
+        ),
+    ]);
+    let before_revision = revision(&app);
+    let before_undo = undo_depth(&app);
+
+    let outcome = run(&mut app, &mut session, set(SsxCriterion::Flag)).unwrap();
+    assert_eq!(ids(&session), vec![16, 17]);
+    assert!(outcome.changes.is_none());
+    assert!(outcome.objects.is_empty());
+    assert_eq!(revision(&app), before_revision);
+    assert_eq!(undo_depth(&app), before_undo);
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "ssx.criteria"
+                && diagnostic.message.contains("flag"))
+    );
+
+    // Clearing FLAG leaves an empty filter (refused) but does remove it: the
+    // following layer filter selects the plain INSERT again as well.
+    let error = run(
+        &mut app,
+        &mut session,
+        SsxRequest::Clear(SsxCriterionKind::Flag),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(error, CadError::InvalidInput(ref reason) if reason.starts_with("ssx.empty_filter"))
+    );
+    run(&mut app, &mut session, set(SsxCriterion::Layer("0".into()))).unwrap();
+    assert_eq!(ids(&session), vec![10, 13, 14, 15, 16, 17]);
+    assert_eq!(revision(&app), before_revision);
+    assert_eq!(undo_depth(&app), before_undo);
+}
+#[test]
+pub(crate) fn ssx_flag_seed_reads_the_template_inserts_attributes() {
+    // A bare `SSX`/`SSX PICK` on an attributed INSERT seeds `flag`, so the
+    // template's cell matches and a plain INSERT does not.
+    let attributed = EntityId(16);
+    let (mut app, mut session) = app_with(vec![entity(
+        attributed,
+        "AcDbBlockReference",
+        LayerId(0),
+        SpaceId::Model,
+        attributed_insert(BlockId(1), "PART_NUMBER"),
+    )]);
+    session.selection = SelectionSet::from_refs(vec![model_ref(attributed)]);
+    let outcome = app
+        .execute(
+            &mut session,
+            command(CommandId::SelectMatchingProperties, CommandPayload::None),
+        )
+        .unwrap();
+    let echo = outcome
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "ssx.criteria")
+        .expect("criteria echo");
+    assert!(echo.message.contains("flag"), "{}", echo.message);
+    // The seed also copies layer/entity/etc., so only the attributed cell (and
+    // not the plain INSERT on the same layer) matches.
+    assert_eq!(ids(&session), vec![16]);
+}

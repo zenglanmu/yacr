@@ -11,8 +11,8 @@ pub enum SsxCriterion {
     Color(String),
     /// `SSX ENTITY <type>`: the stored type key or a friendly geometry alias.
     Entity(String),
-    /// `SSX FLAG`: the DXF entity-flags / attributes-follow toggle. Recorded but
-    /// not modelled by `cad-db`; applying it is a named refusal.
+    /// `SSX FLAG`: the DXF attributes-follow toggle. Matches an `INSERT` that
+    /// carries at least one attribute value, recursing through compound cells.
     Flag,
     /// `SSX LAYER <name>`: the stored layer name.
     Layer(String),
@@ -167,13 +167,6 @@ impl SsxFilter {
 
     /// The unmodelled criteria, in the fixed refusal order.
     fn unmodelled_refusal(&self) -> Option<CadError> {
-        if self.flag {
-            return Some(CadError::Unsupported(
-                "ssx.flag_not_modelled: the DXF entity-flags / attributes-follow bit has no \
-                 cad-db field, so the SSX Flag criterion cannot be matched"
-                    .into(),
-            ));
-        }
         if self.thickness.is_some() {
             return Some(CadError::Unsupported(
                 "ssx.thickness_not_modelled: entities in this build have no thickness field, so \
@@ -356,7 +349,7 @@ pub(crate) fn seed_filter(
         block: block_name(database, entity),
         color: property_value(database, entity, "color"),
         entity: Some(entity.object.type_key.clone()),
-        flag: false,
+        flag: attributes_follow(&entity.geometry),
         layer: Some(layer),
         ltype: property_value(database, entity, "linetype"),
         style: style_name(database, entity),

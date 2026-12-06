@@ -77,10 +77,11 @@
 //! canonical colour projection (`aci:<n>`, `#RRGGBB`, `ByLayer`/`ByBlock`; a bare
 //! ACI number is accepted), the stored type key / friendly alias, layer name,
 //! linetype name and the resolved text-style name (TEXT/MTEXT, a MULTILEADER's
-//! annotation text style, a DIMENSION's text style). `Flag` (the DXF
-//! entity-flags / attributes-follow bit), `Thickness` and `Vector` have no
-//! `cad-db` field: the criterion is recorded and applying it is the named
-//! `ssx.flag_not_modelled` / `ssx.thickness_not_modelled` /
+//! annotation text style, a DIMENSION's text style). `Flag` is the DXF
+//! attributes-follow toggle (group 66) and matches an `INSERT` carrying at least
+//! one attribute value, including a reference nested in a compound cell.
+//! `Thickness` and `Vector` have no `cad-db` field: the criterion is recorded and
+//! applying it is the named `ssx.thickness_not_modelled` /
 //! `ssx.vector_not_modelled` refusal.
 //!
 //! The result **replaces** the session selection. AutoCAD keeps the pre-command

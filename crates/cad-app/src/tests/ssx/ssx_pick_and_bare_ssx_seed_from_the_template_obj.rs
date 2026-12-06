@@ -111,7 +111,6 @@ pub(crate) fn ssx_refuses_unmodelled_criteria_by_name() {
             })),
             "ssx.vector_not_modelled",
         ),
-        (set(SsxCriterion::Flag), "ssx.flag_not_modelled"),
     ] {
         let (mut app, mut session) = app_with(Vec::new());
         let before = revision(&app);
@@ -124,19 +123,6 @@ pub(crate) fn ssx_refuses_unmodelled_criteria_by_name() {
         assert_eq!(revision(&app), before);
         assert_eq!(undo_depth(&app), 0);
     }
-
-    // The criterion can be cleared again, leaving an empty filter (refused).
-    let (mut app, mut session) = app_with(Vec::new());
-    run(&mut app, &mut session, set(SsxCriterion::Flag)).unwrap_err();
-    let error = run(
-        &mut app,
-        &mut session,
-        SsxRequest::Clear(SsxCriterionKind::Flag),
-    )
-    .unwrap_err();
-    assert!(
-        matches!(error, CadError::InvalidInput(ref reason) if reason.starts_with("ssx.empty_filter"))
-    );
 }
 #[test]
 pub(crate) fn ssx_is_read_only() {

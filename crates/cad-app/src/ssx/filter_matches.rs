@@ -46,8 +46,24 @@ pub(crate) fn filter_matches(
             return false;
         }
     }
-    // `flag`, `thickness` and `vector` are refused before matching.
+    if filter.flag && !attributes_follow(&entity.geometry) {
+        return false;
+    }
+    // `thickness` and `vector` are refused before matching.
     true
+}
+/// Whether the geometry carries block-attribute values (DXF group 66).
+///
+/// The modelled shape of "attributes follow" is an `INSERT` with at least one
+/// [`cad_domain::AttributeValue`]. An imported cell can wrap the reference in a
+/// [`cad_domain::SemanticGeometry::Compound`], so the predicate recurses there;
+/// a compound cell whose nested INSERT carries attributes matches.
+pub(crate) fn attributes_follow(geometry: &cad_domain::SemanticGeometry) -> bool {
+    match geometry {
+        cad_domain::SemanticGeometry::Insert { attributes, .. } => !attributes.is_empty(),
+        cad_domain::SemanticGeometry::Compound(parts) => parts.iter().any(attributes_follow),
+        _ => false,
+    }
 }
 /// The canonical colour comparison; a bare ACI number (`1`) means `aci:1`.
 pub(crate) fn color_matches(
