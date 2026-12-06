@@ -32,6 +32,7 @@ mod import_constraints;
 mod make2d;
 mod mesh;
 mod multiple;
+mod navigation;
 mod open_import;
 mod properties;
 mod render_edit;

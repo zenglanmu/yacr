@@ -1,11 +1,21 @@
 // Orbit: the free-drag camera gesture, its host admission, and the coalescer that
 // turns a burst of `pointermove` events into at most one IPC per animation frame.
 //
-// `cad_orbit { yaw, pitch }` is the typed channel (radians, finite). The reply
-// `{accepted: true}` is **admission only**: the host applies the rotation on its
-// own tick, and a real refusal (a 2D view, a modal popup, a full queue) arrives
+// `cad_orbit { yaw, pitch, phase }` is the typed channel (radians, finite). The
+// reply `{accepted: true}` is **admission only**: the host applies the rotation on
+// its own tick, and a real refusal (a 2D view, a modal popup, a full queue) arrives
 // later through `cad_status.error`. Nothing in this module may claim a camera
 // moved.
+//
+// # The ViewCube drag boundary (`phase`)
+//
+// A drag sends `phase: 'begin'` with its first delta, `'update'` on later frames,
+// and a terminal `'end'` frame when the pointer is released or the gesture is
+// cancelled. The host treats `End` as the navigation-step boundary (it ignores the
+// angles), so two consecutive drags are two `VIEWBACK`/`VIEWFORWARD` history steps
+// instead of one merged step. Only this typed ViewCube channel has the boundary;
+// pinch and the native surface pointer gesture still send no phase and keep their
+// old merge-until-another-command behaviour.
 //
 // # The gesture mirrors the host
 //
@@ -74,6 +84,16 @@ export const CAD_ORBIT_NOT_FINITE = 'CAD_ORBIT_NOT_FINITE';
 export const CAD_ORBIT_NOT_ACCEPTED = 'CAD_ORBIT_NOT_ACCEPTED';
 /** A missing result (the caller dropped the answer) is a named refusal, not a success. */
 export const CAD_ORBIT_NO_RESULT = 'CAD_ORBIT_NO_RESULT';
+
+/**
+ * The boundary phase of one ViewCube drag.
+ *
+ * `begin` rides the first delta, `update` the later frames, and `end` is the
+ * terminal frame (angles are `0`; the host ignores them and only closes the
+ * navigation step). A legacy caller that omits the phase on the wire is treated as
+ * `update` by the host.
+ */
+export type OrbitPhase = 'begin' | 'update' | 'end';
 
 /** The carrier declared it cannot orbit at all (`hostProfile.orbit === false`). */
 export const ORBIT_UNAVAILABLE_KEY = 'view.orbit_unavailable';
@@ -164,19 +184,24 @@ function ackAccepted(ack: unknown): boolean {
 }
 
 /**
- * One `cad_orbit { yaw, pitch }` request.
+ * One `cad_orbit { yaw, pitch, phase }` request.
  *
  * Non-finite angles are refused **before** IPC with [`CAD_ORBIT_NOT_FINITE`]: they
  * are a programming error (the coalescer drops them), and sending them could
- * poison the host camera. A rejected invoke keeps the host's own reason verbatim
- * so the banner names it.
+ * poison the host camera. `phase` defaults to `update`, the legacy wire meaning.
+ * A rejected invoke keeps the host's own reason verbatim so the banner names it.
  */
-export async function requestOrbit(invoke: Invoke, yaw: number, pitch: number): Promise<OrbitResult> {
+export async function requestOrbit(
+  invoke: Invoke,
+  yaw: number,
+  pitch: number,
+  phase: OrbitPhase = 'update',
+): Promise<OrbitResult> {
   if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) {
     return { kind: 'refused', error: CAD_ORBIT_NOT_FINITE };
   }
   try {
-    const ack = await invoke('cad_orbit', { yaw, pitch });
+    const ack = await invoke('cad_orbit', { yaw, pitch, phase });
     if (!ackAccepted(ack)) throw Error(CAD_ORBIT_NOT_ACCEPTED);
     return { kind: 'accepted' };
   } catch (error) {
@@ -200,6 +225,8 @@ export interface OrbitSubmission {
   readonly invoke: Invoke;
   readonly yaw: number;
   readonly pitch: number;
+  /** The drag boundary; omitted defaults to `update` (the legacy wire meaning). */
+  readonly phase?: OrbitPhase;
   readonly t: Translator;
   /** The error banner; a refusal is reported through it. */
   readonly report?: (message: string) => void;
@@ -213,8 +240,15 @@ export interface OrbitSubmission {
  * clearing on each would erase an unrelated error the user just triggered. A
  * refusal is reported once (the coalescer then stops the gesture).
  */
-export async function submitOrbit({ invoke, yaw, pitch, t, report }: OrbitSubmission): Promise<OrbitResult> {
-  const result = await requestOrbit(invoke, yaw, pitch);
+export async function submitOrbit({
+  invoke,
+  yaw,
+  pitch,
+  phase = 'update',
+  t,
+  report,
+}: OrbitSubmission): Promise<OrbitResult> {
+  const result = await requestOrbit(invoke, yaw, pitch, phase);
   const failure = orbitFailure(result, t);
   if (failure && typeof report === 'function') report(failure);
   return result;
@@ -254,7 +288,7 @@ export type OrbitCancel = (handle: number) => void;
 
 /** What [`OrbitDrag`] needs: one send, and a scheduler (real rAF by default). */
 export interface OrbitDragOptions {
-  readonly send: (yaw: number, pitch: number) => Promise<OrbitResult>;
+  readonly send: (yaw: number, pitch: number, phase: OrbitPhase) => Promise<OrbitResult>;
   readonly schedule?: OrbitSchedule;
   readonly cancel?: OrbitCancel;
 }
@@ -281,19 +315,21 @@ function framePair(): { schedule: OrbitSchedule; cancel: OrbitCancel } {
  * Rules, all deliberate:
  *
  * - deltas accumulate; a scheduled frame sends their **sum**, then clears them;
- * - at most one request is in flight — a push during a request waits for its
- *   answer instead of queueing a second request (backpressure);
+ * - the first sent frame of a drag is `begin`, later frames are `update`, and
+ *   `end()` sends the terminal `end` frame (zero angles) at most once;
+ * - at most one rotation request is in flight — a push during a request waits for
+ *   its answer instead of queueing a second request (backpressure);
  * - `flush()` sends now (the frame callback uses it, and `pointerup` can drain
  *   the last movement before `end()`);
- * - a refused answer stops this gesture: nothing more is sent until `end()`, so a
- *   refusal cannot flood the banner once per frame;
+ * - a refused answer stops this gesture: nothing more is sent, including no fake
+ *   `end`, so a refusal cannot flood the banner once per frame;
  * - zero and non-finite deltas are dropped rather than sent;
- * - `end()` cancels a scheduled frame and never sends again.
+ * - `end()` cancels a scheduled frame and never sends a rotation again.
  *
  * `send` reports the transport outcome; the class never claims a camera moved.
  */
 export class OrbitDrag {
-  #send: (yaw: number, pitch: number) => Promise<OrbitResult>;
+  #send: (yaw: number, pitch: number, phase: OrbitPhase) => Promise<OrbitResult>;
   #schedule: OrbitSchedule;
   #cancel: OrbitCancel;
   #yaw = 0;
@@ -302,6 +338,12 @@ export class OrbitDrag {
   #inFlight = false;
   #stopped = false;
   #ended = false;
+  /** Whether a `begin` frame was sent (the drag really started on the wire). */
+  #began = false;
+  /** `end()` was called while a request was still in flight. */
+  #endRequested = false;
+  /** The terminal frame was already sent (it is never sent twice). */
+  #endSent = false;
 
   constructor({ send, schedule, cancel }: OrbitDragOptions) {
     const pair = framePair();
@@ -349,10 +391,20 @@ export class OrbitDrag {
     this.#yaw = 0;
     this.#pitch = 0;
     if (yaw === 0 && pitch === 0) return;
+    // The first frame of this drag opens the host's navigation step; later
+    // frames continue it. `end()` closes it explicitly.
+    const phase: OrbitPhase = this.#began ? 'update' : 'begin';
+    this.#began = true;
     this.#inFlight = true;
     const settle = (result: OrbitResult | null): void => {
       this.#inFlight = false;
-      if (this.#ended) return;
+      if (this.#ended) {
+        // The pointer may have been released while this frame was in flight. Only
+        // an accepted frame proves the host opened the step, so only then is the
+        // terminal frame sent — a refused/absent host gets no fabricated boundary.
+        if (this.#endRequested && result?.kind === 'accepted') this.#sendEnd();
+        return;
+      }
       if (!result || result.kind !== 'accepted') {
         this.#stopped = true;
         this.#yaw = 0;
@@ -363,7 +415,7 @@ export class OrbitDrag {
     };
     let pending: Promise<OrbitResult>;
     try {
-      pending = this.#send(yaw, pitch);
+      pending = this.#send(yaw, pitch, phase);
     } catch {
       settle(null);
       return;
@@ -371,8 +423,17 @@ export class OrbitDrag {
     void pending.then(result => settle(result), () => settle(null));
   }
 
-  /** End the gesture: cancel the frame and never send again. */
+  /**
+   * End the gesture: cancel the frame, send one terminal `end` frame, and never
+   * send a rotation again.
+   *
+   * The `end` frame carries zero angles (the host ignores them and only closes the
+   * navigation step). It is **not** sent when no `begin` frame was ever sent, nor
+   * after a refusal, so an absent/refused host never receives a fabricated
+   * boundary.
+   */
   end(): void {
+    if (this.#ended) return;
     this.#ended = true;
     if (this.#frame !== null) {
       this.#cancel(this.#frame);
@@ -380,6 +441,28 @@ export class OrbitDrag {
     }
     this.#yaw = 0;
     this.#pitch = 0;
+    if (!this.#began || this.#stopped || this.#endSent) return;
+    if (this.#inFlight) {
+      // Defer until the in-flight rotation settles: an accepted answer sends the
+      // boundary, a refused one does not (never a fake end for a refused host).
+      this.#endRequested = true;
+      return;
+    }
+    this.#sendEnd();
+  }
+
+  /** Send the one terminal `end` frame (zero angles; never a rotation request). */
+  #sendEnd(): void {
+    if (this.#endSent || this.#stopped) return;
+    this.#endSent = true;
+    try {
+      // The host treats `End` as the boundary; it is not a rotation request, so a
+      // transport refusal here has nothing to report and must not escape.
+      void this.#send(0, 0, 'end').catch(() => {});
+    } catch {
+      // A synchronous transport failure must not escape `end()`; nothing moved and
+      // the step simply stays open until the next command closes it.
+    }
   }
 
   /** Schedule one frame when there is work and nothing else pending. */

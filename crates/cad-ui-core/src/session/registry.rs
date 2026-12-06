@@ -136,7 +136,7 @@ macro_rules! cad_wire_registry {
             // command: absent from `cad_commands`.
             @row(shared, sink, SelectionArgs, cad_select_entities, { arg(req, entity_ids, ::std::vec::Vec<u64>) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::select_entities(sink, entity_ids) })
             @row(shared, sink, StandardViewArgs, cad_standard_view, { arg(req, view, String) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::standard_view(sink, &view) })
-            @row(shared, sink, OrbitArgs, cad_orbit, { arg(req, yaw, f64) arg(req, pitch, f64) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::orbit(sink, yaw, pitch) })
+            @row(shared, sink, OrbitArgs, cad_orbit, { arg(req, yaw, f64) arg(req, pitch, f64) arg(opt, phase, ::std::option::Option<::std::string::String>) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::orbit(sink, yaw, pitch, phase.as_deref()) })
             // Typed absolute/fitted camera placement. Exactly one of `preset`
             // (fitted BIM/standard observation) or `camera` (eye/target/up +
             // projection + 2d/3d mode) is required; the shared parser validates

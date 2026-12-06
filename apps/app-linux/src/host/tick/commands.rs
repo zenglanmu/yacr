@@ -128,8 +128,9 @@ pub(super) fn apply_batch(
                     {
                         eprintln!("[probe] cad set view rejected: {error}");
                     }
-                    // Typed orbit deltas (the ViewCube's `cad_orbit`), in admission order.
-                    for error in drain_orbits(&mut orbits, |d| session.orbit(d.yaw, d.pitch)) {
+                    // Typed orbit frames (the ViewCube's `cad_orbit`), in admission order.
+                    // `apply_orbit` rotates for Begin/Update and closes the gesture on End.
+                    for error in drain_orbits(&mut orbits, |delta| session.apply_orbit(delta)) {
                         eprintln!("[probe] cad orbit rejected: {error}");
                     }
                     // Typed tool parameters: applied before this batch's inputs so a

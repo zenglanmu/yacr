@@ -398,6 +398,74 @@ fn view_commands_never_create_a_document_undo_step() {
     );
 }
 
+/// Two simulated ViewCube drags, each closed by `end_navigation_gesture`, are two
+/// `VIEWBACK` steps — no intervening command is needed. The `End` frame itself
+/// never rotates.
+#[test]
+fn two_viewcube_drags_are_two_history_steps_after_an_explicit_end() {
+    use crate::host::HostController;
+
+    let mut controller =
+        HostController::with_blank_document([800.0, 600.0]).expect("a blank document opens");
+    let document = controller.document_id;
+    let viewport_id = controller.viewport_id;
+    let camera = |controller: &HostController| {
+        controller.application.workspace.viewports[&viewport_id].camera
+    };
+    let steps = |controller: &HostController| {
+        controller.application.workspace.viewports[&viewport_id].zoom_history_len()
+    };
+    let orbit = |yaw: f64| Command {
+        schema_version: 1,
+        id: CommandId::Orbit,
+        document,
+        viewport: viewport_id,
+        payload: CommandPayload::Orbit {
+            yaw,
+            pitch: 0.0,
+            pole: crate::OrbitPoleMode::Clamp,
+        },
+    };
+    let run = |controller: &mut HostController, id: CommandId| {
+        controller
+            .execute(Command {
+                schema_version: 1,
+                id,
+                document,
+                viewport: viewport_id,
+                payload: CommandPayload::None,
+            })
+            .unwrap_or_else(|error| panic!("{id:?} refused: {error:?}"));
+    };
+
+    run(&mut controller, CommandId::Switch2d3d);
+    let after_switch = steps(&controller);
+    let start = camera(&controller);
+
+    // Drag 1: Begin + Update merge into one step; the explicit End closes it.
+    controller.execute(orbit(0.1)).unwrap();
+    controller.execute(orbit(0.1)).unwrap();
+    assert_eq!(steps(&controller), after_switch + 1, "one drag is one step");
+    let after_drag_one = camera(&controller);
+    controller.end_navigation_gesture();
+
+    // Drag 2 is a fresh step even though no other command intervened.
+    controller.execute(orbit(0.1)).unwrap();
+    assert_eq!(
+        steps(&controller),
+        after_switch + 2,
+        "the explicit End starts a new history step"
+    );
+    controller.end_navigation_gesture();
+
+    // The end frame rotated nothing, so two VIEWBACKs walk exactly the two drag
+    // boundaries (drag 2 -> end of drag 1 -> the post-switch view).
+    run(&mut controller, CommandId::ViewBack);
+    assert_eq!(camera(&controller), after_drag_one);
+    run(&mut controller, CommandId::ViewBack);
+    assert_eq!(camera(&controller), start);
+}
+
 #[test]
 fn the_work_plane_is_restored_with_the_view() {
     let (mut app, mut session) = app_with_extent();

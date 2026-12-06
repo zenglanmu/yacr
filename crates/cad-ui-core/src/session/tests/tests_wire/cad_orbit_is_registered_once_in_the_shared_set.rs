@@ -52,24 +52,30 @@ pub(crate) fn the_orbit_channel_is_gated_bounded_and_carries_the_delta_verbatim(
     let mut queues = Queues::new(true, false);
     {
         let mut sink = queues.sink();
-        wire::orbit(&mut sink, 0.25, -0.5).expect("admitted");
+        wire::orbit(&mut sink, 0.25, -0.5, None).expect("admitted");
         assert_eq!(sink.pending(Channel::Orbit), 1);
         // The finite check runs before the gate, like the standard view's name parse.
         assert_eq!(
-            wire::orbit(&mut sink, f64::NAN, 0.0).unwrap_err(),
+            wire::orbit(&mut sink, f64::NAN, 0.0, None).unwrap_err(),
             wire::ORBIT_ANGLES_NOT_FINITE
         );
         assert_eq!(
-            wire::orbit(&mut sink, 0.0, f64::INFINITY).unwrap_err(),
+            wire::orbit(&mut sink, 0.0, f64::INFINITY, None).unwrap_err(),
             wire::ORBIT_ANGLES_NOT_FINITE
+        );
+        // An unknown phase token is refused before the queue too, never silently
+        // treated as `update`.
+        assert_eq!(
+            wire::orbit(&mut sink, 0.1, 0.1, Some("rotate")).unwrap_err(),
+            wire::ORBIT_UNKNOWN_PHASE
         );
         // A refused request never reaches the queue.
         assert_eq!(sink.pending(Channel::Orbit), 1);
         while sink.pending(Channel::Orbit) < CAD_ORBIT_CAP {
-            wire::orbit(&mut sink, 0.0, 0.0).expect("within capacity");
+            wire::orbit(&mut sink, 0.0, 0.0, None).expect("within capacity");
         }
         assert_eq!(
-            wire::orbit(&mut sink, 0.0, 0.0).expect_err("the queue is full"),
+            wire::orbit(&mut sink, 0.0, 0.0, None).expect_err("the queue is full"),
             "CAD orbit queue is full"
         );
     }
@@ -78,7 +84,8 @@ pub(crate) fn the_orbit_channel_is_gated_bounded_and_carries_the_delta_verbatim(
         queues.orbits.front(),
         Some(&OrbitDelta {
             yaw: 0.25,
-            pitch: -0.5
+            pitch: -0.5,
+            phase: OrbitPhase::Update,
         }),
         "the delta is carried verbatim, no clamp and no normalization"
     );
@@ -87,7 +94,7 @@ pub(crate) fn the_orbit_channel_is_gated_bounded_and_carries_the_delta_verbatim(
     let mut modal = Queues::new(false, true);
     let mut sink = modal.sink();
     assert_eq!(
-        wire::orbit(&mut sink, 0.1, 0.1).unwrap_err(),
+        wire::orbit(&mut sink, 0.1, 0.1, None).unwrap_err(),
         "popup.modal_open"
     );
     let mut full_modal = Queues::new(true, true);
@@ -95,11 +102,12 @@ pub(crate) fn the_orbit_channel_is_gated_bounded_and_carries_the_delta_verbatim(
         full_modal.orbits.push_back(OrbitDelta {
             yaw: 0.0,
             pitch: 0.0,
+            phase: OrbitPhase::Update,
         });
     }
     let mut sink = full_modal.sink();
     assert_eq!(
-        wire::orbit(&mut sink, 0.1, 0.1).unwrap_err(),
+        wire::orbit(&mut sink, 0.1, 0.1, None).unwrap_err(),
         "popup.modal_open",
         "a full queue behind an open modal reports the modal reason"
     );
@@ -108,7 +116,7 @@ pub(crate) fn the_orbit_channel_is_gated_bounded_and_carries_the_delta_verbatim(
     let mut probe = Queues::new(false, false);
     let mut sink = probe.sink();
     assert_eq!(
-        wire::orbit(&mut sink, 0.1, 0.1).unwrap_err(),
+        wire::orbit(&mut sink, 0.1, 0.1, None).unwrap_err(),
         "CAD is disabled in probe mode"
     );
     assert!(probe.orbits.is_empty(), "a gated refusal queues nothing");

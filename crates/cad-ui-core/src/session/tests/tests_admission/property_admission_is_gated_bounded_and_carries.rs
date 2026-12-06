@@ -122,23 +122,25 @@ pub(crate) fn settings_admission_is_typed_bounded_and_has_no_modal_gate() {
 }
 #[test]
 pub(crate) fn orbit_wire_angles_must_be_finite() {
-    // The `cad_orbit` wire form has no string shape: `{yaw, pitch}` arrive as
-    // radians and are carried verbatim. The one content rule is finiteness — a
-    // NaN/infinite delta would corrupt the camera instead of orbiting it, so it is
-    // refused with its stable code before any host gate runs.
+    // The `cad_orbit` wire form has no string shape for the angles: `{yaw, pitch}`
+    // arrive as radians and are carried verbatim. The one content rule is
+    // finiteness — a NaN/infinite delta would corrupt the camera instead of
+    // orbiting it, so it is refused with its stable code before any host gate runs.
     assert_eq!(
-        parse_orbit(0.25, -0.5),
+        parse_orbit(0.25, -0.5, OrbitPhase::Update),
         Ok(OrbitDelta {
             yaw: 0.25,
-            pitch: -0.5
+            pitch: -0.5,
+            phase: OrbitPhase::Update,
         })
     );
     // Zero is a legal delta: it orbits by nothing, it is not a malformed request.
     assert_eq!(
-        parse_orbit(0.0, 0.0),
+        parse_orbit(0.0, 0.0, OrbitPhase::Update),
         Ok(OrbitDelta {
             yaw: 0.0,
-            pitch: 0.0
+            pitch: 0.0,
+            phase: OrbitPhase::Update,
         })
     );
 
@@ -150,7 +152,7 @@ pub(crate) fn orbit_wire_angles_must_be_finite() {
         (f64::NAN, f64::NAN),
     ] {
         assert_eq!(
-            parse_orbit(yaw, pitch).unwrap_err(),
+            parse_orbit(yaw, pitch, OrbitPhase::Update).unwrap_err(),
             ORBIT_ANGLES_NOT_FINITE,
             "yaw={yaw} pitch={pitch}"
         );
@@ -158,6 +160,50 @@ pub(crate) fn orbit_wire_angles_must_be_finite() {
     assert_eq!(
         ORBIT_ANGLES_NOT_FINITE,
         "orbit.angles_not_finite: cad_orbit needs finite yaw and pitch"
+    );
+}
+
+#[test]
+pub(crate) fn orbit_phase_is_optional_and_an_unknown_token_refuses() {
+    // Omitted input is the legacy `{yaw, pitch}` shape and means `update`, so old
+    // callers keep working unchanged.
+    assert_eq!(parse_orbit_phase(None), Ok(OrbitPhase::Update));
+    assert_eq!(parse_orbit_phase(Some("begin")), Ok(OrbitPhase::Begin));
+    assert_eq!(parse_orbit_phase(Some("update")), Ok(OrbitPhase::Update));
+    assert_eq!(parse_orbit_phase(Some("end")), Ok(OrbitPhase::End));
+
+    // A present-but-unknown token is a named refusal, never a silent `update`.
+    for bad in ["", "BEGIN", "start", "stop", "0"] {
+        assert_eq!(
+            parse_orbit_phase(Some(bad)).unwrap_err(),
+            ORBIT_UNKNOWN_PHASE,
+            "{bad:?}"
+        );
+    }
+    assert_eq!(
+        ORBIT_UNKNOWN_PHASE,
+        "orbit.unknown_phase: cad_orbit phase must be begin, update or end"
+    );
+
+    // The enum's own serde spelling is the wire spelling (lowercase), which is
+    // what the wasm argument struct would accept if it ever decoded the enum.
+    for (wire, phase) in [
+        ("\"begin\"", OrbitPhase::Begin),
+        ("\"update\"", OrbitPhase::Update),
+        ("\"end\"", OrbitPhase::End),
+    ] {
+        assert_eq!(serde_json::from_str::<OrbitPhase>(wire).unwrap(), phase);
+        assert_eq!(serde_json::to_string(&phase).unwrap(), wire);
+    }
+
+    // The parsed phase travels into the typed delta, with the angles verbatim.
+    assert_eq!(
+        parse_orbit(0.1, -0.2, OrbitPhase::End),
+        Ok(OrbitDelta {
+            yaw: 0.1,
+            pitch: -0.2,
+            phase: OrbitPhase::End,
+        })
     );
 }
 #[test]
@@ -168,6 +214,7 @@ pub(crate) fn orbit_admission_is_bounded_and_refuses_probe_mode_and_the_modal_ga
     let delta = OrbitDelta {
         yaw: 0.3,
         pitch: 0.2,
+        phase: OrbitPhase::Update,
     };
 
     let mut queue: VecDeque<OrbitDelta> = VecDeque::new();
@@ -211,10 +258,12 @@ pub(crate) fn drained_orbits_apply_in_order_and_collect_refusals() {
         OrbitDelta {
             yaw: 0.1,
             pitch: 0.0,
+            phase: OrbitPhase::Begin,
         },
         OrbitDelta {
             yaw: 0.2,
             pitch: 0.0,
+            phase: OrbitPhase::Update,
         },
     ]);
     let mut applied = Vec::new();
@@ -228,11 +277,13 @@ pub(crate) fn drained_orbits_apply_in_order_and_collect_refusals() {
         vec![
             OrbitDelta {
                 yaw: 0.1,
-                pitch: 0.0
+                pitch: 0.0,
+                phase: OrbitPhase::Begin,
             },
             OrbitDelta {
                 yaw: 0.2,
-                pitch: 0.0
+                pitch: 0.0,
+                phase: OrbitPhase::Update,
             }
         ],
         "admission order is preserved"
@@ -243,10 +294,12 @@ pub(crate) fn drained_orbits_apply_in_order_and_collect_refusals() {
         OrbitDelta {
             yaw: 1.0,
             pitch: 0.0,
+            phase: OrbitPhase::Update,
         },
         OrbitDelta {
             yaw: 2.0,
             pitch: 0.0,
+            phase: OrbitPhase::End,
         },
     ]);
     let mut applied = Vec::new();

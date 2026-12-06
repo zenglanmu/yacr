@@ -112,12 +112,11 @@ fn drive_cad(shared: &Arc<Mutex<Shared>>) {
                 {
                     eprintln!("[probe] cad set view rejected: {error}");
                 }
-                // Typed orbit deltas (the ViewCube's `cad_orbit`): applied in
+                // Typed orbit frames (the ViewCube's `cad_orbit`): applied in
                 // admission order right after the views, through the session's
-                // own funnel. A real refusal (2D view) is its own error.
-                for error in
-                    drain_orbits(&mut orbits, |delta| session.orbit(delta.yaw, delta.pitch))
-                {
+                // own funnel. `apply_orbit` rotates for Begin/Update and closes
+                // the gesture (without rotating) on End.
+                for error in drain_orbits(&mut orbits, |delta| session.apply_orbit(delta)) {
                     eprintln!("[probe] cad orbit rejected: {error}");
                 }
                 // Typed tool-parameter requests: applied before this batch's

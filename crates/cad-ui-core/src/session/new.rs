@@ -424,4 +424,32 @@ impl CadSession {
         let pole = self.core.orbit_pole_mode();
         self.dispatch_payload(CommandId::Orbit, CommandPayload::Orbit { yaw, pitch, pole })
     }
+
+    /// Apply one typed reference orbit frame, honouring its gesture phase.
+    ///
+    /// This is the single rule both carriers' sinks use: `Begin`/`Update` rotate
+    /// exactly as [`Self::orbit`] does today, while `End` **never rotates** — it
+    /// closes the continuous navigation run so the next drag records a fresh
+    /// `VIEWBACK`/`VIEWFORWARD` step. An `End` with no open run is an idempotent
+    /// no-op (no phantom camera move, no history entry).
+    ///
+    /// Only the ViewCube/typed `cad_orbit` channel carries this boundary. Pinch and
+    /// the native surface pointer gesture still have no begin/end signal, so their
+    /// runs keep merging until another command ends them.
+    pub fn apply_orbit(&self, delta: OrbitDelta) -> Result<(), String> {
+        if delta.phase == OrbitPhase::End {
+            self.end_orbit_gesture();
+            Ok(())
+        } else {
+            self.orbit(delta.yaw, delta.pitch)
+        }
+    }
+
+    /// Close the typed orbit gesture (the ViewCube's `cad_orbit` `End` frame).
+    ///
+    /// Ends the continuous pan/orbit navigation step. This only clears the session
+    /// marker: it never touches the camera, the document, or the view history.
+    pub fn end_orbit_gesture(&self) {
+        self.core.controller.borrow_mut().end_navigation_gesture();
+    }
 }

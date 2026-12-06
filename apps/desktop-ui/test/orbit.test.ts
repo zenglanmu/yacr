@@ -157,7 +157,19 @@ test('one cad_orbit request reports admission only', async () => {
     return { accepted: true };
   }, 0.25, -0.5);
   assert.deepEqual(accepted, { kind: 'accepted' });
-  assert.deepEqual(calls, [['cad_orbit', { yaw: 0.25, pitch: -0.5 }]], 'the typed channel and its radians');
+  assert.deepEqual(
+    calls,
+    [['cad_orbit', { yaw: 0.25, pitch: -0.5, phase: 'update' }]],
+    'the typed channel, its radians and the default update phase',
+  );
+
+  // The drag boundary is carried verbatim when provided.
+  const phased = [];
+  await requestOrbit(async (command, args) => {
+    phased.push([command, args]);
+    return { accepted: true };
+  }, 0, 0, 'end');
+  assert.deepEqual(phased, [['cad_orbit', { yaw: 0, pitch: 0, phase: 'end' }]]);
 
   // A non-finite angle never reaches the transport.
   let invoked = false;
@@ -180,7 +192,7 @@ test('the coalescer sends one summed request per frame', async () => {
   const frames = manualFrames();
   const sent = [];
   const drag = new OrbitDrag({
-    send: async (yaw, pitch) => { sent.push([yaw, pitch]); return { kind: 'accepted' }; },
+    send: async (yaw, pitch, phase) => { sent.push([yaw, pitch, phase]); return { kind: 'accepted' }; },
     schedule: frames.schedule,
     cancel: frames.cancel,
   });
@@ -189,7 +201,7 @@ test('the coalescer sends one summed request per frame', async () => {
   assert.deepEqual(sent, [], 'nothing is sent before a frame runs');
   assert.equal(frames.pending, 1, 'a burst schedules exactly one frame');
   frames.runFrame();
-  assert.deepEqual(sent, [[0.03, 0.5]], 'the frame sends the summed delta once');
+  assert.deepEqual(sent, [[0.03, 0.5, 'begin']], 'the first frame sends the summed delta once');
   await settle();
   assert.equal(frames.pending, 0, 'an idle coalescer schedules nothing');
 
@@ -200,6 +212,14 @@ test('the coalescer sends one summed request per frame', async () => {
   assert.equal(frames.pending, 0);
   drag.flush();
   assert.equal(sent.length, 1);
+
+  // A later frame of the same drag is an `update`; `end` is the boundary.
+  drag.push(0.4, 0);
+  frames.runFrame();
+  assert.deepEqual(sent[1], [0.4, 0, 'update']);
+  await settle();
+  drag.end();
+  assert.deepEqual(sent[2], [0, 0, 'end'], 'the terminal frame carries zero angles');
 });
 
 test('at most one request is in flight; the backlog waits for its answer', async () => {
@@ -262,11 +282,11 @@ test('a refusal stops the gesture until it ends', async () => {
   assert.equal(throwing.stopped, true);
 });
 
-test('end() cancels the scheduled frame and flushes what is owed', async () => {
+test('end() flushes what is owed, sends one end frame, then never sends again', async () => {
   const frames = manualFrames();
   const sent = [];
   const drag = new OrbitDrag({
-    send: async (yaw, pitch) => { sent.push([yaw, pitch]); return { kind: 'accepted' }; },
+    send: async (yaw, pitch, phase) => { sent.push([yaw, pitch, phase]); return { kind: 'accepted' }; },
     schedule: frames.schedule,
     cancel: frames.cancel,
   });
@@ -274,17 +294,20 @@ test('end() cancels the scheduled frame and flushes what is owed', async () => {
   assert.equal(frames.pending, 1);
   // `pointerup` flushes the last real movement, then ends the gesture.
   drag.flush();
-  assert.equal(Number(sent[0][0].toFixed(1)), 0.4);
+  assert.deepEqual(sent[0], [0.4, 0, 'begin']);
   drag.end();
   assert.equal(frames.pending, 0, 'end cancels a still-scheduled frame');
+  await settle();
+  assert.deepEqual(sent[1], [0, 0, 'end'], 'end sends exactly one boundary frame after the begin admits');
   drag.push(0.5, 0);
   drag.flush();
-  assert.equal(sent.length, 1, 'nothing is sent after end()');
+  drag.end();
+  assert.equal(sent.length, 2, 'nothing is sent after end(), and end is idempotent');
 
-  // And `end()` alone cancels without sending.
+  // And `end()` alone with no movement sends nothing: no begin, no fake end.
   const silent = [];
   const other = new OrbitDrag({
-    send: async (yaw, pitch) => { silent.push([yaw, pitch]); return { kind: 'accepted' }; },
+    send: async (yaw, pitch, phase) => { silent.push([yaw, pitch, phase]); return { kind: 'accepted' }; },
     schedule: frames.schedule,
     cancel: frames.cancel,
   });
@@ -292,7 +315,69 @@ test('end() cancels the scheduled frame and flushes what is owed', async () => {
   other.end();
   assert.equal(frames.pending, 0);
   frames.runFrame();
-  assert.deepEqual(silent, []);
+  assert.deepEqual(silent, [], 'a drag that never sent a begin frame never sends an end');
+});
+
+test('pointercancel sends end when the drag already began', async () => {
+  const frames = manualFrames();
+  const sent = [];
+  const drag = new OrbitDrag({
+    send: async (yaw, pitch, phase) => { sent.push([yaw, pitch, phase]); return { kind: 'accepted' }; },
+    schedule: frames.schedule,
+    cancel: frames.cancel,
+  });
+  drag.push(0.2, 0);
+  frames.runFrame();
+  await settle();
+  // The ViewCube's `pointercancel`/`lostpointercapture` path calls only `end()`.
+  drag.end();
+  assert.deepEqual(sent.map(call => call[2]), ['begin', 'end']);
+  assert.equal(frames.pending, 0);
+});
+
+test('a refused begin never leaves a fake end frame', async () => {
+  const frames = manualFrames();
+  const sent = [];
+  const drag = new OrbitDrag({
+    send: async (yaw, pitch, phase) => {
+      sent.push([yaw, pitch, phase]);
+      return { kind: 'refused', error: 'view.orbit_2d: no' };
+    },
+    schedule: frames.schedule,
+    cancel: frames.cancel,
+  });
+  drag.push(0.1, 0);
+  frames.runFrame();
+  await settle();
+  assert.equal(drag.stopped, true);
+  drag.end();
+  assert.deepEqual(sent.map(call => call[2]), ['begin'], 'a refused host gets no fabricated end');
+});
+
+test('end() deferred behind an in-flight begin sends no end when it is refused', async () => {
+  const frames = manualFrames();
+  const sent = [];
+  let resolveSend = () => {};
+  const drag = new OrbitDrag({
+    send: (yaw, pitch, phase) => {
+      sent.push([yaw, pitch, phase]);
+      return new Promise(resolve => { resolveSend = resolve; });
+    },
+    schedule: frames.schedule,
+    cancel: frames.cancel,
+  });
+  drag.push(0.1, 0);
+  frames.runFrame();
+  // `pointerup` arrives before the begin is admitted: the end is deferred.
+  drag.end();
+  assert.deepEqual(sent.map(call => call[2]), ['begin']);
+  resolveSend({ kind: 'refused', error: 'view.orbit_2d: no' });
+  await settle();
+  assert.deepEqual(
+    sent.map(call => call[2]),
+    ['begin'],
+    'an asynchronous refusal after pointerup still leaves no fake end',
+  );
 });
 
 test('a submission reports only a refusal, never a claim that the camera moved', async () => {

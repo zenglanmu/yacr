@@ -272,8 +272,9 @@ export function buildShellValue({
     // not clear it), which is the same sticky-error defect from the other side.
     runStandardView: view => { setError(''); void submitStandardView({ invoke, view, t, report: setError }); },
     runSetView: preset => { setError(''); void submitSetView({ invoke, preset, t, report: setError }); },
-    // One coalesced `cad_orbit` per animation frame; only a refusal reaches the banner.
-    runOrbit: (yaw, pitch) => submitOrbit({ invoke, yaw, pitch, t, report: setError }),
+    // One coalesced `cad_orbit` per animation frame (with its drag phase); only a
+    // refusal reaches the banner.
+    runOrbit: (yaw, pitch, phase) => submitOrbit({ invoke, yaw, pitch, phase, t, report: setError }),
     cancelImport: () => { void requestImportCancel(invoke, status); },
     // The active-tool numeric stepper's bounded pending delta (see the reconcile
     // effect above). The view reads it; the stepper's action updates it.

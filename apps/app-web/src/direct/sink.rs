@@ -134,7 +134,9 @@ impl AdmissionTarget for DirectSink<'_> {
     }
 
     fn orbit(&mut self, delta: wire::OrbitDelta) -> Result<(), String> {
-        let outcome = self.session.orbit(delta.yaw, delta.pitch);
+        // The shared rule lives on the session: `Begin`/`Update` rotate, `End`
+        // closes the navigation step without rotating.
+        let outcome = self.session.apply_orbit(delta);
         self.applied(outcome)
     }
 

@@ -199,6 +199,13 @@ pub(crate) fn every_argument_struct_maps_to_the_tauri_signature_values() {
 
     let orbit: OrbitArgs = serde_json::from_str(r#"{"yaw":0.5,"pitch":-0.25}"#).expect("decodes");
     assert_eq!((orbit.yaw, orbit.pitch), (0.5, -0.25));
+    assert_eq!(
+        orbit.phase, None,
+        "the legacy {{yaw,pitch}} shape leaves the optional phase absent (update)"
+    );
+    let phased: OrbitArgs =
+        serde_json::from_str(r#"{"yaw":0.5,"pitch":-0.25,"phase":"end"}"#).expect("decodes");
+    assert_eq!(phased.phase.as_deref(), Some("end"));
 
     let setting: SettingArgs =
         serde_json::from_str(r#"{"key":"snapSpacing","value":2.5}"#).expect("decodes");
@@ -297,6 +304,39 @@ pub(crate) fn the_orbit_lane_applies_in_3d_and_refuses_outside_it() {
     assert!(
         session.snapshot(None, None, 0).error.is_none(),
         "a real orbit records no session error"
+    );
+
+    // The ViewCube's terminal frame is admitted but never rotates: the camera is
+    // byte-identical after it, and this inline path applies it through the same
+    // session rule the desktop drain uses.
+    let before_end = session.snapshot(None, None, 0).camera;
+    let end = dispatch(
+        "cad_orbit",
+        r#"{"yaw":0.5,"pitch":-0.5,"phase":"end"}"#,
+        &mut sink,
+        &DirectReads::new(&session),
+        &mut NoPopups,
+    )
+    .expect("an End frame is admitted");
+    assert_eq!(end, serde_json::json!({"accepted": true}));
+    assert_eq!(
+        session.snapshot(None, None, 0).camera,
+        before_end,
+        "an End frame never rotates"
+    );
+
+    // An unknown phase is refused before the session (and never queued).
+    let unknown = dispatch(
+        "cad_orbit",
+        r#"{"yaw":0.1,"pitch":0.1,"phase":"bogus"}"#,
+        &mut sink,
+        &DirectReads::new(&session),
+        &mut NoPopups,
+    )
+    .unwrap_err();
+    assert!(
+        unknown.contains("orbit.unknown_phase"),
+        "the unknown phase is named: {unknown}"
     );
 
     // Queue sink: admitted, then applied by the owner-tick drain.

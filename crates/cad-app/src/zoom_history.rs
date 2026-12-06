@@ -31,9 +31,12 @@
 //! session's `NavigationStepKind` marker makes the first command of a run record
 //! the pre-run view and later commands of the same kind merge. A pointer release
 //! (`cancel_tool`), a switch between pan and orbit, or any other command closes
-//! the run. Pinch is continuous multi-touch with no begin/end signal in this
-//! build and is deliberately not recorded; a ViewCube `cad_orbit` drag also has
-//! no end signal, so two ViewCube drags with no intervening command can merge.
+//! the run. The ViewCube's typed `cad_orbit` channel also brackets a drag with an
+//! explicit `begin`/`end` phase, so two consecutive ViewCube drags are separate
+//! steps even with no intervening command. Pinch is continuous multi-touch with
+//! no begin/end signal in this build and is deliberately not recorded, and the
+//! native surface pointer gesture likewise still merges until another command
+//! ends it.
 //!
 //! ## Bound
 //! [`ZOOM_HISTORY_CAP`] = **16** snapshots, the same bound and the same

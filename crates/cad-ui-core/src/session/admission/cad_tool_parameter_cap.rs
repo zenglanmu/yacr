@@ -383,16 +383,30 @@ pub fn drain_standard_views(
 /// It reuses the standard-view queue's capacity (itself the CAD command queue's)
 /// so every admission shares one bound.
 pub const CAD_ORBIT_CAP: usize = CAD_STANDARD_VIEW_CAP;
+/// Parse the optional `phase` token of one `cad_orbit` request.
+///
+/// Omitted is the legacy `{yaw, pitch}` shape and means [`OrbitPhase::Update`].
+/// A present but unknown token is an explicit refusal, never a silent fallback to
+/// `Update`, so a caller cannot think a drag boundary was applied when it was not.
+pub fn parse_orbit_phase(phase: Option<&str>) -> Result<OrbitPhase, String> {
+    match phase {
+        None => Ok(OrbitPhase::Update),
+        Some(raw) => OrbitPhase::parse(raw).ok_or_else(|| ORBIT_UNKNOWN_PHASE.to_string()),
+    }
+}
+
 /// Parse one `cad_orbit` request into the typed delta.
 ///
-/// The wire carries **no string form**: `{yaw, pitch}` arrive as JSON numbers in
-/// radians and are carried verbatim (no clamp, no normalization to a neighbouring
-/// angle). The only content rule is that both angles must be **finite**; a NaN or
-/// an infinity is an explicit refusal with the stable `orbit.angles_not_finite`
-/// code, because a non-finite delta would corrupt the camera rather than orbit it.
-pub fn parse_orbit(yaw: f64, pitch: f64) -> Result<OrbitDelta, String> {
+/// The wire carries **no string form** for the angles: `{yaw, pitch}` arrive as
+/// JSON numbers in radians and are carried verbatim (no clamp, no normalization to
+/// a neighbouring angle). The only content rule is that both angles must be
+/// **finite**; a NaN or an infinity is an explicit refusal with the stable
+/// `orbit.angles_not_finite` code, because a non-finite delta would corrupt the
+/// camera rather than orbit it. `phase` is the already-validated gesture boundary
+/// (see [`parse_orbit_phase`]); an `End` frame may legitimately carry zero angles.
+pub fn parse_orbit(yaw: f64, pitch: f64, phase: OrbitPhase) -> Result<OrbitDelta, String> {
     if !yaw.is_finite() || !pitch.is_finite() {
         return Err(ORBIT_ANGLES_NOT_FINITE.to_string());
     }
-    Ok(OrbitDelta { yaw, pitch })
+    Ok(OrbitDelta { yaw, pitch, phase })
 }

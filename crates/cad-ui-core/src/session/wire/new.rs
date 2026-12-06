@@ -225,17 +225,22 @@ pub fn standard_view(
 /// `cad_orbit`: admit one typed orbit delta (the ViewCube's yaw/pitch request).
 ///
 /// The angles travel as radians and must be finite ([`ORBIT_ANGLES_NOT_FINITE`]);
-/// that content check runs before the gate, exactly like the standard view's name
-/// parse. The gates are then the standard-view ones, in the same order: the modal
-/// popup gate, CAD mode (probe), then the orbit queue bound. Nothing is applied
-/// here: the desktop queues the delta for its owner tick, a synchronous sink applies
-/// it inline, and the 2D refusal is the session's own error.
+/// `phase` is the optional ViewCube gesture boundary (`begin`/`update`/`end`, with
+/// omitted meaning `update`). An unknown phase token is refused by
+/// [`ORBIT_UNKNOWN_PHASE`] before the gate, so it can never reach the queue. Both
+/// content checks run before the gate, exactly like the standard view's name parse.
+/// The gates are then the standard-view ones, in the same order: the modal popup
+/// gate, CAD mode (probe), then the orbit queue bound. Nothing is applied here: the
+/// desktop queues the delta for its owner tick, a synchronous sink applies it
+/// inline, and the 2D refusal is the session's own error.
 pub fn orbit(
     target: &mut dyn AdmissionTarget,
     yaw: f64,
     pitch: f64,
+    phase: Option<&str>,
 ) -> Result<CadCommandAck, String> {
-    let delta = parse_orbit(yaw, pitch)?;
+    let phase = parse_orbit_phase(phase)?;
+    let delta = parse_orbit(yaw, pitch, phase)?;
     check_orbit(
         target.cad_mode(),
         target.modal_open(),

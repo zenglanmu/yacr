@@ -25,6 +25,12 @@ fn view_kind(session: &CadSession) -> ProjectionKind {
         .kind()
 }
 
+/// The active viewport's retained `ZOOM PREVIOUS` snapshot count.
+fn history_len(session: &CadSession) -> usize {
+    let c = session.core.controller.borrow();
+    c.application.workspace.viewports[&c.viewport_id].zoom_history_len()
+}
+
 /// Enter the real 3D view through the ordinary command funnel.
 fn enter_3d(session: &CadSession) {
     session
@@ -84,4 +90,86 @@ fn a_3d_orbit_rotates_the_eye_and_preserves_the_target_distance() {
     assert_eq!(view_kind(&session), ProjectionKind::ThreeD);
     let status = session.snapshot(None, None, 0);
     assert_eq!(status.error, None, "a real orbit reports no refusal");
+}
+
+/// The typed `cad_orbit` phase governs both the rotation and the view-history
+/// boundary: `Begin`/`Update` rotate and merge, `End` never rotates and closes the
+/// run so the next drag starts a fresh `VIEWBACK`/`VIEWFORWARD` step.
+#[test]
+fn begin_and_update_rotate_while_end_closes_the_run_without_rotating() {
+    let session = demo_session();
+    enter_3d(&session);
+    let base = history_len(&session);
+    let start_camera = viewport_camera(&session);
+
+    // Begin: opens the run and rotates (the first delta of a drag).
+    session
+        .apply_orbit(OrbitDelta {
+            yaw: 0.1,
+            pitch: 0.0,
+            phase: OrbitPhase::Begin,
+        })
+        .expect("a 3D Begin rotates");
+    let after_begin = viewport_camera(&session);
+    assert_ne!(after_begin, start_camera, "Begin really rotates");
+    assert_eq!(history_len(&session), base + 1, "Begin opened one step");
+
+    // Update: continues the same run (no second snapshot).
+    session
+        .apply_orbit(OrbitDelta {
+            yaw: 0.1,
+            pitch: 0.0,
+            phase: OrbitPhase::Update,
+        })
+        .expect("a 3D Update rotates");
+    let after_update = viewport_camera(&session);
+    assert_ne!(after_update, after_begin, "Update really rotates");
+    assert_eq!(
+        history_len(&session),
+        base + 1,
+        "Update merged into the run"
+    );
+
+    // End: nonzero angles are ignored, the camera is untouched, and the run closes.
+    session
+        .apply_orbit(OrbitDelta {
+            yaw: 0.5,
+            pitch: -0.5,
+            phase: OrbitPhase::End,
+        })
+        .expect("End is never a rotation refusal");
+    assert_eq!(
+        viewport_camera(&session),
+        after_update,
+        "an End frame never rotates"
+    );
+    assert_eq!(history_len(&session), base + 1, "End records no history");
+
+    // The next drag is a fresh step even with no intervening command.
+    session
+        .apply_orbit(OrbitDelta {
+            yaw: 0.1,
+            pitch: 0.0,
+            phase: OrbitPhase::Begin,
+        })
+        .expect("a fresh 3D Begin rotates");
+    assert_eq!(
+        history_len(&session),
+        base + 2,
+        "End opened a new history boundary"
+    );
+}
+
+/// Ending a gesture that never began (or ending twice) is an idempotent no-op:
+/// no camera move and no history entry.
+#[test]
+fn end_without_an_open_run_is_a_no_op() {
+    let session = demo_session();
+    enter_3d(&session);
+    let before = viewport_camera(&session);
+    let history = history_len(&session);
+    session.end_orbit_gesture();
+    session.end_orbit_gesture();
+    assert_eq!(viewport_camera(&session), before);
+    assert_eq!(history_len(&session), history);
 }

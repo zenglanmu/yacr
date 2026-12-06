@@ -6,7 +6,7 @@ import type { Dispatch, RefCallback, SetStateAction } from 'react';
 import type { CommandHistoryEntry } from './commands/command-history.ts';
 import type { CadOpenProgress, CadPendingPrompt } from './cad/cad-status.ts';
 import type { ToolTextAnswerResult } from './tools/text.ts';
-import type { OrbitResult } from './cad/orbit.ts';
+import type { OrbitPhase, OrbitResult } from './cad/orbit.ts';
 import type { Locale, Translator } from './i18n.ts';
 import type { ChromeVisibility } from './chrome/visibility.ts';
 
@@ -180,13 +180,15 @@ export interface ShellValue {
   readonly runStandardView: (view: string) => void;
   readonly runSetView: (preset: string) => void;
   /**
-   * Run one payload-carrying orbit (`cad_orbit { yaw, pitch }`, radians).
+   * Run one payload-carrying orbit (`cad_orbit { yaw, pitch, phase }`, radians).
    *
    * Admission only, exactly like a standard view: the host applies the rotation
-   * on its own tick and reports the eventual verdict in `cad_status`. A refusal
-   * of the request itself is reported through the error banner.
+   * on its own tick and reports the eventual verdict in `cad_status`. `phase`
+   * brackets a ViewCube drag (`begin`/`update`/`end`); the terminal `end` frame
+   * carries zero angles and only closes the navigation step. A refusal of the
+   * request itself is reported through the error banner.
    */
-  readonly runOrbit: (yaw: number, pitch: number) => Promise<OrbitResult>;
+  readonly runOrbit: (yaw: number, pitch: number, phase: OrbitPhase) => Promise<OrbitResult>;
   /** Ask the host to cancel an in-flight import. */
   readonly cancelImport: () => void;
   /** The active numeric parameter's bounded pending delta, or `null`. */

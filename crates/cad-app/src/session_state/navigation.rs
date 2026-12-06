@@ -2,10 +2,11 @@
 //!
 //! Pointer move events dispatch one `PAN`/`ORBIT` command each. The first
 //! command of a run records the pre-change view; the rest merge into that same
-//! step. A pointer release (`cancel_tool`), a switch between pan and orbit, or
-//! any other command closes the run. This module holds only the session marker
-//! and its two operations; [`SessionState`](super::SessionState) owns the field
-//! and the command layer decides when to call them.
+//! step. A pointer release (`cancel_tool`), a switch between pan and orbit, an
+//! explicit typed ViewCube `cad_orbit` `end` frame, or any other command closes
+//! the run. This module holds only the session marker and its two operations;
+//! [`SessionState`](super::SessionState) owns the field and the command layer
+//! decides when to call them.
 
 use super::SessionState;
 

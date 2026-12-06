@@ -58,7 +58,8 @@ use crate::shell::check_command_with_aliases;
 use super::admission::{
     check_layer_write, check_orbit, check_selected_property, check_selected_text, check_setting,
     check_standard_view, check_tool_parameter, check_tool_text, parse_layer_property_write,
-    parse_orbit, parse_property_write, parse_standard_view, parse_tool_parameter,
+    parse_orbit, parse_orbit_phase, parse_property_write, parse_standard_view,
+    parse_tool_parameter,
 };
 use super::api::CadApiStatus;
 use super::api_call::{
@@ -73,7 +74,10 @@ use super::settings::{CadSettingKey, CadSettingValue, CadSettings};
 pub use super::admission::APPLICATION_DOMAIN_UNAVAILABLE;
 
 pub use super::admission::Channel;
-pub use super::wire_types::{CadCommandAck, CadCommandAlias, OrbitDelta, ORBIT_ANGLES_NOT_FINITE};
+pub use super::wire_types::{
+    CadCommandAck, CadCommandAlias, OrbitDelta, OrbitPhase, ORBIT_ANGLES_NOT_FINITE,
+    ORBIT_UNKNOWN_PHASE,
+};
 // The `cad_set_view` wire shape and seam live in a sibling module (size gate);
 // re-exported so the registry and both transports keep naming `wire::…`.
 pub use super::set_view::{set_view, SetViewCameraArgs, SetViewProjectionArgs};

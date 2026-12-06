@@ -17,7 +17,7 @@
 use super::super::wire::{self, AdmissionTarget, CadCommandAck, Channel, QueueFamily, QueueReads};
 use super::super::{
     CadApiOutcome, CadApiSnapshot, CadApiSubmission, CadLayerWrite, CadLayers, CadSettingKey,
-    CadSettingValue, OrbitDelta, API_SUBMIT_DUPLICATE, API_SUBMIT_INVALID_REQUEST,
+    CadSettingValue, OrbitDelta, OrbitPhase, API_SUBMIT_DUPLICATE, API_SUBMIT_INVALID_REQUEST,
     API_SUBMIT_QUEUE_FULL, CAD_API_SUBMIT_CAP, CAD_LAYER_WRITE_CAP, CAD_ORBIT_CAP,
     CAD_SELECTED_TEXT_CAP, CAD_TOOL_PARAMETER_CAP,
 };

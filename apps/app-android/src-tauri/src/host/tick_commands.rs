@@ -115,11 +115,12 @@ pub(super) fn apply_batch(shared: &Arc<Mutex<Shared>>, partition_origin: (f32, f
                 {
                     eprintln!("[probe] cad set view rejected: {error}");
                 }
-                // Typed orbit deltas (the ViewCube's `cad_orbit`): applied in
+                // Typed orbit frames (the ViewCube's `cad_orbit`): applied in
                 // admission order right after the views, through the session's
-                // own funnel. A real refusal (2D view) is its own error.
+                // own funnel. `apply_orbit` rotates for Begin/Update and closes
+                // the gesture (without rotating) on End.
                 for error in cad_desktop_shell::commands::drain_orbits(&mut orbits, |delta| {
-                    session.orbit(delta.yaw, delta.pitch)
+                    session.apply_orbit(delta)
                 }) {
                     log::warn!("[probe] cad orbit rejected: {error}");
                 }

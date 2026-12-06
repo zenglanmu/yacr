@@ -292,7 +292,7 @@ function SphereStage({ basis, view, shape }: {
       lastX: event.clientX,
       lastY: event.clientY,
       dragging: false,
-      orbit: orbitEnabled ? new OrbitDrag({ send: (yaw, pitch) => shell.runOrbit(yaw, pitch) }) : null,
+      orbit: orbitEnabled ? new OrbitDrag({ send: (yaw, pitch, phase) => shell.runOrbit(yaw, pitch, phase) }) : null,
     };
   };
 

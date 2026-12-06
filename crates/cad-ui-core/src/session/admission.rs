@@ -38,7 +38,8 @@ use cad_app::{
 use cad_domain::Point3;
 
 use crate::session::wire::{
-    OrbitDelta, SetViewCameraArgs, SetViewProjectionArgs, ORBIT_ANGLES_NOT_FINITE,
+    OrbitDelta, OrbitPhase, SetViewCameraArgs, SetViewProjectionArgs, ORBIT_ANGLES_NOT_FINITE,
+    ORBIT_UNKNOWN_PHASE,
 };
 use crate::session::{CadLayerWrite, CadSettingKey, CadSettingValue};
 use crate::shell::{CAD_COMMAND_CAP, POPUP_MODAL_OPEN};
@@ -47,7 +48,7 @@ mod cad_tool_parameter_cap;
 mod check_orbit;
 pub use cad_tool_parameter_cap::{
     admit_selected_property, admit_selected_text, admit_standard_view, admit_tool_parameter,
-    admit_tool_text, drain_standard_views, parse_orbit, parse_property_write,
+    admit_tool_text, drain_standard_views, parse_orbit, parse_orbit_phase, parse_property_write,
     parse_selection_request, parse_standard_view, parse_tool_parameter, CAD_ORBIT_CAP,
     CAD_SELECTED_PROPERTY_CAP, CAD_SELECTED_TEXT_CAP, CAD_SELECTION_CAP, CAD_STANDARD_VIEW_CAP,
     CAD_TOOL_PARAMETER_CAP, CAD_TOOL_TEXT_CAP, SELECTION_EMPTY,

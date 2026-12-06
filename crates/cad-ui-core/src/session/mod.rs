@@ -121,11 +121,11 @@ pub use self::admission::{
     admit_layer_write, admit_orbit, admit_selected_property, admit_selected_text, admit_set_view,
     admit_setting, admit_standard_view, admit_tool_parameter, admit_tool_text, check_set_view,
     drain_layer_writes, drain_orbits, drain_set_views, drain_standard_views,
-    parse_layer_property_write, parse_orbit, parse_property_write, parse_selection_request,
-    parse_set_view, parse_standard_view, parse_tool_parameter, CAD_LAYER_WRITE_CAP, CAD_ORBIT_CAP,
-    CAD_SELECTED_PROPERTY_CAP, CAD_SELECTED_TEXT_CAP, CAD_SELECTION_CAP, CAD_SETTING_CAP,
-    CAD_SET_VIEW_CAP, CAD_STANDARD_VIEW_CAP, CAD_TOOL_PARAMETER_CAP, CAD_TOOL_TEXT_CAP,
-    SELECTION_EMPTY,
+    parse_layer_property_write, parse_orbit, parse_orbit_phase, parse_property_write,
+    parse_selection_request, parse_set_view, parse_standard_view, parse_tool_parameter,
+    CAD_LAYER_WRITE_CAP, CAD_ORBIT_CAP, CAD_SELECTED_PROPERTY_CAP, CAD_SELECTED_TEXT_CAP,
+    CAD_SELECTION_CAP, CAD_SETTING_CAP, CAD_SET_VIEW_CAP, CAD_STANDARD_VIEW_CAP,
+    CAD_TOOL_PARAMETER_CAP, CAD_TOOL_TEXT_CAP, SELECTION_EMPTY,
 };
 pub use self::annot_arguments::*;
 pub use self::api::{
@@ -256,8 +256,9 @@ pub use self::wire::{
     select_entities, set_active_layer, set_layer_property, set_layer_visible,
     set_selected_property, set_selected_text, set_setting, set_tool_parameter, set_tool_text,
     settings, standard_view, AdmissionTarget, CadCommandAck, CadCommandAlias, Channel,
-    ControlReads, NoPopups, OrbitDelta, PopupTarget, QueueFamily, QueueReads, QueueSink,
-    CAD_WAITING, ORBIT_ANGLES_NOT_FINITE, POPUP_HOST_UNAVAILABLE, SELECT_UNAVAILABLE,
+    ControlReads, NoPopups, OrbitDelta, OrbitPhase, PopupTarget, QueueFamily, QueueReads,
+    QueueSink, CAD_WAITING, ORBIT_ANGLES_NOT_FINITE, ORBIT_UNKNOWN_PHASE, POPUP_HOST_UNAVAILABLE,
+    SELECT_UNAVAILABLE,
 };
 pub use self::ymodel_resources::{
     CadYmodelResource, CadYmodelResources, EMBED_RESOURCES_COMMAND, UNSUPPORTED_EMBED_RESOURCES,

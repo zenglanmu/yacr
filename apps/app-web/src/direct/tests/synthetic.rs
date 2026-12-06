@@ -169,7 +169,7 @@ impl Queues {
             session.set_view(*placement)?;
         }
         for delta in std::mem::take(&mut self.orbits) {
-            session.orbit(delta.yaw, delta.pitch)?;
+            session.apply_orbit(delta)?;
         }
         for (key, value) in &self.setting_writes {
             session.apply_setting(*key, value.clone())?;
