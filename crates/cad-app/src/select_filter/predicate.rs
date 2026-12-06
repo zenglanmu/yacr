@@ -15,6 +15,7 @@ use cad_db::{DbEntity, DrawingDatabase};
 use cad_domain::{SemanticGeometry, SpaceId};
 
 use super::types::{type_matches, type_names};
+use super::QueryCandidate;
 
 /// One selection query: either one predicate (QSELECT's one-row form) or a
 /// FILTER expression tree.
@@ -28,21 +29,25 @@ pub(super) enum SelectionQuery {
 }
 
 impl SelectionQuery {
-    pub(crate) fn matches(&self, database: &DrawingDatabase, entity: &DbEntity) -> bool {
+    pub(crate) fn matches(
+        &self,
+        database: &DrawingDatabase,
+        candidate: &QueryCandidate<'_>,
+    ) -> bool {
         match self {
             SelectionQuery::Predicate {
                 object_type,
                 predicate,
             } => {
                 if let Some(object_type) = object_type {
-                    if !type_matches(entity, object_type) {
+                    if !type_matches(candidate.entity, object_type) {
                         return false;
                     }
                 }
-                predicate.matches(database, entity)
+                predicate.matches(database, candidate)
             }
             SelectionQuery::Expression(expression) => {
-                expression_matches(expression, database, entity)
+                expression_matches(expression, database, candidate)
             }
         }
     }
@@ -51,37 +56,47 @@ impl SelectionQuery {
 fn expression_matches(
     expression: &FilterExpression,
     database: &DrawingDatabase,
-    entity: &DbEntity,
+    candidate: &QueryCandidate<'_>,
 ) -> bool {
     match expression {
-        FilterExpression::Predicate(predicate) => predicate.matches(database, entity),
+        FilterExpression::Predicate(predicate) => predicate.matches(database, candidate),
         FilterExpression::Group { logic, members } => match logic {
             FilterLogic::And => members
                 .iter()
-                .all(|member| expression_matches(member, database, entity)),
+                .all(|member| expression_matches(member, database, candidate)),
             FilterLogic::Or => members
                 .iter()
-                .any(|member| expression_matches(member, database, entity)),
+                .any(|member| expression_matches(member, database, candidate)),
             // Arity is validated before matching; the `get` calls stay defensive.
             FilterLogic::Xor => match (members.first(), members.get(1)) {
                 (Some(first), Some(second)) => {
-                    expression_matches(first, database, entity)
-                        != expression_matches(second, database, entity)
+                    expression_matches(first, database, candidate)
+                        != expression_matches(second, database, candidate)
                 }
                 _ => false,
             },
             FilterLogic::Not => members
                 .first()
-                .is_some_and(|member| !expression_matches(member, database, entity)),
+                .is_some_and(|member| !expression_matches(member, database, candidate)),
         },
     }
 }
 
 impl SelectionProperty {
-    fn string_value(self, database: &DrawingDatabase, entity: &DbEntity) -> Option<String> {
+    fn string_value(
+        self,
+        database: &DrawingDatabase,
+        candidate: &QueryCandidate<'_>,
+    ) -> Option<String> {
+        let entity = candidate.entity;
         match self {
             Self::Type => Some(entity.object.type_key.clone()),
-            Self::Layer => database.layer(entity.layer).map(|layer| layer.name.clone()),
+            // The effective layer, not the stored member layer: a layer-0 block
+            // member follows its containing `INSERT`, exactly like display and
+            // visibility.
+            Self::Layer => database
+                .layer(candidate.effective_layer)
+                .map(|layer| layer.name.clone()),
             Self::Color | Self::Linetype | Self::Lineweight | Self::Transparency => {
                 property_value(database, entity, key(self))
             }
@@ -91,7 +106,8 @@ impl SelectionProperty {
                     database.entity_render_attributes(entity.id).linetype_scale
                 )
             )),
-            Self::Space => Some(space_name(database, &entity.space)),
+            // The containing space, never the member's `Block:<id>` space.
+            Self::Space => Some(space_name(database, &candidate.top_space)),
             Self::Text => match &entity.geometry {
                 SemanticGeometry::Text { text, .. } => Some(text.clone()),
                 SemanticGeometry::MultiLeader(leader) => Some(leader.text().string.clone()),
@@ -107,19 +123,15 @@ impl SelectionProperty {
                 }
                 _ => None,
             },
-            Self::Name => match &entity.geometry {
-                SemanticGeometry::Insert { block, .. } => {
-                    database.block_name(*block).map(str::to_string)
-                }
-                _ => None,
-            },
+            // The root `INSERT`'s block name for a member; for a top-level
+            // `INSERT` the candidate carries its own block name too.
+            Self::Name => candidate.block_name.clone(),
         }
     }
 
     fn numeric_value(self, database: &DrawingDatabase, entity: &DbEntity) -> Option<f64> {
         match self {
-            Self::Lineweight | Self::Transparency => self
-                .string_value(database, entity)
+            Self::Lineweight | Self::Transparency => property_value(database, entity, key(self))
                 .and_then(|value| value.trim().parse::<f64>().ok()),
             Self::LinetypeScale => Some(cad_db::sanitize_linetype_scale(
                 database.entity_render_attributes(entity.id).linetype_scale,
@@ -145,17 +157,21 @@ fn key(property: SelectionProperty) -> &'static str {
 }
 
 impl SelectionPredicate {
-    pub(crate) fn matches(&self, database: &DrawingDatabase, entity: &DbEntity) -> bool {
+    pub(crate) fn matches(
+        &self,
+        database: &DrawingDatabase,
+        candidate: &QueryCandidate<'_>,
+    ) -> bool {
         if self.operator == SelectionOperator::SelectAll {
             return true;
         }
         if self.property == SelectionProperty::Type {
-            return self.matches_type(entity);
+            return self.matches_type(candidate.entity);
         }
-        let Some(candidate) = self.property.string_value(database, entity) else {
+        let Some(value) = self.property.string_value(database, candidate) else {
             return false;
         };
-        self.compare(database, entity, &candidate)
+        self.compare(database, candidate, &value)
     }
 
     fn matches_type(&self, entity: &DbEntity) -> bool {
@@ -170,19 +186,19 @@ impl SelectionPredicate {
         }
     }
 
-    fn compare(&self, database: &DrawingDatabase, entity: &DbEntity, candidate: &str) -> bool {
+    fn compare(&self, database: &DrawingDatabase, item: &QueryCandidate<'_>, value: &str) -> bool {
         match self.operator {
             SelectionOperator::Equals | SelectionOperator::NotEqual => {
                 let equal = if self.property.is_numeric() {
                     match (
-                        self.property.numeric_value(database, entity),
+                        self.property.numeric_value(database, item.entity),
                         self.value.trim().parse::<f64>(),
                     ) {
                         (Some(left), Ok(right)) => (left - right).abs() <= f64::EPSILON * 16.0,
-                        _ => candidate.eq_ignore_ascii_case(&self.value),
+                        _ => value.eq_ignore_ascii_case(&self.value),
                     }
                 } else {
-                    candidate.eq_ignore_ascii_case(&self.value)
+                    value.eq_ignore_ascii_case(&self.value)
                 };
                 if self.operator == SelectionOperator::Equals {
                     equal
@@ -190,13 +206,13 @@ impl SelectionPredicate {
                     !equal
                 }
             }
-            SelectionOperator::WildcardMatch => wildcard_match(&self.value, candidate),
+            SelectionOperator::WildcardMatch => wildcard_match(&self.value, value),
             SelectionOperator::SelectAll => true,
             relative => {
                 let Ok(rhs) = self.value.trim().parse::<f64>() else {
                     return false;
                 };
-                let Some(lhs) = self.property.numeric_value(database, entity) else {
+                let Some(lhs) = self.property.numeric_value(database, item.entity) else {
                     return false;
                 };
                 match relative {

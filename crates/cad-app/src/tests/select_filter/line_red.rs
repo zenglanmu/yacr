@@ -203,8 +203,20 @@ pub(crate) fn run(
     app.execute(session, command(id, payload))
 }
 pub(crate) fn ids(session: &SessionState) -> Vec<EntityId> {
-    let mut ids: Vec<EntityId> = session.selection.refs().iter().map(|r| r.entity).collect();
-    ids.sort_by_key(|id| id.0);
+    ref_ids(session).into_iter().map(|(_, id)| id).collect()
+}
+
+/// The selected refs as `(instance path, entity id)`, sorted path-aware so a
+/// member reached through an `INSERT` is never interleaved with a top-level
+/// entity that happens to share the id.
+pub(crate) fn ref_ids(session: &SessionState) -> Vec<(Vec<EntityId>, EntityId)> {
+    let mut ids: Vec<(Vec<EntityId>, EntityId)> = session
+        .selection
+        .refs()
+        .iter()
+        .map(|reference| (reference.instance.0.clone(), reference.entity))
+        .collect();
+    ids.sort_by(|left, right| left.0.cmp(&right.0).then(left.1 .0.cmp(&right.1 .0)));
     ids
 }
 pub(crate) fn revision(app: &Application) -> Revision {

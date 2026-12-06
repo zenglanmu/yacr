@@ -41,6 +41,6 @@ pub(crate) use line_red::{
     entity, entity_in, filter, filter_adds_and_refuses_empty_value, filter_app, ids, leader_style,
     line, model_ref, qselect_is_selection_only_and_refuses_unknown_property,
     qselect_matches_type_layer_color_and_linetype_case_insensitively,
-    qselect_zero_matches_is_a_diagnostic_and_an_empty_selection, revision, run, text, text_value,
-    undo_depth, CIRCLE, LEADER, LINE_PLAIN, LINE_RED, MTEXT, TEXT,
+    qselect_zero_matches_is_a_diagnostic_and_an_empty_selection, ref_ids, revision, run, text,
+    text_value, undo_depth, CIRCLE, LEADER, LINE_PLAIN, LINE_RED, MTEXT, TEXT,
 };

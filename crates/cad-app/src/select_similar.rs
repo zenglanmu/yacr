@@ -234,7 +234,13 @@ fn select_similar_settings(command: &Command) -> CadResult<SelectSimilarSettings
 
 /// The top-level space a ref belongs to: the first `INSERT` of its instance
 /// path, or the entity itself for a top-level ref.
-fn ref_top_space(database: &DrawingDatabase, reference: &SelectionRef) -> Option<SpaceId> {
+///
+/// Shared with `QSELECT`/`FILTER`, whose candidate predicate must report the
+/// containing space rather than the member's `Block:<id>` space.
+pub(crate) fn ref_top_space(
+    database: &DrawingDatabase,
+    reference: &SelectionRef,
+) -> Option<SpaceId> {
     let id = reference
         .instance
         .0
@@ -341,7 +347,10 @@ fn candidate_from_pick_item(
 /// its `Name` is the **root** `INSERT`'s block name (the reference the user
 /// picked). A top-level `INSERT` geometry is also accepted for completeness,
 /// although the pick catalogue normally expands it.
-fn reference_block_name(
+///
+/// Shared with `QSELECT`/`FILTER`: a member's `Name` is the root `INSERT`'s
+/// block name, resolved from the same instance path.
+pub(crate) fn reference_block_name(
     database: &DrawingDatabase,
     path: &[EntityId],
     geometry: &SemanticGeometry,

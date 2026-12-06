@@ -127,10 +127,13 @@ pub enum SelectionOperator {
 /// Where the query reads its candidates from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelectionScope {
-    /// Every top-level entity in the current space. The AutoCAD wording is
-    /// "entire drawing"; this build declares **current-space** semantics.
+    /// Every entity in the current space, with block-instance members expanded
+    /// at every nested level (the top-level `INSERT` stays a candidate too). The
+    /// AutoCAD wording is "entire drawing"; this build declares **current-space**
+    /// semantics.
     EntireDrawing,
-    /// The current selection (only top-level refs are candidates).
+    /// The current selection (member refs are kept; sub-elements are not
+    /// candidates).
     CurrentSelection,
 }
 /// How the matches change the selection set.

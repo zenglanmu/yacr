@@ -16,17 +16,28 @@
 //!
 //! ## Candidate set
 //!
-//! The **entire-drawing** scope enumerates every **top-level entity in the
-//! current space** (model space or the active paper layout). AutoCAD's wording
-//! is "entire drawing"; current-space semantics are a **declared Build choice**
+//! The **entire-drawing** scope enumerates every **entity of the current
+//! space** (model space or the active paper layout). AutoCAD's wording is
+//! "entire drawing"; current-space semantics are a **declared Build choice**
 //! (current-space scoping is not documented by Autodesk). A filter is a data
 //! query, not a screen query, so layer off/frozen state does not exclude an
-//! entity. The **current-selection** scope reads the existing selection refs.
+//! entity. The **current-selection** scope reads the existing selection refs;
+//! member refs (non-empty instance path) are kept, sub-element refs are not.
 //!
-//! **Nested block objects are never selected or counted**: only refs with an
-//! empty instance path and no sub-element are candidates, so a block-definition
-//! member is not addressable by QSELECT/FILTER even if it is present in a
-//! selection. Zero matches is a named diagnostic, not an error.
+//! **Block-instance members are candidates**: a top-level `INSERT` contributes
+//! *both* itself (so `TYPE = INSERT` still matches) and every member of its
+//! block definition at every nested level. Each member is selected through its
+//! `InstancePath`, so two placements of one block are distinct results; the
+//! `Layer`, `Space` and `Name` predicates read the member's **effective**
+//! layer, its root `INSERT`'s top-level space and that root block's name.
+//! Members are read-only for edit commands, which still refuse a non-empty
+//! instance path.
+//!
+//! Expansion is bounded: a cyclic or over-deep block chain is the named
+//! `select_filter.block_expansion` refusal, and the total candidate count is
+//! capped at [`MAX_QUERY_CANDIDATES`] (`select_filter.candidate_budget`). Both
+//! refusals leave the session selection, revision and undo history untouched.
+//! Zero matches is a named diagnostic, not an error.
 //!
 //! ## Structured dialog semantics
 //!
@@ -86,5 +97,5 @@ pub(crate) use batch::batch;
 pub use query_candidates::ref_hidden;
 pub(crate) use query_candidates::{
     command_name, model_ref, no_match_message, prefix, query_candidates, require_none_payload,
-    selection_outcome, template_signature, EntitySignature,
+    selection_outcome, template_signature, EntitySignature, QueryCandidate, MAX_QUERY_CANDIDATES,
 };

@@ -47,24 +47,38 @@ pub(crate) fn leaf(
 ) -> FilterExpression {
     FilterExpression::Predicate(predicate(property, operator, value))
 }
-/// A drawing with one top-level model LINE (id 2), one block (id 1) whose
-/// member is a block-space LINE (id 100), and an INSERT (id 1) of that block.
+/// A drawing with one top-level model LINE (id 2), one named block (id 1,
+/// "DOOR") whose single member is a layer-0 block-space LINE (id 100), and a
+/// top-level INSERT (id 1) of that block placed on `WALLS`.
 pub(crate) fn nested_block_app() -> (Application, SessionState) {
     let (mut app, session) = application_with_document();
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
-    builder
-        .insert_layer(Layer {
-            id: LayerId(0),
-            name: "0".into(),
-            visible: true,
-        })
-        .unwrap();
+    for (id, name) in [(LayerId(0), "0"), (LayerId(3), "WALLS")] {
+        builder
+            .insert_layer(Layer {
+                id,
+                name: name.into(),
+                visible: true,
+            })
+            .unwrap();
+    }
     builder
         .insert_block(BlockDefinition {
             id: cad_domain::BlockId(1),
             entities: vec![EntityId(100)],
             dynamic_visibility: None,
         })
+        .unwrap();
+    builder
+        .set_block_metadata(
+            cad_domain::BlockId(1),
+            "DOOR",
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        )
         .unwrap();
     builder
         .insert_entity(DbEntity {
@@ -93,7 +107,7 @@ pub(crate) fn nested_block_app() -> (Application, SessionState) {
         .insert_entity(entity(
             EntityId(1),
             "AcDbBlockReference",
-            LayerId(0),
+            LayerId(3),
             SemanticGeometry::Insert {
                 block: cad_domain::BlockId(1),
                 transform: Transform3::identity(),

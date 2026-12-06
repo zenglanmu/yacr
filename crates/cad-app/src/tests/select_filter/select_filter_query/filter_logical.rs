@@ -1,74 +1,9 @@
+//! FILTER logical-tree contract tests (moved out of the old nested-object
+//! fixture file when block members became selectable candidates).
+
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-#[test]
-pub(crate) fn qselect_nested_block_objects_are_never_selected_or_counted() {
-    let (mut app, mut session) = nested_block_app();
-    let revision_before = revision(&app);
-    let undo_before = undo_depth(&app);
-
-    let outcome = run(
-        &mut app,
-        &mut session,
-        CommandId::QSelect,
-        qselect_payload(
-            None,
-            predicate(SelectionProperty::Type, SelectionOperator::Equals, "LINE"),
-            SelectionScope::EntireDrawing,
-            SelectionApply::IncludeNew,
-        ),
-    )
-    .unwrap();
-    assert_eq!(
-        ids(&session),
-        vec![EntityId(2)],
-        "only the top-level model LINE is a candidate"
-    );
-    assert!(
-        !session
-            .selection
-            .refs()
-            .iter()
-            .any(|r| r.entity == EntityId(100)),
-        "the block-definition member is not selected"
-    );
-    let diagnostic = outcome
-        .diagnostics
-        .iter()
-        .find(|d| d.code == "qselect.result")
-        .expect("a result diagnostic");
-    assert!(
-        diagnostic.message.contains("1 matching object(s)"),
-        "the nested member is not counted: {}",
-        diagnostic.message
-    );
-
-    // A current-selection ref that addresses the block member is dropped too.
-    session.selection.replace([SelectionRef {
-        document: DocumentId(1),
-        entity: EntityId(100),
-        instance: InstancePath(vec![EntityId(1)]),
-        sub_element: None,
-    }]);
-    run(
-        &mut app,
-        &mut session,
-        CommandId::QSelect,
-        qselect_payload(
-            None,
-            predicate(SelectionProperty::Type, SelectionOperator::Equals, "LINE"),
-            SelectionScope::CurrentSelection,
-            SelectionApply::IncludeNew,
-        ),
-    )
-    .unwrap();
-    assert!(
-        session.selection.is_empty(),
-        "an instance-path ref is not addressable by QSELECT"
-    );
-    assert_eq!(revision(&app), revision_before);
-    assert_eq!(undo_depth(&app), undo_before);
-}
 #[test]
 pub(crate) fn filter_logical_operators_select_exact_id_sets() {
     let (mut app, mut session) = filter_app();
@@ -154,6 +89,7 @@ pub(crate) fn filter_logical_operators_select_exact_id_sets() {
     .unwrap();
     assert_eq!(ids(&session), vec![LINE_PLAIN, TEXT, MTEXT, LEADER], "NOT");
 }
+
 #[test]
 pub(crate) fn filter_nested_expression_is_balanced_and_read_only() {
     let (mut app, mut session) = filter_app();
@@ -195,6 +131,7 @@ pub(crate) fn filter_nested_expression_is_balanced_and_read_only() {
     assert_eq!(revision(&app), revision_before);
     assert_eq!(undo_depth(&app), undo_before);
 }
+
 #[test]
 pub(crate) fn filter_refuses_invalid_logical_arity_and_relative_types_by_name() {
     let (mut app, mut session) = filter_app();
@@ -269,6 +206,7 @@ pub(crate) fn filter_refuses_invalid_logical_arity_and_relative_types_by_name() 
     assert_eq!(revision(&app), revision_before);
     assert_eq!(undo_depth(&app), undo_before);
 }
+
 #[test]
 pub(crate) fn qselect_and_filter_refuse_named_nfl_filters_by_name() {
     let (mut app, mut session) = filter_app();

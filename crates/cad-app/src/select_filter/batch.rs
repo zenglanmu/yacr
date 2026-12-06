@@ -151,12 +151,7 @@ impl Application {
         let candidates = query_candidates(database, session, command.document, scope)?;
         let evaluated: Vec<(SelectionRef, bool)> = candidates
             .iter()
-            .map(|candidate| {
-                (
-                    model_ref(command.document, candidate.id),
-                    query.matches(database, candidate),
-                )
-            })
+            .map(|candidate| (candidate.source.clone(), query.matches(database, candidate)))
             .collect();
         let matched_count = evaluated.iter().filter(|(_, hit)| *hit).count();
         let reported = match apply {

@@ -28,23 +28,33 @@
 //! also the friendly geometry-kind alias (`LINE`, `CIRCLE`, `ARC`, `POLYLINE`,
 //! `ELLIPSE`, `SPLINE`, `POINT`, `TEXT`, `MTEXT`, `INSERT`, `DIMENSION`,
 //! `HATCH`, `MULTILEADER`, `IMAGE`, `SHAPE`, `MESH`, `WIPEOUT`/`MASK`,
-//! `OPAQUE`, `COMPOUND`). `LAYER` matches the stored layer name. The other
-//! properties use the canonical `cad_app::property_value` projection
-//! (`ByLayer`, `ByBlock`, `aci:N`, `#RRGGBB`, the linetype name, the canonical
-//! lineweight, the transparency percentage) or read the entity's own linetype
-//! scale / space / text / block name. Relative operators (`<`, `>`, `>=`,
-//! `<=`) are numeric-only and refused by name on a non-numeric property.
-//! `*Wildcard Match*` implements anchored ASCII-case-insensitive `*`/`?`; the
-//! other AutoCAD wildcard tokens are literal (a declared boundary).
+//! `OPAQUE`, `COMPOUND`). `LAYER` matches the **effective** layer name (a
+//! layer-0 block member follows its containing `INSERT`, chained through nested
+//! blocks). The other properties use the canonical `cad_app::property_value`
+//! projection (`ByLayer`, `ByBlock`, `aci:N`, `#RRGGBB`, the linetype name, the
+//! canonical lineweight, the transparency percentage) or read the entity's own
+//! linetype scale / text content. `SPACE` reports the containing model or paper
+//! space (never a member's `Block:<id>`), and `NAME` reports the root `INSERT`'s
+//! block name for a member. Relative operators (`<`, `>`, `>=`, `<=`) are
+//! numeric-only and refused by name on a non-numeric property. `*Wildcard
+//! Match*` implements anchored ASCII-case-insensitive `*`/`?`; the other
+//! AutoCAD wildcard tokens are literal (a declared boundary).
 //!
 //! **Scope and apply.** The dialog's apply-to is **entire drawing** or **current
 //! selection**; the apply mode is **include in new selection set**, **exclude
 //! from new selection set** or **append**. "Entire drawing" enumerates every
-//! **top-level entity in the current space** (Autodesk does not document
-//! current-space scoping; this is a declared Build choice). Nested block objects
-//! are **never** selected or counted. A legacy `FILTER` is ADD/append; a legacy
-//! `QSELECT` is Replace/include, with Add/append and Remove/exclude accepted.
-//! A legacy payload with any other merge mode is a named refusal.
+//! entity of the **current space** (Autodesk does not document current-space
+//! scoping; this is a declared Build choice) and recurses into block-instance
+//! members at every nested level. A top-level `INSERT` is a candidate *in
+//! addition to* its members, so `TYPE = INSERT` still matches it. Each member is
+//! selected through its `InstancePath`, so two placements of one block are
+//! distinct results; those member refs are **read-only for edit commands**, which
+//! still refuse a non-empty instance path. Expansion is bounded: a cycle/depth
+//! overrun is `select_filter.block_expansion` and the candidate count is capped
+//! (`select_filter.candidate_budget`), both before any selection change. A
+//! legacy `FILTER` is ADD/append; a legacy `QSELECT` is Replace/include, with
+//! Add/append and Remove/exclude accepted. A legacy payload with any other merge
+//! mode is a named refusal.
 //!
 //! FILTER expressions use `AND`/`OR` (≥ 1 member), `XOR` (exactly 2) and `NOT`
 //! (exactly 1); groups are the typed balanced Begin/End pairs. Invalid arity is
