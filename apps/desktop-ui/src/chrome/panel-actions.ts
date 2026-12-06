@@ -22,6 +22,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // owns direction, cut coordinate and the hidden-line switch. The panel itself
   // dispatches the real `MAKE2D` command.
   make2d: () => focusTrayPanel('concept.make2d'),
+  // The BIM Analyze > Schedules row: show the tray and open the live component
+  // schedule panel (the same `cad_bim_query` answer the browse panel reads).
+  schedule: () => focusTrayPanel('bim.schedule_view'),
   // The application-domain switcher: one popover flag shared with the dock's
   // app button and the typed `DOMAIN` command. BIM/concept have no command line,
   // so their ribbon/menu entries are the in-profile path to it.

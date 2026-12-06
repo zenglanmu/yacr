@@ -203,6 +203,22 @@ fn unknown_view(name: &str) -> CadError {
     ))
 }
 
+impl DrawingDatabase {
+    /// Install a named-view table from an import path.
+    ///
+    /// RVT camera-bearing source views are converted to real named views by the
+    /// connector, so the project browser can restore them. The rows are validated
+    /// here like any command/load path; no revision or undo entry is recorded
+    /// because this runs before the document is delivered to the session.
+    pub fn set_named_views(&mut self, table: NamedViewTable) -> CadResult<()> {
+        for view in table.views() {
+            view.validate()?;
+        }
+        self.named_views = table;
+        Ok(())
+    }
+}
+
 impl crate::DrawingDatabaseBuilder {
     /// Install the decoded named-view table (a load path).
     ///

@@ -15,23 +15,17 @@
 //   * Visibility/Graphics opens the existing Layers palette, which owns the real
 //     visibility state;
 //   * BIM Browse opens the read-only component panel over `cad_bim_query`;
-//   * Schedules are still an explicit `pending` panel: there is no Revit
-//     schedule model in this build;
+//   * Schedules are a live report over the same `cad_bim_query` answer the
+//     browse panel reads: the host's facet summary is the group list and a
+//     drill-down selects that component's geometry;
 //   * Instructor names the active tool and its real next step.
 import type { TrayPanel } from '../ui/slots.ts';
-
-const pending = (id: string, titleKey: string, pendingKey: string): TrayPanel => ({
-  id,
-  titleKey,
-  kind: 'pending',
-  pendingKey,
-});
 
 export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.properties', titleKey: 'bim.panel.properties', kind: 'bimProperties' },
   { id: 'bim.project_browser', titleKey: 'bim.panel.project_browser', kind: 'bimBrowser' },
   { id: 'bim.visibility', titleKey: 'bim.panel.visibility', kind: 'tags' },
   { id: 'bim.browse', titleKey: 'bim.panel.browse', kind: 'bimQuery' },
-  pending('bim.schedule_view', 'bim.panel.schedules', 'bim.pending.schedules'),
+  { id: 'bim.schedule_view', titleKey: 'bim.panel.schedules', kind: 'bimSchedule' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);

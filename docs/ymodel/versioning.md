@@ -97,6 +97,7 @@ wins.
 | 55 | Material texture key: the `texture` key in `tables/materials.json` rows | Material texture key |
 | 56 | Sun cast-shadow switch: `shadows.cast` in `tables/display.json` | Cast-shadow request |
 | 57 | Body `kernel_record` sidecar | Exact pcurves |
+| 58 | Imported source views/sheets/viewports: `tables/source-views.json` (metadata only; camera-bearing 3D rows link to named views) | Project-browser source rows |
 
 Rules:
 

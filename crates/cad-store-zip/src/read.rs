@@ -164,6 +164,7 @@ mod tests {
                 TableKind::Vendor => "Vendor",
                 TableKind::Groups => "Groups",
                 TableKind::Views => "Views",
+                TableKind::SourceSurfaces => "SourceSurfaces",
                 TableKind::Materials => "Materials",
                 TableKind::Scenes => "Scenes",
                 TableKind::Display => "Display",

@@ -12,7 +12,7 @@ kinds and stable markers. Semantics are explained on the other pages.
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | same |
 | `FORMAT_WRITE` | `2` | same |
-| `FORMAT_MINOR` | `57` | same |
+| `FORMAT_MINOR` | `58` | same |
 | `SEQ_BITS` | `45` | same |
 | `MAX_SEQ` | `2^45 - 1` | same |
 | `MAX_ID` | `2^53 - 1` | same |
@@ -69,6 +69,7 @@ with the `elements/` entries.
 | Vendor | `tables/vendor.json` | `cad-app` | 12 |
 | Groups | `tables/groups.json` | `cad-db` | 17 |
 | Views | `tables/views.json` | `cad-db` | 18 |
+| Source views | `tables/source-views.json` | `cad-db` | 58 (metadata only; no camera) |
 | Materials | `tables/materials.json` | `cad-db` | 19 (faces 25, texture 55) |
 | Scenes | `tables/scenes.json` | `cad-db` | 20 (tags 23, display 24, soften 28/29, hidden 31, section 32) |
 | Display | `tables/display.json` | `cad-db` | 22 (cast 56) |

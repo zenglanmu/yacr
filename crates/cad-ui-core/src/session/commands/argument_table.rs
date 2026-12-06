@@ -31,6 +31,12 @@ pub const WINDOW_SELECTOR: &str = "WINDOW";
 pub const FLOOR_SELECTOR: &str = "FLOOR";
 /// `ROOF [thickness]`: one slab from the selected profile.
 pub const ROOF_SELECTOR: &str = "ROOF";
+/// `BEAM <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
+pub const BEAM_SELECTOR: &str = "BEAM";
+/// `BRACE <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
+pub const BRACE_SELECTOR: &str = "BRACE";
+/// `COLUMN <height> [name]`: the selected closed profile extruded up.
+pub const COLUMN_SELECTOR: &str = "COLUMN";
 /// `THICKEN <distance>`: the typed sheet-to-solid offset.
 pub const THICKEN_SELECTOR: &str = "THICKEN";
 /// `MAKE2D ...`: the typed 2D projection with hidden-line removal.
@@ -408,4 +414,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     WINDOW_SELECTOR,
     FLOOR_SELECTOR,
     ROOF_SELECTOR,
+    BEAM_SELECTOR,
+    BRACE_SELECTOR,
+    COLUMN_SELECTOR,
 ];

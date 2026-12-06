@@ -90,6 +90,7 @@ impl DrawingDatabaseBuilder {
                 features: crate::feature::FeatureDefinitions::new(),
                 relations: crate::relation::InContextRelations::new(),
                 named_views: cad_domain::NamedViewTable::new(),
+                source_surfaces: cad_domain::SourceSurfaceTable::new(),
                 bounds_cache: Default::default(),
             },
             errors: Vec::new(),

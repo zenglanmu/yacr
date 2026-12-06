@@ -26,6 +26,7 @@ import {
 } from './tray-bodies.tsx';
 import { DisplayBody, ScenesBody, SoftenBody } from './tray-display-bodies.tsx';
 import { BimBrowserBody, BimPropertiesBody } from '../bim/BimDock.tsx';
+import { BimScheduleBody } from '../bim/BimSchedule.tsx';
 
 export function Body({ panel }: { readonly panel: TrayPanel }) {
   switch (panel.kind) {
@@ -37,6 +38,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimQuery': return <BimQueryBody />;
     case 'bimProperties': return <BimPropertiesBody />;
     case 'bimBrowser': return <BimBrowserBody />;
+    case 'bimSchedule': return <BimScheduleBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;
     case 'assemblyMates': return <AssemblyMatesBody />;
     case 'configurations': return <ConfigurationManagerBody />;

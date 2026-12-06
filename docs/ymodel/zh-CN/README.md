@@ -122,7 +122,7 @@ unzip -p my-drawing.ymodel 'elements/351843720888320-0.json' | zstd -d | jq '.[0
 - `manifest.format` 有 `read`、`write`、`minor` 三个数。`read` 是**等值门禁**：本构建只读
   `read == 2`（zstd 条目编码）；`write` 是写出端声明。`minor` 是特性级别，按文档实际使用的
   特性取，不是全局常量。
-- 当前 `write = 2`，最高 `minor = 57`。更高 minor 以 `ymodel.unsupported_minor` 拒绝；更高
+- 当前 `write = 2`，最高 `minor = 58`。更高 minor 以 `ymodel.unsupported_minor` 拒绝；更高
   `read` 以 `ymodel.unsupported_version` 拒绝。
 - 稳定标记字符串才是契约；**当前没有进程退出码映射**（ADR-0037 D13 的 `8` 只是计划），
   wasm/浏览器本来就没有退出码。

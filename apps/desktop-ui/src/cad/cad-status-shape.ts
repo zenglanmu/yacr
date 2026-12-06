@@ -18,6 +18,7 @@ import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-stat
 import type {
   CadBlockStatus,
   CadGroupStatus,
+  CadSourceSurfaceStatus,
   CadViewStatus,
   CadHostProfile,
   CadImageStatus,
@@ -147,6 +148,8 @@ export interface CadStatus {
   readonly groups?: readonly CadGroupStatus[];
   /** Document named views (`tables/views.json`); absent means `[]`. */
   readonly views?: readonly CadViewStatus[];
+  /** Imported source views/sheets/viewports; absent means `[]`. */
+  readonly sourceSurfaces?: readonly CadSourceSurfaceStatus[];
   /** Raster IMAGE entities in every space; absent means `[]`. */
   readonly images?: readonly CadImageStatus[];
   /**
@@ -186,6 +189,13 @@ export function groupsOf(status: Partial<CadStatus> | null | undefined): readonl
 /** The document's named views; an omission is an empty list. */
 export function viewsOf(status: Partial<CadStatus> | null | undefined): readonly CadViewStatus[] {
   return status?.views ?? [];
+}
+
+/** The imported source views/sheets/viewports; an omission is an empty list. */
+export function sourceSurfacesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadSourceSurfaceStatus[] {
+  return status?.sourceSurfaces ?? [];
 }
 
 /** The drawing's raster IMAGE entities; an omission is an empty list. */

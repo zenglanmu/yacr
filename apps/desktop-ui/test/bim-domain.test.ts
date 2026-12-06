@@ -66,6 +66,14 @@ test('the File tab leads the band and reaches every file command', () => {
   );
 });
 
+test('the Analyze schedule row opens the live tray schedule', () => {
+  const analyze = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.analyze');
+  const item = analyze?.panels.flatMap(panel => [...panel.items]).find(entry => entry.id === 'bim.schedule');
+  assert.equal(item?.action, SHELL_ACTIONS.schedule);
+  assert.equal(item?.pendingKey, undefined);
+  assert.equal(BIM_TRAY.find(panel => panel.id === 'bim.schedule_view')?.kind, 'bimSchedule');
+});
+
 test('the View tab owns showing/hiding the tray', () => {
   const view = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.view');
   const item = view?.panels.flatMap(panel => [...panel.items]).find(entry => entry.id === 'bim.domain_tray');
@@ -253,6 +261,9 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.window', 'WINDOW'],
     ['bim.floor', 'FLOOR'],
     ['bim.roof', 'ROOF'],
+    ['bim.beam', 'BEAM'],
+    ['bim.brace', 'BRACE'],
+    ['bim.column', 'COLUMN'],
   ];
   const items = allItems(BIM_RIBBON_TABS);
   for (const [id, command] of live) {

@@ -162,3 +162,28 @@ pub struct CadViewStatus {
     pub is_3d: bool,
     pub space: String,
 }
+
+/// One imported source view/sheet/viewport (`cad_status.sourceSurfaces[]`).
+///
+/// These are **source facts**, not Yacr named views: the row never carries a
+/// camera and the project browser never sends `VIEW RESTORE` for it. `kind` is
+/// `view`, `sheet` or `viewport`; `parent` is the owning sheet's source id for a
+/// viewport. `hasCamera` only says the source record had a readable camera; it
+/// is not a restorable camera.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadSourceSurfaceStatus {
+    pub id: u64,
+    pub kind: String,
+    pub name: String,
+    pub number: Option<String>,
+    pub parent: Option<u64>,
+    pub class: Option<String>,
+    #[serde(rename = "is3d")]
+    pub is_3d: Option<bool>,
+    pub has_camera: bool,
+    pub source: String,
+    /// The named view a camera-bearing source row can restore, when one was
+    /// created. `null` means the row is informational only.
+    pub restore: Option<String>,
+}

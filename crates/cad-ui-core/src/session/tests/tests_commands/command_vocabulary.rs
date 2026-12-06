@@ -103,6 +103,9 @@ command_selector_contract! {
     Window => "WINDOW",
     Floor => "FLOOR",
     Roof => "ROOF",
+    Beam => "BEAM",
+    Brace => "BRACE",
+    Column => "COLUMN",
     DrawSmartDim => "DRAWSMARTDIM",
     DrawBom => "DRAWBOM",
     FeatureEdit => "FEATUREEDIT",
@@ -334,3 +337,44 @@ pub(crate) use press_pull_routes_to_its_one_pick_tool_and_the_h::{
     reserved_drawing_names_are_not_measurement_selectors,
     the_layer_table_selectors_and_the_newlayer_synonym_are_admitted,
 };
+
+#[test]
+pub(crate) fn framing_typed_arguments_parse_before_the_host_gate() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    // A valid line parses and reaches the host, which has no solid modeler in
+    // this synthetic session: the refusal is the capability marker, not a parse
+    // error.
+    let error = session
+        .member_argument(
+            "0 0 0 6 0 0 0.2 0.4 B1",
+            "BEAM 0 0 0 6 0 0 0.2 0.4 B1",
+            false,
+        )
+        .unwrap_err();
+    assert!(
+        error.contains("unsupported-runtime: solid-modeler"),
+        "{error}"
+    );
+    let error = session
+        .member_argument("0 0 0 3 0 3 0.2 0.2", "BRACE 0 0 0 3 0 3 0.2 0.2", true)
+        .unwrap_err();
+    assert!(
+        error.contains("unsupported-runtime: solid-modeler"),
+        "{error}"
+    );
+    // A short or non-numeric form is refused by name, before dispatch.
+    for text in ["0 0 0", "0 0 0 6 0 0 0.2 nope"] {
+        let error = session
+            .member_argument(text, &format!("BEAM {text}"), false)
+            .unwrap_err();
+        assert!(error.contains("beam.payload"), "{text}: {error}");
+    }
+    // A bare `COLUMN` parses and stops at the profile-selection gate; a
+    // non-numeric height is a named payload refusal.
+    let error = session.column_argument("", "COLUMN").unwrap_err();
+    assert!(error.contains("column.selection"), "{error}");
+    let error = session.column_argument("nope", "COLUMN nope").unwrap_err();
+    assert!(error.contains("column.payload"), "{error}");
+}

@@ -49,6 +49,56 @@ const STATUS = {
       depth: 0,
     },
   ],
+  sourceSurfaces: [
+    {
+      id: 10,
+      kind: 'view',
+      name: 'Level 1',
+      number: null,
+      parent: null,
+      class: 'DBViewPlan',
+      is3d: false,
+      hasCamera: false,
+      source: 'rvt',
+      restore: null,
+    },
+    {
+      id: 11,
+      kind: 'view',
+      name: '3D Duct',
+      number: null,
+      parent: null,
+      class: 'DBView3d',
+      is3d: true,
+      hasCamera: true,
+      source: 'rvt',
+      restore: 'RVT · 3D Duct',
+    },
+    {
+      id: 20,
+      kind: 'sheet',
+      name: 'Mechanical',
+      number: 'M100',
+      parent: null,
+      class: 'DBViewSheet',
+      is3d: null,
+      hasCamera: false,
+      source: 'rvt',
+      restore: null,
+    },
+    {
+      id: 21,
+      kind: 'viewport',
+      name: '1',
+      number: null,
+      parent: 20,
+      class: 'Viewport',
+      is3d: null,
+      hasCamera: false,
+      source: 'rvt',
+      restore: null,
+    },
+  ],
 };
 
 function fakeTranslate(key, params) {
@@ -80,15 +130,31 @@ test('the tree uses the host blocks in Revit category order', () => {
 
   const views = tree.find(section => section.key === 'views');
   assert.deepEqual(views?.nodes.map(node => node.key), [
-    'view:model', 'view:layout:0', 'view:layout:1',
+    'view:model',
+    'view:source:10',
+    'view:source:11',
+    'view:layout:0',
+    'view:layout:1',
   ]);
   assert.equal(views?.nodes[0].labelKey, 'bim.dock.tree.model_space');
+  // Source rows are informational: no camera, no VIEW RESTORE.
   assert.equal(views?.nodes[1].label, 'Level 1');
-  assert.equal(views?.nodes[1].metaKey, 'bim.dock.tree.viewports');
-  assert.equal(views?.nodes[1].metaCount, 2);
+  assert.equal(views?.nodes[1].metaKey, 'bim.dock.tree.source_view');
+  assert.equal(views?.nodes[1].command, undefined);
+  assert.equal(views?.nodes[2].label, '3D Duct');
+  assert.equal(views?.nodes[2].metaKey, 'bim.dock.tree.source_camera');
+  assert.equal(views?.nodes[2].command, 'VIEW RESTORE RVT · 3D Duct');
+  assert.equal(views?.nodes[3].label, 'Level 1');
+  assert.equal(views?.nodes[3].metaKey, 'bim.dock.tree.viewports');
+  assert.equal(views?.nodes[3].metaCount, 2);
 
   const sheets = tree.find(section => section.key === 'sheets');
-  assert.deepEqual(sheets?.nodes.map(node => node.label), ['Level 1', 'A101']);
+  assert.deepEqual(sheets?.nodes.map(node => node.label), [
+    'M100 · Mechanical', 'Level 1', 'A101',
+  ]);
+  assert.equal(sheets?.nodes[0].metaKey, 'bim.dock.tree.source_sheet');
+  assert.deepEqual(sheets?.nodes[0].children?.map(node => node.label), ['1']);
+  assert.equal(sheets?.nodes[0].children?.[0].metaKey, 'bim.dock.tree.source_viewport');
 
   const families = tree.find(section => section.key === 'families');
   assert.equal(families?.nodes[0].label, 'Door');
@@ -106,7 +172,7 @@ test('the tree uses the host blocks in Revit category order', () => {
   assert.equal(links?.nodes[0].metaKey, 'bim.dock.ref.loaded');
 
   const schedules = tree.find(section => section.key === 'schedules');
-  assert.equal(schedules?.nodes[0].action, 'bimBrowse');
+  assert.equal(schedules?.nodes[0].action, 'bimSchedule');
   assert.equal(schedules?.nodes[0].labelKey, 'bim.dock.tree.schedule_open');
 });
 

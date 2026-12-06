@@ -29,6 +29,7 @@ import {
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
 import { ATTRIBUTE_ARGUMENT_COMMANDS } from './argument-attribute-grammar.ts';
+import { ARCHITECTURE_ARGUMENT_COMMANDS } from './argument-architecture-grammar.ts';
 import { isSsxArgument } from './argument-selection-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
@@ -404,4 +405,6 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // named-view form. Appended last so no shipped row moves.
   NEWVIEW: NEWVIEW_ARGUMENT_SPEC,
   ...CONSTRAINT_ARGUMENT_COMMANDS, ...ASSEMBLY_ARGUMENT_COMMANDS,
+  // The BIM architecture/framing typed forms (`WALL …`, `BEAM …`, `COLUMN …`).
+  ...ARCHITECTURE_ARGUMENT_COMMANDS,
 });

@@ -1,0 +1,155 @@
+// The BIM schedule tray's pure model.
+//
+// A schedule in this build is a **grouped projection of the same
+// `cad_bim_query` answer** the browse panel reads: the host's own facet summary
+// says how many components declare each category / level / type / material, and
+// pressing one group asks the same query for just those components. Nothing is
+// derived from geometry and nothing is invented: a group with no facet in the
+// host answer simply does not exist, and a row field the host sent as `null`
+// stays `null` (the view renders the catalog's "unset" sentence).
+//
+// Pure data + functions only (no React, no DOM), so `test/bim-schedule.test.ts`
+// can pin the sorting, the single-group filter and the unset handling without a
+// renderer.
+import type {
+  BimFacet,
+  BimFacetGroupKind,
+  BimFilter,
+  BimRow,
+  BimSummary,
+} from '../../bim/bim-query.ts';
+import { bimRowView, sortBimFacets } from '../../bim/bim-view.ts';
+import type { BimFieldView, BimRowView } from '../../bim/bim-view.ts';
+import { emptyBimFilter } from '../../bim/bim-query.ts';
+
+/** The fields a schedule can group by, in the panel's fixed order. */
+export const SCHEDULE_GROUPS: readonly BimFacetGroupKind[] = Object.freeze([
+  'category',
+  'level',
+  'type',
+  'material',
+]);
+
+/** One group row: the host facet plus its already-sorted position. */
+export interface ScheduleGroup {
+  readonly kind: BimFacetGroupKind;
+  readonly key: string;
+  /** The host's display name, or `null` when it only sent a key. */
+  readonly name: string | null;
+  readonly count: number;
+}
+
+/**
+ * One schedule row: the shared row view plus the field the active group shows.
+ *
+ * The row keeps every shared field (name, level, type, material, entity ids) so
+ * a table can show a stable set of columns and the group drill-down only changes
+ * which facet is applied, not what a row means.
+ */
+export interface ScheduleRow {
+  readonly key: string;
+  readonly view: BimRowView;
+  readonly group: BimFieldView;
+  readonly entityIds: readonly number[];
+}
+
+/** The catalog key of one group field (shared with the browse panel's chips). */
+export function scheduleGroupLabelKey(kind: BimFacetGroupKind): string {
+  switch (kind) {
+    case 'category': return 'bim.facet.category';
+    case 'level': return 'bim.facet.level';
+    case 'type': return 'bim.facet.type';
+    case 'material': return 'bim.facet.material';
+  }
+}
+
+/** The host facet list for one field, biggest first (empty when absent). */
+export function scheduleGroups(
+  summary: BimSummary | null | undefined,
+  kind: BimFacetGroupKind,
+): ScheduleGroup[] {
+  if (!summary) return [];
+  const facets: readonly BimFacet[] = kind === 'category'
+    ? summary.byCategory
+    : kind === 'level'
+      ? summary.byLevel
+      : kind === 'type'
+        ? summary.byType
+        : summary.byMaterial;
+  return sortBimFacets(facets).map(facet => ({
+    kind,
+    key: facet.key,
+    name: facet.name,
+    count: facet.count,
+  }));
+}
+
+/** The one facet key currently applied in `kind`, or `null`. */
+export function scheduleActiveKey(
+  filter: BimFilter | null | undefined,
+  kind: BimFacetGroupKind,
+): string | null {
+  if (!filter) return null;
+  const keys = filter[kind === 'category'
+    ? 'categories'
+    : kind === 'level'
+      ? 'levels'
+      : kind === 'type'
+        ? 'types'
+        : 'materials'];
+  return keys.length === 1 ? keys[0] : null;
+}
+
+/**
+ * Apply one group facet (and only that facet) to a fresh filter.
+ *
+ * A schedule drill-down is deliberately **single-field**: pressing "Walls" asks
+ * for every component whose category is `wall`, not for the previous filter with
+ * a category ANDed on. `key: null` is the "all components" row and returns the
+ * empty filter. The property and evidence filters are cleared with the facets so
+ * a later press cannot silently keep a stale comparison the pager cannot show.
+ */
+export function scheduleFilter(
+  kind: BimFacetGroupKind,
+  key: string | null,
+): BimFilter {
+  if (key === null) return emptyBimFilter();
+  return {
+    categories: kind === 'category' ? [key] : [],
+    levels: kind === 'level' ? [key] : [],
+    types: kind === 'type' ? [key] : [],
+    materials: kind === 'material' ? [key] : [],
+    property: null,
+    evidence: null,
+  };
+}
+
+/**
+ * Project one page into schedule rows for the active group.
+ *
+ * The group field is the row's own value for that facet (`category`, `level`,
+ * `type` or `material`); the table prints the shared "unset" sentence when the
+ * host sent none. A row that carries no entity id is still listed (a schedule is
+ * a report), but its select action is disabled by the component.
+ */
+export function scheduleRows(
+  rows: readonly BimRow[] | null | undefined,
+  kind: BimFacetGroupKind,
+): ScheduleRow[] {
+  return (Array.isArray(rows) ? rows : []).map(row => {
+    const view = bimRowView(row);
+    const group = kind === 'category'
+      ? view.category
+      : kind === 'level'
+        ? view.level
+        : kind === 'type'
+          ? view.type
+          : view.material;
+    return {
+      key: view.key,
+      view,
+      group,
+      entityIds: row.entityIds,
+    };
+  });
+}

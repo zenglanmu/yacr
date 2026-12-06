@@ -35,6 +35,12 @@ impl DocumentSnapshot {
                 .any(|element| element.payload.get("bim").is_some())
     }
 
+    /// Whether this document carries imported source views/sheets/viewports
+    /// (`tables/source-views.json`, minor 58).
+    pub fn has_source_surfaces(&self) -> bool {
+        self.tables.get(TableKind::SourceSurfaces).is_some()
+    }
+
     /// Whether this document carries any parameter data (ADR-0043 D11).
     ///
     /// True when the parameter table is present — even an empty one, because the

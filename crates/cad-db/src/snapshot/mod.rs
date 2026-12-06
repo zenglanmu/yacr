@@ -37,6 +37,7 @@ pub(crate) mod relations_in_context;
 pub(crate) mod resources;
 pub(crate) mod scene;
 mod section;
+pub(crate) mod source_surfaces;
 pub(crate) mod tables;
 pub(crate) mod variables;
 pub(crate) mod views;

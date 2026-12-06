@@ -5,6 +5,7 @@
 //! state and never mutates the database, history or a preference.
 
 use super::*;
+use crate::session::status::CadSourceSurfaceStatus;
 use cad_domain::SpaceId;
 
 mod drawing_status;
@@ -143,6 +144,28 @@ impl CadSession {
                             SpaceId::Paper(_) => "paper".to_string(),
                             SpaceId::Block(_) => "block".to_string(),
                         },
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let source_surfaces: Vec<CadSourceSurfaceStatus> = drawing
+            .as_deref()
+            .map(|database| {
+                database
+                    .source_surfaces()
+                    .rows()
+                    .iter()
+                    .map(|row| CadSourceSurfaceStatus {
+                        id: row.id,
+                        kind: row.kind.as_str().to_string(),
+                        name: row.name.clone(),
+                        number: row.number.clone(),
+                        parent: row.parent,
+                        class: row.class.clone(),
+                        is_3d: row.is_3d,
+                        has_camera: row.has_camera,
+                        source: row.source.clone(),
+                        restore: row.restore.clone(),
                     })
                     .collect()
             })
@@ -389,6 +412,7 @@ impl CadSession {
         status.blocks = blocks;
         status.groups = groups;
         status.views = views;
+        status.source_surfaces = source_surfaces;
         status.images = images;
         // The real bounded command echo (observational only). Cleared by the host
         // on a verified document replacement, so this never mixes drawings.

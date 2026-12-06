@@ -352,3 +352,71 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* The live component schedule (a report over `cad_bim_query`). */
+.bim-schedule { display: flex; flex-direction: column; gap: 6px; }
+.bim-schedule__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-schedule__group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-schedule__select {
+  height: 20px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 10.5px;
+}
+.bim-schedule__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.bim-schedule__group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 10.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.bim-schedule__group-row:hover { background: var(--row-hover); }
+.bim-schedule__group-row.is-on {
+  background: var(--accent-soft, var(--row-hover));
+  color: var(--text);
+}
+.bim-schedule__group-row:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.bim-schedule__count {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bim-schedule__rows li {
+  align-items: center;
+  gap: 4px;
+}
+.bim-schedule__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}

@@ -49,6 +49,8 @@ impl DrawingDatabase {
         // checked by the builder's `finish()` gate, where every entity exists.
         let group_rows = groups::decode_groups(&snapshot.tables)?;
         let named_views = views::decode_views(&snapshot.tables)?;
+        let source_surfaces =
+            crate::snapshot::source_surfaces::decode_source_surfaces(&snapshot.tables)?;
         let materials = super::super::material::decode_materials(&snapshot.tables)?;
         let scenes = super::super::scene::decode_scenes(&snapshot.tables)?;
         let display = super::super::display::decode_display(&snapshot.tables)?;
@@ -88,6 +90,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_named_views(named_views),
                 table_entry(TableKind::Views),
+            )?;
+        }
+        if !source_surfaces.is_empty() {
+            checked(
+                builder.set_source_surfaces(source_surfaces),
+                table_entry(TableKind::SourceSurfaces),
             )?;
         }
         if !materials.is_empty() || !materials.assignments().is_empty() {

@@ -11,7 +11,7 @@
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | 同上 |
 | `FORMAT_WRITE` | `2` | 同上 |
-| `FORMAT_MINOR` | `57` | 同上 |
+| `FORMAT_MINOR` | `58` | 同上 |
 | `SEQ_BITS` | `45` | 同上 |
 | `MAX_SEQ` | `2^45 - 1` | 同上 |
 | `MAX_ID` | `2^53 - 1` | 同上 |
@@ -67,6 +67,7 @@
 | Vendor | `tables/vendor.json` | `cad-app` | 12 |
 | Groups | `tables/groups.json` | `cad-db` | 17 |
 | Views | `tables/views.json` | `cad-db` | 18 |
+| 源视图/图纸/视口 | `tables/source-views.json` | `cad-db` | 58（仅元数据，无相机） |
 | Materials | `tables/materials.json` | `cad-db` | 19（faces 25，texture 55） |
 | Scenes | `tables/scenes.json` | `cad-db` | 20（tags 23，display 24，soften 28/29，hidden 31，section 32） |
 | Display | `tables/display.json` | `cad-db` | 22（cast 56） |

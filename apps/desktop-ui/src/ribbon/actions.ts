@@ -55,6 +55,11 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   make2d: 'make2d',
   /**
+   * Opens the BIM tray's live component schedule. Chrome-local like Make 2D:
+   * the panel reads the same `cad_bim_query` answer and has no router command.
+   */
+  schedule: 'schedule',
+  /**
    * Opens the application-domain switcher — the same popover the navigation
    * dock's app button and the typed `DOMAIN` command open. BIM and concept have
    * no command line, so without a menu/ribbon entry those profiles could not

@@ -130,6 +130,13 @@ pub enum TableKind {
     /// row, and contribute the minor-18 tier. A `VIEW SAVE`/`DELETE` is one
     /// database revision and one undo step.
     Views,
+    /// Imported source views/sheets/viewports (`tables/source-views.json`):
+    /// metadata read from the source file's own view tree (RVT for now).
+    ///
+    /// Document content like [`TableKind::Views`], but **not restorable**: the
+    /// rows never carry a camera. Contributes the minor-58 tier and is written
+    /// only when the import produced at least one row.
+    SourceSurfaces,
     /// Document materials (`tables/materials.json`, SketchUp Paint Bucket):
     /// named flat materials plus one assignment per painted entity.
     ///

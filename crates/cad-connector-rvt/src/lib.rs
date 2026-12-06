@@ -32,6 +32,7 @@ mod decode;
 mod glb;
 mod pbr;
 mod semantics;
+mod source_views;
 
 #[cfg(test)]
 mod tests;
@@ -41,6 +42,9 @@ pub use decode::{
 };
 pub use glb::{read_glb, GlbScene, MaterialLosses, PlacedMesh};
 pub use semantics::{map_model, normalize_ifc_category, RvtSemantics, SemanticsCounts};
+pub use source_views::{
+    map_catalog, DIAG_SOURCE_VIEWS_BUDGET, DIAG_SOURCE_VIEWS_STORED, DIAG_SOURCE_VIEWS_UNAVAILABLE,
+};
 
 use cad_connector_core::{
     compute_identity, ConnectorDescriptor, ImportCapability, ImportPhase, ImportProgress,

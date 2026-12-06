@@ -53,6 +53,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         blocks: Vec::new(),
         groups: Vec::new(),
         views: Vec::new(),
+        source_surfaces: Vec::new(),
         images: Vec::new(),
         tool: None,
         hover_preview: false,

@@ -111,6 +111,14 @@ impl DrawingDatabase {
         if !self.named_views.is_empty() {
             tables.set(TableKind::Views, views::encode_views(self));
         }
+        // Imported source views/sheets/viewports follow the same "no rows, no
+        // table" rule; their rows are metadata only (no camera), minor 58.
+        if !self.source_surfaces.is_empty() {
+            tables.set(
+                TableKind::SourceSurfaces,
+                crate::snapshot::source_surfaces::encode_source_surfaces(self),
+            );
+        }
         // Materials are document content and get the same "no rows, no table"
         // rule: a document nobody painted stays at the minor its other features
         // imply.

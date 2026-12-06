@@ -146,10 +146,14 @@ function modifyPanel(): RibbonPanel {
 
 // --- Structure ------------------------------------------------------------
 
+// `BEAM`/`BRACE` sweep one selected LINE with a rectangular section;
+// `COLUMN` extrudes the selected closed profile up. All three are exact solids
+// with BIM identity, so they run on every carrier that injected a modeler and
+// refuse by name where it is absent.
 const FRAMING = panel('bim.framing', 'bim.panel.framing', [
-  pending('bim.beam', 'bim.item.beam', 'line', true),
-  pending('bim.brace', 'bim.item.brace', 'align', true),
-  pending('bim.column', 'bim.item.column', 'axes', true),
+  { id: 'bim.beam', labelKey: 'bim.item.beam', icon: 'line', command: 'BEAM', large: true },
+  { id: 'bim.brace', labelKey: 'bim.item.brace', icon: 'align', command: 'BRACE', large: true },
+  { id: 'bim.column', labelKey: 'bim.item.column', icon: 'axes', command: 'COLUMN', large: true },
   pending('bim.truss', 'bim.item.truss', 'polyline'),
 ]);
 
@@ -319,7 +323,7 @@ const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
 
 const SCHEDULES = panel('bim.schedules', 'bim.panel.schedules', [
   { id: 'bim.browse', labelKey: 'bim.panel', icon: 'bim', action: BIM_ACTION, large: true },
-  pending('bim.schedule', 'bim.item.schedule', 'properties', true),
+  { id: 'bim.schedule', labelKey: 'bim.item.schedule', icon: 'properties', action: SHELL_ACTIONS.schedule, large: true },
   pending('bim.material_takeoff', 'bim.item.material_takeoff', 'properties', false),
 ]);
 

@@ -151,6 +151,10 @@ pub struct CadStatus {
     /// One row per document named view (`tables/views.json`), in table order;
     /// always present, never `null`.
     pub views: Vec<CadViewStatus>,
+    /// One row per imported source view/sheet/viewport
+    /// (`tables/source-views.json`), in source-id order; always present, never
+    /// `null`. These are metadata-only rows: no camera and no restore action.
+    pub source_surfaces: Vec<CadSourceSurfaceStatus>,
     /// One row per raster `IMAGE` entity in any space; always present, never `null`.
     pub images: Vec<CadImageStatus>,
     /// The active draw/measurement tool, or `null` when no capture is active.

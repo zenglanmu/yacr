@@ -355,7 +355,7 @@ pub(crate) fn parse_tables(
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 44] = [
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 45] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -398,6 +398,9 @@ pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 44] = [
     // Persisted named views (minor 18). Opaque rows like the other side tables:
     // `cad-db`'s snapshot codec owns the row shape and its strictness.
     (TableKind::Views, "tables/views.json"),
+    // Imported source views/sheets/viewports (minor 58). Opaque rows: the
+    // snapshot codec owns the metadata shape and the no-camera rule.
+    (TableKind::SourceSurfaces, "tables/source-views.json"),
     // Document materials (minor 19). Opaque rows: the snapshot codec owns the
     // name/colour/assignment rules.
     (TableKind::Materials, "tables/materials.json"),

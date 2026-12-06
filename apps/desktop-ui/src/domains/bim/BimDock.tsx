@@ -6,13 +6,13 @@
 // is built from the host's own layout/block/group/reference blocks. A tree row
 // may send `cad_select_entities` **only** when the host reported an exact entity
 // id (the group member leaves); every other row is informational. The schedule
-// leaf is a launcher for the existing BIM browse panel, not an invented
-// schedule table.
+// leaf opens the live component schedule panel (the same `cad_bim_query`
+// answer), never an invented table.
 //
 // The two palettes own their title bars and collapse chevrons. Expand/collapse
 // state and the browser search are chrome-local `useState`; no geometry, no
 // document state and no second data source is created here.
-import { useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
@@ -20,7 +20,7 @@ import type { IconName } from '../../icons.tsx';
 import type { Translator } from '../../i18n.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectBimEntities } from '../../bim/selection.ts';
-import { toggleTray } from '../store.ts';
+import { clearFocusedTrayPanel, domainStoreSnapshot, focusTrayPanel, subscribeDomainStore, toggleTray } from '../store.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { propertyGroupLabel, propertyRowLabel } from '../../properties/property-labels.ts';
@@ -64,6 +64,7 @@ function nodeIcon(kind: BrowserNodeKind): IconName {
     case 'member': return 'dot';
     case 'link': return 'open';
     case 'schedule': return 'properties';
+    case 'source': return 'reference';
     default: return 'dot';
   }
 }
@@ -348,6 +349,10 @@ export function BimBrowserBody() {
       shell.runAction(BIM_ACTION);
       return;
     }
+    if (node.action === 'bimSchedule') {
+      focusTrayPanel('bim.schedule_view');
+      return;
+    }
     const ids = node.entityIds ?? [];
     if (ids.length === 0) return;
     setSelectError('');
@@ -450,8 +455,24 @@ function MorePanel({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const details = useRef<HTMLDetailsElement>(null);
+  const focused = useSyncExternalStore(
+    subscribeDomainStore,
+    () => domainStoreSnapshot().focusedPanel,
+    () => domainStoreSnapshot().focusedPanel,
+  );
+  // A project-browser leaf can name this panel (`focusTrayPanel`); open it and
+  // scroll it into view, then consume the request. The body mounts only when
+  // open, so a collapsed schedule does not issue a query on every domain load.
+  useEffect(() => {
+    if (focused !== panel.id) return;
+    setOpen(true);
+    details.current?.scrollIntoView({ block: 'nearest' });
+    clearFocusedTrayPanel();
+  }, [focused, panel.id]);
   return (
     <details
+      ref={details}
       className="bim-dock__more-panel"
       open={open}
       onToggle={event => setOpen(event.currentTarget.open)}
@@ -459,7 +480,7 @@ function MorePanel({
       <summary className="bim-dock__more-summary">
         {panel.title ?? t(panel.titleKey)}
       </summary>
-      <div className="bim-dock__more-body">{renderPanel(panel)}</div>
+      {open ? <div className="bim-dock__more-body">{renderPanel(panel)}</div> : null}
     </details>
   );
 }

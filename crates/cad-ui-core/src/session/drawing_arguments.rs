@@ -18,6 +18,7 @@ mod door_argument;
 mod draftcheck_argument;
 mod drawtitle_argument;
 mod elevation_argument;
+mod framing_argument;
 mod gridline_argument;
 mod level_argument;
 mod make2d_argument;

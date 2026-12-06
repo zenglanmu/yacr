@@ -382,10 +382,35 @@ fn a_real_project_imports_bim_when_YACR_TEST_RVT_is_set() {
             BimDefinitionKind::Material => materials += 1,
         }
     }
+    let source_rows = database.source_surfaces().rows();
+    let source_views = source_rows
+        .iter()
+        .filter(|row| row.kind.as_str() == "view")
+        .count();
+    let source_sheets = source_rows
+        .iter()
+        .filter(|row| row.kind.as_str() == "sheet")
+        .count();
+    let source_viewports = source_rows
+        .iter()
+        .filter(|row| row.kind.as_str() == "viewport")
+        .count();
+    assert!(
+        !source_rows.is_empty(),
+        "a real project with a readable view tree must store source rows"
+    );
+    assert!(source_sheets > 0, "the sample carries sheets");
+    let named_views = database.named_views().len();
+    assert!(
+        named_views > 0,
+        "camera-bearing source views with a target become named views"
+    );
     eprintln!(
         "real RVT BIM: elements={elements} levels={levels} types={types} \
          materials={materials} element_psets={element_psets} with_category={with_category} \
-         with_level={with_level} with_type={with_type} with_material={with_material}"
+         with_level={with_level} with_type={with_type} with_material={with_material} \
+         source_views={source_views} source_sheets={source_sheets} \
+         source_viewports={source_viewports} named_views={named_views}"
     );
 
     assert!(

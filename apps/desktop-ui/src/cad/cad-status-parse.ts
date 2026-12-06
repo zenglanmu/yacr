@@ -165,6 +165,25 @@ function isViewStatus(value: unknown): boolean {
     && (view.space === 'model' || view.space === 'paper' || view.space === 'block');
 }
 
+/** Whether `value` is one well-formed `sourceSurfaces[]` row. */
+function isSourceSurface(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  const optionalText = (entry: unknown) => entry === null || typeof entry === 'string';
+  return nonNegativeInteger(row.id)
+    && (row.kind === 'view' || row.kind === 'sheet' || row.kind === 'viewport')
+    && typeof row.name === 'string'
+    && row.name.trim() !== ''
+    && optionalText(row.number)
+    && (row.parent === null || nonNegativeInteger(row.parent))
+    && optionalText(row.class)
+    && (row.is3d === null || typeof row.is3d === 'boolean')
+    && typeof row.hasCamera === 'boolean'
+    && typeof row.source === 'string'
+    && row.source.trim() !== ''
+    && optionalText(row.restore);
+}
+
 /** Whether `value` is one well-formed image pixel pair. */
 function isPixelSize(value: unknown): boolean {
   return Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);
@@ -365,6 +384,11 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.views !== undefined
     && (!Array.isArray(status.views) || !status.views.every(isViewStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.sourceSurfaces !== undefined
+    && (!Array.isArray(status.sourceSurfaces)
+      || !status.sourceSurfaces.every(isSourceSurface))) {
     throw Error('CAD_STATUS_INVALID');
   }
   // Performance metrics are optional (an older host, or a carrier that publishes

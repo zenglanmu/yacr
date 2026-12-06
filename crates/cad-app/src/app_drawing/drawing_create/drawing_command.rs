@@ -51,6 +51,13 @@ impl Application {
             }
             CommandId::Floor => self.build_slab(session, command, crate::app_arch::SlabKind::Floor),
             CommandId::Roof => self.build_slab(session, command, crate::app_arch::SlabKind::Roof),
+            CommandId::Beam => {
+                self.build_member(session, command, crate::app_arch::MemberKind::Beam)
+            }
+            CommandId::Brace => {
+                self.build_member(session, command, crate::app_arch::MemberKind::Brace)
+            }
+            CommandId::Column => self.build_column(session, command),
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),

@@ -50,6 +50,7 @@ mod point_style;
 mod scale_edit;
 mod scene;
 mod section;
+mod source_surfaces;
 mod style_edit;
 mod transaction;
 mod units_display;
@@ -467,6 +468,9 @@ pub struct DrawingDatabase {
     /// Persisted named views (`tables/views.json`, minor 18). Empty for a
     /// document without saved views.
     pub(crate) named_views: cad_domain::NamedViewTable,
+    /// Imported source views/sheets/viewports (`tables/source-views.json`,
+    /// minor 58). Metadata only: no camera and no restore action is stored.
+    pub(crate) source_surfaces: cad_domain::SourceSurfaceTable,
     /// Document materials (`tables/materials.json`, minor 19). Empty for a
     /// document nobody painted.
     pub(crate) materials: cad_domain::material::MaterialDocument,

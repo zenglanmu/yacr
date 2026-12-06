@@ -190,7 +190,12 @@ pub const FORMAT_WRITE: u32 = 2;
 /// a reopened body's mass properties do not re-derive a mirrored lateral band
 /// with the wrong `(u, v)` winding. A pre-57 reader refuses the unknown field
 /// instead of dropping the record.
-pub const FORMAT_MINOR: u32 = 57;
+///
+/// `58` adds imported source views/sheets/viewports
+/// (`tables/source-views.json`). The rows are metadata only — no camera and no
+/// restore action — so a pre-58 reader refuses the unknown table instead of
+/// silently showing a project browser with no source views.
+pub const FORMAT_MINOR: u32 = 58;
 
 /// Stable failure markers.
 ///

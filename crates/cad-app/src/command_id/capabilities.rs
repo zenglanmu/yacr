@@ -161,6 +161,9 @@ impl CommandId {
                 | Self::Window
                 | Self::Floor
                 | Self::Roof
+                | Self::Beam
+                | Self::Brace
+                | Self::Column
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

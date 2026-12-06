@@ -17,7 +17,7 @@ import type {
   CadSelectionRow,
   CadViewStatus,
 } from '../../cad/cad-status.ts';
-import type { CadLayoutTab } from '../../cad/cad-status.ts';
+import type { CadLayoutTab, CadSourceSurfaceStatus } from '../../cad/cad-status.ts';
 
 /** The host fields the dock reads (the shell status is a superset). */
 export interface BrowserHostStatus {
@@ -27,6 +27,7 @@ export interface BrowserHostStatus {
   readonly groups?: readonly CadGroupStatus[];
   readonly references?: readonly CadReferenceStatus[];
   readonly views?: readonly CadViewStatus[];
+  readonly sourceSurfaces?: readonly CadSourceSurfaceStatus[];
 }
 
 /** The kind of a project-browser row; it only chooses the row's glyph. */
@@ -38,10 +39,11 @@ export type BrowserNodeKind =
   | 'group'
   | 'member'
   | 'link'
-  | 'schedule';
+  | 'schedule'
+  | 'source';
 
-/** The one non-selection action a tree row can carry today. */
-export type BrowserNodeAction = 'bimBrowse';
+/** The non-selection actions a tree row can carry today. */
+export type BrowserNodeAction = 'bimBrowse' | 'bimSchedule';
 
 /** One project-browser row, already shaped for rendering. */
 export interface BrowserNode {
@@ -149,8 +151,8 @@ function layoutNode(layout: CadLayoutTab, kind: 'layout' | 'view'): BrowserNode 
  * this build has no separate sheet model; Families are block definitions (their
  * member counts are the real block member counts); Groups expose each captured
  * member with its exact entity id; Links are the external references; the
- * schedule leaf is only a launcher for the existing BIM browse panel and says so
- * in its label.
+ * schedule leaf opens the live component schedule panel and says so in its
+ * label.
  */
 export function buildBrowserTree(
   status: BrowserHostStatus | null | undefined,
@@ -172,6 +174,51 @@ export function buildBrowserTree(
     command: `VIEW RESTORE ${view.name}`,
     metaKey: view.is3d ? 'bim.dock.tree.view_3d' : 'bim.dock.tree.view_2d',
   }));
+  // Imported source views/sheets/viewports are **metadata-only** rows: they
+  // never carry a command or a camera. A source sheet owns its placed
+  // viewports as children; the rows are informational by construction.
+  const sourceRows = status?.sourceSurfaces ?? [];
+  const sourceViews: BrowserNode[] = hasDocument
+    ? sourceRows
+      .filter(row => row.kind === 'view')
+      .map(row => ({
+        key: `view:source:${row.id}`,
+        label: row.name,
+        kind: 'source' as const,
+        metaKey: row.hasCamera
+          ? 'bim.dock.tree.source_camera'
+          : row.is3d
+            ? 'bim.dock.tree.source_3d'
+            : 'bim.dock.tree.source_view',
+        // A camera-bearing source view with a real target was imported as a
+        // named view, so this row restores it through the ordinary command. A
+        // row without one stays informational and carries no command.
+        ...(row.restore === null ? {} : { command: `VIEW RESTORE ${row.restore}` }),
+      }))
+    : [];
+  const viewportsBySheet = new Map<number, BrowserNode[]>();
+  for (const row of sourceRows) {
+    if (row.kind !== 'viewport' || row.parent === null) continue;
+    const list = viewportsBySheet.get(row.parent) ?? [];
+    list.push({
+      key: `sheet:viewport:${row.id}`,
+      label: row.name,
+      kind: 'source',
+      metaKey: 'bim.dock.tree.source_viewport',
+    });
+    viewportsBySheet.set(row.parent, list);
+  }
+  const sourceSheets: BrowserNode[] = hasDocument
+    ? sourceRows
+      .filter(row => row.kind === 'sheet')
+      .map(row => ({
+        key: `sheet:source:${row.id}`,
+        label: row.number === null ? row.name : `${row.number} · ${row.name}`,
+        kind: 'source' as const,
+        metaKey: 'bim.dock.tree.source_sheet',
+        children: viewportsBySheet.get(row.id) ?? [],
+      }))
+    : [];
   const views: BrowserNode[] = [
     ...(hasDocument ? [{
       key: 'view:model',
@@ -179,10 +226,14 @@ export function buildBrowserTree(
       kind: 'model' as const,
     }] : []),
     ...namedViews,
+    ...sourceViews,
     ...layouts.map(layout => layoutNode(layout, 'view')),
   ];
 
-  const sheets: BrowserNode[] = layouts.map(layout => layoutNode(layout, 'layout'));
+  const sheets: BrowserNode[] = [
+    ...sourceSheets,
+    ...layouts.map(layout => layoutNode(layout, 'layout')),
+  ];
 
   const families: BrowserNode[] = blocks.map((block, index) => ({
     key: `family:${index}:${block.name ?? 'unnamed'}`,
@@ -232,7 +283,7 @@ export function buildBrowserTree(
       key: 'schedule:browse',
       labelKey: 'bim.dock.tree.schedule_open',
       kind: 'schedule',
-      action: 'bimBrowse',
+      action: 'bimSchedule',
     }]
     : [];
 

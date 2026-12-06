@@ -24,7 +24,7 @@
 //! [`crate::FAMILY_NO_GEOMETRY`].
 
 use cad_connector_core::ImportLimits;
-use cad_domain::{CadError, CadResult};
+use cad_domain::{CadError, CadResult, SourceSurfaceTable};
 use rvt::ifc::gltf::model_to_glb;
 use rvt::ifc::{run_export, ExportOptions, SourceCoverageStatus};
 use rvt::reader::OpenLimits;
@@ -92,6 +92,15 @@ pub struct RvtDecode {
     /// (ADR-0042 D8). [`RvtSemantics::is_empty`] is true when the export
     /// carried no building element.
     pub semantics: RvtSemantics,
+    /// The project's own view/sheet/viewport metadata, when `rvt`'s research
+    /// reader could read it. Empty when the catalog was unavailable.
+    pub source_surfaces: SourceSurfaceTable,
+    /// Camera-bearing 3D source views with a real target (feet converted to
+    /// metres). The importer turns these into Yacr named views.
+    pub view_cameras: Vec<crate::source_views::SourceViewCamera>,
+    /// Why the source catalog could not be read (a named diagnostic detail),
+    /// or `None` when it was read (including an empty catalog).
+    pub source_views_unavailable: Option<String>,
     pub revit_version: Option<u32>,
     /// `rvt`'s release status: `verified`, `partial`, `experimental`,
     /// `unsupported` or `unknown`, from its built-in support matrix.
@@ -234,6 +243,34 @@ pub fn decode_to_glb(
         ));
     }
 
+    // The source view tree is read from the **same** open file, after the export
+    // pass. It is metadata only (no camera): a failure is recorded, never turned
+    // into a failed import or an empty success.
+    if cancelled() {
+        return Err(CadError::Cancelled);
+    }
+    let empty = crate::source_views::MappedSourceViews {
+        table: SourceSurfaceTable::new(),
+        cameras: Vec::new(),
+    };
+    let (mapped, source_views_unavailable) = match rvt::research::views::read(&mut file) {
+        Ok(catalog) => match crate::source_views::map_catalog(&catalog) {
+            Ok(mapped) => (mapped, None),
+            Err(reason) => (empty, Some(reason)),
+        },
+        Err(error) => (
+            empty,
+            Some(format!(
+                "rvt 0.27.0 could not read the source view catalog: {error}"
+            )),
+        ),
+    };
+    let source_surfaces = mapped.table;
+    let view_cameras = mapped.cameras;
+    if cancelled() {
+        return Err(CadError::Cancelled);
+    }
+
     let coverage = run.diagnostics.source_coverage.as_ref();
     let coverage_status = coverage
         .map(|coverage| match coverage.status {
@@ -253,6 +290,9 @@ pub fn decode_to_glb(
     Ok(RvtDecode {
         glb,
         semantics,
+        source_surfaces,
+        view_cameras,
+        source_views_unavailable,
         revit_version: run.diagnostics.input.revit_version,
         release_status,
         release_capability,

@@ -34,8 +34,10 @@ use cad_kernel_adapter::{
     execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
 
+mod framing;
 mod opening;
 mod slab;
+pub(crate) use framing::MemberKind;
 pub(crate) use opening::OpeningKind;
 pub(crate) use slab::SlabKind;
 

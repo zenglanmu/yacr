@@ -129,6 +129,9 @@ impl Application {
             | CommandId::Window
             | CommandId::Floor
             | CommandId::Roof
+            | CommandId::Beam
+            | CommandId::Brace
+            | CommandId::Column
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

@@ -611,6 +611,15 @@ pub enum CommandId {
     Floor,
     /// `ROOF` (Work-only): the selected closed profile extruded up into a slab.
     Roof,
+    /// `BEAM` (Work-only): one straight rectangular member between two points
+    /// (or the selected LINE), tagged with BIM category `beam`.
+    Beam,
+    /// `BRACE` (Work-only): the same rectangular member construction as `BEAM`,
+    /// tagged with BIM category `brace`.
+    Brace,
+    /// `COLUMN` (Work-only): the selected closed profile extruded up, tagged
+    /// with BIM category `column`.
+    Column,
     /// `DATUMAXIS` (Work-only): a named reference axis parallel to a world axis,
     /// drawn as a persisted line.
     DatumAxis,

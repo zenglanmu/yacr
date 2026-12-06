@@ -340,3 +340,31 @@ fn a_minor_five_archive_that_holds_bim_is_accepted_and_resaved_at_seven() {
     assert!(loaded.snapshot.has_bim(), "the block is preserved");
     assert_eq!(minor_of(&write_bytes(&loaded.snapshot)), 7);
 }
+
+#[test]
+fn imported_source_surfaces_write_the_source_view_tier() {
+    let mut document = snapshot();
+    document.tables.set(
+        TableKind::SourceSurfaces,
+        vec![serde_json::json!({
+            "id": 10,
+            "kind": "view",
+            "name": "3D Duct",
+            "number": null,
+            "parent": null,
+            "class": "DBView3d",
+            "is_3d": true,
+            "has_camera": true,
+            "source": "rvt",
+            "restore": "3D Duct"
+        })],
+    );
+    let bytes = write_bytes(&document);
+    assert_eq!(minor_of(&bytes), 58);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_source_surfaces());
+    assert_eq!(
+        loaded.snapshot.tables.get(TableKind::SourceSurfaces),
+        document.tables.get(TableKind::SourceSurfaces)
+    );
+}

@@ -91,6 +91,7 @@ manifest 增加 `codec`/`len_c`/`sha256_c`，`crc` 重新定义为存储 payload
 | 55 | 材质行纹理：`tables/materials.json` 行 `texture` | 材质纹理键 |
 | 56 | 太阳投射阴影开关：`tables/display.json` 的 `shadows.cast` | 投射阴影请求 |
 | 57 | body 的 `kernel_record` sidecar | 精确 pcurve |
+| 58 | 导入源视图/图纸/视口：`tables/source-views.json`（仅元数据；带相机的 3D 行链接命名视图） | 项目浏览器源行 |
 
 规则：
 

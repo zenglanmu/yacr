@@ -189,6 +189,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'WINDOW', labelKey: 'bim.item.window', icon: 'rectang', group: 'draw' },
   { id: 'FLOOR', labelKey: 'bim.item.floor', icon: 'drawing', group: 'draw' },
   { id: 'ROOF', labelKey: 'bim.item.roof', icon: 'home', group: 'draw' },
+  { id: 'BEAM', labelKey: 'bim.item.beam', icon: 'line', group: 'draw' },
+  { id: 'BRACE', labelKey: 'bim.item.brace', icon: 'align', group: 'draw' },
+  { id: 'COLUMN', labelKey: 'bim.item.column', icon: 'axes', group: 'draw' },
   { id: 'DATUMPLANE', labelKey: 'bim.item.reference_plane', icon: 'axes', group: 'draw' },
 
 ]);

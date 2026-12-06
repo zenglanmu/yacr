@@ -147,7 +147,7 @@ See [data-model.md](data-model.md).
   **equality gate**: this build reads only `read == 2` (the zstd entry codec);
   `write` is the writer's declaration. `minor` is a feature tier chosen per
   document, not a global constant.
-- The current writer emits `write = 2` and a maximum `minor` of **57**. A newer
+- The current writer emits `write = 2` and a maximum `minor` of **58**. A newer
   minor is refused with `ymodel.unsupported_minor`; a different `read` is refused
   with `ymodel.unsupported_version`.
 - The stable marker string is the contract; **there is currently no process exit

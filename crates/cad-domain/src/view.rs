@@ -193,6 +193,7 @@ mod tests {
 }
 mod decode_camera;
 mod named_view_cap;
+mod source_surface;
 pub(crate) use decode_camera::{
     decode_camera, decode_space, decode_work_plane, space_to_json, take_u64, work_plane_to_json,
 };
@@ -203,4 +204,7 @@ pub(crate) use named_view_cap::{
 pub use named_view_cap::{
     NamedView, NamedViewError, NamedViewTable, ViewCamera, ViewProjection,
     MAX_NAMED_VIEW_NAME_CHARS, NAMED_VIEW_CAP,
+};
+pub use source_surface::{
+    SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SOURCE_SURFACE_CAP,
 };

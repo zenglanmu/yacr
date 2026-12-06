@@ -152,6 +152,30 @@ export interface CadPerformance {
   readonly vramTotalBytes: number | null;
 }
 
+/** One imported source view/sheet/viewport (`cad_status.sourceSurfaces[]`). */
+export interface CadSourceSurfaceStatus {
+  /** The source file's own element id. */
+  readonly id: number;
+  /** `view` | `sheet` | `viewport`. */
+  readonly kind: string;
+  readonly name: string;
+  readonly number: string | null;
+  /** The owning sheet's source id, for a viewport. */
+  readonly parent: number | null;
+  readonly class: string | null;
+  /** `true` only for a source `DBView3d`. */
+  readonly is3d: boolean | null;
+  /**
+   * Whether the source record had a readable camera. The camera itself is not
+   * stored; this is a fact, not a restorable view.
+   */
+  readonly hasCamera: boolean;
+  /** The connector token (`rvt`). */
+  readonly source: string;
+  /** A named view this source row restores, or `null` when informational. */
+  readonly restore: string | null;
+}
+
 /** One document named view (`cad_status.views[]`). */
 export interface CadViewStatus {
   /** The stored view name (trimmed, non-empty). */

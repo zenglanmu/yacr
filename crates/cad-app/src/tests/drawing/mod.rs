@@ -433,8 +433,10 @@ mod selection_reconcile;
 mod massprop_solid;
 // `DATUMPLANE`: named world-parallel reference planes.
 mod architecture;
+// `BEAM` / `BRACE` / `COLUMN`: exact rectangular members and profile columns.
 mod datum_plane;
 mod elevation_view;
+mod framing;
 // `SECTIONPROPS`: read-only section properties of closed planar profiles.
 mod section_props;
 // The HATCH-/spline-bounded `SECTIONPROPS` cases, split out for the code-size limit.

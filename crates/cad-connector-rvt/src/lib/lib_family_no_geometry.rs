@@ -220,6 +220,48 @@ impl Importer for RvtImporter {
         let mut import = MeshImport::new(request, RVT_MESH_TYPE_KEY)?;
         record_decode(&mut import, &decoded);
         record_scene(&mut import, &scene);
+        // Source views/sheets/viewports are metadata from the same file. A
+        // catalog failure is reported, never folded into "no views".
+        if let Some(reason) = decoded.source_views_unavailable.as_deref() {
+            import.record(
+                Diagnostic {
+                    object: None,
+                    code: DIAG_SOURCE_VIEWS_UNAVAILABLE.into(),
+                    message: reason.to_string(),
+                },
+                None,
+            );
+        } else if !decoded.source_surfaces.is_empty() {
+            let views = decoded
+                .source_surfaces
+                .rows()
+                .iter()
+                .filter(|row| row.kind == cad_domain::SourceSurfaceKind::View)
+                .count();
+            let sheets = decoded
+                .source_surfaces
+                .rows()
+                .iter()
+                .filter(|row| row.kind == cad_domain::SourceSurfaceKind::Sheet)
+                .count();
+            let viewports = decoded
+                .source_surfaces
+                .rows()
+                .iter()
+                .filter(|row| row.kind == cad_domain::SourceSurfaceKind::Viewport)
+                .count();
+            import.record(
+                Diagnostic {
+                    object: None,
+                    code: DIAG_SOURCE_VIEWS_STORED.into(),
+                    message: format!(
+                        "stored {views} source view(s), {sheets} sheet(s) and {viewports} \
+                         viewport(s) as metadata only (no camera, no VIEW RESTORE)"
+                    ),
+                },
+                None,
+            );
+        }
         // ADR-0042 D8: the BIM side tables come from the same `IfcModel` the GLB
         // was made from. Definitions are independent of the geometry rows, so
         // the whole table can be installed before they are inserted.
@@ -308,14 +350,42 @@ impl Importer for RvtImporter {
             import.entity_count(),
             Some(entity_total),
         ));
-        let outcome = import.finish()?;
+        let mut outcome = import.finish()?;
+        outcome
+            .database
+            .set_source_surfaces(std::mem::take(&mut decoded.source_surfaces))?;
+        // Camera-bearing 3D views with a target become real named views, so the
+        // source rows can restore them through the ordinary `VIEW RESTORE`. The
+        // projection FOV and the plan fallback are derived; the diagnostic says so.
+        let cameras = std::mem::take(&mut decoded.view_cameras);
+        let (named_views, skipped_cameras) =
+            crate::source_views::named_views(&cameras, outcome.database.bounds())
+                .map_err(CadError::InvalidInput)?;
+        let named_count = named_views.len();
+        for id in &skipped_cameras {
+            outcome.database.clear_source_restore(*id);
+        }
+        if !named_views.is_empty() {
+            outcome.database.set_named_views(named_views)?;
+        }
         let mut capabilities = outcome.capabilities;
         apply_ceiling(&mut capabilities, ceiling);
+        let mut diagnostics = outcome.diagnostics;
+        if named_count > 0 || !skipped_cameras.is_empty() {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: crate::source_views::DIAG_SOURCE_VIEWS_NAMED.into(),
+                message: format!(
+                    "created {named_count} named view(s) from source 3D cameras; {} camera(s) had no usable target and stay informational; the vertical FOV uses the documented 45° default (rvt 0.27.0 does not expose it) and the saved plan camera is a fitted fallback",
+                    skipped_cameras.len()
+                ),
+            });
+        }
         let report = ImportReport {
             identity,
             capabilities,
             completeness: outcome.completeness,
-            diagnostics: outcome.diagnostics,
+            diagnostics,
             connector: None,
             parse_ms: Some(started.elapsed().as_secs_f64() * 1000.0),
             object_xdata: Vec::new(),

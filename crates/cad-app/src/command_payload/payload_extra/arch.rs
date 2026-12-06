@@ -19,6 +19,28 @@ pub enum ArchCommand {
     Window(HostedOpeningInput),
     Floor(SlabInput),
     Roof(SlabInput),
+    /// Structural framing: a straight rectangular member between two points.
+    Beam(MemberInput),
+    Brace(MemberInput),
+    /// A column from one selected closed profile, extruded up.
+    Column(ColumnInput),
+}
+
+/// `BEAM|BRACE <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MemberInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub width: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `COLUMN <height> [name]`: one closed profile extruded up by `height`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColumnInput {
+    pub height: f64,
+    pub name: Option<String>,
 }
 
 /// `WALL <x1> <y1> <x2> <y2> <thickness> <height> [name]`.
