@@ -40,6 +40,8 @@ pub(crate) fn write_constraints(
             ConstraintKind::Perpendicular => "ACPERPENDICULARCONSTRAINT",
             ConstraintKind::Equal => "ACEQUALLENGTHCONSTRAINT",
             ConstraintKind::Coincident => "ACPOINTCOINCIDENCECONSTRAINT",
+            ConstraintKind::Concentric => "ACCONCENTRICCONSTRAINT",
+            ConstraintKind::Distance => "ACDISTANCECONSTRAINT",
             ConstraintKind::HorizontalDistance
             | ConstraintKind::VerticalDistance
             | ConstraintKind::CoordinateX
@@ -61,6 +63,17 @@ pub(crate) fn write_constraints(
         let one_point =
             entities.len() == 1 && matches!(entities[0].geometry, SemanticGeometry::Point(..));
         let two_lines = entities.len() == 2 && lines;
+        let two_radials = entities.len() == 2
+            && entities.iter().all(|entity| {
+                matches!(
+                    entity.geometry,
+                    SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
+                )
+            });
+        let two_points = entities.len() == 2
+            && entities
+                .iter()
+                .all(|entity| matches!(entity.geometry, SemanticGeometry::Point(..)));
         let geometry_ok = match row.kind {
             ConstraintKind::Length
             | ConstraintKind::Horizontal
@@ -78,6 +91,10 @@ pub(crate) fn write_constraints(
             | ConstraintKind::Coincident => two_lines,
             ConstraintKind::Radius | ConstraintKind::Diameter => one_radial,
             ConstraintKind::CoordinateXPoint | ConstraintKind::CoordinateYPoint => one_point,
+            ConstraintKind::Concentric => two_radials,
+            // An aligned distance is point-anchored: two LINE nearest endpoints
+            // or two POINT entities.
+            ConstraintKind::Distance => two_lines || two_points,
         };
         if !geometry_ok {
             drop_constraint(report, "export.constraint.geometry_mismatch", row);
@@ -97,6 +114,7 @@ pub(crate) fn write_constraints(
                 | ConstraintKind::CoordinateYEnd
                 | ConstraintKind::CoordinateXPoint
                 | ConstraintKind::CoordinateYPoint
+                | ConstraintKind::Distance
         ) && row.value.is_none()
         {
             drop_constraint(report, "export.constraint.value_missing", row);
@@ -120,6 +138,7 @@ pub(crate) fn write_constraints(
                     | ConstraintKind::CoordinateYEnd
                     | ConstraintKind::CoordinateXPoint
                     | ConstraintKind::CoordinateYPoint
+                    | ConstraintKind::Distance
             ) {
                 let point_id = next_node_id;
                 next_node_id += 1;
@@ -149,6 +168,7 @@ pub(crate) fn write_constraints(
                 | ConstraintKind::CoordinateYEnd
                 | ConstraintKind::CoordinateXPoint
                 | ConstraintKind::CoordinateYPoint
+                | ConstraintKind::Distance
         ) {
             row_connections = row_point_nodes;
         }
@@ -161,6 +181,15 @@ pub(crate) fn write_constraints(
         next_node_id += 1;
         let data = match row.kind {
             ConstraintKind::Length => AssocConstraintNodeData::Distance {
+                owner_id: 0,
+                is_implied: false,
+                is_active: true,
+                value_dependency: value_dependency(doc, group_handle, row.value.unwrap_or(0.0)),
+                dimension_dependency: Handle::NULL,
+                direction_type: 0,
+                distance: None,
+            },
+            ConstraintKind::Distance => AssocConstraintNodeData::Distance {
                 owner_id: 0,
                 is_implied: false,
                 is_active: true,
@@ -244,13 +273,14 @@ pub(crate) fn write_constraints(
                     datum_line_index: (row.kind != ConstraintKind::Parallel).then_some(0),
                 }
             }
-            ConstraintKind::Perpendicular | ConstraintKind::Equal | ConstraintKind::Coincident => {
-                AssocConstraintNodeData::Geometrical {
-                    owner_id: 0,
-                    is_implied: false,
-                    is_active: true,
-                }
-            }
+            ConstraintKind::Perpendicular
+            | ConstraintKind::Equal
+            | ConstraintKind::Coincident
+            | ConstraintKind::Concentric => AssocConstraintNodeData::Geometrical {
+                owner_id: 0,
+                is_implied: false,
+                is_active: true,
+            },
         };
         nodes.push(AssocConstraintNode {
             node_id: constraint_id,

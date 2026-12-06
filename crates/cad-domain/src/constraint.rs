@@ -8,6 +8,11 @@
 //! First slice: the geometric relations over LINE entities plus driving length,
 //! two-line angle and CIRCLE/ARC radius/diameter. A row is strict (no unknown
 //! keys, bounded table) and an absent table is an empty relation set.
+//!
+//! `concentric` (two CIRCLE/ARC centers share a location) and `distance` (an
+//! aligned driving distance between two points) are additive `kind` values in
+//! the same row shape, so they keep the existing `.ymodel` minor instead of
+//! introducing a new field or table.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -48,6 +53,11 @@ pub enum ConstraintKind {
     CoordinateXPoint,
     /// The Y coordinate of one POINT entity.
     CoordinateYPoint,
+    /// Two CIRCLE/ARC centers coincide.
+    Concentric,
+    /// The aligned distance between two points: the nearest endpoints of two
+    /// LINEs, or two POINT entities. The value is the driving length.
+    Distance,
 }
 
 impl ConstraintKind {
@@ -71,6 +81,8 @@ impl ConstraintKind {
             Self::CoordinateYEnd => "coordinate_y_end",
             Self::CoordinateXPoint => "coordinate_x_point",
             Self::CoordinateYPoint => "coordinate_y_point",
+            Self::Concentric => "concentric",
+            Self::Distance => "distance",
         }
     }
 
@@ -80,7 +92,9 @@ impl ConstraintKind {
             | Self::Parallel
             | Self::Perpendicular
             | Self::Equal
-            | Self::Angular => 2,
+            | Self::Angular
+            | Self::Concentric
+            | Self::Distance => 2,
             Self::Horizontal
             | Self::Vertical
             | Self::Length
@@ -188,6 +202,12 @@ impl ConstraintTable {
                         "constraint.value: DIAMETER row {index} needs a finite positive value"
                     ))
                 }
+                (ConstraintKind::Distance, Some(value)) if value.is_finite() && value > 0.0 => {}
+                (ConstraintKind::Distance, _) => {
+                    return Err(format!(
+                        "constraint.value: DISTANCE row {index} needs a finite positive value"
+                    ))
+                }
                 (ConstraintKind::HorizontalDistance, Some(value))
                 | (ConstraintKind::VerticalDistance, Some(value))
                     if value.is_finite() && value > 0.0 => {}
@@ -249,5 +269,77 @@ impl ConstraintTable {
             decoded.push(parsed);
         }
         Self::from_rows(decoded)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn concentric_and_distance_rows_round_trip_through_json() {
+        let table = ConstraintTable::from_rows(vec![
+            ConstraintRow {
+                kind: ConstraintKind::Concentric,
+                entities: vec![11, 12],
+                value: None,
+            },
+            ConstraintRow {
+                kind: ConstraintKind::Distance,
+                entities: vec![21, 22],
+                value: Some(7.5),
+            },
+        ])
+        .expect("the new kinds validate");
+
+        let json = table.to_json();
+        assert_eq!(json[0]["kind"], "concentric");
+        assert_eq!(json[1]["kind"], "distance");
+        assert_eq!(json[1]["value"], 7.5);
+
+        let decoded = ConstraintTable::from_json(&json).expect("the rows decode");
+        assert_eq!(decoded, table);
+        assert_eq!(decoded.rows()[0].kind, ConstraintKind::Concentric);
+        assert_eq!(decoded.rows()[1].kind, ConstraintKind::Distance);
+    }
+
+    #[test]
+    fn concentric_rejects_a_value_and_distance_requires_a_positive_one() {
+        let valued = ConstraintTable::from_rows(vec![ConstraintRow {
+            kind: ConstraintKind::Concentric,
+            entities: vec![1, 2],
+            value: Some(1.0),
+        }]);
+        assert!(
+            matches!(&valued, Err(error) if error.starts_with("constraint.value:")),
+            "{valued:?}"
+        );
+
+        for value in [None, Some(0.0), Some(-3.0), Some(f64::NAN)] {
+            let table = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind: ConstraintKind::Distance,
+                entities: vec![1, 2],
+                value,
+            }]);
+            assert!(
+                matches!(&table, Err(error) if error.starts_with("constraint.value:")),
+                "{value:?}: {table:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_new_kinds_keep_two_entity_arity() {
+        for kind in [ConstraintKind::Concentric, ConstraintKind::Distance] {
+            let table = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind,
+                entities: vec![1],
+                value: (kind == ConstraintKind::Distance).then_some(1.0),
+            }]);
+            assert!(
+                matches!(&table, Err(error) if error.starts_with("constraint.arity:")),
+                "{kind:?}: {table:?}"
+            );
+        }
     }
 }

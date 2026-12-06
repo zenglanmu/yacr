@@ -24,7 +24,54 @@ impl Application {
                 "RADIUS/DIAMETER is a driving dimension: use DIMCONSTRAINT",
             ));
         }
+        if kind == SketchConstraint::Distance {
+            return Err(invalid(
+                "constraint.distance_requires_value",
+                "DISTANCE is a driving dimension: use DIMCONSTRAINT ALIGNED|DISTANCE <value>",
+            ));
+        }
+        if kind == SketchConstraint::Concentric {
+            return self.apply_concentric_constraint(session, command);
+        }
         self.apply_sketch_constraint_with_value(session, command, kind, None, kind.token())
+    }
+
+    /// `GEOMCONSTRAINT CONCENTRIC` on exactly two CIRCLE/ARC rows.
+    ///
+    /// One persisted relation; the solver pins the two center points with the
+    /// existing `Coincident` primitive, so no solver change is involved.
+    fn apply_concentric_constraint(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let refs = session.selection.refs().to_vec();
+        if refs.is_empty() {
+            return Err(invalid(
+                "constraint.selection_required",
+                "CONCENTRIC needs two selected CIRCLE/ARC entities",
+            ));
+        }
+        let selected = self.selection_radials(command.document, &refs)?;
+        if selected.len() != 2 {
+            return Err(invalid(
+                "constraint.needs_two_circles",
+                format!(
+                    "CONCENTRIC needs exactly two CIRCLE/ARC entities, got {}",
+                    selected.len()
+                ),
+            ));
+        }
+        let relation = ConstraintRelation {
+            kind: SketchConstraint::Concentric,
+            entities: vec![selected[0].id, selected[1].id],
+            value: None,
+        };
+        let mut relations = session.constraint_relations.clone();
+        if !relations.contains(&relation) {
+            relations.push(relation);
+        }
+        self.solve_relations(session, command, relations, "CONCENTRIC")
     }
 
     /// `DIMCONSTRAINT` driving dimensions.
@@ -109,6 +156,11 @@ impl Application {
                 Some(*value),
                 "DIMCONSTRAINT COORDYPOINT",
             ),
+            CommandPayload::SketchDimension(crate::SketchDimensionKind::Distance, value) => (
+                SketchConstraint::Distance,
+                Some(*value),
+                "DIMCONSTRAINT DISTANCE",
+            ),
             CommandPayload::None => (SketchConstraint::Length, None, "DIMCONSTRAINT"),
             _ => {
                 return Err(invalid(
@@ -119,6 +171,9 @@ impl Application {
         };
         if matches!(kind, SketchConstraint::Radius | SketchConstraint::Diameter) {
             return self.apply_radial_dimension(session, command, kind, requested, label);
+        }
+        if kind == SketchConstraint::Distance {
+            return self.apply_point_distance_dimension(session, command, kind, requested, label);
         }
         if matches!(
             kind,
@@ -234,6 +289,159 @@ impl Application {
             value: Some(value),
         });
         self.solve_relations(session, command, relations, label)
+    }
+
+    /// `DIMCONSTRAINT ALIGNED|DISTANCE <value>`: the nearest endpoints of two
+    /// LINEs (the COINCIDENT selection rule) or two POINT entities, driven to
+    /// the requested distance.
+    fn apply_point_distance_dimension(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+        kind: SketchConstraint,
+        requested: Option<f64>,
+        label: &str,
+    ) -> CadResult<CommandOutcome> {
+        let value = requested.ok_or_else(|| {
+            invalid(
+                "constraint.value_invalid",
+                format!("{} needs a finite driving distance", kind.token()),
+            )
+        })?;
+        if !(value.is_finite() && value > 0.0) {
+            return Err(invalid(
+                "constraint.value_invalid",
+                format!("a driving distance must be finite and positive, got {value}"),
+            ));
+        }
+        let refs = session.selection.refs().to_vec();
+        if refs.is_empty() {
+            return Err(invalid(
+                "constraint.selection_required",
+                format!("{} needs two selected LINE or POINT entities", kind.token()),
+            ));
+        }
+        let selected = self.selection_line_or_point_entities(command.document, &refs)?;
+        if selected.len() != 2 {
+            return Err(invalid(
+                "constraint.needs_two_entities",
+                format!(
+                    "{} needs exactly two LINE or POINT entities, got {}",
+                    kind.token(),
+                    selected.len()
+                ),
+            ));
+        }
+        let all_lines = selected
+            .iter()
+            .all(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }));
+        let all_points = selected
+            .iter()
+            .all(|entity| matches!(entity.geometry, SemanticGeometry::Point(_)));
+        // Two LINEs would need the driven endpoint pair persisted; a row names
+        // only whole entities, so the nearest-endpoint choice is recomputed on
+        // every solve (a coincidence is stable because the chosen pair stays at
+        // distance 0, but a positive drive can hand "nearest" to another pair).
+        // That needs a row-schema change, so LINE input is refused by name
+        // instead of persisting a relation that drifts on reload.
+        if all_lines {
+            return Err(invalid(
+                "constraint.aligned_line_endpoints_unsupported",
+                format!(
+                    "{} between two LINEs would need the chosen endpoint pair persisted; this \
+                     relation row names whole entities only, so select two POINTs instead",
+                    kind.token()
+                ),
+            ));
+        }
+        if !all_points {
+            return Err(invalid(
+                "constraint.needs_two_points",
+                format!(
+                    "{} needs exactly two POINT entities (mixed or non-POINT geometry is refused)",
+                    kind.token()
+                ),
+            ));
+        }
+        let first = selected[0].id;
+        let second = selected[1].id;
+        let mut relations = session.constraint_relations.clone();
+        // One aligned distance per unordered entity pair: re-dimensioning the
+        // same pair replaces the value instead of adding a conflicting row.
+        relations.retain(|relation| {
+            !(relation.kind == SketchConstraint::Distance
+                && relation.entities.len() == 2
+                && relation.entities.contains(&first)
+                && relation.entities.contains(&second))
+        });
+        relations.push(ConstraintRelation {
+            kind,
+            entities: vec![first, second],
+            value: Some(value),
+        });
+        self.solve_relations(session, command, relations, label)
+    }
+
+    /// Resolve selected refs into distinct model-space LINE/POINT rows.
+    fn selection_line_or_point_entities(
+        &self,
+        document: DocumentId,
+        refs: &[SelectionRef],
+    ) -> CadResult<Vec<DbEntity>> {
+        let drawing = self
+            .workspace
+            .documents
+            .get(&document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+            .drawing
+            .as_ref();
+        let mut entities: Vec<DbEntity> = Vec::new();
+        for reference in refs {
+            if reference.document != document {
+                return Err(invalid(
+                    "constraint.foreign_document",
+                    "a constraint reference belongs to another document",
+                ));
+            }
+            if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
+                return Err(invalid(
+                    "constraint.not_addressable",
+                    "an aligned distance reads whole top-level LINE/POINT rows, not block members \
+                     or sub-elements",
+                ));
+            }
+            if entities.iter().any(|entity| entity.id == reference.entity) {
+                continue;
+            }
+            let entity = drawing.entity(reference.entity).ok_or_else(|| {
+                invalid(
+                    "constraint.selection_changed",
+                    format!("entity {} no longer exists", reference.entity.0),
+                )
+            })?;
+            if entity.space != SpaceId::Model {
+                return Err(invalid(
+                    "constraint.not_model_space",
+                    format!("entity {} is not in model space", entity.id.0),
+                ));
+            }
+            match &entity.geometry {
+                SemanticGeometry::Line { .. } | SemanticGeometry::Point(_) => {
+                    entities.push(entity.clone())
+                }
+                _ => {
+                    return Err(invalid(
+                        "constraint.not_a_line_or_point",
+                        format!(
+                            "entity {} is {}; an aligned distance needs a LINE or POINT",
+                            entity.id.0,
+                            crate::app_extrude::geometry_name(&entity.geometry)
+                        ),
+                    ))
+                }
+            }
+        }
+        Ok(entities)
     }
 
     /// Resolve selected refs into distinct model-space POINT rows.

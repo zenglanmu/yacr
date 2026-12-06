@@ -13,20 +13,9 @@ const SELECTOR: &str = "GEOMCONSTRAINT";
 
 impl super::CadSession {
     pub(super) fn geomconstraint_argument(&self, argument: &str, text: &str) -> Result<(), String> {
-        let kind = match argument.trim().to_ascii_uppercase().as_str() {
-            "COINCIDENT" | "COINCIDENTAL" => SketchConstraint::Coincident,
-            "HORIZONTAL" | "H" => SketchConstraint::Horizontal,
-            "VERTICAL" | "V" => SketchConstraint::Vertical,
-            "PARALLEL" | "PAR" => SketchConstraint::Parallel,
-            "PERPENDICULAR" | "PERP" => SketchConstraint::Perpendicular,
-            "EQUAL" | "EQ" => SketchConstraint::Equal,
-            "LENGTH" | "DIMENSION" | "DIM" => SketchConstraint::Length,
-            _ => {
-                return self.refuse_argument(format!(
-                    "constraint.unknown_kind: GEOMCONSTRAINT takes HORIZONTAL, VERTICAL, \
-                     COINCIDENT, PARALLEL, PERPENDICULAR, EQUAL or LENGTH; got {text}"
-                ))
-            }
+        let kind = match parse_geomconstraint_kind(argument) {
+            Ok(kind) => kind,
+            Err(reason) => return self.refuse_argument(format!("{reason}; got {text}")),
         };
         self.dispatch_typed_argument(
             SELECTOR,
@@ -34,6 +23,27 @@ impl super::CadSession {
             CommandPayload::SketchConstraint(kind),
         )
     }
+}
+
+/// Parse the closed `GEOMCONSTRAINT <kind>` vocabulary (case-insensitive).
+pub(crate) fn parse_geomconstraint_kind(argument: &str) -> Result<SketchConstraint, String> {
+    Ok(match argument.trim().to_ascii_uppercase().as_str() {
+        "COINCIDENT" | "COINCIDENTAL" => SketchConstraint::Coincident,
+        "HORIZONTAL" | "H" => SketchConstraint::Horizontal,
+        "VERTICAL" | "V" => SketchConstraint::Vertical,
+        "PARALLEL" | "PAR" => SketchConstraint::Parallel,
+        "PERPENDICULAR" | "PERP" => SketchConstraint::Perpendicular,
+        "EQUAL" | "EQ" => SketchConstraint::Equal,
+        "LENGTH" | "DIMENSION" | "DIM" => SketchConstraint::Length,
+        "CONCENTRIC" | "CONC" => SketchConstraint::Concentric,
+        _ => {
+            return Err(
+                "constraint.unknown_kind: GEOMCONSTRAINT takes HORIZONTAL, VERTICAL, \
+                 COINCIDENT, PARALLEL, PERPENDICULAR, EQUAL, LENGTH or CONCENTRIC"
+                    .to_string(),
+            )
+        }
+    })
 }
 
 impl super::CadSession {
@@ -102,6 +112,12 @@ pub(crate) fn parse_dimconstraint_argument(
         Some((head, tail)) if head == "COORDYPOINT" || head == "YPCOORD" => {
             (SketchDimensionKind::CoordinateYPoint, tail)
         }
+        Some((head, tail)) if head == "ALIGNED" || head == "ALIGN" => {
+            (SketchDimensionKind::Distance, tail)
+        }
+        Some((head, tail)) if head == "DISTANCE" || head == "DIST" => {
+            (SketchDimensionKind::Distance, tail)
+        }
         _ => (SketchDimensionKind::Length, trimmed),
     };
     let value = rest.parse::<f64>().map_err(|_| {
@@ -121,7 +137,8 @@ pub(crate) fn parse_dimconstraint_argument(
         | SketchDimensionKind::Radius
         | SketchDimensionKind::Diameter
         | SketchDimensionKind::HorizontalDistance
-        | SketchDimensionKind::VerticalDistance => {
+        | SketchDimensionKind::VerticalDistance
+        | SketchDimensionKind::Distance => {
             if !(value.is_finite() && value > 0.0) {
                 return Err(
                     "constraint.value_invalid: a driving length/radius/diameter/distance must be finite and positive"

@@ -2,8 +2,10 @@
 //!
 //! Local syntax only: the Rust router owns selection/solve semantics.
 
-use crate::session::constraint_arguments::parse_dimconstraint_argument;
-use cad_app::SketchDimensionKind;
+use crate::session::constraint_arguments::{
+    parse_dimconstraint_argument, parse_geomconstraint_kind,
+};
+use cad_app::{SketchConstraint, SketchDimensionKind};
 
 #[test]
 fn dimconstraint_accepts_a_length_with_or_without_the_keyword() {
@@ -75,6 +77,67 @@ fn dimconstraint_accepts_an_angular_dimension_in_degrees() {
         parse_dimconstraint_argument("ANGULAR 45"),
         Ok((SketchDimensionKind::Angular, 45.0))
     );
+}
+
+#[test]
+fn dimconstraint_accepts_aligned_and_distance_spellings() {
+    for text in [
+        "ALIGNED 12.5",
+        "aligned 2",
+        "ALIGN 7",
+        "DISTANCE 9.25",
+        "distance 3",
+        "DIST 1.5",
+    ] {
+        let (kind, value) = parse_dimconstraint_argument(text).expect(text);
+        assert_eq!(kind, SketchDimensionKind::Distance, "{text:?}");
+        assert!(value > 0.0, "{text:?}");
+    }
+    assert_eq!(
+        parse_dimconstraint_argument("ALIGNED 12.5"),
+        Ok((SketchDimensionKind::Distance, 12.5))
+    );
+    assert_eq!(
+        parse_dimconstraint_argument("DISTANCE 9.25"),
+        Ok((SketchDimensionKind::Distance, 9.25))
+    );
+}
+
+#[test]
+fn dimconstraint_refuses_a_malformed_aligned_or_distance_value() {
+    for text in [
+        "ALIGNED",
+        "DISTANCE",
+        "ALIGNED 0",
+        "DISTANCE -1",
+        "DISTANCE NaN",
+        "DIST inf",
+    ] {
+        let error = parse_dimconstraint_argument(text).expect_err(text);
+        assert!(error.starts_with("constraint."), "{text:?}: {error}");
+    }
+}
+
+#[test]
+fn geomconstraint_accepts_concentric_case_insensitively() {
+    for text in ["CONCENTRIC", "concentric", "Concentric", "CONC", "conc"] {
+        assert_eq!(
+            parse_geomconstraint_kind(text),
+            Ok(SketchConstraint::Concentric),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn geomconstraint_refuses_an_unknown_kind_by_name() {
+    for text in ["", "  ", "FIXED", "TANGENT", "CONCENTRIC 2"] {
+        let error = parse_geomconstraint_kind(text).expect_err(text);
+        assert!(
+            error.starts_with("constraint.unknown_kind"),
+            "{text:?}: {error}"
+        );
+    }
 }
 
 #[test]

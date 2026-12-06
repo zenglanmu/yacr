@@ -12,11 +12,20 @@ use cad_domain::{EntityId, InstancePath, Point3, SelectionRef};
 
 #[path = "constraint_roundtrip/constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap.rs"]
 mod constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap;
+#[path = "constraint_roundtrip/constraint_roundtrip_concentric_and_distance.rs"]
+mod constraint_roundtrip_concentric_and_distance;
 #[path = "constraint_roundtrip/constraint_roundtrip_controller.rs"]
 mod constraint_roundtrip_controller;
 pub(crate) use constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap::{
     axis_and_coordinate_dimensions_survive_snapshot_install,
     end_point_coordinates_survive_snapshot_install, point_coordinates_survive_snapshot_install,
+};
+pub(crate) use constraint_roundtrip_concentric_and_distance::{
+    aligned_distance_between_two_points_drives_and_persists,
+    aligned_distance_refuses_a_line_pair_by_name,
+    aligned_distance_refuses_a_mixed_or_wrong_count_selection,
+    concentric_on_two_circles_persists_one_relation_and_solves_centers,
+    concentric_refuses_a_non_circle_selection_by_name,
 };
 pub(crate) use constraint_roundtrip_controller::{
     a_constraint_graph_survives_snapshot_install, a_driving_dimension_survives_snapshot_install,

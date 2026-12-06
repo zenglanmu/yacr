@@ -27,4 +27,6 @@ pub enum SketchDimensionKind {
     CoordinateXPoint,
     /// The Y coordinate of one POINT entity.
     CoordinateYPoint,
+    /// The aligned distance between two LINE nearest endpoints or two POINTs.
+    Distance,
 }

@@ -222,6 +222,16 @@ pub(crate) fn relation_constraints(
                 let (a, b) = nearest_endpoints(points, first, second);
                 constraints.push(Constraint::Coincident { a, b });
             }
+            // CONCENTRIC is persisted as its own relation but solved by pinning
+            // the two radial centers together: no separate solver primitive.
+            SketchConstraint::Concentric => {
+                let first = radial_slots(relation.entities[0])?;
+                let second = radial_slots(relation.entities[1])?;
+                constraints.push(Constraint::Coincident {
+                    a: first.center,
+                    b: second.center,
+                });
+            }
             SketchConstraint::Parallel
             | SketchConstraint::Perpendicular
             | SketchConstraint::Equal => {
@@ -258,6 +268,32 @@ pub(crate) fn relation_constraints(
                     b: line.end,
                     value,
                 });
+            }
+            // ALIGNED/DISTANCE: the nearest endpoints of two LINEs (the
+            // COINCIDENT selection rule) or two POINT entities, driven to the
+            // written value.
+            SketchConstraint::Distance => {
+                let first = relation.entities[0];
+                let second = relation.entities[1];
+                let (a, b) = match (slots(first), slots(second)) {
+                    (Ok(first_line), Ok(second_line)) => {
+                        nearest_endpoints(points, first_line, second_line)
+                    }
+                    _ => (point_slots(first)?.point, point_slots(second)?.point),
+                };
+                let value = relation.value.ok_or_else(|| {
+                    invalid(
+                        "constraint.value_invalid",
+                        "DISTANCE relation has no driving value",
+                    )
+                })?;
+                if !(value.is_finite() && value > 0.0) {
+                    return Err(invalid(
+                        "constraint.value_invalid",
+                        format!("DISTANCE value must be positive, got {value}"),
+                    ));
+                }
+                constraints.push(Constraint::Distance { a, b, value });
             }
             SketchConstraint::Radius | SketchConstraint::Diameter => {
                 let radial = radial_slots(relation.entities[0])?;

@@ -71,6 +71,8 @@ pub(crate) fn relations_to_table(
                 SketchConstraint::CoordinateYPoint => {
                     cad_domain::constraint::ConstraintKind::CoordinateYPoint
                 }
+                SketchConstraint::Concentric => cad_domain::constraint::ConstraintKind::Concentric,
+                SketchConstraint::Distance => cad_domain::constraint::ConstraintKind::Distance,
             },
             entities: relation.entities.iter().map(|id| id.0).collect(),
             value: relation.value,
@@ -123,6 +125,8 @@ pub(crate) fn relations_from_table(
                 cad_domain::constraint::ConstraintKind::CoordinateYPoint => {
                     SketchConstraint::CoordinateYPoint
                 }
+                cad_domain::constraint::ConstraintKind::Concentric => SketchConstraint::Concentric,
+                cad_domain::constraint::ConstraintKind::Distance => SketchConstraint::Distance,
             },
             entities: row.entities.iter().map(|id| EntityId(*id)).collect(),
             value: row.value,

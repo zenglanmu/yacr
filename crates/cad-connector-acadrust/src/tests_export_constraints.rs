@@ -101,6 +101,16 @@ fn database() -> cad_db::DrawingDatabase {
             }),
         ))
         .expect("point 6");
+    builder
+        .insert_entity(entity(
+            7,
+            SemanticGeometry::Point(Point3 {
+                x: 2.0,
+                y: 8.0,
+                z: 0.0,
+            }),
+        ))
+        .expect("point 7");
     builder.finish().expect("database")
 }
 
@@ -210,6 +220,16 @@ fn rows() -> Vec<ConstraintRow> {
             kind: ConstraintKind::CoordinateYPoint,
             entities: vec![6],
             value: Some(-4.0),
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Concentric,
+            entities: vec![4, 5],
+            value: None,
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Distance,
+            entities: vec![6, 7],
+            value: Some(5.0),
         },
     ]
 }

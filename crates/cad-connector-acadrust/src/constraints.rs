@@ -65,6 +65,35 @@ pub(crate) fn read_constraints(
                         unresolved += 1;
                         continue;
                     };
+                    // An aligned point-to-point distance: the writer attaches one
+                    // point node per endpoint and direction_type 0. Only the
+                    // unambiguous two-point-node shape is mapped; any other
+                    // two-entity Distance node stays unresolved rather than being
+                    // guessed into a different relation.
+                    if ids.len() == 2
+                        && *direction_type == 0
+                        && ids.iter().all(|(kind, _)| *kind == Geometry::Point)
+                    {
+                        let Some(value) = real_value(acad, *value_dependency) else {
+                            unresolved += 1;
+                            continue;
+                        };
+                        if !(value.is_finite() && value > 0.0) {
+                            unresolved += 1;
+                            continue;
+                        }
+                        push_row(
+                            &mut rows,
+                            &mut seen,
+                            ConstraintRow {
+                                kind: ConstraintKind::Distance,
+                                entities: ids.iter().map(|(_, id)| id.0).collect(),
+                                value: Some(value),
+                            },
+                            &mut mapped,
+                        );
+                        continue;
+                    }
                     if ids.len() != 1 {
                         unresolved += 1;
                         continue;
@@ -244,6 +273,7 @@ pub(crate) fn read_constraints(
                         "ACPERPENDICULARCONSTRAINT" => ConstraintKind::Perpendicular,
                         "ACPOINTCOINCIDENCECONSTRAINT" => ConstraintKind::Coincident,
                         "ACEQUALLENGTHCONSTRAINT" => ConstraintKind::Equal,
+                        "ACCONCENTRICCONSTRAINT" => ConstraintKind::Concentric,
                         _ => {
                             unsupported += 1;
                             continue;
@@ -254,6 +284,16 @@ pub(crate) fn read_constraints(
                         continue;
                     };
                     if ids.len() != 2 {
+                        unresolved += 1;
+                        continue;
+                    }
+                    // CONCENTRIC only exists between two circular entities; a
+                    // different geometry shape is not guessed into it.
+                    if kind == ConstraintKind::Concentric
+                        && ids
+                            .iter()
+                            .any(|(geometry, _)| *geometry != Geometry::Circle)
+                    {
                         unresolved += 1;
                         continue;
                     }

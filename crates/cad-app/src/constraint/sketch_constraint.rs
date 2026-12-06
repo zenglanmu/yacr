@@ -35,6 +35,11 @@ pub enum SketchConstraint {
     CoordinateXPoint,
     /// The Y coordinate of one POINT entity.
     CoordinateYPoint,
+    /// Two CIRCLE/ARC centers coincide.
+    Concentric,
+    /// The aligned distance between two points: the nearest endpoints of two
+    /// LINEs, or two POINT entities. The value is the driving length.
+    Distance,
 }
 impl SketchConstraint {
     pub fn token(self) -> &'static str {
@@ -57,6 +62,8 @@ impl SketchConstraint {
             Self::CoordinateYEnd => "COORDYEND",
             Self::CoordinateXPoint => "COORDXPOINT",
             Self::CoordinateYPoint => "COORDYPOINT",
+            Self::Concentric => "CONCENTRIC",
+            Self::Distance => "DISTANCE",
         }
     }
 
