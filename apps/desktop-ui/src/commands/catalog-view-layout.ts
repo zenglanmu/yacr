@@ -24,14 +24,15 @@ export const VIEW_LAYOUT_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Objec
   // no shipped row moves, and it reuses the `selectAll` glyph because it is the
   // same "grow the selection" gesture.
   { id: 'SELECTSIMILAR', labelKey: 'draw.kind.selectsimilar', icon: 'selectAll', group: 'modify' },
-  // REVCLOUD (AutoCAD 2026) is the **selection-based Object mode** v1: the one
-  // selected closed straight-segment polyline is the whole input, and every edge
-  // becomes one outward arc bulge. It is a router command (`CommandPayload::None`),
-  // so nothing is picked interactively; the one-object rule lives in
-  // `SELECTION_REQUIREMENTS`. There is no rectangular/polygonal draw mode and no
-  // `Arc length` option in v1, so nothing here may imply a capture. Appended last
-  // so no shipped row moves, and it reuses the `polyline` glyph: the output is a
-  // polyline.
+  // REVCLOUD (AutoCAD 2026) is a router command (`CommandPayload::None`): the
+  // button's bare form converts the one selected closed straight-segment
+  // polyline into an outward-arc cloud, so the one-object rule lives in
+  // `SELECTION_REQUIREMENTS`. The typed line additionally accepts the coordinate
+  // construction forms (RECT/POLY/FREEHAND with typed points, optional CLOSE and
+  // an optional `ARC <n>`), which build from those points and need no selection;
+  // there is still no interactive draw capture behind the button, so nothing
+  // here may imply one. Appended last so no shipped row moves, and it reuses the
+  // `polyline` glyph: the output is a polyline.
   { id: 'REVCLOUD', labelKey: 'draw.kind.revcloud', icon: 'polyline', group: 'draw' },
   // REVERSE (AutoCAD 2026) reverses the vertex/direction order of the selected
   // LINE / LWPOLYLINE / SPLINE. It is selection-based (`CommandPayload::None`),

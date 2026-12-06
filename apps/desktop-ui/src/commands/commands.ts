@@ -28,7 +28,7 @@ import {
 import type { CommandStatusView } from './gating.ts';
 import {
   BUSY_KEY, NO_DOCUMENT_KEY, capabilityRefusalKey, isSupportedCommand,
-  selectionRequirementMet, unavailableReasonKey,
+  selectionRequirementApplies, selectionRequirementMet, unavailableReasonKey,
 } from './command-support.ts';
 import { commandTextForHost, splitCommandText } from './command-text.ts';
 import type { AvailabilityOptions } from './command-support.ts';
@@ -45,7 +45,8 @@ export {
 } from './command-suggestions.ts';
 export {
   BUSY_KEY, NO_DOCUMENT_KEY, commandCatalog, isLocalChromeCommand, isSupportedCommand,
-  selectionRequirement, selectionRequirementMet, setCommandCatalog, unavailableReasonKey,
+  selectionRequirement, selectionRequirementApplies, selectionRequirementMet, setCommandCatalog,
+  unavailableReasonKey,
 } from './command-support.ts';
 
 export type { AvailabilityOptions } from './command-support.ts';
@@ -198,12 +199,15 @@ export function admitCommandText(text: unknown, { status = null, pending = false
   // MATCHPROP can only be refused (`matchprop.needs_two`). Either way the line is
   // answered here with the sentence that says what to do first.
   const requirement = SELECTION_REQUIREMENTS[id];
-  if (requirement && !selectionRequirementMet(id, status)) {
-    return {
-      kind: 'unavailable',
-      command,
-      reasonKey: status.documentLabel === null ? NO_DOCUMENT_KEY : requirement.reasonKey,
-    };
+  if (requirement) {
+    // A typed coordinate construction form relaxes the count check only; it
+    // still needs an open drawing to write into.
+    if (status.documentLabel === null) {
+      return { kind: 'unavailable', command, reasonKey: NO_DOCUMENT_KEY };
+    }
+    if (selectionRequirementApplies(id, argument) && !selectionRequirementMet(id, status)) {
+      return { kind: 'unavailable', command, reasonKey: requirement.reasonKey };
+    }
   }
   // `FIT` needs a host that can reframe **and** an open document to frame. It does
   // not need `entityCount`: that is a count, and a carrier may honestly not have

@@ -6,11 +6,14 @@
 //! already accepts and dispatches it through the ordinary host funnel. No second
 //! IPC and no second write path.
 //!
-//! The `REVCLOUD` modes AutoCAD captures interactively are **selection-based**
-//! here, exactly like the bare Object form: the current selection must be one
-//! `LWPOLYLINE`, and its vertices (or axis-aligned bounding box for `RECT`)
-//! supply the path. A missing or non-polyline selection is a stable named
-//! refusal and changes nothing.
+//! A `REVCLOUD` construction mode may carry typed coordinates (`RECT`,
+//! `POLY`/`POLYGONAL` and `FREEHAND`, each with an optional trailing `ARC
+//! <chord>` and `CLOSE` where the mode permits it); then the typed run is the
+//! whole input and the current selection is not read. Without coordinates the
+//! mode stays **selection-based**, exactly like the bare Object form: the
+//! current selection must be one `LWPOLYLINE`, and its vertices (or axis-aligned
+//! bounding box for `RECT`) supply the path. A missing or non-polyline selection
+//! on that form is a stable named refusal and changes nothing.
 //!
 //! `WIPEOUT POLYLINE` likewise takes its target from the one selected ref; the
 //! application still validates that it is a closed straight-segment polyline.
@@ -26,8 +29,8 @@ use super::commands::{
     invalid_textmask_argument_reason, invalid_txt2mtext_argument_reason,
     invalid_wipeout_argument_reason, parse_overkill_argument, parse_revcloud_argument,
     parse_textmask_argument, parse_txt2mtext_argument, parse_wipeout_argument, RevCloudArgument,
-    TextMaskArgument, Txt2MTextArgument, WipeoutArgument, OVERKILL_SELECTOR, REVCLOUD_SELECTOR,
-    TEXTMASK_SELECTOR, TXT2MTXT_SELECTOR, WIPEOUT_SELECTOR,
+    RevCloudConstruction, TextMaskArgument, Txt2MTextArgument, WipeoutArgument, OVERKILL_SELECTOR,
+    REVCLOUD_SELECTOR, TEXTMASK_SELECTOR, TXT2MTXT_SELECTOR, WIPEOUT_SELECTOR,
 };
 use super::CadSession;
 
@@ -112,6 +115,36 @@ impl CadSession {
                     },
                     arc_length: None,
                 }
+            }
+            RevCloudArgument::Construct {
+                mode,
+                points,
+                closed,
+                arc_length,
+            } => {
+                let mode = match mode {
+                    RevCloudConstruction::Rectangular => {
+                        let [first, second] = points.as_slice() else {
+                            return self.refuse_argument(invalid_revcloud_argument_reason(text));
+                        };
+                        RevisionCloudMode::Rectangular {
+                            first: *first,
+                            second: *second,
+                            reverse: false,
+                        }
+                    }
+                    RevCloudConstruction::Polygonal => RevisionCloudMode::Polygonal {
+                        points,
+                        closed,
+                        reverse: false,
+                    },
+                    RevCloudConstruction::Freehand => RevisionCloudMode::Freehand {
+                        points,
+                        closed,
+                        reverse: false,
+                    },
+                };
+                RevisionCloudOptions { mode, arc_length }
             }
             RevCloudArgument::Modify => {
                 let (target, points, _) = self.selected_polyline("revcloud")?;

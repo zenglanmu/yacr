@@ -11,6 +11,7 @@ import {
 import { isPositiveDecimal, isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isLayerStateSaveArgument } from './argument-3d-and-leader-grammar.ts';
 import { isMlineArgument } from './argument-extras-grammar.ts';
+import { isRevCloudArgument } from './argument-revcloud.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import {
   isCoordinatePair, isDecimalNumber, isFindArgument, isOneName, isPositiveSignedDecimal,
@@ -191,6 +192,16 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
   APERTURE: Object.freeze({ parse: isApertureArgument }),
   PTYPE: Object.freeze({ parse: isPtypeArgument }),
   REVCLOUDPROPERTIES: Object.freeze({ parse: isPositiveDecimal }),
+  /**
+   * `REVCLOUD <option>` (AutoCAD 2026): the mode/Arc-length line, plus the typed
+   * construction forms `RECT|RECTANGULAR <x1,y1> <x2,y2> [ARC <n>]`,
+   * `POLY|POLYGONAL <x1,y1> <x2,y2> [<x3,y3> …] [CLOSE] [ARC <n>]` and the same
+   * run for `FREEHAND`. Coordinates are optional: the no-coordinate forms keep
+   * the selection-derived path. The host grammar is the authority; this table
+   * only admits the line before IPC (and the selection gate is relaxed for the
+   * coordinate forms by `revCloudArgumentBuildsFromPoints`).
+   */
+  REVCLOUD: Object.freeze({ parse: isRevCloudArgument }),
   UNDEFINE: Object.freeze({ parse: isOneName }),
   REDEFINE: Object.freeze({ parse: isOneName }),
   LAYERSTATESAVE: Object.freeze({ parse: isLayerStateSaveArgument }),

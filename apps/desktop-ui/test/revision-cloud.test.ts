@@ -1,14 +1,17 @@
 // REVCLOUD user-facing surface (AutoCAD 2026, selection-based Object mode v1).
 //
-// The command takes `CommandPayload::None`: the one preselected closed
+// The bare command takes `CommandPayload::None`: the one preselected closed
 // straight-segment polyline is the whole input, and every edge becomes one
-// outward arc bulge. There is **no** interactive rectangular/polygonal draw mode,
-// no `Arc length` option and no object picking in v1, so the surface is an
-// ordinary selection-gated router command — never a draw tool with a capture.
+// outward arc bulge. There is **no** interactive rectangular/polygonal draw
+// capture behind the button, no object picking and no prompt. The typed line
+// also accepts coordinate construction forms (`RECT`/`POLY`/`FREEHAND` with
+// points, optional `CLOSE` and an optional `ARC <n>`); those build from the
+// typed points and need no selection.
 //
 // What this suite pins: the catalogue row, both draw-panel buttons, the
 // one-object selection requirement and its hint key, admission from the loaded
-// host vocabulary plus a selection, and both i18n keys.
+// host vocabulary plus a selection, the coordinate forms that bypass only the
+// count gate, and both i18n keys.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -17,6 +20,7 @@ import {
   isSupportedCommand,
   normalizeCommandText,
   selectionRequirement,
+  selectionRequirementApplies,
   selectionRequirementMet,
   setCommandCatalog,
   unavailableReasonKey,
@@ -126,6 +130,58 @@ test('REVCLOUD needs one selected object and words it in its own hint', () => {
   assert.equal(isSupportedCommand(ID), false);
   assert.equal(admitCommandText(ID, { status: selected(1) }).kind, 'unsupported');
   setCommandCatalog(HOST_NAMES);
+});
+
+test('coordinate construction forms are admitted with no selection', () => {
+  // The typed points are the whole input for RECT/POLY/FREEHAND, so the
+  // one-object gate must not apply even though the bare selector still needs it.
+  for (const line of [
+    'REVCLOUD RECT 0,0 10,10',
+    'REVCLOUD RECTANGULAR 0,0 10,10 ARC 2.5',
+    'REVCLOUD POLY 0,0 10,0 10,10 CLOSE',
+    'REVCLOUD POLYGONAL 0,0 10,0 10,10 CLOSE ARC 1',
+    'REVCLOUD FREEHAND 0,0 10,0 10,10',
+    'REVCLOUD FREEHAND 0,0 10,0 10,10 CLOSE ARC 1.5',
+  ]) {
+    const admission = admitCommandText(line, { status: selected(0) });
+    assert.equal(admission.kind, 'admitted', `${line}: ${JSON.stringify(admission)}`);
+    assert.equal(admission.command, line);
+    assert.equal(selectionRequirementApplies(ID, line.slice(ID.length + 1)), false, line);
+    // Relaxing the count never invents a drawing: the document gate stays.
+    const noDocument = admitCommandText(line, { status: NO_DOCUMENT });
+    assert.equal(noDocument.kind, 'unavailable', line);
+    assert.equal(noDocument.reasonKey, 'plot.no_document', line);
+  }
+
+  // Bare/OBJECT/ARC/MODIFY still read the selection and keep the gate.
+  for (const line of ['REVCLOUD', 'REVCLOUD OBJECT', 'REVCLOUD ARC 1', 'REVCLOUD MODIFY']) {
+    const admission = admitCommandText(line, { status: selected(0) });
+    assert.equal(admission.kind, 'unavailable', line);
+    assert.equal(admission.reasonKey, HINT_KEY, line);
+  }
+  assert.equal(selectionRequirementApplies(ID, null), true, 'bare REVCLOUD');
+  assert.equal(selectionRequirementApplies(ID, 'OBJECT'), true);
+  assert.equal(selectionRequirementApplies(ID, 'ARC 1'), true);
+  assert.equal(selectionRequirementApplies(ID, 'MODIFY'), true);
+  assert.equal(selectionRequirementApplies('MATCHPROP', '0,0'), true, 'other rows untouched');
+});
+
+test('malformed coordinate forms are refused before IPC', () => {
+  for (const line of [
+    'REVCLOUD RECT 0,0',
+    'REVCLOUD RECT 0,0 nope',
+    'REVCLOUD RECT 0,0 10,10 20,20',
+    'REVCLOUD RECT 0,0 10,10 ARC 0',
+    'REVCLOUD RECT 0,0 10,10 ARC',
+    'REVCLOUD POLY 0,0',
+    'REVCLOUD POLY 0,0 10,10 ARC 1 CLOSE',
+    'REVCLOUD FREEHAND 0,0 10,10 BOGUS',
+    'REVCLOUD STYLE WEIRD',
+  ]) {
+    const admission = admitCommandText(line, { status: selected(1) });
+    assert.equal(admission.kind, 'unsupported', `${line}: ${JSON.stringify(admission)}`);
+    assert.equal(admission.reasonKey, 'command.unsupported', line);
+  }
 });
 
 test('both catalogs carry the label and the Object-mode v1 hint', () => {

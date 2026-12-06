@@ -23,6 +23,10 @@
 //! * `REVCLOUD ARC <positive decimal>` (chord length), `OBJECT`,
 //!   `RECT|RECTANGULAR`, `POLY|POLYGONAL`, `FREEHAND`,
 //!   `STYLE NORMAL|CALLIGRAPHY`, `MODIFY`;
+//! * the coordinate construction forms
+//!   `REVCLOUD RECT|RECTANGULAR <x1,y1> <x2,y2> [ARC <positive decimal>]`,
+//!   `REVCLOUD POLY|POLYGONAL <x1,y1> <x2,y2> [<x3,y3> …] [CLOSE]
+//!   [ARC <positive decimal>]` and the same run for `FREEHAND`;
 //! * `WIPEOUT FRAMES ON|OFF|DISPLAY` (`DISPLAY` = display but not plot) and
 //!   `WIPEOUT POLYLINE [ERASE YES|NO]`;
 //! * `TEXTMASK OFFSET <non-negative decimal>` and
@@ -30,12 +34,18 @@
 //! * `TXT2MTXT COMBINE|SEPARATE`, `ORDER TOPDOWN|SELECT`, `WRAP`, `UNIFORM`.
 //!
 //! The `REVCLOUD` modes that AutoCAD captures interactively (`RECT`/`POLY`/
-//! `FREEHAND`/`MODIFY`) are selection-based in this build: the current
-//! selection must be exactly one `LWPOLYLINE`, whose vertices (or axis-aligned
-//! bounding box for `RECT`) supply the path. A missing/unsupported selection is
-//! a stable named refusal, never a fabricated point.
+//! `FREEHAND`/`MODIFY`) are either typed (`RECT <x1,y1> <x2,y2>`, a
+//! `POLY`/`FREEHAND` vertex run with optional `CLOSE`, and an optional trailing
+//! `ARC <chord>` in any of them) or, when no coordinates are typed, selection-
+//! based: the current selection must be exactly one `LWPOLYLINE`, whose vertices
+//! (or axis-aligned bounding box for `RECT`) supply the path. A missing/
+//! unsupported selection on the no-coordinate form is a stable named refusal,
+//! never a fabricated point.
 
 use cad_app::{OverkillSettings, RevCloudStyle, TextMaskKind, TextOrder, WipeoutFrames};
+use cad_domain::Point3;
+
+use super::draw2::parse_point;
 
 /// `OVERKILL <option>`: the Delete Duplicate Objects option line.
 pub const OVERKILL_SELECTOR: &str = "OVERKILL";
@@ -57,17 +67,39 @@ pub const TXT2MTXT_SELECTOR: &str = "TXT2MTXT";
 pub enum RevCloudArgument {
     /// `OBJECT` or `ARC <chord>`: convert the one selected path.
     Object { arc_length: Option<f64> },
-    /// `RECT` / `RECTANGULAR`: a cloud around the selection's bounding box.
+    /// No-coordinate `RECT` / `RECTANGULAR`: a cloud around the selection's
+    /// bounding box (kept for the pre-coordinate selection-based form).
     Rectangular,
-    /// `POLY` / `POLYGONAL`: a cloud through the selected path's vertices.
+    /// No-coordinate `POLY` / `POLYGONAL`: a cloud through the selected path's
+    /// vertices.
     Polygonal,
-    /// `FREEHAND`: a cloud through the selected path's vertices.
+    /// No-coordinate `FREEHAND`: a cloud through the selected path's vertices.
     Freehand,
+    /// A construction mode with typed coordinates, e.g.
+    /// `RECT 0,0 10,10 ARC 2`. The points and the optional chord are the whole
+    /// input; the current selection is never read.
+    Construct {
+        mode: RevCloudConstruction,
+        points: Vec<Point3>,
+        closed: bool,
+        arc_length: Option<f64>,
+    },
     /// `STYLE NORMAL|CALLIGRAPHY`: the cloud style (Calligraphy is refused by
     /// the command layer, which has no style field).
     Style(RevCloudStyle),
     /// `MODIFY`: re-cloud the selected cloud and open it at its first vertex.
     Modify,
+}
+
+/// The construction mode of a coordinate-form `REVCLOUD`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RevCloudConstruction {
+    /// `RECT` / `RECTANGULAR <x1,y1> <x2,y2>`: two opposite corners.
+    Rectangular,
+    /// `POLY` / `POLYGONAL <x1,y1> <x2,y2> …`: a vertex run.
+    Polygonal,
+    /// `FREEHAND <x1,y1> <x2,y2> …`: a point run.
+    Freehand,
 }
 
 /// One parsed `WIPEOUT` argument.
@@ -210,32 +242,114 @@ pub fn parse_overkill_argument(argument: &str) -> Option<OverkillSettings> {
     Some(settings)
 }
 
-/// Parse the `REVCLOUD` argument: one typed mode/option.
+/// Parse the `REVCLOUD` argument: one typed mode/option, or a coordinate
+/// construction run.
+///
+/// The no-coordinate keywords keep their exact previous meaning (the selection
+/// supplies the path). A construction keyword followed by tokens is a
+/// coordinate form: `RECT` takes exactly two `x,y` corners, `POLY`/`FREEHAND`
+/// take two or more `x,y` vertices with an optional `CLOSE` and an optional
+/// trailing `ARC <chord>`. Any other token order (a duplicate keyword, `CLOSE`
+/// after `ARC`, a keyword without its value, a coordinate in a non-coordinate
+/// slot) is outside the grammar and returns `None`.
 pub fn parse_revcloud_argument(argument: &str) -> Option<RevCloudArgument> {
-    let text = argument.trim();
-    let (keyword, rest) = match text.find([' ', '\t']) {
-        Some(index) => (&text[..index], text[index..].trim()),
-        None => (text, ""),
-    };
+    let tokens: Vec<&str> = argument.split_whitespace().collect();
+    let (keyword, rest) = tokens.split_first()?;
     match keyword.to_ascii_uppercase().as_str() {
         "OBJECT" if rest.is_empty() => Some(RevCloudArgument::Object { arc_length: None }),
         "ARC" => {
-            let chord = super::parse_positive_decimal(rest)?;
+            let [chord] = rest else { return None };
+            let chord = super::parse_positive_decimal(chord)?;
             Some(RevCloudArgument::Object {
                 arc_length: Some(chord),
             })
         }
-        "RECT" | "RECTANGULAR" if rest.is_empty() => Some(RevCloudArgument::Rectangular),
-        "POLY" | "POLYGONAL" if rest.is_empty() => Some(RevCloudArgument::Polygonal),
-        "FREEHAND" if rest.is_empty() => Some(RevCloudArgument::Freehand),
-        "STYLE" => match rest.to_ascii_uppercase().as_str() {
-            "NORMAL" => Some(RevCloudArgument::Style(RevCloudStyle::Normal)),
-            "CALLIGRAPHY" => Some(RevCloudArgument::Style(RevCloudStyle::Calligraphy)),
-            _ => None,
-        },
+        "RECT" | "RECTANGULAR" => parse_revcloud_rectangular(rest),
+        "POLY" | "POLYGONAL" => parse_revcloud_run(rest, RevCloudConstruction::Polygonal),
+        "FREEHAND" => parse_revcloud_run(rest, RevCloudConstruction::Freehand),
+        "STYLE" => {
+            let [style] = rest else { return None };
+            match style.to_ascii_uppercase().as_str() {
+                "NORMAL" => Some(RevCloudArgument::Style(RevCloudStyle::Normal)),
+                "CALLIGRAPHY" => Some(RevCloudArgument::Style(RevCloudStyle::Calligraphy)),
+                _ => None,
+            }
+        }
         "MODIFY" if rest.is_empty() => Some(RevCloudArgument::Modify),
         _ => None,
     }
+}
+
+/// `RECT|RECTANGULAR [<x1,y1> <x2,y2> [ARC <chord>]]`.
+fn parse_revcloud_rectangular(tokens: &[&str]) -> Option<RevCloudArgument> {
+    if tokens.is_empty() {
+        // The selection-derived pre-coordinate form.
+        return Some(RevCloudArgument::Rectangular);
+    }
+    let (points, arc_length) = match tokens {
+        [first, second] => (vec![parse_point(first)?, parse_point(second)?], None),
+        [first, second, arc, chord] if arc.eq_ignore_ascii_case("ARC") => (
+            vec![parse_point(first)?, parse_point(second)?],
+            Some(super::parse_positive_decimal(chord)?),
+        ),
+        _ => return None,
+    };
+    Some(RevCloudArgument::Construct {
+        mode: RevCloudConstruction::Rectangular,
+        points,
+        closed: false,
+        arc_length,
+    })
+}
+
+/// `POLY|POLYGONAL|FREEHAND [<x1,y1> <x2,y2> [<x3,y3> …] [CLOSE]
+/// [ARC <chord>]]`.
+fn parse_revcloud_run(tokens: &[&str], mode: RevCloudConstruction) -> Option<RevCloudArgument> {
+    if tokens.is_empty() {
+        // The selection-derived pre-coordinate form.
+        return Some(match mode {
+            RevCloudConstruction::Polygonal => RevCloudArgument::Polygonal,
+            RevCloudConstruction::Freehand => RevCloudArgument::Freehand,
+            RevCloudConstruction::Rectangular => return None,
+        });
+    }
+    let mut points = Vec::new();
+    let mut index = 0;
+    while let Some(token) = tokens.get(index) {
+        let Some(point) = parse_point(token) else {
+            break;
+        };
+        points.push(point);
+        index += 1;
+    }
+    if points.len() < 2 {
+        return None;
+    }
+    let mut closed = false;
+    if tokens
+        .get(index)
+        .is_some_and(|token| token.eq_ignore_ascii_case("CLOSE"))
+    {
+        closed = true;
+        index += 1;
+    }
+    let arc_length = match tokens.get(index) {
+        None => None,
+        Some(arc) if arc.eq_ignore_ascii_case("ARC") => {
+            let chord = tokens.get(index + 1)?;
+            if index + 2 != tokens.len() {
+                return None;
+            }
+            Some(super::parse_positive_decimal(chord)?)
+        }
+        Some(_) => return None,
+    };
+    Some(RevCloudArgument::Construct {
+        mode,
+        points,
+        closed,
+        arc_length,
+    })
 }
 
 /// Parse the `WIPEOUT` argument: Frames or Polyline.
@@ -333,7 +447,10 @@ pub fn invalid_revcloud_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (REVCLOUD needs ARC <positive decimal>, OBJECT, \
          RECT|RECTANGULAR, POLY|POLYGONAL, FREEHAND, STYLE NORMAL|CALLIGRAPHY or MODIFY; \
-         RECT/POLY/FREEHAND/MODIFY take the one selected LWPOLYLINE as the path)",
+         RECT|RECTANGULAR <x1,y1> <x2,y2> [ARC <positive decimal>], \
+         POLY|POLYGONAL <x1,y1> <x2,y2> [<x3,y3> ...] [CLOSE] [ARC <positive decimal>] and \
+         the same run for FREEHAND build from typed coordinates; the no-coordinate forms \
+         take the one selected LWPOLYLINE as the path)",
         text.trim()
     )
 }

@@ -12,13 +12,18 @@ use super::super::super::commands::{
     invalid_textmask_argument_reason, invalid_txt2mtext_argument_reason,
     invalid_wipeout_argument_reason, parse_overkill_argument, parse_revcloud_argument,
     parse_textmask_argument, parse_txt2mtext_argument, parse_wipeout_argument, RevCloudArgument,
-    TextMaskArgument, Txt2MTextArgument, WipeoutArgument, OVERKILL_SELECTOR, REVCLOUD_SELECTOR,
-    TEXTMASK_SELECTOR, TXT2MTXT_SELECTOR, WIPEOUT_SELECTOR,
+    RevCloudConstruction, TextMaskArgument, Txt2MTextArgument, WipeoutArgument, OVERKILL_SELECTOR,
+    REVCLOUD_SELECTOR, TEXTMASK_SELECTOR, TXT2MTXT_SELECTOR, WIPEOUT_SELECTOR,
 };
 use super::super::super::*;
 use super::super::test_support::*;
 
 use cad_app::{OverkillSettings, RevCloudStyle, TextMaskKind, TextOrder, WipeoutFrames};
+use cad_domain::Point3;
+
+fn point(x: f64, y: f64) -> Point3 {
+    Point3 { x, y, z: 0.0 }
+}
 
 fn fresh_session() -> CadSession {
     session(Rc::new(FakeFiles {
@@ -144,6 +149,113 @@ fn revcloud_grammar_builds_each_mode_and_rejects_bad_chords() {
     }
     let reason = invalid_revcloud_argument_reason("REVCLOUD BOGUS");
     assert!(reason.contains("REVCLOUD needs ARC"), "{reason}");
+}
+
+#[test]
+fn revcloud_coordinate_grammar_builds_rectangular_polygonal_and_freehand_runs() {
+    assert_eq!(
+        parse_revcloud_argument("RECT 0,0 10,10"),
+        Some(RevCloudArgument::Construct {
+            mode: RevCloudConstruction::Rectangular,
+            points: vec![point(0.0, 0.0), point(10.0, 10.0)],
+            closed: false,
+            arc_length: None,
+        })
+    );
+    assert_eq!(
+        parse_revcloud_argument("RECTANGULAR 0,0 10,10 ARC 2.5"),
+        Some(RevCloudArgument::Construct {
+            mode: RevCloudConstruction::Rectangular,
+            points: vec![point(0.0, 0.0), point(10.0, 10.0)],
+            closed: false,
+            arc_length: Some(2.5),
+        })
+    );
+    assert_eq!(
+        parse_revcloud_argument("POLY 0,0 10,0 10,10 CLOSE"),
+        Some(RevCloudArgument::Construct {
+            mode: RevCloudConstruction::Polygonal,
+            points: vec![point(0.0, 0.0), point(10.0, 0.0), point(10.0, 10.0)],
+            closed: true,
+            arc_length: None,
+        })
+    );
+    assert_eq!(
+        parse_revcloud_argument("POLYGONAL 0,0 10,0 10,10 CLOSE ARC 1"),
+        Some(RevCloudArgument::Construct {
+            mode: RevCloudConstruction::Polygonal,
+            points: vec![point(0.0, 0.0), point(10.0, 0.0), point(10.0, 10.0)],
+            closed: true,
+            arc_length: Some(1.0),
+        })
+    );
+    assert_eq!(
+        parse_revcloud_argument("FREEHAND 0,0 10,0 10,10"),
+        Some(RevCloudArgument::Construct {
+            mode: RevCloudConstruction::Freehand,
+            points: vec![point(0.0, 0.0), point(10.0, 0.0), point(10.0, 10.0)],
+            closed: false,
+            arc_length: None,
+        })
+    );
+    assert_eq!(
+        parse_revcloud_argument("FREEHAND 0,0 10,0 10,10 CLOSE ARC 1.5").and_then(|parsed| {
+            match parsed {
+                RevCloudArgument::Construct {
+                    arc_length, closed, ..
+                } => Some((closed, arc_length)),
+                _ => None,
+            }
+        }),
+        Some((true, Some(1.5)))
+    );
+
+    for refused in [
+        "RECT 0,0",
+        "RECT 0,0 10,10 20,20",
+        "RECT 0,0 10,10 CLOSE",
+        "RECT 0,0 10,10 ARC 0",
+        "RECT 0,0 10,10 ARC",
+        "RECT 0,0 10,10 ARC 1 ARC 2",
+        "POLY 0,0",
+        "POLY 0,0 CLOSE",
+        "POLY 0,0 10,10 ARC",
+        "POLY 0,0 10,10 ARC 1 CLOSE",
+        "POLY 0,0 10,10 CLOSE CLOSE",
+        "POLY 0,0 10,10 BOGUS",
+        "FREEHAND 0,0 10,10 BOGUS",
+    ] {
+        assert_eq!(parse_revcloud_argument(refused), None, "{refused:?}");
+    }
+}
+
+#[test]
+fn revcloud_coordinate_rect_builds_without_a_selection() {
+    let session = fresh_session();
+    let text = "REVCLOUD RECT 0,0 10,10";
+    assert_eq!(
+        typed_command_argument(text),
+        Some((REVCLOUD_SELECTOR, "RECT 0,0 10,10")),
+        "the coordinate form is an argument of the REVCLOUD selector"
+    );
+    let before = session
+        .snapshot(None, None, 0)
+        .entity_count
+        .expect("the demo document has an entity count");
+    session
+        .command(text)
+        .expect("a coordinate RECT needs no selection");
+    let after = session
+        .snapshot(None, None, 0)
+        .entity_count
+        .expect("the demo document has an entity count");
+    assert_eq!(after, before + 1, "the rectangular cloud was created");
+    assert_eq!(recorded(&session), vec!["REVCLOUD".to_string()]);
+
+    // The same cloud without coordinates keeps the selection-based path: an
+    // empty selection is a stable refusal, never a fabricated rectangle.
+    let error = session.command("REVCLOUD RECT").unwrap_err();
+    assert!(error.contains("revcloud.selection"), "{error}");
 }
 
 #[test]

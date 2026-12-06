@@ -402,7 +402,11 @@ fn tokens(argument: &str) -> Vec<&str> {
 }
 
 /// `x,y` with two finite signed plain decimals. `z` is the flat work plane's 0.
-fn parse_point(token: &str) -> Option<Point3> {
+///
+/// Shared with the other point-list grammars (the agent/modify batches and
+/// `REVCLOUD`'s coordinate construction forms) so the wire has exactly one
+/// `x,y` parser.
+pub(crate) fn parse_point(token: &str) -> Option<Point3> {
     let (x, y) = token.split_once(',')?;
     if y.contains(',') {
         return None;

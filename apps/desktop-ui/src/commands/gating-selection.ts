@@ -76,7 +76,10 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // is picked interactively). The table states a minimum of one — the host is
   // what refuses a selection of two or a non-polyline by name — and the sentence
   // is the command's own hint, so the disabled button and the refusal describe
-  // the same rule once.
+  // the same rule once. The typed coordinate construction forms
+  // (`RECT`/`POLY`/`FREEHAND` with points) build from those points and bypass
+  // only this count check (`selectionRequirementApplies`); the bare button and
+  // `OBJECT`/`ARC`/`MODIFY` keep it.
   REVCLOUD: Object.freeze({ count: 1, reasonKey: 'draw.kind.revcloud.hint' }),
   // REVERSE (AutoCAD 2026) reverses at least one selected object; the host
   // refuses an empty selection by name (`reverse.selection`). The table minimum

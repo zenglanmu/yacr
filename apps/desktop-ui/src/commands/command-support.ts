@@ -6,6 +6,7 @@ import {
 } from './gating.ts';
 import type { CommandStatusView, SelectionRequirement } from './gating.ts';
 import { normalizeCommandText } from './command-text.ts';
+import { revCloudArgumentBuildsFromPoints } from './argument-revcloud.ts';
 
 /** The status/pending slice the admission rules read. */
 export interface AvailabilityOptions {
@@ -57,6 +58,23 @@ export function selectionRequirementMet(
   if (!requirement || !status) return true;
   if (status.documentLabel === null) return false;
   return selectionCount(status.selection) >= requirement.count;
+}
+
+/**
+ * Whether `id`'s selection requirement applies to this typed line.
+ *
+ * Only `REVCLOUD`'s coordinate construction forms relax the gate: `RECT`,
+ * `POLY`/`POLYGONAL` and `FREEHAND` with typed points build their path from
+ * those points and read no selection. The bare and `OBJECT`/`ARC`/`MODIFY`
+ * forms still take the one selected `LWPOLYLINE`, so they keep the requirement.
+ * Every other command is unaffected.
+ */
+export function selectionRequirementApplies(
+  id: unknown,
+  argument: string | null | undefined,
+): boolean {
+  const name = normalizeCommandText(id);
+  return !(name === 'REVCLOUD' && revCloudArgumentBuildsFromPoints(argument ?? null));
 }
 
 /** Whether `id` is one of the chrome-local selectors (`LOCAL_CHROME_COMMANDS`). */
