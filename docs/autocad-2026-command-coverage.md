@@ -70,6 +70,15 @@
 > 成员 ref 对编辑命令仍只读。计数不变：`HATCHEDIT` 仍完整，`TEXTMASK`、`QSELECT`、`FILTER` 仍有写明界。
 > 证据仅 Linux Rust 契约，GUI/GPU/像素/真机 NOT VERIFIED。
 
+> **2026-12-06 增补（属性文件与 ViewCube 手势收口，计数不变）**：`ATTOUT <path.csv>` / `ATTIN <path.csv>`
+> 接线为真实文件通道——RFC4180 CSV（`block,entity,tag,value`），经宿主 `write_named_file`/`read_named_file`；
+> `ATTOUT` 只读、Viewer-legal，`ATTIN` 整文件校验后用一个事务应用（一次修订/一步撤销），未知实体/块/tag、
+> 重复行与坏文件写前拒绝；无文件系统按 `unsupported-runtime: attout`/`attin` 拒绝。只接受 `.csv`、
+> 不生成 AutoCAD 提取模板、不特判 `constant` 标记，故两者仍为**部分实现**；`ATTEXT`/`-ATTEXT`/`EATTEXT`/
+> `-EATTEXT` 保持具名拒绝。`cad_orbit` 新增可选 `phase begin/update/end`：ViewCube 拖拽结束即收口一次
+> 导航历史段（`VIEWBACK`/`VIEWFORWARD`），未知 phase 按 `orbit.unknown_phase` 拒绝；pinch 仍无 phase。
+> 证据仅 Linux Rust/前端契约，GUI/GPU/像素/真机与其它载体 NOT VERIFIED。
+
 ## 状态口径
 
 - **已实现**：可键入的命令路径存在，行为落库/落会话状态；未支持选项显式拒绝。
@@ -348,6 +357,7 @@
 | M5 其他面板 | 发布/传递/标准/CUI/点云/PDF 底图 | 分析完成；多数是 `L`/架构级缺口，按 ADR/子系统逐个评估 |
 | M1v 2D 收口/接线（2026-12-06） | `SELECTSIMILAR` 默认与图层属性、`SSX FLAG`、`REVCLOUD` typed 坐标、`GEOMCONSTRAINT CONCENTRIC` + 两点 `DIMCONSTRAINT ALIGNED/DISTANCE`、UI 接线（CLASSICGROUP/机械/概念） | **已合并**（无 complete 计数变化；`CLASSICGROUP` 面板仍 partial，缺 `GROUPEDIT ADD` 当前选择；两 LINE 距离仍具名拒绝） |
 | M1w 2D 收口 II（2026-12-06） | `HATCHEDIT` 图纸布局、`TEXTMASK MASK SOLID` + `WIPEOUT FRAME`、`QSELECT`/`FILTER` 块实例成员 | **已合并**（无 complete 计数变化；`TEXTMASK` 的 `3dface` 与 `QSELECT`/`FILTER` 的自定义特性仍 partial） |
+| M1x 属性文件/导航（2026-12-06） | `ATTOUT`/`ATTIN` CSV 文件通道；`cad_orbit` phase 收口 ViewCube 拖拽 | **已合并**（无 complete 计数变化；`ATTOUT`/`ATTIN` 仍 partial：仅 `.csv`、无提取模板、不特判 constant；pinch 仍无 phase） |
 
 **已明确的诚实缺口**：`ARCHIVE`、`STANDARDS`、`CHECKSTANDARDS`、全部 `CUI*`、`CUSTOMIZE` 仍是
 架构级未建模（sheet set / DWS / CUIx），不得靠改状态凑数；点云/PDF 内容与约束求解器属于新子系统，
@@ -520,9 +530,9 @@
 | `ATTDISP` | 完整实现 | Normal/On/Off 显示模式；值由实例展开绘制（constant 恒显），不写库/不升修订；出图用 Normal。 |
 | `ATTEDIT` | 完整实现 | 单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝；一条事务。 |
 | `ATTEXT` | 部分实现 | 具名拒绝（`attext.unsupported`）：本构建无块属性模型。 |
-| `ATTIN` | 部分实现 | 具名拒绝（`attin.unsupported`）：本构建无块属性模型。 |
+| `ATTIN` | 部分实现 | `ATTIN <path.csv>`：经宿主 `read_named_file` 读 RFC4180 CSV（表头 `block,entity,tag,value`），整文件先校验（表头/重复/实体/块名/tag），再以一个 `AttributeCommand::Import` 事务应用全部值（一次修订/一步撤销）；未知实体/块/tag、重复行、坏文件写前拒绝；无文件系统 `unsupported-runtime: attin` | 只写 `INSERT` 上已存在的值 tag（缺 tag 不物化）；不特判 `constant` 标记；只接受 `.csv`（AutoCAD `.txt` 拼写按 `attin.path` 拒绝）；无对话框 |
 | `ATTIPEDIT` | 完整实现 | 单选 INSERT 的值编辑。 |
-| `ATTOUT` | 部分实现 | 具名拒绝（`attout.unsupported`）：本构建无块属性模型。 |
+| `ATTOUT` | 部分实现 | `ATTOUT <path.csv>`：导出预选顶层 `INSERT` 的全部块属性为 RFC4180 CSV（表头 `block,entity,tag,value`，entity 为十进制实体 id）；经宿主 `write_named_file` 写盘，只读、Viewer-legal；无选择/非 INSERT/无属性/坏路径具名拒绝；无文件系统 `unsupported-runtime: attout` | 只接受 `.csv`（AutoCAD `.txt` 拼写按 `attout.path` 拒绝）；不生成 AutoCAD 属性提取模板格式；无对话框 |
 | `ATTREDEF` | 完整实现 | 重定义块属性并显式重写所有引用值；一条事务/一步撤销。 |
 | `ATTSYNC` | 完整实现 | 把块定义属性同步到所有引用（显式写值）；裸命令报告/同步选择。 |
 | `AUDIT` | 已实现 | `Fix any errors detected? [Yes/No]`（默认 No）+ 分段报告（头变量/块定义/Pass 1/2/`Total errors found N fixed M`）；只修复 `validate_entity` 可证明可修复的行（ObjectId 归一、非法 TEXT wrap→None），一条事务；修复不可撤销（`audit.repairs_not_undoable`）；`AUDITCTL` 属宿主文件 I/O 全局 |
@@ -1264,13 +1274,13 @@
 | `VBASTMT` | 部分实现 | 具名拒绝（`vbastmt.unsupported: no VBA runtime/IDE`）。 |
 | `VBAUNLOAD` | 部分实现 | 具名拒绝（`vbaunload.unsupported: no VBA runtime`）。 |
 | `VIEW` | 完整实现 | `SAVE/RESTORE/LIST/DELETE <name>`；命名视图持久化到文档 `tables/views.json`（minor 18：相机 + 2D/3D 模式 + 保存的 2D 相机 + 工作平面 + 活动空间），上限 32，第 33 个按 `view.cap_exceeded` 拒绝且不驱逐；`SAVE`/`DELETE` 一条事务/一步撤销；DXF/DWG `VIEW` 表经 acadrust 导入导出，世界高度↔像素比例转换按行报告 |
-| `VIEWBACK` | 部分实现 | 复用每视口后退栈；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束；离散命令开启新段）；空栈为 `view.back.empty` no-op；剩余缺口：ViewCube `cad_orbit` 拖拽没有结束信号（两次拖拽间无其它命令会合并），pinch 无起止边界、按连续导航不记录 |
+| `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；**2026-12-06**：ViewCube 的 `cad_orbit` 带 `phase begin/update/end`，拖拽结束即收口一次历史段；空栈为 `view.back.empty` no-op | 剩余缺口：pinch 无起止边界、按连续导航不记录；原生指针手势仍靠下一条命令收口 |
 | `VIEWBASE` | 部分实现 | 具名拒绝（`viewbase.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWCOMPONENT` | 部分实现 | 具名拒绝（`viewcomponent.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWDETAIL` | 部分实现 | 具名拒绝（`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWDETAILSTYLE` | 部分实现 | 具名拒绝（`viewdetailstyle.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWEDIT` | 部分实现 | 具名拒绝（`viewedit.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
-| `VIEWFORWARD` | 部分实现 | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；不再有“独立引擎”偏离；剩余缺口同 `VIEWBACK`（ViewCube 拖拽无结束信号、pinch 连续手势不记录） |
+| `VIEWFORWARD` | 部分实现 | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；ViewCube 拖拽由 `cad_orbit` phase 结束信号收口（2026-12-06） | 剩余缺口同 `VIEWBACK`：pinch 连续手势仍不记录；原生指针手势靠下一条命令收口 |
 | `VIEWGO` | 完整实现 | 与 `VIEW RESTORE` 同一持久化恢复路径；未知名称按 `view.unknown` 拒绝 |
 | `VIEWPLAY` | 部分实现 | 具名拒绝（`viewplay.unsupported: no named-view animation model`）。 |
 | `VIEWPLOTDETAILS` | 部分实现 | 具名拒绝（`viewplotdetails.unsupported`）：无打印详细信息模型。 |

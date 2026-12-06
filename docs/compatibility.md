@@ -1111,8 +1111,8 @@ Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增
 | `VIEW` | **完整实现** | `SAVE/RESTORE/LIST/DELETE <name>`；命名视图持久化到文档 `tables/views.json`（`.ymodel` minor 18：相机+2D/3D 模式+保存的 2D 相机+工作平面+活动空间），名称不区分大小写；上限 32，第 33 个按 `view.cap_exceeded` 拒绝且不驱逐；`SAVE`/`DELETE` 一条事务/一步撤销，`RESTORE` 只应用会话相机/空间；Viewer 下 `SAVE`/`DELETE` 按 `PermissionDenied` 拒绝（`RESTORE`/`LIST` 仍可用） | 无 View 对话框/缩略图（构建级全局范围）；DXF/DWG `VIEW` 表经 acadrust 导入导出，源只存世界高度 ⇒ 正交比例按 `height/1000` 转换并逐行报告 `import/export.view_camera_approximated`；无布局名的 paper-space 行按 `import.view_paper_space_unresolved` 跳过 |
 | `-VIEW` | **完整实现** | `VIEW` 的别名（同一 `CommandId`/路径/持久化表） | 无命令行选项提示差异 |
 | `VIEWGO` | **完整实现** | `VIEWGO <name>`；走与 `VIEW RESTORE` 相同的持久化恢复路径，未知名 `view.unknown` | 无自动补全/对话框 |
-| `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；空栈为 `view.back.empty` no-op | 剩余缺口：ViewCube `cad_orbit` 拖拽没有结束信号（两次拖拽间无其它命令会合并）；pinch 无起止边界、按连续导航不记录 |
-| `VIEWFORWARD` | 部分实现 | 从同一后退/前进历史的前进栈（上限 16）弹出并回记后退项；空栈为 `view.forward.empty` | 与 `VIEWBACK` 相同的 ViewCube/pinch 边界；不再有独立引擎偏离（与 `ZOOM PREVIOUS` 共用历史） |
+| `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；ViewCube 的 `cad_orbit` phase `begin/update/end` 在拖拽结束时收口；空栈为 `view.back.empty` no-op | pinch 仍无起止边界、按连续导航不记录；原生指针手势靠下一条命令收口 |
+| `VIEWFORWARD` | 部分实现 | 从同一后退/前进历史的前进栈（上限 16）弹出并回记后退项；空栈为 `view.forward.empty` | 与 `VIEWBACK` 相同：pinch 连续手势不记录；ViewCube 已收口 |
 | `VPOINT` | 部分实现 | 向量或 `TOP/BOTTOM/FRONT/BACK/LEFT/RIGHT`；标准词复用标准视图路径，向量进入 3D 透视方向；零/非有限向量按 `vpoint.invalid_vector` 拒绝；不改模型 | 无 `Rotate`/`Set UCS` 等子选项；向量形式的相机距离/目标沿用现有 3D 进入规则 |
 
 > **证据边界**：以上 10 条只有 Rust 契约测试与前端纯函数/结构测试；**没有** GUI、像素、真实 GPU、
@@ -1871,8 +1871,8 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `ATTEDIT` | **完整实现**：单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝 | 无属性对话框；不处理嵌套实例成员 |
 | `-ATTEDIT` | **完整实现**：`ATTEDIT` 的命令行拼写，作用于该块全部 INSERT | 同上 |
 | `ATTIPEDIT` | **完整实现**：单选 INSERT 的值编辑 | 无对话框 |
-| `ATTIN` | **部分实现（具名拒绝）**：`attin.unsupported: importing attributes from an external file is not implemented`（属性模型已存在，缺的是宿主文件读取通道） | 同上 |
-| `ATTOUT` | **部分实现（具名拒绝）**：`attout.unsupported: exporting attributes to an external file is not implemented` | 同上 |
+| `ATTIN` | **部分实现**：`ATTIN <path.csv>` 经宿主 `read_named_file` 读 RFC4180 CSV（表头 `block,entity,tag,value`），整文件校验后用 `AttributeCommand::Import` 一次事务应用全部值（一次修订/一步撤销）；未知实体/块/tag、重复行、坏文件写前拒绝；无文件系统 `unsupported-runtime: attin` | 只写已存在的值 tag（不物化缺 tag）；不特判 `constant` 标记；只接受 `.csv`；无对话框 | Rust 契约；宿主文件通道 native-only；Web/真机 NOT VERIFIED |
+| `ATTOUT` | **部分实现**：`ATTOUT <path.csv>` 导出预选顶层 `INSERT` 的全部属性为同一 CSV；经宿主 `write_named_file` 写盘，只读、Viewer-legal；无选择/非 INSERT/无属性/坏路径具名拒绝；无文件系统 `unsupported-runtime: attout` | 只接受 `.csv`；不生成 AutoCAD 提取模板；无对话框 | 同上 |
 | `ATTEXT` | **部分实现（具名拒绝）**：`attext.unsupported: attribute extraction to a template/file is not implemented` | 同上 |
 | `-ATTEXT` | **部分实现（具名拒绝）**：`-attext.unsupported: attribute extraction to a template/file is not implemented` | 同上 |
 | `EATTEDIT` | **完整实现**：多选 INSERT 的值 + 块局部位置/字高/旋转编辑；一条事务/一步撤销 | Enhanced Attribute Editor 对话框属全局范围 |
