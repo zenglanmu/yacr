@@ -35,8 +35,9 @@ import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
 import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
-  isGroupEditArgument, isImageAdjustArgument, isOneName, isPositiveSignedDecimal,
-  isTableCreateArgument, isTableEditArgument, parsePageSetupArgument,
+  isGroupEditArgument, isImageAdjustArgument, isMaterialArgument, isOneName,
+  isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument, isTableEditArgument,
+  parsePageSetupArgument,
 } from './argument-command-predicates.ts';
 
 /** The parser for the one typed-argument form a selector accepts. */
@@ -404,6 +405,13 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `NEWVIEW <name>` / `NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>`: the typed
   // named-view form. Appended last so no shipped row moves.
   NEWVIEW: NEWVIEW_ARGUMENT_SPEC,
+  // `PAINT <name>` and `MATERIAL <name> …` are dispatched by the concept
+  // Materials tray. The host parsers already existed (`paint_grammar.rs`,
+  // `material_grammar.rs`); without these rows `admitCommandText` answered
+  // `command.unsupported` locally and the swatch/edit buttons never reached
+  // `cad_command`. Appended last so no shipped row moves.
+  PAINT: Object.freeze({ parse: isPaintArgument }),
+  MATERIAL: Object.freeze({ parse: isMaterialArgument }),
   ...CONSTRAINT_ARGUMENT_COMMANDS, ...ASSEMBLY_ARGUMENT_COMMANDS,
   // The BIM architecture/framing typed forms (`WALL …`, `BEAM …`, `COLUMN …`).
   ...ARCHITECTURE_ARGUMENT_COMMANDS,

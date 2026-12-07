@@ -15,6 +15,22 @@ import {
   paintCommand,
   parseMaterialsAnswer,
 } from '../src/domains/concept/materials.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 1, empty: false, rows: [], mixedKeys: [] },
+};
 
 test('the document read normalises name, colour, transparency and assignments', () => {
   const answer = parseMaterialsAnswer({
@@ -119,6 +135,36 @@ test('both lists dispatch the same PAINT selector', () => {
   assert.equal(paintCommand('Glass'), 'PAINT Glass');
   assert.ok(BUILTIN_MATERIALS.length >= 12);
   assert.equal(BUILTIN_MATERIALS[0].name, 'Red');
+});
+
+test('the palette and material edits pass chrome admission as typed', () => {
+  assert.deepEqual(admitCommandText(paintCommand('Red'), { status: LOADED }), {
+    kind: 'admitted',
+    command: 'PAINT Red',
+    reasonKey: null,
+  });
+  // A name with a space is still one material name (the host parser takes the
+  // rest of the line); the whole tail must stay as typed.
+  assert.deepEqual(admitCommandText('PAINT Dark Wood', { status: LOADED }), {
+    kind: 'admitted',
+    command: 'PAINT Dark Wood',
+    reasonKey: null,
+  });
+  const key = '4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png';
+  for (const line of [
+    'MATERIAL "Red" COLOR 10 20 30',
+    'MATERIAL "Red" TRANSPARENCY 0.5',
+    `MATERIAL "Red" TEXTURE ${key}`,
+    'MATERIAL "Red" TEXTURE NONE',
+    'MATERIAL "Red" RENAME "Dark Red"',
+    'MATERIAL "Red" DELETE',
+  ]) {
+    const admission = admitCommandText(line, { status: LOADED });
+    assert.equal(admission.kind, 'admitted', line);
+    // The texture key is a drawing-owned lower-case entry: case preservation is
+    // what makes the gate a pass-through rather than a mangler.
+    assert.equal(admission.command, line, line);
+  }
 });
 
 test('a document material delete uses the quoted MATERIAL grammar', () => {

@@ -120,6 +120,7 @@ export const HOST_NAMES_TAIL: string[] = [
   'SHADOWS',
   'FOG',
   'SECTIONPLANE',
+  'MATERIAL',
   'MATERIALS',
   'PIE',
   'REVOLVE',

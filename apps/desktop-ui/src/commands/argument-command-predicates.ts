@@ -214,6 +214,34 @@ export function isFindArgument(argument: string): boolean {
 }
 
 /**
+ * `PAINT <material>`: the rest of the line is one material name (trimmed,
+ * non-empty). The host resolves it against the document table and then the
+ * built-in palette; an unknown name is the host's `paint.unknown_material`
+ * refusal, never something this predicate may pre-empt.
+ */
+export function isPaintArgument(argument: string): boolean {
+  return argument.trim().length > 0;
+}
+
+/**
+ * `MATERIAL <name> RENAME <new>|COLOR <r> <g> <b>|TRANSPARENCY <0..1>|
+ * TEXTURE <key|NONE>|DELETE`.
+ *
+ * Mirrors the host grammar's shape only: a single-token or double-quoted name
+ * followed by one of the five verbs. The row's existence, the colour and
+ * transparency ranges, the texture key and its lower-case form are all the
+ * command layer's refusals; this predicate only decides whether the line looks
+ * like the typed argument form.
+ */
+export function isMaterialArgument(argument: string): boolean {
+  const text = argument.trim();
+  const name = /^(?:"[^"]+"|[^\s"]+)/.exec(text);
+  if (name === null) return false;
+  const rest = text.slice(name[0].length).trim();
+  return /^(RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE)(?:\s|$)/i.test(rest);
+}
+
+/**
  * `RENAME <kind> <old> <new>` with quote-aware tokens.
  *
  * The kind is one of the four named-object words; names containing spaces must be

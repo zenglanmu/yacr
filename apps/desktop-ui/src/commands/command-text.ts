@@ -96,6 +96,12 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   ACTUSERMESSAGE: () => true,
   '-ACTUSERMESSAGE': () => true,
   ACTMANAGER: () => true,
+  // Material rows are user data: a document material name keeps its spelling,
+  // and a `TEXTURE` key is the drawing's own hashed lower-case entry
+  // (`textures/<key>`), so upper-casing it would address a different (or no)
+  // library entry. The host still resolves names case-insensitively.
+  PAINT: () => true,
+  MATERIAL: () => true,
   // ADR-0055 M3: attribute tags/values/prompts are user text. The selector is
   // upper-cased, the tail keeps the typed spelling byte for byte.
   ATTDEF: () => true,
