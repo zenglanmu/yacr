@@ -80,9 +80,17 @@ test('the Make2D body builds through make2dCommand and reports only admission', 
   const source = await readModule('domains/concept/Make2dPanel.tsx');
   // The one command builder gets the three panel fields, nothing invented.
   assert.match(source, /make2dCommand\(\{ direction, cut, hidden \}\)/);
-  // The panel performs its own explicit admission check on the host answer.
-  assert.match(source, /invoke\('cad_command', \{ command \}\)/);
-  assert.match(source, /accepted !== true/);
+  // Dispatch goes through the shell's one command funnel (`submitCommand`),
+  // never a second direct `cad_command` call from a panel.
+  assert.match(source, /shell\.runCommand\(command\)/);
+  assert.doesNotMatch(source, /invoke\(/, 'the panel must not call the host directly');
+  assert.doesNotMatch(source, /cad_command/, 'the funnel owns the only cad_command site');
+  assert.doesNotMatch(source, /accepted !== true/);
+  // The action is gated by the shared admission and needs an open document.
+  assert.match(source, /shell\.canCommand\('MAKE2D'\)/);
+  assert.match(source, /documentLabel === null/);
+  assert.match(source, /t\('concept\.panels\.no_document'\)/);
+  assert.match(source, /disabled=\{!available\}/);
   // Live progress comes from the shared view; the panel never claims completion.
   assert.match(source, /make2dProgressView\(shell\.status\?\.make2dProgress, t\)/);
   assert.match(source, /t\('concept\.make2d\.started'\)/);
