@@ -312,6 +312,6 @@ mod tests {
 mod vertex_pair;
 pub use vertex_pair::EdgeStats;
 pub(crate) use vertex_pair::{
-    canonical, face_ring_pairs, point, required_pairs, same_point, world_segment, Boundary,
+    canonical, extend_face_ring_pairs, point, required_pairs, same_point, world_segment, Boundary,
     RunEdges, VertexPair, WireEdges,
 };

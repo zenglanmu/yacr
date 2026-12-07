@@ -56,8 +56,12 @@ pub const CAN_NEW: bool = true;
 pub const CAN_SAVE: bool = true;
 /// No plot/vector export (SVG/PDF) on this carrier yet.
 pub const CAN_PLOT: bool = false;
-/// No background import worker: the platform read completes before delivery.
-pub const IMPORT_WORKER: bool = false;
+/// Background import worker: the shared `cad-app` import job runs the connector on
+/// a named thread while the owner tick keeps presenting and polling progress
+/// (AGENTS.md iron rule 10). A large drawing must never block the tick thread; the
+/// worker is cancellable and a superseded result is discarded by the shared
+/// `TaskStamp` check before it can replace the document.
+pub const IMPORT_WORKER: bool = true;
 
 /// The four frozen JNI symbols the Kotlin lane links against.
 ///
@@ -191,7 +195,7 @@ mod tests {
             ("save", CAN_SAVE, true),
             ("new", CAN_NEW, true),
             ("plot", CAN_PLOT, false),
-            ("import_worker", IMPORT_WORKER, false),
+            ("import_worker", IMPORT_WORKER, true),
         ];
         for (name, available, expected) in advertised {
             assert_eq!(available, expected, "{name} capability");

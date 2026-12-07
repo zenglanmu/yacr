@@ -75,7 +75,7 @@ pub(crate) fn place_run(
                     if uv.is_some() {
                         stats.textured_faces += 1;
                     }
-                    meshed.extend(face_ring_pairs(face));
+                    extend_face_ring_pairs(&mut meshed, face);
                     // One entry per appended triangle, all naming the same source
                     // face. A skipped face appended no triangles and so adds no
                     // entries.
@@ -131,7 +131,9 @@ pub(crate) fn place_run(
             Boundary::Complete { edges, curves } if !edges.is_empty() => {
                 // A body carries the group's whole ring boundary, including a
                 // face whose triangulation failed but whose edges are real.
-                covered_by_body.extend(faces.iter().flat_map(|(_, face)| face_ring_pairs(face)));
+                for (_, face) in &faces {
+                    extend_face_ring_pairs(&mut covered_by_body, face);
+                }
                 stats.edges.curves_flattened += curves;
                 edges
             }

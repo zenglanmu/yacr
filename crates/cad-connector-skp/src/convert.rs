@@ -32,7 +32,7 @@ use cad_connector_core::{ImportLimits, MeshImport};
 use cad_domain::hatch::{fill_rings, triangulate};
 use cad_domain::{CadError, Mesh, Point3, Revision, SubElementId};
 
-use crate::edges::{face_ring_pairs, Boundary, EdgeStats, RunEdges, VertexPair};
+use crate::edges::{extend_face_ring_pairs, Boundary, EdgeStats, RunEdges, VertexPair};
 use crate::texture::{self, TextureSlots};
 use skpwright::UvXform;
 

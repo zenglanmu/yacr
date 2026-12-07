@@ -172,6 +172,12 @@ impl Importer for SkpImporter {
             Some(entity_total),
         ));
         record_version(&mut import, &model);
+        // The walk is complete: nothing below needs the parsed source again.
+        // Dropping it before the database/representation work releases the
+        // reader's trees (hundreds of MiB on a large site model) instead of
+        // holding them across insertion and publication.
+        let version = model.version.clone();
+        drop(model);
         record_document(&mut import, stats);
         record_edges(&mut import, stats);
         record_losses(&mut import, stats);
@@ -297,7 +303,7 @@ impl Importer for SkpImporter {
                     message: format!(
                         "release {} is read through container equivalence only; no sample of \
                          releases 2021-2025 was observed.",
-                        model.version
+                        version
                     ),
                 },
                 Some("SketchUp 2021-2025 files are read by container equivalence only".into()),

@@ -280,9 +280,22 @@ pub(crate) fn required_pairs(faces: &[&MeshFace]) -> BTreeSet<VertexPair> {
     }
     pairs
 }
-/// The ring pairs of one face, for the mesh carrier's coverage set.
-pub(crate) fn face_ring_pairs(face: &MeshFace) -> BTreeSet<VertexPair> {
-    required_pairs(&[face])
+/// Insert one face's ring pairs into an existing set.
+///
+/// Equivalent to `set.extend(face_ring_pairs(face))`, but without allocating a
+/// fresh `BTreeSet` per face. A real SketchUp model emits over a million faces,
+/// so the per-face set was a measurable allocation/CPU cost in the import walk.
+pub(crate) fn extend_face_ring_pairs(set: &mut BTreeSet<VertexPair>, face: &MeshFace) {
+    for ring in std::iter::once(&face.outer).chain(face.holes.iter()) {
+        if ring.len() < 2 {
+            continue;
+        }
+        for index in 0..ring.len() {
+            let a = ring[index];
+            let b = ring[(index + 1) % ring.len()];
+            set.insert(canonical(a, b));
+        }
+    }
 }
 pub(crate) fn world_segment(world: &[f64; 16], a: [f64; 3], b: [f64; 3]) -> Vec<Point3> {
     vec![point(apply_point(world, a)), point(apply_point(world, b))]

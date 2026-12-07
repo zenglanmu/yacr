@@ -59,7 +59,7 @@
 | 文件身份 | **SAF URI，不伪造** | 身份 = `content://` opaque 句柄 + `OpenableColumns.DISPLAY_NAME`（缺列时回退 URI 末段）；没有 `--open` 启动参数。`content://` 目标**没有**文件系统目录，sidecar xref/栅格不可用：`xref_options_for` 对含 `://` 的句柄返回 `None`，引用按不可用报告，不派生假根目录 |
 | 外部「打开方式」 | **已接（设备 NOT RUN）** | `bundle.fileAssociations` 由单一权威 `packaging/mime/formats.json` 派生：全部 16 个导入扩展名、24 个 mime 类型，**再加**一条 `application/octet-stream` 通配（共 25 条），每条带 `androidIntentActionFilters: ["view"]`；tauri-build 在构建期注入 manifest 的 VIEW intent-filter（每关联一条 filter、每扩展名一条 `pathPattern`）。`MainActivity` 冷启动（`onCreate`）与热启动（`onNewIntent` + `setIntent`，`singleTask`）都投递到同一个读槽。**关联接线只是编译/manifest 证据，系统是否匹配 NOT VERIFIED** |
 | 外部 URL（`cad_open_release_page`） | **已接（设备 NOT VERIFIED）** | 共享固定 landing/download URL（`cad_desktop_shell::release::RELEASE_PAGE_URL`，无调用方参数、无第二份常量）→ `AndroidReleaseOpener` → `MainActivity.openExternalUrl` → `Intent.ACTION_VIEW`；Kotlin 侧投到 UI 线程并有界等待 2 s，无浏览器 activity / `isFinishing` / `isDestroyed` / 异常 / 超时 → 显式失败（`update.open_url_failed`），绝不静默成功。**没有新 Kotlin→Rust JNI 符号**（新增的是 Rust→Kotlin 实例方法，冻结的 `native*` 仍为四个） |
-| 导入线程 | **同步（tick 线程）** | `importWorker = false`：DWG 在 tick 线程同步导入；极大图纸会阻塞渲染，属**已记录限制**，不是挂起或假成功 |
+| 导入线程 | **后台 worker（shared `ImportJob`）** | `importWorker = true`：DWG/SKP 等连接器在具名后台线程执行，owner tick 继续呈现并轮询真实进度；任务可取消，`TaskStamp` 不匹配的旧结果在发布前丢弃（AGENTS.md 铁律 10）。导入完成后的表示构建/上传仍在 owner 线程渐进执行；超大图纸的内存/GPU 上界仍未在设备上测量 |
 | 初始文档 | **无文档（开始页）** | `HostOptions::document_at_start = StartDocument::Empty`：启动不伪造文档，用户看到开始页；`NEW` 走共享空白 `untitled` 漏斗（`StartDocument::Blank` 是「启动即空白图」选项，仅测试/夹具显式使用），不是共享核心内置 demo 图纸。外部打开到达后由共享打开漏斗替换 |
 | 弹窗宿主 | **已接（in-DOM）** | `AndroidPopupHost`：弹窗是 React 树内的覆盖层，无原生窗口；`open`/`close` 经 `cad_desktop_shell::popup` 的状态机与模态门，主线程跳转有界（5 s）。Options / About / text-edit 可用；`textEdit` 载荷取当前 `CadSession` 选区（无选区 → 共享 `popup.no_text_selection` 拒绝）。设备运行 **NOT VERIFIED** |
 | 持久配置/偏好 | **持久化到应用私有 `filesDir`**（`/data/user/0/io.github.zenglanmu.yacr/files`） | `AndroidConfigStore`：`config.json` / `preference.json`，读 `Absent`/`Text`/`Unreadable` 与桌面一致，写为「建目录 + 临时文件 + `sync_all` + rename」。路径来自 `nativeAssetsReady`（`filesDir` = 公告 `fontsDir` 的父目录）；握手前保持非持久（读 `Absent`、写 `Unsupported`），不发明路径。设备侧落盘 **NOT VERIFIED** |
@@ -336,7 +336,9 @@ bash scripts/build-android.sh --debug   --target x86_64      # 模拟器（debug
   回退；**设备上的 `filesDir` 落盘、进程重建后读回** 未运行。
 - **多窗口/分屏/折叠屏/三键导航/侧边导航栏**：未验证。
 - **架构产物**：aarch64 release APK 已构建但**未安装运行**；armv7/i686/x86_64 未构建、未安装。
-- **性能**：同步导入（`importWorker = false`）在超大 DWG 上的渲染停顿未测量。
+- **性能**：后台导入（`importWorker = true`）在超大 DWG/SKP 上的设备耗时、峰值内存与
+  帧间连续性仍未测量；开发机只测到 SKP 导入约 8.4 s / 1.03 GB RSS（见
+  `docs/validation-skp-android-open-2026-12-07.md`），不能当作设备证据。
 - **release 签名/分发**：本地签名仅供验证；CI 必须使用自持 keystore 签名，缺失时 job
   直接失败；签名产物以 CI artifact 为准，设备安装/分发均 **NOT RUN**。签名不是设备/GPU/
   像素验收，见 `docs/code-signing.md`。
