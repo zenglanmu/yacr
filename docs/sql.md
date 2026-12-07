@@ -110,6 +110,46 @@ COMMIT;
 `DESCRIBE <table>` returns the same catalog from the host, so a plugin can
 discover the columns without a second hand-written list.
 
+### Domain tables (read-only)
+
+Every application domain is projected into the same SQL catalog. These tables
+are read-only in v1; a write is refused with `sql.schema.read_only_table` until
+the domain's own validated write path is wired (ADR 0117).
+
+| table | domain | content |
+| --- | --- | --- |
+| `bim_elements` | BIM | per-entity category/name/source/level/type/material/evidence and inline PSets as JSON |
+| `bim_definitions` | BIM | level/type/material definition rows |
+| `bim_relations` | BIM | edges (`kind`, parent/child keys, label) |
+| `params` | mechanical | parameter rows (`seq`, `name`, `kind`, `unit`, evaluated `value`) |
+| `constraints` | mechanical | the session's 2D constraint relations |
+| `features` | mechanical | applied feature history (`order`, `operation`, target, inputs, suppressed) |
+| `mates` | mechanical | assembly mates (`kind`, components, value, sub-elements) |
+| `drawing_bom` | mechanical | editable BOM rows per sheet (`item`, `part`, `quantity`, extra values JSON) |
+| `weldment_members` / `_caps` / `_gussets` / `_welds` | mechanical | weldment structure rows and end trims |
+| `weld_profiles` / `weld_symbols` | mechanical | profile catalog and weld symbols |
+| `materials` | concept | document materials (`seq`, `name`, `color`, `transparency`, `texture`) |
+| `scenes` | concept | saved scenes (style, space, captures, section plane) |
+| `groups` | concept | groups (`seq`, `name`, description, selectable, members JSON) |
+| `named_views` | concept | camera pose and projection |
+| `guides` | concept | construction guides (`kind`, point/direction, style) |
+| `sections` | concept | the document section plane (zero or one row) |
+| `sql_tables` / `sql_columns` | system | catalog self-description (`domain`, writability, column types) |
+
+```sql
+-- What can I query, and where does it come from?
+SELECT name, domain, writable FROM sql_tables ORDER BY name;
+
+-- Every BIM element's type and external flag.
+SELECT e.id, b.category, b.name, b.element_type
+FROM entities e JOIN bim_elements b ON e.id = b.entity
+WHERE b.category = 'IfcWall';
+
+-- Mechanical features that are currently suppressed.
+SELECT "order", operation, target FROM features WHERE suppressed = TRUE;
+```
+
+
 ## Transactions
 
 - The first write opens a per-document transaction (an explicit `BEGIN` also

@@ -108,10 +108,10 @@ impl Application {
                         }
                     }
                     match self.sql_sessions.session_mut(document_id) {
-                        Some(transaction) => transaction.execute(&statement, params)?,
+                        Some(transaction) => transaction.execute(session, &statement, params)?,
                         None => {
                             let drawing = &self.workspace.documents[&document_id].drawing;
-                            sql::execute_read(drawing, &statement, params)?
+                            sql::execute_read(drawing, session, &statement, params)?
                         }
                     }
                 }

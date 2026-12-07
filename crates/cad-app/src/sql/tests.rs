@@ -1,12 +1,32 @@
-use cad_db::{DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder, Layer, Layout};
+use cad_db::{
+    BimElement, BimEvidence, BimProperty, BimPropertySet, BimSource, BimValue, DbEntity, DbObject,
+    DrawingDatabase, DrawingDatabaseBuilder, Layer, Layout,
+};
 use cad_domain::{
     DatabaseId, DocumentId, EntityColor, EntityId, LayerId, LayoutId, ObjectId, Point3, Revision,
     SemanticGeometry, SpaceId,
 };
 
+use cad_domain::CadResult;
+
 use super::ast::{ExprKind, Parameter, StatementKind};
 use super::engine::execute_read;
+use super::engine::SqlResult;
 use super::{parse, split_statements, SqlParams, SqlSession, SqlValue};
+
+fn test_state() -> crate::SessionState {
+    crate::SessionState::new(DocumentId(7), crate::AppMode::Work)
+}
+
+fn run(session: &mut SqlSession, sql: &str, params: &SqlParams) -> CadResult<SqlResult> {
+    let state = test_state();
+    session.execute(&state, sql, params)
+}
+
+fn read(drawing: &DrawingDatabase, sql: &str, params: &SqlParams) -> CadResult<SqlResult> {
+    let state = test_state();
+    super::engine::execute_read(drawing, &state, sql, params)
+}
 
 fn point(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -99,12 +119,12 @@ fn database() -> DrawingDatabase {
 fn a_bulk_update_stages_every_circle_as_one_diff() {
     let drawing = database();
     let mut session = SqlSession::begin(DocumentId(7), &drawing);
-    let result = session
-        .execute(
-            "UPDATE entities SET color = '#ff0000' WHERE type = 'circle'",
-            &SqlParams::empty(),
-        )
-        .expect("the update stages");
+    let result = run(
+        &mut session,
+        "UPDATE entities SET color = '#ff0000' WHERE type = 'circle'",
+        &SqlParams::empty(),
+    )
+    .expect("the update stages");
     assert_eq!(result.rows_affected, 2);
     assert_eq!(result.affected_ids, vec![1, 2]);
     for id in [1u128, 2] {
@@ -114,12 +134,12 @@ fn a_bulk_update_stages_every_circle_as_one_diff() {
     let line = session.scratch().entity_display_state(EntityId(3));
     assert_eq!(line.attributes.color, EntityColor::ByLayer);
     // The staged rows are visible to a later SELECT in the same transaction.
-    let read = session
-        .execute(
-            "SELECT id, color FROM entities WHERE type = 'circle' ORDER BY id",
-            &SqlParams::empty(),
-        )
-        .expect("the staged rows are readable");
+    let read = run(
+        &mut session,
+        "SELECT id, color FROM entities WHERE type = 'circle' ORDER BY id",
+        &SqlParams::empty(),
+    )
+    .expect("the staged rows are readable");
     assert_eq!(read.columns, ["id", "color"]);
     assert_eq!(read.rows.len(), 2);
     assert_eq!(read.rows[0][1], SqlValue::Text("#ff0000".to_string()));
@@ -136,21 +156,21 @@ fn a_bulk_update_stages_every_circle_as_one_diff() {
 fn delete_and_insert_are_one_statement_each() {
     let drawing = database();
     let mut session = SqlSession::begin(DocumentId(7), &drawing);
-    let deleted = session
-        .execute(
-            "DELETE FROM entities WHERE type = 'line'",
-            &SqlParams::empty(),
-        )
-        .expect("delete stages");
+    let deleted = run(
+        &mut session,
+        "DELETE FROM entities WHERE type = 'line'",
+        &SqlParams::empty(),
+    )
+    .expect("delete stages");
     assert_eq!(deleted.rows_affected, 1);
     assert!(session.scratch().entity(EntityId(3)).is_none());
-    let inserted = session
-        .execute(
-            "INSERT INTO entities (type, layer, center_x, center_y, radius) \
+    let inserted = run(
+        &mut session,
+        "INSERT INTO entities (type, layer, center_x, center_y, radius) \
              VALUES ('circle', '0', 3, 4, 1.5)",
-            &SqlParams::empty(),
-        )
-        .expect("insert stages");
+        &SqlParams::empty(),
+    )
+    .expect("insert stages");
     assert_eq!(inserted.rows_affected, 1);
     let id = EntityId(inserted.affected_ids[0] as u128);
     match &session
@@ -173,9 +193,7 @@ fn delete_and_insert_are_one_statement_each() {
 fn rollback_by_dropping_the_session_leaves_nothing() {
     let drawing = database();
     let mut session = SqlSession::begin(DocumentId(7), &drawing);
-    session
-        .execute("DELETE FROM entities", &SqlParams::empty())
-        .expect("delete stages");
+    run(&mut session, "DELETE FROM entities", &SqlParams::empty()).expect("delete stages");
     assert_eq!(session.scratch().entities().count(), 0);
     drop(session);
     assert_eq!(drawing.entities().count(), 3);
@@ -184,7 +202,7 @@ fn rollback_by_dropping_the_session_leaves_nothing() {
 #[test]
 fn select_reads_without_a_transaction() {
     let drawing = database();
-    let result = execute_read(
+    let result = read(
         &drawing,
         "SELECT COUNT(*) FROM entities",
         &SqlParams::empty(),
@@ -206,13 +224,19 @@ fn a_semicolon_inside_a_string_is_not_a_statement_split() {
 fn read_only_tables_refuse_writes_and_unknown_columns_refuse() {
     let drawing = database();
     let mut session = SqlSession::begin(DocumentId(7), &drawing);
-    let error = session
-        .execute("UPDATE layers SET color = '#000000'", &SqlParams::empty())
-        .expect_err("layers are read-only");
+    let error = run(
+        &mut session,
+        "UPDATE layers SET color = '#000000'",
+        &SqlParams::empty(),
+    )
+    .expect_err("layers are read-only");
     assert!(error.to_string().contains("sql.schema.read_only_table"));
-    let error = session
-        .execute("SELECT nope FROM entities", &SqlParams::empty())
-        .expect_err("unknown column");
+    let error = run(
+        &mut session,
+        "SELECT nope FROM entities",
+        &SqlParams::empty(),
+    )
+    .expect_err("unknown column");
     assert!(error.to_string().contains("sql.schema.unknown_column"));
 }
 
@@ -226,7 +250,7 @@ fn parser_rejects_trailing_tokens_and_bad_limits() {
 #[test]
 fn join_group_by_having_and_alias_order_work() {
     let drawing = database();
-    let joined = execute_read(
+    let joined = read(
         &drawing,
         "SELECT e.type AS kind, l.name AS layer_name \
          FROM entities e JOIN layers l ON e.layer = l.name \
@@ -247,7 +271,7 @@ fn join_group_by_having_and_alias_order_work() {
             SqlValue::Text("Walls".into())
         ]
     );
-    let grouped = execute_read(
+    let grouped = read(
         &drawing,
         "SELECT type, COUNT(*) AS n FROM entities GROUP BY type HAVING COUNT(*) >= 1 ORDER BY n DESC, type",
         &SqlParams::empty(),
@@ -259,7 +283,7 @@ fn join_group_by_having_and_alias_order_work() {
     assert_eq!(grouped.rows[0][1], SqlValue::Integer(2));
     assert_eq!(grouped.rows[1][0], SqlValue::Text("line".into()));
     assert_eq!(grouped.rows[1][1], SqlValue::Integer(1));
-    let alias_grouped = execute_read(
+    let alias_grouped = read(
         &drawing,
         "SELECT type AS kind, COUNT(*) AS n FROM entities GROUP BY kind HAVING n > 0 ORDER BY kind",
         &SqlParams::empty(),
@@ -267,7 +291,7 @@ fn join_group_by_having_and_alias_order_work() {
     .unwrap();
     assert_eq!(alias_grouped.columns, ["kind", "n"]);
     assert_eq!(alias_grouped.rows.len(), 2);
-    let limited = execute_read(
+    let limited = read(
         &drawing,
         "SELECT id FROM entities ORDER BY id DESC LIMIT 1 OFFSET 1",
         &SqlParams::empty(),
@@ -283,32 +307,38 @@ fn parameters_are_bound_by_name_and_position() {
     let mut params = SqlParams::default();
     params.positional.push(SqlValue::Integer(2));
     params.named.insert("radius".into(), SqlValue::Real(9.0));
-    let updated = session
-        .execute("UPDATE entities SET radius = :radius WHERE id = ?", &params)
-        .expect("parameter update stages");
+    let updated = run(
+        &mut session,
+        "UPDATE entities SET radius = :radius WHERE id = ?",
+        &params,
+    )
+    .expect("parameter update stages");
     assert_eq!(updated.rows_affected, 1);
     let state = session.scratch().entity(EntityId(2)).unwrap();
     match &state.geometry {
         SemanticGeometry::Circle { radius, .. } => assert_eq!(*radius, 9.0),
         other => panic!("unexpected geometry {other:?}"),
     }
-    let missing = session
-        .execute("SELECT * FROM entities WHERE id = :missing", &params)
-        .expect_err("missing parameter is refused");
+    let missing = run(
+        &mut session,
+        "SELECT * FROM entities WHERE id = :missing",
+        &params,
+    )
+    .expect_err("missing parameter is refused");
     assert!(missing.to_string().contains("sql.parameter.missing"));
 }
 
 #[test]
 fn sqlite_affinity_compares_a_numeric_id_with_text() {
     let drawing = database();
-    let result = execute_read(
+    let result = read(
         &drawing,
         "SELECT id FROM entities WHERE id = '1'",
         &SqlParams::empty(),
     )
     .unwrap();
     assert_eq!(result.rows, vec![vec![SqlValue::Integer(1)]]);
-    let text = execute_read(&drawing, "SELECT '01' = '1', '01' = 1", &SqlParams::empty()).unwrap();
+    let text = read(&drawing, "SELECT '01' = '1', '01' = 1", &SqlParams::empty()).unwrap();
     assert_eq!(
         text.rows,
         vec![vec![SqlValue::Bool(false), SqlValue::Bool(true)]]
@@ -318,7 +348,7 @@ fn sqlite_affinity_compares_a_numeric_id_with_text() {
 #[test]
 fn quoted_identifiers_and_expressions_keep_their_spelling() {
     let drawing = database();
-    let result = execute_read(
+    let result = read(
         &drawing,
         "SELECT \"id\", id + 1 AS next FROM entities WHERE id < 2",
         &SqlParams::empty(),
@@ -334,14 +364,14 @@ fn quoted_identifiers_and_expressions_keep_their_spelling() {
 #[test]
 fn cross_and_left_join_shapes_are_supported() {
     let drawing = database();
-    let cross = execute_read(
+    let cross = read(
         &drawing,
         "SELECT COUNT(*) FROM entities CROSS JOIN layers",
         &SqlParams::empty(),
     )
     .unwrap();
     assert_eq!(cross.rows, vec![vec![SqlValue::Integer(6)]]);
-    let left = execute_read(
+    let left = read(
         &drawing,
         "SELECT e.id, l.name FROM entities e LEFT JOIN layers l ON e.layer = l.name AND e.id > 99",
         &SqlParams::empty(),
@@ -354,13 +384,13 @@ fn cross_and_left_join_shapes_are_supported() {
 #[test]
 fn describe_and_explain_are_read_only_answers() {
     let drawing = database();
-    let described = execute_read(&drawing, "DESCRIBE entities", &SqlParams::empty()).unwrap();
+    let described = read(&drawing, "DESCRIBE entities", &SqlParams::empty()).unwrap();
     assert!(described.columns.contains(&"name".to_string()));
     assert!(described
         .rows
         .iter()
         .any(|row| row[0] == SqlValue::Text("type".into())));
-    let plan = execute_read(
+    let plan = read(
         &drawing,
         "EXPLAIN QUERY PLAN SELECT type, COUNT(*) FROM entities GROUP BY type",
         &SqlParams::empty(),
@@ -376,21 +406,21 @@ fn describe_and_explain_are_read_only_answers() {
 #[test]
 fn distinct_like_case_and_cast_work() {
     let drawing = database();
-    let distinct = execute_read(
+    let distinct = read(
         &drawing,
         "SELECT DISTINCT type FROM entities ORDER BY type",
         &SqlParams::empty(),
     )
     .unwrap();
     assert_eq!(distinct.rows.len(), 2);
-    let filtered = execute_read(
+    let filtered = read(
         &drawing,
         "SELECT id FROM entities WHERE type LIKE 'ci%' AND CASE WHEN id > 1 THEN 1 ELSE 0 END = 1",
         &SqlParams::empty(),
     )
     .unwrap();
     assert_eq!(filtered.rows, vec![vec![SqlValue::Integer(2)]]);
-    let cast = execute_read(
+    let cast = read(
         &drawing,
         "SELECT CAST('12' AS INTEGER) + 1",
         &SqlParams::empty(),
@@ -402,7 +432,7 @@ fn distinct_like_case_and_cast_work() {
 #[test]
 fn ambiguous_and_stray_group_columns_are_refused() {
     let drawing = database();
-    let ambiguous = execute_read(
+    let ambiguous = read(
         &drawing,
         "SELECT id FROM entities e JOIN layers l ON e.layer = l.name",
         &SqlParams::empty(),
@@ -411,7 +441,7 @@ fn ambiguous_and_stray_group_columns_are_refused() {
     assert!(ambiguous
         .to_string()
         .contains("sql.schema.ambiguous_column"));
-    let stray = execute_read(
+    let stray = read(
         &drawing,
         "SELECT id, COUNT(*) FROM entities GROUP BY type",
         &SqlParams::empty(),
@@ -423,7 +453,7 @@ fn ambiguous_and_stray_group_columns_are_refused() {
 #[test]
 fn missing_parameter_is_refused_even_when_no_row_matches() {
     let drawing = database();
-    let error = execute_read(
+    let error = read(
         &drawing,
         "SELECT * FROM entities WHERE id = :missing AND id > 1000",
         &SqlParams::empty(),
@@ -493,4 +523,168 @@ fn commit_is_one_revision_one_undo_step_and_never_a_file_save() {
             .any(|history| history.can_undo()),
         "the commit is one undo step"
     );
+}
+
+#[test]
+fn domain_tables_are_discoverable_and_read_only() {
+    let drawing = database();
+    let tables = read(
+        &drawing,
+        "SELECT name, domain, writable FROM sql_tables ORDER BY name",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    let names: Vec<String> = tables
+        .rows
+        .iter()
+        .map(|row| match &row[0] {
+            SqlValue::Text(name) => name.clone(),
+            other => panic!("unexpected name {other:?}"),
+        })
+        .collect();
+    for expected in [
+        "bim_elements",
+        "bim_definitions",
+        "bim_relations",
+        "constraints",
+        "drawing_bom",
+        "entities",
+        "features",
+        "groups",
+        "guides",
+        "materials",
+        "mates",
+        "named_views",
+        "params",
+        "scenes",
+        "sections",
+        "weldment_members",
+    ] {
+        assert!(names.contains(&expected.to_string()), "missing {expected}");
+    }
+    let cross_domain = read(
+        &drawing,
+        "SELECT COUNT(*) FROM entities e LEFT JOIN bim_elements b ON e.id = b.entity",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(cross_domain.rows, vec![vec![SqlValue::Integer(3)]]);
+    let columns = read(
+        &drawing,
+        "SELECT column, primary_key FROM sql_columns \
+         WHERE table_name = 'entities' AND primary_key = TRUE",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(
+        columns.rows,
+        vec![vec![SqlValue::Text("id".into()), SqlValue::Bool(true)]]
+    );
+    for table in [
+        "bim_elements",
+        "bim_definitions",
+        "bim_relations",
+        "params",
+        "materials",
+        "scenes",
+        "groups",
+        "named_views",
+        "guides",
+        "sections",
+        "constraints",
+        "mates",
+        "features",
+        "drawing_bom",
+        "weldment_members",
+        "weldment_caps",
+        "weldment_gussets",
+        "weldment_welds",
+        "weld_profiles",
+        "weld_symbols",
+    ] {
+        let count = read(
+            &drawing,
+            &format!("SELECT COUNT(*) FROM {table}"),
+            &SqlParams::empty(),
+        )
+        .unwrap();
+        assert_eq!(count.rows, vec![vec![SqlValue::Integer(0)]], "{table}");
+    }
+    let mut transaction = SqlSession::begin(DocumentId(7), &drawing);
+    let error = run(
+        &mut transaction,
+        "UPDATE bim_elements SET name = 'x'",
+        &SqlParams::empty(),
+    )
+    .expect_err("domain tables are read-only");
+    assert!(error.to_string().contains("sql.schema.read_only_table"));
+    let described = read(&drawing, "DESCRIBE bim_elements", &SqlParams::empty()).unwrap();
+    assert!(described
+        .rows
+        .iter()
+        .any(|row| row[0] == SqlValue::Text("psets".into())));
+}
+
+#[test]
+fn bim_rows_are_projected_from_the_document() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_entity(entity(
+            1,
+            SemanticGeometry::Circle {
+                center: point(0.0, 0.0, 0.0),
+                normal: point(0.0, 0.0, 1.0),
+                radius: 1.0,
+            },
+        ))
+        .unwrap();
+    builder
+        .set_entity_bim(
+            EntityId(1),
+            BimElement {
+                category: Some("IfcWall".into()),
+                name: Some("Wall 1".into()),
+                source: BimSource {
+                    connector: "ifc".into(),
+                    document_id: Some("doc".into()),
+                    id: Some("wall-1".into()),
+                    native_id: None,
+                },
+                level: None,
+                element_type: None,
+                material: None,
+                psets: vec![BimPropertySet {
+                    name: "Pset_WallCommon".into(),
+                    properties: vec![BimProperty {
+                        name: "IsExternal".into(),
+                        value: BimValue::Bool(true),
+                    }],
+                }],
+                evidence: BimEvidence::Declared,
+            },
+        )
+        .unwrap();
+    let drawing = builder.finish().unwrap();
+    let rows = read(
+        &drawing,
+        "SELECT entity, category, connector, evidence, psets FROM bim_elements",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(rows.rows.len(), 1);
+    assert_eq!(rows.rows[0][0], SqlValue::Integer(1));
+    assert_eq!(rows.rows[0][1], SqlValue::Text("IfcWall".into()));
+    assert_eq!(rows.rows[0][2], SqlValue::Text("ifc".into()));
+    assert_eq!(rows.rows[0][3], SqlValue::Text("declared".into()));
+    match &rows.rows[0][4] {
+        SqlValue::Text(psets) => assert!(psets.contains("IsExternal")),
+        other => panic!("unexpected psets {other:?}"),
+    }
 }

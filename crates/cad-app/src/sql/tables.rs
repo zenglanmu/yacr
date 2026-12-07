@@ -19,6 +19,7 @@ use cad_domain::{CadResult, EntityId, Point3, SemanticGeometry, SpaceId, Transac
 
 use super::catalog::TableSchema;
 use super::{SqlError, SqlValue};
+use crate::SessionState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Table {
@@ -26,6 +27,28 @@ pub enum Table {
     Layers,
     Blocks,
     Layouts,
+    BimElements,
+    BimDefinitions,
+    BimRelations,
+    Params,
+    Materials,
+    Scenes,
+    Groups,
+    NamedViews,
+    Guides,
+    Sections,
+    Constraints,
+    Mates,
+    Features,
+    DrawingBom,
+    WeldmentMembers,
+    WeldmentCaps,
+    WeldmentGussets,
+    WeldmentWelds,
+    WeldProfiles,
+    WeldSymbols,
+    SqlTables,
+    SqlColumns,
 }
 
 impl Table {
@@ -35,6 +58,28 @@ impl Table {
             "layers" => Ok(Table::Layers),
             "blocks" => Ok(Table::Blocks),
             "layouts" => Ok(Table::Layouts),
+            "bim_elements" => Ok(Table::BimElements),
+            "bim_definitions" => Ok(Table::BimDefinitions),
+            "bim_relations" => Ok(Table::BimRelations),
+            "params" => Ok(Table::Params),
+            "materials" => Ok(Table::Materials),
+            "scenes" => Ok(Table::Scenes),
+            "groups" => Ok(Table::Groups),
+            "named_views" => Ok(Table::NamedViews),
+            "guides" => Ok(Table::Guides),
+            "sections" => Ok(Table::Sections),
+            "constraints" => Ok(Table::Constraints),
+            "mates" => Ok(Table::Mates),
+            "features" => Ok(Table::Features),
+            "drawing_bom" => Ok(Table::DrawingBom),
+            "weldment_members" => Ok(Table::WeldmentMembers),
+            "weldment_caps" => Ok(Table::WeldmentCaps),
+            "weldment_gussets" => Ok(Table::WeldmentGussets),
+            "weldment_welds" => Ok(Table::WeldmentWelds),
+            "weld_profiles" => Ok(Table::WeldProfiles),
+            "weld_symbols" => Ok(Table::WeldSymbols),
+            "sql_tables" => Ok(Table::SqlTables),
+            "sql_columns" => Ok(Table::SqlColumns),
             other => Err(SqlError::UnknownTable.refusal(other)),
         }
     }
@@ -53,12 +98,17 @@ impl Row {
 }
 
 /// Project every row of `table` from `drawing`.
-pub fn rows(drawing: &DrawingDatabase, table: Table) -> CadResult<Vec<Row>> {
+pub fn rows(
+    drawing: &DrawingDatabase,
+    session: &SessionState,
+    table: Table,
+) -> CadResult<Vec<Row>> {
     match table {
         Table::Entities => entity_rows(drawing),
         Table::Layers => Ok(layer_rows(drawing)),
         Table::Blocks => Ok(block_rows(drawing)),
         Table::Layouts => Ok(layout_rows(drawing)),
+        other => super::domain_tables::rows(drawing, session, other),
     }
 }
 

@@ -243,7 +243,7 @@ pub enum SqlType {
 }
 ```
 
-v1 目录：
+v1 目录（`entities` 是唯一可写表；其它应用域表先只读，写路径留给各自的 `LayerPatch`/BIM/参数/场景/配合等已验证写入）：
 
 | 表 | 读 | 写 | 主键 | 说明 |
 |---|---|---|---|---|
@@ -251,9 +251,12 @@ v1 目录：
 | `layers` | ✔ | 拒绝 | `id` | 图层行；写路径留给后续 `LayerPatch` |
 | `blocks` | ✔ | 拒绝 | `id` | 块定义投影 |
 | `layouts` | ✔ | 拒绝 | `id` | 图纸空间投影 |
-| `sql_catalog` | ✔ | 拒绝 | — | 目录自描述（表/列/类型/可写性），供插件发现 schema |
+| `sql_tables` / `sql_columns` | ✔ | 拒绝 | — | 目录自描述（表/列/类型/可写性/所属域），供插件发现 schema |
+| `bim_elements` / `bim_definitions` / `bim_relations` | ✔ | 拒绝 | 见 schema | BIM 域投影 |
+| `params` / `constraints` / `features` / `mates` / `drawing_bom` / `weldment_*` / `weld_profiles` / `weld_symbols` | ✔ | 拒绝 | 见 schema | 机械域投影（约束/配合/特征/BOM/焊件） |
+| `materials` / `scenes` / `groups` / `named_views` / `guides` / `sections` | ✔ | 拒绝 | 见 schema | 概念域投影 |
 
-`DESCRIBE <table>` 是目录的语法入口；`sql_catalog` 是程序入口。两者由同一个 `TableSchema` 生成，
+`DESCRIBE <table>` 是目录的语法入口；`sql_tables`/`sql_columns` 是程序入口。两者由同一个 `TableSchema` 生成，
 不允许第二份列表。
 
 ### 6. Binder 规则（语义，不是语法）

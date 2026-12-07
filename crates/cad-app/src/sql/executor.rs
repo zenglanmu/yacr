@@ -5,6 +5,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use cad_db::DrawingDatabase;
+
+use crate::SessionState;
 use cad_domain::CadResult;
 
 use super::ast::{BinaryOp, JoinKind, Query, StatementKind, TypeName, UnaryOp};
@@ -18,6 +20,7 @@ use super::{SqlError, SqlParams, SqlValue};
 
 pub(super) fn select_on(
     drawing: &DrawingDatabase,
+    session: &SessionState,
     query: &Query,
     params: &SqlParams,
 ) -> CadResult<SqlResult> {
@@ -26,7 +29,7 @@ pub(super) fn select_on(
     if bound.projection.is_empty() {
         return Err(SqlError::Syntax.refusal("SELECT needs at least one output column"));
     }
-    let mut rows = rows_for(&bound, drawing, params)?;
+    let mut rows = rows_for(&bound, drawing, session, params)?;
     if let Some(filter) = &bound.filter {
         rows = rows
             .into_iter()
@@ -150,14 +153,15 @@ struct OutputRow {
 fn rows_for(
     bound: &BoundQuery,
     drawing: &DrawingDatabase,
+    session: &SessionState,
     params: &SqlParams,
 ) -> CadResult<Vec<Vec<SqlValue>>> {
     let mut rows = match bound.sources.first() {
-        Some(first) => scan(drawing, first.schema)?,
+        Some(first) => scan(drawing, session, first.schema)?,
         None => vec![Vec::new()],
     };
     for join in &bound.joins {
-        let right = scan(drawing, join.source.schema)?;
+        let right = scan(drawing, session, join.source.schema)?;
         let mut joined = Vec::new();
         for left in &rows {
             let mut matched = false;
@@ -186,10 +190,11 @@ fn rows_for(
 
 pub(super) fn scan(
     drawing: &DrawingDatabase,
+    session: &SessionState,
     schema: &'static catalog::TableSchema,
 ) -> CadResult<Vec<Vec<SqlValue>>> {
     let table = Table::from_schema(schema)?;
-    let rows = tables::rows(drawing, table)?;
+    let rows = tables::rows(drawing, session, table)?;
     Ok(rows
         .into_iter()
         .map(|row| {

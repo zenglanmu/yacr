@@ -26,6 +26,7 @@ use super::catalog;
 use super::parser::parse;
 use super::tables::{self, Table};
 use super::{SqlError, SqlParams, SqlValue};
+use crate::SessionState;
 
 pub const SQL_MAX_RESULT_ROWS: usize = 10_000;
 
@@ -116,7 +117,12 @@ impl SqlSession {
         &self.scratch
     }
 
-    pub fn execute(&mut self, statement: &str, params: &SqlParams) -> CadResult<SqlResult> {
+    pub fn execute(
+        &mut self,
+        session: &SessionState,
+        statement: &str,
+        params: &SqlParams,
+    ) -> CadResult<SqlResult> {
         let parsed = parse(statement)?;
         if matches!(
             parsed.kind,
@@ -125,7 +131,7 @@ impl SqlSession {
             return Err(SqlError::TransactionActive
                 .refusal("use the transaction control path for BEGIN/COMMIT/ROLLBACK"));
         }
-        let mut result = run_statement(&mut self.scratch, &parsed, params)?;
+        let mut result = run_statement(&mut self.scratch, session, &parsed, params)?;
         result.sql = statement.trim().to_string();
         result.revision = Some(self.scratch.revision().0);
         Ok(result)
@@ -172,13 +178,14 @@ impl SqlSession {
 /// Execute one statement outside a transaction (the read-only path).
 pub fn execute_read(
     drawing: &DrawingDatabase,
+    session: &SessionState,
     statement: &str,
     params: &SqlParams,
 ) -> CadResult<SqlResult> {
     let parsed = parse(statement)?;
     match &parsed.kind {
         StatementKind::Query(_) | StatementKind::Describe(_) | StatementKind::Explain(_) => {
-            let mut result = run_read(drawing, &parsed, params)?;
+            let mut result = run_read(drawing, session, &parsed, params)?;
             result.sql = statement.trim().to_string();
             Ok(result)
         }
@@ -205,11 +212,12 @@ fn statement_name(kind: &StatementKind) -> &'static str {
 
 fn run_read(
     drawing: &DrawingDatabase,
+    session: &SessionState,
     statement: &Statement,
     params: &SqlParams,
 ) -> CadResult<SqlResult> {
     match &statement.kind {
-        StatementKind::Query(query) => super::executor::select_on(drawing, query, params),
+        StatementKind::Query(query) => super::executor::select_on(drawing, session, query, params),
         StatementKind::Describe(target) => describe(target),
         StatementKind::Explain(explain) => explain_statement(explain, params),
         _ => Err(SqlError::Unsupported.refusal("not a read statement")),
@@ -218,14 +226,15 @@ fn run_read(
 
 fn run_statement(
     drawing: &mut DrawingDatabase,
+    session: &SessionState,
     statement: &Statement,
     params: &SqlParams,
 ) -> CadResult<SqlResult> {
     match &statement.kind {
-        StatementKind::Query(query) => super::executor::select_on(drawing, query, params),
-        StatementKind::Update(update) => super::mutate::update_on(drawing, update, params),
-        StatementKind::Delete(delete) => super::mutate::delete_on(drawing, delete, params),
-        StatementKind::Insert(insert) => super::mutate::insert_on(drawing, insert, params),
+        StatementKind::Query(query) => super::executor::select_on(drawing, session, query, params),
+        StatementKind::Update(update) => super::mutate::update_on(drawing, session, update, params),
+        StatementKind::Delete(delete) => super::mutate::delete_on(drawing, session, delete, params),
+        StatementKind::Insert(insert) => super::mutate::insert_on(drawing, session, insert, params),
         StatementKind::Describe(target) => describe(target),
         StatementKind::Explain(explain) => explain_statement(explain, params),
         StatementKind::Begin(_) | StatementKind::Commit | StatementKind::Rollback => {

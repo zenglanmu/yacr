@@ -4,6 +4,8 @@
 use std::collections::BTreeMap;
 
 use cad_db::{DbEntity, DrawingDatabase, EntityDisplayState};
+
+use crate::SessionState;
 use cad_domain::{
     CadResult, EntityId, LayerId, Point3, Revision, SemanticGeometry, SpaceId, StyleId,
     TransactionId,
@@ -18,12 +20,13 @@ use super::{SqlError, SqlParams, SqlValue};
 
 pub(super) fn update_on(
     drawing: &mut DrawingDatabase,
+    session: &SessionState,
     update: &Update,
     params: &SqlParams,
 ) -> CadResult<SqlResult> {
     let bound = binder::bind_update(update)?;
     binder::validate_parameters(&bound.parameters, params)?;
-    let rows = scan(drawing, bound.table)?;
+    let rows = scan(drawing, session, bound.table)?;
     let mut planned = Vec::new();
     for row in rows {
         if let Some(filter) = &bound.filter {
@@ -87,12 +90,13 @@ pub(super) fn update_on(
 
 pub(super) fn delete_on(
     drawing: &mut DrawingDatabase,
+    session: &SessionState,
     delete: &Delete,
     params: &SqlParams,
 ) -> CadResult<SqlResult> {
     let bound: BoundDelete = binder::bind_delete(delete)?;
     binder::validate_parameters(&bound.parameters, params)?;
-    let rows = scan(drawing, bound.table)?;
+    let rows = scan(drawing, session, bound.table)?;
     let mut ids = Vec::new();
     for row in rows {
         let keep = match &bound.filter {
@@ -139,6 +143,7 @@ pub(super) fn delete_on(
 
 pub(super) fn insert_on(
     drawing: &mut DrawingDatabase,
+    _session: &SessionState,
     insert: &Insert,
     params: &SqlParams,
 ) -> CadResult<SqlResult> {

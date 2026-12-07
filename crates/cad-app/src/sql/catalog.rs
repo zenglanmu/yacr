@@ -46,7 +46,7 @@ pub struct ColumnSchema {
 }
 
 impl ColumnSchema {
-    const fn read_only(
+    pub(crate) const fn read_only(
         name: &'static str,
         ty: SqlType,
         nullable: bool,
@@ -77,6 +77,10 @@ impl ColumnSchema {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableSchema {
     pub name: &'static str,
+    /// Application domain this table belongs to (`cad2d`, `bim`, `concept`,
+    /// `mechanical`, `common`, `system`). SQL itself does not filter on it;
+    /// `sql_tables` exposes it for discovery.
+    pub domain: &'static str,
     pub columns: &'static [ColumnSchema],
     pub primary_key: usize,
     pub writability: Writability,
@@ -181,30 +185,61 @@ const LAYOUT_COLUMNS: &[ColumnSchema] = &[
 
 pub const ENTITIES: TableSchema = TableSchema {
     name: "entities",
+    domain: "common",
     columns: ENTITY_COLUMNS,
     primary_key: 0,
     writability: Writability::InsertUpdateDelete,
 };
 pub const LAYERS: TableSchema = TableSchema {
     name: "layers",
+    domain: "common",
     columns: LAYER_COLUMNS,
     primary_key: 0,
     writability: Writability::ReadOnly,
 };
 pub const BLOCKS: TableSchema = TableSchema {
     name: "blocks",
+    domain: "common",
     columns: BLOCK_COLUMNS,
     primary_key: 0,
     writability: Writability::ReadOnly,
 };
 pub const LAYOUTS: TableSchema = TableSchema {
     name: "layouts",
+    domain: "common",
     columns: LAYOUT_COLUMNS,
     primary_key: 0,
     writability: Writability::ReadOnly,
 };
 
-pub const TABLES: &[&TableSchema] = &[&ENTITIES, &LAYERS, &BLOCKS, &LAYOUTS];
+pub const TABLES: &[&TableSchema] = &[
+    &ENTITIES,
+    &LAYERS,
+    &BLOCKS,
+    &LAYOUTS,
+    &super::catalog_domain::BIM_ELEMENTS,
+    &super::catalog_domain::BIM_DEFINITIONS,
+    &super::catalog_domain::BIM_RELATIONS,
+    &super::catalog_domain::PARAMS,
+    &super::catalog_domain::MATERIALS,
+    &super::catalog_domain::SCENES,
+    &super::catalog_domain::GROUPS,
+    &super::catalog_domain::NAMED_VIEWS,
+    &super::catalog_domain::GUIDES,
+    &super::catalog_domain::SECTIONS,
+    &super::catalog_domain::CONSTRAINTS,
+    &super::catalog_domain::MATES,
+    &super::catalog_domain::FEATURES,
+    &super::catalog_domain::DRAWING_BOM,
+    &super::catalog_domain::WELDMENT_MEMBERS,
+    &super::catalog_domain::WELDMENT_CAPS,
+    &super::catalog_domain::WELDMENT_GUSSETS,
+    &super::catalog_domain::WELDMENT_WELDS,
+    &super::catalog_domain::WELD_PROFILES,
+    &super::catalog_domain::WELD_SYMBOLS,
+    &super::catalog_domain::SQL_TABLES,
+    &super::catalog_domain::SQL_COLUMNS,
+];
 
 pub fn table(name: &str) -> Option<&'static TableSchema> {
     TABLES

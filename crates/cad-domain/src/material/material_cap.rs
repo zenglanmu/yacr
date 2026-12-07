@@ -130,3 +130,11 @@ pub struct MaterialDocument {
     /// Per-face paints, keyed by `(entity, Mesh.face_sources source key)`.
     pub(crate) face_assignments: BTreeMap<(EntityId, String), MaterialSeq>,
 }
+
+impl MaterialDocument {
+    /// Every named material, in table order (the SQL/console projection).
+    pub fn iter(&self) -> impl Iterator<Item = &Material> + '_ {
+        self.materials.iter()
+    }
+
+}

@@ -45,6 +45,8 @@ pub(crate) mod ast;
 mod binder;
 mod bound;
 mod catalog;
+mod catalog_domain;
+mod domain_tables;
 mod engine;
 mod error;
 mod executor;

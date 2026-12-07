@@ -445,8 +445,11 @@ SketchUp / Revit 打开我们导出的文件一律 **NOT RUN**。
   `count/sum/avg/min/max`、`DISTINCT`、`ORDER BY`、`LIMIT/OFFSET`、`CASE`、`CAST`、
   `LIKE`/`IN`/`BETWEEN`/`IS NULL`、标量函数和参数绑定（`?`/`?N`/`:name`/`@name`/`$name`）。
   `INSERT` 支持多行 `VALUES`；`UPDATE`/`DELETE` 单表；`DESCRIBE`/`EXPLAIN [QUERY PLAN]` 只读。
-- **表**：`entities`（读写）、`layers`/`blocks`/`layouts`（只读）。目录由 `catalog.rs` 单一
-  描述；未知表/列、歧义列、只读列/表、类型错误、缺参数都是稳定 marker（`sql.schema.*`/
+- **表**：`entities`（读写）、`layers`/`blocks`/`layouts`（核心只读投影），以及 BIM
+  （`bim_elements`/`bim_definitions`/`bim_relations`）、机械（`params`/`constraints`/
+  `features`/`mates`/`drawing_bom`/`weldment_*`）、概念（`materials`/`scenes`/`groups`/
+  `named_views`/`guides`/`sections`）的只读投影；`sql_tables`/`sql_columns` 自描述目录。
+  域表写入按 `sql.schema.read_only_table` 明确拒绝，直到各自已验证写入接线；未知表/列、歧义列、只读列/表、类型错误、缺参数都是稳定 marker（`sql.schema.*`/
   `sql.type.*`/`sql.parameter.*`）。
 - **事务**：第一条写隐式开启，写只落在 per-document scratch；同一事务内 `SELECT` 可见未提交行。
   `COMMIT` 把差异重放为**一次** `DrawingTransaction`：一 revision、一步撤销、一个 `ChangeSet`。
@@ -456,8 +459,8 @@ SketchUp / Revit 打开我们导出的文件一律 **NOT RUN**。
   `DatabaseServices.database.sql`（submit/poll 车道，参数 `{ database, sql, params }`）。
 - **限额**：结果 10 000 行（超出 `sql.limit.rows`，提示加 `LIMIT`）；每文档一个事务；语句由
   SQLite 亲和比较、写入列严格转换（不做静默截断）。
-- **证据**：`crates/cad-app/src/sql/` 的 18 条 Rust 契约（解析/绑定/JOIN/GROUP BY/参数/
-  更新/删除/插入/commit）与 `desktop-ui`/插件 API 的前端契约；Linux 运行证据、真实 GPU、
+- **证据**：`crates/cad-app/src/sql/` 的 20 条 Rust 契约（解析/绑定/JOIN/GROUP BY/参数/
+  更新/删除/插入/commit/域表投影）与 `desktop-ui`/插件 API 的前端契约；Linux 运行证据、真实 GPU、
   Windows/macOS/Android/Web 运行时 **NOT VERIFIED**。
 
 ### BIM 语义（构件 / 类型 / 楼层 / 材质 / 属性 / 关系 / 查询，2026-11-21，ADR-0042 Phase 1–3）
