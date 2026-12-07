@@ -222,34 +222,34 @@ impl Application {
         )?;
         let curves = member_section(input.start, direction, width, height);
         let body = self.exact_solid(session, command, &curves, direction, length, marker)?;
-        let element = native_element(
-            kind.category(),
-            &name,
-            vec![
-                pset(
-                    "Dimensions",
-                    vec![
-                        real_property("Length", length),
-                        real_property("Width", width),
-                        real_property("Height", height),
-                        real_property("Volume", length * width * height),
-                    ],
-                ),
-                pset(
-                    "Identity Data",
-                    vec![
-                        text_property("Category", kind.category()),
-                        text_property("Name", &name),
-                        real_property("StartX", input.start.x),
-                        real_property("StartY", input.start.y),
-                        real_property("StartZ", input.start.z),
-                        real_property("EndX", input.end.x),
-                        real_property("EndY", input.end.y),
-                        real_property("EndZ", input.end.z),
-                    ],
-                ),
-            ],
-        );
+        let mut psets = vec![
+            pset(
+                "Dimensions",
+                vec![
+                    real_property("Length", length),
+                    real_property("Width", width),
+                    real_property("Height", height),
+                    real_property("Volume", length * width * height),
+                ],
+            ),
+            pset(
+                "Identity Data",
+                vec![
+                    text_property("Category", kind.category()),
+                    text_property("Name", &name),
+                    real_property("StartX", input.start.x),
+                    real_property("StartY", input.start.y),
+                    real_property("StartZ", input.start.z),
+                    real_property("EndX", input.end.x),
+                    real_property("EndY", input.end.y),
+                    real_property("EndZ", input.end.z),
+                ],
+            ),
+        ];
+        if let Some(level) = level_pset_for_z(drawing, input.start.z) {
+            psets.push(level);
+        }
+        let element = native_element(kind.category(), &name, psets);
         let mut outcome = self.insert_with_bim(
             session,
             command,
@@ -332,27 +332,28 @@ impl Application {
             Some(name) => validate_name("column.name", name)?,
             None => auto_name(drawing, "column", "Column"),
         };
-        let element = native_element(
-            "column",
-            &name,
-            vec![
-                pset(
-                    "Dimensions",
-                    vec![
-                        real_property("Height", height),
-                        real_property("Area", area),
-                        real_property("Volume", area * height),
-                    ],
-                ),
-                pset(
-                    "Identity Data",
-                    vec![
-                        text_property("Category", "column"),
-                        text_property("Name", &name),
-                    ],
-                ),
-            ],
-        );
+        let mut psets = vec![
+            pset(
+                "Dimensions",
+                vec![
+                    real_property("Height", height),
+                    real_property("Area", area),
+                    real_property("Volume", area * height),
+                ],
+            ),
+            pset(
+                "Identity Data",
+                vec![
+                    text_property("Category", "column"),
+                    text_property("Name", &name),
+                ],
+            ),
+        ];
+        if let Some(level) = level_pset_for_z(drawing, points.first().map_or(0.0, |point| point.z))
+        {
+            psets.push(level);
+        }
+        let element = native_element("column", &name, psets);
         let mut outcome = self.insert_with_bim(
             session,
             command,

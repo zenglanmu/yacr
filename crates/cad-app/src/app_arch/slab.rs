@@ -124,27 +124,29 @@ impl Application {
         )?;
         let drawing = self.drawing(command.document)?;
         let name = auto_name(drawing, kind.category(), kind.name_prefix());
-        let element = native_element(
-            kind.category(),
-            &name,
-            vec![
-                super::pset(
-                    "Dimensions",
-                    vec![
-                        real_property("Thickness", thickness),
-                        real_property("Area", area),
-                        real_property("Volume", area * thickness),
-                    ],
-                ),
-                super::pset(
-                    "Identity Data",
-                    vec![
-                        text_property("Category", kind.category()),
-                        text_property("Name", &name),
-                    ],
-                ),
-            ],
-        );
+        let mut psets = vec![
+            super::pset(
+                "Dimensions",
+                vec![
+                    real_property("Thickness", thickness),
+                    real_property("Area", area),
+                    real_property("Volume", area * thickness),
+                ],
+            ),
+            super::pset(
+                "Identity Data",
+                vec![
+                    text_property("Category", kind.category()),
+                    text_property("Name", &name),
+                ],
+            ),
+        ];
+        if let Some(level) =
+            super::level_pset_for_z(drawing, points.first().map_or(0.0, |point| point.z))
+        {
+            psets.push(level);
+        }
+        let element = native_element(kind.category(), &name, psets);
         let mut outcome = self.insert_with_bim(
             session,
             command,

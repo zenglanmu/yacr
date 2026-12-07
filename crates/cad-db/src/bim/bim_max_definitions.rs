@@ -148,6 +148,36 @@ impl BimElement {
             _ => BimKey::Entity(entity),
         }
     }
+
+    /// One inline property value, or `None` when the set/name is absent.
+    ///
+    /// Read-only: the write paths validate and replace the same slot through
+    /// [`BimPropertySet`], so a caller never mutates a row through this view.
+    pub fn pset_value(&self, set: &str, name: &str) -> Option<&BimValue> {
+        self.psets
+            .iter()
+            .find(|candidate| candidate.name == set)?
+            .properties
+            .iter()
+            .find(|property| property.name == name)
+            .map(|property| &property.value)
+    }
+
+    /// One inline text property, when it is a `Text` value.
+    pub fn pset_text(&self, set: &str, name: &str) -> Option<&str> {
+        match self.pset_value(set, name)? {
+            BimValue::Text(text) => Some(text.as_str()),
+            _ => None,
+        }
+    }
+
+    /// One inline real property, when it is a `Real` value.
+    pub fn pset_real(&self, set: &str, name: &str) -> Option<f64> {
+        match self.pset_value(set, name)? {
+            BimValue::Real { value, .. } => Some(*value),
+            _ => None,
+        }
+    }
 }
 /// Which shared definition table a row belongs to (ADR-0042 D3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

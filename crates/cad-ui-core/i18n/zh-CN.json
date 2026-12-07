@@ -3284,7 +3284,7 @@
   "bim.levels.rename": "改名",
   "bim.levels.delete": "删除",
   "bim.levels.empty": "没有标高。",
-  "bim.levels.hint": "原生标高可编辑；RVT/IFC 导入的 level 定义只读，改标高不会移动导入几何。",
+  "bim.levels.hint": "原生标高可编辑，关联的原生墙/板/柱/梁/门窗会随标高移动；RVT/IFC 导入的 level 定义只读，改标高不会移动导入几何。",
   "bim.levels.imported": "导入 · {source}",
   "bim.panel.measure": "测量",
   "bim.panel.spaces": "空间和分区",

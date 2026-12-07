@@ -3284,7 +3284,7 @@
   "bim.levels.rename": "Rename",
   "bim.levels.delete": "Delete",
   "bim.levels.empty": "No levels.",
-  "bim.levels.hint": "Native levels are editable; RVT/IFC imported level definitions are read-only, and moving a level does not move imported geometry.",
+  "bim.levels.hint": "Native levels are editable and associated native walls/slabs/columns/beams/doors move with them; RVT/IFC imported level definitions are read-only, and moving a level does not move imported geometry.",
   "bim.levels.imported": "Imported · {source}",
   "bim.panel.measure": "Measure",
   "bim.panel.spaces": "Spaces & Zones",

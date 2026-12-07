@@ -28,7 +28,7 @@ use super::*;
 use cad_db::{
     BimElement, BimEvidence, BimPatch, BimProperty, BimPropertySet, BimSource, BimValue, DbEntity,
 };
-use cad_domain::{BrepCurve, ObjectId, Point3, Revision, SemanticGeometry, SpaceId};
+use cad_domain::{BrepCurve, EntityId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
     execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
@@ -38,6 +38,7 @@ mod framing;
 mod level_edit;
 mod opening;
 mod slab;
+mod translate;
 pub(crate) use framing::MemberKind;
 pub(crate) use opening::OpeningKind;
 pub(crate) use slab::SlabKind;
@@ -130,6 +131,78 @@ pub(crate) fn native_element(category: &str, name: &str, psets: Vec<BimPropertyS
         psets,
         evidence: BimEvidence::Declared,
     }
+}
+
+/// Elevation tolerance used to associate a native element with a level.
+///
+/// The work plane, a selected LINE and a level's stored elevation are all
+/// document-unit values produced by the same commands, so an exact match is
+/// enough; the tolerance only absorbs a serialized f64 round trip.
+pub(crate) const LEVEL_ASSOCIATION_TOLERANCE: f64 = 1e-6;
+
+/// The native level whose elevation matches `z`, if one exists.
+///
+/// Imported `BimDefinition::Level` rows are deliberately not returned: they are
+/// read-only definitions, not native datum entities, and `LEVELEDIT` cannot move
+/// them. The caller stores the returned entity id in the element's `Level` pset.
+pub(crate) fn native_level_at(
+    drawing: &cad_db::DrawingDatabase,
+    z: f64,
+) -> Option<(EntityId, String, f64)> {
+    let mut best: Option<(EntityId, String, f64, f64)> = None;
+    for (id, element) in drawing.bim_elements() {
+        if element.category.as_deref() != Some("level") {
+            continue;
+        }
+        let (Some(name), Some(elevation)) = (
+            element.pset_text("Level Data", "Name"),
+            element.pset_real("Level Data", "Elevation"),
+        ) else {
+            continue;
+        };
+        let distance = (elevation - z).abs();
+        if !distance.is_finite() || distance > LEVEL_ASSOCIATION_TOLERANCE {
+            continue;
+        }
+        if best
+            .as_ref()
+            .is_none_or(|(_, _, _, best_distance)| distance < *best_distance)
+        {
+            best = Some((*id, name.to_string(), elevation, distance));
+        }
+    }
+    best.map(|(id, name, elevation, _)| (id, name, elevation))
+}
+
+/// The `Level` pset an element created at elevation `z` should carry.
+pub(crate) fn level_pset_for_z(
+    drawing: &cad_db::DrawingDatabase,
+    z: f64,
+) -> Option<BimPropertySet> {
+    let (id, name, elevation) = native_level_at(drawing, z)?;
+    Some(pset(
+        "Level",
+        vec![
+            text_property("Id", id.0.to_string()),
+            text_property("Name", &name),
+            real_property("BaseOffset", z - elevation),
+        ],
+    ))
+}
+
+/// Copy a host element's `Level` pset onto a hosted element (a door/window).
+pub(crate) fn level_pset_from_element(element: &BimElement) -> Option<BimPropertySet> {
+    let id = element.pset_text("Level", "Id")?;
+    let name = element.pset_text("Level", "Name")?;
+    let offset = element.pset_real("Level", "BaseOffset")?;
+    Some(pset(
+        "Level",
+        vec![
+            text_property("Id", id),
+            text_property("Name", name),
+            real_property("BaseOffset", offset),
+        ],
+    ))
 }
 
 /// The next free `<prefix> <n>` name for a category, counting stored elements.
@@ -514,34 +587,34 @@ impl Application {
             "wall",
         )?;
         let area = length * height;
-        let element = native_element(
-            "wall",
-            &name,
-            vec![
-                pset(
-                    "Dimensions",
-                    vec![
-                        real_property("Length", length),
-                        real_property("Thickness", thickness),
-                        real_property("Height", height),
-                        real_property("Area", area),
-                        real_property("Volume", area * thickness),
-                        real_property("BaseOffset", z),
-                    ],
-                ),
-                pset(
-                    "Identity Data",
-                    vec![
-                        text_property("Category", "wall"),
-                        text_property("Name", &name),
-                        real_property("StartX", input.start.x),
-                        real_property("StartY", input.start.y),
-                        real_property("EndX", input.end.x),
-                        real_property("EndY", input.end.y),
-                    ],
-                ),
-            ],
-        );
+        let mut psets = vec![
+            pset(
+                "Dimensions",
+                vec![
+                    real_property("Length", length),
+                    real_property("Thickness", thickness),
+                    real_property("Height", height),
+                    real_property("Area", area),
+                    real_property("Volume", area * thickness),
+                    real_property("BaseOffset", z),
+                ],
+            ),
+            pset(
+                "Identity Data",
+                vec![
+                    text_property("Category", "wall"),
+                    text_property("Name", &name),
+                    real_property("StartX", input.start.x),
+                    real_property("StartY", input.start.y),
+                    real_property("EndX", input.end.x),
+                    real_property("EndY", input.end.y),
+                ],
+            ),
+        ];
+        if let Some(level) = level_pset_for_z(drawing, z) {
+            psets.push(level);
+        }
+        let element = native_element("wall", &name, psets);
         let mut outcome = self.insert_with_bim(
             session,
             command,
@@ -754,19 +827,22 @@ impl Application {
             y: points.iter().map(|p| p.y).sum::<f64>() / points.len() as f64,
             z: points.iter().map(|p| p.z).sum::<f64>() / points.len() as f64,
         };
-        let element = native_element(
-            "room",
-            &name,
-            vec![pset(
-                "Room Data",
-                vec![
-                    text_property("Name", &name),
-                    text_property("Category", "room"),
-                    real_property("Area", area),
-                    real_property("Perimeter", perimeter),
-                ],
-            )],
-        );
+        let mut psets = vec![pset(
+            "Room Data",
+            vec![
+                text_property("Name", &name),
+                text_property("Category", "room"),
+                real_property("Area", area),
+                real_property("Perimeter", perimeter),
+            ],
+        )];
+        if let Some(level) = level_pset_for_z(
+            self.drawing(command.document)?,
+            points.first().map_or(0.0, |point| point.z),
+        ) {
+            psets.push(level);
+        }
+        let element = native_element("room", &name, psets);
         let boundary = SemanticGeometry::Polyline {
             points: points.clone(),
             bulges: Vec::new(),

@@ -63,6 +63,9 @@ struct WallHost {
     thickness: f64,
     base: f64,
     height: f64,
+    /// The host wall's `Level` pset, copied onto the opening so it follows the
+    /// same level move.
+    level: Option<BimPropertySet>,
 }
 
 fn pset_real(element: &BimElement, set: &str, name: &str) -> Option<f64> {
@@ -281,30 +284,30 @@ impl Application {
             kind.label(),
         )?;
         let name = auto_name(drawing, kind.category(), kind.label_upper());
-        let element = native_element(
-            kind.category(),
-            &name,
-            vec![
-                super::pset(
-                    "Opening Data",
-                    vec![
-                        real_property("Width", width),
-                        real_property("Height", height),
-                        real_property("Sill", sill),
-                        real_property("Offset", offset),
-                        text_property("HostId", host.id.0.to_string()),
-                    ],
-                ),
-                super::pset(
-                    "Identity Data",
-                    vec![
-                        text_property("Category", kind.category()),
-                        text_property("Name", &name),
-                        text_property("Host", format!("{}", host.id.0)),
-                    ],
-                ),
-            ],
-        );
+        let mut psets = vec![
+            super::pset(
+                "Opening Data",
+                vec![
+                    real_property("Width", width),
+                    real_property("Height", height),
+                    real_property("Sill", sill),
+                    real_property("Offset", offset),
+                    text_property("HostId", host.id.0.to_string()),
+                ],
+            ),
+            super::pset(
+                "Identity Data",
+                vec![
+                    text_property("Category", kind.category()),
+                    text_property("Name", &name),
+                    text_property("Host", format!("{}", host.id.0)),
+                ],
+            ),
+        ];
+        if let Some(level) = host.level.clone() {
+            psets.push(level);
+        }
+        let element = native_element(kind.category(), &name, psets);
         let mut candidate = drawing.clone();
         let transaction = crate::app_drawing::next_transaction_id();
         let mut wall_after_entity = host.entity.clone();
@@ -468,6 +471,7 @@ fn read_host(
         z: start.z,
     };
     let body = (**body).clone();
+    let level = super::level_pset_from_element(element);
     Ok(WallHost {
         id,
         entity,
@@ -477,6 +481,7 @@ fn read_host(
         thickness: number("Dimensions", "Thickness")?,
         base: start.z,
         height: number("Dimensions", "Height")?,
+        level,
     })
 }
 

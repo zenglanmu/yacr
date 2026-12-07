@@ -47,8 +47,8 @@ sample, not a product acceptance.
 | `cargo test -p cad-connector-rvt --lib source_views --locked` | **1 passed** (synthetic catalog: a plan with a plane + crop yields a derived orthographic camera/work plane) |
 | `cargo test -p cad-connector-rvt --lib --locked` | **49 passed** (the whole connector suite; the real-sample test is skipped without `YACR_TEST_RVT`) |
 | `cargo test -p cad-app --lib viewsource --locked` | **1 passed** (`VIEWSOURCE` applies camera + work plane, writes nothing; unknown id and no-camera rows refuse by name) |
-| `cargo test -p cad-app --lib drawing::architecture --locked` | **12 passed** (including the typed-`WALL`-uses-the-source-plan-elevation test and the two `LEVELEDIT` tests) |
-| `cargo test -p cad-app --lib leveledit --locked` | **2 passed** (move/rename/delete in one undo; unknown/duplicate/non-finite refusals write nothing) |
+| `cargo test -p cad-app --lib drawing::architecture --locked` | **13 passed** (including the typed-`WALL`-uses-the-source-plan-elevation test, the two `LEVELEDIT` tests, and the level-propagation test; see `docs/validation-bim-level-propagation-2026-12-07.md`) |
+| `cargo test -p cad-app --lib leveledit --locked` | **3 passed** (move/rename/delete in one undo; unknown/duplicate/non-finite refusals write nothing; the level-propagation test also matches the filter and is detailed in `docs/validation-bim-level-propagation-2026-12-07.md`) |
 | `cargo test -p cad-ui-core --lib view_arguments --locked` | **10 passed** (`VIEWSOURCE <id>` and `LEVELEDIT` grammars; existing view grammar) |
 | `cargo test -p cad-ui-core --lib command_vocabulary --locked` | **27 passed** (command count 321, selector exactly once) |
 | `cargo test -p cad-ui-core --lib --locked` | **1059 passed, 1 ignored** (including the native and imported `CadLevelStatus` projection tests) |
