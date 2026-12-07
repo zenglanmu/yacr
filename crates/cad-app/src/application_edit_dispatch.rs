@@ -123,6 +123,7 @@ impl Application {
             | CommandId::DatumAxis
             | CommandId::Wall
             | CommandId::Level
+            | CommandId::LevelEdit
             | CommandId::GridLine
             | CommandId::Room
             | CommandId::Door

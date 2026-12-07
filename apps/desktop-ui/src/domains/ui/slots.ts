@@ -95,6 +95,7 @@ export type TrayPanelKind =
   | 'bimProperties'
   | 'bimBrowser'
   | 'bimSchedule'
+  | 'bimLevels'
   | 'mechanicalTree'
   | 'assemblyMates'
   | 'configurations'

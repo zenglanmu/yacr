@@ -182,7 +182,21 @@ function isSourceSurface(value: unknown): boolean {
     && typeof row.hasCamera === 'boolean'
     && typeof row.source === 'string'
     && row.source.trim() !== ''
-    && optionalText(row.restore);
+    && optionalText(row.restore)
+    && typeof row.hasView === 'boolean';
+}
+
+/** Whether `value` is one well-formed native level row (`levels[]`). */
+function isLevel(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.name === 'string'
+    && row.name.trim() !== ''
+    && typeof row.elevation === 'number'
+    && Number.isFinite(row.elevation)
+    && typeof row.source === 'string'
+    && row.source.trim() !== ''
+    && typeof row.editable === 'boolean';
 }
 
 /** Whether `value` is one well-formed image pixel pair. */
@@ -391,6 +405,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.sourceSurfaces !== undefined
     && (!Array.isArray(status.sourceSurfaces)
       || !status.sourceSurfaces.every(isSourceSurface))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.levels !== undefined
+    && (!Array.isArray(status.levels) || !status.levels.every(isLevel))) {
     throw Error('CAD_STATUS_INVALID');
   }
   // Performance metrics are optional (an older host, or a carrier that publishes

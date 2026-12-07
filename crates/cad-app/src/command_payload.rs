@@ -843,6 +843,8 @@ pub enum CommandPayload {
     LookAround(LookAroundCommand),
     SoftenEdges(f64),
     ViewGo(String),
+    /// The imported source view's own element id (`VIEWSOURCE <id>`).
+    ViewSource(u64),
     VPoint(VPointInput),
     /// The 2026-11-07 layout/viewport batch; contract:
     /// [`crate::command_id::layout`].

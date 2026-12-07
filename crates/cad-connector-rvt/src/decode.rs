@@ -98,6 +98,9 @@ pub struct RvtDecode {
     /// Camera-bearing 3D source views with a real target (feet converted to
     /// metres). The importer turns these into Yacr named views.
     pub view_cameras: Vec<crate::source_views::SourceViewCamera>,
+    /// Crop-less plan/section/drafting view planes that need the decoded bounds
+    /// before their derived 2D camera can be fitted.
+    pub(crate) pending_views: Vec<crate::source_views::SourceViewPending>,
     /// Why the source catalog could not be read (a named diagnostic detail),
     /// or `None` when it was read (including an empty catalog).
     pub source_views_unavailable: Option<String>,
@@ -252,6 +255,7 @@ pub fn decode_to_glb(
     let empty = crate::source_views::MappedSourceViews {
         table: SourceSurfaceTable::new(),
         cameras: Vec::new(),
+        pending: Vec::new(),
     };
     let (mapped, source_views_unavailable) = match rvt::research::views::read(&mut file) {
         Ok(catalog) => match crate::source_views::map_catalog(&catalog) {
@@ -267,6 +271,7 @@ pub fn decode_to_glb(
     };
     let source_surfaces = mapped.table;
     let view_cameras = mapped.cameras;
+    let pending_views = mapped.pending;
     if cancelled() {
         return Err(CadError::Cancelled);
     }
@@ -292,6 +297,7 @@ pub fn decode_to_glb(
         semantics,
         source_surfaces,
         view_cameras,
+        pending_views,
         source_views_unavailable,
         revit_version: run.diagnostics.input.revit_version,
         release_status,

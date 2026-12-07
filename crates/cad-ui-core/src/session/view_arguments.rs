@@ -12,13 +12,15 @@ use cad_app::{CommandId, CommandPayload, ExtendedCommandId, VPointInput, ViewCom
 use cad_domain::Point3;
 
 use super::commands::{
-    Point3Input, ViewOption, NEWVIEW_SELECTOR, VIEWGO_SELECTOR, VIEW_SELECTOR, VPOINT_SELECTOR,
+    Point3Input, ViewOption, NEWVIEW_SELECTOR, VIEWGO_SELECTOR, VIEWSOURCE_SELECTOR, VIEW_SELECTOR,
+    VPOINT_SELECTOR,
 };
 use super::diagnostics::cad_error_text;
 use super::{
     invalid_newview_argument_reason, invalid_view_argument_reason, invalid_viewgo_argument_reason,
-    invalid_vpoint_argument_reason, parse_newview_argument, parse_view_argument,
-    parse_viewgo_argument, parse_vpoint_argument, CadSession, NewViewArgument,
+    invalid_viewsource_argument_reason, invalid_vpoint_argument_reason, parse_newview_argument,
+    parse_view_argument, parse_viewgo_argument, parse_viewsource_argument, parse_vpoint_argument,
+    CadSession, NewViewArgument,
 };
 
 impl CadSession {
@@ -77,6 +79,18 @@ impl CadSession {
             VIEWGO_SELECTOR,
             CommandId::ViewGo,
             CommandPayload::ViewGo(name),
+        )
+    }
+
+    /// Apply one typed `VIEWSOURCE <id>` line.
+    pub(super) fn view_source_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(id) = parse_viewsource_argument(argument) else {
+            return self.refuse_argument(invalid_viewsource_argument_reason(text));
+        };
+        self.dispatch_view(
+            VIEWSOURCE_SELECTOR,
+            CommandId::ViewSource,
+            CommandPayload::ViewSource(id),
         )
     }
 

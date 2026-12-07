@@ -5,7 +5,7 @@
 //! state and never mutates the database, history or a preference.
 
 use super::*;
-use crate::session::status::CadSourceSurfaceStatus;
+use crate::session::status::{CadLevelStatus, CadSourceSurfaceStatus};
 use cad_domain::SpaceId;
 
 mod drawing_status;
@@ -166,8 +166,37 @@ impl CadSession {
                         has_camera: row.has_camera,
                         source: row.source.clone(),
                         restore: row.restore.clone(),
+                        has_view: row.view.is_some(),
                     })
                     .collect()
+            })
+            .unwrap_or_default();
+        // The native level rows: the document's own `level` BIM elements and
+        // their `Level Data` psets, sorted for a stable manager order.
+        let levels: Vec<CadLevelStatus> = drawing
+            .as_deref()
+            .map(|database| {
+                let mut rows: Vec<CadLevelStatus> = database
+                    .bim_elements()
+                    .values()
+                    .filter_map(CadLevelStatus::from_element)
+                    .collect();
+                // Imported levels are definition rows, not native entities; the
+                // manager lists them read-only so the project's own storeys are
+                // visible next to the native datums.
+                rows.extend(
+                    database
+                        .bim_definitions()
+                        .iter()
+                        .filter_map(CadLevelStatus::from_definition),
+                );
+                rows.sort_by(|a, b| {
+                    a.elevation
+                        .total_cmp(&b.elevation)
+                        .then_with(|| a.name.cmp(&b.name))
+                        .then_with(|| a.source.cmp(&b.source))
+                });
+                rows
             })
             .unwrap_or_default();
         let images: Vec<CadImageStatus> = drawing
@@ -419,6 +448,7 @@ impl CadSession {
         status.groups = groups;
         status.views = views;
         status.source_surfaces = source_surfaces;
+        status.levels = levels;
         status.images = images;
         // The real bounded command echo (observational only). Cleared by the host
         // on a verified document replacement, so this never mixes drawings.

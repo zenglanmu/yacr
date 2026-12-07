@@ -73,12 +73,12 @@ pub(crate) fn the_manifest_pins_the_document_and_the_import_baseline() {
     );
     assert_eq!(
         cad_domain::ymodel::FORMAT_MINOR,
-        58,
+        59,
         "ADR-0043: P1 expressions/configurations moved the tier to 9, P2 features to 10 and \
          P3 relations to 11; ADR-0030 D7 vendor semantics moved it to 12; ADR-0053 D2 \
          application_domain moved it to 13; ADR-0055 block attributes moved it to 14; \
          Text.mirrored (15) and GROUP (17) followed while 16 stayed unused; persisted \
-         named views moved the top tier to 18; document materials to 19; scenes to 20; soften to 21; display settings to 22; scene visible-tag snapshots to 23; scene Shadows/Fog snapshots to 24; per-face material paints to 25; construction guides to 26; guide point markers to 27; scene soften snapshots to 28; soften-clear lists to 29; guide styling to 30; scene hidden snapshots to 31; section planes to 32; persisted 2D constraints to 33; axis/coordinate dimensions to 34; end-point coordinates to 35; POINT coordinates to 36; assembly mates to 37; applied feature history to 38; editable drawing BOM to 39; the BOM column template to 40; extra BOM columns to 41; the rollback marker to 42; the BOM roll-up to 43; weldment members to 44; weldment end caps to 45; weldment gussets to 46; weld beads to 47; weldment profiles to 48; the weldment cut list to 49; derived BOM columns to 50; weldment end trims to 51; multi-target rollback markers to 52; weld symbols to 53; named BOM templates to 54; material textures to 55; cast shadows to 56; the kernel-record sidecar to 57; imported source views to 58"
+         named views moved the top tier to 18; document materials to 19; scenes to 20; soften to 21; display settings to 22; scene visible-tag snapshots to 23; scene Shadows/Fog snapshots to 24; per-face material paints to 25; construction guides to 26; guide point markers to 27; scene soften snapshots to 28; soften-clear lists to 29; guide styling to 30; scene hidden snapshots to 31; section planes to 32; persisted 2D constraints to 33; axis/coordinate dimensions to 34; end-point coordinates to 35; POINT coordinates to 36; assembly mates to 37; applied feature history to 38; editable drawing BOM to 39; the BOM column template to 40; extra BOM columns to 41; the rollback marker to 42; the BOM roll-up to 43; weldment members to 44; weldment end caps to 45; weldment gussets to 46; weld beads to 47; weldment profiles to 48; the weldment cut list to 49; derived BOM columns to 50; weldment end trims to 51; multi-target rollback markers to 52; weld symbols to 53; named BOM templates to 54; material textures to 55; cast shadows to 56; the kernel-record sidecar to 57; imported source views to 58; derived source-view cameras to 59"
     );
 
     let loaded = read_archive(&bytes).expect("read");

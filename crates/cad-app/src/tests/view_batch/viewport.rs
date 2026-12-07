@@ -376,3 +376,126 @@ pub(crate) fn zoom_previous_records_a_forward_step_that_viewforward_can_apply() 
     run(&mut app, &mut session, CommandId::ViewForward);
     assert_eq!(viewport(&app, 1).camera, zoomed);
 }
+
+#[test]
+pub(crate) fn viewsource_applies_a_derived_source_camera_and_refuses_gaps_by_name() {
+    use cad_domain::{
+        SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SourceSurfaceView, ViewCamera,
+        ViewProjection,
+    };
+
+    fn row(id: u64, name: &str, class: &str, view: Option<SourceSurfaceView>) -> SourceSurface {
+        SourceSurface {
+            id,
+            kind: SourceSurfaceKind::View,
+            name: name.into(),
+            number: None,
+            parent: None,
+            class: Some(class.into()),
+            is_3d: Some(false),
+            has_camera: false,
+            source: "rvt".into(),
+            restore: None,
+            view,
+        }
+    }
+
+    let (mut app, mut session) = app_with_extent_and_second_viewport();
+    let derived = SourceSurfaceView {
+        camera: ViewCamera {
+            eye: Point3 {
+                x: 12.0,
+                y: 34.0,
+                z: 56.0,
+            },
+            target: Point3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            up: Point3 {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+            projection: ViewProjection::Orthographic { scale: 0.25 },
+        },
+        work_plane: WorkPlane {
+            origin: Point3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            u: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            v: Point3 {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+        },
+    };
+    let table = SourceSurfaceTable::from_rows(vec![
+        row(30, "Level 1", "DBViewPlan", Some(derived)),
+        row(31, "Schedule", "DBViewSchedule", None),
+    ])
+    .expect("source table");
+    {
+        let document = app
+            .workspace
+            .documents
+            .get_mut(&DocumentId(1))
+            .expect("document");
+        Arc::make_mut(&mut document.drawing)
+            .set_source_surfaces(table)
+            .expect("install");
+    }
+
+    let before = revision(&app);
+    let outcome = app
+        .execute(
+            &mut session,
+            command(CommandId::ViewSource, CommandPayload::ViewSource(30)),
+        )
+        .expect("VIEWSOURCE is admitted");
+    assert_eq!(codes(&outcome), ["view.source.restored"]);
+    let camera = viewport(&app, 1).camera;
+    assert_eq!(camera.eye, derived.camera.eye);
+    assert_eq!(camera.target, derived.camera.target);
+    assert_eq!(camera.up, derived.camera.up);
+    assert!(camera.projection.is_orthographic());
+    assert_eq!(viewport(&app, 1).work_plane, derived.work_plane);
+    // The plan path is a true 2D `Camera2d`, not a 3D camera at any distance:
+    // its centre is the target and its world-per-pixel is the derived scale, so
+    // there is no perspective or finite-distance deformation.
+    assert_eq!(
+        viewport(&app, 1).view_mode.kind(),
+        crate::camera::ProjectionKind::TwoD
+    );
+    let plan = viewport(&app, 1)
+        .camera
+        .camera2d_params()
+        .expect("the plan view uses the 2D camera path");
+    assert_eq!(plan.center, derived.camera.target);
+    assert_eq!(plan.world_per_px, 0.25);
+    assert_view_only(&app, before);
+
+    let unknown = app
+        .execute(
+            &mut session,
+            command(CommandId::ViewSource, CommandPayload::ViewSource(999)),
+        )
+        .expect_err("an unknown id is refused");
+    assert!(format!("{unknown:?}").contains("view.source.unknown"));
+
+    let no_camera = app
+        .execute(
+            &mut session,
+            command(CommandId::ViewSource, CommandPayload::ViewSource(31)),
+        )
+        .expect_err("a row without a derived camera is refused");
+    assert!(format!("{no_camera:?}").contains("view.source.no_camera"));
+}

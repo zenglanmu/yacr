@@ -154,7 +154,7 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         // Persisted named views (AutoCAD `VIEW` table). Written only when the
         // document holds a row; minor-18 tier.
         TableKind::Views => "tables/views.json",
-        // Imported source views/sheets/viewports (minor 58). Metadata only.
+        // Imported source views/sheets/viewports (minor 58; derived camera 59).
         TableKind::SourceSurfaces => "tables/source-views.json",
         // Document materials (SketchUp Paint Bucket). Written only when the
         // document holds a row; minor-19 tier.

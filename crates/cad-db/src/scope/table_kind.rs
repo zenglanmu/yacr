@@ -133,9 +133,10 @@ pub enum TableKind {
     /// Imported source views/sheets/viewports (`tables/source-views.json`):
     /// metadata read from the source file's own view tree (RVT for now).
     ///
-    /// Document content like [`TableKind::Views`], but **not restorable**: the
-    /// rows never carry a camera. Contributes the minor-58 tier and is written
-    /// only when the import produced at least one row.
+    /// Document content like [`TableKind::Views`]. A plan/section/drafting row
+    /// may carry a **derived** 2D camera/work plane (minor 59, `VIEWSOURCE`); a
+    /// 3D camera row links to a named view. Contributes the minor-58 (or 59)
+    /// tier and is written only when the import produced at least one row.
     SourceSurfaces,
     /// Document materials (`tables/materials.json`, SketchUp Paint Bucket):
     /// named flat materials plus one assignment per painted entity.

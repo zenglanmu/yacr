@@ -79,6 +79,13 @@ pub fn invalid_viewgo_argument_reason(text: &str) -> String {
         text.trim()
     )
 }
+/// The stable rejection reason for a `VIEWSOURCE` argument outside the grammar.
+pub fn invalid_viewsource_argument_reason(text: &str) -> String {
+    format!(
+        "unsupported CAD command: {} (VIEWSOURCE needs one imported source view id)",
+        text.trim()
+    )
+}
 /// The stable rejection reason for a `VPOINT` argument outside the grammar.
 pub fn invalid_vpoint_argument_reason(text: &str) -> String {
     format!(

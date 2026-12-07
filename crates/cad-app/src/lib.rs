@@ -185,8 +185,8 @@ pub use app_weldment::{
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
     ArchCommand, AssemblyInsertComponent, ColumnInput, DatumAxisInput, DatumPlaneInput,
-    DraftCheckInput, ElevationInput, GridInput, HostedOpeningInput, LevelInput, MemberInput,
-    RoomInput, SketchDimensionKind, SlabInput, WallInput, WeldSymbolInput,
+    DraftCheckInput, ElevationInput, GridInput, HostedOpeningInput, LevelEditInput, LevelInput,
+    MemberInput, RoomInput, SketchDimensionKind, SlabInput, WallInput, WeldSymbolInput,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{

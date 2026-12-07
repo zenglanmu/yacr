@@ -1,4 +1,5 @@
-//! `tables/source-views.json`: imported source views/sheets/viewports (minor 58).
+//! `tables/source-views.json`: imported source views/sheets/viewports (minor 58;
+//! derived camera/work plane minor 59).
 //!
 //! The row shape and its strictness live in [`cad_domain::view::source_surface`];
 //! this module only maps the table entry to a [`cad_domain::SourceSurfaceTable`]

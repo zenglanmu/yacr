@@ -121,6 +121,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The 2026-11-07 view batch.
             "VIEW",
             "VIEWGO",
+            "VIEWSOURCE",
             "PAINT",
             "SCENE",
             "SOFTENEDGES",
@@ -278,6 +279,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "THICKEN",
             "WALL",
             "LEVEL",
+            "LEVELEDIT",
             "GRIDLINE",
             "ROOM",
             "ELEVATION",

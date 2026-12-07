@@ -35,6 +35,7 @@ use cad_kernel_adapter::{
 };
 
 mod framing;
+mod level_edit;
 mod opening;
 mod slab;
 pub(crate) use framing::MemberKind;
@@ -439,9 +440,25 @@ impl Application {
         // the baseline and the declared default thickness/height are used. The
         // typed form is the exact one, so a caller that needs other dimensions
         // spells them instead of editing an invisible default.
+        // The typed form has no z field: its baseline is the work plane. That is
+        // what makes `WALL x1 y1 x2 y2 ...` usable inside an opened source plan,
+        // where the work plane is the level's own plane. A caller that sets a
+        // non-zero z explicitly keeps it.
+        let work_plane_z = self
+            .workspace
+            .viewports
+            .get(&command.viewport)
+            .map_or(0.0, |viewport| viewport.work_plane.origin.z);
         let input =
             match &command.payload {
-                CommandPayload::Architecture(ArchCommand::Wall(input)) => input.clone(),
+                CommandPayload::Architecture(ArchCommand::Wall(input)) => {
+                    let mut input = input.clone();
+                    if input.start.z == 0.0 && input.end.z == 0.0 {
+                        input.start.z = work_plane_z;
+                        input.end.z = work_plane_z;
+                    }
+                    input
+                }
                 CommandPayload::None => {
                     let (start, end) = self.selected_baseline(session, "wall")?;
                     WallInput {

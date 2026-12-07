@@ -11,6 +11,7 @@
 // * `DOOR <offset> <width> <height>`
 // * `WINDOW <offset> <width> <height> <sill>`
 // * `LEVEL <elevation> [name]`
+// * `LEVELEDIT <name> ELEVATION <value>|NAME <new-name>|DELETE`
 // * `GRIDLINE <x1> <y1> <x2> <y2> [name]`
 // * `ROOM <name>`
 // * `ELEVATION <name> <FRONT|BACK|LEFT|RIGHT|TOP|PLAN>`
@@ -54,6 +55,29 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   LEVEL: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 1) }),
+  LEVELEDIT: Object.freeze({
+    parse: (argument: string) => {
+      const text = argument.trim();
+      if (text.length === 0) return false;
+      const upper = text.toUpperCase();
+      const splitLast = (keyword: string): readonly [string, string] | null => {
+        const needle = ` ${keyword} `;
+        const index = upper.lastIndexOf(needle);
+        if (index < 0) return null;
+        return [text.slice(0, index).trim(), text.slice(index + needle.length).trim()] as const;
+      };
+      const elevation = splitLast('ELEVATION');
+      if (elevation) {
+        if (elevation[0].length === 0) return false;
+        const parts = tokens(elevation[1]);
+        return parts.length === 1 && isSignedDecimal(parts[0]);
+      }
+      const renamed = splitLast('NAME');
+      if (renamed) return renamed[0].length > 0 && renamed[1].length > 0;
+      if (upper.endsWith(' DELETE')) return text.slice(0, -7).trim().length > 0;
+      return false;
+    },
+  }),
   GRIDLINE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 4) }),
   ROOM: Object.freeze({ parse: (argument: string) => argument.trim().length > 0 }),
   ELEVATION: Object.freeze({

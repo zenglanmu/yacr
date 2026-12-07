@@ -165,11 +165,12 @@ pub struct CadViewStatus {
 
 /// One imported source view/sheet/viewport (`cad_status.sourceSurfaces[]`).
 ///
-/// These are **source facts**, not Yacr named views: the row never carries a
-/// camera and the project browser never sends `VIEW RESTORE` for it. `kind` is
-/// `view`, `sheet` or `viewport`; `parent` is the owning sheet's source id for a
-/// viewport. `hasCamera` only says the source record had a readable camera; it
-/// is not a restorable camera.
+/// These are **source facts**, not Yacr named views. A 3D camera-bearing row can
+/// point at a named view through `restore`; a plan/section/drafting row can carry
+/// a derived 2D camera and work plane (`hasView`, applied through `VIEWSOURCE`).
+/// `kind` is `view`, `sheet` or `viewport`; `parent` is the owning sheet's source
+/// id for a viewport. `hasCamera` only says the source record had a readable
+/// camera; it is not by itself a restorable camera.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadSourceSurfaceStatus {
@@ -186,4 +187,199 @@ pub struct CadSourceSurfaceStatus {
     /// The named view a camera-bearing source row can restore, when one was
     /// created. `null` means the row is informational only.
     pub restore: Option<String>,
+    /// Whether the row carries a derived 2D camera/work plane restorable
+    /// through `VIEWSOURCE` (plan/section/drafting views). `false` means the
+    /// row has no camera to restore.
+    pub has_view: bool,
+}
+
+/// One native level (`LEVEL`/`LEVELEDIT`), for the BIM level manager.
+///
+/// The rows are read from the document's own `level` BIM elements and their
+/// `Level Data` psets; they are not a second level store. Sorted by elevation,
+/// then name. An element without a readable `Name`/`Elevation` is skipped rather
+/// than projected with a guessed value.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadLevelStatus {
+    pub name: String,
+    pub elevation: f64,
+    /// The connector token: `native` for a `LEVEL` datum, or the source
+    /// connector (`rvt`, `ifc`, …) for an imported level definition.
+    pub source: String,
+    /// `true` for a native level datum (the `LEVELEDIT` target); `false` for an
+    /// imported definition row, which has no datum entity and is read-only here.
+    pub editable: bool,
+}
+
+impl CadLevelStatus {
+    /// One native `level` element, or `None` for a different category or a
+    /// missing/malformed `Level Data` pset.
+    pub(crate) fn from_element(element: &cad_db::BimElement) -> Option<Self> {
+        if element.category.as_deref() != Some("level") {
+            return None;
+        }
+        let name = pset_text(element, "Level Data", "Name")?;
+        if name.trim().is_empty() {
+            return None;
+        }
+        let elevation = pset_real(element, "Level Data", "Elevation")?;
+        if !elevation.is_finite() {
+            return None;
+        }
+        Some(Self {
+            name: name.to_string(),
+            elevation,
+            source: "native".into(),
+            editable: true,
+        })
+    }
+
+    /// One imported level definition (`tables/bim-definitions.json`).
+    ///
+    /// Imported levels are shared definition rows referenced by BIM elements,
+    /// not native datum entities. They are listed read-only: there is no LINE /
+    /// TEXT to move, and the imported preview geometry carries no per-level
+    /// transform, so an edit could only change metadata.
+    pub(crate) fn from_definition(definition: &cad_db::BimDefinition) -> Option<Self> {
+        let cad_db::BimDefinition::Level {
+            name,
+            elevation: Some(elevation),
+            source,
+            ..
+        } = definition
+        else {
+            return None;
+        };
+        if name.trim().is_empty() || !elevation.is_finite() {
+            return None;
+        }
+        let connector = source.connector.trim();
+        Some(Self {
+            name: name.clone(),
+            elevation: *elevation,
+            source: if connector.is_empty() {
+                "imported".into()
+            } else {
+                connector.to_string()
+            },
+            editable: false,
+        })
+    }
+}
+
+fn pset_text<'a>(element: &'a cad_db::BimElement, set: &str, name: &str) -> Option<&'a str> {
+    element
+        .psets
+        .iter()
+        .find(|candidate| candidate.name == set)?
+        .properties
+        .iter()
+        .find(|property| property.name == name)
+        .and_then(|property| match &property.value {
+            cad_db::BimValue::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+}
+
+fn pset_real(element: &cad_db::BimElement, set: &str, name: &str) -> Option<f64> {
+    element
+        .psets
+        .iter()
+        .find(|candidate| candidate.name == set)?
+        .properties
+        .iter()
+        .find(|property| property.name == name)
+        .and_then(|property| match property.value {
+            cad_db::BimValue::Real { value, .. } => Some(value),
+            _ => None,
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn element(category: &str) -> cad_db::BimElement {
+        use cad_db::{BimElement, BimEvidence, BimProperty, BimPropertySet, BimSource, BimValue};
+        BimElement {
+            category: Some(category.to_string()),
+            name: Some("Level 1".into()),
+            source: BimSource {
+                connector: "native".into(),
+                document_id: None,
+                id: None,
+                native_id: None,
+            },
+            level: None,
+            element_type: None,
+            material: None,
+            psets: vec![BimPropertySet {
+                name: "Level Data".into(),
+                properties: vec![
+                    BimProperty {
+                        name: "Name".into(),
+                        value: BimValue::Text("Level 1".into()),
+                    },
+                    BimProperty {
+                        name: "Elevation".into(),
+                        value: BimValue::Real {
+                            value: 3.5,
+                            ifc_type: None,
+                            unit: None,
+                        },
+                    },
+                ],
+            }],
+            evidence: BimEvidence::Declared,
+        }
+    }
+
+    #[test]
+    fn a_level_row_reads_the_level_data_pset() {
+        let row = CadLevelStatus::from_element(&element("level")).expect("level row");
+        assert_eq!(row.name, "Level 1");
+        assert_eq!(row.elevation, 3.5);
+        assert_eq!(row.source, "native");
+        assert!(row.editable);
+        assert!(CadLevelStatus::from_element(&element("wall")).is_none());
+        let mut missing = element("level");
+        missing.psets.clear();
+        assert!(CadLevelStatus::from_element(&missing).is_none());
+    }
+
+    #[test]
+    fn an_imported_level_definition_is_listed_read_only() {
+        use cad_db::{BimDefinition, BimEvidence, BimSource};
+        let definition = BimDefinition::Level {
+            id: "level:rvt:doc:1".into(),
+            name: "Level 1".into(),
+            elevation: Some(3.5),
+            source: BimSource {
+                connector: "rvt".into(),
+                document_id: Some("doc".into()),
+                id: Some("1".into()),
+                native_id: None,
+            },
+            evidence: BimEvidence::Declared,
+        };
+        let row = CadLevelStatus::from_definition(&definition).expect("definition row");
+        assert_eq!(row.name, "Level 1");
+        assert_eq!(row.elevation, 3.5);
+        assert_eq!(row.source, "rvt");
+        assert!(!row.editable);
+        let no_elevation = BimDefinition::Level {
+            id: "level:rvt:doc:2".into(),
+            name: "Level 2".into(),
+            elevation: None,
+            source: BimSource {
+                connector: "rvt".into(),
+                document_id: None,
+                id: None,
+                native_id: None,
+            },
+            evidence: BimEvidence::Declared,
+        };
+        assert!(CadLevelStatus::from_definition(&no_elevation).is_none());
+    }
 }

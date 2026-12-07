@@ -471,7 +471,8 @@ pub struct DrawingDatabase {
     /// document without saved views.
     pub(crate) named_views: cad_domain::NamedViewTable,
     /// Imported source views/sheets/viewports (`tables/source-views.json`,
-    /// minor 58). Metadata only: no camera and no restore action is stored.
+    /// minor 58; derived 2D camera/work plane minor 59). Identity rows plus an
+    /// optional derived camera for plan/section/drafting views.
     pub(crate) source_surfaces: cad_domain::SourceSurfaceTable,
     /// Document materials (`tables/materials.json`, minor 19). Empty for a
     /// document nobody painted.

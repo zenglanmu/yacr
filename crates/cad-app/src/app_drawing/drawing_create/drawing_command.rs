@@ -41,6 +41,7 @@ impl Application {
             CommandId::DatumAxis => self.datum_axis(session, command),
             CommandId::Wall => self.build_wall(session, command),
             CommandId::Level => self.build_level(session, command),
+            CommandId::LevelEdit => self.edit_level(session, command),
             CommandId::GridLine => self.build_grid(session, command),
             CommandId::Room => self.build_room(session, command),
             CommandId::Door => {

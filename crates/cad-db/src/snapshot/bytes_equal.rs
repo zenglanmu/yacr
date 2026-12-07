@@ -41,6 +41,21 @@ impl DocumentSnapshot {
         self.tables.get(TableKind::SourceSurfaces).is_some()
     }
 
+    /// Whether any imported source row carries a derived camera/work plane
+    /// (`view`, minor 59).
+    ///
+    /// A minor-58 reader refuses the unknown field, so a document with a
+    /// restorable plan/section source view must be stamped above the
+    /// metadata-only source tier.
+    pub fn has_source_view_cameras(&self) -> bool {
+        self.tables
+            .get(TableKind::SourceSurfaces)
+            .is_some_and(|rows| {
+                rows.iter()
+                    .any(|row| row.get("view").is_some_and(|v| !v.is_null()))
+            })
+    }
+
     /// Whether this document carries any parameter data (ADR-0043 D11).
     ///
     /// True when the parameter table is present — even an empty one, because the

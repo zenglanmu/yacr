@@ -102,6 +102,7 @@ impl Application {
             CommandId::Overlays => self.overlays(session, command),
             CommandId::SoftenEdges => self.soften_selected_edges(session, command),
             CommandId::ViewGo => self.view_go(session, command),
+            CommandId::ViewSource => self.view_source(session, command),
             CommandId::ViewBack => self.view_back(session, command),
             CommandId::ViewForward => self.view_forward(session, command),
             CommandId::VPoint => self.vpoint(session, command),

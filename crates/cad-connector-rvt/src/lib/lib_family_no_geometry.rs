@@ -250,17 +250,48 @@ impl Importer for RvtImporter {
                 .iter()
                 .filter(|row| row.kind == cad_domain::SourceSurfaceKind::Viewport)
                 .count();
+            let cropped = decoded
+                .source_surfaces
+                .rows()
+                .iter()
+                .filter(|row| row.view.is_some())
+                .count();
+            let pending = decoded.pending_views.len();
+            let derived = cropped + pending;
             import.record(
                 Diagnostic {
                     object: None,
                     code: DIAG_SOURCE_VIEWS_STORED.into(),
                     message: format!(
                         "stored {views} source view(s), {sheets} sheet(s) and {viewports} \
-                         viewport(s) as metadata only (no camera, no VIEW RESTORE)"
+                         viewport(s); {derived} canonical world-XY plan view(s) open through a \
+                         derived 2D camera ({cropped} from an active crop, {pending} fitted to \
+                         the decoded bounds because the crop region was off), restorable through \
+                         VIEWSOURCE; section/elevation/drafting and other non-plan rows stay \
+                         informational (the 2D path is world-XY and the 3D path has no \
+                         orthographic projection); camera-bearing 3D views restore through \
+                         VIEW RESTORE"
                     ),
                 },
                 None,
             );
+            if derived > 0 {
+                import.record(
+                    Diagnostic {
+                        object: None,
+                        code: crate::source_views::DIAG_SOURCE_VIEWS_DERIVED.into(),
+                        message: "the derived 2D camera is fitted from the source view's own \
+                                  plane and active crop (800-logical-pixel reference); the source \
+                                  view range, crop clipping, V/G overrides and sheet content are \
+                                  not applied; the 2D render path is a true world-XY \
+                                  orthographic `Camera2d` (no perspective or finite-distance \
+                                  deformation), and only a canonical plan (right +X, up +Y, \
+                                  viewDir +Z) is mapped"
+                            .into(),
+                    },
+                    None,
+                );
+            }
         }
         // ADR-0042 D8: the BIM side tables come from the same `IfcModel` the GLB
         // was made from. Definitions are independent of the geometry rows, so
@@ -354,13 +385,22 @@ impl Importer for RvtImporter {
         outcome
             .database
             .set_source_surfaces(std::mem::take(&mut decoded.source_surfaces))?;
+        let bounds = outcome.database.bounds();
+        // Crop-less plan/section/drafting views need the decoded bounds before
+        // their derived 2D camera can be fitted.
+        for pending in std::mem::take(&mut decoded.pending_views) {
+            if let Some(view) = crate::source_views::derived_view_without_crop(&pending, bounds) {
+                outcome
+                    .database
+                    .set_source_surface_view(pending.id, Some(view))?;
+            }
+        }
         // Camera-bearing 3D views with a target become real named views, so the
         // source rows can restore them through the ordinary `VIEW RESTORE`. The
         // projection FOV and the plan fallback are derived; the diagnostic says so.
         let cameras = std::mem::take(&mut decoded.view_cameras);
         let (named_views, skipped_cameras) =
-            crate::source_views::named_views(&cameras, outcome.database.bounds())
-                .map_err(CadError::InvalidInput)?;
+            crate::source_views::named_views(&cameras, bounds).map_err(CadError::InvalidInput)?;
         let named_count = named_views.len();
         for id in &skipped_cameras {
             outcome.database.clear_source_restore(*id);

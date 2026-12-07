@@ -405,12 +405,32 @@ fn a_real_project_imports_bim_when_YACR_TEST_RVT_is_set() {
         named_views > 0,
         "camera-bearing source views with a target become named views"
     );
+    let derived_views = source_rows.iter().filter(|row| row.view.is_some()).count();
+    assert!(
+        derived_views > 0,
+        "plan/section/drafting views with a plane become restorable source views"
+    );
+    assert!(
+        source_rows
+            .iter()
+            .any(|row| row.name == "Architectural Plan" && row.view.is_some()),
+        "a crop-less floor plan is restorable through the bounds-fitted fallback"
+    );
+    let section = source_rows
+        .iter()
+        .find(|row| row.name == "Architectural Section")
+        .expect("the sample carries an Architectural Section source row");
+    assert!(
+        section.view.is_none(),
+        "a section is not a world-XY plan; it stays informational until an orthographic 3D path exists"
+    );
     eprintln!(
         "real RVT BIM: elements={elements} levels={levels} types={types} \
          materials={materials} element_psets={element_psets} with_category={with_category} \
          with_level={with_level} with_type={with_type} with_material={with_material} \
          source_views={source_views} source_sheets={source_sheets} \
-         source_viewports={source_viewports} named_views={named_views}"
+         source_viewports={source_viewports} named_views={named_views} \
+         derived_views={derived_views}"
     );
 
     assert!(

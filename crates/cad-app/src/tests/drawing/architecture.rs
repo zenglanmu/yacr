@@ -597,3 +597,321 @@ fn floor_extrudes_the_selected_profile_into_a_tagged_slab() {
         other => panic!("expected a real volume, got {other:?}"),
     }
 }
+
+#[test]
+fn a_typed_wall_uses_the_opened_source_plan_elevation() {
+    use cad_domain::{
+        SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SourceSurfaceView, ViewCamera,
+        ViewProjection, WorkPlane,
+    };
+
+    let derived = SourceSurfaceView {
+        camera: ViewCamera {
+            eye: p(0.0, 0.0, 13.0),
+            target: p(0.0, 0.0, 3.0),
+            up: p(0.0, 1.0, 0.0),
+            projection: ViewProjection::Orthographic { scale: 0.02 },
+        },
+        work_plane: WorkPlane {
+            origin: p(0.0, 0.0, 3.0),
+            u: p(1.0, 0.0, 0.0),
+            v: p(0.0, 1.0, 0.0),
+        },
+    };
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .set_source_surfaces(
+            SourceSurfaceTable::from_rows(vec![SourceSurface {
+                id: 30,
+                kind: SourceSurfaceKind::View,
+                name: "Level 2".into(),
+                number: None,
+                parent: None,
+                class: Some("DBViewPlan".into()),
+                is_3d: Some(false),
+                has_camera: false,
+                source: "rvt".into(),
+                restore: None,
+                view: Some(derived),
+            }])
+            .expect("source table"),
+        )
+        .expect("install");
+    let (mut app, mut session, _) = app_from_builder(builder);
+    let _calls = with_modeler(&mut app);
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::ViewSource,
+        CommandPayload::ViewSource(30),
+    )
+    .expect("VIEWSOURCE");
+    assert_eq!(
+        app.workspace.viewports[&ViewportId(1)].work_plane.origin.z,
+        3.0,
+        "the opened source plan sets the level work plane"
+    );
+
+    // The typed payload carries z = 0; the command must adopt the work plane.
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Wall,
+        CommandPayload::Architecture(ArchCommand::Wall(WallInput {
+            start: p(0.0, 0.0, 0.0),
+            end: p(6.0, 0.0, 0.0),
+            thickness: 0.2,
+            height: 2.8,
+            name: Some("Level 2 Wall".into()),
+        })),
+    )
+    .expect("WALL");
+    let id = EntityId(outcome.objects[0].0);
+    let element = drawing(&app).bim_element(id).expect("BIM identity");
+    let dimensions = element
+        .psets
+        .iter()
+        .find(|set| set.name == "Dimensions")
+        .expect("dimensions pset");
+    let base = dimensions
+        .properties
+        .iter()
+        .find(|property| property.name == "BaseOffset")
+        .expect("BaseOffset");
+    assert_eq!(
+        base.value,
+        BimValue::Real {
+            value: 3.0,
+            ifc_type: None,
+            unit: None
+        },
+        "the wall base follows the opened plan's work plane, not z = 0"
+    );
+}
+
+fn level_element(app: &Application) -> Option<&BimElement> {
+    drawing(app)
+        .bim_elements()
+        .values()
+        .find(|element| element.category.as_deref() == Some("level"))
+}
+
+fn level_pset<'a>(element: &'a BimElement, set: &str, name: &str) -> Option<&'a BimValue> {
+    element
+        .psets
+        .iter()
+        .find(|candidate| candidate.name == set)?
+        .properties
+        .iter()
+        .find(|property| property.name == name)
+        .map(|property| &property.value)
+}
+
+fn level_line_id(app: &Application) -> EntityId {
+    *drawing(app)
+        .bim_elements()
+        .iter()
+        .find(|(_, element)| element.category.as_deref() == Some("level"))
+        .expect("level element")
+        .0
+}
+
+#[test]
+fn leveledit_moves_renames_and_deletes_one_level_in_one_undo_step() {
+    let (mut app, mut session) = app();
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Level,
+        CommandPayload::Architecture(ArchCommand::Level(LevelInput {
+            elevation: 0.0,
+            name: Some("Level 1".into()),
+        })),
+    )
+    .expect("LEVEL");
+    let created_revision = drawing(&app).revision();
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1);
+
+    // Move: case-insensitive name lookup, one revision/undo step.
+    let moved = execute(
+        &mut app,
+        &mut session,
+        CommandId::LevelEdit,
+        CommandPayload::Architecture(ArchCommand::LevelEdit(LevelEditInput::Elevation {
+            name: "level 1".into(),
+            elevation: 3.5,
+        })),
+    )
+    .expect("LEVELEDIT ELEVATION");
+    assert_eq!(moved.diagnostics[0].code, "leveledit.moved");
+    assert_eq!(drawing(&app).revision(), Revision(created_revision.0 + 1));
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 2);
+    let element = level_element(&app).expect("level element");
+    assert_eq!(
+        level_pset(element, "Level Data", "Elevation"),
+        Some(&BimValue::Real {
+            value: 3.5,
+            ifc_type: None,
+            unit: None
+        })
+    );
+    let line = drawing(&app)
+        .entity(level_line_id(&app))
+        .expect("datum line");
+    match &line.geometry {
+        SemanticGeometry::Line { start, end } => {
+            assert_eq!(start.z, 3.5);
+            assert_eq!(end.z, 3.5);
+        }
+        other => panic!("level datum is not a LINE: {other:?}"),
+    }
+    assert!(drawing(&app).entities().any(|entity| {
+        matches!(&entity.geometry, SemanticGeometry::Text { text, position, .. }
+            if text == "Level 1 @ 3.5" && position.z == 3.5)
+    }));
+
+    // Undo restores the line, label and BIM pset together.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo the move");
+    // Undo applies the inverse as a new revision; the stored state is what
+    // matters, not the monotonic revision number.
+    assert!(drawing(&app).revision().0 > created_revision.0);
+    let element = level_element(&app).expect("level element after undo");
+    assert_eq!(
+        level_pset(element, "Level Data", "Elevation"),
+        Some(&BimValue::Real {
+            value: 0.0,
+            ifc_type: None,
+            unit: None
+        })
+    );
+    assert!(drawing(&app).entities().any(|entity| {
+        matches!(&entity.geometry, SemanticGeometry::Text { text, .. } if text == "Level 1 @ 0")
+    }));
+
+    // Rename updates the label and both name slots.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::LevelEdit,
+        CommandPayload::Architecture(ArchCommand::LevelEdit(LevelEditInput::Rename {
+            name: "Level 1".into(),
+            new_name: "Ground".into(),
+        })),
+    )
+    .expect("LEVELEDIT NAME");
+    let element = level_element(&app).expect("renamed level");
+    assert_eq!(element.name.as_deref(), Some("Ground"));
+    assert_eq!(
+        level_pset(element, "Level Data", "Name"),
+        Some(&BimValue::Text("Ground".into()))
+    );
+    assert!(drawing(&app).entities().any(|entity| {
+        matches!(&entity.geometry, SemanticGeometry::Text { text, .. } if text == "Ground @ 0")
+    }));
+
+    // Delete removes the line, label and BIM row; undo restores all three.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::LevelEdit,
+        CommandPayload::Architecture(ArchCommand::LevelEdit(LevelEditInput::Delete {
+            name: "Ground".into(),
+        })),
+    )
+    .expect("LEVELEDIT DELETE");
+    assert!(level_element(&app).is_none());
+    assert!(!drawing(&app).entities().any(|entity| {
+        matches!(&entity.geometry, SemanticGeometry::Text { text, .. } if text == "Ground @ 0")
+    }));
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo the delete");
+    assert!(level_element(&app).is_some());
+    assert!(drawing(&app).entities().any(|entity| {
+        matches!(&entity.geometry, SemanticGeometry::Text { text, .. } if text == "Ground @ 0")
+    }));
+}
+
+#[test]
+fn leveledit_refuses_unknown_duplicate_and_invalid_inputs_without_writing() {
+    let (mut app, mut session) = app();
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Level,
+        CommandPayload::Architecture(ArchCommand::Level(LevelInput {
+            elevation: 0.0,
+            name: Some("Level 1".into()),
+        })),
+    )
+    .expect("LEVEL");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Level,
+        CommandPayload::Architecture(ArchCommand::Level(LevelInput {
+            elevation: 1.0,
+            name: Some("Level 2".into()),
+        })),
+    )
+    .expect("second LEVEL");
+    let before = drawing(&app).revision();
+    let undo_before = app.history[&DocumentId(1)].undo_depth();
+
+    let duplicate = execute(
+        &mut app,
+        &mut session,
+        CommandId::LevelEdit,
+        CommandPayload::Architecture(ArchCommand::LevelEdit(LevelEditInput::Rename {
+            name: "Level 1".into(),
+            new_name: "Level 2".into(),
+        })),
+    )
+    .expect_err("duplicate name");
+    assert!(format!("{duplicate:?}").contains("leveledit.name_taken"));
+
+    let unknown = execute(
+        &mut app,
+        &mut session,
+        CommandId::LevelEdit,
+        CommandPayload::Architecture(ArchCommand::LevelEdit(LevelEditInput::Elevation {
+            name: "Missing".into(),
+            elevation: 1.0,
+        })),
+    )
+    .expect_err("unknown level");
+    assert!(format!("{unknown:?}").contains("leveledit.unknown"));
+
+    let bad = execute(
+        &mut app,
+        &mut session,
+        CommandId::LevelEdit,
+        CommandPayload::Architecture(ArchCommand::LevelEdit(LevelEditInput::Elevation {
+            name: "Level 1".into(),
+            elevation: f64::INFINITY,
+        })),
+    )
+    .expect_err("non-finite elevation");
+    assert!(format!("{bad:?}").contains("leveledit.elevation"));
+
+    assert_eq!(drawing(&app).revision(), before);
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), undo_before);
+}

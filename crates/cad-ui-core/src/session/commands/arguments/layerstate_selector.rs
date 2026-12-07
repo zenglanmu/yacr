@@ -20,6 +20,8 @@ pub const LAYERPMODE_SELECTOR: &str = "LAYERPMODE";
 pub const VIEW_SELECTOR: &str = "VIEW";
 /// AutoCAD's `VIEWGO <name>`: restore one saved named view.
 pub const VIEWGO_SELECTOR: &str = "VIEWGO";
+/// `VIEWSOURCE <id>`: open one imported source view through its derived camera.
+pub const VIEWSOURCE_SELECTOR: &str = "VIEWSOURCE";
 /// AutoCAD's `VPOINT <x> <y> <z>` or `TOP|BOTTOM|FRONT|BACK|LEFT|RIGHT`.
 pub const VPOINT_SELECTOR: &str = "VPOINT";
 /// SketchUp's `PAINT <material>`: apply one material to the current selection.
@@ -60,6 +62,53 @@ pub fn parse_view_argument(argument: &str) -> Option<ViewOption> {
 pub fn parse_viewgo_argument(argument: &str) -> Option<String> {
     let name = argument.trim();
     (!name.is_empty()).then(|| name.to_string())
+}
+/// Parse `VIEWSOURCE <id>`: one unsigned source element id.
+pub fn parse_viewsource_argument(argument: &str) -> Option<u64> {
+    argument.trim().parse::<u64>().ok()
+}
+/// Parse `LEVELEDIT <name> ELEVATION <value>` / `NAME <new-name>` / `DELETE`.
+///
+/// The level name may contain spaces, so the keyword is matched as the **last**
+/// whitespace-delimited `ELEVATION` / `NAME` token; `DELETE` is a suffix. The
+/// name itself must be non-empty. This mirrors the host parser; the host is the
+/// authority for whether a level with that name exists.
+pub fn parse_leveledit_argument(argument: &str) -> Option<LevelEditInput> {
+    let text = argument.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let upper = text.to_ascii_uppercase();
+    let split_last = |keyword: &str| -> Option<(String, String)> {
+        let needle = format!(" {keyword} ");
+        let index = upper.rfind(&needle)?;
+        let name = text[..index].trim();
+        let rest = text[index + needle.len()..].trim();
+        (!name.is_empty()).then(|| (name.to_string(), rest.to_string()))
+    };
+    if let Some((name, rest)) = split_last("ELEVATION") {
+        let elevation = rest.parse::<f64>().ok()?;
+        return Some(LevelEditInput::Elevation { name, elevation });
+    }
+    if let Some((name, rest)) = split_last("NAME") {
+        if rest.is_empty() {
+            return None;
+        }
+        return Some(LevelEditInput::Rename {
+            name,
+            new_name: rest,
+        });
+    }
+    let needle = " DELETE";
+    if upper.ends_with(needle) {
+        let name = text[..text.len() - needle.len()].trim();
+        if !name.is_empty() {
+            return Some(LevelEditInput::Delete {
+                name: name.to_string(),
+            });
+        }
+    }
+    None
 }
 /// Parse `VPOINT <x> <y> <z>` or one of the six full standard-view words.
 ///

@@ -1,9 +1,12 @@
-//! The imported source-surface table (`tables/source-views.json`, minor 58).
+//! The imported source-surface table (`tables/source-views.json`, minor 58;
+//! derived camera/work plane minor 59).
 //!
-//! The rows are document content: they are held on [`DrawingDatabase`], written
-//! only when the table holds a row, and never invent a camera. The importer
-//! installs the table before the document is delivered to the session; there is
-//! no editing command, so no revision/undo entry is recorded here.
+//! The rows are document content: they are held on [`DrawingDatabase`] and
+//! written only when the table holds a row. A plan/section/drafting row may
+//! carry a **derived** 2D camera and work plane (minor 59) fitted by the
+//! importer; it is not a Revit-authored camera. The importer installs the table
+//! before the document is delivered to the session; there is no editing command,
+//! so no revision/undo entry is recorded here.
 
 use cad_domain::{CadResult, SourceSurfaceTable};
 
@@ -31,6 +34,15 @@ impl DrawingDatabase {
     /// created (a camera that failed validation).
     pub fn clear_source_restore(&mut self, id: u64) {
         self.source_surfaces.clear_restore(id);
+    }
+
+    /// Install a derived camera on one imported source row (an import path).
+    pub fn set_source_surface_view(
+        &mut self,
+        id: u64,
+        view: Option<cad_domain::SourceSurfaceView>,
+    ) -> CadResult<()> {
+        self.source_surfaces.set_view(id, view)
     }
 }
 

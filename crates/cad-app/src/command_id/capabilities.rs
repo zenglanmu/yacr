@@ -154,6 +154,7 @@ impl CommandId {
                 | Self::DatumAxis
                 | Self::Wall
                 | Self::Level
+                | Self::LevelEdit
                 | Self::GridLine
                 | Self::Room
                 | Self::Elevation

@@ -174,6 +174,22 @@ export interface CadSourceSurfaceStatus {
   readonly source: string;
   /** A named view this source row restores, or `null` when informational. */
   readonly restore: string | null;
+  /**
+   * Whether the row carries a derived 2D camera/work plane that opens through
+   * `VIEWSOURCE <id>` (plan/section/drafting views). `false` means the row has
+   * no camera to restore.
+   */
+  readonly hasView: boolean;
+}
+
+/** One level (`cad_status.levels[]`), for the BIM level manager. */
+export interface CadLevelStatus {
+  readonly name: string;
+  readonly elevation: number;
+  /** `native` for a `LEVEL` datum, or the source connector (`rvt`, `ifc`, …). */
+  readonly source: string;
+  /** `true` for a native datum (editable by `LEVELEDIT`); imported rows are read-only. */
+  readonly editable: boolean;
 }
 
 /** One document named view (`cad_status.views[]`). */

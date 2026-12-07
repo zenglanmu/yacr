@@ -98,8 +98,8 @@ export const HOST_NAMES_HEAD: string[] = [
   // their ALL forms are payload-free; VIEW/VIEWGO/VPOINT take typed arguments, so
   // only the base names are mirrored here (the grammars live in
   // `ARGUMENT_COMMANDS`). VIEWBACK/VIEWFORWARD walk the view stack.
-  'REDRAW', 'REDRAWALL', 'REGEN', 'REGENALL', 'VIEW', 'VIEWGO', 'VIEWBACK', 'VIEWFORWARD',
-  'VPOINT',
+  'REDRAW', 'REDRAWALL', 'REGEN', 'REGENALL', 'VIEW', 'VIEWGO', 'VIEWSOURCE', 'VIEWBACK',
+  'VIEWFORWARD', 'VPOINT',
   // GRADIENT / HATCHEDIT (AutoCAD 2026) are the two hatch-family selectors added
   // by this batch. GRADIENT is a payload-free router command over the current
   // selection; HATCHEDIT is one canonical selector whose option is typed

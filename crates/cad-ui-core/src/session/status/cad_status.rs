@@ -154,8 +154,13 @@ pub struct CadStatus {
     pub views: Vec<CadViewStatus>,
     /// One row per imported source view/sheet/viewport
     /// (`tables/source-views.json`), in source-id order; always present, never
-    /// `null`. These are metadata-only rows: no camera and no restore action.
+    /// `null`. A 3D camera row links to a named view (`restore`); a
+    /// plan/section/drafting row may carry a derived 2D camera (`hasView`,
+    /// applied through `VIEWSOURCE`).
     pub source_surfaces: Vec<CadSourceSurfaceStatus>,
+    /// One row per native `level` BIM element, sorted by elevation then name;
+    /// always present, never `null`. The BIM level manager reads this block.
+    pub levels: Vec<CadLevelStatus>,
     /// One row per raster `IMAGE` entity in any space; always present, never `null`.
     pub images: Vec<CadImageStatus>,
     /// The active draw/measurement tool, or `null` when no capture is active.

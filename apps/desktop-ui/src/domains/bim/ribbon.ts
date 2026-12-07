@@ -91,6 +91,9 @@ const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
 
 // `FLOOR`/`ROOF` extrude the selected closed profile into an exact slab.
 const MODEL = panel('bim.model', 'bim.panel.model', [
+  // The wall baseline is a model line; keeping it in this panel lets a plan
+  // view be authored without switching to the annotate tab first.
+  { id: 'bim.model_line', labelKey: 'bim.item.model_line', icon: 'line', command: 'LINE', large: true },
   { id: 'bim.floor', labelKey: 'bim.item.floor', icon: 'drawing', command: 'FLOOR', large: true },
   pending('bim.ceiling', 'bim.item.ceiling', 'grid'),
   { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'home', command: 'ROOF' },

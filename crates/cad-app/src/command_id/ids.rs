@@ -595,6 +595,10 @@ pub enum CommandId {
     Wall,
     /// `LEVEL` (Work-only): one named horizontal datum at a given elevation.
     Level,
+    /// `LEVELEDIT <name> ELEVATION <value>|NAME <new>|DELETE` (Work-only): move,
+    /// rename or delete one native level datum. The datum LINE, label TEXT and
+    /// BIM `Level Data` psets change in one revision/undo step.
+    LevelEdit,
     /// `GRIDLINE` (Work-only): one named vertical grid line with a bubble label
     /// (`GRID` itself is the display-grid toggle).
     GridLine,
@@ -827,6 +831,10 @@ pub enum CommandId {
     View,
     /// `VIEWGO <name>`: restore a named view (the same restore path as `VIEW RESTORE`, never a second view authority).
     ViewGo,
+    /// `VIEWSOURCE <id>`: open an imported source view (RVT plan/section/drafting)
+    /// through its derived 2D camera and work plane. It is not a named view and
+    /// does not write the document.
+    ViewSource,
     /// `VIEWBACK`: restore the previous discrete view from the per-viewport `ZOOM PREVIOUS` history; an empty history is a named no-op diagnostic.
     ViewBack,
     /// `VIEWFORWARD`: move forward through the bounded forward stack recorded when a back step pops; an empty forward stack is a named no-op.

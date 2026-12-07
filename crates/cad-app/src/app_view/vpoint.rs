@@ -160,6 +160,75 @@ impl Application {
         ))
     }
 }
+impl Application {
+    /// `VIEWSOURCE <id>`: open an imported source view through its derived 2D
+    /// camera and work plane.
+    ///
+    /// The camera is derived by the importer from the source view's own plane
+    /// and crop; this path never writes the document and never invents a named
+    /// view. The source view range, crop clipping and V/G overrides are not
+    /// applied, so the message says so.
+    pub(crate) fn view_source(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::ViewSource(id) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "VIEWSOURCE needs one imported source view id".into(),
+            ));
+        };
+        let id = *id;
+        let (name, view) = {
+            let row = self
+                .drawing(command.document)?
+                .source_surfaces()
+                .resolve(id)
+                .ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "view.source.unknown: there is no imported source view with id {id}"
+                    ))
+                })?;
+            (row.name.clone(), row.view)
+        };
+        let Some(view) = view else {
+            return Err(CadError::Unsupported(format!(
+                "view.source.no_camera: imported source view `{name}` ({id}) has no derived \
+                 camera; only plan/section/drafting views with a readable plane and crop are \
+                 restorable"
+            )));
+        };
+        let derived = cad_domain::NamedView {
+            name: name.clone(),
+            camera: view.camera,
+            is_3d: false,
+            saved_2d_camera: view.camera,
+            work_plane: view.work_plane,
+            space: cad_domain::SpaceId::Model,
+        };
+        let snapshot = ViewSnapshot::from_named_view(&derived)?;
+        let changed = {
+            let viewport = self
+                .workspace
+                .viewports
+                .get(&command.viewport)
+                .ok_or_else(|| CadError::InvalidInput("unknown viewport".into()))?;
+            ViewSnapshot::capture(viewport) != snapshot
+        };
+        if changed {
+            self.push_view_snapshot(&command.viewport)?;
+        }
+        session.active_space = cad_domain::SpaceId::Model;
+        snapshot.restore(self.viewport_mut(command)?);
+        Ok(view_outcome(
+            "view.source.restored",
+            format!(
+                "VIEWSOURCE: applied imported source view `{name}` with a derived 2D camera; \
+                 the source view range, crop clipping and V/G overrides are not applied"
+            ),
+        ))
+    }
+}
 /// Reject a caller-supplied payload on a payload-free view command.
 pub(crate) fn payload_free(command: &Command, name: &str) -> CadResult<()> {
     if matches!(command.payload, CommandPayload::None) {

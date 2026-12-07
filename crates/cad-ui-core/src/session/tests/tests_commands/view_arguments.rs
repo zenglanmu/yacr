@@ -97,6 +97,56 @@ fn viewgo_and_vpoint_grammars_are_narrow() {
 }
 
 #[test]
+fn viewsource_grammar_is_one_source_id() {
+    assert_eq!(parse_viewsource_argument("30"), Some(30));
+    assert_eq!(parse_viewsource_argument(" 30 "), Some(30));
+    for refused in ["", "-1", "1.5", "abc", "1 2"] {
+        assert_eq!(parse_viewsource_argument(refused), None, "{refused:?}");
+    }
+    assert_eq!(
+        typed_command_argument("VIEWSOURCE 30"),
+        Some(("VIEWSOURCE", "30"))
+    );
+    assert_eq!(typed_command_argument("VIEWSOURCE"), None);
+    assert_eq!(command_name(CommandId::ViewSource), Some("VIEWSOURCE"));
+}
+
+#[test]
+fn leveledit_grammar_is_name_then_action() {
+    assert_eq!(
+        parse_leveledit_argument("Level 1 ELEVATION 3.5"),
+        Some(cad_app::LevelEditInput::Elevation {
+            name: "Level 1".into(),
+            elevation: 3.5,
+        })
+    );
+    assert_eq!(
+        parse_leveledit_argument("Level 1 NAME Ground Floor"),
+        Some(cad_app::LevelEditInput::Rename {
+            name: "Level 1".into(),
+            new_name: "Ground Floor".into(),
+        })
+    );
+    assert_eq!(
+        parse_leveledit_argument("Level 1 DELETE"),
+        Some(cad_app::LevelEditInput::Delete {
+            name: "Level 1".into(),
+        })
+    );
+    for refused in [
+        "",
+        "Level 1",
+        "ELEVATION 3",
+        "Level 1 ELEVATION",
+        "Level 1 NAME",
+        "DELETE",
+    ] {
+        assert_eq!(parse_leveledit_argument(refused), None, "{refused:?}");
+    }
+    assert_eq!(command_name(CommandId::LevelEdit), Some("LEVELEDIT"));
+}
+
+#[test]
 fn named_view_round_trips_through_the_session() {
     let session = fresh_session();
     let saved = camera(&session);

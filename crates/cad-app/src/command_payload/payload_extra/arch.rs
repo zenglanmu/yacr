@@ -11,6 +11,8 @@ use cad_domain::Point3;
 pub enum ArchCommand {
     Wall(WallInput),
     Level(LevelInput),
+    /// `LEVELEDIT <name> ELEVATION <value>|NAME <new>|DELETE`.
+    LevelEdit(LevelEditInput),
     Grid(GridInput),
     Room(RoomInput),
     ElevationView(ElevationInput),
@@ -45,8 +47,10 @@ pub struct ColumnInput {
 
 /// `WALL <x1> <y1> <x2> <y2> <thickness> <height> [name]`.
 ///
-/// The baseline is the wall's centre line in the XY plane; the footprint is
-/// `thickness` wide around it and `height` tall from `z = 0`.
+/// The baseline is the wall's centre line; the footprint is `thickness` wide
+/// around it and `height` tall from the baseline's z. The typed command carries
+/// no z, so it uses the active work plane's elevation (an opened source plan's
+/// level); a selected LINE keeps its own z.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WallInput {
     pub start: Point3,
@@ -61,6 +65,19 @@ pub struct WallInput {
 pub struct LevelInput {
     pub elevation: f64,
     pub name: Option<String>,
+}
+
+/// `LEVELEDIT <name> ELEVATION <value>` / `NAME <new-name>` / `DELETE`.
+///
+/// The name is matched case-insensitively against the stored level's
+/// `Level Data.Name`. `ELEVATION` and `NAME` update the datum LINE, the label
+/// TEXT and the BIM `Level Data` pset in one revision/undo step; `DELETE`
+/// removes all three.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LevelEditInput {
+    Elevation { name: String, elevation: f64 },
+    Rename { name: String, new_name: String },
+    Delete { name: String },
 }
 
 /// `GRID <x1> <y1> <x2> <y2> [name]`: one named vertical grid line in the XY

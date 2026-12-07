@@ -195,7 +195,13 @@ pub const FORMAT_WRITE: u32 = 2;
 /// (`tables/source-views.json`). The rows are metadata only — no camera and no
 /// restore action — so a pre-58 reader refuses the unknown table instead of
 /// silently showing a project browser with no source views.
-pub const FORMAT_MINOR: u32 = 58;
+///
+/// `59` adds a derived 2D camera and work plane (`view`) to a source view row,
+/// so a plan/section/drafting source view can be opened through `VIEWSOURCE`.
+/// The camera is derived from the source view's own plane and crop, not a
+/// Revit-authored camera; a pre-59 reader refuses the unknown field instead of
+/// silently dropping the restorable view.
+pub const FORMAT_MINOR: u32 = 59;
 
 /// Stable failure markers.
 ///

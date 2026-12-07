@@ -363,6 +363,51 @@ fn imported_source_surfaces_write_the_source_view_tier() {
     assert_eq!(minor_of(&bytes), 58);
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_source_surfaces());
+    assert!(!loaded.snapshot.has_source_view_cameras());
+    assert_eq!(
+        loaded.snapshot.tables.get(TableKind::SourceSurfaces),
+        document.tables.get(TableKind::SourceSurfaces)
+    );
+}
+
+#[test]
+fn a_derived_source_view_camera_writes_minor_59() {
+    fn point(x: f64, y: f64, z: f64) -> serde_json::Value {
+        serde_json::json!({ "x": x, "y": y, "z": z })
+    }
+    let mut document = snapshot();
+    document.tables.set(
+        TableKind::SourceSurfaces,
+        vec![serde_json::json!({
+            "id": 30,
+            "kind": "view",
+            "name": "Level 1",
+            "number": null,
+            "parent": null,
+            "class": "DBViewPlan",
+            "is_3d": false,
+            "has_camera": false,
+            "source": "rvt",
+            "restore": null,
+            "view": {
+                "camera": {
+                    "eye": point(0.0, 0.0, 10.0),
+                    "target": point(0.0, 0.0, 0.0),
+                    "up": point(0.0, 1.0, 0.0),
+                    "projection": { "kind": "orthographic", "scale": 0.01 }
+                },
+                "work_plane": {
+                    "origin": point(0.0, 0.0, 0.0),
+                    "u": point(1.0, 0.0, 0.0),
+                    "v": point(0.0, 1.0, 0.0)
+                }
+            }
+        })],
+    );
+    let bytes = write_bytes(&document);
+    assert_eq!(minor_of(&bytes), 59);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_source_view_cameras());
     assert_eq!(
         loaded.snapshot.tables.get(TableKind::SourceSurfaces),
         document.tables.get(TableKind::SourceSurfaces)

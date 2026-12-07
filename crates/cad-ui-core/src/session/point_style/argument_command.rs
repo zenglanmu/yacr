@@ -188,6 +188,9 @@ impl CadSession {
             // the same arm.
             super::super::commands::VIEW_SELECTOR => self.view_state_argument(argument, text),
             super::super::commands::VIEWGO_SELECTOR => self.view_go_argument(argument, text),
+            super::super::commands::VIEWSOURCE_SELECTOR => {
+                self.view_source_argument(argument, text)
+            }
             // `PAINT <material>`: the SketchUp paint bucket over the selection.
             super::super::commands::PAINT_SELECTOR => self.paint_argument(argument, text),
             // `SCENE <option>`: persisted scenes (SketchUp pages).
@@ -225,6 +228,7 @@ impl CadSession {
             super::super::commands::DATUMAXIS_SELECTOR => self.datumaxis_argument(argument, text),
             super::super::commands::WALL_SELECTOR => self.wall_argument(argument, text),
             super::super::commands::LEVEL_SELECTOR => self.level_argument(argument, text),
+            super::super::commands::LEVELEDIT_SELECTOR => self.level_edit_argument(argument, text),
             super::super::commands::GRIDLINE_SELECTOR => self.gridline_argument(argument, text),
             super::super::commands::ROOM_SELECTOR => self.room_argument(argument, text),
             super::super::commands::ELEVATION_SELECTOR => self.elevation_argument(argument, text),

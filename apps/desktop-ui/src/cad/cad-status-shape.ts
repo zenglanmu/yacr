@@ -19,6 +19,7 @@ import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-stat
 import type {
   CadBlockStatus,
   CadGroupStatus,
+  CadLevelStatus,
   CadSourceSurfaceStatus,
   CadViewStatus,
   CadHostProfile,
@@ -153,6 +154,8 @@ export interface CadStatus {
   readonly views?: readonly CadViewStatus[];
   /** Imported source views/sheets/viewports; absent means `[]`. */
   readonly sourceSurfaces?: readonly CadSourceSurfaceStatus[];
+  /** Native levels (`LEVEL`/`LEVELEDIT`); absent means `[]`. */
+  readonly levels?: readonly CadLevelStatus[];
   /** Raster IMAGE entities in every space; absent means `[]`. */
   readonly images?: readonly CadImageStatus[];
   /**
@@ -199,6 +202,11 @@ export function sourceSurfacesOf(
   status: Partial<CadStatus> | null | undefined,
 ): readonly CadSourceSurfaceStatus[] {
   return status?.sourceSurfaces ?? [];
+}
+
+/** The document's native levels; an omission is an empty list. */
+export function levelsOf(status: Partial<CadStatus> | null | undefined): readonly CadLevelStatus[] {
+  return status?.levels ?? [];
 }
 
 /** The drawing's raster IMAGE entities; an omission is an empty list. */

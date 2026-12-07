@@ -61,6 +61,7 @@ const STATUS = {
       hasCamera: false,
       source: 'rvt',
       restore: null,
+      hasView: true,
     },
     {
       id: 11,
@@ -73,6 +74,7 @@ const STATUS = {
       hasCamera: true,
       source: 'rvt',
       restore: 'RVT · 3D Duct',
+      hasView: false,
     },
     {
       id: 20,
@@ -85,6 +87,7 @@ const STATUS = {
       hasCamera: false,
       source: 'rvt',
       restore: null,
+      hasView: false,
     },
     {
       id: 21,
@@ -97,6 +100,7 @@ const STATUS = {
       hasCamera: false,
       source: 'rvt',
       restore: null,
+      hasView: false,
     },
   ],
 };
@@ -114,6 +118,7 @@ function fakeTranslate(key, params) {
     'bim.dock.tree.schedules': 'Schedules',
     'bim.dock.tree.members': '{count} members',
     'bim.dock.tree.viewports': '{count} viewports',
+    'bim.dock.tree.source_view_openable': 'Source view · openable',
   };
   let out = table[key] ?? key;
   for (const [name, value] of Object.entries(params ?? {})) {
@@ -137,10 +142,10 @@ test('the tree uses the host blocks in Revit category order', () => {
     'view:layout:1',
   ]);
   assert.equal(views?.nodes[0].labelKey, 'bim.dock.tree.model_space');
-  // Source rows are informational: no camera, no VIEW RESTORE.
+  // A plan row with a derived camera opens through VIEWSOURCE.
   assert.equal(views?.nodes[1].label, 'Level 1');
-  assert.equal(views?.nodes[1].metaKey, 'bim.dock.tree.source_view');
-  assert.equal(views?.nodes[1].command, undefined);
+  assert.equal(views?.nodes[1].metaKey, 'bim.dock.tree.source_view_openable');
+  assert.equal(views?.nodes[1].command, 'VIEWSOURCE 10');
   assert.equal(views?.nodes[2].label, '3D Duct');
   assert.equal(views?.nodes[2].metaKey, 'bim.dock.tree.source_camera');
   assert.equal(views?.nodes[2].command, 'VIEW RESTORE RVT · 3D Duct');

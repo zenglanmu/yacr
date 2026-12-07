@@ -373,6 +373,12 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
   VIEWGO: Object.freeze({
     parse: (argument: string) => argument.trim().length > 0,
   }),
+  // `VIEWSOURCE <id>`: one unsigned source element id (a plan/section/drafting
+  // row with a derived camera). The host resolves the row and refuses an
+  // unknown id or a row without a camera by name.
+  VIEWSOURCE: Object.freeze({
+    parse: (argument: string) => /^[0-9]+$/.test(argument.trim()),
+  }),
   VPOINT: Object.freeze({
     parse: (argument: string) => {
       const parts = argument.trim().split(/\s+/).filter(part => part.length > 0);

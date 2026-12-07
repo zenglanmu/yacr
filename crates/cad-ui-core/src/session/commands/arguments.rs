@@ -10,8 +10,8 @@
 
 #![allow(unused_imports, unused_macros)]
 use cad_app::{
-    DashLayerOps, NamedObjectKind, PeditOption, PurgeTarget, RenameCommand, StandardView,
-    SysVarMonitorAction,
+    DashLayerOps, LevelEditInput, NamedObjectKind, PeditOption, PurgeTarget, RenameCommand,
+    StandardView, SysVarMonitorAction,
 };
 
 mod invalid_pdmode_argument_reason;
@@ -24,12 +24,12 @@ pub use invalid_pdmode_argument_reason::{
     invalid_mredo_argument_reason, invalid_multiple_argument_reason,
     invalid_pdmode_argument_reason, invalid_pdsize_argument_reason, invalid_purge_argument_reason,
     invalid_rename_argument_reason, invalid_sysvarmonitor_argument_reason,
-    invalid_view_argument_reason, invalid_viewgo_argument_reason, invalid_vpoint_argument_reason,
-    parse_dash_layer_argument, parse_mredo_argument, parse_multiple_argument, parse_purge_argument,
-    parse_rename_argument, parse_setvar_argument, parse_sysvarmonitor_argument,
-    DASH_LAYER_SELECTOR, DASH_SCALELIST_SELECTOR, JULIAN_SELECTOR, MREDO_SELECTOR,
-    MULTIPLE_SELECTOR, PURGE_SELECTOR, RENAME_SELECTOR, SCALELIST_SELECTOR, SETVAR_SELECTOR,
-    SYSVARMONITOR_SELECTOR,
+    invalid_view_argument_reason, invalid_viewgo_argument_reason,
+    invalid_viewsource_argument_reason, invalid_vpoint_argument_reason, parse_dash_layer_argument,
+    parse_mredo_argument, parse_multiple_argument, parse_purge_argument, parse_rename_argument,
+    parse_setvar_argument, parse_sysvarmonitor_argument, DASH_LAYER_SELECTOR,
+    DASH_SCALELIST_SELECTOR, JULIAN_SELECTOR, MREDO_SELECTOR, MULTIPLE_SELECTOR, PURGE_SELECTOR,
+    RENAME_SELECTOR, SCALELIST_SELECTOR, SETVAR_SELECTOR, SYSVARMONITOR_SELECTOR,
 };
 pub(crate) use invalid_pdmode_argument_reason::{
     parse_positive_decimal, parse_signed_decimal, split_keyword,
@@ -38,11 +38,12 @@ pub(crate) use layerstate_selector::parse_paper_scale;
 pub use layerstate_selector::{
     invalid_pedit_argument_reason, invalid_snap_unit_argument_reason, invalid_zoom_argument_reason,
     parse_layerpmode_argument, parse_layerstate_argument, parse_layerstatesave_argument,
-    parse_laywalk_argument, parse_ltscale_argument, parse_pdmode_argument, parse_pdsize_argument,
-    parse_pedit_argument, parse_snap_unit_argument, parse_view_argument, parse_viewgo_argument,
-    parse_vpoint_argument, parse_zoom_argument, LayerStateOption, Point3Input, ViewOption,
-    ZoomArgument, LAYERPMODE_SELECTOR, LAYERSTATESAVE_SELECTOR, LAYERSTATE_SELECTOR,
-    LAYWALK_SELECTOR, LTSCALE_SELECTOR, PAINT_SELECTOR, VIEWGO_SELECTOR, VIEW_SELECTOR,
+    parse_laywalk_argument, parse_leveledit_argument, parse_ltscale_argument,
+    parse_pdmode_argument, parse_pdsize_argument, parse_pedit_argument, parse_snap_unit_argument,
+    parse_view_argument, parse_viewgo_argument, parse_viewsource_argument, parse_vpoint_argument,
+    parse_zoom_argument, LayerStateOption, Point3Input, ViewOption, ZoomArgument,
+    LAYERPMODE_SELECTOR, LAYERSTATESAVE_SELECTOR, LAYERSTATE_SELECTOR, LAYWALK_SELECTOR,
+    LTSCALE_SELECTOR, PAINT_SELECTOR, VIEWGO_SELECTOR, VIEWSOURCE_SELECTOR, VIEW_SELECTOR,
     VPOINT_SELECTOR,
 };
 pub use single_name::{invalid_setvar_value_reason, parse_sysvar_toggle};

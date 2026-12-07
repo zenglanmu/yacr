@@ -259,6 +259,7 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.elevation', 'ELEVATION'],
     ['bim.door', 'DOOR'],
     ['bim.window', 'WINDOW'],
+    ['bim.model_line', 'LINE'],
     ['bim.floor', 'FLOOR'],
     ['bim.roof', 'ROOF'],
     ['bim.beam', 'BEAM'],

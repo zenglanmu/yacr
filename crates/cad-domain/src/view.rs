@@ -206,5 +206,5 @@ pub use named_view_cap::{
     MAX_NAMED_VIEW_NAME_CHARS, NAMED_VIEW_CAP,
 };
 pub use source_surface::{
-    SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SOURCE_SURFACE_CAP,
+    SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SourceSurfaceView, SOURCE_SURFACE_CAP,
 };

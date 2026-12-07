@@ -23,6 +23,7 @@ fn table() -> SourceSurfaceTable {
             has_camera: true,
             source: "rvt".into(),
             restore: None,
+            view: None,
         },
         SourceSurface {
             id: 20,
@@ -35,6 +36,7 @@ fn table() -> SourceSurfaceTable {
             has_camera: false,
             source: "rvt".into(),
             restore: None,
+            view: None,
         },
         SourceSurface {
             id: 21,
@@ -47,6 +49,7 @@ fn table() -> SourceSurfaceTable {
             has_camera: false,
             source: "rvt".into(),
             restore: None,
+            view: None,
         },
     ])
     .expect("source table")

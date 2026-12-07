@@ -17,6 +17,8 @@ pub const DRAFTCHECK_SELECTOR: &str = "DRAFTCHECK";
 pub const WALL_SELECTOR: &str = "WALL";
 /// `LEVEL <elevation> [name]`: one named horizontal datum.
 pub const LEVEL_SELECTOR: &str = "LEVEL";
+/// `LEVELEDIT <name> ELEVATION|NAME|DELETE ...`: edit/delete a level datum.
+pub const LEVELEDIT_SELECTOR: &str = "LEVELEDIT";
 /// `GRIDLINE <x1> <y1> <x2> <y2> [name]`: one named grid line.
 pub const GRIDLINE_SELECTOR: &str = "GRIDLINE";
 /// `ROOM <name>`: bind the selected closed boundary as one room.
@@ -204,6 +206,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     TABLEEXPORT_SELECTOR,
     VIEW_SELECTOR,
     VIEWGO_SELECTOR,
+    VIEWSOURCE_SELECTOR,
     // `PAINT <name>`: the SketchUp paint bucket over the current selection.
     PAINT_SELECTOR,
     // `SCENE SAVE/RESTORE/DELETE/LIST`: persisted SketchUp pages.
@@ -412,6 +415,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     THICKEN_SELECTOR,
     WALL_SELECTOR,
     LEVEL_SELECTOR,
+    LEVELEDIT_SELECTOR,
     GRIDLINE_SELECTOR,
     ROOM_SELECTOR,
     ELEVATION_SELECTOR,

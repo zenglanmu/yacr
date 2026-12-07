@@ -17,14 +17,22 @@
 //!
 //! # Honest boundaries
 //!
-//! The row is a fact read from the source file, nothing more. It never carries
-//! a synthesized camera, a saved 2D camera or a work plane, so it cannot be
-//! mistaken for a restorable named view. A document with no source rows writes
-//! no table and stays at its lower minor.
+//! The row is a fact read from the source file plus, for a plan/section/drafting
+//! view, a **derived** 2D camera and work plane (`view`, minor 59) that
+//! `VIEWSOURCE` applies. The derivation is fitted from the source view's plane
+//! and crop (or the decoded document bounds when the crop is off); it is not a
+//! Revit-authored camera and the source view range, crop clipping and V/G
+//! overrides are not applied. A row carries either a named-view link
+//! (`restore`) or a derived camera (`view`), never both. A document with no
+//! source rows writes no table and stays at its lower minor.
 
 #![allow(unused_imports, unused_macros)]
 use serde_json::{Map, Value};
 
+use super::{
+    camera_to_json, decode_camera, decode_work_plane, validate_camera, validate_work_plane,
+    work_plane_to_json, ViewCamera, WorkPlane,
+};
 use crate::{CadError, CadResult};
 
 /// Maximum source rows retained per document.
@@ -74,8 +82,23 @@ impl SourceSurfaceKind {
     }
 }
 
+/// A derived view for an imported source view that can be opened even though
+/// the source record carried no 3D camera.
+///
+/// The camera and work plane are derived by the importer from the source
+/// view's own plane and crop extent (plan, section/elevation or drafting
+/// record). It is a derived 2D view, not a Revit-authored camera: the source
+/// view range, V/G overrides and crop clipping are not applied.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SourceSurfaceView {
+    /// The derived 2D camera in metres.
+    pub camera: ViewCamera,
+    /// The source view's own plane, used as the drawing work plane.
+    pub work_plane: WorkPlane,
+}
+
 /// One imported source view/sheet/viewport row.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SourceSurface {
     /// The source file's own element id.
     pub id: u64,
@@ -99,6 +122,13 @@ pub struct SourceSurface {
     /// camera was readable and had a target. `None` means the row is
     /// informational only.
     pub restore: Option<String>,
+    /// A derived 2D camera and work plane this row can restore through
+    /// `VIEWSOURCE`, when the source view's plane/crop were readable.
+    ///
+    /// A row restores **either** a named view (`restore`) **or** a derived
+    /// camera (`view`), never both. Plan/section/drafting rows use this;
+    /// camera-bearing 3D rows keep the named-view link.
+    pub view: Option<SourceSurfaceView>,
 }
 
 impl SourceSurface {
@@ -128,6 +158,22 @@ impl SourceSurface {
                     "only a named source view may point at a restorable named view",
                 ));
             }
+        }
+        if let Some(view) = self.view.as_ref() {
+            if self.kind != SourceSurfaceKind::View {
+                return Err(invalid(
+                    "view",
+                    "only a source view may carry a derived camera",
+                ));
+            }
+            if self.restore.is_some() {
+                return Err(invalid(
+                    "view",
+                    "a source view restores either a named view or a derived camera, not both",
+                ));
+            }
+            validate_camera(&view.camera, &self.name)?;
+            validate_work_plane(&view.work_plane, &self.name)?;
         }
         for (field, value) in [
             ("number", &self.number),
@@ -191,6 +237,15 @@ impl SourceSurface {
             "restore".into(),
             self.restore.as_deref().map_or(Value::Null, Value::from),
         );
+        // Omitting the field when absent keeps a metadata-only row readable by a
+        // minor-58 reader: that reader refuses unknown fields, so writing
+        // `"view": null` at minor 58 would make it reject a resaved document.
+        if let Some(view) = self.view.as_ref() {
+            let mut encoded = Map::new();
+            encoded.insert("camera".into(), camera_to_json(&view.camera));
+            encoded.insert("work_plane".into(), work_plane_to_json(view.work_plane));
+            row.insert("view".into(), Value::Object(encoded));
+        }
         Value::Object(row)
     }
 
@@ -231,6 +286,39 @@ impl SourceSurface {
         };
         let source = take_string(&mut map, "source")?;
         let restore = take_opt_string(&mut map, "restore")?;
+        let view = match map.remove("view") {
+            Some(Value::Null) => None,
+            Some(Value::Object(mut encoded)) => {
+                let camera = decode_camera(
+                    encoded
+                        .remove("camera")
+                        .ok_or_else(|| invalid("view.camera", "missing field"))?,
+                    "view.camera",
+                )
+                .map_err(|error| invalid("view.camera", error))?;
+                let work_plane = decode_work_plane(
+                    encoded
+                        .remove("work_plane")
+                        .ok_or_else(|| invalid("view.work_plane", "missing field"))?,
+                )
+                .map_err(|error| invalid("view.work_plane", error))?;
+                if let Some(key) = encoded.keys().min() {
+                    return Err(invalid(
+                        "view",
+                        format!("unknown field {key:?} (this writer cannot preserve it)"),
+                    ));
+                }
+                Some(SourceSurfaceView { camera, work_plane })
+            }
+            Some(other) => {
+                return Err(invalid(
+                    "view",
+                    format!("expected an object or null, got {other:?}"),
+                ))
+            }
+            // A minor-58 row predates the derived camera; it is not an error.
+            None => None,
+        };
         if let Some(key) = map.keys().min() {
             return Err(invalid(
                 "row",
@@ -248,6 +336,7 @@ impl SourceSurface {
             has_camera,
             source,
             restore,
+            view,
         };
         row.validate()?;
         Ok(row)
@@ -255,7 +344,7 @@ impl SourceSurface {
 }
 
 /// The bounded source-surface table.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SourceSurfaceTable {
     rows: Vec<SourceSurface>,
 }
@@ -287,6 +376,18 @@ impl SourceSurfaceTable {
         if let Some(row) = self.rows.iter_mut().find(|row| row.id == id) {
             row.restore = None;
         }
+    }
+
+    /// Set or clear one row's derived camera. The row is validated again.
+    pub fn set_view(&mut self, id: u64, view: Option<SourceSurfaceView>) -> CadResult<()> {
+        let Some(row) = self.rows.iter_mut().find(|row| row.id == id) else {
+            return Err(CadError::InvalidInput(format!(
+                "{}: source id {id} is not in the table",
+                markers::SOURCE_SURFACE_INVALID
+            )));
+        };
+        row.view = view;
+        row.validate()
     }
 
     /// Build a table from already-validated rows, refusing duplicates and the cap.
@@ -395,6 +496,7 @@ mod tests {
             has_camera: matches!(kind, SourceSurfaceKind::View),
             source: "rvt".into(),
             restore: None,
+            view: None,
         }
     }
 
@@ -435,6 +537,14 @@ mod tests {
     }
 
     #[test]
+    fn a_minor_58_row_without_the_view_field_decodes_as_no_derived_camera() {
+        let mut json = row(10, SourceSurfaceKind::View, "3D Duct").to_json();
+        json.as_object_mut().expect("object").remove("view");
+        let decoded = SourceSurface::from_json(&json).expect("pre-59 row");
+        assert!(decoded.view.is_none());
+    }
+
+    #[test]
     fn duplicate_source_ids_and_unknown_fields_are_refused() {
         let rows = vec![
             row(10, SourceSurfaceKind::View, "A"),
@@ -444,5 +554,74 @@ mod tests {
         let mut json = row(10, SourceSurfaceKind::View, "A").to_json();
         json["future"] = Value::from(1);
         assert!(SourceSurface::from_json(&json).is_err());
+    }
+
+    fn derived() -> SourceSurfaceView {
+        use crate::{Point3, ViewProjection};
+        SourceSurfaceView {
+            camera: ViewCamera {
+                eye: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 10.0,
+                },
+                target: Point3 {
+                    x: 1.0,
+                    y: 2.0,
+                    z: 0.0,
+                },
+                up: Point3 {
+                    x: 0.0,
+                    y: 1.0,
+                    z: 0.0,
+                },
+                projection: ViewProjection::Orthographic { scale: 0.01 },
+            },
+            work_plane: WorkPlane {
+                origin: Point3 {
+                    x: 1.0,
+                    y: 2.0,
+                    z: 0.0,
+                },
+                u: Point3 {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                v: Point3 {
+                    x: 0.0,
+                    y: 1.0,
+                    z: 0.0,
+                },
+            },
+        }
+    }
+
+    #[test]
+    fn a_derived_view_round_trips_and_cannot_coexist_with_a_restore_link() {
+        let mut plan = row(30, SourceSurfaceKind::View, "Level 1");
+        plan.class = Some("DBViewPlan".into());
+        plan.is_3d = Some(false);
+        plan.has_camera = false;
+        plan.view = Some(derived());
+        let table = SourceSurfaceTable::from_rows(vec![plan]).expect("table");
+        let decoded = SourceSurfaceTable::from_json(&table.to_json()).expect("decode");
+        assert_eq!(decoded, table);
+        assert!(matches!(
+            decoded.resolve(30).unwrap().view.unwrap().camera.projection,
+            crate::ViewProjection::Orthographic { .. }
+        ));
+
+        let mut both = row(31, SourceSurfaceKind::View, "Both");
+        both.restore = Some("Named".into());
+        both.view = Some(derived());
+        assert!(both.validate().is_err());
+
+        let mut sheet = row(32, SourceSurfaceKind::Sheet, "S");
+        sheet.number = Some("A1".into());
+        sheet.is_3d = None;
+        sheet.has_camera = false;
+        sheet.view = Some(derived());
+        assert!(sheet.validate().is_err());
     }
 }

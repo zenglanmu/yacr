@@ -21,6 +21,7 @@ mod elevation_argument;
 mod framing_argument;
 mod gridline_argument;
 mod level_argument;
+mod level_edit_argument;
 mod make2d_argument;
 mod rollback_argument;
 mod room_argument;

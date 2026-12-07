@@ -187,13 +187,20 @@ export function buildBrowserTree(
         kind: 'source' as const,
         metaKey: row.hasCamera
           ? 'bim.dock.tree.source_camera'
-          : row.is3d
-            ? 'bim.dock.tree.source_3d'
-            : 'bim.dock.tree.source_view',
+          : row.hasView
+            ? 'bim.dock.tree.source_view_openable'
+            : row.is3d
+              ? 'bim.dock.tree.source_3d'
+              : 'bim.dock.tree.source_view',
         // A camera-bearing source view with a real target was imported as a
         // named view, so this row restores it through the ordinary command. A
-        // row without one stays informational and carries no command.
-        ...(row.restore === null ? {} : { command: `VIEW RESTORE ${row.restore}` }),
+        // plan/section/drafting row with a derived camera opens through
+        // `VIEWSOURCE <id>`. A row with neither stays informational.
+        ...(row.restore === null
+          ? row.hasView
+            ? { command: `VIEWSOURCE ${row.id}` }
+            : {}
+          : { command: `VIEW RESTORE ${row.restore}` }),
       }))
     : [];
   const viewportsBySheet = new Map<number, BrowserNode[]>();

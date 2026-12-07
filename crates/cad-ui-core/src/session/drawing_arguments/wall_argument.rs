@@ -4,9 +4,9 @@ use cad_app::{CommandId, CommandPayload, WallInput};
 use cad_domain::Point3;
 
 impl super::super::CadSession {
-    /// The two baseline points are world XY coordinates (Z is the base
-    /// elevation), then the thickness and height; the optional name is the whole
-    /// remainder (spaces preserved).
+    /// The two baseline points are world XY coordinates (the base elevation is
+    /// the active work plane, resolved by the command), then the thickness and
+    /// height; the optional name is the whole remainder (spaces preserved).
     pub(crate) fn wall_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         if parts.len() < 6 {

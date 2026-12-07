@@ -27,5 +27,6 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.visibility', titleKey: 'bim.panel.visibility', kind: 'tags' },
   { id: 'bim.browse', titleKey: 'bim.panel.browse', kind: 'bimQuery' },
   { id: 'bim.schedule_view', titleKey: 'bim.panel.schedules', kind: 'bimSchedule' },
+  { id: 'bim.levels', titleKey: 'bim.panel.levels', kind: 'bimLevels' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);
