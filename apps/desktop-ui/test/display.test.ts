@@ -7,6 +7,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DISPLAY_COMMAND, parseDisplayAnswer, readDisplay } from '../src/domains/concept/display.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
 
 test('a full display answer keeps the host values verbatim', () => {
   const answer = parseDisplayAnswer({
@@ -54,4 +69,38 @@ test('the read goes through the one frozen command', async () => {
   assert.deepEqual(seen, [DISPLAY_COMMAND]);
   assert.equal(answer.shadows.enabled, true);
   assert.equal(answer.fog.end, 2);
+});
+
+test('the Shadows and Fog panels dispatch admitted lines verbatim', () => {
+  for (const line of [
+    'SHADOWS ON',
+    'SHADOWS OFF',
+    'SHADOWS CAST ON',
+    'SHADOWS CAST OFF',
+    'SHADOWS SUN 90 45',
+    'FOG ON',
+    'FOG OFF',
+    'FOG RANGE 100 1000',
+    'FOG COLOR 200 210 220',
+    'FOG COLOUR 1 2 3',
+  ]) {
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    });
+  }
+  for (const malformed of [
+    'SHADOWS CAST MAYBE',
+    'SHADOWS SUN 90',
+    'SHADOWS SUN a b',
+    'FOG RANGE 100',
+    'FOG RANGE a b',
+    'FOG COLOR 1 2 256',
+    'FOG COLOR 1 2',
+  ]) {
+    const admission = admitCommandText(malformed, { status: LOADED });
+    assert.equal(admission.kind, 'unsupported', malformed);
+    assert.equal(admission.reasonKey, 'command.unsupported', malformed);
+  }
 });

@@ -16,6 +16,22 @@ import {
   focusTrayPanel,
   resetDomainStore,
 } from '../src/domains/store.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
 
 test('MAKE2D exposes the six orthographic directions', () => {
   assert.deepEqual([...MAKE2D_DIRECTIONS], ['TOP', 'BOTTOM', 'FRONT', 'BACK', 'RIGHT', 'LEFT']);
@@ -57,4 +73,25 @@ test('the menu action shows the tray and focuses the Make2D panel', () => {
   clearFocusedTrayPanel();
   assert.equal(domainStoreSnapshot().focusedPanel, null);
   resetDomainStore();
+});
+
+test('the Make2D panel dispatches only admitted lines verbatim', () => {
+  for (const line of [
+    make2dCommand({ direction: 'TOP', cut: '', hidden: false }),
+    make2dCommand({ direction: 'BOTTOM', cut: '', hidden: true }),
+    make2dCommand({ direction: 'FRONT', cut: '2.5', hidden: false }),
+    make2dCommand({ direction: 'BACK', cut: '-3', hidden: true }),
+    make2dCommand({ direction: 'RIGHT', cut: '0', hidden: false }),
+    make2dCommand({ direction: 'LEFT', cut: '', hidden: true }),
+  ]) {
+    assert.ok(line);
+    const admission = admitCommandText(line, { status: LOADED });
+    assert.equal(admission.kind, 'admitted', line);
+    assert.equal(admission.command, line, line);
+  }
+  for (const malformed of ['MAKE2D SIDE VISIBLE', 'MAKE2D TOP CUT nope VISIBLE', 'MAKE2D TOP CUT']) {
+    const admission = admitCommandText(malformed, { status: LOADED });
+    assert.equal(admission.kind, 'unsupported', malformed);
+    assert.equal(admission.reasonKey, 'command.unsupported', malformed);
+  }
 });

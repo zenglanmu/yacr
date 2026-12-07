@@ -9,6 +9,22 @@ import {
   componentInsertCommand,
   componentMakeUniqueCommand,
 } from '../src/domains/concept/components.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
 
 test('a listed block inserts through the typed INSERT selector', () => {
   assert.equal(componentInsertCommand('Widget'), 'INSERT Widget');
@@ -29,4 +45,21 @@ test('make unique dispatches the bare MAKEUNIQUE selector', () => {
   // The command reads the one selected INSERT; multi-selection and nested
   // editing are not modelled, so the panel never appends a name or an id.
   assert.equal(componentMakeUniqueCommand(), 'MAKEUNIQUE');
+});
+
+test('the component actions pass chrome admission verbatim', () => {
+  for (const line of [
+    componentInsertCommand('Widget'),
+    componentInsertCommand('Cabin Two'),
+    componentDefineCommand('Cabin'),
+    componentDefineCommand('My Block'),
+    componentMakeUniqueCommand(),
+  ]) {
+    assert.ok(line);
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    });
+  }
 });

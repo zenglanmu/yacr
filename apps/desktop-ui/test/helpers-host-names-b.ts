@@ -122,6 +122,14 @@ export const HOST_NAMES_TAIL: string[] = [
   'SECTIONPLANE',
   'MATERIAL',
   'MATERIALS',
+  // The concept tray's remaining real selectors (the panels dispatch their typed
+  // forms; `MAKEUNIQUE` and `EDGECOLOR` are body buttons, `GUIDE` the Styles
+  // guide edits, `SCENE` the Scenes panel).
+  'SCENE',
+  'GUIDE',
+  'MAKEUNIQUE',
+  'EDGECOLOR',
+  'SHOWOBJECTS',
   'PIE',
   'REVOLVE',
   'SWEEP',

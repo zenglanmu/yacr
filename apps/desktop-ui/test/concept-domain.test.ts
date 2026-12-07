@@ -8,7 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { readCatalog, readCss } from './helpers.ts';
+import { readCatalog, readCss, readModule } from './helpers.ts';
+import '../src/domains/concept/register.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
 import { CONCEPT_TOOLBAR, CONCEPT_SELECT_ACTION } from '../src/domains/concept/toolbar.ts';
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
@@ -41,6 +42,13 @@ function allPanels(tabs: readonly RibbonTab[]): RibbonPanel[] {
 function allItems(tabs: readonly RibbonTab[], toolbar: readonly RibbonPanel[]) {
   return [...allPanels(tabs).flatMap(panel => [...panel.items]), ...toolbar.flatMap(group => [...group.items])];
 }
+
+test('the concept registration module installs the real layout data', () => {
+  const layout = uiLayoutFor('concept');
+  assert.deepEqual(layout.menu?.map(tab => tab.id), CONCEPT_MENUS.map(tab => tab.id));
+  assert.deepEqual(layout.toolbar?.map(group => group.id), CONCEPT_TOOLBAR.map(group => group.id));
+  assert.deepEqual(layout.tray?.map(panel => panel.id), CONCEPT_TRAY.map(panel => panel.id));
+});
 
 test('the nine menus and their panel order are the reference order', async () => {
   const expected = await fixture();
@@ -163,11 +171,40 @@ test('concept shortcuts decline text entry, popups and terminal text steps', () 
   assert.deepEqual(conceptShortcut({ key: 'Z', shiftKey: true }), { kind: 'command', command: 'FIT' });
   assert.deepEqual(conceptShortcut({ key: 'l', ctrlKey: true }), { kind: 'none' });
   assert.deepEqual(conceptShortcut({ key: 'l', metaKey: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ key: 'l', altKey: true }), { kind: 'none' });
   assert.deepEqual(conceptShortcut({ key: 'l' }, { typing: true }), { kind: 'none' });
   assert.deepEqual(conceptShortcut({ key: 'l' }, { popupOpen: true }), { kind: 'none' });
   assert.deepEqual(conceptShortcut({ key: 'l' }, { textStep: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ key: 'l' }, { gripDragActive: true }), { kind: 'none' });
   assert.deepEqual(conceptShortcut({ key: 'l', isComposing: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ key: 'l', keyCode: 229 }), { kind: 'none' });
   assert.deepEqual(conceptShortcut({ key: '1' }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ key: 'Enter' }), { kind: 'none' });
+  // A plain letter still switches tools mid-capture; upper case is the same key.
+  assert.deepEqual(conceptShortcut({ key: 'l' }, { toolActive: true }), { kind: 'command', command: 'LINE' });
+  assert.deepEqual(conceptShortcut({ key: 'L' }), { kind: 'command', command: 'LINE' });
+});
+
+test('the Entity Info and Instructor bodies read the one shell snapshot', async () => {
+  const tray = await readModule('domains/ui/tray-bodies.tsx');
+  assert.match(tray, /selection\.empty/);
+  assert.match(tray, /selection\.rows\.slice\(0, 10\)/);
+  assert.match(tray, /propertyRowLabel\(t, row\.key\)/);
+  assert.match(tray, /shell\.runAction\('properties'\)/);
+  assert.match(tray, /toolStepPromptKey\(tool\)/);
+  assert.match(tray, /toolLabelKey\(tool\.key\)/);
+  // Tags is a real open action, never a local copy of the layers model.
+  assert.match(tray, /shell\.canCommand\('LAYER'\)/);
+  assert.match(tray, /shell\.runCommand\('LAYER'\)/);
+});
+
+test('ConceptShortcuts goes through conceptShortcut and the shared admission', async () => {
+  const source = await readModule('domains/concept/ConceptShortcuts.tsx');
+  assert.match(source, /currentDomain\(shell\.status\) === 'concept'/);
+  assert.match(source, /conceptShortcut\(event/);
+  assert.match(source, /canCommand\(result\.command\)/);
+  assert.match(source, /submitCommand\(result\.command\)/);
+  assert.match(source, /submitCommand\('CANCEL'\)/);
 });
 
 test('a plugin patch extends a menu, a tool group and the tray additively', () => {

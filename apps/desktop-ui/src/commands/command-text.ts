@@ -102,6 +102,16 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // library entry. The host still resolves names case-insensitively.
   PAINT: () => true,
   MATERIAL: () => true,
+  // Concept names are user/document entries whose spelling is content: a scene
+  // name, a block name and a group name are stored and displayed as typed. The
+  // selectors stay upper-cased; the tail is forwarded byte for byte.
+  SCENE: () => true,
+  INSERT: () => true,
+  BLOCK: () => true,
+  GROUP: () => true,
+  '-GROUP': () => true,
+  UNGROUP: () => true,
+  GROUPEDIT: () => true,
   // ADR-0055 M3: attribute tags/values/prompts are user text. The selector is
   // upper-cased, the tail keeps the typed spelling byte for byte.
   ATTDEF: () => true,

@@ -15,6 +15,22 @@ import {
   readOverlays,
 } from '../src/domains/concept/panels.ts';
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
 
 test('the match photo answer keeps the capability statement', () => {
   const answer = parseMatchPhotoAnswer({
@@ -69,4 +85,14 @@ test('the concept tray carries real Match Photo and Overlays bodies', () => {
   }
   assert.equal(CONCEPT_TRAY.find(entry => entry.id === 'concept.match_photo')?.kind, 'matchPhoto');
   assert.equal(CONCEPT_TRAY.find(entry => entry.id === 'concept.overlays')?.kind, 'overlays');
+});
+
+test('both panel actions pass chrome admission', () => {
+  for (const line of ['MATCHPHOTO', 'OVERLAYS']) {
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    });
+  }
 });

@@ -18,6 +18,22 @@ import {
   styleCommand,
   styleLabelKey,
 } from '../src/domains/concept/styles.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
 
 test('the style tokens are the two real body display tokens', () => {
   assert.deepEqual([...STYLE_TOKENS], ['WIREFRAME', 'SHADED']);
@@ -57,4 +73,23 @@ test('the colour input round-trips through #rrggbb', () => {
 test('the documented guide default is the old overlay constant', () => {
   assert.deepEqual([...DEFAULT_GUIDE_COLOR], [51, 115, 217]);
   assert.equal(DEFAULT_GUIDE_DASHED, true);
+});
+
+test('the styles panel dispatches only admitted lines verbatim', () => {
+  const lines = [
+    ...STYLE_TOKENS.map(styleCommand),
+    guideStyleColorCommand([10, 20, 30]),
+    guideStyleDashCommand(true),
+    guideStyleDashCommand(false),
+    'EDGES',
+    'EDGECOLOR 255 128 0',
+    'EDGECOLOR DEFAULT',
+  ];
+  for (const line of lines) {
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    });
+  }
 });

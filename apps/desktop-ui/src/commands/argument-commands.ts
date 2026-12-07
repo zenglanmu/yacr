@@ -30,14 +30,15 @@ import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from '.
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
 import { ATTRIBUTE_ARGUMENT_COMMANDS } from './argument-attribute-grammar.ts';
 import { ARCHITECTURE_ARGUMENT_COMMANDS } from './argument-architecture-grammar.ts';
+import { CONCEPT_ARGUMENT_COMMANDS } from './argument-concept-grammar.ts';
 import { isSsxArgument } from './argument-selection-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
 import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
-  isGroupEditArgument, isImageAdjustArgument, isMaterialArgument, isOneName,
-  isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument, isTableEditArgument,
-  parsePageSetupArgument,
+  isGroupEditArgument, isGroupNameArgument, isImageAdjustArgument, isMaterialArgument,
+  isOneName, isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument,
+  isTableEditArgument, parsePageSetupArgument,
 } from './argument-command-predicates.ts';
 
 /** The parser for the one typed-argument form a selector accepts. */
@@ -240,7 +241,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // The 2026-11-07 annotation/group batch typed forms.
   GROUP: Object.freeze({ parse: isGroupArgument }),
   '-GROUP': Object.freeze({ parse: isGroupArgument }),
-  UNGROUP: Object.freeze({ parse: isOneName }),
+  UNGROUP: Object.freeze({ parse: isGroupNameArgument }),
   GROUPEDIT: Object.freeze({ parse: isGroupEditArgument }),
   PYRAMID: Object.freeze({ parse: isPyramidArgument }),
   QLEADER: Object.freeze({ parse: (argument: string) => isLeaderArgument(argument, true) }),
@@ -415,4 +416,9 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   ...CONSTRAINT_ARGUMENT_COMMANDS, ...ASSEMBLY_ARGUMENT_COMMANDS,
   // The BIM architecture/framing typed forms (`WALL …`, `BEAM …`, `COLUMN …`).
   ...ARCHITECTURE_ARGUMENT_COMMANDS,
+  // The remaining concept-domain typed forms (`SCENE …`, `SHADOWS …`, `FOG …`,
+  // `SOFTENEDGES …`, `MAKE2D …`, `INSERT <name>`, `BLOCK <name>`). The host
+  // parsers already existed; the tray buttons were refused locally without these
+  // rows, exactly like `PAINT`/`MATERIAL` before them.
+  ...CONCEPT_ARGUMENT_COMMANDS,
 });

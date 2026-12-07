@@ -77,27 +77,90 @@ export function isDimEditArgument(argument: string): boolean {
   return word === 'TEXT' && parts.length >= 2;
 }
 
-/** `GROUP`: bare `CREATE <name>`, `LIST`, `DELETE <name>`; names are one token. */
-export function isGroupArgument(argument: string): boolean {
-  const parts = tokens(argument);
-  const word = (parts[0] ?? '').toUpperCase();
-  if (word === 'LIST') return parts.length === 1;
-  return (word === 'CREATE' || word === 'DELETE') && parts.length === 2;
+/** Split the first whitespace-delimited word from the rest of the line. */
+function splitWord(text: string): readonly [string, string] {
+  const trimmed = text.trim();
+  const index = trimmed.search(/[ \t]/);
+  return index < 0
+    ? [trimmed, '']
+    : [trimmed.slice(0, index), trimmed.slice(index).trim()];
 }
 
-/** `UNGROUP`: one non-empty, whitespace-free group name. */
+/**
+ * One group name, exactly as `annot_arguments::group_name` accepts it.
+ *
+ * A double-quoted name may contain spaces (`"Walls 2"`); an unquoted name is one
+ * token. Empty names, a missing closing quote and trailing text after the quote
+ * are outside the grammar.
+ */
+function groupName(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('"')) {
+    const end = trimmed.indexOf('"', 1);
+    if (end < 0) return null;
+    const name = trimmed.slice(1, end).trim();
+    const tail = trimmed.slice(end + 1).trim();
+    return name !== '' && tail === '' ? name : null;
+  }
+  return trimmed !== '' && !/\s/.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Split an optional quoted group name from the rest of a `GROUPEDIT` line,
+ * mirroring the host's `split_name`: the quoted form is scanned first, then the
+ * line falls back to one whitespace-delimited token.
+ */
+function splitName(text: string): readonly [string, string] {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('"')) {
+    const end = trimmed.indexOf('"', 1);
+    if (end >= 0) {
+      return [trimmed.slice(0, end + 1), trimmed.slice(end + 1).trim()];
+    }
+  }
+  return splitWord(trimmed);
+}
+
+/** `GROUP`: bare `CREATE <name>`, `LIST`, `DELETE <name>`. */
+export function isGroupArgument(argument: string): boolean {
+  const [word, rest] = splitWord(argument);
+  const keyword = word.toUpperCase();
+  if (keyword === 'LIST') return rest === '';
+  return (keyword === 'CREATE' || keyword === 'DELETE') && groupName(rest) !== null;
+}
+
+/**
+ * `UNGROUP <name>` (and any other selector whose only argument is one name).
+ *
+ * Names use the same double-quoted-or-single-token grammar as `GROUP`.
+ */
+export function isGroupNameArgument(argument: string): boolean {
+  return groupName(argument) !== null;
+}
+
+/** One non-empty, whitespace-free name (`UNDEFINE`/`REDEFINE`). */
 export function isOneName(argument: string): boolean {
   return tokens(argument).length === 1;
 }
 
-/** `GROUPEDIT <name> ADD|REMOVE [ids]|RENAME <name>`. */
+/**
+ * `GROUPEDIT <name> ADD|REMOVE [ids]|RENAME <name>`.
+ *
+ * The name is the host's quoted-or-single-token group name; the id tail is
+ * comma- or whitespace-separated decimals (an empty tail is the host's empty
+ * list, and the command layer owns the refusal). A quoted `RENAME` target may
+ * contain spaces, so `GROUPEDIT "Walls" RENAME "Walls 2"` is one name, not three
+ * tokens.
+ */
 export function isGroupEditArgument(argument: string): boolean {
-  const parts = tokens(argument);
-  if (parts.length < 2) return false;
-  const verb = parts[1].toUpperCase();
-  if (verb === 'RENAME') return parts.length === 3;
-  if (verb !== 'ADD' && verb !== 'REMOVE') return false;
-  return parts.slice(2).every(part => /^\d+(,\d+)*$/.test(part));
+  const [nameToken, rest] = splitName(argument);
+  if (groupName(nameToken) === null || rest === '') return false;
+  const [verb, tail] = splitWord(rest);
+  const keyword = verb.toUpperCase();
+  if (keyword === 'RENAME') return groupName(tail) !== null;
+  if (keyword !== 'ADD' && keyword !== 'REMOVE') return false;
+  const ids = tail.split(/[,\s]+/).filter(part => part.length > 0);
+  return ids.every(id => /^\d+$/.test(id));
 }
 
 

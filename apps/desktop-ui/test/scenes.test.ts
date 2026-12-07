@@ -13,7 +13,21 @@ import {
   readScenes,
 } from '../src/domains/concept/scenes.ts';
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
-import { readModule } from './helpers.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
 
 test('the scenes answer keeps usable rows and the host total', () => {
   const answer = parseScenesAnswer({
@@ -64,4 +78,26 @@ test('the panel restores, saves and deletes through the SCENE command', async ()
   assert.match(source, /SCENE DELETE \$\{scene\.name\}/);
   // The panel never dispatches a bare SCENE (a name/option is required).
   assert.doesNotMatch(source, /runCommand\('SCENE'\)/);
+});
+
+test('the scenes panel dispatches admitted SCENE lines verbatim', () => {
+  for (const line of [
+    'SCENE SAVE Overview',
+    'SCENE SAVE My Scene',
+    'SCENE RESTORE Overview',
+    'SCENE RESTORE My Scene',
+    'SCENE DELETE My Scene',
+    'SCENE LIST',
+  ]) {
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    });
+  }
+  for (const malformed of ['SCENE SAVE', 'SCENE RESTORE', 'SCENE DELETE', 'SCENE LIST X', 'SCENE OPEN Overview']) {
+    const admission = admitCommandText(malformed, { status: LOADED });
+    assert.equal(admission.kind, 'unsupported', malformed);
+    assert.equal(admission.reasonKey, 'command.unsupported', malformed);
+  }
 });

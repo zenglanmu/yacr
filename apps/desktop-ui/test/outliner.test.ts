@@ -18,6 +18,22 @@ import {
   readOutliner,
   visibleOutlinerRows,
 } from '../src/domains/concept/outliner.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
 
 const ROWS = [
   { kind: 'group', id: 1, label: 'walls', depth: 0, hasChildren: true, selectable: true, selectIds: [10, 11] },
@@ -214,4 +230,46 @@ test('group members can be reordered among their own siblings', () => {
   assert.equal(reorderPlan(rows, outlinerRowKey(rows[1]), 'up'), null);
   assert.equal(reorderPlan(rows, outlinerRowKey(rows[2]), 'down'), null);
   assert.equal(reorderPlan(rows, outlinerRowKey(rows[0]), 'down'), null);
+});
+
+test('every Outliner write passes chrome admission verbatim', () => {
+  const lines = [
+    groupCreateCommand('Walls'),
+    groupCreateCommand('My Group'),
+    groupRenameCommand('Walls', 'Walls 2'),
+    groupEditCommand('Walls', 'ADD', [10, 11]),
+    groupEditCommand('My Group', 'REMOVE', [10]),
+    'HIDEOBJECTS',
+    'SHOWOBJECTS',
+    'UNISOLATEOBJECTS',
+    'DRAWORDER BELOW',
+    'DRAWORDER ABOVE',
+  ];
+  for (const line of lines) {
+    assert.ok(line);
+    const admission = admitCommandText(line, { status: LOADED });
+    assert.equal(admission.kind, 'admitted', line);
+    assert.equal(admission.command, line, line);
+  }
+  // The same builders over the parsed rows: ungroup and reorder plans.
+  const rows = parseOutlinerAnswer({ rows: [
+    { kind: 'group', id: 1, label: 'Walls', depth: 0, selectable: true, selectIds: [10, 11] },
+    { kind: 'entity', id: 10, label: 'a', depth: 1, parentGroup: 'Walls', selectable: true, selectIds: [10] },
+    { kind: 'entity', id: 11, label: 'b', depth: 1, parentGroup: 'Walls', selectable: true, selectIds: [11] },
+  ] }).rows;
+  const ungroup = ungroupCommands(rows, new Set([outlinerRowKey(rows[1]), outlinerRowKey(rows[2])]));
+  assert.deepEqual(ungroup, ['GROUPEDIT "Walls" REMOVE 10,11']);
+  const plan = reorderPlan(rows, outlinerRowKey(rows[2]), 'up');
+  assert.ok(plan);
+  for (const line of [...ungroup, plan.command]) {
+    const admission = admitCommandText(line, { status: LOADED });
+    assert.equal(admission.kind, 'admitted', line);
+    assert.equal(admission.command, line, line);
+  }
+  // A quoted rename target with spaces is one name, not three tokens.
+  for (const malformed of ['GROUPEDIT "Walls" RENAME', 'GROUPEDIT "Walls" MOVE 1', 'GROUP CREATE "Walls']) {
+    const admission = admitCommandText(malformed, { status: LOADED });
+    assert.equal(admission.kind, 'unsupported', malformed);
+    assert.equal(admission.reasonKey, 'command.unsupported', malformed);
+  }
 });
