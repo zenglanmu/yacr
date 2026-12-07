@@ -16,7 +16,7 @@ import {
   parseMaterialsAnswer,
 } from '../src/domains/concept/materials.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES } from './helpers.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -233,4 +233,50 @@ test('an edited material rejects unsafe names, colours, transparency and texture
   ]) {
     assert.equal(materialEditCommands(current, { ...current, texture }), null, texture);
   }
+});
+
+test('the Materials panel dispatches palette, edits, delete and the report', async () => {
+  const source = await readModule('domains/ui/tray-panels.tsx');
+  // Every swatch paints a name through the builder; edits and deletes use theirs.
+  assert.match(source, /paintCommand\(material\.name\)/);
+  assert.match(source, /materialEditCommands\(material, editDraft\)/);
+  assert.match(source, /materialDeleteCommand\(material\.name\)/);
+  assert.match(source, /shell\.runCommand\('MATERIALS'\)/);
+  // The document palette asks the shared gates.
+  assert.match(source, /shell\.canCommand\('PAINT'\)/);
+  assert.match(source, /shell\.canCommand\('MATERIAL'\)/);
+  assert.match(source, /shell\.canCommand\('MATERIALS'\)/);
+  // The document rows come from the host read, never a local copy.
+  assert.match(source, /readMaterials\(invoke\)/);
+});
+
+test('every materialEditCommands output passes chrome admission verbatim', () => {
+  const current = { name: 'Red', color: '#b22222', transparency: 0, texture: null };
+  const texture = '4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png';
+  // A canonical lower-case key whose digits/letters look mixed-case but are
+  // what the document table actually names.
+  const mixedLooking = 'a1b2c3d4e5f60718293a4b5c6d7e8f90.png';
+  const batches = [
+    // rename + colour + transparency, emitted against the new name.
+    materialEditCommands(current, { ...current, name: 'Dark Red', color: '#0a141e', transparency: 0.5 }),
+    materialEditCommands(current, { ...current, texture }),
+    materialEditCommands({ ...current, texture }, { ...current, texture: null }),
+    materialEditCommands(current, { ...current, texture: mixedLooking }),
+  ];
+  for (const commands of batches) {
+    assert.ok(commands !== null && commands.length > 0);
+    for (const line of commands) {
+      assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+        kind: 'admitted',
+        command: line,
+        reasonKey: null,
+      });
+    }
+  }
+  // The mixed batch stays the exact rename-then-value order.
+  assert.deepEqual(batches[0], [
+    'MATERIAL "Red" RENAME "Dark Red"',
+    'MATERIAL "Dark Red" COLOR 10 20 30',
+    'MATERIAL "Dark Red" TRANSPARENCY 0.5',
+  ]);
 });

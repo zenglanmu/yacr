@@ -19,7 +19,10 @@ import {
   visibleOutlinerRows,
 } from '../src/domains/concept/outliner.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES } from './helpers.ts';
+import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
+import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
+import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -272,4 +275,38 @@ test('every Outliner write passes chrome admission verbatim', () => {
     assert.equal(admission.kind, 'unsupported', malformed);
     assert.equal(admission.reasonKey, 'command.unsupported', malformed);
   }
+});
+
+test('the Outliner body routes every write through the shared builders', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // Grouping, renaming, regrouping, ungrouping and reordering all use the
+  // builders the tests above pin; the body never assembles its own grammar.
+  assert.match(source, /groupCreateCommand\(groupName\)/);
+  assert.match(source, /groupRenameCommand\(row\.label, renameValue\)/);
+  assert.match(source, /groupEditCommand\(/);
+  assert.match(source, /ungroupCommands\(rows, dragKeys\)/);
+  assert.match(source, /reorderPlan\(rows/);
+  // Hide/show and reorder run the ordinary command path, gated by the shell.
+  assert.match(source, /shell\.runCommand\('HIDEOBJECTS'\)/);
+  assert.match(source, /shell\.runCommand\('SHOWOBJECTS'\)/);
+  for (const gate of ['GROUP', 'GROUPEDIT', 'DRAWORDER', 'HIDEOBJECTS', 'SHOWOBJECTS']) {
+    assert.match(source, new RegExp(`canCommand\\('${gate}'\\)`), gate);
+  }
+  // No direct document mutation: no group/reorder wire bypasses the command
+  // path, and the body never calls `invoke('<command>', …)` itself (its only
+  // `invoke` uses are the read/selection helpers, passed by reference).
+  assert.doesNotMatch(source, /cad_group|cad_reorder/);
+  assert.doesNotMatch(source, /invoke\(\s*'/);
+});
+
+test('the Outliner menu action opens the tray panel through the shared action table', () => {
+  assert.ok(
+    CONCEPT_TRAY.some(panel => panel.id === 'concept.outliner'),
+    'concept.outliner must exist in the concept tray',
+  );
+  resetDomainStore();
+  PANEL_ACTIONS.outliner();
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  assert.equal(domainStoreSnapshot().focusedPanel, 'concept.outliner');
+  resetDomainStore();
 });

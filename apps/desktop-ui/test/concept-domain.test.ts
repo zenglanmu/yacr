@@ -263,3 +263,61 @@ test('the concept stylesheet frames the tool column, tray and measurements box',
   }
   assert.match(css, /\[data-domain="concept"\]/);
 });
+
+test('every concept tray kind resolves to its own body', async () => {
+  const source = await readModule('domains/ui/tray-body.tsx');
+  const cases = [...source.matchAll(/case '([^']+)':/g)].map(match => match[1]);
+  const concept = CONCEPT_TRAY.filter(panel => panel.kind !== 'pending');
+  const kinds = concept.map(panel => panel.kind);
+
+  // No two tray panels may share a body kind by accident.
+  assert.equal(new Set(kinds).size, kinds.length, `duplicate concept kind: ${kinds.join(', ')}`);
+
+  // Each non-pending panel kind has its own dispatcher case.
+  for (const kind of kinds) assert.ok(cases.includes(kind), `tray-body.tsx has no case '${kind}:'`);
+
+  // Exactly one case per distinct concept kind: a silently missing or an extra
+  // concept case fails here. (The dispatcher also carries mechanical/BIM kinds.)
+  const conceptCases = cases.filter(kind => kinds.includes(kind));
+  assert.equal(conceptCases.length, kinds.length);
+  assert.equal(new Set(conceptCases).size, kinds.length);
+
+  // Every pending panel names its sentence; the dispatcher's fallback owns the
+  // one pending body.
+  for (const panel of CONCEPT_TRAY.filter(entry => entry.kind === 'pending')) {
+    assert.equal(typeof panel.pendingKey, 'string', `${panel.id} needs a pendingKey`);
+    assert.ok(panel.pendingKey.length > 0, `${panel.id} needs a non-empty pendingKey`);
+  }
+  assert.match(source, /case 'pending':\s*default: return <PendingBody/);
+});
+
+test('the concept chrome surfaces share the one dispatch and admission path', async () => {
+  // The tool column is the third renderer of the same `RibbonItem` rows (the
+  // menubar and band are the others), so it must not grow a second admission
+  // rule: it uses the shared helpers and the one Select state control.
+  const toolbar = await readModule('domains/ui/DomainToolbar.tsx');
+  assert.match(toolbar, /CONCEPT_SELECT_ID/);
+  assert.match(toolbar, /itemEnabled\(shell, item\)/);
+  assert.match(toolbar, /unavailable\(t, item, shell\)/);
+  assert.match(toolbar, /runItem\(shell, item\)/);
+  assert.doesNotMatch(toolbar, /canCommand\(/, 'the tool column must not re-derive admission');
+
+  // The menubar wrapper only hands the registered menu model to the one menu
+  // renderer; placement and refusal copy stay in `RibbonMenuBar`.
+  const menu = await readModule('domains/ui/DomainMenuBar.tsx');
+  assert.match(menu, /tabs=\{layout\.menu\}/);
+  assert.match(menu, /labelKey="domain\.menu_label"/);
+  assert.doesNotMatch(menu, /canCommand\(/, 'the menubar wrapper must not re-derive admission');
+
+  // The tray renders the registered panel data through the one body dispatcher,
+  // and its hide control runs the same store transition the menu action does.
+  const tray = await readModule('domains/ui/DomainTray.tsx');
+  assert.match(tray, /layout\.tray\.map\(panel =>/);
+  assert.match(tray, /<Body panel=\{panel\} \/>/);
+  assert.match(tray, /onClick=\{toggleTray\}/);
+
+  // The workspace actually mounts the concept tool column and key listener.
+  const workspace = await readModule('components/Workspace.tsx');
+  assert.match(workspace, /<DomainToolbar \/>/);
+  assert.match(workspace, /<ConceptShortcuts \/>/);
+});

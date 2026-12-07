@@ -16,7 +16,7 @@ import {
 } from '../src/domains/concept/panels.ts';
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES } from './helpers.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -94,5 +94,27 @@ test('both panel actions pass chrome admission', () => {
       command: line,
       reasonKey: null,
     });
+  }
+});
+
+test('both panel bodies dispatch their capability read and refusal action', async () => {
+  const source = await readModule('domains/ui/tray-panels.tsx');
+  const matchPhoto = source.slice(
+    source.indexOf('export function MatchPhotoBody'),
+    source.indexOf('export function OverlaysBody'),
+  );
+  const overlays = source.slice(
+    source.indexOf('export function OverlaysBody'),
+    source.indexOf('type MaterialsState'),
+  );
+  // Each body reads the host's own statement and dispatches its refusal action.
+  assert.match(matchPhoto, /readMatchPhoto\(invoke\)/);
+  assert.match(matchPhoto, /shell\.runCommand\('MATCHPHOTO'\)/);
+  assert.match(overlays, /readOverlays\(invoke\)/);
+  assert.match(overlays, /shell\.runCommand\('OVERLAYS'\)/);
+  // Both short-circuit to the one no-document hint before rendering rows.
+  for (const body of [matchPhoto, overlays]) {
+    assert.match(body, /documentLabel === null/);
+    assert.match(body, /t\('concept\.panels\.no_document'\)/);
   }
 });

@@ -17,7 +17,8 @@ import {
   resetDomainStore,
 } from '../src/domains/store.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES } from './helpers.ts';
+import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -72,6 +73,31 @@ test('the menu action shows the tray and focuses the Make2D panel', () => {
   assert.equal(domainStoreSnapshot().focusedPanel, 'concept.make2d');
   clearFocusedTrayPanel();
   assert.equal(domainStoreSnapshot().focusedPanel, null);
+  resetDomainStore();
+});
+
+test('the Make2D body builds through make2dCommand and reports only admission', async () => {
+  const source = await readModule('domains/concept/Make2dPanel.tsx');
+  // The one command builder gets the three panel fields, nothing invented.
+  assert.match(source, /make2dCommand\(\{ direction, cut, hidden \}\)/);
+  // The panel performs its own explicit admission check on the host answer.
+  assert.match(source, /invoke\('cad_command', \{ command \}\)/);
+  assert.match(source, /accepted !== true/);
+  // Live progress comes from the shared view; the panel never claims completion.
+  assert.match(source, /make2dProgressView\(shell\.status\?\.make2dProgress, t\)/);
+  assert.match(source, /t\('concept\.make2d\.started'\)/);
+  assert.doesNotMatch(source, /concept\.make2d\.(complete|completed|done|finished|success|succeeded)/);
+  // Every documented direction is offered by mapping the shared table.
+  assert.match(source, /MAKE2D_DIRECTIONS\.map\(/);
+  assert.match(source, /<option key=\{entry\} value=\{entry\}>/);
+  assert.match(source, /setDirection\(event\.currentTarget\.value\)/);
+});
+
+test('the Make2D menu action opens the tray panel through the shared action table', () => {
+  resetDomainStore();
+  PANEL_ACTIONS.make2d();
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  assert.equal(domainStoreSnapshot().focusedPanel, 'concept.make2d');
   resetDomainStore();
 });
 

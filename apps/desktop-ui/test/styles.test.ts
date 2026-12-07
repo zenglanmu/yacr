@@ -19,7 +19,7 @@ import {
   styleLabelKey,
 } from '../src/domains/concept/styles.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES } from './helpers.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -92,4 +92,23 @@ test('the styles panel dispatches only admitted lines verbatim', () => {
       reasonKey: null,
     });
   }
+});
+
+test('the Styles panel dispatches the two tokens, guide style and edge writes', async () => {
+  const source = await readModule('domains/ui/tray-bodies.tsx');
+  // The two real VSCURRENT tokens and the shared guide style helpers.
+  assert.match(source, /styleCommand\(token\)/);
+  assert.match(source, /guideStyleColorCommand\(rgb\)/);
+  assert.match(source, /guideStyleDashCommand\(!dashed\)/);
+  // Edge writes: the toggle, the inline sRGB template and the default reset.
+  assert.match(source, /shell\.runCommand\('EDGES'\)/);
+  assert.match(source, /shell\.runCommand\(`EDGECOLOR \$\{rgb\[0\]\} \$\{rgb\[1\]\} \$\{rgb\[2\]\}`\)/);
+  assert.match(source, /shell\.runCommand\('EDGECOLOR DEFAULT'\)/);
+  // All four affordances ask the shared gates.
+  assert.match(source, /shell\.canCommand\('VSCURRENT'\)/);
+  assert.match(source, /shell\.canCommand\('GUIDE'\)/);
+  assert.match(source, /shell\.canCommand\('EDGES'\)/);
+  assert.match(source, /shell\.canCommand\('EDGECOLOR'\)/);
+  // The theme toggle is mounted in the same body.
+  assert.match(source, /<ThemeToggle \/>/);
 });

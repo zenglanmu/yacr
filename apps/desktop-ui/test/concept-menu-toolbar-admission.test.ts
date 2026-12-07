@@ -1,0 +1,183 @@
+// The concept domain's *chrome* command surface: every menubar row, every tool
+// column cell and every default single-key shortcut, checked against the one
+// admission funnel the click actually goes through.
+//
+// The bug class is commit 0473a4a6: a row was transcribed into the layout data,
+// the host parser already understood the token, but the chrome's argument/gating
+// table had no entry for it — so `admitCommandText` answered
+// `command.unsupported` and the visible button silently never reached the host.
+// The per-panel tests cover the tray builders; this suite covers the rows the
+// menubar, the tool column and the keyboard install, because those are the three
+// surfaces a concept user meets first and they all share the same admission.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
+import { CONCEPT_TOOLBAR } from '../src/domains/concept/toolbar.ts';
+import { CONCEPT_SHORTCUTS, conceptShortcut } from '../src/domains/concept/shortcuts.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
+import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
+
+// The loaded-host fixture used by the tray admission suite: a document is open,
+// the host can frame/save/plot, and the selection is non-empty. Commands that are
+// refused here are refused by the *command table*, not by document state, which
+// is exactly the 0473a4a6 failure the assertions below must catch.
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
+
+// Every row the two layouts expose, menu tabs first then the tool column, so a
+// reader sees the same order the surfaces render.
+function allItems() {
+  const menu = CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items));
+  const toolbar = CONCEPT_TOOLBAR.flatMap(group => group.items);
+  return [...menu, ...toolbar];
+}
+
+function commandSet(items) {
+  const commands = new Set();
+  for (const item of items) {
+    if (typeof item.command === 'string') commands.add(item.command);
+  }
+  return commands;
+}
+
+// ORBIT is not a command in this build: the host reframes it as the 3D primary
+// drag gesture, so the row stays visible (SketchUp has it in Camera and the tool
+// column) but admission words the gesture instead of pretending a click can send
+// a payload-free `ORBIT` line. Every other row must be admitted verbatim.
+const ORBIT_REFUSAL = Object.freeze({
+  kind: 'unsupported',
+  command: 'ORBIT',
+  reasonKey: 'view.orbit.gesture',
+});
+
+test('every concept menu command passes chrome admission', () => {
+  const commands = commandSet(CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items)));
+  // A guard against a silently empty flatten: the transcribed menubar is far
+  // larger than this floor, but an accidental refactor to `[]` must not turn the
+  // whole loop into a vacuous pass.
+  assert.ok(commands.size >= 30, `only ${commands.size} unique menu commands were checked`);
+
+  for (const command of commands) {
+    if (command === 'ORBIT') {
+      // The row is visible on purpose; the host owns orbit as a gesture. This is
+      // a modelled refusal, not a row to delete or force-admit.
+      assert.deepEqual(admitCommandText('ORBIT', { status: LOADED }), ORBIT_REFUSAL);
+      continue;
+    }
+    assert.deepEqual(
+      admitCommandText(command, { status: LOADED }),
+      { kind: 'admitted', command, reasonKey: null },
+      `${command} is visible in the menubar but chrome admission refuses it`,
+    );
+  }
+});
+
+test('every concept toolbar command passes chrome admission', () => {
+  const commands = commandSet(CONCEPT_TOOLBAR.flatMap(group => group.items));
+  assert.ok(commands.size >= 30, `only ${commands.size} unique toolbar commands were checked`);
+
+  for (const command of commands) {
+    if (command === 'ORBIT') {
+      assert.deepEqual(admitCommandText('ORBIT', { status: LOADED }), ORBIT_REFUSAL);
+      continue;
+    }
+    assert.deepEqual(
+      admitCommandText(command, { status: LOADED }),
+      { kind: 'admitted', command, reasonKey: null },
+      `${command} is visible in the tool column but chrome admission refuses it`,
+    );
+  }
+
+  // The column is a shortcut surface, never a second vocabulary: a token the
+  // menubar lacks would be a tool the user cannot name or discover in a menu,
+  // and the two transcriptions would have drifted apart.
+  const menuCommands = commandSet(CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items)));
+  for (const command of commands) {
+    assert.ok(menuCommands.has(command), `toolbar command ${command} has no menubar row`);
+  }
+});
+
+test('every standard-view row names a shared view key', () => {
+  // Standard views travel on the typed `cad_standard_view` IPC, so the token is
+  // the host's machine key — never a command name. A typo here would be a dead
+  // button on the one view family that cannot use `cad_command`.
+  for (const item of allItems()) {
+    if (typeof item.standardView === 'string') {
+      assert.ok(
+        STANDARD_VIEW_KEYS.includes(item.standardView),
+        `${item.id}: ${item.standardView} is not one of the shared standard-view keys`,
+      );
+    }
+  }
+});
+
+test('every concept action row is a real shell action', () => {
+  // Action rows never touch the CAD protocol; they must resolve in the one shell
+  // vocabulary `runItem`/`runAction` dispatch from. An invented action string is
+  // a row that renders live but does nothing when clicked.
+  const actions = new Set(Object.values(SHELL_ACTIONS));
+  for (const item of allItems()) {
+    if (typeof item.action === 'string') {
+      assert.ok(actions.has(item.action), `${item.id}: unknown shell action ${item.action}`);
+    }
+  }
+
+  // The concept menu's chrome-local panel/launcher actions, in the table that
+  // actually opens them. They have no router command, so this is the only place
+  // they can be proven wired.
+  for (const key of ['make2d', 'outliner', 'domainTray', 'domainSwitcher']) {
+    assert.equal(typeof PANEL_ACTIONS[key], 'function', `PANEL_ACTIONS.${key} is not wired`);
+  }
+});
+
+test('pending concept rows never pretend to dispatch', () => {
+  // A pending row is the honest "this build cannot run it" state. Carrying a
+  // dispatch token as well would make it ambiguous which one wins; the model and
+  // the renderer both treat the row as disabled, so the data must say so.
+  for (const item of allItems()) {
+    if (typeof item.pendingKey !== 'string') continue;
+    assert.equal(item.command, undefined, `${item.id}: pending row carries a command`);
+    assert.equal(item.standardView, undefined, `${item.id}: pending row carries a standard view`);
+    assert.equal(item.action, undefined, `${item.id}: pending row carries an action`);
+  }
+});
+
+test('every concept shortcut resolves to an admitted command', () => {
+  // The keyboard table is a third entry point into the same funnel: the resolved
+  // name still goes through `shell.canCommand` + `shell.submitCommand`. A table
+  // entry whose command admission refuses is a key that looks documented but can
+  // never fire.
+  for (const [key, command] of Object.entries(CONCEPT_SHORTCUTS)) {
+    assert.deepEqual(conceptShortcut({ key }), { kind: 'command', command }, `key ${key}`);
+    if (command === 'ORBIT') {
+      // Same gesture-only refusal as the Camera menu and the tool column.
+      assert.deepEqual(admitCommandText(command, { status: LOADED }), ORBIT_REFUSAL);
+      continue;
+    }
+    assert.deepEqual(
+      admitCommandText(command, { status: LOADED }),
+      { kind: 'admitted', command, reasonKey: null },
+      `shortcut ${key} resolves to ${command}, which chrome admission refuses`,
+    );
+  }
+
+  // Shift+Z is the one chord in the table; it names FIT, which must itself be
+  // admitted on a loaded host (the fixture opens a document and sets `canFit`).
+  assert.deepEqual(conceptShortcut({ key: 'Z', shiftKey: true }), { kind: 'command', command: 'FIT' });
+  assert.deepEqual(admitCommandText('FIT', { status: LOADED }), { kind: 'admitted', command: 'FIT', reasonKey: null });
+});

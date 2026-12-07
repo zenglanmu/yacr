@@ -8,7 +8,7 @@ import test from 'node:test';
 
 import { DISPLAY_COMMAND, parseDisplayAnswer, readDisplay } from '../src/domains/concept/display.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES } from './helpers.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 const LOADED = {
@@ -103,4 +103,36 @@ test('the Shadows and Fog panels dispatch admitted lines verbatim', () => {
     assert.equal(admission.kind, 'unsupported', malformed);
     assert.equal(admission.reasonKey, 'command.unsupported', malformed);
   }
+});
+
+test('the Shadows and Fog bodies dispatch only through the command funnel', async () => {
+  const source = await readModule('domains/ui/tray-display-bodies.tsx');
+  // The exact emitted templates, with the source's own spacing and quoting.
+  assert.match(source, /shell\.runCommand\(`SHADOWS \$\{event\.currentTarget\.checked \? 'ON' : 'OFF'\}`\)/);
+  assert.match(source, /shell\.runCommand\(`SHADOWS CAST \$\{event\.currentTarget\.checked \? 'ON' : 'OFF'\}`\)/);
+  assert.match(source, /shell\.runCommand\(`SHADOWS SUN \$\{azimuthValue\} \$\{elevationValue\}`\)/);
+  assert.match(source, /shell\.runCommand\(`FOG \$\{event\.currentTarget\.checked \? 'ON' : 'OFF'\}`\)/);
+  assert.match(source, /shell\.runCommand\(`FOG RANGE \$\{startValue\} \$\{endValue\}`\)/);
+  assert.match(source, /shell\.runCommand\(`FOG COLOR \$\{channels\.join\(' '\)\}`\)/);
+  // Both panels ask the shared gates before allowing a click.
+  assert.match(source, /shell\.canCommand\('SHADOWS'\)/);
+  assert.match(source, /shell\.canCommand\('FOG'\)/);
+  // The cast toggle is native-only: hidden/disabled on the dom-canvas carrier.
+  assert.match(source, /surfaceModeFromShell\(\{ status: shell\.status \}\) !== SURFACE_MODE_DOM_CANVAS/);
+  assert.match(source, /disabled=\{!castAvailable\}/);
+  // The document record is only ever read, never written by the panel.
+  assert.match(source, /readDisplay\(invoke\)/);
+  assert.doesNotMatch(source, /runCommand\('SHADOWS'\)/);
+  assert.doesNotMatch(source, /runCommand\('FOG'\)/);
+});
+
+test('the Shadows/Fog forms disable an out-of-range apply before dispatch', async () => {
+  const source = await readModule('domains/ui/tray-display-bodies.tsx');
+  // The panel may only be a convenience gate; the ranges mirror the host's
+  // documented grammar so a meaningless click never sends a line.
+  assert.match(source, /azimuthValue >= 0 && azimuthValue < 360/);
+  assert.match(source, /elevationValue >= 0 && elevationValue <= 90/);
+  assert.match(source, /endValue > startValue/);
+  assert.match(source, /disabled=\{!valid \|\| !available\}/);
+  assert.match(source, /role="alert"/);
 });

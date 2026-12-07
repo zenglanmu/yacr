@@ -10,7 +10,7 @@ import {
   componentMakeUniqueCommand,
 } from '../src/domains/concept/components.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES } from './helpers.ts';
+import { HOST_NAMES, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -62,4 +62,22 @@ test('the component actions pass chrome admission verbatim', () => {
       reasonKey: null,
     });
   }
+});
+
+test('the Components panel dispatches its three builders through the shared funnel', async () => {
+  const source = await readModule('domains/ui/tray-bodies.tsx');
+  // The three typed builders are what the panel may dispatch.
+  assert.match(source, /componentInsertCommand\(block\.name\)/);
+  assert.match(source, /componentDefineCommand\(name\)/);
+  assert.match(source, /componentMakeUniqueCommand\(\)/);
+  // Each action first asks the shared admission gate.
+  assert.match(source, /shell\.canCommand\('BLOCK'\)/);
+  assert.match(source, /shell\.canCommand\('INSERT'\)/);
+  assert.match(source, /shell\.canCommand\('MAKEUNIQUE'\)/);
+  // Each dispatch goes through the shell funnel, never a local write.
+  assert.match(source, /shell\.runCommand\(command\)/);
+  assert.match(source, /shell\.runCommand\(defineCommand\)/);
+  assert.match(source, /shell\.runCommand\(componentMakeUniqueCommand\(\)\)/);
+  // A successful create clears the name input after dispatch.
+  assert.match(source, /setName\(''\)/);
 });
