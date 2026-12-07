@@ -25,16 +25,16 @@ BUILD_CHANGELOG = ROOT / "scripts" / "build-landing-changelog.py"
 CHANGELOG = LANDING / "changelog.json"
 HEADERS = LANDING / "_headers"
 
-RELEASE = "v0.1.21"
-GITHUB_BASE = "https://github.com/zenglanmu/yacr/releases/download/v0.1.21/"
-# No R2 mirror for v0.1.21 yet: the committed manifest falls back to the GitHub
+RELEASE = "v0.1.22"
+GITHUB_BASE = "https://github.com/zenglanmu/yacr/releases/download/v0.1.22/"
+# No R2 mirror for v0.1.22 yet: the committed manifest falls back to the GitHub
 # Release until `site.yml` rewrites cdnBase (see the handoff entry).
 CDN_BASE = None
 KNOWN_ASSETS = {
-    "linux": ("yacr-0.1.21-linux-x86_64.flatpak", 135821232),
-    "windows": ("yacr-0.1.21-windows-x86_64.zip", 125698774),
-    "macos": ("yacr-0.1.21-macos-universal.tar.gz", 182955662),
-    "android": ("app-universal-release.apk", 136390799),
+    "linux": ("yacr-0.1.22-linux-x86_64.flatpak", 137100400),
+    "windows": ("yacr-0.1.22-windows-x86_64.zip", 127714091),
+    "macos": ("yacr-0.1.22-macos-universal.tar.gz", 187703521),
+    "android": ("app-universal-release.apk", 138537227),
 }
 
 # The page shows five genuine product screenshots (one hero plate plus a
