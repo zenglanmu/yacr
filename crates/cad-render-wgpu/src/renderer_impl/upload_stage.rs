@@ -533,9 +533,21 @@ impl Renderer {
                 upload_bytes: bytes,
                 pick_key: keys[index],
                 z_range: batch_world_z_range(batch),
-                aabb: if is_mesh && !merged {
+                aabb: if (is_mesh && !merged) || instanced {
                     let (min, max) = plan::batch_world_aabb(batch);
-                    WorldAabb { min, max }
+                    // A converted line/mesh-edge batch has no per-batch vertex
+                    // buffer, but its source vertices are still resident in the
+                    // `RenderBatch` here. Keep the real box: the edge-LOD pass
+                    // hides a batch only from its projected extent, so a zeroed
+                    // box would hide every large converted line class.
+                    if min[0] <= max[0] {
+                        WorldAabb { min, max }
+                    } else {
+                        WorldAabb {
+                            min: [0.0; 3],
+                            max: [0.0; 3],
+                        }
+                    }
                 } else {
                     WorldAabb {
                         min: [0.0; 3],
