@@ -10,6 +10,7 @@
     { "namespace": "DatabaseServices", "operation": "database.revision", "status": "supported" },
     { "namespace": "DatabaseServices", "operation": "transaction.getObject", "status": "supported" },
     { "namespace": "DatabaseServices", "operation": "transaction.commit", "status": "supported" },
+    { "namespace": "DatabaseServices", "operation": "database.sql", "status": "supported" },
     { "namespace": "EditorInput", "operation": "editor.getPoint", "status": "supported" },
     { "namespace": "EditorInput", "operation": "editor.getEntity", "status": "supported" },
     { "namespace": "EditorInput", "operation": "editor.getSelection", "status": "supported" },

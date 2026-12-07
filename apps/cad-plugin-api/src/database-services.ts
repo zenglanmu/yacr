@@ -96,6 +96,52 @@ export interface Database {
    * passed through rather than invented or refused.
    */
   readonly clayer: Promise<string>;
+  /**
+   * Execute one SQL script over the in-memory document (iModel-style ECSQL).
+   *
+   * `SELECT` is answered from the committed state (or from the open
+   * transaction's staged state). `UPDATE`/`INSERT`/`DELETE` open a transaction
+   * automatically; nothing reaches the authoritative database until the script
+   * (or a later call) runs `COMMIT`. `COMMIT` is a **drawing** commit — one
+   * revision and one undo step — never a file save. `ROLLBACK` discards the
+   * staged changes.
+   */
+  sql(statement: string, parameters?: SqlParameters): Promise<SqlResponse>;
+}
+
+/** Values bound to `?`/`:name` placeholders. */
+export type SqlParameters =
+  | readonly SqlScalar[]
+  | Readonly<Record<string, SqlScalar>>;
+
+/** One scalar a SQL row may carry. */
+export type SqlScalar = string | number | boolean | null;
+
+/** One statement's answer. */
+export interface SqlStatementResult {
+  /** The statement as it was sent. */
+  readonly sql: string;
+  /** `read`, `staged`, `committed`, `rolled_back` or `begun`. */
+  readonly status: 'read' | 'staged' | 'committed' | 'rolled_back' | 'begun';
+  /** Column names, in answer order. */
+  readonly columns: readonly string[];
+  /** Rows, each one scalar per column. */
+  readonly rows: readonly (readonly SqlScalar[])[];
+  /** Number of rows in `rows`. */
+  readonly rowCount: number;
+  /** Rows changed by a write statement. */
+  readonly rowsAffected: number;
+  /** Entity ids an `INSERT`/`UPDATE`/`DELETE` touched. */
+  readonly affectedIds: readonly number[];
+  /** The document revision after the statement (null when the host omitted it). */
+  readonly revision: number | null;
+  /** The host's human-readable status sentence. */
+  readonly message: string;
+}
+
+/** The answer to one `Database.sql` call. */
+export interface SqlResponse {
+  readonly results: readonly SqlStatementResult[];
 }
 
 /** The host-supplied identity of a database (no data is derived from it here). */
@@ -176,5 +222,79 @@ export function createDatabase(wire: CadApiWire, descriptor: DatabaseDescriptor)
     get clayer(): Promise<string> {
       return loadSnapshot().then(({ clayer }) => clayer);
     },
+    async sql(statement: string, parameters?: SqlParameters): Promise<SqlResponse> {
+      if (typeof statement !== 'string' || statement.trim().length === 0) {
+        throw invalidArgument('statement');
+      }
+      const answer = await wire.submit('DatabaseServices', 'database.sql', {
+        database: databaseId,
+        sql: statement,
+        params: parameters,
+      });
+      return decodeSqlResponse(requireAnswerObject(answer, 'bridge.answer'));
+    },
+  };
+}
+
+/** Decode the `database.sql` answer; every field is checked, nothing is coerced. */
+export function decodeSqlResponse(record: Readonly<Record<string, unknown>>): SqlResponse {
+  const results = record['results'];
+  if (!Array.isArray(results)) throw invalidArgument('bridge.answer.results');
+  return { results: results.map(decodeSqlResult) };
+}
+
+function decodeSqlResult(value: unknown): SqlStatementResult {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw invalidArgument('bridge.answer.results[]');
+  }
+  const record = value as Readonly<Record<string, unknown>>;
+  const string = (key: string): string => {
+    const field = record[key];
+    if (typeof field !== 'string') throw invalidArgument(`bridge.answer.${key}`);
+    return field;
+  };
+  const integer = (key: string): number => {
+    const field = record[key];
+    if (typeof field !== 'number' || !Number.isInteger(field) || field < 0) {
+      throw invalidArgument(`bridge.answer.${key}`);
+    }
+    return field;
+  };
+  const status = string('status');
+  if (!['read', 'staged', 'committed', 'rolled_back', 'begun'].includes(status)) {
+    throw invalidArgument('bridge.answer.status');
+  }
+  const columns = record['columns'];
+  if (!Array.isArray(columns) || columns.some((column) => typeof column !== 'string')) {
+    throw invalidArgument('bridge.answer.columns');
+  }
+  const rows = record['rows'];
+  if (!Array.isArray(rows)) throw invalidArgument('bridge.answer.rows');
+  const decodedRows = rows.map((row) => {
+    if (!Array.isArray(row)) throw invalidArgument('bridge.answer.rows[]');
+    return row.map((cell) => {
+      if (cell === null || typeof cell === 'string' || typeof cell === 'boolean') return cell;
+      if (typeof cell === 'number' && Number.isFinite(cell)) return cell;
+      throw invalidArgument('bridge.answer.rows[][]');
+    });
+  });
+  const affectedIds = record['affectedIds'];
+  if (!Array.isArray(affectedIds)) throw invalidArgument('bridge.answer.affectedIds');
+  const revision = record['revision'];
+  if (revision !== null && (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0)) {
+    throw invalidArgument('bridge.answer.revision');
+  }
+  const rowCount = integer('rowCount');
+  if (rowCount !== decodedRows.length) throw invalidArgument('bridge.answer.rowCount');
+  return {
+    sql: string('sql'),
+    status: status as SqlStatementResult['status'],
+    columns: columns as readonly string[],
+    rows: decodedRows,
+    rowCount,
+    rowsAffected: integer('rowsAffected'),
+    affectedIds: affectedIds as readonly number[],
+    revision: revision as number | null,
+    message: string('message'),
   };
 }

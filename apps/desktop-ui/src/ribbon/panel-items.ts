@@ -371,6 +371,11 @@ export const MANAGE_RECORDER_PANEL = panel('action_recorder', 'ribbon.panel.acti
   // dialog is offered because none exists; the typed path is the file surface.
   { id: 'ACTIONRECORDER', labelKey: 'recorder.title', icon: 'settings', action: SHELL_ACTIONS.actionRecorder, large: true },
 ]);
+export const MANAGE_SQL_PANEL = panel('sql_console', 'ribbon.panel.sql_console', [
+  // The SQL console is chrome-local: the console sends statements through the
+  // plugin-API submit lane, never through `cad_command`.
+  { id: 'SQL_CONSOLE', labelKey: 'sql.title', icon: 'properties', action: SHELL_ACTIONS.sqlConsole, large: true },
+]);
 export const MANAGE_CUSTOMIZATION_PANEL = pending('customization', 'ribbon.panel.customization');
 export const OUTPUT_SEND_PANEL = pending('send', 'ribbon.panel.send');
 export const ADDINS_VENDOR_PANEL = pending('vendor', 'ribbon.panel.vendor');

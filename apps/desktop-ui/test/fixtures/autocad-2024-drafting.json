@@ -70,6 +70,7 @@
       "panels": [
         "cad_standards",
         "action_recorder",
+        "sql_console",
         "customization",
         "applications",
         "cleanup",

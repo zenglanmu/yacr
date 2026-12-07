@@ -165,6 +165,9 @@ export const TPNAVIGATE_COMMAND = 'TPNAVIGATE';
 /** The one tab this build's Tool Palettes has, upper-cased like every typed word. */
 export const TOOL_PALETTES_BLOCKS_TAB = 'BLOCKS';
 
+/** The typed word that opens the SQL console. */
+export const SQL_COMMAND = 'SQL';
+
 /** The typed word that opens the Performance Analyzer float. */
 export const PERFANALYZER_COMMAND = 'PERFANALYZER';
 
@@ -378,6 +381,11 @@ export function isToolPalettesNavigateCommand(text: unknown): boolean {
   return toolPalettesTab(text) !== null;
 }
 
+/** Whether typed text is the bare `SQL` selector. */
+export function isSqlCommand(text: unknown): boolean {
+  return normalized(text) === SQL_COMMAND;
+}
+
 /** Whether typed text is the bare `PERFANALYZER` selector. */
 export function isPerfAnalyzerCommand(text: unknown): boolean {
   return normalized(text) === PERFANALYZER_COMMAND;
@@ -455,6 +463,7 @@ export const CHROME_COMMANDS: readonly ChromeCommandSelector[] = Object.freeze([
   { name: TOOLPALETTES_COMMAND, matches: isToolPalettesCommand },
   { name: TOOLPALETTESCLOSE_COMMAND, matches: isToolPalettesCloseCommand },
   { name: TPNAVIGATE_COMMAND, matches: isToolPalettesNavigateCommand },
+  { name: SQL_COMMAND, matches: isSqlCommand },
   { name: PERFANALYZER_COMMAND, matches: isPerfAnalyzerCommand },
   { name: PERFANALYZERCLOSE_COMMAND, matches: isPerfAnalyzerCloseCommand },
   // The Parameters Manager panel and its idempotent close word. Appended last:

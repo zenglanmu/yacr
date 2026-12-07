@@ -103,6 +103,28 @@ impl HostController {
         Ok(outcome)
     }
 
+    /// Execute one SQL script through the in-memory SQL engine (plugin
+    /// `DatabaseServices.database.sql`).
+    ///
+    /// The engine stages writes in a per-document scratch transaction; `COMMIT`
+    /// replays the diff as one revision and one undo step. The returned
+    /// [`crate::SqlExecution`] carries the per-statement answers and the dirty
+    /// scope this commit created, which is accumulated on the controller exactly
+    /// like a plugin commit's scope so the next `SAVE` writes the changed shards.
+    /// No archive is written here.
+    pub fn plugin_sql(
+        &mut self,
+        database: Option<u128>,
+        sql: &str,
+        params: &crate::sql::SqlParams,
+    ) -> CadResult<crate::SqlExecution> {
+        let execution = self
+            .application
+            .execute_sql(&mut self.session, database, sql, params)?;
+        self.note_change_scope(&execution.scope);
+        Ok(execution)
+    }
+
     /// Replace the session selection with the given object ids (plugin
     /// `EditorInput.editor.setSelection`).
     ///

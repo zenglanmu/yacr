@@ -109,7 +109,7 @@ removes it explicitly.
 
 ## v1 status
 
-**The descriptor is 18 rows: 17 `supported`, one `pending`.** Five served
+**The descriptor is 19 rows: 18 `supported`, one `pending`.** Five served
 operations are reflected reads over `cad_api_call` —
 `documentManager.mdiActiveDocument` (the open `Document`, or `null`),
 `documentManager.documents` (0 or 1 `Document`, `[]` when none is open),
@@ -151,7 +151,8 @@ not interpreted: the only dispatch path in this build is a typed command line.
 | `DatabaseServices.database.symbolTables` (1) | `supported` — block/layer tables and `clayer`, one cached read |
 | `DatabaseServices.database.revision` (1) | `supported` — current revision, read every call |
 | `DatabaseServices.transaction.getObject` (1) | `supported` — live-session entity read, submit lane |
-| `DatabaseServices.transaction.commit` (1) | `supported` — the one mutation, submit lane |
+| `DatabaseServices.transaction.commit` (1) | `supported` — the one transaction mutation, submit lane |
+| `DatabaseServices.database.sql` (1) | `supported` — the SQL engine, submit lane |
 | `EditorInput.editor.getPoint`, `getEntity`, `getSelection`, `getString`, `getDouble`, `getInteger`, `getKeyword` (7) | `supported` — prompts, submit lane, long wait |
 | `EditorInput.editor.selectAll` (1) | `supported` — immediate selection, submit lane |
 | `EditorInput.editor.currentSelection` (1) | `supported` — the reflected selection, no prompt |
@@ -168,6 +169,18 @@ synchronous accessor could only be honest by serving a stale cache. A host with 
 snapshot yet refuses with `cad_waiting`, and that rejection reaches the plugin as-is.
 `Database.revision()` is likewise read from the host on every call — it is the value
 `expectedRevision` is compared against, so it is never cached.
+
+## SQL
+
+`database.sql(statement, parameters?)` runs one `yacr-sql/1` script over the
+in-memory document on the submit lane. Positional parameters are an array and
+named parameters are an object (`:name` / `@name` / `$name`); the host refuses a
+missing value with `sql.parameter.missing`. Reads see staged rows; `COMMIT` (in
+the script or a later call) applies the transaction as one drawing revision and
+one undo step, never a file save. `SELECT` supports joins, `GROUP BY`/`HAVING`,
+aggregates, `DISTINCT`, `ORDER BY` and `LIMIT/OFFSET`; `INSERT ... VALUES`,
+`UPDATE`, `DELETE`, `DESCRIBE` and `EXPLAIN [QUERY PLAN]` are also available.
+The exact bounded dialect and its refusals are `docs/adr/0117-sql-dialect-and-ast.md`.
 
 ## Transactions
 

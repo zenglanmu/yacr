@@ -15,6 +15,7 @@ import {
   closePerformanceAnalyzer,
   closeQuickCalc,
   closeQuickView,
+  closeSqlConsole,
   closeToolPalettes,
   closeWorkspaceSelector,
   closeWorkspaceSettings,
@@ -30,6 +31,7 @@ import { ToolPalettesPanel } from './ToolPalettesPanel.tsx';
 import { PerformanceAnalyzerPanel } from './PerformanceAnalyzerPanel.tsx';
 import { QuickCalcDialog } from './QuickCalcDialog.tsx';
 import { WorkspaceSelector, WorkspaceSettingsDialog } from './WorkspaceSurfaces.tsx';
+import { SqlConsole } from '../sql/SqlConsole.tsx';
 
 export function ChromeSurfaces() {
   const state = useChromeSurfaceState();
@@ -79,6 +81,7 @@ export function ChromeSurfaces() {
           onClose={closeWorkspaceSettings}
         />
       ) : null}
+      {state.sqlConsole ? <SqlConsole onClose={closeSqlConsole} /> : null}
       {state.traySettings ? <TraySettingsSurface /> : null}
       {/* The text screen is opened by the **host** session flag, not by this
           store: one window, both spellings, and the close path is `GRAPHSCR`. */}

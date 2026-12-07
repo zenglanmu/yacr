@@ -8,12 +8,14 @@ import { openBimPanel } from '../bim/panel.ts';
 import { focusTrayPanel, toggleSwitcher, toggleTray } from '../domains/store.ts';
 import { openParamsPanel } from '../params/panel.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
+import { openSqlConsole } from './surfaces.ts';
 
 /** Shell action token → the panel it opens (a repeat press re-focuses). */
 export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze({
   bim: openBimPanel,
   parameters: openParamsPanel,
   actionRecorder: openRecorderPanel,
+  sqlConsole: openSqlConsole,
   // Not a palette: flips the domain tray's visibility (the reference apps'
   // Show/Hide Tray). It is a plain store transition, so it belongs here rather
   // than as another `runAction` branch in `App.tsx`.

@@ -70,6 +70,7 @@ export const INTERFACE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   // read-only view of `cad_status.performance` plus the real drawing/session
   // counts. It samples nothing and writes nothing; the `diagnostics` glyph is the
   // same report family the Diagnostics palette uses.
+  { id: 'SQL', labelKey: 'draw.kind.sql', icon: 'properties', group: 'view' },
   { id: 'PERFANALYZER', labelKey: 'draw.kind.perfanalyzer', icon: 'diagnostics', group: 'view' },
   { id: 'PERFANALYZERCLOSE', labelKey: 'draw.kind.perfanalyzerclose', icon: 'close', group: 'view' },
   // The application-domain word (ADR-0053 stage 2): bare opens the switcher,

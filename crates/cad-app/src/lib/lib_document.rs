@@ -239,6 +239,10 @@ pub struct Application {
     pub history: BTreeMap<DocumentId, History>,
     pub measurement: MeasurementEngine,
     pub query: QueryService,
+    /// Open SQL transactions (one per document). `COMMIT` replays the staged
+    /// diff through the ordinary drawing transaction; this field never holds
+    /// archive bytes and is never persisted.
+    pub(crate) sql_sessions: crate::sql::SqlSessions,
     /// Latest settled vendor derived-representation snapshot.
     ///
     /// Display and measurement both read this same immutable store; it is not

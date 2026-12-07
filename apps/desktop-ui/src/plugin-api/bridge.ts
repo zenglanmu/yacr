@@ -93,6 +93,7 @@ export const IMPLEMENTED_OPERATIONS: readonly string[] = [
   'DatabaseServices.database.getObjectId',
   'DatabaseServices.transaction.getObject',
   'DatabaseServices.transaction.commit',
+  'DatabaseServices.database.sql',
   'EditorInput.editor.getPoint',
   'EditorInput.editor.getEntity',
   'EditorInput.editor.getSelection',

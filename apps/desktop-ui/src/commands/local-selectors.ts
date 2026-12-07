@@ -59,6 +59,7 @@ import {
   isLayerCloseCommand,
   isPerfAnalyzerCloseCommand,
   isPerfAnalyzerCommand,
+  isSqlCommand,
   isPmToggleCommand,
   isPropertiesCloseCommand,
   isQuickCalcCloseCommand,
@@ -142,6 +143,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'traySettingsUnavailable' }
   /** Open (or re-focus) the Tool Palettes float (`TOOLPALETTES`). */
   | { readonly kind: 'toolPalettes' }
+  /** Open the SQL console (`SQL`). */
+  | { readonly kind: 'sqlConsole' }
   /** Close the Tool Palettes float; already closed is a success. */
   | { readonly kind: 'toolPalettesClose' }
   /** Show one Tool Palettes tab (`TPNAVIGATE <tab>`); the dispatch refuses any but Blocks. */
@@ -267,6 +270,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isToolPalettesCloseCommand(text)) return { kind: 'toolPalettesClose' };
   const tab = toolPalettesTab(text);
   if (tab !== null) return { kind: 'toolPalettesTab', tab };
+  if (isSqlCommand(text)) return { kind: 'sqlConsole' };
   if (isPerfAnalyzerCommand(text)) return { kind: 'performanceAnalyzer', value: true };
   if (isPerfAnalyzerCloseCommand(text)) return { kind: 'performanceAnalyzer', value: false };
   return null;
@@ -323,6 +327,7 @@ export interface LocalSelectorHost {
   /** Open the workspace settings dialog (`WSSETTINGS` lists, `WSSAVE` saves). */
   readonly openWorkspaceSettings: (mode: WorkspaceDialogMode) => void;
   /** Open (or re-focus) the Tool Palettes float (`TOOLPALETTES`, `TPNAVIGATE Blocks`). */
+  readonly openSqlConsole: () => void;
   readonly openToolPalettes: () => void;
   /** Close the Tool Palettes float (`TOOLPALETTESCLOSE`; a no-op when already closed). */
   readonly closeToolPalettes: () => void;
@@ -370,6 +375,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     setToolbarVisible,
     openWorkspace,
     openWorkspaceSettings,
+    openSqlConsole,
     openToolPalettes,
     closeToolPalettes,
     setPerformanceAnalyzer,
@@ -448,6 +454,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
         break;
       }
       case 'performanceAnalyzer': setPerformanceAnalyzer(result.value); break;
+      case 'sqlConsole': host.openSqlConsole(); break;
     }
     return true;
   }, [
@@ -479,6 +486,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     setToolbarVisible,
     openWorkspace,
     openWorkspaceSettings,
+    openSqlConsole,
     openToolPalettes,
     closeToolPalettes,
     setPerformanceAnalyzer,

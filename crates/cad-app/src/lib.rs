@@ -61,6 +61,9 @@ pub mod selection_bim;
 // as `selection_bim`.
 pub mod selection_param;
 pub mod snap;
+pub mod sql;
+mod sql_commands;
+pub use sql_commands::SqlExecution;
 mod ssx;
 pub mod tasks;
 pub mod tool_state;

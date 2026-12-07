@@ -217,7 +217,7 @@ mod tests {
         // parser are package features, not descriptor rows, so they never appear
         // here.
         assert_eq!(
-            supported, 17,
+            supported, 18,
             "this build serves exactly seventeen host operations"
         );
     }

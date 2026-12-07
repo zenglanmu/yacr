@@ -5,6 +5,7 @@ import {
   CLEANSCREENON_COMMAND,
   LAYERCLOSE_COMMAND,
   PROPERTIESCLOSE_COMMAND,
+  SQL_COMMAND,
 } from './chrome-commands.ts';
 import { DOMAIN_COMMAND } from '../domains/domains.ts';
 import { PARAMETERS_CLOSE_COMMAND, PARAMETERS_COMMAND } from '../params/params.ts';
@@ -85,4 +86,7 @@ export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   // panel's writes are the dashed `-PARAMETERS` command, which *is* a router
   // selector and is admitted through the loaded host vocabulary like any other.
   PARAMETERS_COMMAND, PARAMETERS_CLOSE_COMMAND,
+  // `SQL` opens the SQL console; the console sends its statements through the
+  // plugin-API submit lane, never through `cad_command`.
+  SQL_COMMAND,
 ]);

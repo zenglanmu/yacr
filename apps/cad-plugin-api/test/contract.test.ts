@@ -54,12 +54,12 @@ function namespaceNames(value: unknown): readonly unknown[] {
   });
 }
 
-test('the table is 18 host operations: one pending and 17 served', () => {
-  assert.equal(API_OPERATIONS.length, 18, 'the v1 descriptor has 18 host-operation rows');
+test('the table is 19 host operations: one pending and 18 served', () => {
+  assert.equal(API_OPERATIONS.length, 19, 'the v1 descriptor has 19 host-operation rows');
   const supported = API_OPERATIONS.filter((row) => row.status === 'supported').map(
     (row) => `${row.namespace}.${row.operation}`,
   );
-  // Seventeen capabilities are served in this build: the reflected reads (the
+  // Eighteen capabilities are served in this build: the reflected reads (the
   // `cad_api_call` lane), the live-session operations and the editor prompts plus
   // `setSelection` (the `cad_api_submit` lane). Widening the set is a contract change.
   assert.deepEqual(supported, [
@@ -70,6 +70,7 @@ test('the table is 18 host operations: one pending and 17 served', () => {
     'DatabaseServices.database.revision',
     'DatabaseServices.transaction.getObject',
     'DatabaseServices.transaction.commit',
+    'DatabaseServices.database.sql',
     'EditorInput.editor.getPoint',
     'EditorInput.editor.getEntity',
     'EditorInput.editor.getSelection',

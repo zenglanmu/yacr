@@ -17,6 +17,7 @@ mod api_commit;
 mod api_object;
 mod api_prompt;
 mod api_selection;
+mod api_sql;
 mod api_submit;
 mod application_domain;
 mod assembly_arguments;
@@ -152,6 +153,7 @@ pub use self::api_prompt::{
     API_CALL_GET_INTEGER, API_CALL_GET_KEYWORD, API_CALL_GET_POINT, API_CALL_GET_SELECTION,
     API_CALL_GET_STRING, API_CALL_SELECT_ALL,
 };
+pub use self::api_sql::API_CALL_SQL;
 pub use self::api_submit::{api_submit_or_wait, push_api_result};
 pub use self::bytes::BytesDocument;
 pub use self::command_log::{

@@ -54,7 +54,7 @@ test('hostInfo() calls cad_api_status once and merges the status snapshot', asyn
   assert.equal(info.apiVersion, 1);
   assert.equal(info.carrier, 'dom-canvas');
   assert.equal(info.documentOwner, 'wasm');
-  assert.equal(info.operations.length, 18);
+  assert.equal(info.operations.length, 19);
 });
 
 test('hostInfo() reports unknown/none before any status is observed', async () => {
@@ -101,6 +101,7 @@ test('this build implements every served operation (reads, live session, prompts
     'DatabaseServices.database.getObjectId',
     'DatabaseServices.transaction.getObject',
     'DatabaseServices.transaction.commit',
+    'DatabaseServices.database.sql',
     'EditorInput.editor.getPoint',
     'EditorInput.editor.getEntity',
     'EditorInput.editor.getSelection',

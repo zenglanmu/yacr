@@ -438,6 +438,28 @@ SketchUp / Revit 打开我们导出的文件一律 **NOT RUN**。
 
 **明确不做**：导出预设、批量导出、`EXPORTOFFICE`、真 `WBLOCK`、L0 源字节直通、导出后保持源文件其余部分不变。
 
+### SQL 查询控制台（`yacr-sql/1`，2026-12-08，ADR-0117）
+
+- **范围**：基于内存 `cad-db`（`.ymodel` 模型）的 SQL 控制台与插件入口。`SELECT` 支持
+  单表/多表、`INNER`/`LEFT [OUTER]`/`CROSS JOIN`、`WHERE`、`GROUP BY`/`HAVING`、聚合
+  `count/sum/avg/min/max`、`DISTINCT`、`ORDER BY`、`LIMIT/OFFSET`、`CASE`、`CAST`、
+  `LIKE`/`IN`/`BETWEEN`/`IS NULL`、标量函数和参数绑定（`?`/`?N`/`:name`/`@name`/`$name`）。
+  `INSERT` 支持多行 `VALUES`；`UPDATE`/`DELETE` 单表；`DESCRIBE`/`EXPLAIN [QUERY PLAN]` 只读。
+- **表**：`entities`（读写）、`layers`/`blocks`/`layouts`（只读）。目录由 `catalog.rs` 单一
+  描述；未知表/列、歧义列、只读列/表、类型错误、缺参数都是稳定 marker（`sql.schema.*`/
+  `sql.type.*`/`sql.parameter.*`）。
+- **事务**：第一条写隐式开启，写只落在 per-document scratch；同一事务内 `SELECT` 可见未提交行。
+  `COMMIT` 把差异重放为**一次** `DrawingTransaction`：一 revision、一步撤销、一个 `ChangeSet`。
+  **不写文件**，`SAVE` 仍是唯一归档写出入口。`ROLLBACK` 丢弃；文档被替换后旧事务按
+  `sql.tx.stale` 拒绝。
+- **入口**：UI `SQL` 命令与 Manage 选项卡的 SQL 面板；插件 API
+  `DatabaseServices.database.sql`（submit/poll 车道，参数 `{ database, sql, params }`）。
+- **限额**：结果 10 000 行（超出 `sql.limit.rows`，提示加 `LIMIT`）；每文档一个事务；语句由
+  SQLite 亲和比较、写入列严格转换（不做静默截断）。
+- **证据**：`crates/cad-app/src/sql/` 的 18 条 Rust 契约（解析/绑定/JOIN/GROUP BY/参数/
+  更新/删除/插入/commit）与 `desktop-ui`/插件 API 的前端契约；Linux 运行证据、真实 GPU、
+  Windows/macOS/Android/Web 运行时 **NOT VERIFIED**。
+
 ### BIM 语义（构件 / 类型 / 楼层 / 材质 / 属性 / 关系 / 查询，2026-11-21，ADR-0042 Phase 1–3）
 
 范围是：**每个元素可带一份源里确实存在的 BIM 语义，可只读查看、按类别/楼层/类型/材质/属性查询，

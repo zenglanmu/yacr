@@ -33,6 +33,9 @@ export const SHELL_ACTIONS = Object.freeze({
   // the panel reads `cad_action_recorder` and sends `ACTRECORD`/`ACTSTOP`/
   // `ACTMANAGER` through `cad_command`; there is no payload-free panel command.
   actionRecorder: 'actionRecorder',
+  // Opens the SQL console (iModel-style ECSQL). Chrome-local: the console sends
+  // statements through the plugin-API submit lane, not `cad_command`.
+  sqlConsole: 'sqlConsole',
   /**
    * The idle pointer (SketchUp's Select). It is not a router command: with a
    * tool active it sends the same `CANCEL` Escape sends, and with no tool it is

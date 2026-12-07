@@ -14,7 +14,7 @@
 // wire, so they have no row and are available unconditionally. Advertising them
 // in the descriptor would claim host state that does not exist.
 //
-// Seventeen rows are `supported` in this build: the reflected reads
+// Eighteen rows are `supported` in this build: the reflected reads
 // (`documentManager.mdiActiveDocument`, `documentManager.documents`, the database
 // revision and symbol-table projections, the editor's current selection) over
 // `cad_api_call`; the live-session operations (`database.getObjectId`,
@@ -79,7 +79,7 @@ export const API_NAMESPACES: readonly CadApiNamespace[] = [
 ];
 
 /**
- * The v1 capability table: 18 host operations, one `pending` and 17 `supported`.
+ * The v1 capability table: 19 host operations, one `pending` and 18 `supported`.
  *
  * Do not flip a row to `supported` here without the host side landing first (and
  * a `case` in the WebView adapter) — the contract test will catch the JSON drift,
@@ -141,6 +141,14 @@ export const API_OPERATIONS: readonly CadApiOperation[] = [
   {
     namespace: 'DatabaseServices',
     operation: 'transaction.commit',
+    status: 'supported',
+  },
+  // The bounded SQL engine over the in-memory document. One script per call;
+  // writes are staged and apply on the script's own COMMIT. Served on the
+  // submit lane, like a commit.
+  {
+    namespace: 'DatabaseServices',
+    operation: 'database.sql',
     status: 'supported',
   },
   {

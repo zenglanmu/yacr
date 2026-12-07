@@ -93,6 +93,9 @@ impl super::CadSession {
                 super::api_call::API_CALL_DATABASE_NAMESPACE,
                 super::api_call::API_CALL_GET_OBJECT,
             ) => self.get_object_outcome(submission.parameters.as_ref()),
+            (super::api_call::API_CALL_DATABASE_NAMESPACE, super::API_CALL_SQL) => {
+                self.sql_outcome(submission.parameters.as_ref())
+            }
             (namespace, operation) => {
                 CadApiOutcome::refusal(api_call_unknown(namespace, operation))
             }

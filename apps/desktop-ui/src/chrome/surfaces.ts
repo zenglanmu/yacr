@@ -46,6 +46,8 @@ export interface ChromeSurfaceState {
   readonly toolPalettesFocus: number;
   /** The Performance Analyzer float (`PERFANALYZER`); non-modal. */
   readonly performanceAnalyzer: boolean;
+  /** The SQL console (`SQL`); non-modal. */
+  readonly sqlConsole: boolean;
   /**
    * The Tray Settings surface (`TRAYSETTINGS`); non-modal.
    *
@@ -66,6 +68,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   toolPalettes: false,
   toolPalettesFocus: 0,
   performanceAnalyzer: false,
+  sqlConsole: false,
   traySettings: false,
 });
 
@@ -193,6 +196,17 @@ export function openToolPalettes(): void {
 export function closeToolPalettes(): void {
   if (!state.toolPalettes) return;
   publish({ ...state, toolPalettes: false });
+}
+
+/** Open the SQL console. */
+export function openSqlConsole(): void {
+  publish({ ...CLOSED, sqlConsole: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the SQL console; already closed is a success. */
+export function closeSqlConsole(): void {
+  if (!state.sqlConsole) return;
+  publish({ ...state, sqlConsole: false });
 }
 
 /** Open the Performance Analyzer float, closing the other floats. */

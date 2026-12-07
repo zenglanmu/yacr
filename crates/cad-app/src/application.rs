@@ -9,6 +9,7 @@ impl Application {
             history: BTreeMap::new(),
             measurement: MeasurementEngine::default(),
             query: QueryService::new(),
+            sql_sessions: crate::sql::SqlSessions::default(),
             vendor_representations: None,
             // No kernel is linked here: a carrier injects its modeler (ADR-0036
             // phase C1). Without one every primitive command refuses by name.
