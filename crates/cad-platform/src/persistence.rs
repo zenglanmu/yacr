@@ -98,7 +98,7 @@ pub struct RecoverySnapshot {
 /// [`Persistence::save_recovery`] rather than pretending the snapshot exists;
 /// the host then reports that recovery is unavailable instead of silently
 /// leaving the user with an unbounded crash window.
-pub trait Persistence {
+pub trait Persistence: Send + Sync {
     /// Write (or replace) the snapshot for `record.key`.
     ///
     /// Must be atomic enough that a crash during this write leaves either the

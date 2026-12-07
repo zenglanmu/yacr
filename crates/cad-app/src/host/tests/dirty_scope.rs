@@ -96,6 +96,58 @@ fn mark_saved_clears_the_accumulated_scope() {
 }
 
 #[test]
+fn toggling_self_containment_is_a_header_only_edit_without_rehydration() {
+    let mut controller = blank();
+    let drawing_before = controller.drawing().expect("drawing");
+    let identity = drawing_before.scene_identity();
+    let revision_before = controller
+        .application
+        .workspace
+        .documents
+        .get(&controller.document_id)
+        .expect("document")
+        .revision();
+    assert!(
+        controller
+            .set_embed_resources(true)
+            .expect("the policy write commits"),
+        "the flag changed"
+    );
+    let drawing_after = controller.drawing().expect("drawing");
+    assert!(
+        std::sync::Arc::ptr_eq(&drawing_before, &drawing_after),
+        "a header-only flag must not copy or replace the drawing"
+    );
+    assert_eq!(drawing_after.scene_identity(), identity);
+    assert_eq!(
+        controller
+            .application
+            .workspace
+            .documents
+            .get(&controller.document_id)
+            .expect("document")
+            .revision()
+            .0,
+        revision_before.0 + 1
+    );
+    assert!(controller.dirty_scope().header);
+    assert!(controller.dirty_scope().shards.is_empty());
+    assert!(controller.dirty_scope().prev_shards.is_empty());
+    assert!(controller.dirty_scope().tables.is_empty());
+    assert!(
+        controller
+            .snapshot_document()
+            .expect("snapshot")
+            .header
+            .embed_resources
+    );
+    // Re-applying the same choice is a no-op, not a second revision.
+    assert!(!controller
+        .set_embed_resources(true)
+        .expect("unchanged is accepted"));
+}
+
+#[test]
 fn note_change_scope_unions_across_callers() {
     let mut controller = blank();
     let mut first = cad_db::ChangeScope::default();

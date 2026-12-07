@@ -289,7 +289,7 @@ pub(crate) fn a_recovery_snapshot_drops_the_documents_resources_and_says_so() {
     }));
     core.tick_recovery();
     now.set(RECOVERY_INTERVAL.as_millis() as u64);
-    core.tick_recovery();
+    drive_recovery_until(&core, || store.saved.lock().unwrap().len() == 1);
 
     assert_eq!(store.saved.lock().unwrap().len(), 1, "one snapshot written");
     let encoded = archive.writes();
@@ -316,7 +316,7 @@ pub(crate) fn a_recovery_snapshot_drops_the_documents_resources_and_says_so() {
     // Latched: a second snapshot in the same document does not repeat the line.
     core.set_external_status("reset").expect("status");
     now.set(2 * RECOVERY_INTERVAL.as_millis() as u64);
-    core.tick_recovery();
+    drive_recovery_until(&core, || store.saved.lock().unwrap().len() == 2);
     assert_eq!(store.saved.lock().unwrap().len(), 2, "a second snapshot");
     assert!(matches!(
         core.last_status(),

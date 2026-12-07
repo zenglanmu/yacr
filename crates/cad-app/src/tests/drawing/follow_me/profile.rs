@@ -419,9 +419,8 @@ pub(crate) fn a_concept_line_across_a_swept_wall_splits_that_face() {
             .documents
             .get_mut(&DocumentId(1))
             .expect("document");
-        let mut drawing = document.drawing.as_ref().clone();
-        drawing.set_application_domain(Some(cad_domain::ApplicationDomain::Concept));
-        document.drawing = std::sync::Arc::new(drawing);
+        document.persistence.header.application_domain =
+            Some(cad_domain::ApplicationDomain::Concept);
     }
     let outcome = follow_me(&mut app, &mut session, &[PROFILE, PATH]).expect("FOLLOWME");
     let before = created_mesh(&app, &outcome);

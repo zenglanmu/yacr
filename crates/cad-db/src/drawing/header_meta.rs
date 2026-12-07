@@ -19,12 +19,23 @@ use crate::scope::ChangeScope;
 impl DrawingDatabase {
     /// Name this document's interface domain (ADR-0053 D2).
     ///
-    /// Document state: the value lives in `document.json` and is seeded back on
-    /// load. This setter is the import-path writer (the host derives it from the
-    /// connector before publishing); a user-facing change goes through the host,
-    /// which also bumps the revision and marks the header dirty.
+    /// Archive/import seed: the live value for a published document is the
+    /// host's `PersistenceState::header.application_domain`. The host derives
+    /// this seed from the connector before publishing and overrides the header
+    /// from the slot when it builds a snapshot; a user-facing switch never
+    /// reaches this setter.
     pub fn set_application_domain(&mut self, domain: Option<ApplicationDomain>) {
         self.application_domain = domain;
+    }
+
+    /// Set whether this document packs external resources (ADR-0040 D3).
+    ///
+    /// Archive/import seed, like [`Self::set_application_domain`]: the live
+    /// policy is the host's `PersistenceState::header.embed_resources`, which
+    /// overrides this value when a snapshot is built. Toggling the flag never
+    /// reaches this setter and never touches the drawing `Arc`.
+    pub fn set_embed_resources(&mut self, embed: bool) {
+        self.embed_resources = embed;
     }
 
     /// Record that persisted document-level metadata changed.

@@ -21,6 +21,7 @@ import { viewModeReadout } from '../cad/view-mode.ts';
 import { statusBannerText } from '../host/notice.ts';
 import { bannerTone } from '../host/notice.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
+import { recoveryProgressView } from '../cad/recovery-progress.ts';
 import { reportError } from '../errors/error-report.ts';
 import type { StatusBarItem, StatusBarReadout, StatusBarSpec } from '../domains/ui/slots.ts';
 import './domain-statusbar.css';
@@ -104,6 +105,7 @@ export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
   const endItems = items.filter(item => item.align !== 'start');
   const bannerText = shell.errorText ? statusBannerText(shell.errorText, t) : '';
   const make2d = make2dProgressView(shell.status?.make2dProgress, t);
+  const recovery = recoveryProgressView(shell.status?.recoveryProgress, t);
   return (
     <div
       className="region region--status domain-statusbar app-region"
@@ -117,6 +119,11 @@ export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
         {make2d === null ? null : (
           <span className="domain-statusbar__progress" title={make2d.label}>
             {make2d.label}
+          </span>
+        )}
+        {recovery === null ? null : (
+          <span className="domain-statusbar__progress" title={recovery.label}>
+            {recovery.label}
           </span>
         )}
       </div>

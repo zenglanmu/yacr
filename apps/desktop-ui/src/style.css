@@ -2382,7 +2382,8 @@ button, input, select { font: inherit; color: inherit; }
 .statusbar__notice--success { color: var(--ok); }
 .statusbar__notice--notice { color: var(--text-dim); }
 /* Live background-job percentage; a readout, not the aria-live state word. */
-.statusbar__make2d {
+.statusbar__make2d,
+.statusbar__recovery {
   display: inline-flex; align-items: center;
   flex: 0 1 auto; min-width: 0; max-width: 30ch;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

@@ -47,14 +47,16 @@ impl AcadInfoSnapshot {
         document: DocumentId,
         drawing: &DrawingDatabase,
         units: &UnitContext,
+        application_domain: Option<cad_domain::ApplicationDomain>,
+        revision: cad_domain::Revision,
     ) -> Self {
         AcadInfoSnapshot {
             document,
-            revision: drawing.revision().0,
+            revision: revision.0,
             entities: drawing.entity_count(),
             units: units.label(),
             decimal_places: units.decimal_places,
-            application_domain: drawing.application_domain().map(|domain| domain.as_str()),
+            application_domain: application_domain.map(|domain| domain.as_str()),
             product_version: env!("CARGO_PKG_VERSION"),
             build: if cfg!(debug_assertions) {
                 "debug"
@@ -126,6 +128,8 @@ impl crate::Application {
             document,
             &document_state.drawing,
             &document_state.units,
+            document_state.persistence.header.application_domain,
+            document_state.revision(),
         ))
     }
 }

@@ -163,18 +163,35 @@ impl Application {
             .get_mut(&command.document)
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
         let changeset = if display_changed {
-            Arc::make_mut(&mut document.drawing).set_units_display(
+            let changeset = Arc::make_mut(&mut document.drawing).set_units_display(
                 next_display,
                 transaction,
                 "units settings changed",
-            )?
+            )?;
+            if let Some(units) = next_units {
+                document.units = units;
+            }
+            changeset
         } else {
-            Arc::make_mut(&mut document.drawing)
-                .note_document_header_change(transaction, "units changed")
+            // A pure unit-context change is a document-slot header write, not a
+            // database commit: no drawing copy/replacement.
+            let before = document.revision();
+            if let Some(units) = next_units {
+                document.units = units;
+            }
+            let after = document.note_header_change();
+            let mut scope = cad_db::ChangeScope::default();
+            scope.header();
+            cad_db::ChangeSet {
+                database: document.drawing.id(),
+                before,
+                after,
+                transaction,
+                reason: "units changed".into(),
+                changes: Vec::new(),
+                scope,
+            }
         };
-        if let Some(units) = next_units {
-            document.units = units;
-        }
         let after = changeset.after.0;
         let mut rows = Vec::with_capacity(5);
         if units_changed {

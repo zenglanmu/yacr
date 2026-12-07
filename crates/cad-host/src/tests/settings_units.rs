@@ -73,12 +73,16 @@ fn the_units_and_recovery_keys_are_in_the_closed_table() {
 #[test]
 fn a_units_write_bumps_the_header_once_and_persists_the_leaves() {
     let (core, config) = settings_core();
-    let before = core
-        .controller
-        .borrow()
-        .drawing()
-        .expect("demo document")
-        .revision();
+    let before = {
+        let controller = core.controller.borrow();
+        controller
+            .application
+            .workspace
+            .documents
+            .get(&controller.document_id)
+            .expect("demo document")
+            .revision()
+    };
     let generation = core.controller.borrow().session.generation;
 
     core.apply_setting(
@@ -92,16 +96,20 @@ fn a_units_write_bumps_the_header_once_and_persists_the_leaves() {
     )
     .unwrap();
 
-    let after = core
-        .controller
-        .borrow()
-        .drawing()
-        .expect("demo document")
-        .revision();
+    let after = {
+        let controller = core.controller.borrow();
+        controller
+            .application
+            .workspace
+            .documents
+            .get(&controller.document_id)
+            .expect("demo document")
+            .revision()
+    };
     assert_eq!(
         after,
         Revision(before.0 + 2),
-        "each effective unit change is one header revision"
+        "each effective unit change is one document-header revision"
     );
     assert!(
         core.controller.borrow().is_dirty(),
@@ -144,11 +152,16 @@ fn a_units_write_bumps_the_header_once_and_persists_the_leaves() {
     )
     .unwrap();
     assert_eq!(
-        core.controller
-            .borrow()
-            .drawing()
-            .expect("demo document")
-            .revision(),
+        {
+            let controller = core.controller.borrow();
+            controller
+                .application
+                .workspace
+                .documents
+                .get(&controller.document_id)
+                .expect("demo document")
+                .revision()
+        },
         revision,
         "re-applying identical units must not manufacture an edit"
     );

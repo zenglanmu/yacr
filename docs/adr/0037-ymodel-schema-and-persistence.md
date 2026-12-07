@@ -347,6 +347,17 @@ textures/<key>                -- 文档自有基色纹理，STORED（minor 3，A
     只允许 `[0-9a-f]`，所以 key 不可能逃出恢复目录。
   - 脏文档最多每 60 s 写一次（在 owner tick 上按 deadline 判断，**没有定时线程**；与 hover
     dwell 同一先例）。
+  - **编码/写盘在后台 worker**（2026-12-07）：owner tick 只捕获 `SnapshotInput`（`Arc<DrawingDatabase>`
+    + 文档/session 表）并提交；worker 执行 `snapshot_at`、`archive.write` 与 `save_recovery`，
+    owner tick 轮询终态。运行中通过 additive `cad_status.recoveryProgress` 暴露稳定 phase
+    （`snapshot`/`encode`/`write`，无测量单位时 `done/total = 0/0`）；完成/失败/取消是终态，
+    不保留成进度块。`Persistence` 因此要求 `Send + Sync`。
+  - **陈旧判定**：编码期间用户编辑**不**丢弃快照；完成时只校验文档身份（key/uuid/construction
+    nonce/store）、`document_ready` 和 `encoded.revision > saved_revision`。保存后落盘的旧快照按
+    修订规则再次 `discard_recovery` 清理。取消信号在 worker 写 store 前检查；写入竞赛的旧快照由
+    完成时的 `revision <= saved_revision` 规则清理。
+  - **wasm**：没有 OS worker；若未来给 wasm 安装恢复 store，按稳定标记
+    `recovery.worker_unavailable: wasm32` 显式拒绝，**不**回退到 owner/浏览器线程同步编码。
   - 成功保存后丢弃；安装文档时 `record.revision <= saved_revision` 视为过期并丢弃，只有严格
     更新才提示。恢复不可用（载体无归档或无私有目录）时显式说不可用，不假装有快照。
   - 恢复快照**不计入**保存的峰值磁盘预算（D17 已注明）。v1 只在 native 载体实现；Web/Android

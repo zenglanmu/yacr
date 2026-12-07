@@ -132,6 +132,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         navigation: crate::session::CadNavigation::default(),
         pending_prompt: None,
         make2d_progress: None,
+        recovery_progress: None,
     }
 }
 

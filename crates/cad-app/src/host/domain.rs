@@ -20,15 +20,27 @@ impl HostController {
     /// This is the stored value, not the derived one: a caller that needs a
     /// definite interface reads [`cad_db::DrawingDatabase::effective_application_domain`].
     pub fn application_domain(&self) -> Option<ApplicationDomain> {
-        self.drawing()
-            .and_then(|drawing| drawing.application_domain())
+        self.application
+            .workspace
+            .documents
+            .get(&self.document_id)
+            .and_then(|document| document.persistence.header.application_domain)
     }
 
     /// The domain the chrome should render, deriving one when the document has
     /// never named it.
     pub fn effective_application_domain(&self) -> Option<ApplicationDomain> {
-        self.drawing()
-            .map(|drawing| drawing.effective_application_domain())
+        self.application
+            .workspace
+            .documents
+            .get(&self.document_id)
+            .map(|document| {
+                document
+                    .persistence
+                    .header
+                    .application_domain
+                    .unwrap_or_else(|| document.drawing.derived_application_domain())
+            })
     }
 
     /// Set the document's application domain from a wire token.
@@ -41,22 +53,28 @@ impl HostController {
     pub fn set_application_domain(&mut self, token: &str) -> CadResult<ApplicationDomain> {
         let domain = ApplicationDomain::from_token(token)
             .ok_or_else(|| CadError::Unsupported(format!("domain.unknown: {token}")))?;
-        if self.drawing().is_none() {
-            return Err(CadError::InvalidInput("document not open".into()));
+        {
+            let document = self
+                .application
+                .workspace
+                .documents
+                .get_mut(&self.document_id)
+                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+            if document.persistence.header.application_domain == Some(domain) {
+                return Ok(domain);
+            }
+            // A `document.json` scalar on the document slot: no drawing commit,
+            // no `Arc` replacement and no O(document) copy. The header offset
+            // raises the document revision so dirty/save see it.
+            document.persistence.header.application_domain = Some(domain);
+            document.note_header_change();
         }
-        if self.application_domain() == Some(domain) {
-            return Ok(domain);
-        }
+        // The value is a header scalar, not a table row.
         let mut scope = cad_db::ChangeScope::default();
-        // The value is a `document.json` scalar, not a table row.
         scope.header();
-        self.rewrite_document(
-            move |snapshot| {
-                snapshot.header.application_domain = Some(domain);
-                Ok(())
-            },
-            &scope,
-        )?;
+        self.dirty_scope.merge(&scope);
+        // The session republishes like any other applied change.
+        self.session.generation = self.session.generation.saturating_add(1);
         Ok(domain)
     }
 }

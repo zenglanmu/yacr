@@ -96,10 +96,11 @@ fn app_with_mesh_domain(
     let mut drawing = builder.finish().unwrap();
     drawing.set_application_domain(domain);
     let (mut app, session) = application_with_document();
-    app.workspace.documents.insert(
-        DocumentId(1),
-        document_with(drawing, DocumentIdentity::Sha256([0u8; 32])),
-    );
+    let mut document = document_with(drawing, DocumentIdentity::Sha256([0u8; 32]));
+    // The live domain is the document slot; the database copy is only the
+    // archive/import seed.
+    document.persistence.header.application_domain = domain;
+    app.workspace.documents.insert(DocumentId(1), document);
     (app, session, id)
 }
 
@@ -737,6 +738,7 @@ fn app_without_geometry(
         let mut drawing = document.drawing.as_ref().clone();
         drawing.set_application_domain(domain);
         document.drawing = std::sync::Arc::new(drawing);
+        document.persistence.header.application_domain = domain;
     }
     (app, session)
 }

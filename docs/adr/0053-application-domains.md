@@ -32,6 +32,14 @@ schema 扩展，需要再次升 minor。缺失值由内容保守派生：有 BIM
 应用到 `cad_session`，`dom-canvas`/Web 直接应用到 wasm 会话。共享 gate 拒绝模态弹窗
 （`domain.busy`）、空 token 与满队列；会话拒绝未知 token（`domain.unknown: <token>`）。
 写入只改 header，`ChangeScope::header` 置位。无文档时命令拒绝；界面预览是 UI 本地状态。
+实现（2026-12-07 A3）：两个标量放在 **document slot**
+（`PersistenceState::header`，见 `DocumentHeaderMetadata`），用户写只更新 slot 并推进
+`revision_offset` + `ChangeScope::header`；`snapshot_document` 构建 header 时用 slot 覆盖数据库
+里的副本。**不做** `Arc::make_mut`、snapshot → hydrate 或 drawing 替换，所以大文档切换没有
+O(document) 克隆，渲染器也不会看到新 `Arc`。`DrawingDatabase` 里的
+`application_domain`/`embed_resources` 只是 archive/import seed；`install_snapshot` 把它们装回
+slot。`RenderSessionHandle` 仍保留 `incoming`/`scene_drawing` 的 **preserve-scene** 能力，供未来
+必须发布 metadata-only 替换的调用者使用；当前域/自包含写不经过它。
 
 ### D4 主题按域派生，画布背景仍归渲染器
 `<html data-domain>` 选择界面 token 块；`data-theme` 继续表示宿主 `theme`（`dark|light`），

@@ -87,7 +87,7 @@ pub(crate) fn units_reports_the_live_document_header_without_writing() {
 #[test]
 pub(crate) fn units_writes_the_declared_unit_and_precision_in_one_header_revision() {
     let (mut app, mut session) = application_with_document();
-    let before = revision(&app);
+    let before = app.workspace.documents[&DocumentId(1)].revision();
     let outcome = app
         .execute(
             &mut session,
@@ -98,7 +98,10 @@ pub(crate) fn units_writes_the_declared_unit_and_precision_in_one_header_revisio
         )
         .expect("UNITS writes the declared unit");
     assert!(outcome.changes.is_some());
-    assert_eq!(revision(&app).0, before.0 + 1);
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].revision().0,
+        before.0 + 1
+    );
     let units = &app.workspace.documents[&DocumentId(1)].units;
     assert_eq!(units.source, cad_domain::Unit::Millimeter);
     assert_eq!(units.display, cad_domain::Unit::Millimeter);

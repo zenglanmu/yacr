@@ -36,7 +36,7 @@ pub(crate) use a_stale_snapshot_is_discarded_instead_of_offered::{
 pub(crate) use ymodel_path::{
     a_clean_document_never_snapshots, a_dirty_document_snapshots_once_per_interval,
     a_newer_snapshot_is_offered_when_the_document_installs,
-    a_successful_native_save_discards_the_snapshot, key_for, loaded_archive, manifest, offer,
-    recovery_core, target, FakePersistence, RecoveryFiles, SavedSnapshot, SnapshotArchive,
-    RECOVERY_HINT, YMODEL_PATH,
+    a_successful_native_save_discards_the_snapshot, drive_recovery_until, key_for, loaded_archive,
+    manifest, offer, recovery_core, target, FakePersistence, RecoveryFiles, SavedSnapshot,
+    SnapshotArchive, RECOVERY_HINT, YMODEL_PATH,
 };

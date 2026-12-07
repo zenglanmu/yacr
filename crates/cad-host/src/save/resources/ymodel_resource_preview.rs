@@ -15,11 +15,14 @@ impl HostCore {
                 policy::UNSUPPORTED_YMODEL.to_string(),
             ));
         }
-        let Some(drawing) = self.controller.borrow().drawing() else {
+        let controller = self.controller.borrow();
+        let Some(drawing) = controller.drawing() else {
             return Ok(ResourcePreview::default());
         };
         Ok(ResourcePreview {
-            policy: drawing.embed_resources(),
+            // The document slot is the live policy; the database's flag is the
+            // archive/import seed only.
+            policy: controller.embed_resources(),
             entries: self.resolve_candidates(drawing.as_ref()),
         })
     }

@@ -4286,5 +4286,10 @@
   "mechanical.status.applied": "已应用",
   "mechanical.status.schema_only": "仅记录（无求值器）",
   "mechanical.status.ready": "就绪",
-  "mechanical.status.unavailable": "缺少精确几何"
+  "mechanical.status.unavailable": "缺少精确几何",
+  "recovery.saved": "恢复快照已保存",
+  "recovery.progress.snapshot": "正在生成恢复快照…",
+  "recovery.progress.encode": "正在压缩恢复快照…",
+  "recovery.progress.write": "正在写入恢复快照…",
+  "recovery.progress.measuring": "正在保存恢复快照…"
 }

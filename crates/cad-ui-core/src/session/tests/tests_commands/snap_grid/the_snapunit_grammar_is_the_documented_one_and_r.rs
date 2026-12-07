@@ -182,6 +182,10 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "ATTREDEF",
             "BATTORDER",
             "ATTDISP",
+            // Attribute export/import (`ATTOUT`/`ATTIN`): present in the table,
+            // missing from this golden list until the 2026-12-06 audit.
+            "ATTOUT",
+            "ATTIN",
             // The dimension argument forms.
             "DIMSPACE",
             "STYLE",

@@ -6,6 +6,7 @@ import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
 import { parseMake2DProgress } from './make2d-progress.ts';
+import { parseRecoveryProgress } from './recovery-progress.ts';
 import type { CadImportProgress } from './open-progress.ts';
 import { isActiveSpace, isDrawingBom, isLayoutTab } from './drawing-status.ts';
 import type {
@@ -281,6 +282,7 @@ export function parseCadStatus(value: unknown): CadStatus {
   parseOpenSummary(status.openSummary);
   parseSceneLoad(status.sceneLoad);
   parseMake2DProgress(status.make2dProgress);
+  parseRecoveryProgress(status.recoveryProgress);
   if (status.documentReady !== undefined && typeof status.documentReady !== 'boolean') {
     throw Error('CAD_STATUS_INVALID');
   }

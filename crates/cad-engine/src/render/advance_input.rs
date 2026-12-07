@@ -295,7 +295,10 @@ pub(crate) fn resident_scene_presentable(state: &State) -> bool {
 pub(crate) fn preparation_input(state: &State) -> PreparationInput {
     PreparationInput {
         token: state.content_revision,
-        drawing: state.incoming.borrow().clone(),
+        // Build from the scene allocation, not the newest document: a
+        // render-neutral header publish leaves this unchanged, so the
+        // preparation key (and the worker's input) stays identical.
+        drawing: state.scene_drawing.borrow().clone(),
         document: state.view.document,
         space: state.view.space,
         fonts: state.fonts.clone(),
@@ -338,7 +341,7 @@ pub(crate) fn prepare_synchronously(state: &mut State) -> CadResult<()> {
     candidate.set_vendor_representations(state.vendor.clone());
     candidate.set_display_settings(state.display);
     candidate.prepare_shared_with_overlays_and_images_and_edit(
-        state.incoming.borrow().clone(),
+        state.scene_drawing.borrow().clone(),
         state.view.document,
         state.fonts.clone(),
         &state.layers,
@@ -388,7 +391,7 @@ pub(crate) fn prepare_full_base_synchronously(state: &mut State) -> CadResult<()
     candidate.set_vendor_representations(state.vendor.clone());
     candidate.set_display_settings(state.display);
     candidate.prepare_shared_with_overlays_and_images_and_edit(
-        state.incoming.borrow().clone(),
+        state.scene_drawing.borrow().clone(),
         state.view.document,
         state.fonts.clone(),
         &state.layers,

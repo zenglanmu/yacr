@@ -1,4 +1,6 @@
 #![allow(unused_imports, unused_macros)]
+use std::sync::Arc;
+
 use super::*;
 
 /// The number of export reports [`HostController::record_export_report`] keeps.
@@ -6,6 +8,67 @@ use super::*;
 /// Repeated Save As calls must not grow the document without bound; the table is
 /// a bounded recent history, so the oldest rows are dropped first.
 pub const MAX_EXPORT_RECORDS: usize = 32;
+
+/// Everything one encode needs, captured on the owner thread and safe to move to
+/// a worker.
+///
+/// The drawing `Arc` is the authoritative database; the host/session tables are
+/// already built (they are row-level metadata, not geometry). `saved_at` is the
+/// save path's one clock read or `None` for a recovery snapshot. Nothing here
+/// mutates the document.
+#[derive(Clone)]
+pub struct SnapshotInput {
+    drawing: Arc<cad_db::DrawingDatabase>,
+    units: cad_domain::UnitContext,
+    identity: cad_domain::DocumentIdentity,
+    resource_keys: Vec<String>,
+    revision: cad_domain::Revision,
+    saved_at: Option<u64>,
+    /// Live `document.json` scalars from the document slot. They override the
+    /// database's import/snapshot seed so a slot-only switch is persisted.
+    application_domain: Option<cad_domain::ApplicationDomain>,
+    embed_resources: bool,
+    tables: Vec<(cad_db::TableKind, Vec<serde_json::Value>)>,
+}
+
+impl SnapshotInput {
+    /// Encode the captured document. Safe to run on a worker: it reads only the
+    /// captured `Arc` and owned metadata.
+    pub fn build(&self) -> CadResult<cad_db::DocumentSnapshot> {
+        let mut snapshot = self
+            .drawing
+            .snapshot_at(
+                self.units.clone(),
+                self.identity.clone(),
+                self.resource_keys.clone(),
+                self.revision,
+                self.saved_at,
+            )
+            // A marker, not prose: callers match on `ymodel.*` (D13).
+            .map_err(|error| {
+                CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
+            })?;
+        // The database copy is only the import/archive seed; the live document
+        // slot is the authority for these `document.json` scalars.
+        snapshot.header.application_domain = self.application_domain;
+        snapshot.header.embed_resources = self.embed_resources;
+        for (kind, rows) in &self.tables {
+            snapshot.tables.set(*kind, rows.clone());
+        }
+        Ok(snapshot)
+    }
+
+    /// The database revision this input was captured from.
+    pub fn revision(&self) -> cad_domain::Revision {
+        self.revision
+    }
+
+    /// The authoritative database allocation the input refers to.
+    pub fn drawing(&self) -> &Arc<cad_db::DrawingDatabase> {
+        &self.drawing
+    }
+}
+
 impl HostController {
     /// The document's unit context plus its stored `UNITS` display settings.
     ///
@@ -44,45 +107,57 @@ impl HostController {
         &self,
         saved_at: Option<u64>,
     ) -> CadResult<cad_db::DocumentSnapshot> {
+        self.capture_snapshot_input(saved_at)?.build()
+    }
+
+    /// Capture the owner-thread half of a snapshot without encoding any geometry.
+    ///
+    /// The slow `DrawingDatabase::snapshot_at` runs in [`SnapshotInput::build`],
+    /// so a caller (the recovery writer) can move the encode to a worker. The
+    /// row tables built here are document/session metadata; a document with none
+    /// of them is the common case.
+    pub fn capture_snapshot_input(&self, saved_at: Option<u64>) -> CadResult<SnapshotInput> {
         let document = self
             .application
             .workspace
             .documents
             .get(&self.document_id)
             .ok_or_else(|| CadError::InvalidInput("no document is open".into()))?;
-        let mut snapshot = document
-            .drawing
-            .snapshot_at(
-                document.units.clone(),
-                document.identity.clone(),
-                document.resource_keys.clone(),
-                document.drawing.revision(),
-                saved_at,
-            )
-            // A marker, not prose: callers match on `ymodel.*` (D13).
-            .map_err(|error| {
-                CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
-            })?;
+        Ok(SnapshotInput {
+            drawing: Arc::clone(&document.drawing),
+            units: document.units.clone(),
+            identity: document.identity.clone(),
+            resource_keys: document.resource_keys.clone(),
+            revision: document.revision(),
+            saved_at,
+            application_domain: document.persistence.header.application_domain,
+            embed_resources: document.persistence.header.embed_resources,
+            tables: self.snapshot_tables(document)?,
+        })
+    }
+
+    /// Host-owned and session-owned tables carried beside the database snapshot.
+    fn snapshot_tables(
+        &self,
+        document: &crate::Document,
+    ) -> CadResult<Vec<(cad_db::TableKind, Vec<serde_json::Value>)>> {
+        let mut tables: Vec<(cad_db::TableKind, Vec<serde_json::Value>)> = Vec::new();
         // Host-owned metadata (ADR-0037 D11/D14): the database snapshot never
         // produces these rows, so the document slot supplies them here. An empty
         // vector is an empty table, not an absent one: the document really has
         // no report/source rows.
-        snapshot
-            .tables
-            .set(cad_db::TableKind::Compat, document.compat.clone());
-        snapshot
-            .tables
-            .set(cad_db::TableKind::Sources, document.sources.clone());
+        tables.push((cad_db::TableKind::Compat, document.compat.clone()));
+        tables.push((cad_db::TableKind::Sources, document.sources.clone()));
         // Vendor semantics are host-owned too (ADR-0030 D7), but unlike the two
         // report tables an **empty** table must not be written: the table is the
         // minor-12 tier, so a document with no vendor rows has to stay at the
         // minor its other features imply. `set` only when the document really
         // has rows.
         if !document.persistence.vendor_rows.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::Vendor,
                 document.persistence.vendor_rows.clone(),
-            );
+            ));
         }
         // The session owns the 2D constraint graph; the archive stores it beside
         // the already-solved element rows (minor 33; axis/coordinate rows make it 34). No table row is invented
@@ -90,9 +165,7 @@ impl HostController {
         if !self.session.assembly_mates.is_empty() {
             let table = crate::assembly::mates_to_table(&self.session.assembly_mates)
                 .map_err(CadError::Unsupported)?;
-            snapshot
-                .tables
-                .set(cad_db::TableKind::Mates, table.to_json());
+            tables.push((cad_db::TableKind::Mates, table.to_json()));
         }
         // Editable drawing BOM rows (minor 39): session metadata written beside
         // the already-rendered paper table.
@@ -105,7 +178,7 @@ impl HostController {
                 .map(crate::WeldmentMember::to_json)
                 .collect();
             if !rows.is_empty() {
-                snapshot.tables.set(cad_db::TableKind::Weldment, rows);
+                tables.push((cad_db::TableKind::Weldment, rows));
             }
         }
         if !self.session.weldment_caps.is_empty() {
@@ -120,9 +193,7 @@ impl HostController {
                 .map(crate::WeldmentEndCap::to_json)
                 .collect();
             if !rows.is_empty() {
-                snapshot
-                    .tables
-                    .set(cad_db::TableKind::WeldmentFeatures, rows);
+                tables.push((cad_db::TableKind::WeldmentFeatures, rows));
             }
         }
         if !self.session.weldment_gussets.is_empty() {
@@ -138,13 +209,11 @@ impl HostController {
                 .map(crate::WeldmentGusset::to_json)
                 .collect();
             if !rows.is_empty() {
-                snapshot
-                    .tables
-                    .set(cad_db::TableKind::WeldmentGussets, rows);
+                tables.push((cad_db::TableKind::WeldmentGussets, rows));
             }
         }
         if !self.session.weld_symbols.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::WeldmentSymbols,
                 self.session
                     .weld_symbols
@@ -152,27 +221,27 @@ impl HostController {
                     .filter(|symbol| document.drawing.entity(symbol.member).is_some())
                     .map(crate::WeldSymbol::to_json)
                     .collect(),
-            );
+            ));
         }
         if !self.session.weld_profiles.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::WeldmentProfiles,
                 self.session
                     .weld_profiles
                     .iter()
                     .map(crate::WeldProfile::to_json)
                     .collect(),
-            );
+            ));
         }
         let cut_rows = crate::weldment_cut_rows(&self.session.weldment_members, &document.drawing);
         if !cut_rows.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::WeldmentCutList,
                 cut_rows
                     .iter()
                     .map(crate::WeldmentCutRow::to_json)
                     .collect(),
-            );
+            ));
         }
         if !self.session.weldment_welds.is_empty() {
             let rows: Vec<serde_json::Value> = self
@@ -187,51 +256,51 @@ impl HostController {
                 .map(crate::WeldmentWeld::to_json)
                 .collect();
             if !rows.is_empty() {
-                snapshot.tables.set(cad_db::TableKind::WeldmentWelds, rows);
+                tables.push((cad_db::TableKind::WeldmentWelds, rows));
             }
         }
         if !self.session.feature_rollback.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::FeatureRollback,
                 self.session
                     .feature_rollback
                     .iter()
                     .map(crate::FeatureRollbackMark::to_json)
                     .collect(),
-            );
+            ));
         }
         if !self.session.bom_templates.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::BomTemplates,
                 self.session
                     .bom_templates
                     .iter()
                     .map(crate::BomTemplatePreset::to_json)
                     .collect(),
-            );
+            ));
         }
         if !self.session.bom_derived.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::DrawingBomDerived,
                 self.session
                     .bom_derived
                     .iter()
                     .map(crate::BomDerivedColumn::to_json)
                     .collect(),
-            );
+            ));
         }
         if !self.session.bom_columns.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::DrawingBomColumns,
                 self.session
                     .bom_columns
                     .iter()
                     .map(crate::BomColumn::to_json)
                     .collect(),
-            );
+            ));
         }
         if !self.session.drawing_bom.is_empty() {
-            snapshot.tables.set(
+            tables.push((
                 cad_db::TableKind::DrawingBom,
                 self.session
                     .drawing_bom
@@ -239,7 +308,7 @@ impl HostController {
                     .filter(|table| !table.rollup)
                     .flat_map(crate::DrawingBomTable::to_json)
                     .collect(),
-            );
+            ));
             let rollups: Vec<serde_json::Value> = self
                 .session
                 .drawing_bom
@@ -248,7 +317,7 @@ impl HostController {
                 .map(crate::app_drawing_bom_rollup::rollup_to_json)
                 .collect();
             if !rollups.is_empty() {
-                snapshot.tables.set(cad_db::TableKind::BomRollup, rollups);
+                tables.push((cad_db::TableKind::BomRollup, rollups));
             }
             // A non-default column template is its own minor-40 row, so a
             // document that never formatted its BOM keeps the 39 tier.
@@ -260,9 +329,7 @@ impl HostController {
                 .map(|table| table.template.to_json(table.sheet))
                 .collect();
             if !templates.is_empty() {
-                snapshot
-                    .tables
-                    .set(cad_db::TableKind::DrawingBomTemplate, templates);
+                tables.push((cad_db::TableKind::DrawingBomTemplate, templates));
             }
         }
         // Applied part-feature history (minor 38): session metadata beside the
@@ -272,16 +339,53 @@ impl HostController {
             let rows =
                 crate::feature_history::to_json(&self.session.feature_history, &document.drawing);
             if !rows.is_empty() {
-                snapshot.tables.set(cad_db::TableKind::FeatureHistory, rows);
+                tables.push((cad_db::TableKind::FeatureHistory, rows));
             }
         }
         if !self.session.constraint_relations.is_empty() {
             let table = crate::constraint::relations_to_table(&self.session.constraint_relations)
                 .map_err(CadError::Unsupported)?;
-            snapshot
-                .tables
-                .set(cad_db::TableKind::Constraints, table.to_json());
+            tables.push((cad_db::TableKind::Constraints, table.to_json()));
         }
-        Ok(snapshot)
+        Ok(tables)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_send<T: Send>() {}
+
+    #[test]
+    fn snapshot_input_is_send_and_round_trips_the_same_bytes_as_the_inline_path() {
+        assert_send::<SnapshotInput>();
+        let controller =
+            HostController::with_blank_document([800.0, 600.0]).expect("blank document");
+        let input = controller.capture_snapshot_input(None).expect("capture");
+        let built = input.build().expect("build");
+        assert_eq!(
+            built,
+            controller.snapshot_document().expect("inline snapshot"),
+            "capture -> build must equal the one-shot snapshot"
+        );
+    }
+
+    #[test]
+    fn the_document_slot_overrides_the_database_header_seed() {
+        let mut controller =
+            HostController::with_blank_document([800.0, 600.0]).expect("blank document");
+        controller
+            .set_application_domain("bim")
+            .expect("domain write");
+        controller
+            .set_embed_resources(true)
+            .expect("self-containment write");
+        let snapshot = controller.snapshot_document().expect("snapshot");
+        assert_eq!(
+            snapshot.header.application_domain,
+            Some(cad_domain::ApplicationDomain::Bim)
+        );
+        assert!(snapshot.header.embed_resources);
     }
 }

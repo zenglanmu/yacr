@@ -243,7 +243,8 @@ impl HostCore {
         // file is a data-loss warning, while a font/image failure is already
         // published in its own report.
         self.observe_recovery_on_install();
-        self.render.sync_drawing(self.controller.borrow().drawing());
+        let drawing = self.controller.borrow().drawing();
+        self.publish_render_drawing(drawing, None);
         self.full_dirty.set(true);
         Ok(())
     }
@@ -364,7 +365,8 @@ impl HostCore {
         *self.sync_terminal.borrow_mut() = None;
         self.async_report_attempt.set(None);
         self.controller.borrow_mut().cancel_tool()?;
-        self.render.sync_drawing(self.controller.borrow().drawing());
+        let drawing = self.controller.borrow().drawing();
+        self.publish_render_drawing(drawing, None);
         self.full_dirty.set(true);
         Ok(())
     }
@@ -398,7 +400,8 @@ impl HostCore {
         *self.sync_terminal.borrow_mut() = None;
         self.async_report_attempt.set(None);
         self.controller.borrow_mut().cancel_tool()?;
-        self.render.sync_drawing(self.controller.borrow().drawing());
+        let drawing = self.controller.borrow().drawing();
+        self.publish_render_drawing(drawing, None);
         self.full_dirty.set(true);
         Ok(())
     }

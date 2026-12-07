@@ -20,4 +20,4 @@ use super::*;
 mod install_snapshot;
 mod max_export_records;
 mod set_units;
-pub use max_export_records::MAX_EXPORT_RECORDS;
+pub use max_export_records::{SnapshotInput, MAX_EXPORT_RECORDS};

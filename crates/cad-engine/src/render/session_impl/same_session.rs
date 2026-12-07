@@ -17,7 +17,13 @@ impl RenderSessionHandle {
 
     pub fn with_incoming(incoming: IncomingDocument, preference: BackendPreference) -> Self {
         let session = Self::new(preference);
-        session.0.borrow_mut().incoming = incoming;
+        {
+            let mut state = session.0.borrow_mut();
+            // The constructor's document is the scene's starting document, so
+            // both mirrors hold the same allocation.
+            *state.scene_drawing.borrow_mut() = incoming.borrow().clone();
+            state.incoming = incoming;
+        }
         session
     }
 
@@ -64,7 +70,10 @@ impl RenderSessionHandle {
             None => state.latest_edit.clone(),
         };
         if changed {
-            *incoming = drawing;
+            // A real scene change advances both mirrors: the newest document
+            // and the allocation the next base must be built from.
+            *incoming = drawing.clone();
+            *state.scene_drawing.borrow_mut() = drawing;
         }
         drop(incoming);
         let edit_changed = match (&previous_edit, &next_edit) {
@@ -83,6 +92,46 @@ impl RenderSessionHandle {
             state.advance_content();
         }
         changed
+    }
+
+    /// Publish a document that differs only in render-neutral header metadata.
+    ///
+    /// `incoming` (the newest authoritative document) is replaced, but
+    /// `scene_drawing` is not and neither input/content revision advances: the
+    /// prepared scene is content-identical, so re-preparing it would only repeat
+    /// the same work and briefly invalidate the resident base.
+    ///
+    /// The caller must prove the new database's **scene content** is unchanged
+    /// (currently only `application_domain` and `embed_resources`, neither of
+    /// which the renderer reads). A header field that changes geometry, display
+    /// settings, resources or block/layout structure must go through
+    /// [`Self::sync_drawing_with_edit`] instead.
+    ///
+    /// Returns whether `incoming` changed. A first publish (no previous
+    /// document) falls back to the ordinary scene path, because there is no
+    /// resident base to preserve.
+    pub fn sync_drawing_preserving_scene(&self, drawing: Arc<DrawingDatabase>) -> bool {
+        let mut state = self.0.borrow_mut();
+        let mut incoming = state.incoming.borrow_mut();
+        if incoming
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, &drawing))
+        {
+            return false;
+        }
+        let had_previous = incoming.is_some();
+        *incoming = Some(drawing.clone());
+        let ptr = Arc::as_ptr(&drawing) as usize;
+        drop(incoming);
+        if had_previous {
+            // The next `observe_drawing`/`apply_view_snapshot` must not mistake
+            // this for a new scene. `scene_drawing` stays at the published base.
+            state.observed_drawing = ptr;
+        } else {
+            *state.scene_drawing.borrow_mut() = Some(drawing);
+            state.observe_drawing();
+        }
+        true
     }
 
     pub fn validate_snapshot(&self, view: &ViewSnapshot) -> CadResult<()> {

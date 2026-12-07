@@ -25,6 +25,7 @@ import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { importProgressView } from '../cad/cad-status.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
+import { recoveryProgressView } from '../cad/recovery-progress.ts';
 import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
 import { bannerTone, statusBannerText } from '../host/notice.ts';
@@ -78,6 +79,9 @@ export function StatusBar() {
   const scene = sceneLoadView((shell.status?.sceneLoad ?? null) as CadSceneLoad | null, t);
   // The live background Make 2D job, shown while a large model is projected.
   const make2d = make2dProgressView(shell.status?.make2dProgress, t);
+  // The background recovery writer is a low-key maintenance chip: it appears
+  // only while the worker runs, and the completion is the host status line.
+  const recovery = recoveryProgressView(shell.status?.recoveryProgress, t);
   // A known host token gets its short translated label; every other sentence is
   // shown verbatim. The raw technical string stays the banner's `title`, so the
   // byte counts remain available on hover without filling the bar.
@@ -176,6 +180,10 @@ export function StatusBar() {
 
       {make2d === null ? null : (
         <span className="statusbar__make2d" title={make2d.label}>{make2d.label}</span>
+      )}
+
+      {recovery === null ? null : (
+        <span className="statusbar__recovery" title={recovery.label}>{recovery.label}</span>
       )}
 
       {viewMode ? (

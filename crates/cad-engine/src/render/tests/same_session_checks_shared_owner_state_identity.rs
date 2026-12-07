@@ -18,6 +18,52 @@ pub(crate) fn session_is_ui_independent_and_identical_view_does_not_dirty() {
     assert!(matches!(session.lifecycle(), RenderLifecycle::Detached));
 }
 #[test]
+pub(crate) fn a_render_neutral_document_publish_keeps_the_published_scene() {
+    let mut controller = cad_app::host::HostController::with_demo_document([800.0, 600.0]).unwrap();
+    let before = controller.drawing().unwrap();
+    let session = RenderSessionHandle::new(BackendPreference::Auto);
+    session.sync_drawing(Some(before.clone()));
+    session.prepare().unwrap();
+    let (input_before, content_before, prepared_before, base_before) = {
+        let state = session.0.borrow();
+        (
+            state.input_revision,
+            state.content_revision,
+            state.prepared_identity,
+            state.published_base_identity.clone(),
+        )
+    };
+
+    controller.set_application_domain("bim").unwrap();
+    assert!(
+        Arc::ptr_eq(&before, &controller.drawing().unwrap()),
+        "A3 keeps the drawing Arc across a domain write"
+    );
+    // The preserve-scene publish remains an engine capability for a future
+    // metadata-only replacement; simulate it with a content-identical clone.
+    let after = Arc::new((*before).clone());
+    assert!(!Arc::ptr_eq(&before, &after));
+    assert!(session.sync_drawing_preserving_scene(after.clone()));
+
+    let state = session.0.borrow();
+    assert_eq!(
+        state.input_revision, input_before,
+        "scene identity must not advance"
+    );
+    assert_eq!(state.content_revision, content_before, "no re-prepare");
+    assert_eq!(state.prepared_identity, prepared_before);
+    assert_eq!(state.published_base_identity, base_before);
+    assert!(
+        Arc::ptr_eq(state.incoming.borrow().as_ref().unwrap(), &after),
+        "the newest document is visible to flags/validation"
+    );
+    assert!(
+        Arc::ptr_eq(state.scene_drawing.borrow().as_ref().unwrap(), &before),
+        "the published scene keeps the allocation it was built from"
+    );
+}
+
+#[test]
 pub(crate) fn an_edit_receipt_survives_overlay_syncs_and_clears_only_on_a_new_drawing() {
     let mut controller = cad_app::host::HostController::with_demo_document([800.0, 600.0]).unwrap();
     controller.set_snap_enabled(false);

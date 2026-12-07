@@ -43,6 +43,8 @@ const BANNER_TOKEN_KEYS: ReadonlyArray<readonly [string, string]> = [
   ['make2d.done_insert_skipped', 'make2d.done_insert_skipped'],
   ['make2d.stale', 'make2d.stale'],
   ['make2d.cancelled', 'make2d.cancelled'],
+  // Background recovery: one low-key success line per document, not per tick.
+  ['recovery.saved', 'recovery.saved'],
 ];
 
 /** How the status bar should present one host status line. */
@@ -57,6 +59,7 @@ export type BannerTone = 'error' | 'success' | 'notice';
  */
 export function bannerTone(error: string): BannerTone {
   if (error.startsWith('make2d.done')) return 'success';
+  if (error.startsWith('recovery.saved')) return 'success';
   if (error.startsWith('make2d.stale') || error.startsWith('make2d.cancelled')) return 'notice';
   return 'error';
 }

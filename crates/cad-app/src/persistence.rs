@@ -7,7 +7,9 @@
 //!
 //! It deliberately lives on [`crate::Document`] rather than in `DrawingDatabase`:
 //! the database never sees an archive (D1), and `saved_revision` must survive a
-//! content replacement exactly as long as the document slot does.
+//! content replacement exactly as long as the document slot does. The same slot
+//! carries the live `document.json` scalars (`header`) and their header-only
+//! revision offset, so a metadata switch never has to copy the drawing.
 //!
 //! **Two revisions, never one** (D2): [`PersistenceState::saved_revision`]
 //! advances on every successful save; [`PersistenceState::open_revision`] is the
@@ -15,8 +17,30 @@
 //! document satisfy the L0 passthrough predicate (`revision == open_revision`)
 //! and export divergent content as the original bytes.
 
-use cad_domain::Revision;
+use cad_domain::{ApplicationDomain, Revision};
 use std::sync::Arc;
+
+/// The document-header scalars a user-facing switch may change without touching
+/// the authoritative drawing.
+///
+/// ADR-0053 D2 (`application_domain`) and ADR-0040 D3 (`embed_resources`) are
+/// `document.json` metadata, not geometry. Keeping the live values on the
+/// document slot lets a switch raise `revision_offset` (so the document is dirty
+/// and the next save carries the value) without copying/replacing the drawing
+/// `Arc`. `DrawingDatabase` keeps its own copy only as the archive/import seed;
+/// [`crate::host::SnapshotInput::build`] overrides the header from this slot.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DocumentHeaderMetadata {
+    /// The interface domain written to `document.json`, if named.
+    pub application_domain: Option<ApplicationDomain>,
+    /// Whether a `.ymodel` save packs external resources.
+    pub embed_resources: bool,
+    /// Header-only increments since the drawing was installed.
+    ///
+    /// The document revision is `drawing.revision().0 + revision_offset`; a real
+    /// database commit advances the former, a header-only write the latter.
+    pub revision_offset: u64,
+}
 
 /// The persistence state of one document slot.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +53,8 @@ pub struct PersistenceState {
     /// manifest value after a `.ymodel` open; `None` for a document that never
     /// had one (a blank document, or a close).
     pub open_revision: Option<Revision>,
+    /// Live `document.json` scalars and their header-only revision offset.
+    pub header: DocumentHeaderMetadata,
     /// Stable per-document identity from the archive manifest.
     ///
     /// Minted once when the document is created, never derived from content: the
@@ -91,6 +117,7 @@ impl PersistenceState {
         PersistenceState {
             saved_revision: Revision(0),
             open_revision: None,
+            header: DocumentHeaderMetadata::default(),
             document_uuid: Some(new_document_uuid()),
             foreign_entries: Vec::new(),
             source_sha256: None,
@@ -110,6 +137,7 @@ impl PersistenceState {
         PersistenceState {
             saved_revision: Revision(0),
             open_revision: Some(Revision(0)),
+            header: DocumentHeaderMetadata::default(),
             document_uuid: Some(new_document_uuid()),
             foreign_entries: Vec::new(),
             source_sha256: None,
@@ -201,6 +229,7 @@ mod tests {
         let state = PersistenceState {
             saved_revision: Revision(2),
             open_revision: Some(Revision(0)),
+            header: DocumentHeaderMetadata::default(),
             document_uuid: Some("doc".into()),
             foreign_entries: Vec::new(),
             source_sha256: None,

@@ -7,8 +7,9 @@ use super::*;
 /// an unknown value is `null`, and a count is never fabricated. The **two**
 /// exceptions are the additive [`Self::opened_source`] key (ADR-0041 D5), which
 /// is serialized only for a reverse-engineered source so every other document's
-/// wire is unchanged, and [`Self::make2d_progress`], which is serialized only
-/// while a background Make 2D job is running. `error` is a technical,
+/// wire is unchanged, [`Self::make2d_progress`], which is serialized only while a
+/// background Make 2D job is running, and [`Self::recovery_progress`], which is
+/// serialized only while the background recovery writer runs. `error` is a technical,
 /// locale-neutral string from the real host state (a command/completion
 /// failure, a resource diagnostic or a render diagnostic); it is never a
 /// localized UI label. `import_progress` carries the real, live open progress
@@ -345,6 +346,13 @@ pub struct CadStatus {
     /// wire unchanged; a present block always carries the worker's own counts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub make2d_progress: Option<CadMake2DProgress>,
+    /// Live background recovery-snapshot progress, or **absent** when idle.
+    ///
+    /// Additive: the writer runs on a worker while a document is dirty. The
+    /// block is present only while it runs; success/failure/cancellation are
+    /// terminal status lines, not a fake `done==total` progress block.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recovery_progress: Option<crate::session::CadRecoveryProgress>,
 }
 /// The document-dependent capability projection of [`CadStatus`]
 /// (`canNew`/`canSave`/`canPlot`).

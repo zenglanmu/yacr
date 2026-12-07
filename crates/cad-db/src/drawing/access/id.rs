@@ -245,13 +245,20 @@ impl DrawingDatabase {
     /// fully-modelled one), everything else is two-dimensional drafting. This is
     /// a display default, not a claim that the document was imported from a DWG.
     pub fn effective_application_domain(&self) -> ApplicationDomain {
-        self.application_domain.unwrap_or_else(|| {
-            if !self.bim_elements.is_empty() || !self.bim_definitions.is_empty() {
-                ApplicationDomain::Bim
-            } else {
-                ApplicationDomain::Cad2d
-            }
-        })
+        self.application_domain
+            .unwrap_or_else(|| self.derived_application_domain())
+    }
+
+    /// The conservative interface domain implied by the drawing's own content.
+    ///
+    /// Used when the live document slot names no domain. This is a display
+    /// default, not a claim that the document came from a particular connector.
+    pub fn derived_application_domain(&self) -> ApplicationDomain {
+        if !self.bim_elements.is_empty() || !self.bim_definitions.is_empty() {
+            ApplicationDomain::Bim
+        } else {
+            ApplicationDomain::Cad2d
+        }
     }
 
     pub fn layer(&self, id: LayerId) -> Option<&Layer> {

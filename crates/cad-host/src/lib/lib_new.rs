@@ -262,6 +262,7 @@ impl HostCore {
             // own key, its own interval and its own failure latch, and a deadline
             // carried over from the replaced drawing would let the new one's
             // first snapshot fire immediately (or never).
+            self.cancel_recovery();
             *self.recovery.borrow_mut() = RecoveryState::default();
             // A replacement rebuilds `SessionState`; re-apply the persisted
             // interaction defaults so an Options choice survives open/new.

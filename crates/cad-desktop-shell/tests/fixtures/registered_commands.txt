@@ -11,13 +11,18 @@ cad_command_aliases
 cad_commands
 cad_create_layer
 cad_delete_layer
+cad_display
 cad_fonts
 cad_layers
+cad_match_photo
+cad_materials
 cad_mechanical_tree
 cad_open_popup
 cad_open_recent
 cad_open_recovery
 cad_orbit
+cad_outliner
+cad_overlays
 cad_param_list
 cad_pick_directory
 cad_recent_files
@@ -25,6 +30,7 @@ cad_recovery_files
 cad_rename_layer
 cad_restore_layers
 cad_select_entities
+cad_scenes
 cad_set_active_layer
 cad_set_application_domain
 cad_set_embed_resources
@@ -39,6 +45,7 @@ cad_settings
 cad_standard_view
 cad_set_view
 cad_status
+cad_textures
 cad_ymodel_resource_preview
 probe_input
 probe_status

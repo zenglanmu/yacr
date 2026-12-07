@@ -377,7 +377,23 @@ pub(crate) struct RecoveryState {
     /// document (ADR-0040 D11). The recovery write repeats every interval; the
     /// fact that the snapshot does not pack resources is one fact per document,
     /// so it is reported once instead of on every snapshot.
+    #[cfg(not(target_arch = "wasm32"))]
     pub resources_omitted_reported: bool,
+    /// The background encoder (native only). Created lazily on the first due
+    /// snapshot; a worker failure is reported once and disables the writer.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub worker: Option<crate::recovery::RecoveryWorker>,
+    /// The job currently being encoded/stored, if any.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub in_flight: Option<crate::recovery::RecoveryInFlight>,
+    /// Live progress shared with the worker; `None` when idle.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub progress: Option<std::sync::Arc<std::sync::Mutex<crate::recovery::RecoveryProgress>>>,
+    /// A worker creation failure was already published for this document.
+    pub worker_failed: bool,
+    /// Whether the one-per-document success line was published.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub saved_reported: bool,
 }
 /// Monotonic millisecond clock source for the pump time budget.
 ///

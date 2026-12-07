@@ -332,6 +332,12 @@ impl CadSession {
             .core
             .make2d_progress()
             .map(|snapshot| CadMake2DProgress::from_snapshot(&snapshot));
+        // The background recovery writer's live phase, or `None` while idle.
+        // Success/failure is the existing one-per-document status line.
+        status.recovery_progress = self
+            .core
+            .recovery_progress()
+            .map(|snapshot| CadRecoveryProgress::from_snapshot(&snapshot));
         // The live scene-painting state (progressive pages / upload gate / the
         // paused navigation gesture). Read from the render session handle the
         // shared host already owns, so no carrier has to project it separately.

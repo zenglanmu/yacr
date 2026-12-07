@@ -30,7 +30,8 @@ impl HostCore {
             }
             SolidBooleanPoll::Done { .. } => {
                 self.controller.borrow_mut().cancel_tool()?;
-                self.render.sync_drawing(self.controller.borrow().drawing());
+                let drawing = self.controller.borrow().drawing();
+                self.publish_render_drawing(drawing, None);
                 self.full_dirty.set(true);
                 self.set_catalog_status("solid.boolean_done", &[])?;
             }
@@ -69,7 +70,8 @@ impl HostCore {
             }
             MeshJobPoll::Done { repair, .. } => {
                 self.controller.borrow_mut().cancel_tool()?;
-                self.render.sync_drawing(self.controller.borrow().drawing());
+                let drawing = self.controller.borrow().drawing();
+                self.publish_render_drawing(drawing, None);
                 self.full_dirty.set(true);
                 // A repair is the only product that carries a report; the status
                 // names it so a user sees which command settled.
@@ -123,7 +125,8 @@ impl HostCore {
                 insert_references,
             } => {
                 self.controller.borrow_mut().cancel_tool()?;
-                self.render.sync_drawing(self.controller.borrow().drawing());
+                let drawing = self.controller.borrow().drawing();
+                self.publish_render_drawing(drawing, None);
                 self.full_dirty.set(true);
                 // Name the documented boundary instead of silently claiming a
                 // complete projection when block definitions were skipped.
@@ -212,7 +215,8 @@ impl HostCore {
                     resource_error = Some(error_text(&error));
                 }
             }
-            self.render.sync_drawing(self.controller.borrow().drawing());
+            let drawing = self.controller.borrow().drawing();
+            self.publish_render_drawing(drawing, None);
             self.full_dirty.set(true);
         }
         let snapshot = self.import_snapshot();
@@ -287,6 +291,7 @@ impl HostCore {
         let persistence = cad_app::PersistenceState {
             saved_revision: loaded.manifest.saved_revision,
             open_revision: Some(loaded.manifest.open_revision),
+            header: cad_app::DocumentHeaderMetadata::default(),
             document_uuid: Some(loaded.manifest.document_uuid.clone()),
             foreign_entries: loaded.manifest.foreign_entries.clone(),
             source_sha256: Some(sha256_hex(&bytes)),
@@ -353,7 +358,8 @@ impl HostCore {
         // like the connector open path: the file just opened is the baseline the
         // record's revision is compared against.
         self.observe_recovery_on_install();
-        self.render.sync_drawing(self.controller.borrow().drawing());
+        let drawing = self.controller.borrow().drawing();
+        self.publish_render_drawing(drawing, None);
         self.full_dirty.set(true);
         Ok(())
     }

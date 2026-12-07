@@ -258,7 +258,7 @@ pub use layer_history::{LayerOverrideHistory, LayerPreviousState, LAYER_OVERRIDE
 pub use layer_states::{LayerStates, NamedLayerState, LAYER_STATE_CAP};
 pub use measure_tool::{GuideMode, MeasurementPreview, MeasurementTool, MeasurementToolKind};
 pub use ortho::{ortho_constrain, ortho_constrain_point};
-pub use persistence::PersistenceState;
+pub use persistence::{DocumentHeaderMetadata, PersistenceState};
 pub use picking::{
     drawing_pick_items, filter_by_index, last_pick_stats, pick_at_screen, pick_ray,
     pick_ray_exhaustive, pick_ray_with_index, pick_tolerance, PickIndex, PickStats,

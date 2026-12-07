@@ -4286,5 +4286,10 @@
   "mechanical.status.applied": "Applied",
   "mechanical.status.schema_only": "Recorded only (no evaluator)",
   "mechanical.status.ready": "Ready",
-  "mechanical.status.unavailable": "Exact geometry unavailable"
+  "mechanical.status.unavailable": "Exact geometry unavailable",
+  "recovery.saved": "Recovery snapshot saved",
+  "recovery.progress.snapshot": "Building recovery snapshot…",
+  "recovery.progress.encode": "Encoding recovery snapshot…",
+  "recovery.progress.write": "Writing recovery snapshot…",
+  "recovery.progress.measuring": "Saving recovery snapshot…"
 }

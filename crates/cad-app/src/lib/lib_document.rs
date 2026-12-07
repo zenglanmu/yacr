@@ -29,6 +29,29 @@ pub struct Document {
     /// facts, not per-command ones.
     pub persistence: PersistenceState,
 }
+
+impl Document {
+    /// The document revision the save/dirty layer uses.
+    ///
+    /// A real database commit advances `drawing.revision`; a header-only write
+    /// advances `metadata_offset`. Both are one document revision.
+    pub fn revision(&self) -> Revision {
+        Revision(
+            self.drawing
+                .revision()
+                .0
+                .saturating_add(self.persistence.header.revision_offset),
+        )
+    }
+
+    /// Record one header-only edit and return its new document revision.
+    pub fn note_header_change(&mut self) -> Revision {
+        self.persistence.header.revision_offset =
+            self.persistence.header.revision_offset.saturating_add(1);
+        self.revision()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayStyle {
     Wireframe,

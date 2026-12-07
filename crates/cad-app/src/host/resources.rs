@@ -1,13 +1,18 @@
 //! The controller write path for document-bundled external resources and the
 //! self-containment flag (ADR-0040 D3/D5/D13).
 //!
-//! `cad-db` exposes those fields only through
-//! [`cad_db::DrawingDatabaseBuilder`] (construction), not through a `&mut
-//! DrawingDatabase` setter, because a bundled resource is **content-addressed
-//! document state** whose insert is idempotent per key. The host therefore
-//! applies them through the one path the database already sanctions for a whole
-//! document: snapshot → edit the two document-level fields → hydrate a new
-//! database with [`cad_db::DrawingDatabase::from_snapshot`].
+//! The self-containment flag is a `document.json` scalar, not content: it lives
+//! on the host's `Document` slot (`PersistenceState::header`), so toggling it
+//! raises a header-only revision offset and never touches the drawing `Arc`,
+//! snapshots or re-hydrates the document. The database's copy is the
+//! archive/import seed and is overridden when the snapshot is built.
+//!
+//! Bundled resource **bytes** and their `tables/resources.json` mapping are
+//! content-addressed document state whose insert is idempotent per key, and
+//! `cad-db` exposes no `&mut` setter for them. The host therefore applies those
+//! through the one path the database already sanctions for a whole document:
+//! snapshot → edit the resource fields → hydrate a new database with
+//! [`cad_db::DrawingDatabase::from_snapshot`].
 //!
 //! That keeps the two invariants the save funnel relies on:
 //!
@@ -53,28 +58,38 @@ impl HostController {
             .workspace
             .documents
             .get(&self.document_id)
-            .is_some_and(|document| document.drawing.embed_resources())
+            .is_some_and(|document| document.persistence.header.embed_resources)
     }
 
     /// Store the self-containment flag on the document (ADR-0040 D3).
     ///
     /// Returns `true` when the flag actually changed (one revision, one dirty
     /// `document.json`); an unchanged value is a documented no-op so
-    /// re-applying a save-dialog choice never manufactures an edit.
+    /// re-applying a save-dialog choice never manufactures an edit. The write is
+    /// slot-only (`Document::note_header_change`), so a large document is never
+    /// copied, snapshotted or re-hydrated just to toggle the flag.
     pub fn set_embed_resources(&mut self, embed: bool) -> CadResult<bool> {
-        if self.embed_resources() == embed {
-            return Ok(false);
+        {
+            let document = self
+                .application
+                .workspace
+                .documents
+                .get_mut(&self.document_id)
+                .ok_or_else(|| CadError::InvalidInput("no document is open".into()))?;
+            if document.persistence.header.embed_resources == embed {
+                return Ok(false);
+            }
+            // The policy is a `document.json` scalar (D3) on the document slot:
+            // no drawing commit, no `Arc` replacement and no O(document) copy.
+            document.persistence.header.embed_resources = embed;
+            document.note_header_change();
         }
         let mut scope = cad_db::ChangeScope::default();
-        // The policy is a `document.json` scalar (D3), not a table row.
         scope.header();
-        self.rewrite_document(
-            move |snapshot| {
-                snapshot.header.embed_resources = embed;
-                Ok(())
-            },
-            &scope,
-        )?;
+        self.dirty_scope.merge(&scope);
+        // The document-level flag changed, so the session republishes its
+        // snapshot like any other applied edit.
+        self.session.generation = self.session.generation.saturating_add(1);
         Ok(true)
     }
 
@@ -221,6 +236,9 @@ impl HostController {
         // point), so ids, counters and the element rows are unchanged; only the
         // document-level fields this method was given differ.
         document.drawing = Arc::new(rebuilt);
+        // The rebuilt database revision already includes the header offset the
+        // snapshot carried; do not count it twice.
+        document.persistence.header.revision_offset = 0;
         self.dirty_scope.merge(scope);
         // The rendering/representation keys are derived from the drawing; a new
         // revision is a new content identity, so the session republishes.

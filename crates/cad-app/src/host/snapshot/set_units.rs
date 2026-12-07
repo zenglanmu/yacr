@@ -5,12 +5,12 @@ impl HostController {
     /// Replace the document's unit context (ADR-0037 D9).
     ///
     /// This is a **document-header** change, not scene geometry: the units live
-    /// on the `Document` slot, so the database learns about it through
-    /// [`cad_db::DrawingDatabase::note_document_header_change`] — one revision
-    /// that dirties only `document.json`, exactly what the next save's header
-    /// write needs. The session generation advances the same way a view/command
-    /// outcome does, so a host republishes its snapshot instead of showing the
-    /// previous units.
+    /// on the `Document` slot, so [`Document::note_header_change`] raises the
+    /// document revision offset and only `document.json` becomes dirty. The
+    /// drawing `Arc` is not replaced, so a large document pays no O(document)
+    /// copy just to change its display units. The session generation advances the
+    /// same way a view/command outcome does, so a host republishes its snapshot
+    /// instead of showing the previous units.
     ///
     /// Identical units are a **no-op**: no revision, no generation bump, no
     /// status. A caller that re-applies the configured units (for example after
@@ -27,14 +27,13 @@ impl HostController {
                 return Ok(());
             }
             document.units = units;
-            let drawing = Arc::make_mut(&mut document.drawing);
-            drawing.note_document_header_change(
-                crate::app_drawing::next_transaction_id(),
-                "units changed",
-            );
+            document.note_header_change();
             true
         };
         if changed {
+            let mut scope = cad_db::ChangeScope::default();
+            scope.header();
+            self.dirty_scope.merge(&scope);
             self.session.generation = self.session.generation.saturating_add(1);
             // The document slot is the authority; this is the host's own status
             // line (not a catalog key), like `install_snapshot`'s "opened …".
@@ -223,6 +222,6 @@ impl HostController {
         let Some(document) = self.application.workspace.documents.get(&self.document_id) else {
             return false;
         };
-        document.persistence.is_dirty(document.drawing.revision())
+        document.persistence.is_dirty(document.revision())
     }
 }

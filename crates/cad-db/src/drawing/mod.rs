@@ -379,15 +379,17 @@ pub struct DrawingDatabase {
     /// Whether this document embeds external resources in its own archive
     /// (ADR-0040 D3, one toggle).
     ///
-    /// Document state, not a carrier preference: it is written into
-    /// `document.json` and seeded back on load, so a re-save keeps the user's
-    /// choice. Defaults to `false` (opt-in) and is not written while `false`.
+    /// This is the **archive/import seed**, not the live user setting: the
+    /// host's `Document` slot (`PersistenceState::header`) is the authority for
+    /// a switch and overrides this value when it builds a snapshot. Defaults to
+    /// `false` (opt-in) and is not written while `false`.
     pub(crate) embed_resources: bool,
     /// The interface domain this document names (ADR-0053 D2), or `None` for a
     /// document that has never named one.
     ///
-    /// Written into `document.json` and seeded back on load, exactly like
-    /// [`Self::embed_resources`]; an absent value keeps older bytes and is
+    /// Archive/import seed only, exactly like [`Self::embed_resources`]; the
+    /// host's `Document` slot is the live authority and overrides the header
+    /// when it builds a snapshot. An absent value keeps older bytes and is
     /// resolved conservatively by [`Self::effective_application_domain`].
     pub(crate) application_domain: Option<ApplicationDomain>,
     /// Per-element BIM data (ADR-0042 D2), kept **beside** [`Self::entities`]

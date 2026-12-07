@@ -2,6 +2,7 @@
 import type { CadImportProgress, CadOpenProgress, CadOpenSummary } from './open-progress.ts';
 import type { CadSceneLoad } from './scene-load.ts';
 import type { CadMake2DProgress } from './make2d-progress.ts';
+import type { CadRecoveryProgress } from './recovery-progress.ts';
 import type { CadNavigationSettings } from './navigation.ts';
 import { parseCadUnits } from './units-format.ts';
 import type {
@@ -54,6 +55,8 @@ export interface CadStatus {
   readonly sceneLoad?: CadSceneLoad | null;
   /** Live Make 2D job progress, or `null`/absent when no job is running. */
   readonly make2dProgress?: CadMake2DProgress | null;
+  /** Live background recovery-snapshot progress, or `null`/absent when idle. */
+  readonly recoveryProgress?: CadRecoveryProgress | null;
   /** Whether the current document finished its open pipeline (SAVE gate). */
   readonly documentReady?: boolean;
   /** The terminal summary of the last successful open, or `null`. */

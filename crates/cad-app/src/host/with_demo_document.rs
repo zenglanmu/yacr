@@ -189,6 +189,8 @@ impl HostController {
             .report
             .connector
             .and_then(ApplicationDomain::from_connector);
+        // Keep the database copy as the archive/import seed; the live slot is
+        // the authority from publication onward.
         imported.database.set_application_domain(domain);
         let opened = OpenedDrawing {
             entities: imported.database.entity_count(),
@@ -201,6 +203,9 @@ impl HostController {
             .unwrap_or_else(|| self.document_name_hint.clone());
         // Persisted report/provenance rows (ADR-0037 D11/D14).
         let (compat, sources) = report_json::import_rows(&imported.report, &label);
+        let mut persistence = crate::PersistenceState::imported();
+        persistence.header.application_domain = domain;
+        persistence.header.embed_resources = imported.database.embed_resources();
         let document = Document {
             id: self.document_id,
             drawing: Arc::new(imported.database),
@@ -211,7 +216,7 @@ impl HostController {
             sources,
             // An import is an untitled document saved later (D3) with revision 0
             // as its import baseline (D2).
-            persistence: crate::PersistenceState::imported(),
+            persistence,
         };
         self.application
             .workspace

@@ -76,3 +76,5 @@ mod set_active_layer;
 mod set_selection;
 mod with_demo_document;
 pub use opened_drawing::{HostController, NewDrawing, OpenedDrawing};
+/// The owner-thread snapshot input the recovery worker encodes off-thread.
+pub use snapshot::SnapshotInput;

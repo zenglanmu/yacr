@@ -113,6 +113,7 @@ mod tests {
             TableKind::Vendor,
             TableKind::Groups,
             TableKind::Views,
+            TableKind::SourceSurfaces,
             TableKind::Materials,
             TableKind::Scenes,
             TableKind::Display,

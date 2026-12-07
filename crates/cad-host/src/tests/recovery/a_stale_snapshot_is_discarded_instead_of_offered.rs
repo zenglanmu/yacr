@@ -107,8 +107,12 @@ pub(crate) fn a_refusing_store_is_reported_once_per_document() {
     now_ms.set(0);
     core.tick().expect("tick");
     now_ms.set(RECOVERY_INTERVAL.as_millis() as u64);
-    core.tick()
-        .expect("a failed snapshot must not fail the tick");
+    drive_recovery_until(&core, || {
+        matches!(
+            core.last_status(),
+            Some(StatusMessage::Catalog { key, .. }) if key == "recovery.failed"
+        )
+    });
     let warning = core.last_status().expect("an explicit warning");
     let (key, args) = catalog(&warning);
     assert_eq!(key, "recovery.failed");
@@ -283,7 +287,7 @@ pub(crate) fn a_changed_interval_is_honoured_per_tick() {
         "999 ms is still inside a 1 s interval"
     );
     now_ms.set(1_000);
-    core.tick().expect("tick");
+    drive_recovery_until(&core, || !store.saved.lock().unwrap().is_empty());
     assert_eq!(
         store.saved.lock().unwrap().len(),
         1,
@@ -306,7 +310,7 @@ pub(crate) fn a_changed_interval_is_honoured_per_tick() {
         "60 s after the last attempt is inside the new 120 s interval"
     );
     now_ms.set(121_000);
-    core.tick().expect("tick");
+    drive_recovery_until(&core, || store.saved.lock().unwrap().len() == 2);
     assert_eq!(
         store.saved.lock().unwrap().len(),
         2,

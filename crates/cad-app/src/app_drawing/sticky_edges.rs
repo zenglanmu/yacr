@@ -30,7 +30,7 @@ impl Application {
             let Some(document) = self.workspace.documents.get(&command.document) else {
                 return Ok(None);
             };
-            if document.drawing.application_domain() != Some(ApplicationDomain::Concept) {
+            if document.persistence.header.application_domain != Some(ApplicationDomain::Concept) {
                 return Ok(None);
             }
             let scale = document

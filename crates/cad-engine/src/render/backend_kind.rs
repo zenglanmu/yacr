@@ -183,7 +183,10 @@ pub(crate) struct BaseInputIdentity {
 }
 impl BaseInputIdentity {
     pub(crate) fn from_state(state: &State) -> Self {
-        let incoming = state.incoming.borrow();
+        // The published base is built from `scene_drawing`, not the newest
+        // `incoming`: a header-only document publish must not invalidate the
+        // resident scene (and `resident_scene_presentable` must stay true).
+        let incoming = state.scene_drawing.borrow();
         let drawing = incoming.as_ref();
         Self {
             drawing: drawing.map_or(0, |drawing| Arc::as_ptr(drawing) as usize),
@@ -206,7 +209,18 @@ pub(crate) const CAMERA_SETTLE_TIMEOUT: Duration = Duration::from_millis(250);
 /// settle so the final image starts filling before the grid refresh commits.
 pub(crate) const NAVIGATION_SETTLE_TIMEOUT: Duration = Duration::from_millis(120);
 pub(crate) struct State {
+    /// The newest authoritative document, including document-header-only
+    /// updates. Reads that need the latest metadata (space validation, entity
+    /// flags) use this.
     pub(crate) incoming: IncomingDocument,
+    /// The document allocation the **published/prepared scene** was built from.
+    ///
+    /// A header-only write publishes a new [`Self::incoming`] without touching
+    /// this field: the scene content is unchanged, so the published base stays
+    /// current (`BaseInputIdentity`, the preparation key and
+    /// `resident_scene_presentable` all read this, not `incoming`). A real scene
+    /// change updates both.
+    pub(crate) scene_drawing: IncomingDocument,
     pub(crate) controller: CadSceneController,
     pub(crate) view: ViewSnapshot,
     pub(crate) fonts: Option<Arc<FontEngine>>,
@@ -323,6 +337,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             incoming: Rc::new(RefCell::new(None)),
+            scene_drawing: Rc::new(RefCell::new(None)),
             controller: CadSceneController::default(),
             view: ViewSnapshot::default(),
             fonts: None,

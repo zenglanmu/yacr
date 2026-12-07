@@ -296,6 +296,10 @@ impl HostController {
                 .collect(),
             None => Vec::new(),
         };
+        // The archive's header scalars become the live document slot values.
+        persistence.header.application_domain = snapshot.header.application_domain;
+        persistence.header.embed_resources = snapshot.header.embed_resources;
+        persistence.header.revision_offset = 0;
         let label = name_hint.unwrap_or_else(|| self.document_name_hint.clone());
         let document = Document {
             id: self.document_id,

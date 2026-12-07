@@ -155,7 +155,7 @@ impl HostCore {
                 view_scale,
             )
         };
-        self.render.sync_drawing_with_edit(drawing, edit);
+        self.publish_render_drawing(drawing, edit);
         self.render.apply_view_snapshot(view)?;
         self.render.set_layers(layers);
         // The session display tokens with a real base consumer. Pushed as one
@@ -276,6 +276,21 @@ impl HostCore {
             ));
         let _ = self.render.request_preparation()?;
         Ok(())
+    }
+
+    /// Publish the authoritative drawing to the render session.
+    ///
+    /// Document-header scalars now live on the document slot, so a domain/
+    /// self-containment/units switch does not replace the drawing `Arc` and this
+    /// method sees the same allocation. The engine's preserve-scene API remains
+    /// available for a future caller that must publish a metadata-only
+    /// replacement.
+    pub(crate) fn publish_render_drawing(
+        &self,
+        drawing: Option<Arc<DrawingDatabase>>,
+        edit: Option<&cad_app::render_scene::DrawingEditReceipt>,
+    ) {
+        self.render.sync_drawing_with_edit(drawing, edit);
     }
 
     /// The `FLAG_HOVERED` set a TRIM/EXTEND capture publishes: its committed

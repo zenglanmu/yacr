@@ -17,7 +17,9 @@
 //!   below the saved revision is stale by definition and is discarded.
 //!
 //! Timing follows the hover dwell: a deadline checked once per tick, no timer
-//! thread, on the crate's monotonic [`Instant`](crate::Instant).
+//! thread, on the crate's monotonic [`Instant`](crate::Instant). The encode and
+//! store run on a background worker; the tick only captures the immutable input,
+//! submits it, and polls the terminal state/progress.
 //!
 //! Nothing here ever writes the document's own file: the store is a separate
 //! `cad_platform::Persistence` capability, and a failure is a status (and, for
@@ -25,7 +27,172 @@
 
 use super::*;
 use cad_platform::{Persistence, RecoveryKey, RecoveryRecord};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+/// The stable phases of one recovery snapshot encode.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryPhase {
+    Snapshot,
+    Encode,
+    Write,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl RecoveryPhase {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Snapshot => "snapshot",
+            Self::Encode => "encode",
+            Self::Write => "write",
+        }
+    }
+}
+
+/// Live progress of the background recovery writer.
+///
+/// `done`/`total` are `0/0` while a phase has no measured unit (the archive
+/// encoder does not expose one), the same indeterminate convention as
+/// `CadMake2DProgress`.
+#[derive(Debug, Clone)]
+pub struct RecoveryProgressSnapshot {
+    pub phase: String,
+    pub done: u64,
+    pub total: u64,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Clone)]
+pub(crate) struct RecoveryProgress {
+    phase: RecoveryPhase,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl RecoveryProgress {
+    fn new() -> Self {
+        Self {
+            phase: RecoveryPhase::Snapshot,
+        }
+    }
+
+    fn snapshot(&self) -> RecoveryProgressSnapshot {
+        RecoveryProgressSnapshot {
+            phase: self.phase.key().to_string(),
+            done: 0,
+            total: 0,
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type RecoveryWorker = cad_app::background::LatestTask<RecoveryInput, RecoveryEncoded>;
+
+/// One immutable encode request; every field is `Send` so it crosses to the
+/// worker without the owner-thread `HostController`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) struct RecoveryInput {
+    snapshot: cad_app::host::SnapshotInput,
+    archive: Arc<dyn cad_platform::DocumentArchive>,
+    store: Arc<dyn Persistence>,
+    key: RecoveryKey,
+    document_uuid: Option<String>,
+    display_name: String,
+    open_revision: u64,
+    cancel: Arc<AtomicBool>,
+    progress: Arc<std::sync::Mutex<RecoveryProgress>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) struct RecoveryEncoded {
+    key: RecoveryKey,
+    revision: cad_domain::Revision,
+    resources_omitted: bool,
+    result: Result<(), String>,
+}
+
+/// The job the owner tick is waiting on.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) struct RecoveryInFlight {
+    key: RecoveryKey,
+    construction_nonce: u64,
+    document_uuid: Option<String>,
+    store: Arc<dyn Persistence>,
+    cancel: Arc<AtomicBool>,
+    generation: u64,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_recovery(input: RecoveryInput) -> RecoveryEncoded {
+    let key = input.key;
+    let set_phase = |phase| {
+        if let Ok(mut progress) = input.progress.lock() {
+            progress.phase = phase;
+        }
+    };
+    set_phase(RecoveryPhase::Snapshot);
+    let snapshot = match input.snapshot.build() {
+        Ok(snapshot) => snapshot,
+        Err(error) => {
+            return RecoveryEncoded {
+                key,
+                revision: input.snapshot.revision(),
+                resources_omitted: false,
+                result: Err(error_text(&error)),
+            };
+        }
+    };
+    let (snapshot, resources_omitted) = recovery_snapshot(snapshot);
+    let revision = snapshot.revision;
+    set_phase(RecoveryPhase::Encode);
+    let dirty = cad_db::ChangeScope::default();
+    let request = cad_platform::ArchiveWrite {
+        snapshot: &snapshot,
+        dirty: &dirty,
+        previous: None,
+        document_uuid: input.document_uuid.as_deref(),
+        open_revision: input.open_revision,
+        saved_at: None,
+    };
+    let encoded = match input.archive.write(&request) {
+        Ok(encoded) => encoded,
+        Err(error) => {
+            return RecoveryEncoded {
+                key,
+                revision,
+                resources_omitted,
+                result: Err(format!("{}: {}", error.marker, error.detail)),
+            };
+        }
+    };
+    if input.cancel.load(Ordering::SeqCst) {
+        return RecoveryEncoded {
+            key,
+            revision: encoded.saved_revision,
+            resources_omitted,
+            result: Err("recovery.cancelled".to_string()),
+        };
+    }
+    set_phase(RecoveryPhase::Write);
+    let record = RecoveryRecord {
+        key: key.as_str().to_string(),
+        document_uuid: input.document_uuid.clone(),
+        // The revision the bytes claim, not the one requested.
+        revision: encoded.saved_revision,
+        display_name: (!input.display_name.is_empty()).then_some(input.display_name.clone()),
+        saved_at_ms: 0,
+    };
+    let result = input
+        .store
+        .save_recovery(&record, &encoded.bytes)
+        .map_err(|error| error_text(&error));
+    RecoveryEncoded {
+        key,
+        revision: encoded.saved_revision,
+        resources_omitted,
+        result,
+    }
+}
 
 /// The documented **default** recovery interval: 60 s, the ADR's "at most once
 /// per minute" (short enough that a crash costs a minute of work, long enough
@@ -49,6 +216,9 @@ impl HostCore {
     /// recovery" and "recovery broke here" are different facts, and only the
     /// latter can be reported honestly from this layer.
     pub fn set_persistence(&self, persistence: Option<Arc<dyn Persistence>>) {
+        // A snapshot encoded for the previous store must never be written after
+        // the carrier swaps the destination.
+        self.cancel_recovery();
         *self.persistence.borrow_mut() = persistence;
     }
 
@@ -83,6 +253,9 @@ impl HostCore {
     /// the caller's — and the open follows the ordinary `begin_open_target`
     /// funnel with the same admission rules as [`Self::open_recent`].
     pub fn open_recovery(&self, key: &str) -> CadResult<()> {
+        // The snapshot being opened must not race an in-flight write to the same
+        // key (a torn pair is read as "nothing newer", but cancelling is exact).
+        self.cancel_recovery();
         let key = RecoveryKey::from_hex(key).ok_or_else(|| {
             CadError::InvalidInput(format!("recovery.invalid_key: {key:?} is not a hex key"))
         })?;
@@ -179,19 +352,23 @@ impl HostCore {
     ///
     /// Infallible by design: it runs inside the timer tick, where an error would
     /// turn a routine "the recovery directory is not writable" into a failed
-    /// tick. A failure is reported **once per document per key** (see
-    /// [`Self::note_recovery_failure`]) and then latched, so a read-only home
-    /// directory cannot spam the status line every interval.
+    /// tick. The encode/store work runs on a background worker; this tick only
+    /// captures the immutable input, submits it, and polls the previous job.
     ///
     /// The interval is armed by the first dirty tick and enforced per tick after
     /// it, which is what makes "nothing at t=0, one snapshot at t=<interval>"
     /// true without a background timer. `intervalSeconds = 0` disables the
     /// writes entirely and leaves no interval armed.
     pub(crate) fn tick_recovery(&self) {
+        // The worker mailbox only holds the latest job; poll before submitting
+        // so a completed outcome is never overwritten by a new submission.
+        self.poll_recovery_completion();
+
         let interval = self.recovery_interval();
         if interval.is_zero() {
             // "Off" writes nothing and keeps nothing armed, so turning it back
             // on starts from a full interval rather than an inherited deadline.
+            self.signal_recovery_cancel();
             self.recovery.borrow_mut().last_attempt = None;
             return;
         }
@@ -199,60 +376,277 @@ impl HostCore {
             // The vendor pass of a newly installed document has not persisted its
             // rows yet; a snapshot now would be a baseline missing them
             // (ADR-0030 D9). Do not arm the interval until the document is ready.
+            self.signal_recovery_cancel();
             return;
         }
         if !self.controller.borrow().is_dirty() {
             // Clean: nothing to snapshot, and the next edit starts a fresh
-            // interval instead of inheriting an expired one.
+            // interval instead of inheriting one that expired while there was
+            // nothing to save. Keep an in-flight completion observable so a
+            // write that raced a save is cleaned by the saved-revision rule.
+            self.signal_recovery_cancel();
             self.recovery.borrow_mut().last_attempt = None;
             return;
         }
         let Some(store) = self.persistence_store() else {
+            self.cancel_recovery();
             return;
         };
         let Some(archive) = self.document_archive() else {
+            self.cancel_recovery();
             return;
         };
         let Some(key) = self.recovery_key() else {
+            self.cancel_recovery();
             return;
         };
-        let now = (self.recovery_now)();
+
+        #[cfg(not(target_arch = "wasm32"))]
         {
-            let mut state = self.recovery.borrow_mut();
-            match state.last_attempt {
-                Some(at) if now.saturating_duration_since(at) < interval => return,
-                Some(_) => {}
-                None => {
-                    // Arm the interval; the first snapshot is one interval away.
-                    state.last_attempt = Some(now);
+            {
+                let state = self.recovery.borrow();
+                if state.in_flight.is_some() || state.worker_failed {
                     return;
                 }
             }
+            let now = (self.recovery_now)();
+            let due = {
+                let mut state = self.recovery.borrow_mut();
+                match state.last_attempt {
+                    Some(at) if now.saturating_duration_since(at) < interval => false,
+                    Some(_) => true,
+                    None => {
+                        // Arm the interval; the first snapshot is one interval away.
+                        state.last_attempt = Some(now);
+                        false
+                    }
+                }
+            };
+            if !due {
+                return;
+            }
+
+            let (snapshot, persistence, display_name) = {
+                let controller = self.controller.borrow();
+                let Some(persistence) = controller.persistence().cloned() else {
+                    return;
+                };
+                let Ok(snapshot) = controller.capture_snapshot_input(None) else {
+                    let error = CadError::InvalidInput("no document is open".into());
+                    self.note_recovery_failure(&key, &error);
+                    return;
+                };
+                (snapshot, persistence, controller.document_name_hint.clone())
+            };
+            let construction_nonce = snapshot.drawing().scene_identity().construction_nonce;
+            let document_uuid = persistence.document_uuid.clone();
+            let open_revision = persistence
+                .open_revision
+                .map_or(u64::MAX, |revision| revision.0);
+            let cancel = Arc::new(AtomicBool::new(false));
+            let progress = Arc::new(std::sync::Mutex::new(RecoveryProgress::new()));
+            let input = RecoveryInput {
+                snapshot,
+                archive,
+                store: Arc::clone(&store),
+                key: key.clone(),
+                document_uuid: document_uuid.clone(),
+                display_name,
+                open_revision,
+                cancel: Arc::clone(&cancel),
+                progress: Arc::clone(&progress),
+            };
+
+            let mut state = self.recovery.borrow_mut();
+            if state.worker.is_none() {
+                match cad_app::background::LatestTask::new("yacr-recovery-snapshot", run_recovery) {
+                    Ok(worker) => state.worker = Some(worker),
+                    Err(error) => {
+                        state.worker_failed = true;
+                        drop(state);
+                        if let Err(error) = self
+                            .set_external_status(format!("recovery.worker_unavailable: {error}"))
+                        {
+                            self.note_post_commit_error(&error);
+                        }
+                        return;
+                    }
+                }
+            }
+            let worker = state.worker.as_ref().expect("created above");
+            let generation = worker.submit(input);
             // Record the attempt before the (fallible) encode, so a failing
             // store is retried once per interval, not once per tick.
             state.last_attempt = Some(now);
+            state.in_flight = Some(RecoveryInFlight {
+                key,
+                construction_nonce,
+                document_uuid,
+                store,
+                cancel,
+                generation,
+            });
+            state.progress = Some(progress);
         }
-        let (snapshot, persistence, hint) = {
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            // A wasm carrier that installs a recovery store cannot use an OS
+            // worker. Refuse by name instead of blocking the browser thread with
+            // a synchronous encode (rule 10).
+            let _ = (store, archive, key);
+            if !self.recovery.borrow().worker_failed {
+                self.recovery.borrow_mut().worker_failed = true;
+                if let Err(error) =
+                    self.set_external_status("recovery.worker_unavailable: wasm32".to_string())
+                {
+                    self.note_post_commit_error(&error);
+                }
+            }
+        }
+    }
+
+    /// Live progress of the background recovery writer, or `None` when idle.
+    pub fn recovery_progress(&self) -> Option<RecoveryProgressSnapshot> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let progress = self.recovery.borrow().progress.clone()?;
+            progress.lock().ok().map(|progress| progress.snapshot())
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            None
+        }
+    }
+
+    /// Cancel any in-flight encode and clear its progress.
+    ///
+    /// The worker may already be inside `snapshot_at`/`archive.write`; the
+    /// cancel flag is checked before the store write, and a write that raced the
+    /// cancel is discarded by the completion's revision rule.
+    pub(crate) fn cancel_recovery(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let mut state = self.recovery.borrow_mut();
+            if let Some(worker) = state.worker.as_ref() {
+                worker.cancel();
+            }
+            if let Some(in_flight) = state.in_flight.take() {
+                in_flight.cancel.store(true, Ordering::SeqCst);
+            }
+            state.progress = None;
+        }
+    }
+
+    /// Flag an in-flight encode as superseded without dropping its completion.
+    ///
+    /// `discard_recovery` uses this: the worker may already be inside the store
+    /// write, so the completion still has to be observed and cleaned up if it
+    /// raced the durable save.
+    fn signal_recovery_cancel(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let state = self.recovery.borrow();
+            if let Some(in_flight) = state.in_flight.as_ref() {
+                in_flight.cancel.store(true, Ordering::SeqCst);
+            }
+        }
+    }
+
+    /// Take the worker's terminal outcome (native only).
+    fn poll_recovery_completion(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let (completed, failure) = {
+                let state = self.recovery.borrow();
+                let Some(worker) = state.worker.as_ref() else {
+                    return;
+                };
+                (worker.take_completed(), worker.take_failure())
+            };
+            if let Some((generation, encoded)) = completed {
+                let in_flight = {
+                    let mut state = self.recovery.borrow_mut();
+                    let Some(in_flight) = state.in_flight.take() else {
+                        return;
+                    };
+                    state.progress = None;
+                    in_flight
+                };
+                if generation != in_flight.generation {
+                    return;
+                }
+                match encoded.result {
+                    Err(reason) if reason == "recovery.cancelled" => {}
+                    Err(reason) => {
+                        self.note_recovery_failure(&encoded.key, &CadError::Unsupported(reason))
+                    }
+                    Ok(()) => self.accept_recovered(in_flight, encoded),
+                }
+                return;
+            }
+            if let Some((generation, text)) = failure {
+                let in_flight = {
+                    let mut state = self.recovery.borrow_mut();
+                    let Some(in_flight) = state.in_flight.take() else {
+                        return;
+                    };
+                    state.progress = None;
+                    in_flight
+                };
+                if generation != in_flight.generation {
+                    return;
+                }
+                self.note_recovery_failure(
+                    &in_flight.key,
+                    &CadError::Unsupported(format!("recovery.worker: {text}")),
+                );
+            }
+        }
+    }
+
+    /// Decide whether a completed recovery write still describes this document.
+    ///
+    /// The encode can take seconds, so a concurrent edit must **not** invalidate
+    /// it: only the document identity, the store/key, readiness, and
+    /// `snapshot.revision > saved_revision` are checked. A save that raced the
+    /// write leaves a stale file whose revision is at/below `saved_revision`;
+    /// it is discarded here.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn accept_recovered(&self, in_flight: RecoveryInFlight, encoded: RecoveryEncoded) {
+        let current = {
             let controller = self.controller.borrow();
-            let Some(persistence) = controller.persistence().cloned() else {
-                return;
-            };
-            let Ok(snapshot) = controller.snapshot_document() else {
-                let error = CadError::InvalidInput("no document is open".into());
-                self.note_recovery_failure(&key, &error);
-                return;
-            };
-            (snapshot, persistence, controller.document_name_hint.clone())
+            let saved_revision = controller.persistence().map(|state| state.saved_revision);
+            let document_uuid = controller
+                .persistence()
+                .and_then(|state| state.document_uuid.clone());
+            let nonce = controller
+                .drawing()
+                .map(|drawing| drawing.scene_identity().construction_nonce);
+            (saved_revision, document_uuid, nonce)
         };
-        // ADR-0040 D11: a recovery snapshot never packs the document's external
-        // resources. It is written on a timer from the same snapshot the save path
-        // uses, and inheriting the document's policy would re-encode up to 64 MiB
-        // every interval — with no limit the native carriers enforce. The omission
-        // is published (once per document) instead of being silent.
-        let (snapshot, resources_omitted) = recovery_snapshot(snapshot);
-        let report_omitted =
-            resources_omitted && !self.recovery.borrow().resources_omitted_reported;
-        if report_omitted {
+        let current_key = self.recovery_key();
+        let same_store = self
+            .persistence_store()
+            .is_some_and(|store| Arc::ptr_eq(&store, &in_flight.store));
+        let stale = current_key.as_ref() != Some(&encoded.key)
+            || !same_store
+            || current.1 != in_flight.document_uuid
+            || current.2 != Some(in_flight.construction_nonce)
+            || current.0.is_some_and(|saved| encoded.revision <= saved)
+            || !self.document_ready();
+        if stale {
+            if same_store && current.0.is_some_and(|saved| encoded.revision <= saved) {
+                let _ = self.discard_recovery(Some(&encoded.key));
+            }
+            return;
+        }
+        self.recovery.borrow_mut().failed_key = None;
+        if !self.recovery.borrow().saved_reported {
+            self.recovery.borrow_mut().saved_reported = true;
+            self.record_status("recovery.saved", &[]);
+        }
+        if encoded.resources_omitted && !self.recovery.borrow().resources_omitted_reported {
             self.recovery.borrow_mut().resources_omitted_reported = true;
             // A technical status, not a catalog key: this lane does not own the
             // i18n catalog, and the stable marker is what a diagnostic keys on.
@@ -265,47 +659,6 @@ impl HostCore {
             if let Err(error) = self.set_external_status(text) {
                 self.note_post_commit_error(&error);
             }
-        }
-        // A recovery file is standalone: `previous: None`, because the
-        // document's own archive is not this file's previous version and an
-        // in-place foreign-entry copy must never read the user's file.
-        let dirty = cad_db::ChangeScope::default();
-        let open_revision = persistence
-            .open_revision
-            .map_or(u64::MAX, |revision| revision.0);
-        let request = cad_platform::ArchiveWrite {
-            snapshot: &snapshot,
-            dirty: &dirty,
-            previous: None,
-            document_uuid: persistence.document_uuid.as_deref(),
-            open_revision,
-            // The shared host has no wall clock (its `Instant` is monotonic), so
-            // the manifest carries no timestamp.
-            saved_at: None,
-        };
-        let encoded = match archive.write(&request) {
-            Ok(encoded) => encoded,
-            Err(error) => {
-                self.note_recovery_failure(
-                    &key,
-                    &CadError::Unsupported(format!("{}: {}", error.marker, error.detail)),
-                );
-                return;
-            }
-        };
-        let record = RecoveryRecord {
-            key: key.as_str().to_string(),
-            document_uuid: persistence.document_uuid.clone(),
-            // The revision the *bytes* claim, not the one requested: the record
-            // must never advertise a newer revision than the archive holds.
-            revision: encoded.saved_revision,
-            display_name: (!hint.is_empty()).then_some(hint),
-            // No clock in the shared host; the carrier may stamp its own.
-            saved_at_ms: 0,
-        };
-        match store.save_recovery(&record, &encoded.bytes) {
-            Ok(()) => self.recovery.borrow_mut().failed_key = None,
-            Err(error) => self.note_recovery_failure(&key, &error),
         }
     }
 
@@ -322,6 +675,11 @@ impl HostCore {
     /// Save As would otherwise look for the snapshot under the new name and leave
     /// the old one behind.
     pub(crate) fn discard_recovery(&self, key: Option<&RecoveryKey>) -> Option<String> {
+        // A durable save or a stale discard invalidates any encode still in
+        // flight. Signal the cancel before touching the store, but keep the job
+        // observable: a write that raced the signal is discarded again by the
+        // completion's `revision <= saved_revision` rule.
+        self.signal_recovery_cancel();
         let store = self.persistence_store()?;
         let key = key?;
         match store.discard_recovery(key) {
@@ -348,6 +706,9 @@ impl HostCore {
     /// A carrier with no store is silent: there is nothing to read, and calling
     /// that "unavailable" on every open of every carrier would be noise.
     pub(crate) fn observe_recovery_on_install(&self) {
+        // The previous document's in-flight encode must not outlive the install
+        // (and must not race the load/discard below).
+        self.cancel_recovery();
         let Some(store) = self.persistence_store() else {
             return;
         };
@@ -407,6 +768,7 @@ impl HostCore {
     /// successful write, a successful discard, or a document replacement — so a
     /// repaired store reports again, while a permanently broken one costs one
     /// status line.
+    #[cfg(not(target_arch = "wasm32"))]
     fn note_recovery_failure(&self, key: &RecoveryKey, error: &CadError) {
         {
             let mut state = self.recovery.borrow_mut();
@@ -431,6 +793,7 @@ impl HostCore {
 /// The mapping table is removed with the payloads: leaving its rows behind would
 /// name `resources/<kind>/<key>` entries the archive no longer carries, which the
 /// reader refuses as `ymodel.invalid_document`.
+#[cfg(not(target_arch = "wasm32"))]
 fn recovery_snapshot(mut snapshot: cad_db::DocumentSnapshot) -> (cad_db::DocumentSnapshot, bool) {
     let omitted = snapshot.header.embed_resources || !snapshot.resources.is_empty();
     snapshot.header.embed_resources = false;

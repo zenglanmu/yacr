@@ -70,11 +70,32 @@ impl Persistence for FakePersistence {
         Ok(())
     }
 }
+/// A test gate that holds `SnapshotArchive::write` until released.
+#[derive(Default)]
+pub(crate) struct WriteGate {
+    open: Mutex<bool>,
+    wake: std::sync::Condvar,
+}
+impl WriteGate {
+    pub(crate) fn wait(&self) {
+        let mut open = self.open.lock().unwrap();
+        while !*open {
+            open = self.wake.wait(open).unwrap();
+        }
+    }
+
+    pub(crate) fn release(&self) {
+        *self.open.lock().unwrap() = true;
+        self.wake.notify_all();
+    }
+}
+
 /// A fake carrier archive: one canned decode result and a configurable encoder.
 pub(crate) struct SnapshotArchive {
     read: Result<LoadedArchive, ArchiveError>,
     fail_write: bool,
     writes: Mutex<Vec<Revision>>,
+    gate: Option<Arc<WriteGate>>,
 }
 impl SnapshotArchive {
     pub(crate) fn new(loaded: LoadedArchive) -> Arc<SnapshotArchive> {
@@ -82,6 +103,7 @@ impl SnapshotArchive {
             read: Ok(loaded),
             fail_write: false,
             writes: Mutex::new(Vec::new()),
+            gate: None,
         })
     }
 
@@ -90,7 +112,20 @@ impl SnapshotArchive {
             read: Err(ArchiveError::new("ymodel.invalid_document", "unused")),
             fail_write: true,
             writes: Mutex::new(Vec::new()),
+            gate: None,
         })
+    }
+
+    /// An encoder that blocks inside `write` until the returned gate is released.
+    pub(crate) fn blocking_write(loaded: LoadedArchive) -> (Arc<SnapshotArchive>, Arc<WriteGate>) {
+        let gate = Arc::new(WriteGate::default());
+        let archive = Arc::new(SnapshotArchive {
+            read: Ok(loaded),
+            fail_write: false,
+            writes: Mutex::new(Vec::new()),
+            gate: Some(gate.clone()),
+        });
+        (archive, gate)
     }
 
     pub(crate) fn writes(&self) -> Vec<Revision> {
@@ -103,6 +138,9 @@ impl DocumentArchive for SnapshotArchive {
     }
 
     fn write(&self, request: &ArchiveWrite<'_>) -> Result<ArchiveBytes, ArchiveError> {
+        if let Some(gate) = &self.gate {
+            gate.wait();
+        }
         if self.fail_write {
             return Err(ArchiveError::new(
                 "ymodel.invalid_document",
@@ -210,6 +248,22 @@ pub(crate) fn recovery_core(files: Rc<RecoveryFiles>) -> (HostCore, Rc<Cell<u64>
     }));
     (core, now_ms)
 }
+/// Drive the recovery tick until `done` holds (the worker runs on a real
+/// thread, so the owner only polls).
+pub(crate) fn drive_recovery_until(core: &HostCore, mut done: impl FnMut() -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        core.tick_recovery();
+        if done() {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the recovery worker did not settle"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
 /// The key the host derives for `opaque`, computed independently of
 /// `HostCore::recovery_key`.
 pub(crate) fn key_for(opaque: &str) -> String {
@@ -270,7 +324,7 @@ pub(crate) fn a_dirty_document_snapshots_once_per_interval() {
     );
 
     now_ms.set(RECOVERY_INTERVAL.as_millis() as u64);
-    core.tick().expect("tick");
+    drive_recovery_until(&core, || !store.saved.lock().unwrap().is_empty());
     let saved = store.saved.lock().unwrap().clone();
     assert_eq!(saved.len(), 1, "exactly one snapshot at the deadline");
     assert_eq!(
@@ -319,6 +373,122 @@ pub(crate) fn a_clean_document_never_snapshots() {
     );
     assert!(archive.writes().is_empty(), "nothing is even encoded");
 }
+#[test]
+pub(crate) fn a_blocked_encode_returns_from_the_tick_and_publishes_progress() {
+    let files = Rc::new(RecoveryFiles::default());
+    let (core, now_ms) = recovery_core(files);
+    let (archive, gate) = SnapshotArchive::blocking_write(loaded_archive().1);
+    let store = FakePersistence::ready(None);
+    core.set_document_archive(Some(archive));
+    core.set_persistence(Some(store.clone()));
+    core.controller
+        .borrow_mut()
+        .create_line(p(0.0, 6.0), p(6.0, 6.0))
+        .expect("edit");
+
+    now_ms.set(0);
+    core.tick_recovery();
+    now_ms.set(RECOVERY_INTERVAL.as_millis() as u64);
+    let started = std::time::Instant::now();
+    core.tick_recovery();
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(1),
+        "submitting the recovery encode must not block the owner tick"
+    );
+    assert!(
+        core.recovery_progress().is_some(),
+        "the worker's live phase is exposed while it runs"
+    );
+    assert!(
+        store.saved.lock().unwrap().is_empty(),
+        "nothing is written while the encoder is blocked"
+    );
+
+    // A later tick while the worker is still blocked also returns immediately.
+    let again = std::time::Instant::now();
+    core.tick_recovery();
+    assert!(again.elapsed() < std::time::Duration::from_secs(1));
+    assert!(core.recovery_progress().is_some());
+
+    gate.release();
+    drive_recovery_until(&core, || {
+        !store.saved.lock().unwrap().is_empty() && core.recovery_progress().is_none()
+    });
+    assert_eq!(store.saved.lock().unwrap().len(), 1);
+    assert!(
+        core.recovery_progress().is_none(),
+        "the running block is cleared on the terminal outcome"
+    );
+}
+
+#[test]
+pub(crate) fn an_edit_during_the_encode_keeps_the_snapshot() {
+    let files = Rc::new(RecoveryFiles::default());
+    let (core, now_ms) = recovery_core(files);
+    let (archive, gate) = SnapshotArchive::blocking_write(loaded_archive().1);
+    let store = FakePersistence::ready(None);
+    core.set_document_archive(Some(archive));
+    core.set_persistence(Some(store.clone()));
+    core.controller
+        .borrow_mut()
+        .create_line(p(0.0, 8.0), p(8.0, 8.0))
+        .expect("edit");
+
+    now_ms.set(0);
+    core.tick_recovery();
+    now_ms.set(RECOVERY_INTERVAL.as_millis() as u64);
+    core.tick_recovery();
+    let captured = core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("drawing")
+        .revision();
+    // An edit while the worker is encoding advances the document revision. It
+    // must not invalidate the in-flight snapshot: only identity + saved-revision
+    // are checked on completion.
+    core.controller
+        .borrow_mut()
+        .create_line(p(0.0, 9.0), p(9.0, 9.0))
+        .expect("concurrent edit");
+    gate.release();
+    drive_recovery_until(&core, || !store.saved.lock().unwrap().is_empty());
+    let saved = store.saved.lock().unwrap().clone();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(
+        saved[0].revision, captured,
+        "the snapshot carries the revision captured at submit time"
+    );
+}
+
+#[test]
+pub(crate) fn a_save_cancels_the_in_flight_encode_before_it_writes() {
+    let files = Rc::new(RecoveryFiles::default());
+    let (core, now_ms) = recovery_core(files);
+    let (archive, gate) = SnapshotArchive::blocking_write(loaded_archive().1);
+    let store = FakePersistence::ready(None);
+    core.set_document_archive(Some(archive));
+    core.set_persistence(Some(store.clone()));
+    core.controller
+        .borrow_mut()
+        .create_line(p(0.0, 10.0), p(10.0, 10.0))
+        .expect("edit");
+
+    now_ms.set(0);
+    core.tick_recovery();
+    now_ms.set(RECOVERY_INTERVAL.as_millis() as u64);
+    core.tick_recovery();
+    let key = core.recovery_key().expect("key");
+    core.discard_recovery(Some(&key));
+    gate.release();
+    drive_recovery_until(&core, || core.recovery_progress().is_none());
+    assert!(
+        store.saved.lock().unwrap().is_empty(),
+        "a cancelled encode must not write the store"
+    );
+    assert!(core.recovery_progress().is_none());
+}
+
 #[test]
 pub(crate) fn a_successful_native_save_discards_the_snapshot() {
     let files = Rc::new(RecoveryFiles::default());

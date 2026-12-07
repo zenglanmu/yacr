@@ -23,9 +23,35 @@ fn setting_the_domain_rewrites_the_header_and_marks_it_dirty() {
     );
 
     let revision = controller.snapshot_document().expect("snapshot").revision;
+    let drawing_before = controller.drawing().expect("drawing");
+    let identity = drawing_before.scene_identity();
     assert_eq!(
         controller.set_application_domain("bim").expect("accepted"),
         ApplicationDomain::Bim
+    );
+    // A header-only write lives on the document slot: the drawing Arc and its
+    // revision are untouched, while the document revision advances by one.
+    let drawing_after = controller.drawing().expect("drawing");
+    assert!(
+        std::sync::Arc::ptr_eq(&drawing_before, &drawing_after),
+        "the domain write must not copy or replace the drawing"
+    );
+    assert_eq!(
+        drawing_after.scene_identity(),
+        identity,
+        "the drawing identity must be unchanged"
+    );
+    let document_revision = controller
+        .application
+        .workspace
+        .documents
+        .get(&controller.document_id)
+        .expect("document")
+        .revision();
+    assert_eq!(document_revision.0, revision.0 + 1);
+    assert!(
+        controller.is_dirty(),
+        "the document revision offset must make the header write dirty"
     );
     assert_eq!(
         controller.application_domain(),
@@ -34,6 +60,13 @@ fn setting_the_domain_rewrites_the_header_and_marks_it_dirty() {
     assert!(
         controller.dirty_scope().header,
         "the domain is a `document.json` scalar"
+    );
+    assert!(
+        controller.dirty_scope().shards.is_empty()
+            && controller.dirty_scope().prev_shards.is_empty()
+            && controller.dirty_scope().tables.is_empty(),
+        "no element shard or table row changes: {:?}",
+        controller.dirty_scope()
     );
     let snapshot = controller.snapshot_document().expect("snapshot");
     assert_eq!(
@@ -53,6 +86,32 @@ fn setting_the_domain_rewrites_the_header_and_marks_it_dirty() {
     assert_eq!(
         controller.snapshot_document().expect("snapshot").revision,
         revision
+    );
+}
+
+#[test]
+fn a_domain_off_the_document_slot_survives_a_snapshot_round_trip() {
+    let mut controller = blank();
+    controller
+        .set_application_domain("concept")
+        .expect("domain write");
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    assert_eq!(
+        snapshot.header.application_domain,
+        Some(ApplicationDomain::Concept)
+    );
+
+    let mut reopened =
+        HostController::with_blank_document([800.0, 600.0]).expect("a blank document opens");
+    let mut persistence = crate::PersistenceState::untitled();
+    persistence.saved_revision = snapshot.revision;
+    reopened
+        .install_snapshot(&snapshot, persistence, None)
+        .expect("the snapshot installs");
+    assert_eq!(
+        reopened.application_domain(),
+        Some(ApplicationDomain::Concept),
+        "install_snapshot must seed the live document slot from the header"
     );
 }
 
