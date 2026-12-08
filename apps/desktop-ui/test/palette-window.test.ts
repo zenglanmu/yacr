@@ -143,23 +143,26 @@ test('the header drag handle is chrome, never a control', () => {
 });
 
 test('the responsive default is applied once and never overwrites a user resize', async () => {
-  const source = await readModule('components/PaletteWindow.tsx');
-  assert.ok(source.includes('defaultPaletteWidth(layerWidth)'), 'the first measurement reads the responsive width');
+  const wrapper = await readModule('components/PaletteWindow.tsx');
+  assert.ok(wrapper.includes('defaultPaletteWidth(layer.width'), 'the first measurement reads the responsive width');
+  const source = await readModule('components/FloatingWindow.tsx');
   assert.ok(source.includes('if (current.touched || current.sized) return;'), 'a touched or already-sized window is left alone');
   assert.ok(source.includes('touched: true, sized: true'), 'a drag/resize marks the window as user-owned');
   assert.ok(
-    source.includes('applyResponsiveDefault(windowKey, initialIndex, measuredWidth)'),
-    'the measured layer width is what chooses the default',
+    source.includes('applyMeasuredDefault(ctx, defaultsRef.current('),
+    'the measured layer is what chooses the default',
   );
   // The close/reopen restore contract is unchanged: the store is still keyed by
   // windowKey and the stored geometry is still what a reopen reads.
-  assert.ok(source.includes('STATES.set(windowKey'), 'geometry is still stored per window');
+  assert.ok(source.includes('STATES.set(ctx.key'), 'geometry is still stored per window');
 });
 
 test('the shared container owns drag, resize, keyboard and geometry state', async () => {
-  const source = await readModule('components/PaletteWindow.tsx');
+  const wrapper = await readModule('components/PaletteWindow.tsx');
+  assert.ok(wrapper.includes('frameClassName="palette-window"'));
+  assert.ok(wrapper.includes('dragHandle=".palette__head"'));
+  const source = await readModule('components/FloatingWindow.tsx');
   assert.ok(source.includes('useSyncExternalStore'), 'geometry survives close/reopen');
-  assert.ok(source.includes("'palette-window'"));
   assert.ok(source.includes("'is-dragging'"));
   assert.ok(source.includes('setPointerCapture'));
   assert.ok(source.includes('onPointerMove'));
@@ -167,17 +170,17 @@ test('the shared container owns drag, resize, keyboard and geometry state', asyn
   assert.ok(source.includes('onPointerCancel'));
   assert.ok(source.includes('maxHeight: `calc(100% - ${view.top}px)`'), 'content is capped by the layer edge');
   // The right-edge grip is an accessible, keyboard-operable separator.
-  assert.ok(source.includes('className="palette-window__resize"'));
+  assert.ok(source.includes('__resize`}'), 'the width grip class is derived from the frame class');
   assert.ok(source.includes('role="separator"'));
   assert.ok(source.includes('aria-orientation="vertical"'));
-  assert.ok(source.includes("aria-label={t('palette.resize_width')}"));
-  assert.ok(source.includes('aria-valuemin={PALETTE_MIN_WIDTH}'));
+  assert.ok(source.includes('aria-label={resizeLabel}'));
+  assert.ok(source.includes('aria-valuemin={minWidth}'));
   assert.ok(source.includes('aria-valuemax={maximumWidth}'));
   assert.ok(source.includes('aria-valuenow={Math.round(view.width)}'));
   assert.ok(source.includes('tabIndex={0}'));
-  assert.ok(source.includes("event.key !== 'ArrowLeft'"));
-  assert.ok(source.includes("event.key !== 'ArrowRight'"));
-  // No palette-specific branch: one container serves all six windows.
+  assert.ok(source.includes("event.key === 'ArrowLeft'"));
+  assert.ok(source.includes("event.key === 'ArrowRight'"));
+  // No palette-specific branch: one container serves every window.
   for (const name of ['PropertiesPalette', 'LayersPalette', 'FileInfoPalette', 'DiagnosticsPalette', 'ReferencesPanel', 'FontsPanel']) {
     assert.equal(source.includes(`import { ${name} }`), false, `${name} must stay out of the shared container`);
   }

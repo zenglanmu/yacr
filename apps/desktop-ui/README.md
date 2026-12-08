@@ -24,7 +24,7 @@ npm run dev     # http://127.0.0.1:1420
 | `src/tools/` | 工具参数、开放步骤、文字输入与文字编辑 |
 | `src/commands/` | 命令目录与准入、命令历史（`command-history.ts` 纯规则：命令/拒绝两类条目的有界日志 + `use-command-history.ts` 状态）、命令窗口合流（`command-window.ts`：把宿主 `commandLog` 的输出挂到对应输入行上，弹窗是唯一记录）、消息行文案（`command-message.ts`，行与历史共用同一句）、右键菜单模型、命令行控制器（`command-line-model.ts` 纯规则 + `use-command-line.ts` 状态）、插件提示路由（`plugin-prompt.ts`：`pendingPrompt` 挂起时这一行是答复数据，走 `cad_set_tool_text`，空行 = `CONFIRM`、Esc = `CANCEL`，不经命令准入）、插件消息回声（`plugin-message-echo.ts` 纯模型 + `use-plugin-echo.ts`：读 `src/plugin-api/messages.ts` 的有界缓冲，命令行只显示最新 3 行，不伪造消息） |
 | `src/ribbon/` | 功能区模型与溢出计算 |
-| `src/layout/` | 宽度布局开关（`matchMedia`，断点 1024 CSS px）、移动端抽屉状态与功能区折叠、移动端命令栏开关与“必须显示”规则（`mobile-commandbar.ts`）、共享拒绝句（按原因键折叠）、浮动面板几何（`palette-window.ts`，纯函数）、QuickCalc 浮窗几何（`quick-calc-window.ts`，纯函数，视口坐标） |
+| `src/layout/` | 宽度布局开关（`matchMedia`，断点 1024 CSS px）、移动端抽屉状态与功能区折叠、移动端命令栏开关与“必须显示”规则（`mobile-commandbar.ts`）、共享拒绝句（按原因键折叠）、浮动窗口几何（`floating-window.ts`，纯函数：拖动/单轴或双轴缩放/层级）、左侧面板预设几何（`palette-window.ts`，纯函数）、QuickCalc 浮窗几何（`quick-calc-window.ts`，纯函数，视口坐标）、SQL 控制台浮窗几何（`sql-console-window.ts`，纯函数，视口坐标） |
 | `src/layers/` | 图层投影、属性与标签 |
 | `src/properties/` | 实体属性投影、显示模型与标签 |
 | `src/params/` | 参数管理器：`cad_param_list` 严格解析、`-PARAMETERS` 命令构造与单飞写回状态机、面板开关（`PARAMETERS`/`PARAMETERSCLOSE` 本地选择子） |
@@ -52,9 +52,16 @@ npm run dev     # http://127.0.0.1:1420
 默认贴左 | 方位球浮层，绘图区右上方 | 导航列：图标栏）· 模型/布局标签 · 命令行 · 状态栏`
 
 左侧栏只剩开始页。五个面板（属性/图层/诊断/外部引用/字体）都由同一个
-`components/PaletteWindow.tsx` 包成**非模态浮窗**，默认贴在绘图区左缘，可拖动、可调宽；
-它们位于 `.native-input` 之后的绝对定位层里，**不占布局空间**，所以开关/移动/调宽都不会改变
+`components/PaletteWindow.tsx` 预设包成**非模态浮窗**，默认贴在绘图区左缘，可拖动、可调宽；
+窗口本身（测量、拖动、缩放把手、层级与几何存储）由共享的
+`components/FloatingWindow.tsx` 持有，`PaletteWindow` 只提供左侧级联与宽度规则。它们位于
+`.native-input` 之后的绝对定位层里，**不占布局空间**，所以开关/移动/调宽都不会改变
 CAD 分区矩形，也不会触发宿主重排或重绘原生表面。
+
+`SQL` 控制台也用同一个 `FloatingWindow`：`container="viewport"`、portal 到 `document.body`、
+`position: fixed`，标题栏拖动，右边/底边/右下角三处把手在**两个轴**上缩放，关闭后重新打开
+保留位置与大小。它不占布局空间，也不会改变 CAD 分区。控制台自己的数字（右下角默认位置、
+760px / 70% 视口初始大小与缩放上下限）在 `src/layout/sql-console-window.ts`，面板内没有窗口逻辑。
 
 `QUICKCALC` 是同一类**非模态**浮窗，但坐标空间是视口：`components/QuickCalcDialog.tsx`
 portal 到 `document.body`，`position: fixed`，标题栏拖动、位置在会话内保留，无遮罩、不占布局
@@ -124,7 +131,7 @@ Android 宿主（`apps/app-android` 的 `MainActivity`）读 `WindowInsets.Type.
 | 功能区 | `Ribbon.tsx`，模型在 `src/ribbon/ribbon-model.ts`；收起后同一行由 `RibbonMenuBar.tsx` 渲染多级菜单栏，投影在 `src/ribbon/ribbon-menu.ts` |
 | 图纸标签 | `DocTabs.tsx` |
 | 工作区 | `Workspace.tsx` |
-| 浮动面板容器 | `PaletteWindow.tsx`（唯一容器：拖动、调宽、层级与几何存储；几何规则在 `src/layout/palette-window.ts`） |
+| 浮动窗口容器 | `FloatingWindow.tsx`（唯一容器：拖动、单轴/双轴缩放、层级与几何存储；几何规则在 `src/layout/floating-window.ts`）；`PaletteWindow.tsx` 是左侧面板预设（级联/响应式宽度/工作区 preset） |
 | 开始页 / 属性 / 图层 / 文件信息 / 诊断（性能）/ 外部引用 / 字体管理器 | `StartPanel.tsx`、`PropertiesDock.tsx`、`LayersPalette.tsx`、`FileInfoPalette.tsx`（静态文件信息）、`DiagnosticsPalette.tsx`（动态性能诊断；两者数据契约见 `docs/file-info-panel.md`）、`ReferencesPanel.tsx`、`FontsPanel.tsx` |
 | 导航列（图标栏） | `NavigationDock.tsx`（固定宽度右缘列；紧凑布局的头部还挂主题开关）、`NavRail.tsx`（可收起、只放工具与面板开关；桌面跟宿主 `NAVBAR`，紧凑布局本地展开） |
 | 方位球（独立浮动层） | `ViewCube.tsx` + `viewcube.css`（不透明球面 + 六个方向帽 + Home；由宿主相机基算出；桌面在绘图区右上方、导航列左侧，紧凑布局同样在右上方、导航卡左侧） |
@@ -185,6 +192,8 @@ shell-only 报告在有 Tauri 桥时仍回原生宿主。唯一例外是**引导
 `[280, min(layerWidth, 720)]`（720 是绝对上限，窄绘图区仍以绘图区为准）。工作区 preset 的宽度上限
 `WORKSPACE_PANEL_MAX_WIDTH` 与运行期上限同为 720，`WorkspaceSurfaces` 表单的 min/max 直接读这两个常量；
 渲染时一律经 `clampGeometry` 收紧，所以 preset、拖拽与首次测量永远不会要求比绘图区更宽。
+SQL 控制台的视口坐标默认值与双轴缩放上下限在 `src/layout/sql-console-window.ts`；两者的
+拖动/缩放/位置收紧都走 `src/layout/floating-window.ts` 的同一组纯函数。
 
 ## 文案与能力
 

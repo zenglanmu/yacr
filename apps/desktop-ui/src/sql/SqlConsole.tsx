@@ -4,15 +4,31 @@
 // The console deliberately exposes the transaction shape: Run stages writes,
 // Commit applies the whole staged diff as one drawing revision, Rollback
 // discards it. Nothing here saves a file.
+//
+// Its placement, drag, two-axis resize and close/reopen memory belong to the
+// shared `FloatingWindow` container; this file owns only the SQL card and the
+// client calls. The console's numbers (lower-right default, 760px/70% opening
+// size, resize limits) live in `layout/sql-console-window.ts`.
 
 import React, { useCallback, useRef, useState } from 'react';
 import { useI18n } from '../context.ts';
 import { cellText, runSql } from './client.ts';
 import type { SqlStatementResult } from './client.ts';
+import { FloatingWindow } from '../components/FloatingWindow.tsx';
+import {
+  SQL_CONSOLE_MAX_WIDTH,
+  SQL_CONSOLE_MIN_HEIGHT,
+  SQL_CONSOLE_MIN_WIDTH,
+  SQL_CONSOLE_RESIZE_STEP,
+  defaultSqlConsoleGeometry,
+} from '../layout/sql-console-window.ts';
 
 const DEFAULT_SQL =
   'SELECT id, type, layer, color FROM entities LIMIT 50;';
 const PREVIEW_ROWS = 500;
+
+/** The console sits above the drawing chrome, below the modal popup layer. */
+const SQL_CONSOLE_Z = 40;
 
 export interface SqlConsoleProps {
   readonly onClose: () => void;
@@ -44,54 +60,74 @@ export function SqlConsole({ onClose }: SqlConsoleProps) {
   const last = results.length > 0 ? results[results.length - 1] : null;
 
   return (
-    <section className="sql-console" role="dialog" aria-label={t('sql.title')} data-testid="sql-console">
-      <header className="sql-console__header">
+    <FloatingWindow
+      windowKey="sql"
+      frameClassName="sql-console"
+      container="viewport"
+      dragHandle=".sql-console__header"
+      axes="both"
+      minWidth={SQL_CONSOLE_MIN_WIDTH}
+      maxWidth={SQL_CONSOLE_MAX_WIDTH}
+      minHeight={SQL_CONSOLE_MIN_HEIGHT}
+      resizeStep={SQL_CONSOLE_RESIZE_STEP}
+      initialZ={SQL_CONSOLE_Z}
+      stackGroup="sql"
+      raiseOnPress={false}
+      defaultGeometry={defaultSqlConsoleGeometry}
+      resizeLabel={t('sql.resize')}
+      role="dialog"
+      ariaLabel={t('sql.title')}
+      testId="sql-console"
+    >
+      <header className="sql-console__header" title={t('sql.dragHint')}>
         <h2 className="sql-console__title">{t('sql.title')}</h2>
         <button type="button" className="sql-console__close" onClick={onClose} aria-label={t('sql.close')}>
           ×
         </button>
       </header>
-      <p className="sql-console__hint">{t('sql.hint')}</p>
-      <textarea
-        ref={editor}
-        className="sql-console__editor"
-        spellCheck={false}
-        value={text}
-        onChange={event => setText(event.target.value)}
-        onKeyDown={event => {
-          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-            event.preventDefault();
-            void execute(text);
-          }
-        }}
-        aria-label={t('sql.editor')}
-        placeholder={t('sql.placeholder')}
-      />
-      <div className="sql-console__actions">
-        <button type="button" onClick={() => void execute(text)} disabled={busy || text.trim().length === 0}>
-          {busy ? t('sql.running') : t('sql.run')}
-        </button>
-        <button type="button" onClick={() => void execute('COMMIT')} disabled={busy}>
-          {t('sql.commit')}
-        </button>
-        <button type="button" onClick={() => void execute('ROLLBACK')} disabled={busy}>
-          {t('sql.rollback')}
-        </button>
+      <div className="sql-console__body">
+        <p className="sql-console__hint">{t('sql.hint')}</p>
+        <textarea
+          ref={editor}
+          className="sql-console__editor"
+          spellCheck={false}
+          value={text}
+          onChange={event => setText(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              void execute(text);
+            }
+          }}
+          aria-label={t('sql.editor')}
+          placeholder={t('sql.placeholder')}
+        />
+        <div className="sql-console__actions">
+          <button type="button" onClick={() => void execute(text)} disabled={busy || text.trim().length === 0}>
+            {busy ? t('sql.running') : t('sql.run')}
+          </button>
+          <button type="button" onClick={() => void execute('COMMIT')} disabled={busy}>
+            {t('sql.commit')}
+          </button>
+          <button type="button" onClick={() => void execute('ROLLBACK')} disabled={busy}>
+            {t('sql.rollback')}
+          </button>
+        </div>
+        {error.length > 0 ? <p className="sql-console__error" role="alert">{error}</p> : null}
+        {last ? <ResultView result={last} /> : null}
+        {results.length > 1 ? (
+          <ol className="sql-console__log">
+            {results.map((result, index) => (
+              <li key={`${index}-${result.sql}`}>
+                <code>{result.sql}</code>
+                <span>{t(`sql.status.${result.status}`)}</span>
+                <span>{result.message}</span>
+              </li>
+            ))}
+          </ol>
+        ) : null}
       </div>
-      {error.length > 0 ? <p className="sql-console__error" role="alert">{error}</p> : null}
-      {last ? <ResultView result={last} /> : null}
-      {results.length > 1 ? (
-        <ol className="sql-console__log">
-          {results.map((result, index) => (
-            <li key={`${index}-${result.sql}`}>
-              <code>{result.sql}</code>
-              <span>{t(`sql.status.${result.status}`)}</span>
-              <span>{result.message}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-    </section>
+    </FloatingWindow>
   );
 }
 

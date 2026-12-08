@@ -4313,6 +4313,8 @@
   "recovery.progress.measuring": "Saving recovery snapshot…",
   "sql.title": "SQL Console",
   "sql.hint": "Run SELECT/UPDATE/INSERT/DELETE over the in-memory drawing. Writes are staged until COMMIT; COMMIT creates one undo step and never saves the file. Ctrl+Enter runs.",
+  "sql.dragHint": "Drag the title bar to move; drag an edge or the corner to resize",
+  "sql.resize": "Resize panel",
   "sql.editor": "SQL statement",
   "sql.placeholder": "SELECT * FROM entities LIMIT 50;",
   "sql.run": "Run",

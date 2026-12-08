@@ -4420,29 +4420,41 @@ button, input, select { font: inherit; color: inherit; }
 /* --- SQL console (iModel-style ECSQL) ------------------------------------- */
 .sql-console {
   position: fixed;
-  right: 24px;
-  bottom: 64px;
   z-index: 40;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(760px, calc(100vw - 48px));
-  max-height: min(70vh, 720px);
+  box-sizing: border-box;
   padding: 14px 16px 16px;
-  overflow: auto;
+  overflow: hidden;
   color: var(--fg, #1d1d1d);
   background: var(--panel-bg, #ffffff);
   border: 1px solid var(--panel-border, #c9c9c9);
   border-radius: 10px;
   box-shadow: 0 12px 36px rgb(0 0 0 / 24%);
 }
-.sql-console__header { display: flex; align-items: center; justify-content: space-between; }
+/* The title bar is the drag handle; the close button stays a click. */
+.sql-console__header { display: flex; align-items: center; justify-content: space-between; cursor: grab; touch-action: none; }
+.sql-console__header button { cursor: pointer; }
+.sql-console.is-dragging,
+.sql-console.is-dragging .sql-console__header { cursor: grabbing; user-select: none; }
 .sql-console__title { margin: 0; font-size: 15px; font-weight: 600; }
 .sql-console__close { border: 0; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; color: inherit; }
+/* The body is the scroller: the header and the resize grips stay put while the
+   editor, the actions and the result rows scroll. */
+.sql-console__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+}
 .sql-console__hint { margin: 0; font-size: 12px; opacity: .75; }
 .sql-console__editor {
   width: 100%;
   min-height: 116px;
+  flex: 0 0 auto;
   box-sizing: border-box;
   padding: 8px 10px;
   font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -4450,7 +4462,7 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--input-bg, #f7f7f7);
   border: 1px solid var(--panel-border, #c9c9c9);
   border-radius: 6px;
-  resize: vertical;
+  resize: none;
 }
 .sql-console__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sql-console__actions button {
@@ -4473,3 +4485,15 @@ button, input, select { font: inherit; color: inherit; }
 .sql-console__more, .sql-console__log { margin: 0; font-size: 12px; opacity: .8; }
 .sql-console__log { padding-left: 18px; }
 .sql-console__log li { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Edge and corner resize grips. The corner is focusable so the panel also
+   resizes from the keyboard (arrow keys). */
+.sql-console__resize { position: absolute; touch-action: none; z-index: 1; }
+.sql-console__resize--east { top: 0; right: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.sql-console__resize--south { left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
+.sql-console__resize--southeast { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; outline: none; }
+.sql-console__resize--east:hover,
+.sql-console__resize--south:hover,
+.sql-console__resize--southeast:hover,
+.sql-console__resize--east:focus-visible,
+.sql-console__resize--south:focus-visible,
+.sql-console__resize--southeast:focus-visible { background: var(--accent); opacity: .35; }

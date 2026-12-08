@@ -4313,6 +4313,8 @@
   "recovery.progress.measuring": "正在保存恢复快照…",
   "sql.title": "SQL 控制台",
   "sql.hint": "对内存中的图形执行 SELECT/UPDATE/INSERT/DELETE。写入会先暂存，COMMIT 才提交；COMMIT 生成一步撤销，不会保存文件。Ctrl+Enter 执行。",
+  "sql.dragHint": "拖动标题栏移动，拖动边缘或角调整大小",
+  "sql.resize": "调整面板大小",
   "sql.editor": "SQL 语句",
   "sql.placeholder": "SELECT * FROM entities LIMIT 50;",
   "sql.run": "执行",
