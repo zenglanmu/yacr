@@ -4466,6 +4466,9 @@ button, input, select { font: inherit; color: inherit; }
 }
 .sql-console__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sql-console__actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 5px 12px;
   font: inherit;
   color: inherit;

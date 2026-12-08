@@ -12,8 +12,10 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import { useI18n } from '../context.ts';
+import { Icon } from '../icons.tsx';
 import { cellText, runSql } from './client.ts';
 import type { SqlStatementResult } from './client.ts';
+import { selectedStatement } from './selection.ts';
 import { FloatingWindow } from '../components/FloatingWindow.tsx';
 import {
   SQL_CONSOLE_MAX_WIDTH,
@@ -59,6 +61,12 @@ export function SqlConsole({ onClose }: SqlConsoleProps) {
 
   const last = results.length > 0 ? results[results.length - 1] : null;
 
+  /** Run the editor selection when it has content, else the whole script. */
+  function statementToRun(): string {
+    const node = editor.current;
+    return node === null ? text : selectedStatement(node.value, node.selectionStart, node.selectionEnd);
+  }
+
   return (
     <FloatingWindow
       windowKey="sql"
@@ -85,7 +93,7 @@ export function SqlConsole({ onClose }: SqlConsoleProps) {
           ×
         </button>
       </header>
-      <div className="sql-console__body">
+      <div className="sql-console__body" aria-busy={busy}>
         <p className="sql-console__hint">{t('sql.hint')}</p>
         <textarea
           ref={editor}
@@ -96,15 +104,26 @@ export function SqlConsole({ onClose }: SqlConsoleProps) {
           onKeyDown={event => {
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
               event.preventDefault();
-              void execute(text);
+              void execute(statementToRun());
             }
           }}
           aria-label={t('sql.editor')}
           placeholder={t('sql.placeholder')}
         />
         <div className="sql-console__actions">
-          <button type="button" onClick={() => void execute(text)} disabled={busy || text.trim().length === 0}>
-            {busy ? t('sql.running') : t('sql.run')}
+          <button
+            type="button"
+            onClick={() => void execute(statementToRun())}
+            disabled={busy || text.trim().length === 0}
+            title={t('sql.runHint')}
+            aria-busy={busy}
+          >
+            {busy ? (
+              <>
+                <Icon name="spinner" size={14} className="spin" />
+                {t('sql.running')}
+              </>
+            ) : t('sql.run')}
           </button>
           <button type="button" onClick={() => void execute('COMMIT')} disabled={busy}>
             {t('sql.commit')}

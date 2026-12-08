@@ -4318,6 +4318,7 @@
   "sql.editor": "SQL 语句",
   "sql.placeholder": "SELECT * FROM entities LIMIT 50;",
   "sql.run": "执行",
+  "sql.runHint": "编辑器有选区时只执行选中的 SQL，否则执行整个脚本。Ctrl+Enter 效果相同。",
   "sql.running": "执行中…",
   "sql.commit": "提交",
   "sql.rollback": "回滚",

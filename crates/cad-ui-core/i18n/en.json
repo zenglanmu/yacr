@@ -4318,6 +4318,7 @@
   "sql.editor": "SQL statement",
   "sql.placeholder": "SELECT * FROM entities LIMIT 50;",
   "sql.run": "Run",
+  "sql.runHint": "Runs the selected SQL when the editor has a selection, otherwise the whole script. Ctrl+Enter does the same.",
   "sql.running": "Running…",
   "sql.commit": "Commit",
   "sql.rollback": "Rollback",
