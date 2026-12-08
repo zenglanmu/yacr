@@ -161,20 +161,21 @@ pub(crate) fn the_saf_save_path_never_claims_an_atomic_replace_or_a_backup_it_di
         SAF_WRITE.contains("let previous = io.read(uri)?;"),
         "an overwrite must read the current bytes first"
     );
-    // The Kotlin lane stages the bytes in a cache file before opening the output.
+    // Rust stages the encoded bytes in an app-cache file, then the Kotlin lane
+    // streams that file into the provider (no `byte[]` crosses JNI).
     const PICKER: &str = include_str!(
         "../../gen/android/app/src/main/java/io/github/zenglanmu/yacr/DocumentPicker.kt"
     );
     assert!(
-        PICKER.contains("File.createTempFile(\"yacr-save-\", \".tmp\", activity.cacheDir)"),
-        "the write must be staged in an app-cache file"
+        PICKER.contains("File.createTempFile(\"yacr-write-\", \".bin\", activity.cacheDir)"),
+        "the write path must hand Rust an app-cache staging file"
     );
     assert!(
         PICKER.contains("output.fd.sync()"),
         "the staged file must be synced before the provider is touched"
     );
     assert!(
-        PICKER.contains("fun documentWriteSiblingBackup("),
+        PICKER.contains("fun documentWriteSiblingBackupFromPath("),
         "the sibling .bak create must exist on the Kotlin lane"
     );
     // And the notice reaches the chrome: the tick folds it into the mirrored

@@ -16,9 +16,9 @@
 //! 2. tries to create a sibling `<name>.bak` document with those bytes through
 //!    the provider (`DocumentsContract.createDocument`), which is best-effort:
 //!    many providers refuse a sibling create, and that is the common case;
-//! 3. writes the new bytes through a staged cache file (see the Kotlin
-//!    `documentWriteUri`), so an encode/stream failure that the platform detects
-//!    before opening the output stream never touches the target;
+//! 3. writes the new bytes through a staged cache file (`documentWriteUriFromPath`),
+//!    so an encode/stream failure that the platform detects before opening the
+//!    output stream never touches the target;
 //! 4. when step 2 did **not** happen, latches [`SAVE_NO_BACKUP_STATUS`] so the
 //!    host publishes `save.no_backup` on the successful overwrite. The carrier
 //!    never implies a copy exists when it does not.
@@ -125,8 +125,8 @@ pub(crate) trait SafIo {
     /// Read the document's current bytes; `Ok(None)` means it does not exist.
     fn read(&self, uri: &str) -> Result<Option<Vec<u8>>, String>;
 
-    /// Write `bytes` to the document (staged through a cache file by the Kotlin
-    /// lane, then streamed into the provider).
+    /// Write `bytes` to the document (staged by the JNI bridge into an app-cache
+    /// file, then streamed into the provider).
     fn write(&self, uri: &str, bytes: &[u8]) -> Result<(), String>;
 
     /// Create a sibling `<display name>.bak` document holding `bytes`.

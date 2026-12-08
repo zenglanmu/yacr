@@ -27,8 +27,9 @@
     public void documentLaunchOpen(java.lang.String);
     public void documentLaunchSave(java.lang.String);
     public void documentReadUri(java.lang.String);
-    public void documentWriteUri(java.lang.String, byte[]);
-    public byte[] documentReadUriSync(java.lang.String);
-    public boolean documentWriteSiblingBackup(java.lang.String, byte[]);
+    public java.lang.String documentStagingPath();
+    public void documentWriteUriFromPath(java.lang.String, java.lang.String);
+    public java.lang.String documentReadUriSyncToPath(java.lang.String);
+    public boolean documentWriteSiblingBackupFromPath(java.lang.String, java.lang.String);
     public java.lang.Object[] documentSnapshot();
 }

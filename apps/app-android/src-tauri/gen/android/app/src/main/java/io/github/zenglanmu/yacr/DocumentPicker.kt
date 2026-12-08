@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
@@ -37,7 +38,7 @@ import java.io.IOException
  * instead of a drawing MIME type, so a narrow filter would grey out the very files
  * this host exists to open. `ACTION_OPEN_DOCUMENT` (not `ACTION_GET_CONTENT`) is the
  * SAF action: it returns a `content://` URI with a per-URI grant, which is exactly
- * what [documentReadUri] reads and [documentWriteUri] writes.
+ * what [documentReadUri] reads and [documentWriteUriFromPath] writes.
  */
 class DocumentPicker(private val activity: MainActivity) {
   /** One immutable observation of the interaction slot. */
@@ -217,59 +218,64 @@ class DocumentPicker(private val activity: MainActivity) {
   }
 
   /**
-   * Truncating write of `bytes` to `uri`, synchronously (the caller's thread).
-   * Throws [IOException] on failure so the native side reports a real error instead
-   * of an empty success. No catch here is silent: every failure is logged first.
+   * An app-cache path the native side may fill with the bytes of one save.
    *
-   * The bytes are first written to an app-cache temp file and `sync`ed, then that
-   * file is streamed into the provider. The target is therefore only opened after
-   * the whole payload is known to be writable locally, so an encode/short-write
-   * failure the platform detects before this point never touches the document.
-   * This is **not** an atomic replace: SAF has no rename, and a provider failure
-   * mid-stream can still truncate the target (see `documentWriteSiblingBackup`).
+   * The file is created empty so Rust owns a writable target; it writes the
+   * already-encoded bytes through native memory and passes the path back to
+   * [documentWriteUriFromPath], which streams it into the provider. No document
+   * byte ever crosses JNI as a `byte[]`, so a 149 MB save cannot repeat the
+   * Java-heap OOM that the old open path hit.
    */
-  fun documentWriteUri(uriString: String, bytes: ByteArray) {
+  fun documentStagingPath(): String {
+    val staged = File.createTempFile("yacr-write-", ".bin", activity.cacheDir)
+    Log.i(TAG, "document write: staging path=${staged.absolutePath}")
+    return staged.absolutePath
+  }
+
+  /**
+   * Truncating write of the file at `path` to `uri`, synchronously (the caller's
+   * thread). Throws [IOException] on failure so the native side reports a real
+   * error instead of an empty success.
+   *
+   * The bytes are already complete and `sync`ed by Rust, so the provider is only
+   * opened after the whole payload exists locally. This is **not** an atomic
+   * replace: SAF has no rename, and a provider failure mid-stream can still
+   * truncate the target (see [documentWriteSiblingBackupFromPath]).
+   */
+  fun documentWriteUriFromPath(uriString: String, path: String) {
     val target = Uri.parse(uriString)
-    Log.i(TAG, "document write: start uri=$uriString bytes=${bytes.size}")
-    val staging = File.createTempFile("yacr-save-", ".tmp", activity.cacheDir)
+    val source = File(path)
+    if (!source.isFile) {
+      throw IOException("the staged write file does not exist: $path")
+    }
+    Log.i(TAG, "document write: start uri=$uriString bytes=${source.length()} staged=$path")
     try {
-      FileOutputStream(staging).use { output ->
-        output.write(bytes)
-        output.flush()
-        // The staged file exists before the provider is touched; a failure here
-        // (out of space) leaves the target untouched.
-        output.fd.sync()
-      }
       val outputStream = activity.contentResolver.openOutputStream(target, "wt")
         ?: throw IOException("openOutputStream(..., \"wt\") returned null for $target")
       outputStream.use { stream ->
-        staging.inputStream().use { staged -> staged.copyTo(stream) }
+        FileInputStream(source).use { staged -> staged.copyTo(stream) }
         stream.flush()
       }
-      Log.i(TAG, "document write: done uri=$uriString bytes=${bytes.size}")
+      Log.i(TAG, "document write: done uri=$uriString bytes=${source.length()}")
     } catch (error: IOException) {
       Log.e(TAG, "document write: failed uri=$uriString: ${error.message}")
       throw error
     } catch (error: Exception) {
       Log.e(TAG, "document write: failed uri=$uriString: ${error.message}")
       throw IOException("write failed for $uriString: ${error.message}", error)
-    } finally {
-      if (!staging.delete()) Log.w(TAG, "document write: could not delete ${staging.absolutePath}")
     }
   }
 
   /**
-   * One synchronous read of `uri` on the caller's thread (the native tick).
-   *
-   * @return the document bytes, or `null` when the document does not exist. Every
-   *   other failure throws (JNI reports it); this never answers with an empty
-   *   array that would read as "the document is empty".
+   * One synchronous read of `uri` into an app-cache file on the caller's thread
+   * (the native tick). Returns the path, or `null` when the document does not
+   * exist. Every other failure throws (JNI reports it); this never answers with
+   * an empty file that would read as "the document is empty".
    */
-  fun documentReadUriSync(uriString: String): ByteArray? {
+  fun documentReadUriSyncToPath(uriString: String): String? {
     val target = Uri.parse(uriString)
     return try {
-      val input = activity.contentResolver.openInputStream(target) ?: return null
-      input.use { stream -> stream.readBytes() }
+      readToCache(target, 0L)
     } catch (missing: FileNotFoundException) {
       Log.i(TAG, "document read (sync): absent uri=$uriString")
       null
@@ -280,7 +286,7 @@ class DocumentPicker(private val activity: MainActivity) {
   }
 
   /**
-   * Create a sibling `<display name>.bak` document holding `bytes`.
+   * Create a sibling `<display name>.bak` document holding the file at `path`.
    *
    * Best effort: SAF does not guarantee a sibling create, and many providers
    * refuse it. Returns `false` (never throws) when the provider cannot do it, so
@@ -288,9 +294,14 @@ class DocumentPicker(private val activity: MainActivity) {
    * **not** an atomic replace; it is the only "keep the old bytes" mechanism SAF
    * offers.
    */
-  fun documentWriteSiblingBackup(uriString: String, bytes: ByteArray): Boolean {
+  fun documentWriteSiblingBackupFromPath(uriString: String, path: String): Boolean {
     val target = Uri.parse(uriString)
+    val source = File(path)
     return try {
+      if (!source.isFile) {
+        Log.w(TAG, "document backup: staged file is missing: $path")
+        return false
+      }
       val parent = parentDocumentUri(target)
       if (parent == null) {
         Log.w(TAG, "document backup: no sibling location for $uriString")
@@ -310,10 +321,10 @@ class DocumentPicker(private val activity: MainActivity) {
       val output = activity.contentResolver.openOutputStream(created, "wt")
         ?: throw IOException("openOutputStream returned null for the backup document")
       output.use { stream ->
-        stream.write(bytes)
+        FileInputStream(source).use { staged -> staged.copyTo(stream) }
         stream.flush()
       }
-      Log.i(TAG, "document backup: wrote ${created} (${bytes.size} bytes)")
+      Log.i(TAG, "document backup: wrote ${created} (${source.length()} bytes)")
       true
     } catch (error: Exception) {
       Log.w(TAG, "document backup: unavailable for $uriString: ${error.message}")
@@ -411,7 +422,7 @@ class DocumentPicker(private val activity: MainActivity) {
 
     if (save) {
       // Save only needs the destination; the bytes are written later through
-      // `documentWriteUri` (Rust owns the exported bytes).
+      // `documentWriteUriFromPath` (Rust owns the exported bytes).
       if (publish(gen, Slot(STATE_OK, pickedString, displayName, null, null, null))) {
         Log.i(TAG, "document picker: result save uri=$pickedString name=$displayName")
       } else {

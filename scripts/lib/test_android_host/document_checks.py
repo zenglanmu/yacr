@@ -196,9 +196,10 @@ def check_document_picker_wiring() -> list[str]:
 
     The native host drives Kotlin through instance JNI on `MainActivity`:
     `documentLaunchOpen(initialUri)`, `documentLaunchSave(defaultName)`,
-    `documentReadUri(uri)`, `documentWriteUri(uri, bytes)`,
-    `documentReadUriSync(uri)`, `documentWriteSiblingBackup(uri, bytes)` and
-    `documentSnapshot()`. `DocumentPicker.kt` must own the picker/read plumbing so
+    `documentReadUri(uri)`, `documentStagingPath()`,
+    `documentWriteUriFromPath(uri, path)`, `documentReadUriSyncToPath(uri)`,
+    `documentWriteSiblingBackupFromPath(uri, path)` and `documentSnapshot()`.
+    `DocumentPicker.kt` must own the picker/read plumbing so
     the Activity keeps holding no document state (iron rule 8), and the picker must
     be registered through `registerForActivityResult` — never `onActivityResult`.
     What is pinned here is only the wiring: no APK is built and no device is run.
@@ -273,14 +274,15 @@ def check_document_picker_wiring() -> list[str]:
     if "slot = EMPTY" not in picker:
         problems.append("DocumentPicker.kt: terminal snapshot results must be consumed (slot = EMPTY)")
 
-    # The five JNI entry points are on the Activity (that is what Rust calls).
+    # The eight JNI entry points are on the Activity (that is what Rust calls).
     for signature in (
         "fun documentLaunchOpen(initialUri: String?)",
         "fun documentLaunchSave(defaultName: String)",
         "fun documentReadUri(uri: String)",
-        "fun documentWriteUri(uri: String, bytes: ByteArray)",
-        "fun documentReadUriSync(uri: String): ByteArray?",
-        "fun documentWriteSiblingBackup(uri: String, bytes: ByteArray): Boolean",
+        "fun documentStagingPath(): String",
+        "fun documentWriteUriFromPath(uri: String, path: String)",
+        "fun documentReadUriSyncToPath(uri: String): String?",
+        "fun documentWriteSiblingBackupFromPath(uri: String, path: String): Boolean",
         "fun documentSnapshot(): Array<Any?>",
     ):
         if signature not in activity:
@@ -289,9 +291,10 @@ def check_document_picker_wiring() -> list[str]:
         "documentPicker.documentLaunchOpen(initialUri)",
         "documentPicker.documentLaunchSave(defaultName)",
         "documentPicker.documentReadUri(uri)",
-        "documentPicker.documentWriteUri(uri, bytes)",
-        "documentPicker.documentReadUriSync(uri)",
-        "documentPicker.documentWriteSiblingBackup(uri, bytes)",
+        "documentPicker.documentStagingPath()",
+        "documentPicker.documentWriteUriFromPath(uri, path)",
+        "documentPicker.documentReadUriSyncToPath(uri)",
+        "documentPicker.documentWriteSiblingBackupFromPath(uri, path)",
         "documentPicker.documentSnapshot()",
     ):
         if delegation not in activity:
@@ -332,9 +335,10 @@ def check_document_picker_wiring() -> list[str]:
         "void documentLaunchOpen(java.lang.String);",
         "void documentLaunchSave(java.lang.String);",
         "void documentReadUri(java.lang.String);",
-        "void documentWriteUri(java.lang.String, byte[]);",
-        "byte[] documentReadUriSync(java.lang.String);",
-        "boolean documentWriteSiblingBackup(java.lang.String, byte[]);",
+        "java.lang.String documentStagingPath();",
+        "void documentWriteUriFromPath(java.lang.String, java.lang.String);",
+        "java.lang.String documentReadUriSyncToPath(java.lang.String);",
+        "boolean documentWriteSiblingBackupFromPath(java.lang.String, java.lang.String);",
         "java.lang.Object[] documentSnapshot();",
     ):
         if descriptor not in proguard:

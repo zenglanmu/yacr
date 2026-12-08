@@ -50,7 +50,7 @@ pub const CAN_OPEN: bool = true;
 /// replaces the current document in the single native session. It needs no
 /// picker or filesystem access and still creates no second document authority.
 pub const CAN_NEW: bool = true;
-/// `SAVE` through `documentLaunchSave` + `documentWriteUri`: the native `.ymodel`
+/// `SAVE` through `documentLaunchSave` + `documentWriteUriFromPath`: the native `.ymodel`
 /// archive (ADR-0041 D1 — `SAVE` writes only this format), with `EXPORT` reaching
 /// the other writers by target extension.
 pub const CAN_SAVE: bool = true;

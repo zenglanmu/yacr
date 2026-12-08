@@ -53,7 +53,7 @@
 |---|---|---|
 | 打开 | **支持（SAF + `.ymodel`；设备 VIEW 打开有证据，SAF picker NOT RUN）** | `OPEN` → Kotlin `ACTION_OPEN_DOCUMENT`（`CATEGORY_OPENABLE`、`*/*`、读 + persistable 授权）；worker 线程把文档流分块写入 app-cache（大文件不在 Java 堆累积），`documentSnapshot` 返回 `bytes`（小文件）或 `stagedPath`（大文件），Rust 用 native 堆读取并删除后以 `FileEvent::Opened` 交给共享 `PlatformFiles` 漏斗。`canOpen = true`。宽 MIME 是刻意的：`.dwg` 供应方常报 `application/octet-stream`，窄过滤器会把要打开的文件变灰。**`.ymodel` 源由载体档案（`ZipArchive` over `cad-store-zip`）解码，绝不进入 importer/connector 探测**：共享 `deliver_open` 先按 `is_ymodel_target` 分流（`crates/cad-host/src/open.rs`，开发机契约测试已固定顺序）；本载体只投递字节，自己不调用任何 importer。没有档案时是显式 `unsupported-runtime: ymodel`，不是解析错误 |
 | 新建 | **支持（设备 NOT RUN）** | `canNew = true`；`NEW` 经共享 `HostCore::request_new` 安装空白 `untitled` 文档（替换当前文档；不走 SAF/文件系统，也不建第二份文档权威）。设备运行 **NOT RUN** |
-| 保存 | **支持（`SAVE` = `.ymodel`，`EXPORT` = 按扩展名；设备 NOT RUN）** | ADR-0041 D1：`SAVE` 只写原生 `.ymodel`，经载体 `crate::ymodel_archive::ZipArchive` 编码，再由 `write_atomic` → Kotlin `documentWriteUri` 写入。`EXPORT` 仍按目标扩展名走共享 connector（DXF、实验性 DWG、mesh/IFC/SKP/glTF）。`canSave = true`。**写入策略（不声称原子替换）**：先同步读目标现有字节（`documentReadUriSync`，不存在 = 首次保存）→ 尝试经 `DocumentsContract.createDocument` 建同级 `<name>.bak` 并写入旧字节（尽力而为，多数 provider 拒绝）→ 字节先落到 app-cache 临时文件并 `fd.sync()`，再流进 `ContentResolver.openOutputStream(uri, "wt")`。SAF **没有** rename/原子替换，流中断仍可能截断目标；`save.no_backup` 在**没有**建成 `.bak` 的成功覆盖后发布（键已在两份 i18n 目录）。原地覆盖是允许的显式选择（ADR-0041 D4），旧的来源覆盖守卫已移除 |
+| 保存 | **支持（`SAVE` = `.ymodel`，`EXPORT` = 按扩展名；设备 NOT RUN）** | ADR-0041 D1：`SAVE` 只写原生 `.ymodel`，经载体 `crate::ymodel_archive::ZipArchive` 编码，再由 `write_atomic` → `documentStagingPath` + `documentWriteUriFromPath` 流式写入。`EXPORT` 仍按目标扩展名走共享 connector（DXF、实验性 DWG、mesh/IFC/SKP/glTF）。`canSave = true`。**写入策略（不声称原子替换）**：先同步读目标现有字节（`documentReadUriSyncToPath` + native 读取，不存在 = 首次保存）→ 尝试经 `DocumentsContract.createDocument` 建同级 `<name>.bak` 并写入旧字节（尽力而为，多数 provider 拒绝）→ Rust 先把字节写到 app-cache 临时文件，Kotlin 再把它流进 `ContentResolver.openOutputStream(uri, "wt")`（全程不跨 JNI 传 `byte[]`）。SAF **没有** rename/原子替换，流中断仍可能截断目标；`save.no_backup` 在**没有**建成 `.bak` 的成功覆盖后发布（键已在两份 i18n 目录）。原地覆盖是允许的显式选择（ADR-0041 D4），旧的来源覆盖守卫已移除 |
 | 恢复快照 | **已接（`filesDir/recovery`，设备 NOT RUN）** | `FsRecoveryStore`：每个文档一对 `<key>.ymodel`（普通归档）+ `<key>.json`（`RecoveryRecord`），写入顺序=先字节后记录，二者都走临时文件 + `sync_all` + rename（应用私有目录，不是 SAF）。tick 在 `nativeAssetsReady` 公告 `filesDir` 后安装 `Persistence`（未公告则不安装、不写快照，绝不发明路径）；脏文档每 60 s 一次、成功保存后丢弃、`revision <= saved` 的快照按过期丢弃。开始页 `cad_recovery_files` / `cad_open_recovery` 由 `AndroidRecoveryHost` 服务（`open_recovery` 走 session 自己的 store，**不**经过 SAF 选择器，因为它无法浏览 `filesDir`）。设备侧落盘/恢复 **NOT VERIFIED** |
 | 出图 | **不支持** | `canPlot = false`；没有 SVG/PDF 导出 |
 | 文件身份 | **SAF URI，不伪造** | 身份 = `content://` opaque 句柄 + `OpenableColumns.DISPLAY_NAME`（缺列时回退 URI 末段）；没有 `--open` 启动参数。`content://` 目标**没有**文件系统目录，sidecar xref/栅格不可用：`xref_options_for` 对含 `://` 的句柄返回 `None`，引用按不可用报告，不派生假根目录 |
@@ -105,10 +105,11 @@ Kotlin→Rust 符号：冻结的 `native*` 仍为上面四个。
 | `documentLaunchOpen()` | 启动 `ACTION_OPEN_DOCUMENT`，清空并武装唯一交互槽 |
 | `documentLaunchSave(String)` | 启动 `ACTION_CREATE_DOCUMENT`，`defaultName` 作为建议标题 |
 | `documentReadUri(String)` | 启动 Kotlin worker 读；槽立即进入 `LOADING` |
-| `documentWriteUri(String, byte[])` | 同步写入；先把字节落到 app-cache 临时文件并 `fd.sync()`，再流进 `openOutputStream(uri, "wt")`；失败抛 `IOException`，调用方报真实错误 |
-| `documentReadUriSync(String) -> ByteArray?` | tick 线程同步读；`null` = 文档不存在；其它失败抛异常（绝不返回空数组） |
-| `documentWriteSiblingBackup(String, byte[]) -> Boolean` | 尽力建同级 `<name>.bak` 文档并写入旧字节；provider 不支持时返回 `false`（不是原子替换） |
-| `documentSnapshot()` | 返回 `[Int state, String? uri, String? name, String? error, ByteArray? bytes]` |
+| `documentStagingPath() -> String` | 返回一个 app-cache 临时文件路径，Rust 用它暂存一次保存的字节 |
+| `documentWriteUriFromPath(String, String)` | 同步写入；把已暂存的文件流进 `openOutputStream(uri, "wt")`；失败抛 `IOException`，调用方报真实错误 |
+| `documentReadUriSyncToPath(String) -> String?` | tick 线程同步读，写入 app-cache 并返回路径；`null` = 文档不存在；其它失败抛异常（绝不返回空文件） |
+| `documentWriteSiblingBackupFromPath(String, String) -> Boolean` | 尽力建同级 `<name>.bak` 文档并写入暂存文件；provider 不支持时返回 `false`（不是原子替换） |
+| `documentSnapshot()` | 返回 `[Int state, String? uri, String? name, String? error, ByteArray? bytes, String? stagedPath]`；open 用 `bytes`（小文件）或 `stagedPath`（大文件），save target 两者都 null |
 | `openExternalUrl(String) -> Boolean` | `Intent.ACTION_VIEW` 打开固定下载页；投到 UI 线程并有界等待 2 s；拒绝（无浏览器 / finishing / 异常 / 超时）返回 `false`，Rust 报 `update.open_url_failed` |
 
 `documentSnapshot()` 的状态码与 Kotlin `DocumentPicker.STATE_*` 一一对应：

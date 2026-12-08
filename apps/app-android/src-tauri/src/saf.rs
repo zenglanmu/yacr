@@ -3,16 +3,17 @@
 //! The Kotlin lane (`io.github.zenglanmu.yacr.MainActivity`) owns the `ACTION_OPEN_DOCUMENT`
 //! / `ACTION_CREATE_DOCUMENT` pickers and the `ContentResolver` transfer, and
 //! exposes the interaction through these **instance** methods (the picker/read
-//! slot is the first five; the synchronous read and the sibling `.bak` create are
-//! the two Rust-initiated helpers the save path needs):
+//! slot is the first five; the synchronous read, write and sibling `.bak` create
+//! are the Rust-initiated helpers the save path needs):
 //!
 //! ```text
 //! documentLaunchOpen(String?): void
 //! documentLaunchSave(String): void
 //! documentReadUri(String): void   // starts a worker read; poll the snapshot
-//! documentWriteUri(String, byte[]): void
-//! documentReadUriSync(String): byte[]?   // null = the document does not exist
-//! documentWriteSiblingBackup(String, byte[]): boolean
+//! documentStagingPath(): String   // app-cache file Rust fills for one save
+//! documentWriteUriFromPath(String, String): void
+//! documentReadUriSyncToPath(String): String?   // null = absent
+//! documentWriteSiblingBackupFromPath(String, String): boolean
 //! documentSnapshot(): Object[]
 //! ```
 //!
@@ -172,29 +173,63 @@ pub(crate) fn read_uri_async(uri: &str) -> Result<(), String> {
     outcome
 }
 
+/// Ask Kotlin for an app-cache path Rust may fill with one save's bytes.
+///
+/// The bytes never cross JNI as `byte[]`: Rust writes them with native memory,
+/// then [`write_uri`]/[`write_sibling_backup`] stream that file into the provider.
+/// This is what keeps a 149 MB save out of the 256 MiB Java heap.
+pub(crate) fn staging_path() -> Result<String, String> {
+    let outcome = with_env(|env, activity| {
+        let answer = env
+            .call_method(activity, "documentStagingPath", "()Ljava/lang/String;", &[])?
+            .l()?;
+        if answer.is_null() {
+            return Err(jni::errors::Error::NullPtr(
+                "documentStagingPath returned null",
+            ));
+        }
+        let path: String = env.get_string(&JString::from(answer))?.into();
+        Ok(path)
+    });
+    if let Err(error) = &outcome {
+        log_failure("documentStagingPath", error);
+    }
+    outcome
+}
+
 /// Write `bytes` to a document URI (truncating any existing content).
 ///
-/// The Kotlin lane stages the bytes in an app-cache file, `sync`s it, and only
-/// then streams that file into the provider. SAF has no atomic replace: this is
-/// not a rename, and a provider failure mid-stream can still truncate the
-/// target. The previous-copy decision lives in [`crate::platform::saf_write`].
+/// Rust writes the already-encoded bytes into an app-cache file, then Kotlin
+/// streams that file into the provider. SAF has no atomic replace: this is not a
+/// rename, and a provider failure mid-stream can still truncate the target. The
+/// previous-copy decision lives in [`crate::platform::saf_write`].
 pub(crate) fn write_uri(uri: &str, bytes: &[u8]) -> Result<(), String> {
+    let path = staging_path()?;
+    if let Err(error) = std::fs::write(&path, bytes) {
+        let _ = std::fs::remove_file(&path);
+        let message = format!("could not stage {uri} for writing: {error}");
+        log_failure("documentWriteUriFromPath", &message);
+        return Err(message);
+    }
     let outcome = with_env(|env, activity| {
         let uri_obj = env.new_string(uri)?;
-        let array = env.byte_array_from_slice(bytes)?;
+        let path_obj = env.new_string(&path)?;
         env.call_method(
             activity,
-            "documentWriteUri",
-            "(Ljava/lang/String;[B)V",
+            "documentWriteUriFromPath",
+            "(Ljava/lang/String;Ljava/lang/String;)V",
             &[
                 JValue::Object(uri_obj.as_ref()),
-                JValue::Object(array.as_ref()),
+                JValue::Object(path_obj.as_ref()),
             ],
         )?;
         Ok(())
     });
+    if let Err(error) = std::fs::remove_file(&path) {
+        log::warn!("{LOG_PREFIX}: could not delete staged write {path}: {error}");
+    }
     if let Err(error) = &outcome {
-        log_failure("documentWriteUri", error);
+        log_failure("documentWriteUriFromPath", error);
     }
     outcome
 }
@@ -203,29 +238,47 @@ pub(crate) fn write_uri(uri: &str, bytes: &[u8]) -> Result<(), String> {
 ///
 /// `Ok(None)` means the document does not exist (the provider answered
 /// `FileNotFoundException`), which is the ordinary first-save case; every other
-/// failure is an explicit `Err`, never empty bytes. Used by the in-place save
+/// failure is an explicit `Err`, never empty bytes. Kotlin streams the provider
+/// into an app-cache file; Rust reads and deletes it through native memory, so a
+/// large document cannot overflow the Java heap. Used by the in-place save
 /// conflict check (`PlatformFiles::read_target`) and by the previous-bytes read
 /// before an overwrite, both of which the shared host drives synchronously.
 pub(crate) fn read_uri_sync(uri: &str) -> Result<Option<Vec<u8>>, String> {
-    let outcome = with_env(|env, activity| {
+    let path = with_env(|env, activity| {
         let uri_obj = env.new_string(uri)?;
         let answer = env
             .call_method(
                 activity,
-                "documentReadUriSync",
-                "(Ljava/lang/String;)[B",
+                "documentReadUriSyncToPath",
+                "(Ljava/lang/String;)Ljava/lang/String;",
                 &[JValue::Object(uri_obj.as_ref())],
             )?
             .l()?;
         if answer.is_null() {
             return Ok(None);
         }
-        Ok(Some(env.convert_byte_array(JByteArray::from(answer))?))
+        let path: String = env.get_string(&JString::from(answer))?.into();
+        Ok(Some(path))
     });
-    if let Err(error) = &outcome {
-        log_failure("documentReadUriSync", error);
+    let path = match path {
+        Ok(path) => path,
+        Err(error) => {
+            log_failure("documentReadUriSyncToPath", &error);
+            return Err(error);
+        }
+    };
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let bytes = std::fs::read(&path).map_err(|error| {
+        let message = format!("the staged document could not be read: {error}");
+        let _ = std::fs::remove_file(&path);
+        message
+    })?;
+    if let Err(error) = std::fs::remove_file(&path) {
+        log::warn!("{LOG_PREFIX}: could not delete staged read {path}: {error}");
     }
-    outcome
+    Ok(Some(bytes))
 }
 
 /// Create a sibling `<display name>.bak` document holding `bytes`.
@@ -235,20 +288,30 @@ pub(crate) fn read_uri_sync(uri: &str) -> Result<Option<Vec<u8>>, String> {
 /// retried or turned into a failed save; [`crate::platform::saf_write`] latches
 /// `save.no_backup` instead so the user is told no copy was kept.
 pub(crate) fn write_sibling_backup(uri: &str, bytes: &[u8]) -> Result<(), String> {
+    let path = staging_path()?;
+    if let Err(error) = std::fs::write(&path, bytes) {
+        let _ = std::fs::remove_file(&path);
+        let message = format!("could not stage the backup for {uri}: {error}");
+        log_failure("documentWriteSiblingBackupFromPath", &message);
+        return Err(message);
+    }
     let outcome = with_env(|env, activity| {
         let uri_obj = env.new_string(uri)?;
-        let array = env.byte_array_from_slice(bytes)?;
+        let path_obj = env.new_string(&path)?;
         env.call_method(
             activity,
-            "documentWriteSiblingBackup",
-            "(Ljava/lang/String;[B)Z",
+            "documentWriteSiblingBackupFromPath",
+            "(Ljava/lang/String;Ljava/lang/String;)Z",
             &[
                 JValue::Object(uri_obj.as_ref()),
-                JValue::Object(array.as_ref()),
+                JValue::Object(path_obj.as_ref()),
             ],
         )?
         .z()
     });
+    if let Err(error) = std::fs::remove_file(&path) {
+        log::warn!("{LOG_PREFIX}: could not delete staged backup {path}: {error}");
+    }
     match outcome {
         Ok(true) => Ok(()),
         // The provider has no sibling create (the common case): not an error to
@@ -256,13 +319,13 @@ pub(crate) fn write_sibling_backup(uri: &str, bytes: &[u8]) -> Result<(), String
         // in logcat.
         Ok(false) => {
             log::warn!(
-                "{LOG_PREFIX}: documentWriteSiblingBackup unavailable for {uri}; \
+                "{LOG_PREFIX}: documentWriteSiblingBackupFromPath unavailable for {uri}; \
                  the overwrite cannot keep a previous copy"
             );
             Err("the provider cannot create a sibling backup document".to_string())
         }
         Err(error) => {
-            log_failure("documentWriteSiblingBackup", &error);
+            log_failure("documentWriteSiblingBackupFromPath", &error);
             Err(error)
         }
     }

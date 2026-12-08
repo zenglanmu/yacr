@@ -644,24 +644,29 @@ class MainActivity : TauriActivity() {
     documentPicker.documentReadUri(uri)
   }
 
+  /** An app-cache path Rust may fill with the bytes of one save. */
+  fun documentStagingPath(): String = documentPicker.documentStagingPath()
+
   /**
-   * Synchronous truncating write of `bytes` to `uri`. Throws `IOException` on any
-   * failure (the JNI caller reports it); it never reports an empty success.
-   * The bytes are staged in an app-cache file first (see [DocumentPicker]).
+   * Synchronous truncating write of the file at `path` to `uri`. Throws
+   * `IOException` on any failure (the JNI caller reports it); it never reports an
+   * empty success. The bytes are encoded and staged by Rust, then streamed here.
    */
-  fun documentWriteUri(uri: String, bytes: ByteArray) {
-    documentPicker.documentWriteUri(uri, bytes)
+  fun documentWriteUriFromPath(uri: String, path: String) {
+    documentPicker.documentWriteUriFromPath(uri, path)
   }
 
-  /** Synchronous read of `uri`; `null` means the document does not exist. */
-  fun documentReadUriSync(uri: String): ByteArray? = documentPicker.documentReadUriSync(uri)
+  /** Synchronous read of `uri` into an app-cache file; `null` means absent. */
+  fun documentReadUriSyncToPath(uri: String): String? =
+    documentPicker.documentReadUriSyncToPath(uri)
 
   /**
-   * Best-effort sibling `<name>.bak` document holding `bytes`; `false` when the
-   * provider cannot create one. Never an atomic replace (SAF has none).
+   * Best-effort sibling `<name>.bak` document holding the file at `path`;
+   * `false` when the provider cannot create one. Never an atomic replace (SAF has
+   * none).
    */
-  fun documentWriteSiblingBackup(uri: String, bytes: ByteArray): Boolean =
-    documentPicker.documentWriteSiblingBackup(uri, bytes)
+  fun documentWriteSiblingBackupFromPath(uri: String, path: String): Boolean =
+    documentPicker.documentWriteSiblingBackupFromPath(uri, path)
 
   /**
    * `[Int state, String? uri, String? name, String? error, ByteArray? bytes,

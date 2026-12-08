@@ -135,11 +135,16 @@ Java 读路径 OOM**；Rust 导入内存规模仍是后续风险，但不是本�
 - 截图 `yacr-opened.png` 显示模型正常绘制（办公平面、桌椅、材质），不是空白或错误页。
 - 这是**真机 Adreno 830 的打开/呈现证据**；不是像素、性能、长期稳定性或保存验收。
 
-### 6.4 仍未覆盖
+### 6.4 保存路径同源改造（设备 NOT RUN）
 
-- `documentReadUriSync`（保存前冲突检查）和 `documentWriteUri` 仍以 Java `byte[]` 跨 JNI；
-  保存一个 149 MB 级文档仍可能撞同一堆上限。本轮只修了打开路径，保存路径需要同样的
-  路径/流式改造，**NOT VERIFIED**。
-- 保存、旋转/前后台、连续导航、像素与性能：**NOT RUN**。
+- 同一轮把保存/冲突检查也改为 path-based：`documentStagingPath()` 给出 app-cache 文件，
+  Rust 用 `std::fs::write` 暂存已编码字节；`documentWriteUriFromPath` /
+  `documentWriteSiblingBackupFromPath` 由 Kotlin 流式写入 provider；
+  `documentReadUriSyncToPath` 由 Kotlin 写缓存、Rust 用 native 堆读取并删除。全程不再以
+  `byte[]` 跨 JNI，149 MB 级保存不再走 256 MiB Java 堆。
+- 设备侧**保存/覆盖/`.bak`** 本轮 **NOT RUN**；只有 `cargo check -p app-android
+  --target aarch64-linux-android`、Gradle `:app:compileUniversalDebugKotlin` 与
+  `scripts/test-android-host.py` 编译/契约证据。
+- 旋转/前后台、连续导航、像素与性能：**NOT RUN**。
 - 本轮设备测试用 MediaStore + 显式 VIEW intent，未重新走 SAF DocumentsUI 的文件选择器；
   SAF picker 交互本身仍是历史证据。
