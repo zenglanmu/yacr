@@ -2,9 +2,10 @@
 
 > 状态：**真实 base-6 解码 + 派生表示（ABI v1）**。插件从真实
 > `test-tangent-real.dwg`（10,612 条 vendor 记录）解出 9,889 个实体 / 14,911 个 primitive，
-> 覆盖 22 个 TCH 类：墙 / 柱 / 文字 / 门窗 / 标高 / 箭头 / 多行引线 / 尺寸 / 轴号 / 半径标注 /
+> 覆盖 26 个 TCH 类：墙 / 柱 / 文字 / 门窗 / 标高 / 箭头 / 多行引线 / 尺寸 / 轴号 / 半径标注 /
 > 直线梯与矩形梯 / 剖面符号 / 索引符号 / 转角窗 / 天正图块插入 / 折断线 / 修订云线 /
-> 图名 / 图号 / 指北针；并用 `TCH_OPENING` 的 Wall 句柄切出 1,734 个墙断口。宿主把结果放入
+> 图名 / 图号 / 指北针 / 暖通风管 / 风管管件 / 风管标注 / 曲面网格；并用 `TCH_OPENING` 的
+> Wall 句柄切出 1,734 个墙断口。宿主把结果放入
 > `VendorRepresentationStore`，在场景装配时挂到源实体上（块内 TCH 成员按实例变换合并），
 > 文字用宿主 `FontEngine` 成形为线条/网格，块引用按 **source handle** 解析已导入块定义后展开，
 > **不写 `cad-db`**。其余类（`TCH_SPACE` 383、不匹配墙头/弧墙 157、未知版本或空墙的
@@ -18,7 +19,21 @@
 > `YANS` 帧把语义送回插件重算 primitive。P0 覆盖墙/洞/文字/块插入；其余类显式
 > `status: unsupported` + `vendor.tch.semantics_not_implemented`（P1）。宿主同时接线
 > `openProgress`/`documentReady`/`document-ready` 与 SAVE/EXPORT/PLOT 门禁。
-> raw class body 默认不落盘；解码覆盖仍只到 base-6 明文类，base 9–14/cipher 未实现。
+> raw class body 默认不落盘；除暖通/曲面网格外，解码覆盖仍只到 base-6 明文类；
+> base 9–14/cipher 全未实现。
+>
+> **2026-12-08 增补（上游 MiniCAD 天正读图更新）**：新增
+> `TCH_DBHVACDUCT`（风管矩形 + 中心线）、`TCH_DBHFITTING`（法兰 / 变径 /
+> 圆弧与分节弯头 / 三通样式 1·3·5·7 / 四通 / 乙字弯的平面与竖向 Z 形）、
+> `TCH_HVACDIMENSION`（单行文字，或引线 + 2×2 表格）与 `TCH_CURVEMESH2`
+> （点 + 凸度、闭合位）。暖通几何来自天正属性表，新增 `t20.ts` 的
+> `ReadTchBase` / `ReadXDataMap` 移植：明文 base 6…8、R2004 内联字符串、
+> R2007+ UTF-16 文本流；T30 cipher（base 9…14）按
+> `vendor.tch.hvac_cipher_unsupported` / `vendor.tch.curvemesh_cipher_unsupported`
+> 显式拒绝。四类均接入 `extractSemantics` / `decode(YANS)`，保存重开不丢显示。
+> `TCH_SPACE` 仍是 cipher-only（MiniCAD 也只解加密版），继续显式不支持。
+> 真实样本不含这四类，结果帧保持 `applied=14911, entities=9889`；新类是**合成契约测试**，
+> 不是真实暖通图纸验收。
 
 ## 1. 形态
 
@@ -329,9 +344,11 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
    **插件管理器只在 `native-below` 可用**（§8）：Linux X11/XWayland 的 `dom-canvas` 返回
    `plugin.unsupported_carrier: dom-canvas`，纯 Web 按名拒绝 `cad_plugin_*`；两者的内置 `tch`
    仍是 always-on，管理器不能禁用或替换它。
-1. **解码覆盖**：22 个 base-6 明文类已解（见 §1 状态与 `plugins/tch/README.md` 表）。
+1. **解码覆盖**：22 个真实样本 base-6 明文类 + 4 个上游新增类（暖通风管/管件/
+   风管标注、曲面网格）已解（见 §1 状态与 `plugins/tch/README.md` 表）。新增类支持
+   明文 base 6…8 与 R2004 内联字符串；二进制 cipher（base 9…14）仍显式拒绝。
    仍未解码/显式拒绝：
-   - `TCH_SPACE`（383）：参考实现（MiniCAD）没有该类解码器，布局未验证；
+   - `TCH_SPACE`（383）：参考实现（MiniCAD）只支持加密版，插件无 cipher reader；
    - `TCH_WALL` 中 157 条：147 条头字段不匹配已验证布局（`vendor.tch.wall_header_mismatch`）、
      10 条弧墙（`vendor.tch.wall_arc_unsupported`）；
    - `TCH_OPENING` 70 条：39 条 body 版本 64 未知、31 条 wall 句柄为 0；
@@ -398,7 +415,12 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
 - 前端：`apps/desktop-ui/test/vendor-plugin.test.ts`（ABI v1 帧、墙/柱/文字/门窗、块图元、
   洞口侧线、弧墙/profile 诊断、截断/坏 magic、bulge→arc），以及每个新类的合成契约测试
   （annotation / dimension / stair / opening-symbols / block-insert / break-line /
-  annotation-symbol / index-symbol / datamap）；`web-adapter.test.ts`（wasm 命令转发/拒绝）。
+  annotation-symbol / index-symbol / datamap / hvac / curvemesh）；`web-adapter.test.ts`
+  （wasm 命令转发/拒绝）。
+  `vendor-plugin-hvac.test.ts` 钉住风管矩形/中心线、弯头圆弧半径、三通 1·3·5·7、四通、
+  横/竖向乙字弯、变径、风管标注单行与表格、base 6…8、R2004 内联字符串、cipher 拒绝与
+  `YANE`/`YANS` 往返；`vendor-plugin-curvemesh.test.ts` 钉住闭合位、凸度圆弧、cipher 拒绝与往返。
+  这些是**合成记录**，不冒充真实暖通图纸验收。
 - 前端（ADR 0030）：`vendor-plugin-properties.test.ts`（合成 TCH_WALL records → `decode` →
   `register` → 属性行/未知 handle/多选/编辑命令接管）；`plugin-interop.test.ts`（提供者顺序、
   null 清理、异常放行、非法 panel/多选拒绝、notice store）；`plugin-command.test.ts`（`blocked`
