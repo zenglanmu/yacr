@@ -71,6 +71,32 @@ pub(crate) fn cyclic_block_reference_does_not_loop_bounds() {
     // Must terminate; a self-referential block contributes no bounds.
     assert!(db.bounds().is_none());
 }
+#[test]
+pub(crate) fn bounds_with_source_reports_computed_then_cached() {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_entity(raw_entity(
+        1,
+        SpaceId::Model,
+        SemanticGeometry::Line {
+            start: point(0.0, 0.0),
+            end: point(1.0, 0.0),
+        },
+    ))
+    .unwrap();
+    let db = b.finish().unwrap();
+    let (first, first_source) = db.bounds_with_source();
+    assert_eq!(first, Some((point(0.0, 0.0), point(1.0, 0.0))));
+    assert_eq!(first_source, crate::BoundsSource::Computed);
+    let (second, second_source) = db.bounds_with_source();
+    assert_eq!(second, first);
+    assert_eq!(second_source, crate::BoundsSource::Cached);
+}
 /// Assert the cached/memoized bounds equal the original algorithm's result.
 pub(crate) fn assert_bounds_match_reference(db: &DrawingDatabase) {
     assert_eq!(

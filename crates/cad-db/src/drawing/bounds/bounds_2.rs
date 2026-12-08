@@ -10,13 +10,23 @@ impl DrawingDatabase {
     /// either raises the revision or clears the cache explicitly, so a stale
     /// value can never be served.
     pub fn bounds(&self) -> Option<(Point3, Point3)> {
+        self.bounds_with_source().0
+    }
+
+    /// Like [`Self::bounds`], but also says whether this read hit the memo.
+    ///
+    /// `Cached` means the box came from the revision-tagged memo without
+    /// scanning any entity; `Computed` means it was (re)built from the current
+    /// geometry and then stored. Instrumentation and the SQL `drawing_bounds`
+    /// projection use this instead of guessing from timing.
+    pub fn bounds_with_source(&self) -> (Option<(Point3, Point3)>, BoundsSource) {
         {
             let cache = self
                 .bounds_cache
                 .read()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             if cache.revision == Some(self.revision) {
-                return cache.bounds;
+                return (cache.bounds, BoundsSource::Cached);
             }
         }
         let computed = self.compute_bounds();
@@ -28,7 +38,7 @@ impl DrawingDatabase {
             cache.revision = Some(self.revision);
             cache.bounds = computed;
         }
-        computed
+        (computed, BoundsSource::Computed)
     }
 
     /// Clear the cached bounds.

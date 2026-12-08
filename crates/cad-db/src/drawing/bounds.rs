@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cad_domain::*;
 
 use super::DrawingDatabase;
-use crate::bounds::{BoundsAccumulator, MAX_INSTANCE_DEPTH};
+use crate::bounds::{BoundsAccumulator, BoundsSource, MAX_INSTANCE_DEPTH};
 use crate::entity::DbEntity;
 
 mod bounds_2;

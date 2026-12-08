@@ -271,6 +271,8 @@ pub const TABLES: &[&TableSchema] = &[
     &super::catalog_domain::WELD_SYMBOLS,
     &super::catalog_domain::SQL_TABLES,
     &super::catalog_domain::SQL_COLUMNS,
+    &super::catalog_domain::ENTITY_BOUNDS,
+    &super::catalog_domain::DRAWING_BOUNDS,
 ];
 
 pub fn table(name: &str) -> Option<&'static TableSchema> {

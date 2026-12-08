@@ -225,6 +225,14 @@ impl Parser<'_> {
                 }),
             });
         }
+        if self.eat_keyword("SHOW") {
+            let text = self.text;
+            let target = super::parser_show::show_target(text, self.ident()?, start)?;
+            return Ok(Statement {
+                span: target.span,
+                kind: StatementKind::Show(target),
+            });
+        }
         if self.eat_keyword("EXPLAIN") {
             let query_plan = if self.eat_keyword("QUERY") {
                 self.expect_keyword("PLAN")?;

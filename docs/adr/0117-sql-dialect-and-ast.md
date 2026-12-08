@@ -35,11 +35,14 @@ iModel 的 ECSQL 把“文档即数据库”暴露给用户和二次开发：`SE
   DELETE FROM <table> [WHERE <expr>]
   BEGIN [DEFERRED|IMMEDIATE|EXCLUSIVE] | COMMIT | ROLLBACK
   DESCRIBE <table>
+  SHOW [DATABASES | TABLES]
   EXPLAIN [QUERY PLAN] <statement>
   ```
 
 - v1 **支持** `INNER JOIN`、`LEFT [OUTER] JOIN`、`CROSS JOIN`（嵌套循环，单层多表），
   `GROUP BY`/`HAVING` 和聚合 `count`/`sum`/`avg`/`min`/`max`（`COUNT(DISTINCT …)` 支持）。
+- `DESCRIBE <table>` 与 `SHOW TABLES` 读同一个 `TableSchema` 目录；`SHOW DATABASES`
+  只有当前打开的内存库一行（没有多库模式）。两者都只读，事务内外都可用。
 - v1 **不**支持（解析器给出稳定拒绝，AST 预留节点）：子查询、集合运算、CTE、窗口函数、
   `RIGHT`/`FULL OUTER JOIN`、`SAVEPOINT`、触发器、DDL（`CREATE TABLE` 等）。
 - 关键字大小写不敏感；字符串用单引号，`''` 转义；标识符裸写或双引号；`--`/`/* */` 注释。
@@ -366,7 +369,7 @@ sql.internal
 2. **Lexer**：增加双引号标识符、参数、`||`、`%`、`%`/`OFFSET`；trivia 保留（可选）。
 3. **Catalog + binder**：schema 事实已移入 `catalog.rs`，`SqlError` 已按 §8 结构化。
 4. **Planner**：先抽出 `Scan/Filter/Project/Sort/Limit` 与 `MutationPlan`，执行器不再直接遍历 `Row`。
-5. **扩展语法**：`DISTINCT`、`JOIN`、`GROUP BY`/`HAVING`、`LIMIT/OFFSET`、`DESCRIBE`、`EXPLAIN`、多行 `VALUES`、参数绑定（已落地）。
+5. **扩展语法**：`DISTINCT`、`JOIN`、`GROUP BY`/`HAVING`、`LIMIT/OFFSET`、`DESCRIBE`、`SHOW`、`EXPLAIN`、多行 `VALUES`、参数绑定（已落地）。
 6. **测试**：lexer/parser golden、span 断言、binder 名字/类型/可写性、执行语义、参数绑定、事务 stale、
    输出上限；对随机输入只要求“不 panic + 稳定错误”。
 

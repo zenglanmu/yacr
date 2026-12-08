@@ -240,6 +240,36 @@ const SQL_COLUMN_COLUMNS: &[ColumnSchema] = &[
     boolean("primary_key"),
 ];
 
+/// Per-entity model/paper/block geometry AABB. `entity` is the foreign key
+/// into `entities.id`; `bounded = FALSE` means the entity's own geometry has
+/// no provable box (an INSERT/Opaque row, or non-finite input), not an empty
+/// box at the origin.
+const ENTITY_BOUND_COLUMNS: &[ColumnSchema] = &[
+    key("entity"),
+    text("space"),
+    boolean("bounded"),
+    realn("min_x"),
+    realn("min_y"),
+    realn("min_z"),
+    realn("max_x"),
+    realn("max_y"),
+    realn("max_z"),
+];
+
+/// The document's model-space AABB and the state of its revision-tagged memo.
+/// There is exactly one row (even when the drawing has no finite geometry).
+const DRAWING_BOUND_COLUMNS: &[ColumnSchema] = &[
+    boolean("bounded"),
+    boolean("cached"),
+    int("revision"),
+    realn("min_x"),
+    realn("min_y"),
+    realn("min_z"),
+    realn("max_x"),
+    realn("max_y"),
+    realn("max_z"),
+];
+
 macro_rules! domain_table {
     ($name:ident, $sql:literal, $domain:literal, $columns:ident) => {
         pub const $name: TableSchema = TableSchema {
@@ -309,3 +339,17 @@ domain_table!(
 );
 domain_table!(SQL_TABLES, "sql_tables", "system", SQL_TABLE_COLUMNS);
 domain_table!(SQL_COLUMNS, "sql_columns", "system", SQL_COLUMN_COLUMNS);
+domain_table!(
+    ENTITY_BOUNDS,
+    "entity_bounds",
+    "common",
+    ENTITY_BOUND_COLUMNS
+);
+
+pub const DRAWING_BOUNDS: TableSchema = TableSchema {
+    name: "drawing_bounds",
+    domain: "common",
+    columns: DRAWING_BOUND_COLUMNS,
+    primary_key: usize::MAX,
+    writability: Writability::ReadOnly,
+};

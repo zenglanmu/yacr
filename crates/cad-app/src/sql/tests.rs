@@ -829,3 +829,102 @@ fn bim_rows_are_projected_from_the_document() {
         other => panic!("unexpected psets {other:?}"),
     }
 }
+
+#[test]
+fn show_databases_and_tables_report_the_open_database_and_catalog() {
+    let drawing = database();
+    let databases = read(&drawing, "SHOW DATABASES", &SqlParams::empty()).unwrap();
+    assert_eq!(databases.columns, ["id", "document", "revision"]);
+    assert_eq!(databases.rows.len(), 1);
+    assert_eq!(databases.rows[0][0], SqlValue::Text("1".into()));
+    assert_eq!(databases.rows[0][1], SqlValue::Text("7".into()));
+    assert_eq!(
+        databases.rows[0][2],
+        SqlValue::Integer(drawing.revision().0 as i64)
+    );
+
+    let tables = read(&drawing, "SHOW TABLES", &SqlParams::empty()).unwrap();
+    assert_eq!(tables.columns, ["name", "domain", "writable", "columns"]);
+    for expected in ["entities", "entity_bounds", "drawing_bounds", "sql_tables"] {
+        assert!(
+            tables
+                .rows
+                .iter()
+                .any(|row| row[0] == SqlValue::Text(expected.to_string())),
+            "missing {expected}"
+        );
+    }
+}
+
+#[test]
+fn entity_bounds_joins_entities_by_foreign_key() {
+    let drawing = database();
+    let rows = read(
+        &drawing,
+        "SELECT e.id, b.bounded, b.min_x, b.max_x \
+         FROM entities e JOIN entity_bounds b ON e.id = b.entity ORDER BY e.id",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    // Curved geometry uses the shared conservative transform scale (the
+    // Frobenius norm, sqrt(3) for identity), exactly like `drawing_bounds`.
+    let root3 = 3.0f64.sqrt();
+    assert_eq!(
+        rows.rows,
+        vec![
+            vec![
+                SqlValue::Integer(1),
+                SqlValue::Bool(true),
+                SqlValue::Real(-5.0 * root3),
+                SqlValue::Real(5.0 * root3),
+            ],
+            vec![
+                SqlValue::Integer(2),
+                SqlValue::Bool(true),
+                SqlValue::Real(20.0 - 2.0 * root3),
+                SqlValue::Real(20.0 + 2.0 * root3),
+            ],
+            vec![
+                SqlValue::Integer(3),
+                SqlValue::Bool(true),
+                SqlValue::Real(0.0),
+                SqlValue::Real(10.0),
+            ],
+        ]
+    );
+}
+
+#[test]
+fn drawing_bounds_reports_the_revision_tagged_cache() {
+    let drawing = database();
+    let first = read(
+        &drawing,
+        "SELECT bounded, cached, revision FROM drawing_bounds",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    // The first read scans the model space; the identical read then hits the
+    // revision-tagged memo without touching geometry.
+    assert_eq!(
+        first.rows,
+        vec![vec![
+            SqlValue::Bool(true),
+            SqlValue::Bool(false),
+            SqlValue::Integer(drawing.revision().0 as i64),
+        ]]
+    );
+    let second = read(
+        &drawing,
+        "SELECT bounded, cached, revision FROM drawing_bounds",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(
+        second.rows,
+        vec![vec![
+            SqlValue::Bool(true),
+            SqlValue::Bool(true),
+            SqlValue::Integer(drawing.revision().0 as i64),
+        ]]
+    );
+}

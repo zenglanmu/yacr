@@ -60,6 +60,7 @@ pub enum StatementKind {
     Commit,
     Rollback,
     Describe(DescribeTarget),
+    Show(ShowTarget),
     Explain(Explain),
 }
 
@@ -81,6 +82,32 @@ pub struct Explain {
 pub struct DescribeTarget {
     pub table: Ident,
     pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShowTarget {
+    pub what: ShowWhat,
+    pub span: Span,
+}
+
+/// The two catalog listings `SHOW` answers. There is no multi-database mode:
+/// the engine always has exactly one open in-memory database.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShowWhat {
+    Databases,
+    Tables,
+}
+
+impl ShowWhat {
+    pub fn from_ident(ident: &Ident) -> Option<ShowWhat> {
+        if ident.name.eq_ignore_ascii_case("DATABASES") {
+            Some(ShowWhat::Databases)
+        } else if ident.name.eq_ignore_ascii_case("TABLES") {
+            Some(ShowWhat::Tables)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

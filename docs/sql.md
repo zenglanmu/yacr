@@ -26,6 +26,7 @@ DELETE FROM <table> [WHERE <expr>]
 
 BEGIN [DEFERRED|IMMEDIATE|EXCLUSIVE] | COMMIT | ROLLBACK
 DESCRIBE <table>
+SHOW [DATABASES | TABLES]
 EXPLAIN [QUERY PLAN] <statement>
 ```
 
@@ -33,6 +34,12 @@ EXPLAIN [QUERY PLAN] <statement>
 `JOIN` requires a `FROM`; `RIGHT`/`FULL OUTER JOIN` is refused by name.
 Subqueries, CTEs, set operations, window functions, DDL, triggers and
 `SAVEPOINT` are reserved and refused with `sql.unsupported`.
+
+`SHOW DATABASES` returns the one open in-memory database (`id`, `document`,
+`revision`): the engine has no multi-database mode, so there is never a second
+row. `SHOW TABLES` returns the same catalog as `sql_tables` (`name`, `domain`,
+`writable`, `columns`). Both are read-only and run with or without an open SQL
+transaction. Any other `SHOW <word>` is `sql.syntax`.
 
 ## Expressions
 
@@ -150,6 +157,51 @@ SELECT "order", operation, target FROM features WHERE suppressed = TRUE;
 ```
 
 
+### `entity_bounds`, `drawing_bounds` (read-only)
+
+`entity_bounds` is one AABB row per entity, foreign-keyed by `entity` to
+`entities.id`. There is no DDL/FK enforcement in v1, so `entity` is the stable
+join key rather than a declared constraint:
+
+| column | meaning |
+| --- | --- |
+| `entity` | `entities.id` (foreign key) |
+| `space` | `model`, a layout name, or `block:<id>` |
+| `bounded` | `FALSE` when the entity's own geometry has no provable box (`INSERT`/`Opaque` or non-finite input) |
+| `min_x/y/z`, `max_x/y/z` | conservative box, `NULL` when `bounded = FALSE` |
+
+The box is the same conservative geometry AABB the document bounds use: curved
+families grow by the transform's largest scale (the Frobenius norm, `sqrt(3)` at
+identity), so a query never under-reports the extent. A block member
+(`space = block:<id>`) is measured in its block-local frame; a bare
+`INSERT`/`Opaque` row is `bounded = FALSE` rather than an invented box at the
+origin.
+
+`drawing_bounds` has exactly one row for the document's model-space extent and
+the state of its revision-tagged memo:
+
+| column | meaning |
+| --- | --- |
+| `bounded` | whether the drawing has any finite model-space geometry |
+| `cached` | `TRUE` when this read was served by the memo, `FALSE` when it recomputed |
+| `revision` | the revision the box describes |
+| `min_x/y/z`, `max_x/y/z` | model-space AABB, `NULL` when `bounded = FALSE` |
+
+The first read after a content change recomputes (`cached = FALSE`); a repeated
+read at the same revision is `cached = TRUE` and scans no entity. That is the
+`cad-db` `bounds()` memo, not a second SQL-side cache.
+
+```sql
+-- Which entities cross x = 15?
+SELECT e.id, e.type FROM entities e
+JOIN entity_bounds b ON e.id = b.entity
+WHERE b.bounded AND b.max_x >= 15 AND b.min_x <= 15;
+
+-- Is the document extent warm right now?
+SELECT bounded, cached, revision, min_x, min_y, max_x, max_y FROM drawing_bounds;
+```
+
+
 ## Transactions
 
 - The first write opens a per-document transaction (an explicit `BEGIN` also
@@ -208,6 +260,11 @@ authoritative document.
   present.
 - `ORDER BY id` (ascending or descending) uses the database's own id order, so
   it does not sort and can stop at `OFFSET + LIMIT` rows.
+- `entity_bounds` projects each entity's geometry once per statement
+  (O(#entities), no SQL-side memo). `drawing_bounds` reuses the document's
+  revision-tagged bounds memo: a repeated read at the same revision is O(1) and
+  reports `cached = TRUE`, while the first read after a change recomputes and
+  reports `cached = FALSE`.
 - Local release measurements (`fixtures/unpublic`, Linux): on `complex-test.dwg`
   (44,591 entities, 1,081 blocks) `SELECT * FROM entities LIMIT 50` fell from
   ~2.52 s to <1 ms. Column pruning took `COUNT(*)` from ~0.36 s to **~10 ms**,

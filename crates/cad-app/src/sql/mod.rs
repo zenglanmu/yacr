@@ -53,6 +53,7 @@ mod executor;
 mod lexer;
 mod mutate;
 mod parser;
+mod parser_show;
 mod tables;
 #[cfg(test)]
 mod tests;

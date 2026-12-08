@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use cad_db::{
-    BimDefinition, BimElement, BimEvidence, BimKey, BimRelation, BimValue, DrawingDatabase,
-    FeatureOperation,
+    BimDefinition, BimElement, BimEvidence, BimKey, BimRelation, BimValue, BoundsAccumulator,
+    BoundsSource, DrawingDatabase, FeatureOperation,
 };
 use cad_domain::param::ParamKind;
 use cad_domain::scene::SceneVisualStyle;
@@ -153,6 +153,8 @@ pub fn rows(
         Table::WeldSymbols => Ok(weld_symbols(session)),
         Table::SqlTables => Ok(sql_tables()),
         Table::SqlColumns => Ok(sql_columns()),
+        Table::EntityBounds => Ok(entity_bounds(drawing)),
+        Table::DrawingBounds => Ok(drawing_bounds(drawing)),
         other => {
             Err(super::SqlError::Invariant
                 .refusal(format!("table {other:?} is not a domain table")))
@@ -659,6 +661,51 @@ fn weld_symbols(session: &SessionState) -> Vec<Row> {
             ])
         })
         .collect()
+}
+
+fn entity_bounds(drawing: &DrawingDatabase) -> Vec<Row> {
+    drawing
+        .entities()
+        .map(|entity| {
+            let mut accumulator = BoundsAccumulator::new();
+            accumulator.add_geometry(&entity.geometry);
+            let bounds = accumulator.finish();
+            let (bounded, min, max) = match bounds {
+                Some((min, max)) => (true, Some(min), Some(max)),
+                None => (false, None, None),
+            };
+            row(vec![
+                ("entity", int(entity.id.0 as i64)),
+                ("space", text(space_name(drawing, &entity.space))),
+                ("bounded", boolean(bounded)),
+                ("min_x", opt_real(min.map(|point| point.x))),
+                ("min_y", opt_real(min.map(|point| point.y))),
+                ("min_z", opt_real(min.map(|point| point.z))),
+                ("max_x", opt_real(max.map(|point| point.x))),
+                ("max_y", opt_real(max.map(|point| point.y))),
+                ("max_z", opt_real(max.map(|point| point.z))),
+            ])
+        })
+        .collect()
+}
+
+fn drawing_bounds(drawing: &DrawingDatabase) -> Vec<Row> {
+    let (bounds, source) = drawing.bounds_with_source();
+    let (bounded, min, max) = match bounds {
+        Some((min, max)) => (true, Some(min), Some(max)),
+        None => (false, None, None),
+    };
+    vec![row(vec![
+        ("bounded", boolean(bounded)),
+        ("cached", boolean(source == BoundsSource::Cached)),
+        ("revision", int(drawing.revision().0 as i64)),
+        ("min_x", opt_real(min.map(|point| point.x))),
+        ("min_y", opt_real(min.map(|point| point.y))),
+        ("min_z", opt_real(min.map(|point| point.z))),
+        ("max_x", opt_real(max.map(|point| point.x))),
+        ("max_y", opt_real(max.map(|point| point.y))),
+        ("max_z", opt_real(max.map(|point| point.z))),
+    ])]
 }
 
 fn sql_tables() -> Vec<Row> {

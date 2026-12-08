@@ -15,8 +15,8 @@ use cad_domain::{
 };
 
 use super::ast::{
-    BinaryOp, Delete, ExprKind, Insert, JoinKind, Literal, Query, Statement, StatementKind,
-    TypeName, UnaryOp, Update,
+    BinaryOp, Delete, ExprKind, Insert, JoinKind, Literal, Query, ShowTarget, ShowWhat, Statement,
+    StatementKind, TypeName, UnaryOp, Update,
 };
 use super::binder::{
     self, AggregateKind, BoundDelete, BoundExpr, BoundInsert, BoundOrderExpr, BoundQuery,
@@ -184,7 +184,10 @@ pub fn execute_read(
 ) -> CadResult<SqlResult> {
     let parsed = parse(statement)?;
     match &parsed.kind {
-        StatementKind::Query(_) | StatementKind::Describe(_) | StatementKind::Explain(_) => {
+        StatementKind::Query(_)
+        | StatementKind::Describe(_)
+        | StatementKind::Show(_)
+        | StatementKind::Explain(_) => {
             let mut result = run_read(drawing, session, &parsed, params)?;
             result.sql = statement.trim().to_string();
             Ok(result)
@@ -206,6 +209,14 @@ fn statement_name(kind: &StatementKind) -> &'static str {
         StatementKind::Commit => "COMMIT",
         StatementKind::Rollback => "ROLLBACK",
         StatementKind::Describe(_) => "DESCRIBE",
+        StatementKind::Show(ShowTarget {
+            what: ShowWhat::Databases,
+            ..
+        }) => "SHOW DATABASES",
+        StatementKind::Show(ShowTarget {
+            what: ShowWhat::Tables,
+            ..
+        }) => "SHOW TABLES",
         StatementKind::Explain(_) => "EXPLAIN",
     }
 }
@@ -219,6 +230,7 @@ fn run_read(
     match &statement.kind {
         StatementKind::Query(query) => super::executor::select_on(drawing, session, query, params),
         StatementKind::Describe(target) => describe(target),
+        StatementKind::Show(target) => show(target, drawing, session),
         StatementKind::Explain(explain) => explain_statement(explain, params),
         _ => Err(SqlError::Unsupported.refusal("not a read statement")),
     }
@@ -236,6 +248,7 @@ fn run_statement(
         StatementKind::Delete(delete) => super::mutate::delete_on(drawing, session, delete, params),
         StatementKind::Insert(insert) => super::mutate::insert_on(drawing, session, insert, params),
         StatementKind::Describe(target) => describe(target),
+        StatementKind::Show(target) => show(target, drawing, session),
         StatementKind::Explain(explain) => explain_statement(explain, params),
         StatementKind::Begin(_) | StatementKind::Commit | StatementKind::Rollback => {
             Err(SqlError::TransactionActive.refusal("transaction control is handled by the host"))
@@ -262,6 +275,60 @@ fn describe(target: &super::ast::DescribeTarget) -> CadResult<SqlResult> {
         affected_ids: Vec::new(),
         revision: None,
         message: format!("{} column(s)", table.columns.len()),
+    })
+}
+
+fn show(
+    target: &ShowTarget,
+    drawing: &DrawingDatabase,
+    session: &SessionState,
+) -> CadResult<SqlResult> {
+    let (columns, rows, message) = match target.what {
+        ShowWhat::Databases => (
+            vec![
+                "id".to_string(),
+                "document".to_string(),
+                "revision".to_string(),
+            ],
+            vec![vec![
+                SqlValue::Text(drawing.id().0.to_string()),
+                SqlValue::Text(session.document.0.to_string()),
+                SqlValue::Integer(drawing.revision().0 as i64),
+            ]],
+            "1 database".to_string(),
+        ),
+        ShowWhat::Tables => (
+            vec![
+                "name".to_string(),
+                "domain".to_string(),
+                "writable".to_string(),
+                "columns".to_string(),
+            ],
+            catalog::TABLES
+                .iter()
+                .map(|table| {
+                    vec![
+                        SqlValue::Text(table.name.to_string()),
+                        SqlValue::Text(table.domain.to_string()),
+                        SqlValue::Bool(
+                            table.writability == catalog::Writability::InsertUpdateDelete,
+                        ),
+                        SqlValue::Integer(table.columns.len() as i64),
+                    ]
+                })
+                .collect(),
+            format!("{} table(s)", catalog::TABLES.len()),
+        ),
+    };
+    Ok(SqlResult {
+        sql: String::new(),
+        status: SqlStatus::Read,
+        columns,
+        rows,
+        rows_affected: 0,
+        affected_ids: Vec::new(),
+        revision: None,
+        message,
     })
 }
 

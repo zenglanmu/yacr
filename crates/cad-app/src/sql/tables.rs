@@ -49,6 +49,8 @@ pub enum Table {
     WeldSymbols,
     SqlTables,
     SqlColumns,
+    EntityBounds,
+    DrawingBounds,
 }
 
 impl Table {
@@ -80,6 +82,8 @@ impl Table {
             "weld_symbols" => Ok(Table::WeldSymbols),
             "sql_tables" => Ok(Table::SqlTables),
             "sql_columns" => Ok(Table::SqlColumns),
+            "entity_bounds" => Ok(Table::EntityBounds),
+            "drawing_bounds" => Ok(Table::DrawingBounds),
             other => Err(SqlError::UnknownTable.refusal(other)),
         }
     }

@@ -7,6 +7,15 @@ use crate::math::{length, transform_scale};
 /// Maximum INSERT nesting the database will expand while computing bounds.
 pub const MAX_INSTANCE_DEPTH: usize = 32;
 
+/// Whether a bounds read was served by the revision-tagged memo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoundsSource {
+    /// The memo already described the current revision; no geometry was scanned.
+    Cached,
+    /// The box was computed from the current geometry and stored in the memo.
+    Computed,
+}
+
 /// Accumulates an axis-aligned box over geometry.
 pub struct BoundsAccumulator {
     min: Point3,
