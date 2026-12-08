@@ -251,6 +251,7 @@ export function wallWriter(options: {
   insulation?: number;
   joins?: readonly [number, number, number, number];
   trailing?: number;
+  inlineText?: boolean;
 }): BitWriter {
   const writer = new BitWriter();
   writer.byte(6);
@@ -277,6 +278,7 @@ export function wallWriter(options: {
   for (const join of options.joins ?? [0, 0, 0, 12.5]) writer.bitDouble(join);
   writer.byte(0);
   writer.pushBits(2, 3);
+  if (options.inlineText) writer.bitShort(0); // R2004 inline string slot
   writer.byte(options.trailing ?? 0);
   return writer;
 }
@@ -292,6 +294,12 @@ export interface BagItem {
   type: number;
   value?: string;
   number?: number;
+}
+
+/** Pre-R2007 inline string: BitShort length + code-page bytes (ASCII fixtures). */
+function writeInlineText(writer: BitWriter, value: string): void {
+  writer.bitShort(value.length);
+  for (let index = 0; index < value.length; index += 1) writer.byte(value.charCodeAt(index) & 0xff);
 }
 
 function writeText(writer: BitWriter, value: string): void {
@@ -380,6 +388,8 @@ export function openingWriter(options: {
   flags?: number;
   segments?: readonly { x1: number; y1: number; x2: number; y2: number; bulge: number }[];
   bodyVersion?: number;
+  /** R2004 records keep strings inline in the main stream. */
+  inlineText?: boolean;
 }): BitWriter {
   const writer = new BitWriter();
   const baseHandles = options.baseHandles ?? [];
@@ -404,7 +414,8 @@ export function openingWriter(options: {
   writer.byte(mirror);
   writer.byte(kind);
   writer.bitDouble(0); // unused value after kind
-  if (options.text) writeText(text, options.label ?? '');
+  if (options.inlineText) writeInlineText(writer, options.label ?? '');
+  else if (options.text) writeText(text, options.label ?? '');
   writer.bitDouble(options.labelX ?? 0);
   writer.bitDouble(options.labelY ?? 0);
   writer.bitDouble(0);
@@ -440,7 +451,8 @@ export function openingWriter(options: {
   writer.bitLong(0);
   writer.bitShort(0);
   writer.pushBit(0);
-  if (options.text) writeText(text, '');
+  if (options.inlineText) writeInlineText(writer, '');
+  else if (options.text) writeText(text, '');
   for (let index = 0; index < 4; index += 1) writer.bitDouble(0);
   writer.bitDouble(0);
   const handles = options.handles ?? new BitWriter();

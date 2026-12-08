@@ -37,9 +37,9 @@ function symbolBase(main: BitWriter, scale: number, textHeight: number): void {
 
 /** Append the real AC1027 shared block before the class's own strings. */
 function writeDataMap(text: BitWriter): void {
+  // Real non-HVAC records carry the block with no entries; keys without values
+  // are not a valid map and would consume class-main bits as value types.
   writeText(text, DATAMAP_BEGIN);
-  writeText(text, 'Key');
-  writeText(text, 'Value');
   writeText(text, DATAMAP_END);
 }
 
@@ -62,8 +62,8 @@ function textRecord(value: string, withDataMap: boolean): ReturnType<typeof make
     attachment: 5,
   });
   if (withDataMap) {
-    writeText(text, 'Key');
-    writeText(text, 'Value');
+    // `textWriter` already wrote BEGIN as the class value slot; close the
+    // empty map and then write the real class string.
     writeText(text, DATAMAP_END);
     writeText(text, value);
   }

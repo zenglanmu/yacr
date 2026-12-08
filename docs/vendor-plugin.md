@@ -1,15 +1,17 @@
 # Vendor plugin pass（Tianzheng / TCH_*）
 
 > 状态：**真实 base-6 解码 + 派生表示（ABI v1）**。插件从真实
-> `test-tangent-real.dwg`（10,612 条 vendor 记录）解出 9,889 个实体 / 14,911 个 primitive，
+> `test-tangent-real.dwg`（AC1027，10,612 条 vendor 记录）解出 9,929 个实体 / 14,951 个
+> primitive（消费共享属性表后，39 条带 `holeType` 的 `TCH_OPENING` 由“未知 body 版本”修正为门洞、
+> 1 条 `TCH_COLUMN` 随之解出；旧的 9,889 / 14,911 已作废），
 > 覆盖 26 个 TCH 类：墙 / 柱 / 文字 / 门窗 / 标高 / 箭头 / 多行引线 / 尺寸 / 轴号 / 半径标注 /
 > 直线梯与矩形梯 / 剖面符号 / 索引符号 / 转角窗 / 天正图块插入 / 折断线 / 修订云线 /
 > 图名 / 图号 / 指北针 / 暖通风管 / 风管管件 / 风管标注 / 曲面网格；并用 `TCH_OPENING` 的
 > Wall 句柄切出 1,734 个墙断口。宿主把结果放入
 > `VendorRepresentationStore`，在场景装配时挂到源实体上（块内 TCH 成员按实例变换合并），
 > 文字用宿主 `FontEngine` 成形为线条/网格，块引用按 **source handle** 解析已导入块定义后展开，
-> **不写 `cad-db`**。其余类（`TCH_SPACE` 383、不匹配墙头/弧墙 157、未知版本或空墙的
-> `TCH_OPENING` 70、旧 `TCH_DIMENSION` 35、`TCH_SHEET` 1、`TCH_ERRORMSG` 1）显式列在
+> **不写 `cad-db`**。其余类（`TCH_SPACE` 383、不匹配墙头/弧墙 157、空墙的
+> `TCH_OPENING` 31、旧 `TCH_DIMENSION` 35、`TCH_SHEET` 1、`TCH_ERRORMSG` 1）显式列在
 > `vendor.tch.unsupported`；合法但无可见几何的记录列在 `vendor.tch.no_display`；
 > `applied` 必须等于帧内 primitive 总数，空成功会被拒绝。
 >
@@ -19,8 +21,8 @@
 > `YANS` 帧把语义送回插件重算 primitive。P0 覆盖墙/洞/文字/块插入；其余类显式
 > `status: unsupported` + `vendor.tch.semantics_not_implemented`（P1）。宿主同时接线
 > `openProgress`/`documentReady`/`document-ready` 与 SAVE/EXPORT/PLOT 门禁。
-> raw class body 默认不落盘；除暖通/曲面网格外，解码覆盖仍只到 base-6 明文类；
-> base 9–14/cipher 全未实现。
+> raw class body 默认不落盘；所有明文类共用 base 6…8 + R2004 内联 / R2007+ 文本流；
+> base 9–14/cipher 与管道/设备类仍未实现。
 >
 > **2026-12-08 增补（上游 MiniCAD 天正读图更新）**：新增
 > `TCH_DBHVACDUCT`（风管矩形 + 中心线）、`TCH_DBHFITTING`（法兰 / 变径 /
@@ -32,8 +34,22 @@
 > `vendor.tch.hvac_cipher_unsupported` / `vendor.tch.curvemesh_cipher_unsupported`
 > 显式拒绝。四类均接入 `extractSemantics` / `decode(YANS)`，保存重开不丢显示。
 > `TCH_SPACE` 仍是 cipher-only（MiniCAD 也只解加密版），继续显式不支持。
-> 真实样本不含这四类，结果帧保持 `applied=14911, entities=9889`；新类是**合成契约测试**，
-> 不是真实暖通图纸验收。
+> 真实 AC1027 样本不含这四类；AC1018 暖通样本的接入见下一条。
+>
+> **2026-12-08 增补（AC1018 / R2004）**：`base6.ts` / `t20.ts` 改为所有明文类共用
+> 的流模型：base 6…8、字段包与 `TDBXDATAMAP` 块只消费一次；R2004 及更早在主数据流内
+> 内联读字符串，R2007+ 走 UTF-16 文本流。这样墙/柱/门窗/文字/标高/箭头/引线/尺寸/轴号/
+> 半径/楼梯/折断线/修订云线/图名/索引/剖切/块插入等既有类在 AC1018 上走同一路径；
+> `TCH_CORNER_WINDOW` 仍按 MiniCAD 的明确边界拒绝 R2004（编号位置未核对）。
+> 真实 `test-tangent-hvac.dwg`（AC1018，5,366 条 vendor 记录）结果：
+> **2,631 实体 / 7,813 primitive**；`TCH_TEXT` 286、`TCH_MTEXT` 61、`TCH_ARROW` 16、
+> `TCH_MULTILEADER` 121、`TCH_DIMENSION2` 106、`TCH_DRAWINGNAME` 25、`TCH_RUPTURE` 23；
+> 暖通 `TCH_DBHVACDUCT` 657（另 79 条竖向风管无平面矩形 → `no_display`）、
+> `TCH_DBHFITTING` 1,126（另 32 条竖向法兰/退化拟合 → `no_display`，2 条具名拒绝）、
+> `TCH_HVACDIMENSION` 210。R2004 暖通把基类属性表与类属性表合并到同一块，解码器直接使用
+> 该表并消费短尾部；样式 1 按“单行文字 + 引线到 Pt7”处理（AC1018 实测值），样式 4 仍是
+> 2×2 表格。管道/设备类（`TCH_PIPE`、`TCH_PIPEFITTING`、`TCH_PIPEVALVE`、
+> `TCH_EQUIPMENT`、`TCH_DBHEQUIPMENT`）仍不在本插件类集内，继续显式 `unsupported`。
 
 ## 1. 形态
 
@@ -344,9 +360,10 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
    **插件管理器只在 `native-below` 可用**（§8）：Linux X11/XWayland 的 `dom-canvas` 返回
    `plugin.unsupported_carrier: dom-canvas`，纯 Web 按名拒绝 `cad_plugin_*`；两者的内置 `tch`
    仍是 always-on，管理器不能禁用或替换它。
-1. **解码覆盖**：22 个真实样本 base-6 明文类 + 4 个上游新增类（暖通风管/管件/
-   风管标注、曲面网格）已解（见 §1 状态与 `plugins/tch/README.md` 表）。新增类支持
-   明文 base 6…8 与 R2004 内联字符串；二进制 cipher（base 9…14）仍显式拒绝。
+1. **解码覆盖**：22 个真实样本明文类 + 4 个暖通/曲面网格类已解（见 §1 状态与
+   `plugins/tch/README.md` 表）。所有明文类支持 base 6…8，R2004 及更早从主数据流内联读
+   字符串，R2007+ 走 UTF-16 文本流；二进制 cipher（base 9…14）仍显式拒绝。
+   AC1018 暖通样本另确认 2,631 实体 / 7,813 primitive（见 §1 增补）。
    仍未解码/显式拒绝：
    - `TCH_SPACE`（383）：参考实现（MiniCAD）只支持加密版，插件无 cipher reader；
    - `TCH_WALL` 中 157 条：147 条头字段不匹配已验证布局（`vendor.tch.wall_header_mismatch`）、
@@ -375,8 +392,9 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
    （§8）也会在页面里执行一次。不可信插件应改为 Worker/wasm 或 sandboxed iframe。安装界面
    明示“插件拥有与应用其余部分相同的权限”，但**没有**签名、权限清单或进程隔离；`id/name/version`
    元数据只用于显示，宿主只记录字节，不做来源证明。
-4. **真实格式版本**：本实现按真实样本的 base 6 / 保护标记 9 逆向；R2000 代理样本的
-   `0x0e` payload、T30 基类 9–14 仍未在插件中实现。
+4. **真实格式版本**：AC1027 与 AC1018 都有真实样本证据；R2000 代理样本的 `0x0e`
+   payload、T30 基类 9–14 仍未在插件中实现。R2004 的 `TCH_CORNER_WINDOW` 按 MiniCAD
+   边界继续拒绝（编号位置未核对）；管道/设备类不在本插件类集内。
 5. **文本流共享块**：AC1027 文本流在属性包字符串之后有一个
    `TDBXDATAMAP_BLOCK_BEGIN_ … _END_` 块。所有解码器必须用 `base6.ts` 的 `ClassText`
    读类字符串；直接 `readText` 会把 sentinel 当成图面文字（曾发生，真实帧 751 条）。
@@ -415,7 +433,7 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
 - 前端：`apps/desktop-ui/test/vendor-plugin.test.ts`（ABI v1 帧、墙/柱/文字/门窗、块图元、
   洞口侧线、弧墙/profile 诊断、截断/坏 magic、bulge→arc），以及每个新类的合成契约测试
   （annotation / dimension / stair / opening-symbols / block-insert / break-line /
-  annotation-symbol / index-symbol / datamap / hvac / curvemesh）；`web-adapter.test.ts`
+  annotation-symbol / index-symbol / datamap / hvac / curvemesh / 1018）；`web-adapter.test.ts`
   （wasm 命令转发/拒绝）。
   `vendor-plugin-hvac.test.ts` 钉住风管矩形/中心线、弯头圆弧半径、三通 1·3·5·7、四通、
   横/竖向乙字弯、变径、风管标注单行与表格、base 6…8、R2004 内联字符串、cipher 拒绝与
@@ -428,14 +446,19 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
 - Rust 拾取（ADR 0030）：`crates/cad-app` 的拾取测试覆盖已提交/ staged/transient 身份、
   `Opaque` + vendor store 命中、无 store 时 `skipped = opaque`、vendor revision 使 `PickIndex`
   失效、`SELECTALL`/框选包含 vendor 派生实体。
-- 真实样本：`test-tangent-real.dwg` → plugin `status=0, applied=14911, entities=9889`，
-  TEXT 870 / MTEXT 339 / WALL 4525 / COLUMN 1000 / OPENING 1734 / BLOCK_INSERT 220 /
+- 真实样本（AC1027）：`test-tangent-real.dwg` → plugin `status=0, applied=14951, entities=9929`，
+  TEXT 870 / MTEXT 339 / WALL 4525 / COLUMN 1001 / OPENING 1773 / BLOCK_INSERT 220 /
   ELEVATION 358 / DIMENSION2 173 / ARROW 138 / MULTILEADER 127 / LINESTAIR 116 /
   RUPTURE 140 / RECTSTAIR 54 / MODI 44 / AXIS_LABEL 20 / RADIUSDIM 11 / 其余小类；
   kind 5 block 1,946（1,726 门窗 + 220 图块插入）。Rust 解析同一 result 帧并断言
-  `applied == primitives`（14,911）。40 个 `TCH_BLOCK_INSERT` 块句柄全部由导入 DB 的
+  `applied == primitives`（14,951）。消费共享属性表后新增 39 条带 `holeType` 的门洞与
+  1 条柱（`TCH_OPENING` 1,773、`TCH_COLUMN` 1,001）。40 个 `TCH_BLOCK_INSERT` 块句柄全部由导入 DB 的
   `block_by_source_handle` 解析到有成员的块定义（探针实测 40/40）；
   真实 2D 块（`0x3DD82`、`0x3E6F4`）同理由定向 `#[ignore]` 测试覆盖。
+- 真实样本（AC1018）：`test-tangent-hvac.dwg` → plugin `status=0, applied=7813,
+  entities=2631`；`TCH_DBHVACDUCT` 657（+79 no_display）、`TCH_DBHFITTING` 1,126（+32
+  no_display、2 unsupported）、`TCH_HVACDIMENSION` 210，以及 TEXT/MTEXT/ARROW/
+  MULTILEADER/DIMENSION2/DRAWINGNAME/RUPTURE 全部解码。管道/设备类仍显式不支持。
 - 构建：`npm run build:plugins` → `scripts/build-vendor-plugin.sh` 产出 `plugins/tch/dist/index.js`
   并复制到 `public/plugins/tch.js`；`npm test` 同时 typecheck 插件。
 
