@@ -20,6 +20,9 @@
     { "namespace": "EditorInput", "operation": "editor.getKeyword", "status": "supported" },
     { "namespace": "EditorInput", "operation": "editor.selectAll", "status": "supported" },
     { "namespace": "EditorInput", "operation": "editor.currentSelection", "status": "supported" },
-    { "namespace": "EditorInput", "operation": "editor.setSelection", "status": "supported" }
+    { "namespace": "EditorInput", "operation": "editor.setSelection", "status": "supported" },
+    { "namespace": "EditorInput", "operation": "editor.camera", "status": "supported" },
+    { "namespace": "EditorInput", "operation": "editor.setCamera", "status": "supported" },
+    { "namespace": "EditorInput", "operation": "editor.capture", "status": "supported" }
   ]
 }

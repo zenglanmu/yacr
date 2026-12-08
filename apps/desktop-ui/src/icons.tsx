@@ -254,6 +254,10 @@ const P = {
   // Plot / print: a page feeding through a body with the output tray below, the
   // conventional printer silhouette (Plot and Publish tab of the Options dialog).
   printer: <><path d="M7 8V4h10v4" /><rect x="4" y="8" width="16" height="8" rx="1" /><path d="M7 16h10v4H7z" /></>,
+  // Current-view capture: a framed picture with a light and a horizon line. It
+  // is deliberately not the printer/plot glyph — a capture writes the CAD layer
+  // pixels, not a paper-space vector page.
+  image: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><path d="M21 16l-5-5-8 8" /></>,
   more: <><circle cx="6" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18" cy="12" r="1.5" /></>,
   // The mobile menu toggle: three rules, the conventional "this opens a panel"
   // mark. Drawn rather than typed so it keeps the 1.6px stroke of every glyph.

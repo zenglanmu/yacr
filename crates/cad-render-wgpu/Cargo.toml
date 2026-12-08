@@ -21,6 +21,10 @@ wgpu.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
 log.workspace = true
+# Explicit frame capture encodes the readback as lossless PNG on every target
+# (native headless evidence and the live host's `CAPTURE`); the crate is pure
+# Rust and adds no platform edge to the wasm bundle.
+png.workspace = true
 
 [dev-dependencies]
 # Used only by the offline WGSL validation test; pinned to the exact naga that
@@ -34,9 +38,10 @@ naga = { version = "=30.0.2", features = ["wgsl-in", "glsl-out"] }
 cad-representation.workspace = true
 
 # Headless software-Vulkan path (native only): blocking on wgpu's async
-# adapter/device requests and PNG-encoding the readback for golden inspection.
+# adapter/device requests. (`png` is a normal dependency now: the live capture
+# path encodes PNG on every target.)
 #
-# `png`/`futures-lite` are the shared native headless path. `ash` is the exact
+# `futures-lite` is the shared native headless path. `ash` is the exact
 # Vulkan loader binding wgpu-hal 30.0.2 already resolves — `Cargo.lock` must keep
 # exactly one `ash` version (0.38.0+1.3.281). It backs the single read-only
 # `vkGetPhysicalDeviceMemoryProperties` query in `gpu_memory::vram` that wgpu
@@ -46,7 +51,6 @@ cad-representation.workspace = true
 # does not compile its Vulkan HAL there and Metal exposes no memory-heap query),
 # so the crate never depends on a backend the target cannot use.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-png.workspace = true
 futures-lite.workspace = true
 
 [target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))'.dependencies]

@@ -5,6 +5,11 @@
 //! [`CadSession`] lives on the GTK main thread, so the closure marshals there
 //! through [`crate::main_thread`] and runs [`CadSession::host_read`].
 //!
+//! The one platform-specific kind is `fullCapture`: the native CAD frame is
+//! read from the session and the UI layer from WebKitGTK's own
+//! `WebView::snapshot`, then both are composited by
+//! [`crate::gtk_bridge::full_capture_png`]. No system screenshot is involved.
+//!
 //! Nothing here decides what a read means: the session's own `host_read` calls
 //! the backend (`cad_query::bim` for the one BIM kind), and a refusal (an unknown
 //! filter value kind, an over-budget filter, a stale document) travels back
@@ -18,19 +23,79 @@
 use std::sync::Arc;
 
 use cad_desktop_shell::state::HostReadFn;
-use cad_ui_core::host_read::HostReadRequest;
+use cad_ui_core::capture::{CaptureResponse, FULL_CAPTURE_UNSUPPORTED};
+use cad_ui_core::host_read::{HostReadAnswer, HostReadRequest};
 
 use super::CAD;
 
 /// One host-read closure bound to the app handle (installed once at startup).
-pub(super) fn host_read_host(app: tauri::AppHandle) -> Arc<HostReadFn> {
+pub(super) fn host_read_host(
+    app: tauri::AppHandle,
+    shared: Arc<std::sync::Mutex<super::Shared>>,
+) -> Arc<HostReadFn> {
     HostReadFn::new(move |request| {
         let app = app.clone();
         let request = request.clone();
+        let shared = shared.clone();
         crate::main_thread::on_main_thread(&app, move || {
+            if matches!(request, HostReadRequest::FullCapture) {
+                return full_capture(&shared);
+            }
             with_session(&request, |session| session.host_read(&request))
         })
     })
+}
+
+/// CAD frame + WebKitGTK WebView snapshot, composited into one PNG.
+///
+/// This is the Linux `native-below` implementation of `cad_capture_full`: the
+/// CAD half is the native render session's readback, the UI half is WebKitGTK's
+/// own `WebView::snapshot` (no system screenshot), and the two are alpha-merged
+/// in `gtk_bridge::capture`. `dom-canvas` has no native session behind the
+/// WebView and answers the stable refusal; Windows/macOS/Android currently keep
+/// the shared session refusal (their WebView snapshot APIs are not wired yet).
+fn full_capture(shared: &Arc<std::sync::Mutex<super::Shared>>) -> Result<HostReadAnswer, String> {
+    let (width, height, png) = complete_capture_png(shared)?;
+    Ok(HostReadAnswer::FullCapture(CaptureResponse::from_png(
+        width, height, &png,
+    )))
+}
+
+/// The shared Linux implementation of the full-window composite.
+///
+/// Called by both the `cad_capture_full` host-read and the
+/// `YACR_PROBE_CAPTURE_FULL` evidence driver, so the API and the on-disk
+/// evidence path cannot disagree. Must run on the GTK main thread.
+pub(crate) fn complete_capture_png(
+    shared: &Arc<std::sync::Mutex<super::Shared>>,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    if crate::backend::surface_mode() == crate::backend::SurfaceMode::DomCanvas {
+        return Err(FULL_CAPTURE_UNSUPPORTED.to_string());
+    }
+    let cad = CAD
+        .with(|cad| cad.borrow().as_ref().map(|session| session.capture_frame()))
+        .ok_or_else(|| FULL_CAPTURE_UNSUPPORTED.to_string())??;
+    let cad_png = cad.png_bytes()?;
+    // The CAD viewport is a rect inside the WebView, not necessarily its
+    // top-left: the desktop layout insets it below the ribbon. `CadMetrics` is
+    // CSS px; the WebView snapshot and the CAD target are physical px, so the
+    // origin is scaled by the DOM's own dpr.
+    let metrics = {
+        let state = shared
+            .lock()
+            .map_err(|_| "fullCapture.no_layout: the host state lock is poisoned".to_string())?;
+        state.layout.metrics()
+    };
+    let origin = metrics
+        .map(|metrics| {
+            let dpr = f64::from(metrics.dpr).max(1.0);
+            (
+                (f64::from(metrics.x) * dpr).round() as u32,
+                (f64::from(metrics.y) * dpr).round() as u32,
+            )
+        })
+        .unwrap_or((0, 0));
+    crate::gtk_bridge::full_capture_png(&cad_png, origin)
 }
 
 /// Run one read on the session's own (main) thread.
@@ -73,6 +138,13 @@ mod tests {
         let error = with_session(&bim_request(), |_| Ok::<(), String>(()))
             .expect_err("a fresh thread has no CAD session");
         assert_eq!(error, BIM_UNSUPPORTED);
+    }
+
+    #[test]
+    fn a_missing_session_refuses_a_full_capture_by_its_own_word() {
+        let error = with_session(&HostReadRequest::FullCapture, |_| Ok::<(), String>(()))
+            .expect_err("a fresh thread has no CAD session");
+        assert_eq!(error, cad_ui_core::capture::FULL_CAPTURE_UNSUPPORTED);
     }
 
     /// Each request kind keeps its own word: a parameter list is not BIM.

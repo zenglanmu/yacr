@@ -80,10 +80,15 @@ use serde_json::{json, Value};
 
 use super::wire::CAD_WAITING;
 
+mod api_call_camera;
 mod api_call_command;
 mod api_call_symbol_tables;
 #[cfg(test)]
 mod tests;
+pub use api_call_camera::{
+    api_call_camera, CadApiCamera, CadApiProjection, API_CALL_CAMERA, API_CALL_CAPTURE,
+    API_CALL_SET_CAMERA,
+};
 pub use api_call_command::{
     api_call_document, api_call_documents, api_call_error, api_call_invalid_argument,
     api_call_revision, api_call_selection, api_call_unknown, api_call_unknown_object,

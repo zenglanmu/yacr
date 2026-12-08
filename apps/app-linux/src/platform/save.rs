@@ -143,7 +143,8 @@ pub fn portal_save(
             .glob("*.[gG][lL][tT][fF]"),
         SavePurpose::Plot => FileFilter::new(labels.filter(purpose))
             .glob("*.[sS][vV][gG]")
-            .glob("*.[pP][dD][fF]"),
+            .glob("*.[pP][dD][fF]")
+            .glob("*.[pP][nN][gG]"),
     };
     let result = pollster::block_on(async {
         SelectedFiles::save_file()

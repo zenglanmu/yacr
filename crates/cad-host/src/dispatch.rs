@@ -37,6 +37,7 @@ impl HostCore {
             CommandId::NewDrawing => record(self.request_new()),
             CommandId::CloseDrawing => record(self.request_close()),
             CommandId::PlotDrawing => record(self.request_plot()),
+            CommandId::CaptureFrame => record(self.request_capture()),
             CommandId::SaveDrawingAs => record(self.request_save()),
             CommandId::Export => record(self.request_export()),
             // A refusal that never executed records no command trace.

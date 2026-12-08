@@ -306,6 +306,62 @@ command advertises the contract; it does not itself read or write the document.
 serve the identical answer from the same registry row. It is **not** a CAD
 command — it is absent from `cad_commands` and cannot be typed as a selector.
 
+## `cad_capture`
+
+The current CAD-layer frame as a **lossless PNG**. This is the viewport image
+(base scene + transient overlay; the pointer cursor transient is cleared for the
+capture), not the paper-space vector plot; it is the same one-shot readback the
+`CAPTURE` command writes, exposed to tests and plugins so they never need a
+system screenshot tool.
+
+```json
+{
+  "width": 1600,
+  "height": 900,
+  "pngBase64": "iVBORw0KGgoAAAANSUhEUg..."
+}
+```
+
+- `width`/`height` are **physical pixels** (the rendered target size; CSS size ×
+  `devicePixelRatio`).
+- `pngBase64` is standard padded base64; decode it with any standard decoder.
+- The command renders/publishes the current view on the owner thread, so it is
+  an explicit action, never a per-frame cost. A missing document or frame is an
+  explicit refusal (`capture.no_document` / `capture.no_frame: …`), never an
+  empty image.
+- Carriers without the host-read lane answer `unsupported-runtime: capture`.
+
+`CAPTURE` (the typed command/menu action) opens the one save dialog with a
+`.png` name and writes the same bytes atomically. `PLOT` with a `.png` target
+captures too; `PLOT` with `.svg`/`.pdf` stays the vector paper-space export.
+
+## `cad_capture_full`
+
+The **full window** image: the CAD layer plus the carrier's own UI layer,
+composited into one lossless PNG. The UI half is rendered by the WebView itself
+(Linux `native-below` uses WebKitGTK `WebView::snapshot`), so this never reads
+the desktop framebuffer and does not need a system screenshot tool.
+
+```json
+{
+  "width": 1600,
+  "height": 900,
+  "pngBase64": "iVBORw0KGgoAAAANSUhEUg..."
+}
+```
+
+- Same `CaptureResponse` shape and physical-pixel units as `cad_capture`.
+- Linux `native-below` composites the native CAD readback with the transparent
+  WebView snapshot (pointer cursor excluded from the CAD half).
+- Frontend/test call: `await invoke('cad_capture_full')` returns the object above;
+  decode `pngBase64` to bytes. This is the intended headless/test path: no system
+  screenshot tool and no desktop framebuffer read.
+- `dom-canvas` (Web, X11/XWayland) has no native session behind the page and
+  answers `unsupported-runtime: fullCapture`; Windows/macOS/Android currently
+  keep the same shared refusal until their WebView snapshot APIs are wired.
+- A missing WebView/snapshot/format is a stable `fullCapture.*` refusal, never a
+  CAD-only image labelled as the full window.
+
 ## `cad_plugin_*` (vendor plugin registry, native shell only)
 
 These five commands belong to the **shell**, not to a CAD document. They are not

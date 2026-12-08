@@ -35,6 +35,10 @@ pub use gpu_memory::{
 };
 use gpu_memory::{GpuCharge, GpuMemoryLedger, VramCache};
 
+/// One-shot frame readback and PNG encoding, shared by the native headless
+/// evidence path and the live carriers' explicit CAD-layer capture.
+pub mod capture;
+
 /// Native headless path: create a software device, render offscreen, read the
 /// target back and encode PNG. Native only; the browser path gets its device
 /// from the host canvas instead.

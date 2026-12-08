@@ -18,6 +18,13 @@
 # X11 window is a normal composited toplevel: `x11grab` and `gnome-screenshot`'s
 # X11 read-back return all black, so they are not used.
 #
+# For an **app-content-only** full-window image (CAD + WebView UI, no desktop
+# other windows or OS title bar), use `scripts/capture-full.sh` /
+# `cad_capture_full` instead: it composites the native CAD readback with
+# WebKitGTK's own `WebView::snapshot`, does not read the framebuffer and does not
+# unlock the session. ScreenCast remains the whole-monitor/multi-window evidence
+# path; the two must not be reported as each other.
+#
 # Refusals are classified from their stable marker line first; the exit code is
 # supporting evidence only:
 #   * `yacr: unsupported-runtime: webgl2` (exit code 6) - CURRENT: the

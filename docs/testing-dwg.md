@@ -36,6 +36,12 @@ WASM + Playwright 做第二层集成测试；浏览器 UI 已退役。软件渲�
 > `scripts/collect-evidence.sh`（构建 → 真实 `yacr --open` → 同 UID Mutter `ScreenCast` 截图 →
 > `results.tsv`）。以下文字仅作历史记录。
 
+> **应用内整窗截图（2026-12-08）**：若只需要应用内容区（CAD + React UI，不含 OS 标题栏/桌面
+> 其它窗口），用 `bash scripts/capture-full.sh --dwg <file> --out <png>`（底层
+> `cad_capture_full`）。它用 WebKitGTK 自己的 `WebView::snapshot` + CAD 回读合成，**不调用
+> 系统截图、不读 framebuffer、不解锁会话**。Mutter `ScreenCast` 仍用于整屏/多窗口证据；
+> 两者不要互相冒充。X11/`dom-canvas` 明确拒绝 `fullCapture`。
+
 真实机器桌面回归的**唯一入口**是 `scripts/run-real-gpu-e2e.sh`（真实 winit 窗口 + 硬件
 Vulkan，绝不设置 `VK_ICD_FILENAMES`，并清除继承的软件 ICD）。它把 `app-linux`
 `host::validation` 下 6 个 `#[ignore]` 用例各自放进**独立进程**串行执行：

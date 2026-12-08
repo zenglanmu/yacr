@@ -109,21 +109,24 @@ removes it explicitly.
 
 ## v1 status
 
-**The descriptor is 19 rows: 18 `supported`, one `pending`.** Five served
+**The descriptor is 22 rows: 21 `supported`, one `pending`.** Six served
 operations are reflected reads over `cad_api_call` —
 `documentManager.mdiActiveDocument` (the open `Document`, or `null`),
 `documentManager.documents` (0 or 1 `Document`, `[]` when none is open),
 `database.symbolTables` (the block/layer projection plus the active layer name),
-`database.revision` (`{ database: id }` -> the current revision number) and
+`database.revision` (`{ database: id }` -> the current revision number),
 `editor.currentSelection` (the ids the user holds right now, `[]` when nothing is
-selected). Three are **live-session** operations over the submit/poll lane, because
+selected) and `editor.camera` (the authoritative eye/target/up/projection/mode).
+Three are **live-session** operations over the submit/poll lane, because
 they read the session rather than the reflected snapshot: `database.getObjectId`
 (a handle lookup, `null` when no entity carries it), `transaction.getObject` (one
-entity, decoded by its `typeName`) and `transaction.commit`. Nine are **editor**
+entity, decoded by its `typeName`) and `transaction.commit`. Eleven are **editor**
 operations on the same lane: the seven prompts (`getPoint`/`getEntity`/
 `getSelection`/`getString`/`getDouble`/`getInteger`/`getKeyword`), the immediate
-`selectAll` and `setSelection` (replace the live selection with a plugin-computed
-id set); a prompt resolves only when the user answers, so the client waits far
+`selectAll`, `setSelection` (replace the live selection with a plugin-computed
+id set), `setCamera` (place the view through the same typed parser as
+`cad_set_view`) and `capture` (the current CAD-layer frame as lossless PNG
+bytes); a prompt resolves only when the user answers, so the client waits far
 longer for it than for a machine answer. `document.lock` is the one reservation
 left.
 
@@ -156,6 +159,9 @@ not interpreted: the only dispatch path in this build is a typed command line.
 | `EditorInput.editor.getPoint`, `getEntity`, `getSelection`, `getString`, `getDouble`, `getInteger`, `getKeyword` (7) | `supported` — prompts, submit lane, long wait |
 | `EditorInput.editor.selectAll` (1) | `supported` — immediate selection, submit lane |
 | `EditorInput.editor.currentSelection` (1) | `supported` — the reflected selection, no prompt |
+| `EditorInput.editor.camera` (1) | `supported` — the reflected view camera |
+| `EditorInput.editor.setCamera` (1) | `supported` — typed camera placement, submit lane |
+| `EditorInput.editor.capture` (1) | `supported` — the current CAD-layer frame as PNG, submit lane |
 | `EditorInput.editor.writeMessage` (0) | client-local — the host message sink |
 | `Runtime` (0) | client-local — commands register through the host hook, no host operation |
 

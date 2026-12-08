@@ -2,7 +2,8 @@
 
 > 状态：**可用（2026-11-13）**。18 行宿主操作中 **17 行 `supported`**：文档身份/列表、revision、
 > 符号表、当前选择、handle→ObjectId、按 id 读实体、事务提交，以及全部七个交互提示、
-> `selectAll` 与 `setSelection`。插件可以运行、注册命令、在事务里创建/移动/删除实体，并等待用户输入。仍 `pending`
+> `selectAll`、`setSelection`、相机读写（`editor.camera` / `editor.setCamera`）与当前画面 PNG
+> 截图（`editor.capture`）。插件可以运行、注册命令、在事务里创建/移动/删除实体，并等待用户输入。仍 `pending`
 > 的只有 `document.lock`。
 > 包内特性（Geometry/Colors 值构造、manifest 解析、命令注册）不走 wire，不在描述符里。设计依据见
 > [ADR 0034](adr/0034-typescript-plugin-api.md)。
@@ -96,6 +97,12 @@ try { /* ... */ } catch (error) {
 
 生命周期：宿主加载 `entry` → 调一次 `activate(ctx)` → 卸载/退出时调一次 `deactivate(ctx)`。
 **没有热重载**（沿用 ADR 0029 的"持久化后重启"）。
+
+相机与画面导出（`EditorInput.editor`）：`getCamera()` 返回与 `cad_set_view` 相同的
+`{eye,target,up,projection,mode}`；`setCamera(camera)` 走同一组校验/拒绝；`capture()`
+返回当前 CAD 层画面的 `{width,height,pngBase64}`（物理像素、无损 PNG），不需要系统截图
+工具。捕获不写 `cad-db`，没有文档/帧时按 `capture.no_document` / `capture.no_frame: …`
+显式拒绝。
 
 ## 能力三态与拒绝码
 

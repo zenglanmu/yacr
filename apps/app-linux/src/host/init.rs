@@ -319,6 +319,11 @@ pub fn init(
         // dialog) so an external grab can capture them. No effect on a normal run
         // (`YACR_PROBE_UI_DIALOGS` is unset).
         crate::evidence::maybe_spawn_ui_dialogs(app.handle(), child.as_ref());
+        // Env-gated, evidence-only full-window composite: CAD readback plus the
+        // real WebKitGTK WebView snapshot, written to a PNG path. No system
+        // screenshot and no session unlock (`YACR_PROBE_CAPTURE_FULL` unset on a
+        // normal run).
+        crate::evidence::maybe_spawn_full_capture(app.handle(), shared.clone());
     } else {
         eprintln!(
             "[probe] surfaceMode=dom-canvas: native CAD evidence drivers not spawned (no native \

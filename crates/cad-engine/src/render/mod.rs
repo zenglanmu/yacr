@@ -43,6 +43,7 @@ pub use runtime::{
     RenderStatsObservation, RuntimeDiagnostics, UploadDiagnostics, UploadTimingObservation,
 };
 
+mod capture;
 mod diagnostics;
 mod host_error;
 mod session_display;
@@ -50,6 +51,7 @@ mod session_gpu;
 mod session_impl;
 mod session_msaa;
 mod session_ready;
+pub use capture::CapturedPng;
 pub use diagnostics::{RenderDiagnostics, RenderGateReason};
 
 pub use cad_app::viewer_config::OverlayVisibility;

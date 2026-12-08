@@ -373,7 +373,7 @@ pub(crate) fn save_ymodel_prefills_the_default_name_and_offers_only_ymodel() {
     assert_eq!(save_default_extension(SavePurpose::SaveExport), None);
 
     // PLOT is vector output only.
-    assert_eq!(save_filter_spec(SavePurpose::Plot), "*.svg;*.pdf");
+    assert_eq!(save_filter_spec(SavePurpose::Plot), "*.svg;*.pdf;*.png");
     assert_eq!(save_default_extension(SavePurpose::Plot), Some("svg"));
 }
 #[test]

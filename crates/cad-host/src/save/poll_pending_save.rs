@@ -20,6 +20,14 @@ impl HostCore {
         } else {
             None
         };
+        // A `CAPTURE` interaction reuses the plot save purpose; take its intent
+        // before the match so every arm (cancel, failure, write) can word it
+        // correctly.
+        let capture_only = if purpose == SavePurpose::Plot {
+            self.pending_capture_only.replace(false)
+        } else {
+            false
+        };
         let catalog = |key: &str, args: &[(&str, &str)]| StatusMessage::Catalog {
             key: key.to_string(),
             args: args
@@ -35,14 +43,26 @@ impl HostCore {
             (SavePurpose::SaveExport | SavePurpose::SaveYmodel, Err(FileAbort::Cancelled)) => {
                 catalog("save.cancelled", &[])
             }
-            (SavePurpose::Plot, Err(FileAbort::Cancelled)) => catalog("plot.cancelled", &[]),
+            (SavePurpose::Plot, Err(FileAbort::Cancelled)) => catalog(
+                if capture_only {
+                    "capture.cancelled"
+                } else {
+                    "plot.cancelled"
+                },
+                &[],
+            ),
             // The platform's reason is already localized: show it verbatim.
             (SavePurpose::SaveExport | SavePurpose::SaveYmodel, Err(FileAbort::Failed(reason))) => {
                 catalog("save.export_failed", &[("reason", &reason)])
             }
-            (SavePurpose::Plot, Err(FileAbort::Failed(reason))) => {
-                catalog("plot.export_failed", &[("reason", &reason)])
-            }
+            (SavePurpose::Plot, Err(FileAbort::Failed(reason))) => catalog(
+                if capture_only {
+                    "capture.export_failed"
+                } else {
+                    "plot.export_failed"
+                },
+                &[("reason", &reason)],
+            ),
             (SavePurpose::SaveExport, Ok(target)) => {
                 match self.export_save(&target, forced_export) {
                     // A connector export (mesh/IFC/SKP) has its own wording: the
@@ -168,21 +188,54 @@ impl HostCore {
                     catalog("save.export_failed", &[("reason", &reason)])
                 }
             },
-            (SavePurpose::Plot, Ok(target)) => match self.export_plot(&target) {
-                // Clean success only when nothing was dropped; a partial export
-                // is reported as such, never as a clean success.
-                Ok(outcome) if outcome.dropped == 0 => {
-                    catalog("plot.exported", &[("path", &target.display_name)])
+            (SavePurpose::Plot, Ok(target)) => {
+                let extension = policy::extension_of(&target.display_name);
+                // `CAPTURE` is PNG-only; a plain `PLOT` whose chosen extension is
+                // `.png` also captures the current frame (the dialog now offers
+                // PNG next to SVG/PDF). Both go through the same writer.
+                if capture_only || extension == "png" {
+                    match self.export_capture(&target) {
+                        Ok(outcome) => catalog(
+                            if capture_only {
+                                "capture.exported"
+                            } else {
+                                "plot.exported"
+                            },
+                            &[
+                                ("path", &target.display_name),
+                                ("width", &outcome.width.to_string()),
+                                ("height", &outcome.height.to_string()),
+                            ],
+                        ),
+                        Err(error) => catalog(
+                            if capture_only {
+                                "capture.export_failed"
+                            } else {
+                                "plot.export_failed"
+                            },
+                            &[("reason", &error_text(&error))],
+                        ),
+                    }
+                } else {
+                    match self.export_plot(&target) {
+                        // Clean success only when nothing was dropped; a partial
+                        // export is reported as such, never as a clean success.
+                        Ok(outcome) if outcome.dropped == 0 => {
+                            catalog("plot.exported", &[("path", &target.display_name)])
+                        }
+                        Ok(outcome) => catalog(
+                            "plot.exported_partial",
+                            &[
+                                ("path", &target.display_name),
+                                ("count", &outcome.dropped.to_string()),
+                            ],
+                        ),
+                        Err(error) => {
+                            catalog("plot.export_failed", &[("reason", &error_text(&error))])
+                        }
+                    }
                 }
-                Ok(outcome) => catalog(
-                    "plot.exported_partial",
-                    &[
-                        ("path", &target.display_name),
-                        ("count", &outcome.dropped.to_string()),
-                    ],
-                ),
-                Err(error) => catalog("plot.export_failed", &[("reason", &error_text(&error))]),
-            },
+            }
         };
         self.set_status_message(status)?;
         Ok(())

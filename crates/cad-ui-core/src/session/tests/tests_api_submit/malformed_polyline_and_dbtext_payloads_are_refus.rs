@@ -102,6 +102,34 @@ pub(crate) fn set_selection_replaces_the_live_selection_and_clears_with_an_empty
     assert_eq!(session.snapshot(None, None, 0).selection.count, 0);
 }
 #[test]
+pub(crate) fn capture_is_served_by_the_submit_lane_and_refuses_without_a_frame() {
+    let session = fresh_session();
+    let outcome = session.api_submit(submission(
+        "req-capture",
+        "EditorInput",
+        "editor.capture",
+        None,
+    ));
+    let error = error_of(outcome);
+    assert!(
+        error.starts_with("capture."),
+        "capture must be the capture writer's own refusal, not an unknown operation: {error}"
+    );
+}
+
+#[test]
+pub(crate) fn set_camera_refuses_a_malformed_body_before_the_typed_view_parser() {
+    let session = fresh_session();
+    let outcome = session.api_submit(submission(
+        "req-camera",
+        "EditorInput",
+        "editor.setCamera",
+        Some(serde_json::json!({ "eye": [0.0, 0.0, 0.0] })),
+    ));
+    assert_eq!(error_of(outcome), "api.invalid_argument: camera");
+}
+
+#[test]
 pub(crate) fn set_selection_refuses_unknown_ids_and_malformed_bodies_by_name() {
     let session = fresh_session();
     let unknown = session.api_submit(submission(

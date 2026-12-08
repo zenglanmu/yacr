@@ -47,7 +47,7 @@ pub const EXPORT_EXTENSIONS: &[&str] = &[
 ];
 
 /// `PLOT` writes vector output only.
-pub const PLOT_EXTENSIONS: &[&str] = &["svg", "pdf"];
+pub const PLOT_EXTENSIONS: &[&str] = &["svg", "pdf", "png"];
 
 /// The extensions `NSSavePanel` allows for a save purpose.
 ///

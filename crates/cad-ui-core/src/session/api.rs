@@ -211,14 +211,14 @@ mod tests {
                 );
             }
         }
-        // Seventeen operations are served in this build: the reflected reads on
-        // the read lane; the live-session operations, the editor prompts and
-        // `setSelection` on the mutating lane. Pure value helpers and the manifest
-        // parser are package features, not descriptor rows, so they never appear
-        // here.
+        // Twenty-one operations are served in this build: the reflected reads on
+        // the read lane; the live-session operations, the editor prompts,
+        // `setSelection`, the camera read/write and capture on the mutating lane.
+        // Pure value helpers and the manifest parser are package features, not
+        // descriptor rows, so they never appear here.
         assert_eq!(
-            supported, 18,
-            "this build serves exactly seventeen host operations"
+            supported, 21,
+            "this build serves exactly twenty-one host operations"
         );
     }
 

@@ -71,6 +71,8 @@ pub(crate) enum ServedOperation {
     SymbolTables,
     /// `EditorInput.editor.currentSelection`
     CurrentSelection,
+    /// `EditorInput.editor.camera`
+    Camera,
 }
 /// Resolve a namespaced operation, or `None` when this build does not serve it.
 pub(crate) fn served_operation(namespace: &str, operation: &str) -> Option<ServedOperation> {
@@ -83,6 +85,9 @@ pub(crate) fn served_operation(namespace: &str, operation: &str) -> Option<Serve
         }
         (API_CALL_EDITOR_NAMESPACE, API_CALL_CURRENT_SELECTION) => {
             Some(ServedOperation::CurrentSelection)
+        }
+        (API_CALL_EDITOR_NAMESPACE, super::api_call_camera::API_CALL_CAMERA) => {
+            Some(ServedOperation::Camera)
         }
         _ => None,
     }
@@ -123,6 +128,7 @@ pub fn dispatch_api_call(
         ServedOperation::Revision => api_call_revision(snapshot, parameters),
         ServedOperation::SymbolTables => api_call_symbol_tables(snapshot, parameters),
         ServedOperation::CurrentSelection => api_call_selection(snapshot),
+        ServedOperation::Camera => super::api_call_camera::api_call_camera(snapshot),
     }
 }
 impl super::super::CadSession {
@@ -155,10 +161,20 @@ impl super::super::CadSession {
         } else {
             None
         };
+        // The camera is the render session's authoritative view. With no document
+        // the renderer may still hold a default camera, but there is no view to
+        // report, so the field is `None` and the read refuses by name.
+        let camera = document.as_ref().map(|_| {
+            super::CadApiCamera::from_camera(
+                self.core.render.camera(),
+                self.core.render.view_mode(),
+            )
+        });
         CadApiSnapshot {
             document,
             symbol_tables,
             selection,
+            camera,
         }
     }
 

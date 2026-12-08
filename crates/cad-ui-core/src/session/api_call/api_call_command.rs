@@ -216,6 +216,13 @@ pub struct CadApiSnapshot {
     /// `DatabaseServices.database.symbolTables`.
     #[serde(skip)]
     pub symbol_tables: Option<Result<CadApiSymbolTables, String>>,
+    /// The **reflected** view camera, or `None` when no document is open.
+    ///
+    /// Served by `EditorInput.editor.camera`; the shape is the same eye/target/
+    /// up/projection/mode object `cad_set_view` accepts. Not part of the
+    /// serialized document envelope.
+    #[serde(skip)]
+    pub camera: Option<super::CadApiCamera>,
     /// Every selected ref's `EntityId`, in selection order, as decimal strings.
     ///
     /// One entry per selected **ref**, so an entity selected through two distinct

@@ -260,6 +260,7 @@ pub(crate) fn the_control_reads_are_explicit_before_and_after_a_mirror_exists() 
         document: None,
         symbol_tables: None,
         selection: Vec::new(),
+        camera: None,
     };
     let answered = QueueReads::new(None, None, None, Some(&snapshot));
     let outcome = wire::api_call(

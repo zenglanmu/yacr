@@ -172,9 +172,12 @@ impl HostCore {
         let extension = policy::extension_of(&target.display_name);
         match policy::plot_format(&extension) {
             PlotFormat::Png => {
-                return Err(CadError::Unsupported(
-                    self.message("plot.png_cli_only", &[]),
-                ))
+                // The one poll dispatches `.png` to `export_capture` before this
+                // function; reaching here is a caller bug, not a user format
+                // refusal. Never write a vector document into a `.png` name.
+                return Err(CadError::Invariant(
+                    "plot.png_must_use_capture: the PNG lane is the frame capture writer".into(),
+                ));
             }
             PlotFormat::NoExtension => {
                 return Err(CadError::InvalidInput(

@@ -1,6 +1,6 @@
 // First half of the router vocabulary mirrored for the desktop contract tests.
 export const HOST_NAMES_HEAD: string[] = [
-  'OPEN', 'NEW', 'PLOT', 'SAVE', 'CLOSE', 'CANCEL', 'PAN', 'ZOOM', 'FIT', 'RESETVIEW', 'TOGGLELAYER',
+  'OPEN', 'NEW', 'PLOT', 'CAPTURE', 'SAVE', 'CLOSE', 'CANCEL', 'PAN', 'ZOOM', 'FIT', 'RESETVIEW', 'TOGGLELAYER',
   'SETLAYERS', 'RESTORELAYERS', 'SPACE', 'MODEL', 'SELECT', 'SELECTALL', 'SELECTSIMILAR', 'MEASURE', 'CONFIRM',
   'CANCELMEASURE', 'UNDO', 'REDO', 'RESOURCES', 'DIAGNOSTICS',
   // AUDIT (AutoCAD 2026): detect-only drawing audit, a payload-free canonical

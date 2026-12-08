@@ -159,10 +159,11 @@ pub struct UserCustomization {
 ///
 /// The desktop save dialog still lets the user type any supported extension; the
 /// web host has no dialog and uses this value directly as the download name's
-/// extension. Only the two vector formats the CPU path can actually produce are
-/// representable: `.png` needs surface readback and stays an explicit
-/// `plot.png_cli_only` refusal, so it is not a legal value here. Serde rejects an
-/// unknown value with a precise path, never a silent fallback.
+/// extension. Only the two vector formats the CPU path can produce are
+/// representable: a PNG is the **current-viewport capture** (`CAPTURE` /
+/// `cad_capture`), a different writer with its own command, so it is not a legal
+/// `plotFormat` value. Serde rejects an unknown value with a precise path, never
+/// a silent fallback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PlotExportFormat {

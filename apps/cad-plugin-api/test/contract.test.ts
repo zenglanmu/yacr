@@ -54,14 +54,15 @@ function namespaceNames(value: unknown): readonly unknown[] {
   });
 }
 
-test('the table is 19 host operations: one pending and 18 served', () => {
-  assert.equal(API_OPERATIONS.length, 19, 'the v1 descriptor has 19 host-operation rows');
+test('the table is 22 host operations: one pending and 21 served', () => {
+  assert.equal(API_OPERATIONS.length, 22, 'the v1 descriptor has 22 host-operation rows');
   const supported = API_OPERATIONS.filter((row) => row.status === 'supported').map(
     (row) => `${row.namespace}.${row.operation}`,
   );
-  // Eighteen capabilities are served in this build: the reflected reads (the
-  // `cad_api_call` lane), the live-session operations and the editor prompts plus
-  // `setSelection` (the `cad_api_submit` lane). Widening the set is a contract change.
+  // Twenty-one capabilities are served in this build: the reflected reads (the
+  // `cad_api_call` lane), the live-session operations, the editor prompts plus
+  // `setSelection`, and the camera/capture operations (the `cad_api_submit`
+  // lane). Widening the set is a contract change.
   assert.deepEqual(supported, [
     'ApplicationServices.documentManager.mdiActiveDocument',
     'ApplicationServices.documentManager.documents',
@@ -81,6 +82,9 @@ test('the table is 19 host operations: one pending and 18 served', () => {
     'EditorInput.editor.selectAll',
     'EditorInput.editor.currentSelection',
     'EditorInput.editor.setSelection',
+    'EditorInput.editor.camera',
+    'EditorInput.editor.setCamera',
+    'EditorInput.editor.capture',
   ]);
   const pending = API_OPERATIONS.filter((row) => row.status === 'pending');
   assert.deepEqual(

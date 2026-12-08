@@ -22,6 +22,7 @@ command_selector_contract! {
     NewDrawing => "NEW",
     CloseDrawing => "CLOSE",
     PlotDrawing => "PLOT",
+    CaptureFrame => "CAPTURE",
     SaveDrawingAs => "SAVE",
     Export => "EXPORT",
     CancelLoading => "CANCEL",

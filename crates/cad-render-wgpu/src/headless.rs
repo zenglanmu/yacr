@@ -378,5 +378,7 @@ pub use adapter_info::{
     enumerate_adapters, negotiated_device_limits, request_device_with_negotiated_limits,
     AdapterInfo, DeviceLimitsReport, HeadlessGpu, NegotiatedDevice,
 };
-pub(crate) use choose_adapter_index::{aligned_bytes_per_row, choose_adapter_index};
-pub use choose_adapter_index::{encode_png, RgbaImage};
+pub(crate) use choose_adapter_index::choose_adapter_index;
+// The readback/PNG half is shared with the live capture path; re-exported here
+// so the native headless callers keep their existing `headless::{..}` paths.
+pub use crate::capture::{encode_png, RgbaImage};

@@ -96,6 +96,12 @@ impl super::CadSession {
             (super::api_call::API_CALL_DATABASE_NAMESPACE, super::API_CALL_SQL) => {
                 self.sql_outcome(submission.parameters.as_ref())
             }
+            (super::api_call::API_CALL_EDITOR_NAMESPACE, super::api_call::API_CALL_SET_CAMERA) => {
+                self.set_camera_outcome(submission.parameters.as_ref())
+            }
+            (super::api_call::API_CALL_EDITOR_NAMESPACE, super::api_call::API_CALL_CAPTURE) => {
+                self.capture_outcome()
+            }
             (namespace, operation) => {
                 CadApiOutcome::refusal(api_call_unknown(namespace, operation))
             }

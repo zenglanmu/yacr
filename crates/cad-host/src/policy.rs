@@ -17,7 +17,10 @@ pub const UNSUPPORTED_YMODEL: &str = "unsupported-runtime: ymodel";
 pub fn owns_status(id: CommandId) -> bool {
     matches!(
         id,
-        CommandId::PlotDrawing | CommandId::SaveDrawingAs | CommandId::Export
+        CommandId::PlotDrawing
+            | CommandId::CaptureFrame
+            | CommandId::SaveDrawingAs
+            | CommandId::Export
     )
 }
 

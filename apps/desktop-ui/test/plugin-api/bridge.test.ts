@@ -54,7 +54,7 @@ test('hostInfo() calls cad_api_status once and merges the status snapshot', asyn
   assert.equal(info.apiVersion, 1);
   assert.equal(info.carrier, 'dom-canvas');
   assert.equal(info.documentOwner, 'wasm');
-  assert.equal(info.operations.length, 19);
+  assert.equal(info.operations.length, 22);
 });
 
 test('hostInfo() reports unknown/none before any status is observed', async () => {
@@ -112,6 +112,9 @@ test('this build implements every served operation (reads, live session, prompts
     'EditorInput.editor.selectAll',
     'EditorInput.editor.currentSelection',
     'EditorInput.editor.setSelection',
+    'EditorInput.editor.camera',
+    'EditorInput.editor.setCamera',
+    'EditorInput.editor.capture',
   ]);
 });
 

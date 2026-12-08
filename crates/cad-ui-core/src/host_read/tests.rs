@@ -177,6 +177,56 @@ fn no_seam_refuses_with_the_kinds_own_marker() {
 }
 
 #[test]
+fn the_capture_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::capture::{CaptureResponse, CAPTURE_KIND, CAPTURE_UNSUPPORTED};
+    let request = HostReadRequest::Capture;
+    assert_eq!(request.kind(), CAPTURE_KIND);
+    assert_eq!(CAPTURE_KIND, "capture");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(value, serde_json::json!({ "kind": CAPTURE_KIND }));
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+
+    let answer = HostReadAnswer::Capture(CaptureResponse::from_png(10, 20, &[1, 2, 3]));
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], CAPTURE_KIND);
+    assert_eq!(value["width"], 10);
+    assert_eq!(value["height"], 20);
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&HostReadRequest::Capture)
+        .expect_err("no seam installed");
+    assert_eq!(error, CAPTURE_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: capture");
+}
+
+#[test]
+fn the_full_capture_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::capture::{CaptureResponse, FULL_CAPTURE_KIND, FULL_CAPTURE_UNSUPPORTED};
+    let request = HostReadRequest::FullCapture;
+    assert_eq!(request.kind(), FULL_CAPTURE_KIND);
+    assert_eq!(FULL_CAPTURE_KIND, "fullCapture");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(value, serde_json::json!({ "kind": FULL_CAPTURE_KIND }));
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+
+    let answer = HostReadAnswer::FullCapture(CaptureResponse::from_png(10, 20, &[1, 2, 3]));
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], FULL_CAPTURE_KIND);
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&HostReadRequest::FullCapture)
+        .expect_err("no seam installed");
+    assert_eq!(error, FULL_CAPTURE_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: fullCapture");
+}
+
+#[test]
 fn no_seam_refuses_a_parameter_list_with_its_own_marker() {
     let error = HostReadSeam::default()
         .read(&HostReadRequest::ParamList)

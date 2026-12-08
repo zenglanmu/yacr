@@ -114,6 +114,9 @@ pub use popup::PopupAck;
 // seam (the typed `hostProfile` on `cad_status`, the runtime refusal channel and
 // the explicit native-session refusals). See [`dispatch`].
 pub use dispatch::invoke_handler;
+// The full-window composite shared by `cad_capture_full` and the
+// `YACR_PROBE_CAPTURE_FULL` evidence driver. Main-thread only.
+pub(crate) use host_read::complete_capture_png;
 // Plugin startup composition (store + carrier gate + vendor enable).
 pub(crate) use plugins::configure as configure_plugins;
 // What the resolved `surfaceMode` may construct on the native side (ADR 0024
@@ -430,7 +433,7 @@ pub(crate) fn register_seams(
     // marshals every kind onto the same main-thread session.
     cad_desktop_shell::state::configure_host_read_host(
         shared,
-        host_read::host_read_host(app.clone()),
+        host_read::host_read_host(app.clone(), shared.clone()),
     );
     // The Options > Files folder chooser: `native-below` only, because the
     // `dom-canvas` carrier has no local directory (the wasm session owns the

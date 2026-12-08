@@ -14,6 +14,7 @@ pub(super) const ROWS: &[Row] = &[
     ("NEW", CommandId::NewDrawing),
     ("CLOSE", CommandId::CloseDrawing),
     ("PLOT", CommandId::PlotDrawing),
+    ("CAPTURE", CommandId::CaptureFrame),
     ("SAVE", CommandId::SaveDrawingAs),
     ("EXPORT", CommandId::Export),
     ("CANCEL", CommandId::CancelLoading),

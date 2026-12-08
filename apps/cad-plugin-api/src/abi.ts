@@ -14,12 +14,13 @@
 // wire, so they have no row and are available unconditionally. Advertising them
 // in the descriptor would claim host state that does not exist.
 //
-// Eighteen rows are `supported` in this build: the reflected reads
+// Twenty-one rows are `supported` in this build: the reflected reads
 // (`documentManager.mdiActiveDocument`, `documentManager.documents`, the database
-// revision and symbol-table projections, the editor's current selection) over
-// `cad_api_call`; the live-session operations (`database.getObjectId`,
+// revision and symbol-table projections, the editor's current selection and
+// camera) over `cad_api_call`; the live-session operations (`database.getObjectId`,
 // `transaction.getObject`, `transaction.commit`) and the editor prompts (plus the
-// immediate `selectAll` and `setSelection`) over the mutating `cad_api_submit` lane. One row is
+// immediate `selectAll`, `setSelection`, `setCamera` and `capture`) over the
+// mutating `cad_api_submit` lane. One row is
 // `pending` (`document.lock`): the table is an honest reservation list, not an
 // availability list. It is deliberately complete rather than aspirational — an
 // operation that exists here but is `pending` is refused by name, an operation the
@@ -79,7 +80,7 @@ export const API_NAMESPACES: readonly CadApiNamespace[] = [
 ];
 
 /**
- * The v1 capability table: 19 host operations, one `pending` and 18 `supported`.
+ * The v1 capability table: 22 host operations, one `pending` and 21 `supported`.
  *
  * Do not flip a row to `supported` here without the host side landing first (and
  * a `case` in the WebView adapter) — the contract test will catch the JSON drift,
@@ -204,6 +205,27 @@ export const API_OPERATIONS: readonly CadApiOperation[] = [
   {
     namespace: 'EditorInput',
     operation: 'editor.setSelection',
+    status: 'supported',
+  },
+  // The current view camera, in the same eye/target/up/projection/mode shape
+  // `cad_set_view` accepts (read lane).
+  {
+    namespace: 'EditorInput',
+    operation: 'editor.camera',
+    status: 'supported',
+  },
+  // Place a camera (submit lane); the host validates it through the shared
+  // typed-view parser, so a plugin cannot bypass the command's rules.
+  {
+    namespace: 'EditorInput',
+    operation: 'editor.setCamera',
+    status: 'supported',
+  },
+  // The current CAD-layer frame as a lossless PNG (submit lane: it renders and
+  // reads the GPU target on the owner thread).
+  {
+    namespace: 'EditorInput',
+    operation: 'editor.capture',
     status: 'supported',
   },
 ];

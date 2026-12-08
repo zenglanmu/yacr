@@ -102,6 +102,7 @@ fn pending_rows_carry_a_reason_and_supported_rows_omit_it() {
             "DatabaseServices.database.revision".to_string(),
             "DatabaseServices.transaction.getObject".to_string(),
             "DatabaseServices.transaction.commit".to_string(),
+            "DatabaseServices.database.sql".to_string(),
             "EditorInput.editor.getPoint".to_string(),
             "EditorInput.editor.getEntity".to_string(),
             "EditorInput.editor.getSelection".to_string(),
@@ -112,6 +113,9 @@ fn pending_rows_carry_a_reason_and_supported_rows_omit_it() {
             "EditorInput.editor.selectAll".to_string(),
             "EditorInput.editor.currentSelection".to_string(),
             "EditorInput.editor.setSelection".to_string(),
+            "EditorInput.editor.camera".to_string(),
+            "EditorInput.editor.setCamera".to_string(),
+            "EditorInput.editor.capture".to_string(),
         ],
         "this build serves exactly the reflected reads, the live-session operations and the prompts"
     );

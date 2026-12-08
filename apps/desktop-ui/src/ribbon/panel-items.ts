@@ -39,12 +39,28 @@ function pending(id: string, titleKey: string): RibbonPanel {
 
 // --- File (extension: AutoCAD's File is the application menu) ----------------
 
+// `PLOT` and `CAPTURE` are the two ways to write an image: the vector/paper
+// plot and the current-viewport frame. The File panel keeps six items by making
+// Capture a caret row on Plot (a seventh item would turn the whole File menu
+// into a submenu — see `RIBBON_MENU_SUBMENU_MIN`).
+const PLOT_ITEM: RibbonItem = Object.freeze({
+  id: 'PLOT',
+  labelKey: 'file.plot',
+  icon: 'save',
+  command: 'PLOT',
+  large: true,
+  variants: Object.freeze([
+    { id: 'PLOT', labelKey: 'file.plot', icon: 'save', command: 'PLOT' },
+    { id: 'CAPTURE', labelKey: 'file.capture', icon: 'image', command: 'CAPTURE' },
+  ]),
+});
+
 export const FILE_PANEL = panel('file', 'ribbon.file', [
   { id: 'OPEN', labelKey: 'file.open', icon: 'open', command: 'OPEN', large: true },
   { id: 'NEW', labelKey: 'qat.new', icon: 'new', command: 'NEW', large: true },
   { id: 'SAVE', labelKey: 'qat.save', icon: 'save', command: 'SAVE', large: true },
   EXPORT_ITEM,
-  { id: 'PLOT', labelKey: 'file.plot', icon: 'save', command: 'PLOT', large: true },
+  PLOT_ITEM,
   { id: 'CLOSE', labelKey: 'doctabs.close', icon: 'close', command: 'CLOSE' },
 ]);
 
@@ -311,6 +327,7 @@ export const MANAGE_DIAGNOSTICS_PANEL = panel('diagnostics', 'diagnostics.title'
 
 export const OUTPUT_PLOT_PANEL = panel('plot', 'ribbon.panel.plot', [
   { id: 'PLOT', labelKey: 'file.plot', icon: 'save', command: 'PLOT', large: true },
+  { id: 'CAPTURE', labelKey: 'file.capture', icon: 'image', command: 'CAPTURE' },
 ]);
 
 export const OUTPUT_EXPORT_PANEL = panel('export', 'ribbon.panel.export', [

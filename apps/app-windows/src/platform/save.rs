@@ -44,8 +44,8 @@ pub const YMODEL_FILTER_SPEC: &str = "*.ymodel";
 pub const EXPORT_FILTER_SPEC: &str =
     "*.dxf;*.dwg;*.stl;*.obj;*.ply;*.off;*.coff;*.ifc;*.skp;*.glb;*.gltf";
 
-/// `PLOT` writes vector output only.
-pub const PLOT_FILTER_SPEC: &str = "*.svg;*.pdf";
+/// `PLOT` writes vector output (SVG/PDF) or, for `.png`, the current CAD frame.
+pub const PLOT_FILTER_SPEC: &str = "*.svg;*.pdf;*.png";
 
 /// The localized labels the native save dialog uses.
 ///

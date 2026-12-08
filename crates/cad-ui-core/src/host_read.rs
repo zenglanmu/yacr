@@ -54,6 +54,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::action_recorder::{ActionRecorderSnapshot, ACTION_RECORDER_UNSUPPORTED};
 use crate::bim::{BimFilterWire, BimQueryResponse, BIM_DEFAULT_LIMIT, BIM_UNSUPPORTED};
+use crate::capture::{
+    CaptureResponse, CAPTURE_KIND, CAPTURE_UNSUPPORTED, FULL_CAPTURE_KIND, FULL_CAPTURE_UNSUPPORTED,
+};
 use crate::display::{DisplayResponse, DISPLAY_KIND, DISPLAY_UNSUPPORTED};
 use crate::match_photo::{MatchPhotoResponse, MATCH_PHOTO_KIND, MATCH_PHOTO_UNSUPPORTED};
 use crate::material::{MaterialsResponse, MATERIALS_KIND, MATERIALS_UNSUPPORTED};
@@ -124,6 +127,11 @@ pub enum HostReadRequest {
     Materials,
     /// `kind: "textures"` — the open document's base-colour texture library.
     Textures,
+    /// `kind: "capture"` — the current CAD-layer frame as PNG bytes. No fields.
+    Capture,
+    /// `kind: "fullCapture"` — the CAD layer plus the carrier's WebView/UI layer,
+    /// composited into one PNG. No fields.
+    FullCapture,
 }
 
 impl HostReadRequest {
@@ -141,6 +149,8 @@ impl HostReadRequest {
             Self::Overlays => OVERLAYS_KIND,
             Self::Materials => MATERIALS_KIND,
             Self::Textures => TEXTURES_KIND,
+            Self::Capture => CAPTURE_KIND,
+            Self::FullCapture => FULL_CAPTURE_KIND,
         }
     }
 }
@@ -176,6 +186,10 @@ pub enum HostReadAnswer {
     Materials(MaterialsResponse),
     /// `kind: "textures"` — the document texture library.
     Textures(TexturesResponse),
+    /// `kind: "capture"` — the current CAD frame as PNG bytes.
+    Capture(CaptureResponse),
+    /// `kind: "fullCapture"` — the composited window frame as PNG bytes.
+    FullCapture(CaptureResponse),
 }
 
 /// Serialize a request as `{"kind": ..., <fields>}`.
@@ -247,6 +261,16 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("kind", TEXTURES_KIND)?;
                 state.end()
             }
+            Self::Capture => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 1)?;
+                state.serialize_field("kind", CAPTURE_KIND)?;
+                state.end()
+            }
+            Self::FullCapture => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 1)?;
+                state.serialize_field("kind", FULL_CAPTURE_KIND)?;
+                state.end()
+            }
         }
     }
 }
@@ -292,11 +316,14 @@ impl<'de> Deserialize<'de> for HostReadRequest {
             OVERLAYS_KIND => Ok(Self::Overlays),
             MATERIALS_KIND => Ok(Self::Materials),
             TEXTURES_KIND => Ok(Self::Textures),
+            CAPTURE_KIND => Ok(Self::Capture),
+            FULL_CAPTURE_KIND => Ok(Self::FullCapture),
             other => Err(serde::de::Error::custom(format!(
                 "{HOST_READ_UNKNOWN_KIND}: `kind` {other:?} is not one of [{BIM_QUERY_KIND:?}, \
                  {PARAM_LIST_KIND:?}, {MECHANICAL_TREE_KIND:?}, {ACTION_RECORDER_KIND:?}, \
                  {SCENES_KIND:?}, {DISPLAY_KIND:?}, {OUTLINER_KIND:?}, {MATCH_PHOTO_KIND:?}, \
-                 {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}]"
+                 {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}, {CAPTURE_KIND:?}, \
+                 {FULL_CAPTURE_KIND:?}]"
             ))),
         }
     }
@@ -372,6 +399,8 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::Overlays => OVERLAYS_UNSUPPORTED.to_string(),
         HostReadRequest::Materials => MATERIALS_UNSUPPORTED.to_string(),
         HostReadRequest::Textures => TEXTURES_UNSUPPORTED.to_string(),
+        HostReadRequest::Capture => CAPTURE_UNSUPPORTED.to_string(),
+        HostReadRequest::FullCapture => FULL_CAPTURE_UNSUPPORTED.to_string(),
     }
 }
 

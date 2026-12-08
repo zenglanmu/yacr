@@ -2089,7 +2089,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `ACISOUT` | **部分实现（具名拒绝）**：`acisout.unsupported: ACIS (SAT) export is not implemented` | 不写库/不升修订/不入历史 |
 | `BMPOUT` | **部分实现（具名拒绝）**：`bmpout.unsupported: raster BMP export is not implemented; use PLOT for vector SVG/PDF` | 不写库/不升修订/不入历史 |
 | `JPGOUT` | **部分实现（具名拒绝）**：`jpgout.unsupported: raster JPEG export is not implemented; use PLOT for vector SVG/PDF` | 不写库/不升修订/不入历史 |
-| `PNGOUT` | **部分实现（具名拒绝）**：`pngout.unsupported: raster PNG export is not implemented; use PLOT for vector SVG/PDF` | 不写库/不升修订/不入历史 |
+| `PNGOUT` | **部分实现（具名拒绝）**：`pngout.unsupported: raster PNG export is not implemented; use CAPTURE (or PLOT with a .png target) for the current viewport, PLOT for vector SVG/PDF` | 不写库/不升修订/不入历史 |
 | `TIFOUT` | **部分实现（具名拒绝）**：`tifout.unsupported: raster TIFF export is not implemented; use PLOT for vector SVG/PDF` | 不写库/不升修订/不入历史 |
 | `WMFIN` | **部分实现（具名拒绝）**：`wmfin.unsupported: Windows metafile import is not implemented` | 不写库/不升修订/不入历史 |
 | `WMFOUT` | **部分实现（具名拒绝）**：`wmfout.unsupported: Windows metafile export is not implemented` | 不写库/不升修订/不入历史 |
@@ -2751,7 +2751,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `RSCRIPT` | **部分实现（具名拒绝）**：`rscript.unsupported: no script-file engine` | 不写库/不升修订/不入历史 |
 | `SCRIPTCALL` | **部分实现（具名拒绝）**：`scriptcall.unsupported: no script-file engine` | 不写库/不升修订/不入历史 |
 | `RTUCS` | **部分实现（具名拒绝）**：`rtucs.unsupported: no dynamic UCS model` | 不写库/不升修订/不入历史 |
-| `SAVEIMG` | **部分实现（具名拒绝）**：`saveimg.unsupported: raster image export is host-owned; this command layer has no file handle (use PLOT PNG)` | 不写库/不升修订/不入历史 |
+| `SAVEIMG` | **部分实现（具名拒绝）**：`saveimg.unsupported: raster image export is host-owned; this command layer has no file handle (use CAPTURE / PLOT PNG)` | 不写库/不升修订/不入历史 |
 | `SAVETOWEBMOBILE` | **部分实现（具名拒绝）**：`savetowebmobile.unsupported: no Autodesk Account (web/mobile) file-exchange model` | 不写库/不升修订/不入历史 |
 | `STANDARDS` | **部分实现（具名拒绝）**：`standards.unsupported: no CAD standards (DWS) model` | 不写库/不升修订/不入历史 |
 | `TRACEBACK` | **部分实现（具名拒绝）**：`traceback.unsupported: no collaboration trace model` | 不写库/不升修订/不入历史 |

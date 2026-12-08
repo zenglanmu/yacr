@@ -21,9 +21,11 @@ pub use resources::{
     RESOURCE_BUDGET_TOTAL_BYTES,
 };
 
+mod capture_outcome;
 mod export_ymodel;
 mod plot_outcome;
 mod poll_pending_save;
+pub(crate) use capture_outcome::CaptureOutcome;
 pub(crate) use plot_outcome::{
     unix_seconds_now, PlotOutcome, SaveFailure, SaveOutcome, YmodelSaveOutcome,
 };

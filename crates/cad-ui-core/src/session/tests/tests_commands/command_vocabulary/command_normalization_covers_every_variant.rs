@@ -12,11 +12,12 @@ pub(crate) fn command_normalization_covers_every_variant() {
     assert_eq!(normalize_command("export"), Some(CommandId::Export));
     assert_eq!(normalize_command("PLOT"), Some(CommandId::PlotDrawing));
     assert_eq!(normalize_command("PRINT"), Some(CommandId::PlotDrawing));
+    assert_eq!(normalize_command("CAPTURE"), Some(CommandId::CaptureFrame));
     // Contract: `canonical_selector` is an exhaustive `match` over `CommandId` with no wildcard arm, so a new variant cannot be added
     // without a selector here. Each variant must then appear in
     // `COMMAND_TABLE` exactly once (no missing row, no duplicate mapping).
     assert_eq!(
-        EXPECTED_COMMAND_COUNT, 321,
+        EXPECTED_COMMAND_COUNT, 322,
         "the cad_app CommandId set changed; update COMMAND_TABLE and this contract"
     );
     assert_eq!(ALL_COMMAND_IDS.len(), EXPECTED_COMMAND_COUNT);

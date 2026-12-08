@@ -77,6 +77,36 @@ export interface SelectionSet {
   getObjectIds(): readonly ObjectId[];
 }
 
+/** One camera projection, mirroring the host's `cad_set_view` shape. */
+export type CameraProjection =
+  | { readonly kind: 'orthographic'; readonly scale: number }
+  | { readonly kind: 'perspective'; readonly verticalFovRadians: number };
+
+/**
+ * The view camera, in the exact shape `cad_set_view` accepts.
+ *
+ * `mode` is the session's own view mode (`'2d' | '3d'`), and `projection`
+ * carries the orthographic scale or the perspective vertical FOV. A read answer
+ * can be passed back to `setCamera` unchanged.
+ */
+export interface Camera {
+  readonly eye: readonly [number, number, number];
+  readonly target: readonly [number, number, number];
+  readonly up: readonly [number, number, number];
+  readonly projection: CameraProjection;
+  readonly mode: '2d' | '3d';
+}
+
+/** One captured CAD-layer frame: lossless PNG bytes plus pixel dimensions. */
+export interface CapturedImage {
+  /** Physical-pixel width of the captured frame. */
+  readonly width: number;
+  /** Physical-pixel height of the captured frame. */
+  readonly height: number;
+  /** Lossless PNG bytes, base64 (standard alphabet, padded). */
+  readonly pngBase64: string;
+}
+
 /** Build a selection set from ids the host returned (no wire involved). */
 export function selectionSet(ids: readonly ObjectId[]): SelectionSet {
   const frozen = Object.freeze([...ids]);
@@ -207,6 +237,31 @@ export interface Editor {
    * call, never a fabricated selection).
    */
   setSelection(objectIds: readonly ObjectId[]): Promise<number>;
+  /**
+   * The authoritative view camera (read lane).
+   *
+   * Returns the same eye/target/up/projection/mode object `setCamera` accepts.
+   * A host with no document refuses `cad_api.no_document`, never a fabricated
+   * default camera.
+   */
+  getCamera(): Promise<Camera>;
+  /**
+   * Place the view camera (submit lane).
+   *
+   * The host validates the placement through the same typed-view parser
+   * `cad_set_view` uses, so an invalid projection/mode pair is refused by name
+   * and the camera is left unchanged.
+   */
+  setCamera(camera: Camera): Promise<void>;
+  /**
+   * Capture the current CAD-layer frame as a lossless PNG (submit lane).
+   *
+   * This is an explicit one-shot readback on the host's owner thread — the image
+   * is the viewport (base scene + transient overlay), not a paper-space plot.
+   * `width`/`height` are physical pixels. A missing document or frame is an
+   * explicit refusal, never an empty image.
+   */
+  capture(): Promise<CapturedImage>;
 }
 
 type Answer = Readonly<Record<string, unknown>>;
@@ -247,6 +302,64 @@ function readObjectIds(record: Answer): readonly ObjectId[] {
     }
     return objectId(entry);
   });
+}
+
+function readTriple(record: Answer, field: string): readonly [number, number, number] {
+  const value = record[field];
+  if (!Array.isArray(value) || value.length !== 3) {
+    throw invalidArgument(`bridge.answer.${field}`);
+  }
+  const [x, y, z] = value;
+  for (const component of [x, y, z]) {
+    if (typeof component !== 'number' || !Number.isFinite(component)) {
+      throw invalidArgument(`bridge.answer.${field}`);
+    }
+  }
+  return [x as number, y as number, z as number];
+}
+
+/** Decode the `{camera: …}` answer into the shared camera shape. */
+function readCamera(answer: unknown): Camera {
+  const record = requireAnswerObject(answer, 'bridge.answer');
+  const camera = requireAnswerObject(record['camera'], 'bridge.answer.camera');
+  const mode = camera['mode'];
+  if (mode !== '2d' && mode !== '3d') throw invalidArgument('bridge.answer.camera.mode');
+  const projection = requireAnswerObject(
+    camera['projection'],
+    'bridge.answer.camera.projection',
+  );
+  const kind = projection['kind'];
+  let decoded: CameraProjection;
+  if (kind === 'orthographic') {
+    decoded = { kind, scale: requireNumber(projection, 'scale') };
+  } else if (kind === 'perspective') {
+    decoded = {
+      kind,
+      verticalFovRadians: requireNumber(projection, 'verticalFovRadians'),
+    };
+  } else {
+    throw invalidArgument('bridge.answer.camera.projection.kind');
+  }
+  return {
+    eye: readTriple(camera, 'eye'),
+    target: readTriple(camera, 'target'),
+    up: readTriple(camera, 'up'),
+    projection: decoded,
+    mode,
+  };
+}
+
+/** Decode one capture answer; a non-PNG/absent body is refused by field. */
+function readCapture(answer: unknown): CapturedImage {
+  const record = requireAnswerObject(answer, 'bridge.answer');
+  const width = requireNumber(record, 'width');
+  const height = requireNumber(record, 'height');
+  if (!Number.isSafeInteger(width) || width <= 0) throw invalidArgument('bridge.answer.width');
+  if (!Number.isSafeInteger(height) || height <= 0) {
+    throw invalidArgument('bridge.answer.height');
+  }
+  const pngBase64 = requireString(record, 'pngBase64');
+  return { width, height, pngBase64 };
 }
 
 /** The wire parameters a prompt can carry; every field is optional. */
@@ -415,6 +528,25 @@ export function createEditor(wire: CadApiWire, options: EditorOptions = {}): Edi
         throw invalidArgument('bridge.answer.selected');
       }
       return selected;
+    },
+    async getCamera(): Promise<Camera> {
+      const answer = await wire.call('EditorInput', 'editor.camera', {});
+      return readCamera(answer);
+    },
+    async setCamera(camera: Camera): Promise<void> {
+      if (typeof camera !== 'object' || camera === null) throw invalidArgument('camera');
+      // The body is the camera itself; the host validates the projection/mode
+      // pair through the shared typed-view parser and refuses by name.
+      await wire.submit('EditorInput', 'editor.setCamera', {
+        eye: camera.eye,
+        target: camera.target,
+        up: camera.up,
+        projection: camera.projection,
+        mode: camera.mode,
+      });
+    },
+    async capture(): Promise<CapturedImage> {
+      return readCapture(await wire.submit('EditorInput', 'editor.capture', {}));
     },
   };
 }

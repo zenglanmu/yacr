@@ -134,6 +134,9 @@ export type {
 
 export { PromptStatus, selectionSet } from './editor-input.ts';
 export type {
+  Camera,
+  CameraProjection,
+  CapturedImage,
   Editor,
   PromptDoubleOptions,
   PromptEntityOptions,

@@ -24,6 +24,7 @@ export const CAPABILITY_GATES: Readonly<Record<string, CapabilityGate>> = Object
   SAVEAS: 'canSave',
   QSAVE: 'canSave',
   PLOT: 'canPlot',
+  CAPTURE: 'canPlot',
   EXPORT: 'canSave',
   PRINT: 'canPlot',
 });

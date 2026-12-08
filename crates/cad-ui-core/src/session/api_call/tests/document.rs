@@ -52,6 +52,7 @@ pub(crate) fn snapshot() -> CadApiSnapshot {
         document: Some(document()),
         symbol_tables: Some(Ok(tables())),
         selection: vec!["12".to_string(), "13".to_string()],
+        camera: None,
     }
 }
 pub(crate) fn no_document_snapshot() -> CadApiSnapshot {
@@ -59,6 +60,7 @@ pub(crate) fn no_document_snapshot() -> CadApiSnapshot {
         document: None,
         symbol_tables: None,
         selection: Vec::new(),
+        camera: None,
     }
 }
 /// One call without parameters (the active-document read's shape).
@@ -309,6 +311,7 @@ pub(crate) fn the_symbol_tables_relay_a_failed_layer_projection() {
         document: Some(document()),
         symbol_tables: Some(Err("layer.projection_failed: boom".to_string())),
         selection: Vec::new(),
+        camera: None,
     };
     let parameters = json!({ "database": "7" });
     let outcome = dispatch_api_call(
@@ -329,6 +332,7 @@ pub(crate) fn a_snapshot_without_a_projection_is_named() {
         document: Some(document()),
         symbol_tables: None,
         selection: Vec::new(),
+        camera: None,
     };
     let parameters = json!({ "database": "7" });
     let outcome = dispatch_api_call(

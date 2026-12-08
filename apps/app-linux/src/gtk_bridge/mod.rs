@@ -48,6 +48,7 @@ use gtk::prelude::*;
 
 use crate::wayland_surface::WaylandSurface;
 
+mod capture;
 mod native;
 mod owner;
 mod pinch;
@@ -57,6 +58,7 @@ mod stacking_regression;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use capture::full_capture_png;
 pub(crate) use native::wayland_aligned_buffer_size;
 
 use native::NativeHandles;

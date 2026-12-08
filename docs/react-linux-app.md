@@ -503,6 +503,32 @@ wasm(WebGL2) 会话。本会话里 X11 抓屏（`ffmpeg -f x11grab`、`gnome-scr
 **禁止**软件渲染冒充真实 GPU；无真实显示时非零退出；截图仅本地保存，不代表视觉正确性。
 ScreenCast 帧为**整屏合成**（`RecordMonitor`），会含桌面上其它窗口。
 
+### 应用内整窗截图（测试契约，2026-12-08）
+
+如果只需要**应用内容区**（CAD 层 + React UI，不含 OS 标题栏/桌面其它窗口），不需要系统截图
+工具，也不需要解锁屏幕，用应用内合成路径：
+
+```bash
+bash scripts/capture-full.sh \
+  --dwg fixtures/unpublic/test-hatch-render.dwg \
+  --out /tmp/opencode/yacr-full.png --at 20
+```
+
+- `cad_capture_full` 是共享 host-read：`{ width, height, pngBase64 }`；
+- Linux `native-below`：Rust CAD 回读 + **WebKitGTK `WebView::snapshot(Visible,
+  TRANSPARENT_BACKGROUND)`**，按 DOM rect 把 CAD 放到 UI 下面合成；不读桌面 framebuffer；
+- 脚本只证明「真实打开文件 → 写出合法 PNG」：校验 PNG 签名和
+  `[probe] full capture: wrote=`，**不**声称视觉正确；人工/Observer 复核仍必需；
+- 输出是 **WebView 内容区**（物理像素；本次 1853×1011），不是整屏/多窗口证据；整屏证据继续用
+  `collect-evidence.sh` 的 Mutter ScreenCast；
+- X11/XWayland（`dom-canvas`）、Windows/macOS/Android 目前按
+  `unsupported-runtime: fullCapture` 显式拒绝（各自的 WebView snapshot API 尚未接线）；
+- 2026-12-08 实跑：`fixtures/unpublic/test-hatch-render.dwg` → 1853×1011、494135 B、
+  sha256 `d8464dd5548661ca833bc8647051f2a141963f88fc4053751984603cc22c7645`；UI ribbon、
+  命令行、状态栏与 CAD 视口对齐；图纸缺少 BMP 的 `resource.missing` 是图纸自身诊断。
+  两次独立运行字节一致（同一输入/布局）。
+- 静态契约：`python3 scripts/test-capture-full.py`（由 CI core-quality 执行）。
+
 ### 本轮 DOM-on-top 生产证据（2026-10-23，有界）
 
 见 [`docs/validation-dom-on-top-production-2026-10-23.md`](validation-dom-on-top-production-2026-10-23.md)：

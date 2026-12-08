@@ -24,6 +24,7 @@ use std::sync::Arc;
 
 use crate::action_recorder::ActionRecorderSnapshot;
 use crate::bim::{BimFilterWire, BimQueryRequest, BimQueryResponse};
+use crate::capture::{CaptureResponse, FULL_CAPTURE_UNSUPPORTED};
 use crate::display::DisplayResponse;
 use crate::host_read::{
     HostReadAnswer, HostReadHost, HostReadRequest, HostReadSeam, HostReads, HOST_READ_UNKNOWN_KIND,
@@ -68,6 +69,12 @@ impl CadSession {
             HostReadRequest::Overlays => Ok(HostReadAnswer::Overlays(self.overlays())),
             HostReadRequest::Materials => Ok(HostReadAnswer::Materials(self.materials())),
             HostReadRequest::Textures => Ok(HostReadAnswer::Textures(self.textures())),
+            HostReadRequest::Capture => Ok(HostReadAnswer::Capture(self.capture_frame()?)),
+            // The session owns the CAD layer, not the carrier's WebView/UI. A
+            // carrier that can snapshot its UI (Linux native-below) intercepts
+            // this request before the session; every other carrier keeps this
+            // stable refusal instead of returning a CAD-only image as "full".
+            HostReadRequest::FullCapture => Err(FULL_CAPTURE_UNSUPPORTED.to_string()),
         }
     }
 }
@@ -126,6 +133,24 @@ impl CadSession {
     pub fn textures(&self) -> TexturesResponse {
         TexturesResponse::from_host(self.core.textures())
     }
+
+    /// The current CAD-layer frame as lossless PNG bytes.
+    ///
+    /// One explicit readback on the owner thread: it publishes any prepared
+    /// scene, renders the current view if dirty and reads the presented target
+    /// back. A missing document/frame is the host's own explicit refusal, never
+    /// an empty image.
+    pub fn capture_frame(&self) -> Result<CaptureResponse, String> {
+        let frame = self
+            .core
+            .capture_frame_png()
+            .map_err(|error| crate::session::cad_error_text(&error))?;
+        Ok(CaptureResponse::from_png(
+            frame.width,
+            frame.height,
+            &frame.png,
+        ))
+    }
 }
 
 impl<'a> QueueReads<'a> {
@@ -174,7 +199,9 @@ pub fn bim_query(
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a BIM query"
         )),
     }
@@ -198,7 +225,9 @@ pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a parameter list"
         )),
     }
@@ -222,7 +251,9 @@ pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, 
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an action-recorder read"
         )),
     }
@@ -247,7 +278,9 @@ pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a scenes read"
         )),
     }
@@ -265,7 +298,9 @@ pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, 
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a mechanical tree"
         )),
     }
@@ -288,7 +323,9 @@ pub fn display(reads: &dyn HostReads) -> Result<DisplayResponse, String> {
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a display read"
         )),
     }
@@ -311,7 +348,9 @@ pub fn outliner(reads: &dyn HostReads) -> Result<OutlinerResponse, String> {
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an outliner read"
         )),
     }
@@ -334,7 +373,9 @@ pub fn match_photo(reads: &dyn HostReads) -> Result<MatchPhotoResponse, String> 
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a match-photo read"
         )),
     }
@@ -357,7 +398,9 @@ pub fn overlays(reads: &dyn HostReads) -> Result<OverlaysResponse, String> {
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an overlays read"
         )),
     }
@@ -394,8 +437,39 @@ pub fn materials(reads: &dyn HostReads) -> Result<MaterialsResponse, String> {
         | HostReadAnswer::Outliner(_)
         | HostReadAnswer::MatchPhoto(_)
         | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Textures(_) => Err(format!(
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a materials read"
+        )),
+    }
+}
+
+/// `cad_capture`: the current CAD-layer frame as PNG bytes.
+///
+/// One request-carrying read over the shared seam; the session's handler is
+/// [`CadSession::capture_frame`]. A carrier without a capture lane answers
+/// [`crate::capture::CAPTURE_UNSUPPORTED`], never an empty image.
+pub fn capture(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
+    match reads.host_read(&HostReadRequest::Capture)? {
+        HostReadAnswer::Capture(response) => Ok(response),
+        _ => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a capture read"
+        )),
+    }
+}
+
+/// `cad_capture_full`: the CAD layer plus the carrier's WebView/UI layer,
+/// composited into one PNG.
+///
+/// A carrier without a UI-snapshot lane answers
+/// [`crate::capture::FULL_CAPTURE_UNSUPPORTED`], never a CAD-only image labelled
+/// as the full window.
+pub fn capture_full(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
+    match reads.host_read(&HostReadRequest::FullCapture)? {
+        HostReadAnswer::FullCapture(response) => Ok(response),
+        _ => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a full-capture read"
         )),
     }
 }

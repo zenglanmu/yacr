@@ -104,6 +104,9 @@ export const IMPLEMENTED_OPERATIONS: readonly string[] = [
   'EditorInput.editor.selectAll',
   'EditorInput.editor.currentSelection',
   'EditorInput.editor.setSelection',
+  'EditorInput.editor.camera',
+  'EditorInput.editor.setCamera',
+  'EditorInput.editor.capture',
 ];
 
 /** First poll delay; doubles per attempt. */
@@ -116,13 +119,16 @@ const DEFAULT_MAX_POLLS = 160;
 const TOTAL_TIMEOUT_MS = 5000;
 /** How long a prompt may wait for the user (ten minutes). */
 const PROMPT_TIMEOUT_MS = 10 * 60 * 1000;
+/** A frame capture renders and reads the GPU target back; give it more room. */
+const CAPTURE_TIMEOUT_MS = 60 * 1000;
 
 /**
  * The editor operations that wait for a human.
  *
  * `selectAll` is immediate on the host, but it is answered on the same lane as the
- * prompts and costs nothing to give the same budget; every other operation is a
- * machine answer that must arrive within {@link TOTAL_TIMEOUT_MS}.
+ * prompts and costs nothing to give the same budget; the camera/capture
+ * operations are machine answers (`capture` gets its own longer budget because it
+ * renders and reads the GPU target back).
  */
 const PROMPT_OPERATIONS: readonly string[] = [
   'editor.getPoint',
@@ -136,6 +142,7 @@ const PROMPT_OPERATIONS: readonly string[] = [
 ];
 
 function timeoutFor(operation: string, deps: CadBridgeDeps): number {
+  if (operation === 'editor.capture') return CAPTURE_TIMEOUT_MS;
   if (!PROMPT_OPERATIONS.includes(operation)) return TOTAL_TIMEOUT_MS;
   return deps.promptTimeoutMs ?? PROMPT_TIMEOUT_MS;
 }
@@ -331,6 +338,7 @@ export function createCadHostBridge(deps: CadBridgeDeps): CadHostBridge {
         case 'DatabaseServices.database.symbolTables':
         case 'DatabaseServices.database.revision':
         case 'EditorInput.editor.currentSelection':
+        case 'EditorInput.editor.camera':
           return (await callHost(deps, request)) as Result;
         default:
           throw adapterMissing(request.namespace, request.operation);

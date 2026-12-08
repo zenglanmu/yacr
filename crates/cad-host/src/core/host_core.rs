@@ -64,6 +64,11 @@ pub struct HostCore {
     /// for every other purpose: the chosen target's extension is then the only
     /// dispatch authority. Consumed by the one `SaveExport` poll it belongs to.
     pub(crate) pending_export_format: Rc<RefCell<Option<&'static str>>>,
+    /// Whether the in-flight `SavePurpose::Plot` interaction is a **current-frame
+    /// capture** (`CAPTURE`) rather than a vector plot. It lets the one save
+    /// funnel keep its existing purpose/filter while choosing the capture writer
+    /// and the `capture.*` status wording; consumed by the same poll.
+    pub(crate) pending_capture_only: Rc<Cell<bool>>,
     /// Path of the drawing being opened (or already open), used to resolve its
     /// sibling raster images. Armed only on a **successful** open.
     pub(crate) drawing_path: Rc<RefCell<Option<PathBuf>>>,

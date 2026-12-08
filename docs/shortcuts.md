@@ -137,7 +137,8 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `CLOSE` | 宿主（关闭当前图纸并回到开始页；无未保存提示/多文档） | 否 | — |
 | `SAVE` | 宿主（保存为原生 `.ymodel`） | 否 | `QSAVE`、`SAVEAS` |
 | `EXPORT` | 宿主（导出为其它格式；目标扩展名决定写出器。参数形式 `EXPORT <token>`（ADR-0052）：`DXF` `DWG` `STL` `OBJ` `PLY` `OFF` `COFF` `IFC` `SKP` `GLB` `GLTF`，建议该格式的名字；目标扩展名不符按 `export.format_mismatch` 拒绝） | 否 | — |
-| `PLOT` | 宿主（矢量导出 SVG/PDF） | 否 | `PRINT` |
+| `PLOT` | 宿主（矢量导出 SVG/PDF；`.png` 目标改为当前 CAD 画面截图） | 否 | `PRINT` |
+| `CAPTURE` | 宿主（当前 CAD 层画面导出 PNG；需 `canPlot`/已打开图纸；同一保存对话框） | 否 | — |
 | `SWITCH2D3D` | 观察（2D 俯视 ↔ 3D 透视切换；切回 2D 恢复保存的相机） | 否 | — |
 | `PROJECTION` | 观察（透视/正交切换） | 否 | — |
 | `MODEL` | 空间（payload-free 切到模型空间；复用 `SPACE MODEL` 的校验 + 自动取景，Model 标签页走同一命令） | 否 | — |
@@ -217,7 +218,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
   `interaction.orthoEnabled`），启动与每次权威换图后重新施加；
   未设置时保持会话默认（**关**）。与 `SNAP` 一样，设置写入只在活值不同时派发切换命令。
 - `COPYCLIP` 是**只读**捕获，Viewer 亦可用；`CUTCLIP`/`PASTECLIP` 为 work-only。
-- `OPEN`/`NEW`/`CLOSE`/`SAVE`/`PLOT` 为**宿主自有**：宿主未提供能力时命令层返回显式 `Unsupported`
+- `OPEN`/`NEW`/`CLOSE`/`SAVE`/`PLOT`/`CAPTURE` 为**宿主自有**：宿主未提供能力时命令层返回显式 `Unsupported`
   （不会静默 no-op）。
 - 别名：**唯一权威**是 `crates/cad-ui-core/src/session/commands.rs::COMMAND_ALIASES`（**67** 行），
   本页 §2b 是它的转写。旧文档引用的旧 UI crate 别名/同义词/未实现命令三张表**已随早期桌面 UI 退役删除**，
@@ -493,7 +494,7 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
   一个插入点参照（沿用剪贴板基点，无基点时世界原点），一条事务/一步撤销；**不是** OS 剪贴板，也不写
   `*U` 匿名块。块成员/图纸空间条目按名拒绝。
 - **导出**：`SAVE` 是**有损 DXF 另存**（`Partial`，记录每次转换/丢弃），**不是** DWG 往返保存；
-  `PLOT` 为矢量 SVG/PDF 导出。**真实图纸上的导出兼容性未验证**。
+  `PLOT` 为矢量 SVG/PDF 导出，`CAPTURE` 为当前 CAD 画面 PNG 截图。**真实图纸上的导出兼容性未验证**。
 - 任何未支持的能力都返回显式 `Unsupported`/`Partial` 或稳定诊断码，**绝不**把失败改写成空成功。
 
 ---

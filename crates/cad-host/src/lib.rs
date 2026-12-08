@@ -48,7 +48,7 @@ use cad_engine::{
         SharedRequestResult, SnapHint, StatusArgument, StatusMessage, SubmissionReceipt,
     },
     queue::RequestQueue,
-    render::{FogSnapshot, OverlayVisibility, RenderSessionHandle, ViewSnapshot},
+    render::{CapturedPng, FogSnapshot, OverlayVisibility, RenderSessionHandle, ViewSnapshot},
 };
 use cad_platform::{
     ConfigLoad, ConfigStore, FileTarget, HostCapabilities, PlatformFiles, SavePurpose,

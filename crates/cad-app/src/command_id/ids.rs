@@ -12,6 +12,9 @@ pub enum CommandId {
     CloseDrawing,
     /// Host-owned (no file chooser): a platform host exports SVG/PDF.
     PlotDrawing,
+    /// Host-owned (no file chooser): capture the current CAD layer frame as a
+    /// PNG (the viewport image, not the paper-space vector plot).
+    CaptureFrame,
     /// Host-owned (no file chooser): a platform host saves the native `.ymodel`
     /// archive (ADR-0041 D1). Never a lossy export.
     SaveDrawingAs,

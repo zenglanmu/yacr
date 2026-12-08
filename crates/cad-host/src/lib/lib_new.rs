@@ -68,6 +68,7 @@ impl HostCore {
             document_ready: Rc::new(Cell::new(true)),
             pending_save: Rc::new(RefCell::new(None)),
             pending_export_format: Rc::new(RefCell::new(None)),
+            pending_capture_only: Rc::new(Cell::new(false)),
             drawing_path: Rc::new(RefCell::new(None)),
             source_target: Rc::new(RefCell::new(None)),
             archive: Rc::new(RefCell::new(None)),

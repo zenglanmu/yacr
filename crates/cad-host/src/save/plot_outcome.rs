@@ -107,17 +107,21 @@ impl HostCore {
     /// (the browser synthesizes the download target in `begin_save`) clears the
     /// flag during [`Self::drain_files`], so the export must run now to keep the
     /// whole download in the same gesture as the click.
-    fn finish_or_wait_save(&self, purpose: SavePurpose) -> CadResult<()> {
+    pub(crate) fn finish_or_wait_save(&self, purpose: SavePurpose) -> CadResult<()> {
         if self.save_pending.get() {
             // The picker-waiting line is the pre-write status the user sees while
             // choosing a target. SAVE and EXPORT are different intents, so each
             // names its own line rather than reusing the vector plot's.
-            let waiting = match purpose {
-                SavePurpose::Plot => "plot.picker_waiting",
-                SavePurpose::SaveExport => "export.picker_waiting",
-                // No ymodel-specific catalog line exists yet; the shared
-                // "choose where to save" line is the closest existing key.
-                SavePurpose::SaveYmodel => "save.picker_waiting",
+            let waiting = if purpose == SavePurpose::Plot && self.pending_capture_only.get() {
+                "capture.picker_waiting"
+            } else {
+                match purpose {
+                    SavePurpose::Plot => "plot.picker_waiting",
+                    SavePurpose::SaveExport => "export.picker_waiting",
+                    // No ymodel-specific catalog line exists yet; the shared
+                    // "choose where to save" line is the closest existing key.
+                    SavePurpose::SaveYmodel => "save.picker_waiting",
+                }
             };
             self.set_catalog_status(waiting, &[])?;
             return Ok(());

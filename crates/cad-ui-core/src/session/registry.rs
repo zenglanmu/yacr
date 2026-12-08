@@ -197,6 +197,15 @@ macro_rules! cad_wire_registry {
             // path. A carrier with no lane answers `unsupported-runtime: materials`.
             @row(shared, reads, NoArgs, cad_materials, { }, $crate::material::MaterialsResponse, { $crate::session::host_read::materials(reads) })
             @row(shared, reads, NoArgs, cad_textures, { }, $crate::texture::TexturesResponse, { $crate::session::host_read::textures(reads) })
+            // The current CAD-layer frame as lossless PNG bytes (base64 on the
+            // JSON wire). One explicit one-shot readback: tests and plugins ask
+            // for it instead of taking an OS screenshot. Not a drawing command:
+            // absent from `cad_commands`.
+            @row(shared, reads, NoArgs, cad_capture, { }, $crate::capture::CaptureResponse, { $crate::session::host_read::capture(reads) })
+            // The full-window composite: CAD layer + carrier WebView/UI layer.
+            // Linux native-below serves it from the GTK/WebKit snapshot path;
+            // every other carrier answers `unsupported-runtime: fullCapture`.
+            @row(shared, reads, NoArgs, cad_capture_full, { }, $crate::capture::CaptureResponse, { $crate::session::host_read::capture_full(reads) })
             // The action-recorder state (ADR-0056): one request-carrying read
             // (`kind: "actionRecorder"`, no fields) over the same seam. A
             // carrier with no named-file bridge answers its own

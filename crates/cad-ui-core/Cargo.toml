@@ -42,6 +42,10 @@ serde.workspace = true
 # never truncated), so the parser cannot live in a host. `serde_json` is pure
 # data, so it adds no platform, toolkit or GPU dependency.
 serde_json.workspace = true
+# CAPTURE's PNG bytes travel in the request-carrying host-read answer, so the
+# shared layer (not a carrier) owns the one base64 spelling every plugin/test
+# client decodes.
+base64.workspace = true
 # `std::time::Instant::now()` panics on wasm32-unknown-unknown; `web-time`
 # re-exports std elsewhere (no-op off wasm). See `src/shell.rs`.
 web-time.workspace = true

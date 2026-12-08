@@ -205,12 +205,14 @@ dependencies = [
  "gtk",
  "libc",
  "pkg-config",
+ "png",
  "pollster",
  "raw-window-handle",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "webkit2gtk",
  "zip",
 ]
 
@@ -1164,6 +1166,7 @@ dependencies = [
 name = "cad-ui-core"
 version = "0.1.22"
 dependencies = [
+ "base64 0.22.1",
  "cad-app",
  "cad-db",
  "cad-domain",

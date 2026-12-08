@@ -58,6 +58,12 @@ cad-kernel-manifold.workspace = true
 gtk.workspace = true
 gdk.workspace = true
 gdkx11.workspace = true
+# WebKitGTK's own `WebView::snapshot` for the UI half of `cad_capture_full`:
+# it renders the WebView into a cairo surface without a system screenshot. The
+# crate is the same 2.0 version Tauri/wry already link.
+webkit2gtk = "2.0"
+# Decode the CAD half of the composite (the renderer returns lossless PNG).
+png.workspace = true
 
 # Native Wayland subsurface bridge (`src/wayland_surface.rs`): borrows the GDK
 # Wayland `wl_display`/toplevel `wl_surface` for the app-owned child surface.
