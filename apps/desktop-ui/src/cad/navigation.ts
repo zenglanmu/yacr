@@ -20,6 +20,8 @@ import {
   ORBIT_SENSITIVITY_MAX_PERCENT,
   ORBIT_SENSITIVITY_MIN_PERCENT,
 } from './orbit.ts';
+import { DEFAULT_PINCH_OPTIONS, normalizePinchOptions } from './pinch-intent.ts';
+import type { PinchOptions } from './pinch-intent.ts';
 
 /**
  * The host's navigation-chrome switches (`cad_status.navigation`): AutoCAD's
@@ -43,6 +45,38 @@ export interface CadNavigationSettings {
    * whole status down.
    */
   readonly orbitSensitivityPercent?: number;
+  /**
+   * Two-finger pan commit threshold in CSS pixels (`2..=48`, default `8`).
+   * Optional and lenient for the same reason as the orbit rate: an older host
+   * omits it, and the pointer binding normalises an unusable value to the
+   * documented default rather than failing the status.
+   */
+  readonly pinchPanDeadzonePx?: number;
+  /** Two-finger zoom commit threshold in CSS pixels (`2..=48`, default `8`). */
+  readonly pinchZoomDeadzonePx?: number;
+  /**
+   * Whether a committed two-finger gesture may switch pan/zoom mid-gesture
+   * (`false` locks it until every finger lifts).
+   */
+  readonly pinchSwitchChannel?: boolean;
+}
+
+/**
+ * The pointer binding's two-finger policy from the status block.
+ *
+ * Absent fields keep the documented defaults; an out-of-range or wrong-typed
+ * value is normalised rather than trusted, because these are comfort settings
+ * and a hand-edited preference must never wedge the gesture.
+ */
+export function pinchOptionsFromNavigation(
+  navigation: CadNavigationSettings | null | undefined,
+): PinchOptions {
+  if (!navigation) return DEFAULT_PINCH_OPTIONS;
+  return normalizePinchOptions({
+    panDeadzonePx: navigation.pinchPanDeadzonePx,
+    zoomDeadzonePx: navigation.pinchZoomDeadzonePx,
+    switchChannel: navigation.pinchSwitchChannel,
+  });
 }
 
 /** Whether a reported sensitivity is usable as-is (finite, `25..=200`). */

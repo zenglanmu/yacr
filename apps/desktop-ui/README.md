@@ -19,7 +19,7 @@ npm run dev     # http://127.0.0.1:1420
 
 | 目录 / 文件 | 职责 |
 |---|---|
-| `src/cad/` | CAD 状态与命令接线、选择集协议、surface 模式、canvas 传输、输入、分区度量、坐标与 3D 视图 |
+| `src/cad/` | CAD 状态与命令接线、选择集协议、surface 模式、canvas 传输、输入（`input.ts`；双指手势由 `pinch-intent.ts` 仲裁为一次只 pan 或只 zoom，缩放锚定在起始中点）、分区度量、坐标与 3D 视图 |
 | `src/cad/cad.ts` | 绘图辅助开关、快捷键映射、工具步骤 / 就绪 / 预选提示与捕捉标签；不再转导出其他模块的符号 |
 | `src/tools/` | 工具参数、开放步骤、文字输入与文字编辑 |
 | `src/commands/` | 命令目录与准入、命令历史（`command-history.ts` 纯规则：命令/拒绝两类条目的有界日志 + `use-command-history.ts` 状态）、命令窗口合流（`command-window.ts`：把宿主 `commandLog` 的输出挂到对应输入行上，弹窗是唯一记录）、消息行文案（`command-message.ts`，行与历史共用同一句）、右键菜单模型、命令行控制器（`command-line-model.ts` 纯规则 + `use-command-line.ts` 状态）、插件提示路由（`plugin-prompt.ts`：`pendingPrompt` 挂起时这一行是答复数据，走 `cad_set_tool_text`，空行 = `CONFIRM`、Esc = `CANCEL`，不经命令准入）、插件消息回声（`plugin-message-echo.ts` 纯模型 + `use-plugin-echo.ts`：读 `src/plugin-api/messages.ts` 的有界缓冲，命令行只显示最新 3 行，不伪造消息） |

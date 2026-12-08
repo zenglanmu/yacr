@@ -237,7 +237,7 @@ test('one touch contact behaves as before: down, coalesced move, up', () => {
   binding.dispose();
 });
 
-test('a second touch contact cancels once, then pinch reports midpoint delta and distance ratio', () => {
+test('a second touch contact cancels once, then a parallel drag is a pure pan', () => {
   const { env, element, frames } = mockEnvironment();
   const inputs = [];
   const binding = bindProbeInput(element, { canStart: () => true, push: input => { inputs.push(input); return true; } }, env);
@@ -253,12 +253,65 @@ test('a second touch contact cancels once, then pinch reports midpoint delta and
   assert.equal(frames.size, 0);
   const afterSecond = inputs.length;
   // Baseline: p1(100,100), p2(200,100) => midpoint (150,100), distance 100.
-  element.emit('pointermove', { pointerId: 2, clientX: 300, clientY: 100, button: -1, pointerType: 'touch' });
-  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 200, y: 100, dx: 50, dy: 0, scale: 2 });
-  element.emit('pointermove', { pointerId: 1, clientX: 200, clientY: 100, button: -1, pointerType: 'touch' });
-  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 250, y: 100, dx: 50, dy: 0, scale: 0.5 });
-  // Neither contact emits a pointer move/up while pinching.
+  // The first contact alone is ambiguous (it changes the distance), so the
+  // arbiter waits for the other contact before committing.
+  element.emit('pointermove', { pointerId: 2, clientX: 220, clientY: 100, button: -1, pointerType: 'touch' });
+  assert.equal(inputs.length, afterSecond, 'one contact alone is not a decision');
+  element.emit('pointermove', { pointerId: 1, clientX: 120, clientY: 100, button: -1, pointerType: 'touch' });
+  // Both contacts moved +20 in parallel: midpoint (170,100), distance 100.
+  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 170, y: 100, dx: 20, dy: 0, scale: 1 });
+  element.emit('pointermove', { pointerId: 2, clientX: 230, clientY: 100, button: -1, pointerType: 'touch' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 175, y: 100, dx: 5, dy: 0, scale: 1 });
+  // Neither contact emits a pointer move/up while pinching, and the pan never
+  // carries a zoom ratio.
   assert.deepEqual(inputs.slice(afterSecond).map(input => input.kind), ['pinch', 'pinch']);
+  binding.dispose();
+});
+
+test('a symmetric two-finger pinch is a pure zoom with a fixed baseline anchor', () => {
+  const { env, element } = mockEnvironment();
+  const inputs = [];
+  const binding = bindProbeInput(element, { canStart: () => true, push: input => { inputs.push(input); return true; } }, env);
+  element.emit('pointerdown', { pointerId: 1, clientX: 100, clientY: 100, button: 0, pointerType: 'touch' });
+  element.emit('pointerdown', { pointerId: 2, clientX: 200, clientY: 100, button: 0, pointerType: 'touch' });
+  const afterSecond = inputs.length;
+  // Baseline: midpoint (150,100), distance 100. One contact alone is ambiguous.
+  element.emit('pointermove', { pointerId: 1, clientX: 80, clientY: 100, button: -1, pointerType: 'touch' });
+  assert.equal(inputs.length, afterSecond, 'the first contact alone is not a decision');
+  element.emit('pointermove', { pointerId: 2, clientX: 220, clientY: 100, button: -1, pointerType: 'touch' });
+  // Distance 140 vs 100, midpoint still (150,100): pure zoom.
+  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 150, y: 100, dx: 0, dy: 0, scale: 1.4 });
+  // An asymmetric continuation moves the midpoint to (170,100), but the zoom
+  // stays anchored at the baseline midpoint and emits no pan.
+  element.emit('pointermove', { pointerId: 2, clientX: 260, clientY: 100, button: -1, pointerType: 'touch' });
+  assert.equal(inputs.at(-1).x, 150);
+  assert.equal(inputs.at(-1).y, 100);
+  assert.equal(inputs.at(-1).dx, 0);
+  assert.equal(inputs.at(-1).dy, 0);
+  assert.equal(inputs.at(-1).scale, 180 / 140);
+  binding.dispose();
+});
+
+test('the binding reads the two-finger policy from its provider', () => {
+  const { env, element } = mockEnvironment();
+  const inputs = [];
+  let options = { panDeadzonePx: 8, zoomDeadzonePx: 30, switchChannel: false };
+  const binding = bindProbeInput(
+    element,
+    { canStart: () => true, push: input => { inputs.push(input); return true; } },
+    env,
+    () => options,
+  );
+  element.emit('pointerdown', { pointerId: 1, clientX: 0, clientY: 0, button: 0, pointerType: 'touch' });
+  element.emit('pointerdown', { pointerId: 2, clientX: 100, clientY: 0, button: 0, pointerType: 'touch' });
+  const afterSecond = inputs.length;
+  // A 10 px distance change is inside the configured 30 px zoom deadzone.
+  element.emit('pointermove', { pointerId: 2, clientX: 110, clientY: 0, button: -1, pointerType: 'touch' });
+  element.emit('pointermove', { pointerId: 1, clientX: -10, clientY: 0, button: -1, pointerType: 'touch' });
+  assert.equal(inputs.length, afterSecond, 'the configured deadzone is honoured');
+  // 40 px crosses it and commits to a pure zoom at the baseline midpoint.
+  element.emit('pointermove', { pointerId: 2, clientX: 130, clientY: 0, button: -1, pointerType: 'touch' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 50, y: 0, dx: 0, dy: 0, scale: 1.4 });
   binding.dispose();
 });
 
@@ -270,6 +323,7 @@ test('pinch end cancels once and ignores the remaining contact until it lifts', 
   element.emit('pointerdown', { pointerId: 2, clientX: 100, clientY: 0, button: 0, pointerType: 'touch' });
   assert.deepEqual(inputs.map(input => input.kind), ['resize', 'pointer_down', 'pointer_cancel']);
   element.emit('pointermove', { pointerId: 2, clientX: 200, clientY: 0, button: -1, pointerType: 'touch' });
+  element.emit('pointermove', { pointerId: 1, clientX: 20, clientY: 0, button: -1, pointerType: 'touch' });
   assert.equal(inputs.at(-1).kind, 'pinch');
   element.emit('pointerup', { pointerId: 1, clientX: 0, clientY: 0, button: 0, pointerType: 'touch' });
   assert.deepEqual(inputs.at(-1), { kind: 'pointer_cancel' });
@@ -287,14 +341,23 @@ test('pinch end cancels once and ignores the remaining contact until it lifts', 
   binding.dispose();
 });
 
-test('a zero pinch baseline distance reports scale 1 instead of dividing by zero', () => {
+test('a zero pinch baseline distance commits to zoom with scale 1 instead of dividing by zero', () => {
   const { env, element } = mockEnvironment();
   const inputs = [];
   const binding = bindProbeInput(element, { canStart: () => true, push: input => { inputs.push(input); return true; } }, env);
   element.emit('pointerdown', { pointerId: 1, clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
   element.emit('pointerdown', { pointerId: 2, clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
+  const afterSecond = inputs.length;
+  // Only the second contact moves; the sample cap commits after three events.
   element.emit('pointermove', { pointerId: 2, clientX: 30, clientY: 10, button: -1, pointerType: 'touch' });
-  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 20, y: 10, dx: 10, dy: 0, scale: 1 });
+  element.emit('pointermove', { pointerId: 2, clientX: 50, clientY: 10, button: -1, pointerType: 'touch' });
+  assert.equal(inputs.length, afterSecond, 'still undecided before the cap');
+  element.emit('pointermove', { pointerId: 2, clientX: 70, clientY: 10, button: -1, pointerType: 'touch' });
+  // A zero baseline has no ratio, so the commit reports the honest "no zoom".
+  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 10, y: 10, dx: 0, dy: 0, scale: 1 });
+  // Later samples are incremental again and keep the baseline anchor.
+  element.emit('pointermove', { pointerId: 2, clientX: 90, clientY: 10, button: -1, pointerType: 'touch' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 10, y: 10, dx: 0, dy: 0, scale: 80 / 60 });
   binding.dispose();
 });
 
@@ -349,8 +412,13 @@ test('a mouse plus touch prefers the touch contact and pinches', () => {
   element.emit('pointerdown', { pointerId: 2, clientX: 100, clientY: 0, button: 0, pointerType: 'touch' });
   assert.deepEqual(inputs.map(input => input.kind), ['resize', 'pointer_down', 'pointer_cancel']);
   // Baseline midpoint (50,0), distance 100; the touch finger drives the pinch.
+  // The mouse never moves, so the sample cap commits the gesture.
+  const afterSecond = inputs.length;
   element.emit('pointermove', { pointerId: 2, clientX: 200, clientY: 0, button: -1, pointerType: 'touch' });
-  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 100, y: 0, dx: 50, dy: 0, scale: 2 });
+  element.emit('pointermove', { pointerId: 2, clientX: 220, clientY: 0, button: -1, pointerType: 'touch' });
+  assert.equal(inputs.length, afterSecond, 'still undecided before the cap');
+  element.emit('pointermove', { pointerId: 2, clientX: 240, clientY: 0, button: -1, pointerType: 'touch' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pinch', x: 50, y: 0, dx: 0, dy: 0, scale: 2.4 });
   // Lifting the finger ends the pinch; the leftover mouse press is not a tap.
   element.emit('pointerup', { pointerId: 2, clientX: 200, clientY: 0, button: 0, pointerType: 'touch' });
   assert.deepEqual(inputs.at(-1), { kind: 'pointer_cancel' });

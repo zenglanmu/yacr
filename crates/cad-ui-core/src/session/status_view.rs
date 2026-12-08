@@ -47,6 +47,13 @@ pub struct CadNavigation {
     pub view_cube_in_3d: bool,
     /// 3D orbit sensitivity as a percentage of the base rate (`100` = base).
     pub orbit_sensitivity_percent: f64,
+    /// Two-finger pan commit threshold in CSS pixels (the same value
+    /// `cad_settings` reports under `pinchPanDeadzonePx`).
+    pub pinch_pan_deadzone_px: u32,
+    /// Two-finger zoom commit threshold in CSS pixels.
+    pub pinch_zoom_deadzone_px: u32,
+    /// Whether a committed two-finger gesture may switch pan/zoom mid-gesture.
+    pub pinch_switch_channel: bool,
 }
 
 impl Default for CadNavigation {
@@ -59,6 +66,9 @@ impl Default for CadNavigation {
             view_cube_in_2d: true,
             view_cube_in_3d: true,
             orbit_sensitivity_percent: cad_host::DEFAULT_ORBIT_SENSITIVITY_PERCENT,
+            pinch_pan_deadzone_px: 8,
+            pinch_zoom_deadzone_px: 8,
+            pinch_switch_channel: false,
         }
     }
 }

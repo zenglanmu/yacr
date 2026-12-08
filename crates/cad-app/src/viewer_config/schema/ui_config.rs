@@ -321,6 +321,28 @@ pub struct InteractionConfig {
     /// on the next drag and there is no session state to seed. Serde rejects an
     /// unknown token by name; the value is never clamped or defaulted here.
     pub orbit_pole_mode: crate::OrbitPoleMode,
+    /// Two-finger gesture arbitration: centroid travel (CSS pixels) that commits
+    /// the gesture to pan. A value outside [`Self::PINCH_DEADZONE_RANGE`] is
+    /// refused by [`ViewerConfig::validate`], never clamped. Read by the chrome's
+    /// pointer binding from `cad_status.navigation`; the host only persists and
+    /// reports it, exactly like the orbit sensitivity.
+    pub pinch_pan_deadzone_px: u32,
+    /// Two-finger gesture arbitration: finger-distance change (CSS pixels) that
+    /// commits the gesture to zoom. Same range and ownership as
+    /// [`Self::pinch_pan_deadzone_px`].
+    pub pinch_zoom_deadzone_px: u32,
+    /// Whether a committed two-finger gesture may switch between pan and zoom
+    /// mid-gesture. `false` (the default) locks the chosen channel until every
+    /// finger lifts; `true` lets a clearly dominant opposite motion re-commit.
+    pub pinch_switch_channel: bool,
+}
+impl InteractionConfig {
+    /// The accepted pinch-deadzone range in CSS pixels (both channels).
+    ///
+    /// Zero would commit on the first jittery sample and a large value would
+    /// swallow a real gesture, so the range is bounded and out-of-range values are
+    /// refused by name in both the schema and the closed settings table.
+    pub const PINCH_DEADZONE_RANGE: std::ops::RangeInclusive<u32> = 2..=48;
 }
 impl Default for InteractionConfig {
     fn default() -> Self {
@@ -336,6 +358,9 @@ impl Default for InteractionConfig {
             left_drag_pans: false,
             orbit_sensitivity_percent: 100.0,
             orbit_pole_mode: crate::OrbitPoleMode::Clamp,
+            pinch_pan_deadzone_px: 8,
+            pinch_zoom_deadzone_px: 8,
+            pinch_switch_channel: false,
         }
     }
 }

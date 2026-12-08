@@ -45,6 +45,16 @@ pub struct HostSettings {
     /// (default), `"free"` or `"roll"`. Read per gesture, so a write is live on
     /// the next drag.
     pub orbit_pole_mode: String,
+    /// Two-finger pan commit threshold in CSS pixels
+    /// (`interaction.pinchPanDeadzonePx`, default `8`, valid `2..=48`). The
+    /// chrome's pointer binding reads it; the host only persists and reports it.
+    pub pinch_pan_deadzone_px: u32,
+    /// Two-finger zoom commit threshold in CSS pixels
+    /// (`interaction.pinchZoomDeadzonePx`, default `8`, valid `2..=48`).
+    pub pinch_zoom_deadzone_px: u32,
+    /// Whether a committed two-finger gesture may switch pan/zoom mid-gesture
+    /// (`interaction.pinchSwitchChannel`, default `false`).
+    pub pinch_switch_channel: bool,
     /// Canonical lower-case `#rrggbb` of the model-space background.
     pub background_model: String,
     /// Canonical lower-case `#rrggbb` of the paper-space background.
@@ -166,6 +176,15 @@ impl HostCore {
             .effective()
             .interaction
             .left_drag_pans;
+        let (pinch_pan_deadzone_px, pinch_zoom_deadzone_px, pinch_switch_channel) = {
+            let store = self.viewer_config.borrow();
+            let interaction = &store.effective().interaction;
+            (
+                interaction.pinch_pan_deadzone_px,
+                interaction.pinch_zoom_deadzone_px,
+                interaction.pinch_switch_channel,
+            )
+        };
         let (acis_version, dxf_version) = {
             let store = self.viewer_config.borrow();
             let export = &store.effective().ui.export;
@@ -251,6 +270,9 @@ impl HostCore {
             left_drag_pans,
             orbit_sensitivity_percent,
             orbit_pole_mode,
+            pinch_pan_deadzone_px,
+            pinch_zoom_deadzone_px,
+            pinch_switch_channel,
             background_model,
             background_paper,
             crosshair_percent,

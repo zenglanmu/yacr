@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { invoke } from '../host/invoke.ts';
 import { bindProbeInput, createInputLane, createSuspendGate } from '../cad/input.ts';
-import type { InputLane, ProbeInputBinding, SuspendGate } from '../cad/input.ts';
+import type { InputLane, PinchOptionsProvider, ProbeInputBinding, SuspendGate } from '../cad/input.ts';
+import { pinchOptionsFromNavigation } from '../cad/navigation.ts';
 import type { FrameLoop } from '../cad/frame-loop.ts';
 import { SURFACE_MODE_DOM_CANVAS } from '../cad/surface.ts';
 import type { SurfaceModeReading } from '../cad/surface.ts';
@@ -72,6 +73,14 @@ export function useShellSession({
   }
 
   const carrierKnown = status !== null;
+  // The pointer binding reads the live two-finger policy from the latest status
+  // block; a ref keeps a poll from re-creating the binding (and cancelling a
+  // gesture in flight) just because the navigation block was republished.
+  const navigationRef = useRef(status?.navigation ?? null);
+  navigationRef.current = status?.navigation ?? null;
+  const pinchOptions = useRef<PinchOptionsProvider>(
+    () => pinchOptionsFromNavigation(navigationRef.current),
+  );
   // Whether the page's own CAD session has answered at least one call. It is set
   // by the transport effect below (the first successful `start`/`resize`), and it
   // is what lets the pointer lane wait for a **live** session instead of sending a
@@ -134,7 +143,7 @@ export function useShellSession({
   useEffect(() => {
     const lane = laneRef.current;
     if (!surfaceNode || !lane) return undefined;
-    const binding = bindProbeInput(surfaceNode, lane);
+    const binding = bindProbeInput(surfaceNode, lane, undefined, pinchOptions.current);
     bindingRef.current = binding;
     // A fresh binding starts accepting: re-assert the reasons that still hold
     // (a remount must not silently resume while text focus or a popup does).

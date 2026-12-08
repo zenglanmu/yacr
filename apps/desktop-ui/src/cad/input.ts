@@ -7,6 +7,8 @@ import { GesturePinch, wheelPinchScale } from './dom-pinch.ts';
 import type { WebKitGestureEvent } from './dom-pinch.ts';
 import { deviceField, pinchPair, shiftField } from './input-fields.ts';
 import type { InputDevice } from './input-fields.ts';
+import { PinchArbiter } from './pinch-intent.ts';
+import type { PinchGeometry, PinchOptions } from './pinch-intent.ts';
 import type { InputLane, QueueInput } from './input-lane.ts';
 import {
   GESTURE_WHEEL_GUARD_MS,
@@ -24,13 +26,6 @@ interface Contact {
   x: number;
   y: number;
   device?: InputDevice;
-}
-
-/** The pinch baseline: midpoint and finger distance in CSS px. */
-interface PinchState {
-  x: number;
-  y: number;
-  distance: number;
 }
 
 /**
@@ -58,7 +53,21 @@ export interface ProbeInputBinding {
   dispose(): void;
 }
 
-export function bindProbeInput(element: HTMLElement, lane: InputLane, env: ProbeEnv = window): ProbeInputBinding {
+/**
+ * The current two-finger gesture policy, read when a pinch begins.
+ *
+ * A provider (not a value) because the carrier's settings arrive after the
+ * binding mounts and may change while it lives; the binding must not re-create
+ * itself (and cancel a gesture) just because an option was edited.
+ */
+export type PinchOptionsProvider = () => (Partial<PinchOptions> | null | undefined);
+
+export function bindProbeInput(
+  element: HTMLElement,
+  lane: InputLane,
+  env: ProbeEnv = window,
+  pinchOptions?: PinchOptionsProvider,
+): ProbeInputBinding {
   // Every pressed contact, keyed by `pointerId`. A single entry is exactly the
   // old single `active` pointer; a second touch/pen contact turns the map into a
   // pinch. `mouse` contacts never pair with `mouse` (the old "second press is
@@ -68,7 +77,12 @@ export function bindProbeInput(element: HTMLElement, lane: InputLane, env: Probe
   // After a pinch ends, its remaining fingers are held until every one lifts:
   // a late move/up must not become a stray pan, box select or tap.
   let ignoring = false;
-  let pinchFrom: PinchState | null = null;
+  // The two pointer ids that own the pinch. A third contact can lift without
+  // changing them; when an owner lifts, the surviving pair re-arms the arbiter.
+  let pinchIds: [number, number] | null = null;
+  // One two-finger gesture is either a pure pan or a pure zoom (see
+  // `pinch-intent.ts`); the host receives only one channel per sample.
+  const pinchArbiter = new PinchArbiter();
   let move: QueueInput | null = null;
   let frame: number | null = null;
   let timer: number | null = null;
@@ -133,27 +147,51 @@ export function bindProbeInput(element: HTMLElement, lane: InputLane, env: Probe
     if (first.done || second.done) return null;
     return [first.value, second.value];
   };
-  const pinchState = (): PinchState | null => {
+  const pairIds = (): [number, number] | null => {
+    const iterator = contacts.keys();
+    const first = iterator.next();
+    const second = iterator.next();
+    if (first.done || second.done) return null;
+    return [first.value, second.value];
+  };
+  const pinchPoints = (): [PinchGeometry, PinchGeometry] | null => {
     const both = pair();
     if (both === null) return null;
-    const [first, second] = both;
-    return {
-      x: (first.x + second.x) / 2,
-      y: (first.y + second.y) / 2,
-      distance: Math.hypot(second.x - first.x, second.y - first.y),
-    };
+    return [{ x: both[0].x, y: both[0].y }, { x: both[1].x, y: both[1].y }];
   };
   const beginPinch = (): void => {
     pinching = true;
     ignoring = false;
-    pinchFrom = pinchState();
+    pinchIds = pairIds();
+    pinchArbiter.configure(pinchOptions?.() ?? {});
+    const points = pinchPoints();
+    if (points === null) pinchArbiter.reset();
+    else pinchArbiter.begin(points[0], points[1]);
+  };
+  // A surviving pair re-arms the arbiter only when the owning ids actually
+  // changed: a third finger lifting leaves the two owners untouched and must
+  // not reset a channel that is already committed.
+  const rebasePinch = (): void => {
+    const ids = pairIds();
+    if (ids === null) {
+      pinchArbiter.reset();
+      return;
+    }
+    const changed = pinchIds === null || ids[0] !== pinchIds[0] || ids[1] !== pinchIds[1];
+    if (!changed) return;
+    pinchIds = ids;
+    pinchArbiter.configure(pinchOptions?.() ?? {});
+    const points = pinchPoints();
+    if (points === null) pinchArbiter.reset();
+    else pinchArbiter.begin(points[0], points[1]);
   };
   // Ends a pinch without touching the remaining contacts: they stay in the map
   // (and keep their capture) until each lifts, but every event they send is
   // swallowed while `ignoring` is set.
   const endPinch = (): void => {
     pinching = false;
-    pinchFrom = null;
+    pinchIds = null;
+    pinchArbiter.reset();
     flush();
     lane.push({ kind: 'pointer_cancel' });
     ignoring = contacts.size > 0;
@@ -169,7 +207,8 @@ export function bindProbeInput(element: HTMLElement, lane: InputLane, env: Probe
     contacts.clear();
     pinching = false;
     ignoring = false;
-    pinchFrom = null;
+    pinchIds = null;
+    pinchArbiter.reset();
     for (const id of ids) release(id);
   };
   const down = (event: Event): void => {
@@ -213,21 +252,12 @@ export function bindProbeInput(element: HTMLElement, lane: InputLane, env: Probe
       contact.x = at.x;
       contact.y = at.y;
       reportRect(rect);
-      const next = pinchState();
-      const previous = pinchFrom;
-      if (next === null) return;
-      pinchFrom = next;
-      if (previous === null) return;
-      lane.push({
-        kind: 'pinch',
-        x: next.x,
-        y: next.y,
-        dx: next.x - previous.x,
-        dy: next.y - previous.y,
-        // A degenerate baseline (two fingers on the same pixel) has no ratio;
-        // report the honest "no zoom" instead of a division by zero.
-        scale: previous.distance === 0 ? 1 : next.distance / previous.distance,
-      });
+      const points = pinchPoints();
+      if (points === null) return;
+      // The arbiter owns the decision: it reports at most one channel, and
+      // `null` while the gesture is still inside its deadzone.
+      const sample = pinchArbiter.sample(points[0], points[1]);
+      if (sample !== null) lane.push({ kind: 'pinch', ...sample });
       return;
     }
     if (ignoring) return;
@@ -256,7 +286,7 @@ export function bindProbeInput(element: HTMLElement, lane: InputLane, env: Probe
       contacts.delete(id);
       release(id);
       if (contacts.size < 2) endPinch();
-      else pinchFrom = pinchState();
+      else rebasePinch();
       return;
     }
     if (!contacts.has(id)) return;
@@ -279,7 +309,7 @@ export function bindProbeInput(element: HTMLElement, lane: InputLane, env: Probe
       contacts.delete(id);
       release(id);
       if (contacts.size < 2) endPinch();
-      else pinchFrom = pinchState();
+      else rebasePinch();
       return;
     }
     if (contacts.has(id)) cancel(pointer);

@@ -213,3 +213,52 @@ fn orbit_pole_mode_defaults_to_clamp_round_trips_and_rejects_unknown_tokens() {
         "the refusal names the unknown token: {error}"
     );
 }
+
+/// The two-finger gesture policy: two bounded CSS-pixel deadzones and a plain
+/// boolean switch. Out-of-range or wrong-typed values are refused by name, never
+/// clamped, and the defaults are the schema's own `8`/`8`/`false`.
+#[test]
+fn pinch_gesture_policy_is_bounded_and_refused_by_name() {
+    let defaults = ViewerConfig::default().interaction;
+    assert_eq!(defaults.pinch_pan_deadzone_px, 8);
+    assert_eq!(defaults.pinch_zoom_deadzone_px, 8);
+    assert!(!defaults.pinch_switch_channel);
+    let default_json = serde_json::to_value(ViewerConfig::default()).unwrap();
+    assert_eq!(default_json["interaction"]["pinchPanDeadzonePx"], json!(8));
+    assert_eq!(default_json["interaction"]["pinchZoomDeadzonePx"], json!(8));
+    assert_eq!(
+        default_json["interaction"]["pinchSwitchChannel"],
+        json!(false)
+    );
+
+    // Both bounds are accepted as written.
+    let mut config = ViewerConfig::default();
+    config.interaction.pinch_pan_deadzone_px = 2;
+    config.interaction.pinch_zoom_deadzone_px = 48;
+    config.interaction.pinch_switch_channel = true;
+    config.validate().unwrap();
+
+    for deadzone in [0u32, 1, 49, 1000] {
+        let mut config = ViewerConfig::default();
+        config.interaction.pinch_pan_deadzone_px = deadzone;
+        let error = config.validate().unwrap_err();
+        assert_eq!(
+            error.path, "interaction.pinchPanDeadzonePx",
+            "{deadzone} must be refused by name"
+        );
+        let mut config = ViewerConfig::default();
+        config.interaction.pinch_zoom_deadzone_px = deadzone;
+        let error = config.validate().unwrap_err();
+        assert_eq!(
+            error.path, "interaction.pinchZoomDeadzonePx",
+            "{deadzone} must be refused by name"
+        );
+    }
+
+    // A non-boolean switch is a type error at parse time.
+    assert!(
+        serde_json::from_str::<ViewerConfig>(r#"{"interaction":{"pinchSwitchChannel":1}}"#)
+            .is_err(),
+        "a numeric switch is not a boolean"
+    );
+}

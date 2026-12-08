@@ -92,6 +92,26 @@ impl ViewerConfig {
                 "orbit sensitivity must be a finite percentage from 25 to 200",
             ));
         }
+        // The two-finger gesture deadzones are CSS-pixel thresholds. Both are
+        // bounded so a hand-edited document can neither disable the deadzone nor
+        // make a real gesture disappear; out of range is a refusal by name.
+        for (path, deadzone) in [
+            (
+                "interaction.pinchPanDeadzonePx",
+                self.interaction.pinch_pan_deadzone_px,
+            ),
+            (
+                "interaction.pinchZoomDeadzonePx",
+                self.interaction.pinch_zoom_deadzone_px,
+            ),
+        ] {
+            if !InteractionConfig::PINCH_DEADZONE_RANGE.contains(&deadzone) {
+                return Err(ConfigError::new(
+                    path,
+                    "pinch deadzone must be an integer CSS-pixel count from 2 to 48",
+                ));
+            }
+        }
         // The units preference has one cross-field rule and two bounds; all are
         // refusals by name, never clamps. `drawing → drawing` is the shipped
         // default and keeps untyped coordinates untyped; a typed display unit

@@ -56,6 +56,15 @@ pub enum CadSettingKey {
     /// (default), `free` or `roll`. Read per gesture, so a write is live on the
     /// next drag.
     OrbitPoleMode,
+    /// Two-finger pan commit threshold in CSS pixels
+    /// (`interaction.pinchPanDeadzonePx`, default `8`, valid `2..=48`).
+    PinchPanDeadzonePx,
+    /// Two-finger zoom commit threshold in CSS pixels
+    /// (`interaction.pinchZoomDeadzonePx`, default `8`, valid `2..=48`).
+    PinchZoomDeadzonePx,
+    /// Whether a committed two-finger gesture may switch pan/zoom mid-gesture
+    /// (`interaction.pinchSwitchChannel`, default `false`).
+    PinchSwitchChannel,
     BackgroundModel,
     BackgroundPaper,
     CrosshairSize,
@@ -119,7 +128,7 @@ pub enum CadSettingKey {
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 39] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -135,6 +144,9 @@ impl CadSettingKey {
         Self::LeftDragPans,
         Self::OrbitSensitivityPercent,
         Self::OrbitPoleMode,
+        Self::PinchPanDeadzonePx,
+        Self::PinchZoomDeadzonePx,
+        Self::PinchSwitchChannel,
         Self::BackgroundModel,
         Self::BackgroundPaper,
         Self::CrosshairSize,
@@ -189,6 +201,9 @@ impl CadSettingKey {
             Self::LeftDragPans => "leftDragPans",
             Self::OrbitSensitivityPercent => "orbitSensitivityPercent",
             Self::OrbitPoleMode => "orbitPoleMode",
+            Self::PinchPanDeadzonePx => "pinchPanDeadzonePx",
+            Self::PinchZoomDeadzonePx => "pinchZoomDeadzonePx",
+            Self::PinchSwitchChannel => "pinchSwitchChannel",
             Self::BackgroundModel => "backgroundModel",
             Self::BackgroundPaper => "backgroundPaper",
             Self::CrosshairSize => "crosshairSize",
@@ -404,6 +419,17 @@ impl CadSettingKey {
                 }
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
+            // The two-finger gesture deadzones: the schema's own CSS-pixel range,
+            // refused rather than clamped.
+            Self::PinchPanDeadzonePx | Self::PinchZoomDeadzonePx => match value {
+                CadSettingValue::Number(deadzone)
+                    if cad_app::viewer_config::InteractionConfig::PINCH_DEADZONE_RANGE
+                        .contains(deadzone) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
             Self::Grid
             | Self::Axes
             | Self::SelectionHighlight
@@ -413,6 +439,7 @@ impl CadSettingKey {
             | Self::GridSnapEnabled
             | Self::OrthoEnabled
             | Self::LeftDragPans
+            | Self::PinchSwitchChannel
             | Self::NavbarVisible
             | Self::ViewCubeIn2d
             | Self::ViewCubeIn3d

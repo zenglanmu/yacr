@@ -110,6 +110,9 @@ fn the_theme_and_navigation_switches_are_host_truth() {
             view_cube_in_2d: true,
             view_cube_in_3d: true,
             orbit_sensitivity_percent: 100.0,
+            pinch_pan_deadzone_px: 8,
+            pinch_zoom_deadzone_px: 8,
+            pinch_switch_channel: false,
         }
     );
     // The orbit sensitivity is part of the navigation block: a write is reported
@@ -128,4 +131,32 @@ fn the_theme_and_navigation_switches_are_host_truth() {
         serde_json::json!(150.0),
         "the navigation block must publish the camelCase percentage: {wire}"
     );
+    // The two-finger gesture policy is part of the same block, so the chrome's
+    // pointer binding can read it without a second settings poll.
+    session
+        .apply_setting(
+            CadSettingKey::PinchPanDeadzonePx,
+            CadSettingValue::Number(24),
+        )
+        .expect("an in-range pan deadzone is accepted");
+    session
+        .apply_setting(
+            CadSettingKey::PinchZoomDeadzonePx,
+            CadSettingValue::Number(12),
+        )
+        .expect("an in-range zoom deadzone is accepted");
+    session
+        .apply_setting(
+            CadSettingKey::PinchSwitchChannel,
+            CadSettingValue::Bool(true),
+        )
+        .expect("the switch flag is accepted");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.navigation.pinch_pan_deadzone_px, 24);
+    assert_eq!(status.navigation.pinch_zoom_deadzone_px, 12);
+    assert!(status.navigation.pinch_switch_channel);
+    let wire = serde_json::to_value(status.navigation).expect("navigation serializes");
+    assert_eq!(wire["pinchPanDeadzonePx"], serde_json::json!(24));
+    assert_eq!(wire["pinchZoomDeadzonePx"], serde_json::json!(12));
+    assert_eq!(wire["pinchSwitchChannel"], serde_json::json!(true));
 }

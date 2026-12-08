@@ -33,7 +33,8 @@ pub const THEME_LIGHT_BACKGROUND: &str = "#ffffff";
 /// container versions, the five persisted interaction
 /// values — object snap, hover preview, `SNAP` grid snap, `ORTHO` and the
 /// `SNAPUNIT` spacing —, the 2D left-drag input scheme, the 3D orbit
-/// sensitivity, the model/paper backgrounds, the crosshair size and the
+/// sensitivity/pole policy, the two-finger gesture policy (pan/zoom deadzones
+/// and mid-gesture switching), the model/paper backgrounds, the crosshair size and the
 /// pickbox/aperture sizes, and the CAD font directory). A host `config.json`
 /// replaces this policy wholesale.
 ///
@@ -66,6 +67,9 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "interaction.leftDragPans",
     "interaction.orbitSensitivityPercent",
     "interaction.orbitPoleMode",
+    "interaction.pinchPanDeadzonePx",
+    "interaction.pinchZoomDeadzonePx",
+    "interaction.pinchSwitchChannel",
     "ui.units.drawingUnit",
     "ui.units.displayUnit",
     "ui.units.decimalPlaces",

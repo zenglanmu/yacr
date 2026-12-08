@@ -16,7 +16,9 @@
 //! `navvcubeDisplay`, `viewCubeIn2d`, `viewCubeIn3d`, `formatNoticeEnabled`), the
 //! 3D orbit sensitivity percentage
 //! (`interaction.orbitSensitivityPercent`) and pole policy
-//! (`interaction.orbitPoleMode`), the drawing/display units and their
+//! (`interaction.orbitPoleMode`), the two-finger gesture policy
+//! (`interaction.pinchPanDeadzonePx`, `interaction.pinchZoomDeadzonePx` and
+//! `interaction.pinchSwitchChannel`), the drawing/display units and their
 //! precision (`ui.units.*`, applied to the document header), the recovery
 //! interval (`ui.recovery.intervalSeconds`) and the persisted CAD font directory
 //! (`ui.paths.fontsDir`, which selects the directory the next font load reads;

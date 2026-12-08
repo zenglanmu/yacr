@@ -72,6 +72,15 @@ impl HostCore {
             CadSettingKey::LeftDragPans => self.apply_interaction_flag("leftDragPans", &value),
             CadSettingKey::OrbitSensitivityPercent => self.apply_orbit_sensitivity_percent(&value),
             CadSettingKey::OrbitPoleMode => self.apply_orbit_pole_mode(&value),
+            CadSettingKey::PinchPanDeadzonePx => {
+                self.apply_interaction_number("pinchPanDeadzonePx", &value)
+            }
+            CadSettingKey::PinchZoomDeadzonePx => {
+                self.apply_interaction_number("pinchZoomDeadzonePx", &value)
+            }
+            CadSettingKey::PinchSwitchChannel => {
+                self.apply_interaction_flag("pinchSwitchChannel", &value)
+            }
             CadSettingKey::BackgroundModel => self.apply_background_preference("model", &value),
             CadSettingKey::BackgroundPaper => self.apply_background_preference("paper", &value),
             CadSettingKey::CrosshairSize => self.apply_crosshair_size(&value),
@@ -336,6 +345,20 @@ impl HostCore {
             return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
         };
         self.apply_user_preference_json(&format!(r#"{{"interaction":{{"{leaf}":{enabled}}}}}"#))
+    }
+
+    /// Persist one unsigned `interaction.<leaf>` number
+    /// (`pinchPanDeadzonePx` / `pinchZoomDeadzonePx`).
+    ///
+    /// The key table has already bounded the value against the schema's own
+    /// range, so the integer written here is exactly what the schema validates
+    /// back. Like the boolean interaction flags the gesture reads the effective
+    /// config per event, so the durable write **is** the live application.
+    fn apply_interaction_number(&self, leaf: &str, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Number(number) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        self.apply_user_preference_json(&format!(r#"{{"interaction":{{"{leaf}":{number}}}}}"#))
     }
 
     /// Apply the persisted interaction values to the live session.

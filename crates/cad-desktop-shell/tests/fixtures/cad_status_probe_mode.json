@@ -45,6 +45,9 @@
   "navigation": {
     "navbarVisible": true,
     "orbitSensitivityPercent": 100.0,
+    "pinchPanDeadzonePx": 8,
+    "pinchSwitchChannel": false,
+    "pinchZoomDeadzonePx": 8,
     "viewCubeDisplay": 3,
     "viewCubeIn2d": true,
     "viewCubeIn3d": true

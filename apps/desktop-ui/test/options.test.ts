@@ -152,7 +152,7 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
   ]);
   assert.deepEqual(fieldsForTab('drafting').map(field => field.id), [
     'snapEnabled', 'hoverPreview', 'snapSpacing', 'pickboxSize', 'apertureSize', 'leftDragPans',
-    'orbitSensitivity', 'orbitPoleMode',
+    'orbitSensitivity', 'orbitPoleMode', 'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
   ]);
   assert.deepEqual(fieldsForTab('plot').map(field => field.id), [
     'plotFormat', 'dxfVersion', 'acisVersion',
@@ -182,6 +182,9 @@ test('each control is the editor its backend value really needs', () => {
     leftDragPans: 'bool',
     orbitSensitivity: 'real',
     orbitPoleMode: 'select',
+    pinchPanDeadzone: 'number',
+    pinchZoomDeadzone: 'number',
+    pinchSwitchChannel: 'bool',
     gpuStorageDisabled: 'bool',
     gpuBudgetPercent: 'number',
     msaaMode: 'select',
@@ -201,7 +204,8 @@ test('each control is the editor its backend value really needs', () => {
     OPTIONS_FIELDS.filter(field => field.kind === 'number').map(field => [field.id, field.min, field.max]),
     [
       ['crosshairSize', 1, 100], ['gpuBudgetPercent', 10, 80], ['pickboxSize', 1, 50],
-      ['apertureSize', 1, 50], ['importMaxMeshEdges', 100000, 100000000],
+      ['apertureSize', 1, 50], ['pinchPanDeadzone', 2, 48], ['pinchZoomDeadzone', 2, 48],
+      ['importMaxMeshEdges', 100000, 100000000],
       ['unitPrecision', 0, 8], ['recoveryInterval', 0, 3600],
     ],
   );

@@ -72,6 +72,10 @@ function snapshot(overrides = {}) {
     leftDragPans: false,
     // The 3D drag rate as a percentage of the host's base rate (100 = base).
     orbitSensitivityPercent: 100,
+    // The two-finger gesture policy from the same navigation projection.
+    pinchPanDeadzonePx: 8,
+    pinchZoomDeadzonePx: 8,
+    pinchSwitchChannel: false,
     gpuStorageDisabled: true,
     gpuBudgetPercent: 80,
     importMaxMeshEdges: 16_000_000,
@@ -136,6 +140,9 @@ test('the draft is seeded from the host snapshot, never from local defaults', ()
   assert.equal(draft.pickboxSize, '6');
   assert.equal(draft.apertureSize, '12');
   assert.equal(draft.snapSpacing, '10');
+  assert.equal(draft.pinchPanDeadzone, '8');
+  assert.equal(draft.pinchZoomDeadzone, '8');
+  assert.equal(draft.pinchSwitchChannel, false);
   assert.equal(draft.gpuStorageDisabled, true);
   assert.equal(draft.gpuBudgetPercent, '80');
   assert.equal(draft.grid, true);

@@ -89,6 +89,9 @@ impl CadSession {
             view_cube_in_2d: settings.view_cube_in_2d,
             view_cube_in_3d: settings.view_cube_in_3d,
             orbit_sensitivity_percent: settings.orbit_sensitivity_percent,
+            pinch_pan_deadzone_px: settings.pinch_pan_deadzone_px,
+            pinch_zoom_deadzone_px: settings.pinch_zoom_deadzone_px,
+            pinch_switch_channel: settings.pinch_switch_channel,
         };
         let theme = settings.theme;
         let has_document = drawing.is_some();

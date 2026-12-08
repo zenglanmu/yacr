@@ -292,6 +292,46 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
   },
   ...ORBIT_POLE_FIELDS,
   {
+    // Two-finger gesture arbitration: centroid travel that commits a pan. The
+    // chrome's pointer binding reads it from `cad_status.navigation`; the host
+    // persists and reports it. The range is the schema's own `2..=48` CSS px,
+    // and an out-of-range value is refused, never clamped.
+    id: 'pinchPanDeadzone',
+    tab: 'drafting',
+    kind: 'number',
+    wire: 'pinchPanDeadzonePx',
+    key: 'pinchPanDeadzonePx',
+    min: 2,
+    max: 48,
+    unitKey: 'options.unit.pixel',
+    labelKey: 'options.field.pinchPanDeadzone',
+    helpKey: 'options.help.pinchPanDeadzone',
+  },
+  {
+    // The same threshold for the zoom channel: finger-distance change.
+    id: 'pinchZoomDeadzone',
+    tab: 'drafting',
+    kind: 'number',
+    wire: 'pinchZoomDeadzonePx',
+    key: 'pinchZoomDeadzonePx',
+    min: 2,
+    max: 48,
+    unitKey: 'options.unit.pixel',
+    labelKey: 'options.field.pinchZoomDeadzone',
+    helpKey: 'options.help.pinchZoomDeadzone',
+  },
+  {
+    // Off (default) locks one channel until every finger lifts; on lets a
+    // clearly dominant opposite motion re-commit mid-gesture.
+    id: 'pinchSwitchChannel',
+    tab: 'drafting',
+    kind: 'bool',
+    wire: 'pinchSwitchChannel',
+    key: 'pinchSwitchChannel',
+    labelKey: 'options.field.pinchSwitchChannel',
+    helpKey: 'options.help.pinchSwitchChannel',
+  },
+  {
     id: 'plotFormat',
     tab: 'plot',
     kind: 'select',

@@ -78,6 +78,7 @@ mod settings_input;
 mod settings_msaa;
 mod settings_orbit;
 mod settings_paths;
+mod settings_pinch;
 mod settings_units;
 mod snap_marker;
 mod solid_boolean;
