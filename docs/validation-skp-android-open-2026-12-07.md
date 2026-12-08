@@ -80,3 +80,66 @@ placements、2,229,154 triangles、512,082 stored edge segments。
 - CPU 峰值仍 ~1 GiB：进一步的可行方向是压缩 `Mesh.face_sources`（当前每三角形一个
   `SubElementId`/String，约 100 MiB 量级）或按 run 流式释放 `skpwright::Model`，两者都会
   触及共享契约，需单独 ADR/验证。
+
+## 6. 2026-12-08 实机复现与修复：Java 堆 OOM，不是 Rust 导入
+
+设备：OnePlus `PJZ110`，Android 16 / arm64-v8a，Adreno 830；`adb devices` 在线。用当前
+`0.1.22` debug APK（`WITH_FONTS=0 bash scripts/build-android.sh --debug --target aarch64`，
+因构建机访问 `cdn.jsdelivr.net` 失败，字体用仓库内离线包）覆盖安装。打开方式：把
+`工装-现代办公.skp` 放入 Download，取 MediaStore URI
+`content://media/external/file/1000029324`，用显式 `VIEW` intent 交给应用（等价“打开方式”）。
+
+### 6.1 复现（修复前）
+
+`adb logcat -b crash`：
+
+```text
+FATAL EXCEPTION: yacr-document-read
+Process: io.github.zenglanmu.yacr, PID: 22613
+java.lang.OutOfMemoryError: Failed to allocate a 268435472 byte allocation with
+  25165824 free bytes and 123MB until OOM, target footprint 163771904,
+  growth limit 268435456
+  at java.util.Arrays.copyOf(Arrays.java:3785)
+  at java.io.ByteArrayOutputStream.grow(ByteArrayOutputStream.java:121)
+  at java.io.ByteArrayOutputStream.write(ByteArrayOutputStream.java:157)
+  at io.github.zenglanmu.yacr.DocumentPicker.f(...)
+  at io.github.zenglanmu.yacr.a.run(...)
+```
+
+`dumpsys activity exit-info`：`reason=4 (APP CRASH(EXCEPTION))`。崩溃发生在
+`yacr-document-read` 线程，早于 Rust 连接器：Kotlin 的 `DocumentPicker.readBytes` 用
+`ByteArrayOutputStream` 把整个 149 MB 文件读进 Java 堆；增长到下一个 256 MiB 分配时，
+应用 256 MiB 的 Java heap growth limit 直接抛 `OutOfMemoryError`。Rust 侧的 8 s 导入、
+1 GiB 峰值和 Android worker 都没有机会执行。此前“第 2 条内存推断”因此**更正为明确的
+Java 读路径 OOM**；Rust 导入内存规模仍是后续风险，但不是本次崩溃点。
+
+### 6.2 修复
+
+- `DocumentPicker.readToCache`：`ContentResolver.openInputStream` 的 64 KiB 分块直接写入
+  `cacheDir/yacr-open-<gen>-<nano>.bin`，`fd.sync()` 后返回路径；不再在 Java 堆累积
+  `ByteArrayOutputStream`。临时文件在 `resetSlot`/`armLoading`/`publish`/`fail`/陈旧结果
+  路径删除；Rust 消费后也删除。
+- `documentSnapshot` 增加第 6 项 `stagedPath`：open = `bytes`（小文件旧形状）或
+  `stagedPath`（大文件），save target 两者都为 null。
+- `saf.rs::read_snapshot`：读到 `stagedPath` 时用 `std::fs::read` 在**native** 堆读取并
+  删除文件，再按原 `SafState::Opened { bytes }` 交给共享打开漏斗；读失败是显式
+  `SafState::Failed`，不伪造空文档。
+
+### 6.3 修复后实机证据
+
+同一 debug APK、同一 MediaStore URI、同一文件：
+
+- 应用进程持续存活 3 分钟（`pidof` 每 5 s 采样；`dumpsys meminfo` 稳定
+  `TOTAL PSS ≈ 1.30 GB / TOTAL RSS ≈ 1.48 GB`，`Native Heap ≈ 1.02 GB`，
+  `Java Heap` 约 20–26 MB）；`logcat -b crash` 为空。
+- 截图 `yacr-opened.png` 显示模型正常绘制（办公平面、桌椅、材质），不是空白或错误页。
+- 这是**真机 Adreno 830 的打开/呈现证据**；不是像素、性能、长期稳定性或保存验收。
+
+### 6.4 仍未覆盖
+
+- `documentReadUriSync`（保存前冲突检查）和 `documentWriteUri` 仍以 Java `byte[]` 跨 JNI；
+  保存一个 149 MB 级文档仍可能撞同一堆上限。本轮只修了打开路径，保存路径需要同样的
+  路径/流式改造，**NOT VERIFIED**。
+- 保存、旋转/前后台、连续导航、像素与性能：**NOT RUN**。
+- 本轮设备测试用 MediaStore + 显式 VIEW intent，未重新走 SAF DocumentsUI 的文件选择器；
+  SAF picker 交互本身仍是历史证据。

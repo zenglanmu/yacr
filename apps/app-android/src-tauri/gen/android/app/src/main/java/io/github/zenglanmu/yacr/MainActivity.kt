@@ -623,8 +623,9 @@ class MainActivity : TauriActivity() {
   // The native host calls these on **this** activity by exact name (instance JNI:
   // `Java_io_github_zenglanmu_yacr_MainActivity_documentLaunchOpen`, …), mirroring the frozen
   // Kotlin -> Rust `native*` symbols above in the other direction. They carry no
-  // document state: `DocumentPicker` holds only one in-flight picker result and the
-  // bytes of one read, and every terminal state is consumed by
+  // document state: `DocumentPicker` holds only one in-flight picker result and,
+  // for an open, either the bytes of one small read or the path of the app-cache
+  // file a large read was staged into. Every terminal state is consumed by
   // `documentSnapshot()`. Nothing here invents a document, a path or a success.
   // ---------------------------------------------------------------------------
 
@@ -663,8 +664,9 @@ class MainActivity : TauriActivity() {
     documentPicker.documentWriteSiblingBackup(uri, bytes)
 
   /**
-   * `[Int state, String? uri, String? name, String? error, ByteArray? bytes]`.
-   * Terminal states (OK / CANCELLED / FAILED) are consumed by this call.
+   * `[Int state, String? uri, String? name, String? error, ByteArray? bytes,
+   * String? stagedPath]`. Terminal states (OK / CANCELLED / FAILED) are consumed
+   * by this call; an open has either `bytes` (small) or `stagedPath` (large).
    */
   fun documentSnapshot(): Array<Any?> = documentPicker.documentSnapshot()
 

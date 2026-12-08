@@ -17,21 +17,21 @@
 //! ```
 //!
 //! `documentSnapshot()` returns
-//! `[Integer state, String? uri, String? name, String? error, byte[]? bytes]`
+//! `[Integer state, String? uri, String? name, String? error, byte[]? bytes, String? stagedPath]`
 //! with state codes `NONE = 0`, `LOADING = 1`, `OK = 2`, `CANCELLED = 3`,
 //! `FAILED = 4`. It **consumes** the terminal states (`OK`/`CANCELLED`/`FAILED`):
 //! the next call answers `NONE` unless a new interaction is in flight. `LOADING`
 //! is not consumed.
 //!
 //! `documentReadUri` only *starts* a read (the Kotlin worker thread owns the
-//! `ContentResolver` call); the bytes arrive later as an `OK` snapshot. For an
-//! `OK` result the Kotlin side supplies the document URI, a display name, and —
-//! **for an open** — the already-read `bytes`. A save target has no bytes
-//! (`null`). That nullness is the only open/save discriminator available to this
-//! side, so it is part of the contract: `bytes != null` means an opened
-//! document, `bytes == null` a save target. The Rust caller additionally arms the
-//! expected [`cad_platform::FilePurpose`] and cross-wires nothing (see
-//! `platform::saf_event`).
+//! `ContentResolver` call); the outcome arrives later as an `OK` snapshot. An open
+//! is either the already-read `bytes` (small documents, legacy shape) or a
+//! `stagedPath` in the app cache (large documents): Kotlin streams the provider
+//! into that file instead of growing the Java heap, and Rust reads and deletes it.
+//! A save target has neither (`bytes == null && stagedPath == null`); that
+//! nullness is the only open/save discriminator available to this side. The Rust
+//! caller additionally arms the expected [`cad_platform::FilePurpose`] and
+//! cross-wires nothing (see `platform::saf_event`).
 //!
 //! # Threading
 //!
@@ -307,9 +307,31 @@ fn read_snapshot(env: &mut JNIEnv, activity: &JObject) -> jni::errors::Result<Sa
                 ));
             };
             let name = read_string(env, &snapshot, 2)?.unwrap_or_else(|| uri.clone());
-            match read_bytes(env, &snapshot, 4)? {
-                Some(bytes) => Ok(SafState::Opened { uri, name, bytes }),
-                None => Ok(SafState::SaveTarget { uri, name }),
+            if let Some(bytes) = read_bytes(env, &snapshot, 4)? {
+                return Ok(SafState::Opened { uri, name, bytes });
+            }
+            // Large opens are staged to an app-cache file by Kotlin: the Java
+            // heap growth limit (256 MiB on the reference device) cannot hold a
+            // real 149 MB document, and `ByteArrayOutputStream` aborted before
+            // Rust saw it. Reading the staged file here uses native memory.
+            let Some(path) = read_string(env, &snapshot, 5)? else {
+                return Ok(SafState::SaveTarget { uri, name });
+            };
+            match std::fs::read(&path) {
+                Ok(bytes) => {
+                    if let Err(error) = std::fs::remove_file(&path) {
+                        log::warn!(
+                            "{LOG_PREFIX}: could not delete staged document {path}: {error}"
+                        );
+                    }
+                    Ok(SafState::Opened { uri, name, bytes })
+                }
+                Err(error) => {
+                    let _ = std::fs::remove_file(&path);
+                    Ok(SafState::Failed(format!(
+                        "the staged document could not be read: {error}"
+                    )))
+                }
             }
         }
         other => Ok(SafState::Failed(format!(

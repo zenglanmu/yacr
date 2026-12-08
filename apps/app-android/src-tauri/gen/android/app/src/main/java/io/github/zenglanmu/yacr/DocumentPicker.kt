@@ -8,7 +8,6 @@ import android.provider.OpenableColumns
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
@@ -48,6 +47,13 @@ class DocumentPicker(private val activity: MainActivity) {
     val name: String?,
     val error: String?,
     val bytes: ByteArray?,
+    /**
+     * App-private cache file holding an opened document, when the read was too
+     * large to keep in the Java heap. Rust owns the file after the snapshot is
+     * consumed and deletes it after reading. A save target has neither [bytes]
+     * nor [path].
+     */
+    val path: String?,
   )
 
   companion object {
@@ -68,7 +74,7 @@ class DocumentPicker(private val activity: MainActivity) {
     private const val READ_WORKER_NAME = "yacr-document-read"
 
     /** Nothing pending; shared because slots are immutable. */
-    private val EMPTY = Slot(STATE_NONE, null, null, null, null)
+    private val EMPTY = Slot(STATE_NONE, null, null, null, null, null)
   }
 
   /** Guards [generation] and every field of [slot] (JNI reads/writes cross threads). */
@@ -347,7 +353,7 @@ class DocumentPicker(private val activity: MainActivity) {
         slot = EMPTY
       }
       val snapshot: Array<Any?> =
-        arrayOf(current.state, current.uri, current.name, current.error, current.bytes)
+        arrayOf(current.state, current.uri, current.name, current.error, current.bytes, current.path)
       return snapshot
     }
   }
@@ -382,7 +388,7 @@ class DocumentPicker(private val activity: MainActivity) {
 
     if (resultCode != Activity.RESULT_OK) {
       // Back button / dismissed picker: a distinct state, not a failure.
-      if (publish(gen, Slot(STATE_CANCELLED, null, null, null, null))) {
+      if (publish(gen, Slot(STATE_CANCELLED, null, null, null, null, null))) {
         Log.i(TAG, "document picker: result cancelled (resultCode=$resultCode, save=$save)")
       } else {
         Log.i(TAG, "document picker: stale cancel discarded (resultCode=$resultCode)")
@@ -394,7 +400,7 @@ class DocumentPicker(private val activity: MainActivity) {
     if (picked == null) {
       // RESULT_OK without a document is a real failure, not a cancellation.
       val message = "the picker returned RESULT_OK without a document URI"
-      if (publish(gen, Slot(STATE_FAILED, null, null, message, null))) {
+      if (publish(gen, Slot(STATE_FAILED, null, null, message, null, null))) {
         Log.e(TAG, "document picker: $message (save=$save)")
       }
       return
@@ -406,7 +412,7 @@ class DocumentPicker(private val activity: MainActivity) {
     if (save) {
       // Save only needs the destination; the bytes are written later through
       // `documentWriteUri` (Rust owns the exported bytes).
-      if (publish(gen, Slot(STATE_OK, pickedString, displayName, null, null))) {
+      if (publish(gen, Slot(STATE_OK, pickedString, displayName, null, null, null))) {
         Log.i(TAG, "document picker: result save uri=$pickedString name=$displayName")
       } else {
         Log.i(TAG, "document picker: stale save result discarded (uri=$pickedString)")
@@ -429,7 +435,7 @@ class DocumentPicker(private val activity: MainActivity) {
       )
     }
 
-    if (!publish(gen, Slot(STATE_LOADING, pickedString, displayName, null, null))) {
+    if (!publish(gen, Slot(STATE_LOADING, pickedString, displayName, null, null, null))) {
       Log.i(TAG, "document picker: stale open result discarded (uri=$pickedString)")
       return
     }
@@ -445,6 +451,7 @@ class DocumentPicker(private val activity: MainActivity) {
     synchronized(lock) {
       generation += 1
       pendingSave = save
+      discardStaged(slot)
       slot = EMPTY
     }
   }
@@ -458,7 +465,8 @@ class DocumentPicker(private val activity: MainActivity) {
   /** Sets the slot to LOADING for a new read and returns the generation it owns. */
   private fun armLoading(uriString: String, displayName: String): Long = synchronized(lock) {
     generation += 1
-    slot = Slot(STATE_LOADING, uriString, displayName, null, null)
+    discardStaged(slot)
+    slot = Slot(STATE_LOADING, uriString, displayName, null, null, null)
     generation
   }
 
@@ -467,17 +475,30 @@ class DocumentPicker(private val activity: MainActivity) {
     var applied = false
     synchronized(lock) {
       if (generation == gen) {
+        discardStaged(slot)
         slot = next
         applied = true
       }
     }
+    if (!applied) discardStaged(next)
     return applied
+  }
+
+  /**
+   * Deletes a slot's staged cache file, if any. Never the file a caller is about
+   * to consume: [documentSnapshot] clears the slot before returning the path, so
+   * only Rust owns it afterwards.
+   */
+  private fun discardStaged(slot: Slot) {
+    val path = slot.path ?: return
+    if (!File(path).delete()) Log.w(TAG, "document read: could not delete staged $path")
   }
 
   private fun fail(message: String) {
     synchronized(lock) {
       generation += 1
-      slot = Slot(STATE_FAILED, null, null, message, null)
+      discardStaged(slot)
+      slot = Slot(STATE_FAILED, null, null, message, null, null)
     }
     Log.e(TAG, message)
   }
@@ -497,45 +518,63 @@ class DocumentPicker(private val activity: MainActivity) {
 
   private fun readAsync(target: Uri, uriString: String, displayName: String, gen: Long) {
     val worker = Thread {
-      var loaded: ByteArray? = null
+      var loadedPath: String? = null
       var failure: String? = null
       try {
-        loaded = readBytes(target)
+        loadedPath = readToCache(target, gen)
       } catch (error: Exception) {
         failure = error.message ?: error.javaClass.simpleName
       }
       val next = if (failure == null) {
-        Slot(STATE_OK, uriString, displayName, null, loaded)
+        Slot(STATE_OK, uriString, displayName, null, null, loadedPath)
       } else {
-        Slot(STATE_FAILED, uriString, displayName, "read failed for $uriString: $failure", null)
+        Slot(STATE_FAILED, uriString, displayName, "read failed for $uriString: $failure", null, null)
       }
       if (!publish(gen, next)) {
-        // A newer picker/intent result won while this read was running: dropping the
-        // bytes is the correct behaviour (never overwrite newer state).
+        // A newer picker/intent result won while this read was running: `publish`
+        // already discarded the staged file (never overwrite newer state).
         Log.i(TAG, "document read: stale result discarded (uri=$uriString)")
       } else if (failure != null) {
         Log.e(TAG, "document read: failed uri=$uriString: $failure")
       } else {
-        Log.i(TAG, "document read: done uri=$uriString bytes=${loaded?.size ?: 0}")
+        Log.i(TAG, "document read: done uri=$uriString staged=$loadedPath")
       }
     }
     worker.name = READ_WORKER_NAME
     worker.start()
   }
 
-  /** Reads the whole document; throws on any failure (never returns a short read). */
-  private fun readBytes(target: Uri): ByteArray {
+  /**
+   * Streams the whole document into an app-private cache file; throws on any
+   * failure (never returns a short read).
+   *
+   * The bytes must **not** be accumulated in the Java heap: the app's heap growth
+   * limit is 256 MiB, and a real 149 MB `.skp` made `ByteArrayOutputStream` grow to
+   * a 256 MiB allocation and abort with `OutOfMemoryError` before Rust ever saw
+   * the file. Rust reads and deletes this file through native memory, which is not
+   * bounded by the Java heap.
+   */
+  private fun readToCache(target: Uri, gen: Long): String {
     val input = activity.contentResolver.openInputStream(target)
       ?: throw IOException("openInputStream returned null for $target")
-    return input.use { stream ->
-      val output = ByteArrayOutputStream()
-      val buffer = ByteArray(READ_BUFFER_BYTES)
-      var read = stream.read(buffer)
-      while (read >= 0) {
-        output.write(buffer, 0, read)
-        read = stream.read(buffer)
+    val staged = File(activity.cacheDir, "yacr-open-$gen-${System.nanoTime()}.bin")
+    try {
+      FileOutputStream(staged).use { output ->
+        input.use { stream ->
+          val buffer = ByteArray(READ_BUFFER_BYTES)
+          while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) break
+            output.write(buffer, 0, read)
+          }
+        }
+        output.flush()
+        output.fd.sync()
       }
-      output.toByteArray()
+      return staged.absolutePath
+    } catch (error: Exception) {
+      if (!staged.delete()) Log.w(TAG, "document read: could not delete ${staged.absolutePath}")
+      throw error
     }
   }
 
