@@ -157,6 +157,11 @@ impl DrawingDatabase {
         self.entities.values()
     }
 
+    /// Every entity in reverse id order, for `ORDER BY id DESC` fast paths.
+    pub fn entities_rev(&self) -> impl Iterator<Item = &DbEntity> {
+        self.entities.values().rev()
+    }
+
     pub fn entity_count(&self) -> usize {
         self.entities.len()
     }

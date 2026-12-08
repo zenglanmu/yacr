@@ -301,6 +301,147 @@ fn join_group_by_having_and_alias_order_work() {
 }
 
 #[test]
+fn a_limited_plain_scan_stops_early_and_reports_the_returned_rows() {
+    let drawing = database();
+    let limited = read(
+        &drawing,
+        "SELECT id FROM entities LIMIT 2",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(
+        limited.rows,
+        vec![vec![SqlValue::Integer(1)], vec![SqlValue::Integer(2)]]
+    );
+    assert_eq!(limited.message, "2 row(s)");
+
+    let offset = read(
+        &drawing,
+        "SELECT id FROM entities LIMIT 1 OFFSET 1",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(offset.rows, vec![vec![SqlValue::Integer(2)]]);
+    assert_eq!(offset.message, "1 row(s)");
+}
+
+#[test]
+fn the_position_aligned_entity_projection_matches_the_named_row() {
+    let drawing = database();
+    let rows = super::tables::entity_scan_rows(&drawing, usize::MAX, None, false);
+    assert_eq!(rows.len(), 3);
+    for (row, id) in rows.iter().zip([1u128, 2, 3]) {
+        let entity = drawing.entity(EntityId(id)).unwrap();
+        let attributes = drawing.entity_render_attributes(EntityId(id));
+        let named = super::tables::entity_row(&drawing, entity, &attributes);
+        for (index, column) in super::catalog::ENTITIES.columns.iter().enumerate() {
+            assert_eq!(
+                row[index],
+                named.get(column.name).cloned().unwrap_or(SqlValue::Null),
+                "column {}",
+                column.name
+            );
+        }
+    }
+}
+
+#[test]
+fn a_masked_entity_projection_leaves_unread_columns_null() {
+    let drawing = database();
+    let mut mask = vec![false; super::catalog::ENTITIES.columns.len()];
+    let id = super::catalog::ENTITIES.column_index("id").unwrap();
+    let layer = super::catalog::ENTITIES.column_index("layer").unwrap();
+    let color = super::catalog::ENTITIES.column_index("color").unwrap();
+    mask[id] = true;
+    mask[layer] = true;
+    let rows = super::tables::entity_scan_rows(&drawing, 1, Some(&mask), false);
+    assert_eq!(rows[0][id], SqlValue::Integer(1));
+    assert_eq!(rows[0][layer], SqlValue::Text("0".into()));
+    // The row stops at the highest selected column; the executor reads a
+    // missing slot as NULL, so the unread colour is not materialised.
+    assert_eq!(
+        rows[0].get(color).cloned().unwrap_or(SqlValue::Null),
+        SqlValue::Null
+    );
+}
+
+#[test]
+fn a_filtered_limit_scan_reports_the_returned_rows() {
+    let drawing = database();
+    let filtered = read(
+        &drawing,
+        "SELECT id FROM entities WHERE type = 'circle' LIMIT 1",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(filtered.rows.len(), 1);
+    assert_eq!(filtered.message, "1 row(s)");
+}
+
+#[test]
+fn a_streamed_filter_respects_offset_and_projects_after_matching() {
+    let drawing = database();
+    let result = read(
+        &drawing,
+        "SELECT id FROM entities WHERE type = 'circle' LIMIT 1 OFFSET 1",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(result.rows, vec![vec![SqlValue::Integer(2)]]);
+    assert_eq!(result.message, "1 row(s)");
+}
+
+#[test]
+fn order_by_id_uses_the_database_order_for_limits() {
+    let drawing = database();
+    let ascending = read(
+        &drawing,
+        "SELECT id FROM entities ORDER BY id LIMIT 2 OFFSET 1",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(
+        ascending.rows,
+        vec![vec![SqlValue::Integer(2)], vec![SqlValue::Integer(3)]]
+    );
+    assert_eq!(ascending.message, "2 row(s)");
+
+    let descending = read(
+        &drawing,
+        "SELECT id FROM entities ORDER BY id DESC LIMIT 2",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(
+        descending.rows,
+        vec![vec![SqlValue::Integer(3)], vec![SqlValue::Integer(2)]]
+    );
+    assert_eq!(descending.message, "2 row(s)");
+
+    // The order key need not be projected: the scan order is still the id order.
+    let unprojected = read(
+        &drawing,
+        "SELECT type FROM entities ORDER BY id DESC LIMIT 1",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(unprojected.rows, vec![vec![SqlValue::Text("line".into())]]);
+}
+
+#[test]
+fn a_filtered_id_order_streams_in_database_order() {
+    let drawing = database();
+    let result = read(
+        &drawing,
+        "SELECT id FROM entities WHERE type = 'circle' ORDER BY id DESC LIMIT 1",
+        &SqlParams::empty(),
+    )
+    .unwrap();
+    assert_eq!(result.rows, vec![vec![SqlValue::Integer(2)]]);
+    assert_eq!(result.message, "1 row(s)");
+}
+
+#[test]
 fn parameters_are_bound_by_name_and_position() {
     let drawing = database();
     let mut session = SqlSession::begin(DocumentId(7), &drawing);

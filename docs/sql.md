@@ -186,6 +186,48 @@ A refusal never half-applies: a statement that fails leaves the scratch state
 unchanged for that statement, and `COMMIT` is the only step that touches the
 authoritative document.
 
+## Performance
+
+- A plain `SELECT ... FROM entities LIMIT n` (no filter, join, grouping,
+  `DISTINCT` or `ORDER BY`) stops after `OFFSET + LIMIT` projected rows.
+- A statement with `LIMIT` reports the rows it actually returned; an unlimited
+  statement reports the full result count. This is SQLite's "stop at LIMIT"
+  behaviour: a filtered limited scan does not count the rest of the table.
+- `entities` projection reads only the per-entity render attributes. The SQL
+  columns never expose dynamic-visibility membership, and computing it scans
+  every block per entity.
+- A scan projects only the columns the statement reads (projection, filter,
+  grouping, `HAVING`, `ORDER BY` source expressions). Values are written into a
+  position-aligned vector, not a name-keyed map, and a row stops at its highest
+  selected column; unread slots read as `NULL`. `COUNT(*)` therefore materialises
+  no cell at all.
+- A single-source `entities` query with `WHERE` and no join/group/aggregation/
+  `DISTINCT` streams the filter: it evaluates the predicate on a row projected
+  from only the filter columns, builds the output row only for a hit inside the
+  `LIMIT/OFFSET` window, and stops once the window is full when `LIMIT` is
+  present.
+- `ORDER BY id` (ascending or descending) uses the database's own id order, so
+  it does not sort and can stop at `OFFSET + LIMIT` rows.
+- Local release measurements (`fixtures/unpublic`, Linux): on `complex-test.dwg`
+  (44,591 entities, 1,081 blocks) `SELECT * FROM entities LIMIT 50` fell from
+  ~2.52 s to <1 ms. Column pruning took `COUNT(*)` from ~0.36 s to **~10 ms**,
+  `COUNT(type)`/filtered counts to **~24 ms**, `GROUP BY type` to **~42 ms**
+  and `MAX(start_x)` to **~29 ms**. Early stopping took
+  `SELECT * FROM entities WHERE type = 'line' LIMIT 50` to **~0.25 ms** and the
+  same query projecting `id` to **~0.1 ms**. `ORDER BY id` fast paths are
+  **~0.03 ms** for `id` and **~0.2 ms** for `SELECT *`; filtered `ORDER BY id`
+  is **~0.3–0.4 ms**. `LIMIT 5000 OFFSET 100` is **~25 ms** because it still
+  visits 5,100 matches. An unlimited filtered `SELECT *` over 17,885 matches
+  still costs **~112 ms** and is refused by the 10,000-row cap. On
+  `test-tangent-real.dwg` (87,299 entities) the limited read is ~0.5 ms.
+- The authoritative `cad-db` entity index is still a
+  `BTreeMap<EntityId, DbEntity>`; iterating all 44,591 entities there costs
+  **~0.8 ms**, so it is not the SQL bottleneck. Replacing it with an arena/vector
+  would be a cross-cutting `cad-db` change, not a SQL-layer optimization.
+- Remaining headroom: an `ORDER BY` on a non-id column still collects every
+  matching row before sorting; an unlimited query must still materialise every
+  result row; and a large `OFFSET` scans that many matches before the window.
+
 ## Evidence boundary
 
 The Rust engine and the host commit path have unit/contract tests. The UI

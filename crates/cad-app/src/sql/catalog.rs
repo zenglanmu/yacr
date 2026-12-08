@@ -86,6 +86,22 @@ pub struct TableSchema {
     pub writability: Writability,
 }
 
+const fn const_str_eq(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 impl TableSchema {
     pub fn column_index(&self, name: &str) -> Option<usize> {
         let exact = self.columns.iter().position(|column| column.name == name);
@@ -95,6 +111,22 @@ impl TableSchema {
         self.columns
             .iter()
             .position(|column| column.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The exact index of `name`, resolved at compile time.
+    ///
+    /// Hot projections write into a column vector by position; this keeps the
+    /// index tied to the schema instead of a hand-written offset. A missing
+    /// column is a compile-time failure, not a runtime `Null`.
+    pub const fn column_index_const(&self, name: &str) -> usize {
+        let mut index = 0;
+        while index < self.columns.len() {
+            if const_str_eq(self.columns[index].name, name) {
+                return index;
+            }
+            index += 1;
+        }
+        panic!("SQL column is not in the table schema")
     }
 
     pub fn column(&self, index: usize) -> Option<&'static ColumnSchema> {

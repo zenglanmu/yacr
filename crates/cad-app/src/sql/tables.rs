@@ -17,7 +17,7 @@ use cad_db::{
 };
 use cad_domain::{CadResult, EntityId, Point3, SemanticGeometry, SpaceId, TransactionId};
 
-use super::catalog::TableSchema;
+use super::catalog::{self, TableSchema};
 use super::{SqlError, SqlValue};
 use crate::SessionState;
 
@@ -128,69 +128,200 @@ fn boolean(value: bool) -> SqlValue {
     SqlValue::Bool(value)
 }
 
-fn point_values(prefix: &str, point: Point3, row: &mut BTreeMap<String, SqlValue>) {
-    row.insert(format!("{prefix}_x"), real(point.x));
-    row.insert(format!("{prefix}_y"), real(point.y));
-    row.insert(format!("{prefix}_z"), real(point.z));
-}
-
 fn entity_rows(drawing: &DrawingDatabase) -> CadResult<Vec<Row>> {
-    let mut rows = Vec::new();
-    for entity in drawing.entities() {
-        let display = drawing.entity_display_state(entity.id);
-        rows.push(entity_row(drawing, entity, &display));
-    }
-    Ok(rows)
+    Ok(drawing
+        .entities()
+        .map(|entity| {
+            let attributes = drawing.entity_render_attributes(entity.id);
+            entity_row(drawing, entity, &attributes)
+        })
+        .collect())
 }
 
 pub fn entity_row(
     drawing: &DrawingDatabase,
     entity: &DbEntity,
-    display: &EntityDisplayState,
+    attributes: &EntityRenderAttributes,
 ) -> Row {
-    let mut row = BTreeMap::new();
-    row.insert("id".to_string(), int(entity.id.0 as i64));
-    row.insert("type".to_string(), text(geometry_kind(&entity.geometry)));
-    row.insert("class".to_string(), text(entity.object.type_key.clone()));
-    row.insert(
-        "layer".to_string(),
+    let values = entity_values(
+        drawing,
+        entity,
+        Some(attributes),
+        None,
+        catalog::ENTITIES.columns.len(),
+    );
+    debug_assert_eq!(values.len(), catalog::ENTITIES.columns.len());
+    Row {
+        values: catalog::ENTITIES
+            .columns
+            .iter()
+            .zip(values)
+            .map(|(column, value)| (column.name.to_string(), value))
+            .collect(),
+    }
+}
+
+/// Compile-time `entities` column index, tied to the catalog order.
+macro_rules! entity_column {
+    ($name:expr) => {
+        catalog::ENTITIES.column_index_const($name)
+    };
+}
+
+/// Project at most `cap` entity rows into catalog column order.
+///
+/// `mask` selects the columns the statement actually reads. A row only grows
+/// to the highest selected column; every unselected or trailing slot reads as
+/// [`SqlValue::Null`] through the executor (`COUNT(*)` therefore allocates
+/// empty rows). `None` means "all columns". This is the executor's hot path:
+/// it writes values straight into a column vector instead of allocating a
+/// name-keyed map per row.
+pub fn entity_scan_rows(
+    drawing: &DrawingDatabase,
+    cap: usize,
+    mask: Option<&[bool]>,
+    descending: bool,
+) -> Vec<Vec<SqlValue>> {
+    let attributes = needs_render_attributes(mask);
+    let width = projection_width(mask);
+    let project = |entity| project_entity(drawing, entity, mask, width, attributes);
+    if descending {
+        drawing.entities_rev().take(cap).map(project).collect()
+    } else {
+        drawing.entities().take(cap).map(project).collect()
+    }
+}
+
+/// Project one entity row with the same mask rules as [`entity_scan_rows`].
+///
+/// The executor's streaming filter builds this only for rows that survive
+/// `WHERE`, so a non-matching entity never pays for the output columns.
+pub fn entity_projection(
+    drawing: &DrawingDatabase,
+    entity: &DbEntity,
+    mask: Option<&[bool]>,
+) -> Vec<SqlValue> {
+    project_entity(
+        drawing,
+        entity,
+        mask,
+        projection_width(mask),
+        needs_render_attributes(mask),
+    )
+}
+
+fn needs_render_attributes(mask: Option<&[bool]>) -> bool {
+    mask.is_none_or(|mask| {
+        [
+            entity_column!("color"),
+            entity_column!("linetype"),
+            entity_column!("lineweight"),
+            entity_column!("transparency"),
+        ]
+        .into_iter()
+        .any(|index| mask.get(index).copied().unwrap_or(false))
+    })
+}
+
+fn projection_width(mask: Option<&[bool]>) -> usize {
+    mask.map_or(catalog::ENTITIES.columns.len(), |mask| {
+        mask.iter()
+            .rposition(|selected| *selected)
+            .map_or(0, |index| index + 1)
+    })
+}
+
+fn project_entity(
+    drawing: &DrawingDatabase,
+    entity: &DbEntity,
+    mask: Option<&[bool]>,
+    width: usize,
+    attributes: bool,
+) -> Vec<SqlValue> {
+    let attributes = attributes.then(|| drawing.entity_render_attributes(entity.id));
+    entity_values(drawing, entity, attributes.as_ref(), mask, width)
+}
+
+fn entity_values(
+    drawing: &DrawingDatabase,
+    entity: &DbEntity,
+    attributes: Option<&EntityRenderAttributes>,
+    mask: Option<&[bool]>,
+    width: usize,
+) -> Vec<SqlValue> {
+    let mut values = vec![SqlValue::Null; width];
+    macro_rules! set {
+        ($name:expr, $value:expr) => {{
+            let column = entity_column!($name);
+            if mask.is_none_or(|mask| mask.get(column).copied().unwrap_or(false)) {
+                values[column] = $value;
+            }
+        }};
+    }
+    macro_rules! set_point {
+        ($prefix:expr, $point:expr) => {{
+            let point = $point;
+            set!(concat!($prefix, "_x"), real(point.x));
+            set!(concat!($prefix, "_y"), real(point.y));
+            set!(concat!($prefix, "_z"), real(point.z));
+        }};
+    }
+
+    set!("id", int(entity.id.0 as i64));
+    set!("type", text(geometry_kind(&entity.geometry)));
+    set!("class", text(entity.object.type_key.clone()));
+    set!(
+        "layer",
         text(
             drawing
                 .layer(entity.layer)
                 .map(|layer| layer.name.clone())
                 .unwrap_or_default(),
-        ),
+        )
     );
-    row.insert("layer_id".to_string(), int(entity.layer.0 as i64));
-    row.insert(
-        "space".to_string(),
-        text(space_name(drawing, &entity.space)),
-    );
-    row.insert("draw_order".to_string(), int(entity.draw_order));
-    row.insert(
-        "handle".to_string(),
+    set!("layer_id", int(entity.layer.0 as i64));
+    set!("space", text(space_name(drawing, &entity.space)));
+    set!("draw_order", int(entity.draw_order));
+    set!(
+        "handle",
         entity
             .object
             .source_handle
             .as_ref()
             .map(|handle| text(handle.clone()))
-            .unwrap_or(SqlValue::Null),
+            .unwrap_or(SqlValue::Null)
     );
-    append_attributes(&mut row, &display.attributes);
+    if let Some(attributes) = attributes {
+        set!("color", text(color_value(attributes.color)));
+        set!("linetype", text(linetype_value(&attributes.linetype)));
+        set!("lineweight", text(lineweight_value(attributes.lineweight)));
+        set!(
+            "transparency",
+            text(transparency_value(attributes.transparency))
+        );
+    }
 
     match &entity.geometry {
         SemanticGeometry::Line { start, end } => {
-            point_values("start", *start, &mut row);
-            point_values("end", *end, &mut row);
+            set_point!("start", *start);
+            set_point!("end", *end);
+            // `x`/`y`/`z` alias the main anchor so hand-written queries can use
+            // the natural spelling.
+            set!("x", real(start.x));
+            set!("y", real(start.y));
+            set!("z", real(start.z));
         }
         SemanticGeometry::Circle {
             center,
             normal,
             radius,
         } => {
-            point_values("center", *center, &mut row);
-            point_values("normal", *normal, &mut row);
-            row.insert("radius".to_string(), real(*radius));
+            set_point!("center", *center);
+            set_point!("normal", *normal);
+            set!("radius", real(*radius));
+            set!("x", real(center.x));
+            set!("y", real(center.y));
+            set!("z", real(center.z));
         }
         SemanticGeometry::Arc {
             center,
@@ -199,11 +330,14 @@ pub fn entity_row(
             start,
             sweep,
         } => {
-            point_values("center", *center, &mut row);
-            point_values("normal", *normal, &mut row);
-            row.insert("radius".to_string(), real(*radius));
-            row.insert("arc_start".to_string(), real(*start));
-            row.insert("arc_sweep".to_string(), real(*sweep));
+            set_point!("center", *center);
+            set_point!("normal", *normal);
+            set!("radius", real(*radius));
+            set!("arc_start", real(*start));
+            set!("arc_sweep", real(*sweep));
+            set!("x", real(center.x));
+            set!("y", real(center.y));
+            set!("z", real(center.z));
         }
         SemanticGeometry::Ellipse {
             center,
@@ -213,18 +347,21 @@ pub fn entity_row(
             start,
             sweep,
         } => {
-            point_values("center", *center, &mut row);
-            point_values("normal", *normal, &mut row);
-            point_values("end", *major_axis, &mut row);
-            row.insert("ellipse_ratio".to_string(), real(*ratio));
-            row.insert("arc_start".to_string(), real(*start));
-            row.insert("arc_sweep".to_string(), real(*sweep));
+            set_point!("center", *center);
+            set_point!("normal", *normal);
+            set_point!("end", *major_axis);
+            set!("ellipse_ratio", real(*ratio));
+            set!("arc_start", real(*start));
+            set!("arc_sweep", real(*sweep));
+            set!("x", real(center.x));
+            set!("y", real(center.y));
+            set!("z", real(center.z));
         }
         SemanticGeometry::Point(point) => {
-            point_values("center", *point, &mut row);
-            row.insert("x".to_string(), real(point.x));
-            row.insert("y".to_string(), real(point.y));
-            row.insert("z".to_string(), real(point.z));
+            set_point!("center", *point);
+            set!("x", real(point.x));
+            set!("y", real(point.y));
+            set!("z", real(point.z));
         }
         SemanticGeometry::Text {
             text: value,
@@ -233,62 +370,31 @@ pub fn entity_row(
             rotation,
             ..
         } => {
-            row.insert("x".to_string(), real(position.x));
-            row.insert("y".to_string(), real(position.y));
-            row.insert("z".to_string(), real(position.z));
-            row.insert("text".to_string(), text(value.clone()));
-            row.insert("height".to_string(), real(*height));
-            row.insert("rotation".to_string(), real(*rotation));
+            set!("x", real(position.x));
+            set!("y", real(position.y));
+            set!("z", real(position.z));
+            set!("text", text(value.clone()));
+            set!("height", real(*height));
+            set!("rotation", real(*rotation));
         }
         SemanticGeometry::Insert { block, .. } => {
-            row.insert(
-                "block".to_string(),
+            set!(
+                "block",
                 drawing
                     .block_name(*block)
                     .map(|name| text(name.to_string()))
-                    .unwrap_or(SqlValue::Null),
+                    .unwrap_or(SqlValue::Null)
             );
         }
         SemanticGeometry::Polyline { closed, .. } => {
-            row.insert("closed".to_string(), boolean(*closed));
+            set!("closed", boolean(*closed));
         }
         SemanticGeometry::Spline { closed, .. } => {
-            row.insert("closed".to_string(), boolean(*closed));
+            set!("closed", boolean(*closed));
         }
         _ => {}
     }
-    // `x`/`y`/`z` are aliases for the main anchor (point, text or block origin)
-    // so hand-written queries can use the natural spelling.
-    for axis in ["x", "y", "z"] {
-        if row.contains_key(axis) {
-            continue;
-        }
-        let source = if row.contains_key(&format!("center_{axis}")) {
-            format!("center_{axis}")
-        } else {
-            format!("start_{axis}")
-        };
-        if let Some(value) = row.get(&source).cloned() {
-            row.insert(axis.to_string(), value);
-        }
-    }
-    Row { values: row }
-}
-
-fn append_attributes(row: &mut BTreeMap<String, SqlValue>, attributes: &EntityRenderAttributes) {
-    row.insert("color".to_string(), text(color_value(attributes.color)));
-    row.insert(
-        "linetype".to_string(),
-        text(linetype_value(&attributes.linetype)),
-    );
-    row.insert(
-        "lineweight".to_string(),
-        text(lineweight_value(attributes.lineweight)),
-    );
-    row.insert(
-        "transparency".to_string(),
-        text(transparency_value(attributes.transparency)),
-    );
+    values
 }
 
 fn layer_rows(drawing: &DrawingDatabase) -> Vec<Row> {

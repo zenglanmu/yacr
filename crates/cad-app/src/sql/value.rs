@@ -20,6 +20,32 @@ pub enum SqlValue {
     Bool(bool),
 }
 
+/// The engine's text ordering: case-folded first, original spelling as the
+/// tie-break. ASCII folds byte-wise without allocating; other scripts fall back
+/// to `str::to_lowercase`.
+fn cmp_text(left: &str, right: &str) -> Ordering {
+    if left == right {
+        return Ordering::Equal;
+    }
+    if left.is_ascii() && right.is_ascii() {
+        let folded = left
+            .bytes()
+            .map(|byte| byte.to_ascii_lowercase())
+            .cmp(right.bytes().map(|byte| byte.to_ascii_lowercase()));
+        return if folded == Ordering::Equal {
+            left.cmp(right)
+        } else {
+            folded
+        };
+    }
+    let folded = left.to_lowercase().cmp(&right.to_lowercase());
+    if folded == Ordering::Equal {
+        left.cmp(right)
+    } else {
+        folded
+    }
+}
+
 impl SqlValue {
     /// The stable SQL type name, used in diagnostics.
     pub fn type_name(&self) -> &'static str {
@@ -112,14 +138,12 @@ impl SqlValue {
                 return left.partial_cmp(&right);
             }
         }
+        if let (SqlValue::Text(left), SqlValue::Text(right)) = (self, other) {
+            return Some(cmp_text(left, right));
+        }
         let left = self.as_text()?;
         let right = other.as_text()?;
-        let folded = left.to_lowercase().cmp(&right.to_lowercase());
-        Some(if folded == Ordering::Equal {
-            left.cmp(&right)
-        } else {
-            folded
-        })
+        Some(cmp_text(&left, &right))
     }
 
     /// Equality under [`Self::compare`] (NULL never equals anything).
