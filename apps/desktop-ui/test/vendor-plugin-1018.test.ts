@@ -71,8 +71,8 @@ function yaneRows(frame: ArrayBuffer): SemanticsFrameRow[] {
   return rows;
 }
 
-function yans(rows: readonly SemanticsFrameRow[]): ArrayBuffer {
-  const frame = encodeSemanticsFrame(52n, 53n, rows);
+function yans(rows: readonly SemanticsFrameRow[], token = 52n, generation = 53n): ArrayBuffer {
+  const frame = encodeSemanticsFrame(token, generation, rows);
   new DataView(frame).setUint32(0, SEMANTICS_REQUEST_MAGIC, true);
   return frame;
 }
@@ -276,6 +276,46 @@ test('AC1018 merged-map HVAC semantics round-trip rebuilds the same frame', () =
   const rows = yaneRows(frame);
   assert.equal(rows[0].row.status, 'ok');
   assert.deepEqual(new Uint8Array(decode(yans(rows))), new Uint8Array(decode(frame)));
+});
+
+test('AC1018 TCH_PIPE draws the run and an inline diameter label', () => {
+  const main = new BitWriter();
+  writeBase(main);
+  writeInlineMap(main, []);
+  main.byte(0); // prototype version
+  main.byte(0);
+  main.byte(0);
+  main.byte(0);
+  for (const value of [0, 0, 0, 1000, 0, 0]) main.bitDouble(value); // start, end
+  main.bitDouble(0); // sweep
+  writeInlineText(main, ''); // prototype string
+  for (let index = 0; index < 5; index += 1) main.byte(0);
+  main.bitDouble(3.5); // label height
+  for (const value of [500, 0, 0]) main.bitDouble(value); // label point
+  main.pushBit(1); // show label
+  main.byte(2); // pipe version
+  main.bitDouble(0); // riser radius
+  main.bitDouble(0);
+  main.bitDouble(100); // diameter
+  main.bitDouble(0);
+  main.bitShort(0);
+  writeInlineText(main, 'DN'); // prefix
+  main.bitDouble(0); // visible middle
+  main.bitDouble(0); // visible length
+  main.bitDouble(0);
+  writeInlineText(main, ''); // suffix
+  const record = makeRecord('TCH_PIPE', 0x506n, main, { dwgVersion: 1018 });
+  const frame = buildRecordsFrame(54n, 55n, [record]);
+  const { primitives, diagnostics } = decodeTextPrimitives(frame);
+  assert.ok(!diagnostics.some(line => line.includes('unsupported')));
+  assert.ok(primitives.some(primitive => primitive.kind === 0));
+  const label = primitives.find(primitive => primitive.kind === 4);
+  assert.equal(label?.text, 'DN100');
+  assert.deepEqual(label?.origin, { x: 500, y: 0, z: 0 });
+  assert.equal(label?.height, 350);
+  const rows = yaneRows(frame);
+  assert.equal(rows[0].row.status, 'ok');
+  assert.deepEqual(new Uint8Array(decode(yans(rows, 54n, 55n))), new Uint8Array(decode(frame)));
 });
 
 test('AC1018 fitting with a riser-degenerate flange is valid but invisible', () => {
