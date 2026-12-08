@@ -136,5 +136,4 @@ impl MaterialDocument {
     pub fn iter(&self) -> impl Iterator<Item = &Material> + '_ {
         self.materials.iter()
     }
-
 }
