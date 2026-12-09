@@ -32,6 +32,9 @@ LIB = ROOT / "scripts" / "lib" / "command-conformance"
 SPECS = ROOT / "docs" / "command-conformance" / "specs"
 DOC = ROOT / "docs" / "command-conformance" / "README.md"
 STATUS = ROOT / "docs" / "command-conformance" / "status.md"
+CATALOG = ROOT / "docs" / "command-conformance" / "catalog.json"
+CATALOG_STATUS = ROOT / "docs" / "command-conformance" / "catalog-status.md"
+CATALOG_BUILDER = ROOT / "scripts" / "build-command-conformance-catalog.py"
 
 FAILURES: list[str] = []
 
@@ -79,6 +82,20 @@ def main() -> int:
     spec_files = sorted(SPECS.glob("*.json"))
     check(len(spec_files) >= 2, f"expected at least two spec files, got {len(spec_files)}")
 
+    check(CATALOG_BUILDER.exists(), "catalog generator is missing")
+    check(CATALOG.exists(), "docs/command-conformance/catalog.json is missing")
+    if CATALOG.exists():
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        check(catalog.get("count") == 981, f"catalog count is {catalog.get('count')}, expected 981")
+        commands = catalog.get("commands", [])
+        check(len(commands) == 981, f"catalog has {len(commands)} rows, expected 981")
+        check(len({row["id"].upper() for row in commands}) == len(commands), "catalog has duplicate command ids")
+        check(len(catalog.get("chromeLocal", [])) >= 40, "catalog has too few chrome-local selectors")
+        deep = {row["id"] for row in commands if row.get("profile") == "deep"}
+        check({"LINE", "CIRCLE"} <= deep, f"deep specs not marked in the catalog: {sorted(deep)}")
+        check(all(row.get("status") in {"complete", "partial", "same-name"} for row in commands),
+              "catalog has an unknown status")
+
     code = "\n".join(path.read_text(encoding="utf-8") for path in [HARNESS, *sorted(LIB.glob("*.cjs"))])
     forbidden = {
         "gnome-screenshot": r"gnome-screenshot",
@@ -103,6 +120,11 @@ def main() -> int:
         text = STATUS.read_text(encoding="utf-8")
         check("Generated file" in text, "status.md does not mark itself generated")
         check("NOT RUN" in text, "status.md does not state the native carriers are NOT RUN")
+    check(CATALOG_STATUS.exists(), "docs/command-conformance/catalog-status.md is missing (run --catalog --update-status)")
+    if CATALOG_STATUS.exists():
+        text = CATALOG_STATUS.read_text(encoding="utf-8")
+        check("Official index" in text, "catalog-status.md does not state the official index size")
+        check("NOT RUN" in text, "catalog-status.md does not state the native carriers are NOT RUN")
 
     if FAILURES:
         print_failures()

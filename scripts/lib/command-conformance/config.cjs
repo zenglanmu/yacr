@@ -20,7 +20,9 @@ const {
 } = require('../web-ui-smoke/config.cjs');
 
 const SPEC_DIR = path.join(REPO_ROOT, 'docs', 'command-conformance', 'specs');
+const CATALOG_PATH = path.join(REPO_ROOT, 'docs', 'command-conformance', 'catalog.json');
 const STATUS_PATH = path.join(REPO_ROOT, 'docs', 'command-conformance', 'status.md');
+const CATALOG_STATUS_PATH = path.join(REPO_ROOT, 'docs', 'command-conformance', 'catalog-status.md');
 const DEFAULT_PORT = 8091;
 
 /** The desktop viewport the command line exists at. */
@@ -49,6 +51,8 @@ const CHECK_KINDS = Object.freeze([
   'option-effect',
   'preview-color',
   'create-mode',
+  'router-smoke',
+  'chrome-smoke',
 ]);
 
 module.exports = {
@@ -56,7 +60,9 @@ module.exports = {
   SERVER_SCRIPT,
   BUNDLE_DIR,
   SPEC_DIR,
+  CATALOG_PATH,
   STATUS_PATH,
+  CATALOG_STATUS_PATH,
   DEFAULT_TIMEOUT_MS,
   DEFAULT_PORT,
   VIEWPORT,

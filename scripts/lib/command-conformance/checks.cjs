@@ -13,6 +13,7 @@
 const path = require('node:path');
 
 const {
+  callShellCommand,
   captureCanvas,
   clickFraction,
   confirmWithEnter,
@@ -24,7 +25,9 @@ const {
   readStatus,
   readStatusbarCoords,
   readVisibleAlerts,
+  resetRouterState,
   selectAllRows,
+  sessionAlive,
   submitRawLine,
   typeCommandName,
   waitForTool,
@@ -63,10 +66,24 @@ function fail(expected, observed, evidence = null) {
   return { status: 'fail', expected, observed, evidence };
 }
 
+function commandEntryFailure(command, entry) {
+  return fail(
+    { commandOffered: true },
+    {
+      command,
+      mode: 'command-line-entry',
+      submitted: false,
+      completionRows: entry.rows,
+      note: 'the command line has no exact completion row for this name; Enter would submit a different command',
+    },
+  );
+}
+
 async function startTool(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const before = await readStatus(page);
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   const tool = await waitForTool(page, ctx.timeout, check.expectToolKey
     ? { key: check.expectToolKey }
     : { prefix: check.expectToolPrefix ?? 'draw.' });
@@ -84,7 +101,8 @@ async function promptText(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const box = await partitionBox(page);
   if (box === null) throw new Error('the CAD partition has no measurable box');
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
   for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
   await sleep(250);
@@ -106,7 +124,8 @@ async function promptText(page, ctx, check) {
 
 async function methodsAdvertised(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
   await sleep(250);
   const text = await readPromptText(page);
@@ -120,7 +139,8 @@ async function methodsAdvertised(page, ctx, check) {
 
 async function methodStarts(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   const base = await waitForTool(page, ctx.timeout, { prefix: check.baseToolPrefix ?? 'draw.' });
   await submitRawLine(page, ctx.timeout, check.option);
   await sleep(400);
@@ -146,7 +166,8 @@ async function nearCursorCoordinate(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const box = await partitionBox(page);
   if (box === null) throw new Error('the CAD partition has no measurable box');
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
   const points = fractions(check.clicks);
   for (const [fx, fy] of points) await clickFraction(page, box, fx, fy);
@@ -211,7 +232,8 @@ async function typedCoordinate(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const before = await readStatus(page);
   const beforeCount = before?.entityCount ?? 0;
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
   const observed = {
     command: check.command,
@@ -275,7 +297,8 @@ async function typedValue(page, ctx, check) {
   const beforeCount = before?.entityCount ?? 0;
   const box = await partitionBox(page);
   if (box === null) throw new Error('the CAD partition has no measurable box');
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
   for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
   const beforeValue = await readStatus(page);
@@ -317,7 +340,8 @@ async function optionEffect(page, ctx, check) {
   const beforeCount = before?.entityCount ?? 0;
   const box = await partitionBox(page);
   if (box === null) throw new Error('the CAD partition has no measurable box');
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
   for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
   const beforeOption = await readStatus(page);
@@ -358,7 +382,8 @@ async function previewColor(page, ctx, check) {
   const box = await partitionBox(page);
   const rect = await canvasRect(page);
   if (box === null || rect === null) throw new Error('the CAD canvas has no measurable box');
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
   const [first, second] = fractions(check.clicks).length >= 2
     ? fractions(check.clicks)
@@ -403,7 +428,8 @@ async function createMode(page, ctx, check) {
   const beforeCount = before?.entityCount ?? 0;
   const box = await partitionBox(page);
   if (box === null) throw new Error('the CAD partition has no measurable box');
-  await typeCommandName(page, ctx.timeout, check.command);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
   const tool = await waitForTool(page, ctx.timeout, check.expectToolKey
     ? { key: check.expectToolKey }
     : { prefix: check.expectToolPrefix ?? 'draw.' });
@@ -436,6 +462,101 @@ function arraysClose(a, b, tolerance) {
   return a.every((value, index) => Math.abs(value - b[index]) <= tolerance);
 }
 
+/**
+ * Fast catalog check: is the official name routed by the shared shell gate?
+ *
+ * This deliberately bypasses the completion list (the deep specs own the chrome
+ * path). A name the gate does not admit is a real failure for every command the
+ * coverage document calls implemented/partial; a session-side named refusal is a
+ * routed path and is recorded as such.
+ */
+async function routerSmoke(page, ctx, check) {
+  const reset = await resetRouterState(page);
+  const result = await callShellCommand(page, check.command);
+  let answer = null;
+  if (result.ok && typeof result.answer === 'string') {
+    try {
+      answer = JSON.parse(result.answer);
+    } catch (error) {
+      answer = null;
+    }
+  }
+  const accepted = answer?.accepted === true;
+  const error = result.ok ? null : result.error;
+  const unadmitted = typeof error === 'string'
+    && error.startsWith('unsupported-runtime: cad_command')
+    && /unsupported CAD command:/i.test(error);
+  const expected = check.expected ?? 'admitted';
+  const observed = {
+    command: check.command,
+    expected,
+    projectStatus: check.projectStatus ?? null,
+    resetFreshAccepted: reset.fresh.ok === true,
+    accepted,
+    answer: result.ok ? result.answer : null,
+    error,
+  };
+  if (typeof error === 'string' && /RuntimeError: unreachable|no live CAD session/i.test(error)) {
+    observed.mode = 'session-crash';
+    observed.sessionAlive = await sessionAlive(page);
+    return fail({ routed: true, sessionSurvives: true }, observed);
+  }
+  if (expected === 'same-name') {
+    observed.mode = accepted ? 'accepted-different-meaning' : unadmitted ? 'not-offered' : 'named-refusal';
+    return pass({ routed: 'accepted or same-name not-offered' }, observed);
+  }
+  if (accepted) {
+    observed.mode = 'accepted';
+    return pass({ routed: true }, observed);
+  }
+  if (unadmitted) {
+    observed.mode = 'not-in-vocabulary';
+    return fail({ routed: true, notInVocabulary: false }, observed);
+  }
+  observed.mode = 'named-refusal';
+  return pass({ routed: true, namedRefusalAllowed: true }, observed);
+}
+
+/**
+ * Chrome-local catalog check: the typed word opens/uses a chrome surface.
+ *
+ * These names never reach `cad_command`; the real production path is the
+ * command line's local-selector predicate. The check records the typed entry and
+ * the absence of an "unsupported" sentence; the surface's own behaviour is
+ * outside this smoke profile.
+ */
+async function chromeSmoke(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const before = await readStatus(page);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
+  await sleep(650);
+  const after = await readStatus(page);
+  const alerts = await readVisibleAlerts(page);
+  const dialogs = await page.locator('[role="dialog"]').count().catch(() => 0);
+  const unsupported = alerts.some(text => /not supported|unsupported-runtime: cad_command|command\.unsupported/i.test(text));
+  const observed = {
+    command: check.command,
+    projectStatus: check.projectStatus ?? null,
+    offered: entry.offered,
+    completionRows: entry.rows,
+    toolBefore: before?.tool?.key ?? null,
+    toolAfter: after?.tool?.key ?? null,
+    entityCountBefore: before?.entityCount ?? null,
+    entityCountAfter: after?.entityCount ?? null,
+    dialogs,
+    alerts,
+  };
+  // Clean up the surface this selector may have opened before the next check.
+  await page.keyboard.press('Escape').catch(() => {});
+  await page.waitForTimeout(80);
+  await page.keyboard.press('Escape').catch(() => {});
+  observed.dialogsAfterEscape = await page.locator('[role="dialog"]').count().catch(() => 0);
+  return unsupported
+    ? fail({ offered: true, noUnsupportedSentence: true }, observed)
+    : pass({ offered: true, noUnsupportedSentence: true }, observed);
+}
+
 async function runCheck(page, ctx, check) {
   switch (check.kind) {
     case 'start-tool': return startTool(page, ctx, check);
@@ -449,6 +570,8 @@ async function runCheck(page, ctx, check) {
     case 'option-effect': return optionEffect(page, ctx, check);
     case 'preview-color': return previewColor(page, ctx, check);
     case 'create-mode': return createMode(page, ctx, check);
+    case 'router-smoke': return routerSmoke(page, ctx, check);
+    case 'chrome-smoke': return chromeSmoke(page, ctx, check);
     default: throw new Error(`unknown check kind ${check.kind}`);
   }
 }

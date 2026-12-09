@@ -85,6 +85,73 @@ async function readStatus(page) {
   return readShellStatus(page);
 }
 
+/**
+ * Call the live session's own `shell_command` export.
+ *
+ * This is the same shared gate/routing funnel the command line reaches, without
+ * the completion UI. It is used only by the catalog router-smoke check, where the
+ * question is "is this official name routed?", not "does the completion list
+ * offer it?" (the deep specs answer the latter through the chrome).
+ */
+async function callShellCommand(page, command) {
+  return page.evaluate(async text => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (!module || typeof module.shell_command !== 'function') {
+      return { ok: false, error: 'the session has no shell_command export' };
+    }
+    try {
+      const answer = await module.shell_command(text);
+      return { ok: true, answer: typeof answer === 'string' ? answer : JSON.stringify(answer) };
+    } catch (error) {
+      return { ok: false, error: String(error) };
+    }
+  }, command);
+}
+
+async function readShellCommands(page) {
+  return page.evaluate(() => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (!module || typeof module.shell_commands !== 'function') return null;
+    try {
+      const parsed = JSON.parse(module.shell_commands());
+      return Array.isArray(parsed) ? parsed.map(item => String(item)) : null;
+    } catch (error) {
+      return null;
+    }
+  });
+}
+
+/**
+ * End any capture/modal and create a blank document between catalog commands.
+ *
+ * Escape is the chrome key that can dismiss a modal; `CANCEL`/`NEW` are the
+ * router's own words. The result is observed, not assumed: a command that leaves
+ * a modal open would otherwise poison every later smoke.
+ */
+async function resetRouterState(page) {
+  await page.keyboard.press('Escape').catch(() => {});
+  await page.waitForTimeout(60);
+  const cancel = await callShellCommand(page, 'CANCEL');
+  const fresh = await callShellCommand(page, 'NEW');
+  await page.waitForTimeout(40);
+  return { cancel, fresh };
+}
+
+/** Whether the page still has a live CAD session (not merely a loaded module). */
+async function sessionAlive(page) {
+  return page.evaluate(() => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (!module || typeof module.shell_status !== 'function') return false;
+    try {
+      const status = JSON.parse(module.shell_status());
+      if (!status || typeof status !== 'object') return false;
+      return !/no live CAD session/i.test(String(status.error ?? ''));
+    } catch (error) {
+      return false;
+    }
+  }).catch(() => false);
+}
+
 async function waitForTool(page, timeout, predicate) {
   try {
     await page.waitForFunction(source => {
@@ -150,7 +217,7 @@ async function waitForField(page, timeout) {
   }, undefined, { timeout });
 }
 
-/** Type a real command name and press Enter. */
+/** Type a real command name, select its exact completion row, and press Enter. */
 async function typeCommandName(page, timeout, text) {
   const field = page.locator('#cad-command');
   await field.waitFor({ state: 'visible', timeout });
@@ -159,10 +226,30 @@ async function typeCommandName(page, timeout, text) {
   await field.fill('');
   await page.waitForTimeout(80);
   await field.pressSequentially(text, { delay: 20 });
-  // Submit immediately: the field's own value is the command, and waiting for a
-  // suggestion effect can let an older highlighted row win the Enter.
+  // The completion list is derived from the draft in a React effect. Wait for it
+  // to settle, then pick the **exact** row: pressing Enter while a longer name is
+  // highlighted submits that longer name (`OPTIONS` -> `-INPUTSEARCHOPTIONS`).
+  await page.waitForTimeout(300);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.completion')].map(node => ({
+    id: (node.querySelector('.completion__id')?.textContent ?? '').trim(),
+    selected: node.getAttribute('aria-selected') === 'true',
+  })));
+  const wanted = text.trim().toUpperCase();
+  const index = rows.findIndex(row => row.id.toUpperCase() === wanted);
+  if (index < 0) {
+    // No exact row means the command line cannot select this name without
+    // inventing a different command. Do not press Enter: that would run the
+    // highlighted longer name and report a false result.
+    await field.fill('');
+    return { submitted: false, offered: false, text, rows };
+  }
+  if (rows[index].selected !== true) {
+    await page.locator('.completion').nth(index).click();
+    await page.waitForTimeout(100);
+  }
   await field.press('Enter');
   await sleep(250);
+  return { submitted: true, offered: true, text, rows };
 }
 
 /**
@@ -186,11 +273,16 @@ async function submitRawLine(page, timeout, text) {
 }
 
 async function freshDocument(page, timeout) {
-  // A previous failed check may have left a modal or a tool behind. Escape is
-  // the production cancel; a second press dismisses any field focus.
-  await page.keyboard.press('Escape').catch(() => {});
-  await page.waitForTimeout(150);
-  await typeCommandName(page, timeout, 'NEW');
+  // A previous check may have left a modal, a panel or a tool behind. Escape is
+  // the production cancel; repeat it until no dialog owns input (bounded).
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(80);
+    const dialogs = await page.locator('[role="dialog"]').count().catch(() => 0);
+    if (dialogs === 0) break;
+  }
+  const entry = await typeCommandName(page, timeout, 'NEW');
+  if (!entry.submitted) throw new Error(`NEW is not offered by the command line: ${JSON.stringify(entry.rows)}`);
   await page.waitForTimeout(350);
   return readStatus(page);
 }
@@ -328,7 +420,8 @@ async function confirmWithEnter(page, timeout) {
 }
 
 async function selectAllRows(page, timeout) {
-  await typeCommandName(page, timeout, 'SELECTALL');
+  const entry = await typeCommandName(page, timeout, 'SELECTALL');
+  if (!entry.submitted) throw new Error(`SELECTALL is not offered by the command line: ${JSON.stringify(entry.rows)}`);
   await page.waitForTimeout(250);
   return (await readStatus(page))?.selection ?? null;
 }
@@ -362,6 +455,10 @@ module.exports = {
   newPage,
   gotoAndWait,
   readStatus,
+  callShellCommand,
+  readShellCommands,
+  resetRouterState,
+  sessionAlive,
   waitForTool,
   waitForEntityCount,
   waitForNoTool,

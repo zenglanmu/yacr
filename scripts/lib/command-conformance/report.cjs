@@ -36,6 +36,109 @@ function summarize(report) {
   };
 }
 
+function summarizeCatalog(rows) {
+  const summary = { total: rows.length, pass: 0, fail: 0, blocked: 0, byStatus: {} };
+  for (const row of rows) {
+    summary[row.status] += 1;
+    const key = row.projectStatus ?? 'unknown';
+    const bucket = summary.byStatus[key] ?? (summary.byStatus[key] = { total: 0, pass: 0, fail: 0, blocked: 0 });
+    bucket.total += 1;
+    bucket[row.status] += 1;
+  }
+  return summary;
+}
+
+function renderCatalogMarkdown(report) {
+  const rows = report.catalog ?? [];
+  const summary = summarizeCatalog(rows);
+  const lines = [];
+  lines.push('# Command catalog smoke status');
+  lines.push('');
+  lines.push('> **Generated file.** Regenerate with `node scripts/command-conformance.cjs --catalog --update-status`.');
+  lines.push('> This is the **full official-command smoke** profile: every name in the 981-command index');
+  lines.push('> is checked either through the shared router (`shell_command`) or, for a chrome-local');
+  lines.push('> selector, through the real command line. It proves the name is routed/refused by the');
+  lines.push('> declared path, **not** that the command is behaviourally complete. The deep checks for');
+  lines.push('> LINE/CIRCLE and later specs live in `status.md`.');
+  lines.push('>');
+  lines.push('> Native Wayland/Windows/macOS/Android, a real GPU and a real vendor file are **NOT RUN**.');
+  lines.push('');
+  lines.push(`- Generated: \`${report.generatedAt}\``);
+  lines.push(`- Commit: \`${report.commit}\``);
+  lines.push(`- Carrier: ${report.carrier}`);
+  lines.push(`- Renderer: ${report.rendering}`);
+  lines.push(`- Screenshot contract: ${report.screenshotContract}`);
+  lines.push('');
+  lines.push('## Summary');
+  lines.push('');
+  const meta = report.catalogMeta ?? {};
+  const deep = Array.isArray(meta.deep) && meta.deep.length > 0 ? meta.deep.join(', ') : 'none';
+  lines.push(`Official index: **${meta.officialCount ?? summary.total}** · smoke rows: **${summary.total}** · deep specs excluded: ${deep}`);
+  lines.push('');
+  lines.push(`Smoke: PASS **${summary.pass}** · FAIL **${summary.fail}** · BLOCKED **${summary.blocked}**`);
+  lines.push('');
+  lines.push('| Declared status | Commands | PASS | FAIL | BLOCKED |');
+  lines.push('| --- | ---: | ---: | ---: | ---: |');
+  for (const [status, bucket] of Object.entries(summary.byStatus)) {
+    lines.push(`| ${inline(status)} | ${bucket.total} | ${bucket.pass} | ${bucket.fail} | ${bucket.blocked} |`);
+  }
+  lines.push('');
+  const failures = rows.filter(row => row.status !== 'pass');
+  if (failures.length === 0) {
+    lines.push('## Failures and blocked measurements');
+    lines.push('');
+    lines.push('None in this run.');
+  } else {
+    lines.push('## Failures and blocked measurements');
+    lines.push('');
+    lines.push('| Status | Command | Declared status | Mode | Detail |');
+    lines.push('| --- | --- | --- | --- | --- |');
+    for (const row of failures) {
+      const detail = row.status === 'blocked'
+        ? (row.error ?? 'harness could not measure')
+        : (row.observed?.error ?? row.observed?.answer ?? JSON.stringify(row.observed ?? {}));
+      lines.push(`| ${statusMark(row.status)} | \`${row.id}\` | ${inline(row.projectStatus ?? 'unknown')} | ${inline(row.observed?.mode ?? '')} | ${inline(String(detail)).slice(0, 500)} |`);
+    }
+  }
+  lines.push('');
+  lines.push('## Scope');
+  lines.push('');
+  lines.push('- `router-smoke` calls the session\'s own `shell_command` after a `CANCEL` + `NEW`; an');
+  lines.push('  accepted answer or a session-side named refusal both prove the name is routed. A');
+  lines.push('  `unsupported-runtime: cad_command` refusal means the name is not in the vocabulary.');
+  lines.push('- `chrome-smoke` types the word through `#cad-command` and requires its exact completion');
+  lines.push('  row; it records the active tool, entity delta and visible alerts.');
+  lines.push('- File dialogs, native platform panels, dialogs that need a human and real vendor files are');
+  lines.push('  outside this profile. A pass is a route check, never a visual/behavioural acceptance.');
+  lines.push('');
+  lines.push('The full row set (all 981 commands, not only the non-pass rows) is in `catalog-status.json`.');
+  lines.push('');
+  return `${lines.join('\n')}\n`;
+}
+
+function writeCatalogReport(report, jsonPath, markdownPath) {
+  const rows = report.catalog ?? [];
+  if (rows.length === 0) return null;
+  const summary = summarizeCatalog(rows);
+  if (jsonPath) {
+    fs.mkdirSync(path.dirname(jsonPath), { recursive: true });
+    fs.writeFileSync(jsonPath, `${JSON.stringify({
+      generatedAt: report.generatedAt,
+      commit: report.commit,
+      carrier: report.carrier,
+      screenshotContract: report.screenshotContract,
+      rendering: report.rendering,
+      catalogMeta: report.catalogMeta ?? null,
+      summary,
+      catalog: rows,
+    }, null, 2)}\n`);
+  }
+  if (markdownPath) {
+    fs.mkdirSync(path.dirname(markdownPath), { recursive: true });
+    fs.writeFileSync(markdownPath, renderCatalogMarkdown(report));
+  }
+  return summary;
+}
 function fence(text, language = 'json') {
   return `\`\`\`${language}\n${text}\n\`\`\``;
 }
@@ -58,7 +161,8 @@ function renderMarkdown(report) {
   lines.push('> of a platform or a GPU. It starts a fresh document for every requirement and drives the real');
   lines.push('> chrome on the `dom-canvas` carrier. The run below used software rasterisation; colour and');
   lines.push('> geometry are pixel evidence from that software renderer only. Native Wayland/Windows/macOS/');
-  lines.push('> Android are **NOT RUN** by this harness.');
+  lines.push('> Android are **NOT RUN** by this harness. The full 981-name route smoke is in');
+  lines.push('> `catalog-status.md`; the two deep specs here are the behaviour-level checks.');
   lines.push('');
   lines.push(`- Generated: \`${summary.generatedAt}\``);
   lines.push(`- Commit: \`${summary.commit}\``);
@@ -155,4 +259,12 @@ function writeReport(report, jsonPath, markdownPath) {
   return summary;
 }
 
-module.exports = { writeReport, renderMarkdown, summarize, count };
+module.exports = {
+  writeReport,
+  renderMarkdown,
+  summarize,
+  count,
+  writeCatalogReport,
+  renderCatalogMarkdown,
+  summarizeCatalog,
+};

@@ -14,8 +14,9 @@
 >
 > **行为级官方文档核验**是另一条通道：`docs/command-conformance/` 用官方命令参考
 > 逐条驱动真实浏览器 chrome（提示、动态输入/坐标输入、选项效果、预览颜色），
-> 结果写在 `docs/command-conformance/status.md`。当前起步覆盖 `LINE`、`CIRCLE`；
-> 本文件仍是**命令名覆盖**的唯一清单，两者不可互相替代。
+> 并生成 `status.md`（深检查）与 `catalog-status.md`（981 条全量 smoke）。
+> 当前起步深检查覆盖 `LINE`、`CIRCLE`；本文件仍是**命令名覆盖**的唯一清单，
+> 两者不可互相替代。
 
 ## 数据来源
 

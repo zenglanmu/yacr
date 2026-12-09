@@ -5,10 +5,11 @@
 > of a platform or a GPU. It starts a fresh document for every requirement and drives the real
 > chrome on the `dom-canvas` carrier. The run below used software rasterisation; colour and
 > geometry are pixel evidence from that software renderer only. Native Wayland/Windows/macOS/
-> Android are **NOT RUN** by this harness.
+> Android are **NOT RUN** by this harness. The full 981-name route smoke is in
+> `catalog-status.md`; the two deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-09T07:09:14.613Z`
-- Commit: `7f4a347bf5665f16e3ea0b1b8e26bc878f6656fe`
+- Generated: `2026-12-09T08:24:13.798Z`
+- Commit: `d6f7f65ed439cdaf80318ea6a34432716abe3e41`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool

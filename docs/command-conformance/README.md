@@ -79,6 +79,14 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
 # Regenerate the checked-in status page after an intentional run
 NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --update-status
+
+# Full 981-name smoke catalog (router + chrome-local; ~5-8 min)
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --catalog-only --update-status
+
+# Batch the catalog (offset/limit) or filter by declared status
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --catalog-only --status complete --limit 100
 ```
 
 `--list` loads and validates the specs without Playwright. The static contract
@@ -125,6 +133,47 @@ omitted. `--list` validates the same object without launching a browser.
    method; tangency geometry is not asserted”).
 5. Regenerate `status.md` and commit the spec, the status report and the harness
    change together.
+
+## Full command catalog (981 names)
+
+`docs/command-conformance/catalog.json` is generated from
+`docs/autocad-2026-command-coverage.md` and the frontend's local-selector tables.
+Every official name has one smoke profile:
+
+- `router-smoke` (the 932 names that reach the shared router): the runner calls the
+  session's own `shell_command` after `CANCEL` + `NEW`. `{"accepted":true}` or a
+  session-side named refusal proves the name is routed; a
+  `unsupported CAD command:` refusal is a gap.
+- `chrome-smoke` (47 chrome-local selectors): the runner types the word through
+  `#cad-command`, requires its exact completion row, records the surface/alerts,
+  and reloads the page so a selector that hides the command line cannot poison the
+  next command.
+- Commands that panic the wasm session are recorded as `session-crash` and the
+  page is reloaded before the next command, so one crash cannot cascade.
+
+Regenerate the catalog after the coverage document or local-selector table changes:
+
+```bash
+python3 scripts/build-command-conformance-catalog.py
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --catalog-only --update-status
+```
+
+Baseline on the `dom-canvas` web carrier (2026-12-09): **979 smoke rows, 972 PASS,
+7 FAIL, 0 BLOCKED** (plus the two deep specs below). The seven measured gaps are:
+
+| Command | Declared | Measured |
+| --- | --- | --- |
+| `EDITTIME` | 部分实现 | `RuntimeError: unreachable` — the wasm session dies. |
+| `JULIAN` | 完整实现 | `RuntimeError: unreachable` — the wasm session dies. |
+| `TIME` | 部分实现 | `RuntimeError: unreachable` — the wasm session dies. |
+| `SAVE` | 部分实现 | `RuntimeError: unreachable` through `shell_command`; the host save gate may intercept the UI path, but the shared API is not panic-safe. |
+| `QSAVE` | 部分实现 | same `SAVE` path. |
+| `SAVEAS` | 部分实现 | same `SAVE` path. |
+| `OPTIONS` | 已实现 | No exact completion row; Enter would submit `-INPUTSEARCHOPTIONS`. The Options dialog is reachable from chrome, not from the typed word. |
+
+A catalog PASS is a route check, never a behavioural acceptance. The deep specs
+are the only place where prompts/coordinates/previews/options are asserted.
 
 ## Current coverage and baseline (2026-12-09)
 

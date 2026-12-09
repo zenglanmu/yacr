@@ -23,6 +23,7 @@ const path = require('node:path');
 
 const {
   BROWSER_ARGS,
+  CATALOG_STATUS_PATH,
   DEFAULT_PORT,
   DEFAULT_TIMEOUT_MS,
   BUNDLE_DIR,
@@ -32,25 +33,34 @@ const {
   VIEWPORT,
   SCREENSHOT_CONTRACT,
 } = require('./lib/command-conformance/config.cjs');
-const { loadSpecs } = require('./lib/command-conformance/spec.cjs');
+const { loadAllSpecs, loadSpecs } = require('./lib/command-conformance/spec.cjs');
+const { loadCatalog, selectCatalog, syntheticSpecs } = require('./lib/command-conformance/catalog.cjs');
 const {
   checkBundle,
   gotoAndWait,
   launchBrowser,
   newPage,
+  sessionAlive,
   startServer,
   stopServer,
   waitForServer,
 } = require('./lib/command-conformance/session.cjs');
 const { runCheck } = require('./lib/command-conformance/checks.cjs');
-const { writeReport } = require('./lib/command-conformance/report.cjs');
+const { writeReport, writeCatalogReport } = require('./lib/command-conformance/report.cjs');
 
 function usage() {
   return [
     'Usage: node scripts/command-conformance.cjs [options]',
     '',
-    '  --specs <a,b>       spec ids to run (default: every spec in docs/command-conformance/specs)',
+    '  --specs <a,b>       deep spec ids to run (default: every spec in docs/command-conformance/specs)',
     '  --requirement <id>  run only this requirement (repeatable; for fix verification)',
+    '  --catalog           also run the full 981-command smoke catalog',
+    '  --catalog-only      run the catalog smoke instead of the deep specs',
+    '  --status <a,b>      catalog statuses to include: complete,partial,same-name',
+    '  --limit <n>         catalog row limit (batch runs)',
+    '  --offset <n>        catalog row offset (batch runs)',
+    '  --router-only       catalog: router commands only',
+    '  --chrome-only       catalog: chrome-local selectors only',
     '  --list              print the loaded requirements and exit (no Playwright needed)',
     '  --url <url>         use an already-running bundle; otherwise start scripts/serve-web.py',
     '  --port <port>       static-server port (default 8091)',
@@ -80,6 +90,13 @@ function parseArgs(argv) {
     updateStatus: false,
     timeout: DEFAULT_TIMEOUT_MS,
     verbose: false,
+    catalog: false,
+    catalogOnly: false,
+    catalogStatus: [],
+    limit: null,
+    offset: 0,
+    routerOnly: false,
+    chromeOnly: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -90,6 +107,28 @@ function parseArgs(argv) {
     } else if (flag === '--requirement' && value) {
       options.requirements.push(value.trim());
       index += 1;
+    } else if (flag === '--catalog') {
+      options.catalog = true;
+    } else if (flag === '--catalog-only') {
+      options.catalog = true;
+      options.catalogOnly = true;
+    } else if (flag === '--status' && value) {
+      options.catalogStatus = value.split(',').map(item => item.trim()).filter(Boolean);
+      index += 1;
+    } else if (flag === '--limit' && value) {
+      const limit = Number(value);
+      if (!Number.isInteger(limit) || limit <= 0) throw new Error(`--limit expects a positive integer, got ${value}`);
+      options.limit = limit;
+      index += 1;
+    } else if (flag === '--offset' && value) {
+      const offset = Number(value);
+      if (!Number.isInteger(offset) || offset < 0) throw new Error(`--offset expects a non-negative integer, got ${value}`);
+      options.offset = offset;
+      index += 1;
+    } else if (flag === '--router-only') {
+      options.routerOnly = true;
+    } else if (flag === '--chrome-only') {
+      options.chromeOnly = true;
     } else if (flag === '--list') {
       options.list = true;
     } else if (flag === '--list-json') {
@@ -129,6 +168,11 @@ function parseArgs(argv) {
     }
   }
   if (options.listJson) options.verbose = true;
+  if (options.routerOnly && options.chromeOnly) throw new Error('--router-only and --chrome-only are mutually exclusive');
+  const allowedStatus = new Set(['complete', 'partial', 'same-name']);
+  for (const status of options.catalogStatus) {
+    if (!allowedStatus.has(status)) throw new Error(`--status expects complete,partial,same-name, got ${status}`);
+  }
   return options;
 }
 
@@ -188,9 +232,10 @@ function labelRendering(renderer) {
 
 async function runSpec(page, spec, options) {
   const requirements = [];
+  const timeout = spec.catalog ? Math.min(options.timeout, 8000) : options.timeout;
   for (const requirement of spec.requirements) {
     const ctx = {
-      timeout: options.timeout,
+      timeout,
       evidenceDir: options.evidence,
       commandId: spec.id.toLowerCase(),
     };
@@ -225,13 +270,27 @@ async function runSpec(page, spec, options) {
   };
 }
 
+async function openCatalogPage(browser, options) {
+  const pack = await newPage(browser, VIEWPORT, options.timeout);
+  try {
+    await gotoAndWait(pack.page, options.url, options.timeout);
+    return pack;
+  } catch (error) {
+    await pack.context.close().catch(() => {});
+    throw error;
+  }
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  let specs = loadSpecs(options.specs);
+  if (options.catalog && options.requirements.length > 0) {
+    throw new Error('--catalog cannot be combined with --requirement');
+  }
+  let deepSpecs = loadSpecs(options.specs);
   if (options.requirements.length > 0) {
     const wanted = new Set(options.requirements);
     const missing = new Set(wanted);
-    specs = specs
+    deepSpecs = deepSpecs
       .map(spec => {
         const requirements = spec.requirements.filter(requirement => {
           if (!wanted.has(requirement.id)) return false;
@@ -243,9 +302,31 @@ async function main() {
       .filter(spec => spec.requirements.length > 0);
     if (missing.size > 0) throw new Error(`unknown requirement id(s): ${[...missing].join(', ')}`);
   }
-  if (specs.length === 0) throw new Error('no requirements selected');
+  if (options.catalogOnly) deepSpecs = [];
+
+  let catalogSpecs = [];
+  let catalogMeta = null;
+  if (options.catalog) {
+    const catalog = loadCatalog();
+    const deepIds = new Set(loadAllSpecs().map(spec => spec.id.toUpperCase()));
+    catalogMeta = {
+      officialCount: catalog.count,
+      deep: catalog.commands.filter(row => row.profile === 'deep').map(row => row.id),
+    };
+    const rows = selectCatalog(catalog, {
+      status: options.catalogStatus,
+      limit: options.limit,
+      offset: options.offset,
+      router: options.routerOnly,
+      chromeLocal: options.chromeOnly,
+    }).filter(row => !deepIds.has(row.id.toUpperCase()));
+    catalogSpecs = syntheticSpecs(rows);
+  }
+
+  if (deepSpecs.length === 0 && catalogSpecs.length === 0) throw new Error('no requirements selected');
   if (options.list) {
-    printList(specs, options.listJson);
+    printList(deepSpecs, options.listJson);
+    if (catalogSpecs.length > 0) console.log(`catalog: ${catalogSpecs.length} command smoke spec(s)`);
     return 0;
   }
   checkBundle();
@@ -253,6 +334,7 @@ async function main() {
 
   let server = null;
   let browser = null;
+  let catalogPage = null;
   const report = {
     generatedAt: new Date().toISOString(),
     commit: gitCommit(),
@@ -260,6 +342,8 @@ async function main() {
     screenshotContract: SCREENSHOT_CONTRACT,
     rendering: 'unknown',
     specs: [],
+    catalog: [],
+    catalogMeta,
   };
   try {
     if (options.url === null) {
@@ -272,7 +356,7 @@ async function main() {
     }
 
     browser = await launchBrowser(BROWSER_ARGS);
-    for (const spec of specs) {
+    for (const spec of deepSpecs) {
       console.log(`[conformance] ${spec.id}: ${spec.requirements.length} requirement(s)`);
       const { context, page, bucket } = await newPage(browser, VIEWPORT, options.timeout);
       try {
@@ -285,7 +369,41 @@ async function main() {
         await context.close();
       }
     }
+
+    if (catalogSpecs.length > 0) {
+      console.log(`[conformance] catalog: ${catalogSpecs.length} command smoke spec(s)`);
+      catalogPage = await openCatalogPage(browser, options);
+      report.rendering = labelRendering(await readRenderer(catalogPage.page));
+      for (let index = 0; index < catalogSpecs.length; index += 1) {
+        const spec = catalogSpecs[index];
+        // A chrome-local selector can hide the command line, open a modal or
+        // change the ribbon/tab layout. Reload for the next chrome-local check so
+        // the measurement starts from the production default chrome; router
+        // checks only need a live session.
+        if (spec.catalog.chromeLocal || !(await sessionAlive(catalogPage.page))) {
+          await catalogPage.context.close().catch(() => {});
+          catalogPage = await openCatalogPage(browser, options);
+          report.rendering = labelRendering(await readRenderer(catalogPage.page));
+        }
+        const result = await runSpec(catalogPage.page, spec, options);
+        const requirement = result.requirements[0];
+        report.catalog.push({
+          id: result.id,
+          projectStatus: spec.catalog.projectStatus,
+          chromeLocal: spec.catalog.chromeLocal,
+          status: requirement.status,
+          expected: requirement.expected,
+          observed: requirement.observed,
+          error: requirement.error ?? null,
+        });
+        if ((index + 1) % 50 === 0 || index + 1 === catalogSpecs.length) {
+          const pass = report.catalog.filter(row => row.status === 'pass').length;
+          console.log(`[catalog] ${index + 1}/${catalogSpecs.length} (${pass} pass so far)`);
+        }
+      }
+    }
   } finally {
+    if (catalogPage) await catalogPage.context.close().catch(() => {});
     if (browser) await browser.close().catch(() => {});
     if (server) await stopServer(server.child);
   }
@@ -298,12 +416,35 @@ async function main() {
       if (requirement.status === 'blocked') blocked += 1;
     }
   }
+  for (const row of report.catalog) {
+    if (row.status === 'fail') failed += 1;
+    if (row.status === 'blocked') blocked += 1;
+  }
+
   if (options.updateStatus) {
-    writeReport(report, path.join(REPO_ROOT, 'docs/command-conformance/status.json'), STATUS_PATH);
+    if (report.specs.length > 0) {
+      writeReport(report, path.join(REPO_ROOT, 'docs/command-conformance/status.json'), STATUS_PATH);
+    }
+    if (report.catalog.length > 0) {
+      writeCatalogReport(
+        report,
+        path.join(REPO_ROOT, 'docs/command-conformance/catalog-status.json'),
+        CATALOG_STATUS_PATH,
+      );
+    }
   }
   const jsonPath = options.json ?? (options.evidence ? path.join(options.evidence, 'command-conformance.json') : null);
   const mdPath = options.md ?? (options.evidence ? path.join(options.evidence, 'command-conformance.md') : null);
-  if (jsonPath || mdPath) writeReport(report, jsonPath, mdPath);
+  if (report.specs.length > 0 && (jsonPath || mdPath)) writeReport(report, jsonPath, mdPath);
+  if (report.catalog.length > 0) {
+    const catalogJson = options.evidence
+      ? path.join(options.evidence, 'command-conformance-catalog.json')
+      : (jsonPath ? jsonPath.replace(/\.json$/, '-catalog.json') : null);
+    const catalogMd = options.evidence
+      ? path.join(options.evidence, 'command-conformance-catalog.md')
+      : (mdPath ? mdPath.replace(/\.md$/, '-catalog.md') : null);
+    writeCatalogReport(report, catalogJson, catalogMd);
+  }
 
   console.log('');
   for (const spec of report.specs) {
@@ -312,6 +453,12 @@ async function main() {
     const specFailed = spec.requirements.filter(item => item.status === 'fail').length;
     const specBlocked = spec.requirements.filter(item => item.status === 'blocked').length;
     console.log(`${spec.id}: ${pass}/${total} pass · ${specFailed} gap(s) · ${specBlocked} blocked`);
+  }
+  if (report.catalog.length > 0) {
+    const pass = report.catalog.filter(row => row.status === 'pass').length;
+    const fail = report.catalog.filter(row => row.status === 'fail').length;
+    const blockedCatalog = report.catalog.filter(row => row.status === 'blocked').length;
+    console.log(`catalog: ${pass}/${report.catalog.length} pass · ${fail} gap(s) · ${blockedCatalog} blocked`);
   }
   console.log(`[conformance] renderer: ${report.rendering}`);
   for (const spec of report.specs) {
