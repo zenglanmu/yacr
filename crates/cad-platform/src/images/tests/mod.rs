@@ -3,9 +3,9 @@ use super::*;
 use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 use cad_domain::{DatabaseId, EntityId, LayerId, ObjectId, Point3, Revision, SpaceId};
 
-mod part1;
+mod geometry;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use part1::{
+pub(crate) use geometry::{
     candidates_prefer_the_binary_side_images_dir,
     case_insensitive_components_resolve_a_differently_cased_file,
     control_character_and_traversal_keys_are_rejected,
@@ -16,15 +16,15 @@ pub(crate) use part1::{
     undecodable_file_is_reported_as_failed_not_loaded,
     valid_png_decodes_and_lands_in_the_cache_under_its_sanitized_key,
 };
-pub(crate) use part1::{
+pub(crate) use geometry::{
     collects_deduplicated_image_file_keys_including_compounds, database_with_images,
     database_with_texture, encode_png, entity, image_geometry, image_report_summary_is_stable, p,
     two_by_two_png, TEXTURE_KEY,
 };
-mod part2;
-pub(crate) use part2::has_document_textures_is_the_companion_to_requested_images;
+mod textures;
+pub(crate) use textures::has_document_textures_is_the_companion_to_requested_images;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use part2::{
+pub(crate) use textures::{
     a_document_texture_wins_over_a_same_named_file_reference,
     an_over_budget_document_texture_is_reported_and_not_cached,
     an_undecodable_document_texture_is_reported_by_key_and_left_out,

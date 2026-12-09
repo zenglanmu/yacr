@@ -262,3 +262,55 @@ fn pinch_gesture_policy_is_bounded_and_refused_by_name() {
         "a numeric switch is not a boolean"
     );
 }
+
+/// `interaction.dynMode` is the closed 0..=3 `DYNMODE`; `dynamicPrompt` is a
+/// nullable boolean. Both use the same allowed-preference machinery as the
+/// sibling interaction leaves and are refused by name when out of shape.
+#[test]
+fn dynamic_input_mode_is_bounded_and_projects_its_camel_case_leaves() {
+    let defaults = ViewerConfig::default().interaction;
+    assert_eq!(defaults.dyn_mode, None);
+    assert_eq!(defaults.dynamic_prompt, None);
+    let default_json = serde_json::to_value(ViewerConfig::default()).unwrap();
+    assert_eq!(default_json["interaction"]["dynMode"], json!(null));
+    assert_eq!(default_json["interaction"]["dynamicPrompt"], json!(null));
+
+    let mut store = ViewerConfigStore::default();
+    store
+        .update_config(json!({
+            "ui": { "userCustomization": { "allowedPaths": [
+                "interaction.dynMode",
+                "interaction.dynamicPrompt"
+            ] } }
+        }))
+        .unwrap();
+    store
+        .apply_user_preference(json!({
+            "interaction": { "dynMode": 2, "dynamicPrompt": false }
+        }))
+        .unwrap();
+    assert_eq!(store.effective().interaction.dyn_mode, Some(2));
+    assert_eq!(store.effective().interaction.dynamic_prompt, Some(false));
+    let projected: serde_json::Value =
+        serde_json::from_str(&store.projected_user_preference_json()).unwrap();
+    assert_eq!(projected["interaction"]["dynMode"], json!(2));
+    assert_eq!(projected["interaction"]["dynamicPrompt"], json!(false));
+
+    // The parsed schema round-trips every accepted mode; 4 is a refusal by name
+    // from `validate`, never a clamp.
+    for mode in 0..=3 {
+        let parsed: ViewerConfig =
+            serde_json::from_value(json!({ "interaction": { "dynMode": mode } })).unwrap();
+        parsed.validate().unwrap();
+        assert_eq!(parsed.interaction.dyn_mode, Some(mode));
+    }
+    let mut invalid = ViewerConfig::default();
+    invalid.interaction.dyn_mode = Some(4);
+    assert_eq!(invalid.validate().unwrap_err().path, "interaction.dynMode",);
+
+    // A non-boolean prompt is a type error at parse time.
+    assert!(
+        serde_json::from_str::<ViewerConfig>(r#"{"interaction":{"dynamicPrompt":1}}"#).is_err(),
+        "a numeric prompt switch is not a boolean"
+    );
+}

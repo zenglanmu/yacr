@@ -74,23 +74,34 @@ test('every step-prompt key exists in both catalogs with real copy', () => {
   assert.match(zh['tool.prompt.dim.location_linear'], /水平/);
 });
 
-test('the status bar renders the step prompt from the status and localizes it', async () => {
+test('the command window prompt row carries the step prompt, not the status bar', async () => {
+  const controller = await readModule('commands/use-command-line.ts');
+  const desktop = await readModule('components/CommandLine.tsx');
   const statusbar = await readModule('components/StatusBar.tsx');
-  // Derived from the real active tool, never a local mirror.
-  assert.ok(statusbar.includes('const toolStepKey = tool ? toolStepPromptKey(tool) : null;'));
-  // Rendered only when a step exists: no placeholder element for other tools.
-  assert.ok(statusbar.includes('{toolStepKey ? ('));
-  // Localized through the catalog, never a hardcoded string.
-  assert.ok(statusbar.includes('{t(toolStepKey)}'));
-  assert.ok(statusbar.includes('className="statusbar__tool-step"'));
-  assert.ok(!statusbar.includes('useState'));
+  // Derived from the real active tool, never a local mirror, and localized once
+  // in the shared controller.
+  assert.ok(controller.includes('const toolStepKey = toolStepPromptKey(tool);'));
+  assert.ok(controller.includes('promptLine,'));
+  assert.ok(controller.includes('t(toolStepKey)'));
+  // The full sentence is the command window's row; the status bar keeps only the
+  // tool identity and count (the sentence survives in its `title`).
+  assert.ok(desktop.includes('className="commandline__prompt-row"'));
+  assert.ok(desktop.includes('data-tool-prompt=""'));
+  assert.ok(desktop.includes('{line.promptLine}'));
+  assert.equal(statusbar.includes('className="statusbar__tool-step"'), false);
+  assert.ok(statusbar.includes('className="statusbar__tool"'));
+  assert.ok(statusbar.includes('t(toolStepKey)'), 'the prompt stays available on hover');
 });
 
-test('the step prompt is bounded so a long prompt cannot reflow the status bar', async () => {
+test('the prompt row wraps to two lines and clamps instead of reflowing the shell', async () => {
   const css = await readCss();
-  const rule = css.match(/\.statusbar__tool-step\s*\{([^}]*)\}/);
-  assert.ok(rule, 'expected a .statusbar__tool-step rule');
-  assert.match(rule[1], /text-overflow:\s*ellipsis/);
-  assert.match(rule[1], /white-space:\s*nowrap/);
-  assert.match(rule[1], /max-width:/);
+  const row = css.match(/\.commandline__prompt-row\s*\{([^}]*)\}/);
+  assert.ok(row, 'expected a .commandline__prompt-row rule');
+  assert.match(row[1], /white-space:\s*normal/);
+  assert.match(row[1], /overflow-wrap:\s*anywhere/);
+  const text = css.match(/\.commandline__prompt-text\s*\{([^}]*)\}/);
+  assert.ok(text, 'expected a .commandline__prompt-text rule');
+  assert.match(text[1], /-webkit-line-clamp:\s*2/);
+  assert.match(text[1], /max-height:/);
+  assert.match(text[1], /overflow:\s*hidden/);
 });

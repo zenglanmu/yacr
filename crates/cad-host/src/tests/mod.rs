@@ -71,6 +71,7 @@ mod settings;
 mod settings_appearance;
 mod settings_backend;
 mod settings_drafting;
+mod settings_dynamic_input;
 mod settings_export;
 mod settings_gpu;
 mod settings_import;

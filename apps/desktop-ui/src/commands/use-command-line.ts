@@ -54,6 +54,7 @@ import {
   textEscapeAction,
   toolTextPrefill,
 } from '../tools/text.ts';
+import { toolStepPromptKey } from '../cad/cad.ts';
 import {
   commandLineCanSubmit,
   commandLineDisabled,
@@ -73,6 +74,13 @@ export interface CommandLineController {
   readonly textMode: boolean;
   /** The text step's name (`TEXT_STEP_PROMPT_KEY`), or `null` outside it. */
   readonly textStepKey: string | null;
+  /**
+   * The full prompt line the command window shows above the field, already
+   * translated: the pending plugin prompt's own sentence, the text step's
+   * sentence, or the active tool's named step. `null` when nothing is pending,
+   * so the row takes no height at rest.
+   */
+  readonly promptLine: string | null;
   /**
    * Whether a plugin `Editor` prompt owns the line: the draft is **answer
    * data**, Enter submits it (an empty line is `CONFIRM`) and Escape is `CANCEL`.
@@ -151,6 +159,19 @@ export function useCommandLine(): CommandLineController {
   const prompt = shell.pluginPrompt;
   const promptMode = prompt !== null;
   const promptError = prompt?.error ?? null;
+  // The one full prompt the command window shows above the field. The pending
+  // plugin prompt owns the line first (its sentence is answer data), then the
+  // terminal text step, then the active tool's named step. The status bar no
+  // longer carries this sentence: a single fixed-height row cannot show a CIRCLE
+  // or HATCH prompt without clipping it (see `CommandLine.tsx`'s prompt row).
+  const toolStepKey = toolStepPromptKey(tool);
+  const promptLine = promptMode
+    ? (prompt?.message || null)
+    : textMode
+      ? t(TEXT_STEP_PROMPT_KEY)
+      : toolStepKey !== null
+        ? t(toolStepKey)
+        : null;
   // The host's prefill for this text step: `TEXTEDIT` sends the selected text so
   // the user edits it instead of retyping; a fresh `TEXT` sends nothing.
   const prefill = textMode ? toolTextPrefill(tool) : null;
@@ -399,6 +420,7 @@ export function useCommandLine(): CommandLineController {
   return {
     textMode,
     textStepKey: textMode ? TEXT_STEP_PROMPT_KEY : null,
+    promptLine,
     promptMode,
     promptMessage: prompt?.message ?? null,
     promptKeywords: prompt?.keywords ?? [],

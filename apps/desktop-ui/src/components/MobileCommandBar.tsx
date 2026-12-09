@@ -80,10 +80,12 @@ export function MobileCommandBar() {
   // The plugin echo: the same bounded strip the docked region shows, in the one
   // overlay this bar opens upward (see `mobile-commandbar.css`).
   const echo = usePluginEcho();
-  // The pending plugin prompt's own sentence, in full, in the overlay: a phone
-  // row cannot hold a question without squeezing the field, and a bounded panel
-  // above the bar shows it without reflowing the drawing.
-  const promptMessage = line.promptMode ? line.promptMessage : null;
+  // The full current prompt, in the overlay: a phone row cannot hold a CIRCLE/
+  // HATCH sentence or a plugin question without squeezing the field, and a
+  // bounded panel above the bar shows it without reflowing the drawing. It is the
+  // same controller value the desktop prompt row renders, so the two carriers
+  // cannot show different sentences.
+  const promptMessage = line.promptLine;
   const promptError = line.promptError;
   const showEcho = !showHistory && !line.listOpen
     && (promptMessage !== null || echo.length > 0 || promptError !== null);
@@ -301,7 +303,7 @@ export function MobileCommandBar() {
         // space.
         <div className="mobile-echo" role="log" aria-label={t('command.plugin_echo.label')}>
           {promptMessage !== null ? (
-            <p className="mobile-echo__prompt" title={promptMessage}>{promptMessage}</p>
+            <p className="mobile-echo__prompt" data-tool-prompt="" title={promptMessage}>{promptMessage}</p>
           ) : null}
           {line.promptKeywords.length > 0 ? (
             <div className="mobile-echo__keywords" role="group" aria-label={t(PROMPT_KEYWORDS_LABEL_KEY)}>

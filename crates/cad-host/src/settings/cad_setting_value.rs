@@ -81,6 +81,8 @@ impl HostCore {
             CadSettingKey::PinchSwitchChannel => {
                 self.apply_interaction_flag("pinchSwitchChannel", &value)
             }
+            CadSettingKey::DynMode => self.apply_interaction_number("dynMode", &value),
+            CadSettingKey::DynamicPrompt => self.apply_interaction_flag("dynamicPrompt", &value),
             CadSettingKey::BackgroundModel => self.apply_background_preference("model", &value),
             CadSettingKey::BackgroundPaper => self.apply_background_preference("paper", &value),
             CadSettingKey::CrosshairSize => self.apply_crosshair_size(&value),

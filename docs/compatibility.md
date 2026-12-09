@@ -1585,10 +1585,11 @@ Distance/Angle/Delta X/Y/Z，点不足两个时只显示距离，`unit:null` 不
 **选项设置** **类型化键**（如 grid/axes/selectionHighlight/snapHints/plotFormat/snapEnabled/
 hoverPreview/gridSnapEnabled/orthoEnabled/snapSpacing/backgroundModel/backgroundPaper/
 crosshairSize/pickboxSize/apertureSize/gpuStorageDisabled/gpuBudgetPercent/wgpu_backend/leftDragPans/
-orbitSensitivityPercent/orbitPoleMode/msaaMode/importMaxMeshEdges，另有 `theme`/`navbarVisible`/`navvcubeDisplay`/
+orbitSensitivityPercent/orbitPoleMode/dynMode/dynamicPrompt/msaaMode/importMaxMeshEdges，另有 `theme`/`navbarVisible`/`navvcubeDisplay`/
 `viewCubeIn2d`/`viewCubeIn3d` 五个根级叶子见导航一节），持久化到
-`preference.json`、**实时生效**并在 open/替换后重新播种（八个 `interaction.*` 叶子：对象捕捉、悬停预览、
-`SNAP`、`ORTHO`、`SNAPUNIT` 间距、左键拖动平移、3D 旋转灵敏度倍率、3D 极点行为）；`gpuStorageDisabled`
+`preference.json`、**实时生效**并在 open/替换后重新播种（对象捕捉、悬停预览、
+`SNAP`、`ORTHO`、`SNAPUNIT` 间距、左键拖动平移、3D 旋转灵敏度倍率、3D 极点行为等 `interaction.*` 叶子；
+`dynMode`/`dynamicPrompt` 不走 session 播种，状态直接读 effective config）；`gpuStorageDisabled`
 （`view.gpuStorage.disabled`，默认 **true**）是渲染器策略：默认不分配加速的顶点级存储副本
 （universal 路径），关闭它才允许有能力的设备构建 pulled 加速组织；绘制层级（draw tier）每设备只选一次，
 所以该写入在**下次设备 attach**（新窗口/重启）生效，预算行只在该项关闭时显示。`gpuBudgetPercent`

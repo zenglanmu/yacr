@@ -36,6 +36,8 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         pinch_pan_deadzone_px: 8,
         pinch_zoom_deadzone_px: 8,
         pinch_switch_channel: false,
+        dyn_mode: 3,
+        dynamic_prompt: true,
         background_model: "#000000".to_string(),
         background_paper: "#ffffff".to_string(),
         crosshair_percent: 25,

@@ -112,6 +112,16 @@ impl ViewerConfig {
                 ));
             }
         }
+        // `DYNMODE` is the closed AutoCAD 0..=3 set. An out-of-range value is a
+        // refusal by name, never clamped to a neighbouring mode.
+        if let Some(mode) = self.interaction.dyn_mode {
+            if mode > 3 {
+                return Err(ConfigError::new(
+                    "interaction.dynMode",
+                    "dynamic input mode must be 0, 1, 2 or 3",
+                ));
+            }
+        }
         // The units preference has one cross-field rule and two bounds; all are
         // refusals by name, never clamps. `drawing → drawing` is the shipped
         // default and keeps untyped coordinates untyped; a typed display unit

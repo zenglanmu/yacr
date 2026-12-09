@@ -84,4 +84,11 @@ export const INTERFACE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   { id: 'PARAMETERS', labelKey: 'draw.kind.parameters', icon: 'properties', group: 'properties' },
   { id: 'PARAMETERSCLOSE', labelKey: 'draw.kind.parametersclose', icon: 'close', group: 'properties' },
   { id: '-PARAMETERS', labelKey: 'draw.kind.dashparameters', icon: 'terminal', group: 'properties' },
+  // The near-cursor prompt switch (`DYNPROMPT`). Bare toggles; the
+  // system-variable forms `DYNPROMPT 0|OFF` / `1|ON` are the same state. It is
+  // chrome-local (no drawing, no router) and the status-bar chip is its UI twin.
+  { id: 'DYNPROMPT', labelKey: 'draw.kind.dynprompt', icon: 'snap', group: 'view' },
+  // The dynamic-input mode system variable (`DYNMODE <0..3>`). Unlike
+  // `DYNPROMPT` it has no bare toggle: AutoCAD's variable needs a value.
+  { id: 'DYNMODE', labelKey: 'draw.kind.dynmode', icon: 'snap', group: 'view' },
 ]);

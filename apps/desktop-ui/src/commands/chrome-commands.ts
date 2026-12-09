@@ -20,10 +20,11 @@ import {
 // [`CHROME_COMMANDS`], and its name lands in [`CHROME_COMMAND_NAMES`] without a
 // second list to keep in sync. Predicates normalize exactly like
 // `normalizeCommandText` (trim + upper-case) and match the bare word only, so a
-// word can never be read as a command plus an argument. The one declared
-// exception is `-TOOLBAR`, whose own grammar is `-TOOLBAR [SHOW|HIDE]`: that row
-// reads the argument it documents and nothing else, and every other argument is
-// still a router line.
+// word can never be read as a command plus an argument. The declared exceptions
+// are `-TOOLBAR`, whose own grammar is `-TOOLBAR [SHOW|HIDE]`, `DYNPROMPT`,
+// which additionally accepts its system-variable values `0|OFF` / `1|ON`, and
+// `DYNMODE`, which requires one of `0..3`: those rows read the argument they
+// document and nothing else, and every other argument is still a router line.
 //
 // `ABOUT` opens the same dialog the File tab's About ribbon action opens (the
 // one host-owned About window); this module only recognises the typed word.
@@ -98,6 +99,25 @@ export const SHOWPALETTES_COMMAND = 'SHOWPALETTES';
 
 /** The typed word that toggles the palette-chrome state (`PMTOGGLE`). */
 export const PMTOGGLE_COMMAND = 'PMTOGGLE';
+
+/**
+ * The typed word (or system-variable form) that controls the near-cursor
+ * dynamic prompt.
+ *
+ * Bare `DYNPROMPT` flips the chrome's own flag; `DYNPROMPT 0|OFF` hides the
+ * prompt and `DYNPROMPT 1|ON` shows it. It is deliberately **chrome-local**:
+ * dynamic input is an affordance of this UI, not document state, so nothing is
+ * sent to the router and no drawing is required.
+ */
+export const DYNPROMPT_COMMAND = 'DYNPROMPT';
+
+/**
+ * The typed system-variable form `DYNMODE 0|1|2|3` for the near-cursor dynamic
+ * input: `0` off, `1` pointer coordinates, `2` the prompt, `3` both. The bare
+ * word is not a toggle here: AutoCAD's `DYNMODE` is a value, so a line without
+ * an argument is not this selector.
+ */
+export const DYNMODE_COMMAND = 'DYNMODE';
 
 /** The typed word that opens the classic external-references panel. */
 export const CLASSICXREF_COMMAND = 'CLASSICXREF';
@@ -263,6 +283,47 @@ export function isShowPalettesCommand(text: unknown): boolean {
 /** Whether typed text is the bare `PMTOGGLE` selector. */
 export function isPmToggleCommand(text: unknown): boolean {
   return normalized(text) === PMTOGGLE_COMMAND;
+}
+
+/**
+ * The dynamic-prompt value a `DYNPROMPT` line asks for: `true`/`false` for the
+ * explicit `1|ON` / `0|OFF` forms, `'toggle'` for the bare word, `null` for
+ * every other line.
+ *
+ * The system-variable spelling is accepted because `DYNPROMPT` is a state word
+ * users reach for that way; the bare toggle is the status-bar chip's keyboard
+ * twin. An argument this module does not document falls through (and admission
+ * refuses it), so nothing silently becomes a command.
+ */
+export function dynPromptValue(text: unknown): boolean | 'toggle' | null {
+  const line = normalized(text).replace(/\s+/g, ' ');
+  if (line === DYNPROMPT_COMMAND) return 'toggle';
+  if (line === `${DYNPROMPT_COMMAND} 1` || line === `${DYNPROMPT_COMMAND} ON`) return true;
+  if (line === `${DYNPROMPT_COMMAND} 0` || line === `${DYNPROMPT_COMMAND} OFF`) return false;
+  return null;
+}
+
+/** Whether typed text is a `DYNPROMPT` toggle/set form. */
+export function isDynPromptCommand(text: unknown): boolean {
+  return dynPromptValue(text) !== null;
+}
+
+/**
+ * The mode a `DYNMODE <0..3>` line asks for, or `null` for every other line.
+ * The bare word is deliberately not a selector: a system variable needs a
+ * value, and a silent toggle would make `DYNMODE` mean something AutoCAD's does
+ * not.
+ */
+export function dynModeValue(text: unknown): number | 'missing' | null {
+  const line = normalized(text).replace(/\s+/g, ' ');
+  if (line === DYNMODE_COMMAND) return 'missing';
+  const match = /^DYNMODE ([0-3])$/.exec(line);
+  return match === null ? null : Number(match[1]);
+}
+
+/** Whether typed text is a `DYNMODE <0..3>` form. */
+export function isDynModeCommand(text: unknown): boolean {
+  return dynModeValue(text) !== null;
 }
 
 /** Whether typed text is the bare `CLASSICXREF` selector. */
@@ -470,6 +531,10 @@ export const CHROME_COMMANDS: readonly ChromeCommandSelector[] = Object.freeze([
   // no shipped row moves.
   { name: PARAMETERS_COMMAND, matches: isParametersCommand },
   { name: PARAMETERS_CLOSE_COMMAND, matches: isParametersCloseCommand },
+  // The near-cursor dynamic prompt switch. Bare toggles; `1|ON` / `0|OFF` set.
+  { name: DYNPROMPT_COMMAND, matches: isDynPromptCommand },
+  // The dynamic-input mode system variable: only `DYNMODE <0..3>` is a selector.
+  { name: DYNMODE_COMMAND, matches: isDynModeCommand },
 ]);
 
 /** The bare names of [`CHROME_COMMANDS`], for exhaustive admission tests. */

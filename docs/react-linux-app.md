@@ -119,7 +119,11 @@ Vulkan-only；`dx12` 在 Linux **显式失败**（`ProbeError::UnsupportedBacken
 没有第二条设置通道。叶子缺失/`null` = 用户从未选择，会话保持自身默认（对象捕捉/悬停预览**开**，
 `SNAP`/`ORTHO` **关**，间距 **10.0**）；显式的 `false` 与间距值必须跨重启保留。
 `HostCore::seed_session_interaction` 在**启动**与**每次权威文档替换（open/new）**后把这五个值重新
-施加到重建的 `SessionState`（同一调用点，不是新增入口）。活值应用仍走既有 typed 命令路径：
+施加到重建的 `SessionState`（同一调用点，不是新增入口）。另有近光标动态输入的
+`interaction.dynMode`（`DYNMODE 0..3`：0 关闭、1 只坐标、2 只提示、3 两者，默认 3）与
+`interaction.dynamicPrompt`（`DYNPROMPT`，默认开）两个 allowed leaf；它们没有 session 播种，
+`cad_status.dynMode`/`dynamicPrompt` 直接读 effective config，React 侧只读状态并用
+`cad_set_setting` 写回。活值应用仍走既有 typed 命令路径：
 开关只在活值不同时派发 `ToggleSnapGrid`/`ToggleOrtho`（值已相同是纯偏好写入，不翻转、不建历史），
 间距只不同时派发 `SetSnapSpacing`；`0`、负数、非有限间距是 `settings.invalid_value` 显式拒绝，
 绝不静默回落到默认值。

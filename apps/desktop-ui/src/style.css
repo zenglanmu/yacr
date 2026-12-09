@@ -2005,10 +2005,10 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--chrome-2); border-top: 1px solid var(--line);
 }
 /* The region is the containing block for **both** overlays: the suggestion list
-   and the history popup. Neither is a row of the region any more, so the bar is
-   one 24px line (34px with its padding and top rule) and keeps that height while
-   a list is open or the history is expanded — the ribbon above it, the drawing
-   beside it and the status bar below it never move. The z-index lifts the
+   and the history popup. Neither is a row of the region, so opening a list or the
+   history never moves the ribbon, the drawing or the status bar. The **prompt
+   row** is the one intentional in-flow child: it takes one or two lines while a
+   prompt is pending and collapses to nothing at rest. The z-index lifts the
    overlays over the workspace; the modal layer and the shortcut menu are
    portalled to `body` at 50–60, so they still win, and the ribbon's own popovers
    live inside the band, which these cannot reach. */
@@ -2023,14 +2023,25 @@ button, input, select { font: inherit; color: inherit; }
 }
 .commandline__input::placeholder { color: var(--text-muted); opacity: 1; }
 .commandline__input:disabled { color: var(--text-disabled); }
-/* The pending plugin prompt's own sentence: the command line's accent label, at
-   the same size as the field. It is **not** the status bar's `.statusbar__tool-step`
-   (which is hidden on a narrow window): the question being answered must stay
-   visible, so this one only ever ellipsizes. */
-.commandline__prompt-step {
-  flex: 0 1 auto; min-width: 0; max-width: 30ch;
+/* The command-window prompt row: the full current prompt above the field, not a
+   status-bar chip. It is in flow (the one thing in this region that may take
+   height) and wraps to at most two lines; a longer sentence is clamped rather
+   than pushing the row taller. `-webkit-line-clamp` is honoured by every webview
+   this ships on (WebKitGTK, WKWebView, WebView2, Android WebView); `max-height`
+   is the fallback, so no engine can let a long prompt grow the region without
+   bound. */
+.commandline__prompt-row {
+  display: flex; align-items: flex-start; gap: 6px;
+  min-height: 0; margin: 0 0 3px; padding: 0 2px;
   color: var(--accent-text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.35;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.commandline__prompt-text {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  flex: 1 1 auto; min-width: 0;
+  max-height: calc(2 * 1.35em);
+  overflow: hidden;
 }
 /* The prompt's accepted keywords, as chips. The cluster takes the free space the
    field leaves (bounded to 46%) and scrolls sideways rather than wrapping, so the
@@ -2373,16 +2384,12 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--accent-text);
   border-color: currentColor;
 }
-/* Active-tool chip: the tool name, an optional per-step prompt (the named picks
-   of the dimension family) and the captured count. It is a readout, so it sits
-   to the right of the chips and keeps its own width; the prompt is guidance and
-   is bounded — a long prompt ellipsizes instead of pushing the right-hand
-   utilities off the edge, and it never changes the fixed status-bar height. */
+/* Active-tool chip: the tool name and the captured count / open-ended notice.
+   The **full prompt is deliberately absent**: it lives in the command window's
+   prompt row (and the near-cursor dynamic input), because a 26px status-bar row
+   cannot show a CIRCLE/HATCH sentence without clipping it. The same sentence
+   stays in the chip's `title`, so hover still reads it. */
 .statusbar__tool { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; max-width: 40ch; white-space: nowrap; }
-.statusbar__tool-step {
-  color: var(--accent-text);
-  max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
 .statusbar__group { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
 .statusbar__spacer { flex: 1 1 auto; }
 .statusbar__error {
@@ -2628,7 +2635,6 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 1180px) {
   .status-stepper__label { display: none; }
   .status-choices__label { display: none; }
-  .statusbar__tool-step { display: none; }
 }
 /* Narrow windows: only the start column steps down here. Floating palettes are
    clamped by `layout/palette-window.ts` against the drawing area instead. */

@@ -204,7 +204,7 @@ function generateScript(spec) {
   }
   function promptText() {
     var parts = [];
-    for (const selector of ['.statusbar__tool', '.statusbar__tool-step', '[data-tool-prompt]', '.statusbar__coords']) {
+    for (const selector of ['.statusbar__tool', '[data-tool-prompt]', '.statusbar__coords']) {
       document.querySelectorAll(selector).forEach(function (node) {
         var text = (node.innerText || node.textContent || '').trim();
         if (text) parts.push(text);

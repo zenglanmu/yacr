@@ -42,6 +42,8 @@ import { isResourcesCommand } from '../references/references.ts';
 import { isFontsCommand } from '../fonts/fonts.ts';
 import {
   dashToolbarVisibility,
+  dynModeValue,
+  dynPromptValue,
   isAboutCommand,
   isClassicGroupCommand,
   isClassicImageCommand,
@@ -105,6 +107,16 @@ export type LocalSelectorResult =
   | { readonly kind: 'about' }
   /** Set the chrome's clean-screen state to `value` (never a toggle). */
   | { readonly kind: 'cleanScreen'; readonly value: boolean }
+  /**
+   * The near-cursor dynamic prompt: `toggle` flips the chrome's own flag, a
+   * boolean sets it (`DYNPROMPT 0|OFF` / `1|ON`). Never sent to the router.
+   */
+  | { readonly kind: 'dynamicPrompt'; readonly value: boolean | 'toggle' }
+  /**
+   * Set the persisted `DYNMODE` (`0..3`); `missing` is the bare word, answered
+   * with the "needs a value" sentence and never sent to the router.
+   */
+  | { readonly kind: 'dynMode'; readonly value: number | 'missing' }
   /** Close the properties window; already closed is a success, not a refusal. */
   | { readonly kind: 'propertiesClose' }
   /** Close the layers palette; already closed is a success, not a refusal. */
@@ -253,6 +265,10 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isAboutCommand(text)) return { kind: 'about' };
   if (isCleanScreenOnCommand(text)) return { kind: 'cleanScreen', value: true };
   if (isCleanScreenOffCommand(text)) return { kind: 'cleanScreen', value: false };
+  const dynamicPrompt = dynPromptValue(text);
+  if (dynamicPrompt !== null) return { kind: 'dynamicPrompt', value: dynamicPrompt };
+  const dynMode = dynModeValue(text);
+  if (dynMode !== null) return { kind: 'dynMode', value: dynMode };
   if (isPropertiesCloseCommand(text)) return { kind: 'propertiesClose' };
   if (isLayerCloseCommand(text)) return { kind: 'layersClose' };
   // The two chrome floats own no shell state and need no document, so they are
@@ -294,6 +310,10 @@ export interface LocalSelectorHost {
   readonly openAbout: () => void;
   /** Set the chrome's clean-screen state (`CLEANSCREENON`/`CLEANSCREENOFF` set, never toggle). */
   readonly setCleanScreen: (value: boolean) => void;
+  /** Toggle or set the chrome's near-cursor dynamic prompt (`DYNPROMPT`). */
+  readonly setDynamicPrompt: (value: boolean | 'toggle') => void;
+  /** Set the persisted dynamic-input mode (`DYNMODE <0..3>`). */
+  readonly setDynMode: (mode: number) => void;
   /** Close the properties window (`PROPERTIESCLOSE`; a no-op when already closed). */
   readonly closeProperties: () => void;
   /** Close the layers palette (`LAYERCLOSE`; a no-op when already closed). */
@@ -359,6 +379,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openFonts,
     openAbout,
     setCleanScreen,
+    setDynamicPrompt,
+    setDynMode,
     closeProperties,
     closeLayers,
     setCommandLineOpen,
@@ -426,6 +448,11 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'fonts': openFonts(); break;
       case 'about': openAbout(); break;
       case 'cleanScreen': setCleanScreen(result.value); break;
+      case 'dynamicPrompt': setDynamicPrompt(result.value); break;
+      case 'dynMode':
+        if (result.value === 'missing') reportError(translate('command.dynmode.needs_value'));
+        else setDynMode(result.value);
+        break;
       case 'propertiesClose': closeProperties(); break;
       case 'layersClose': closeLayers(); break;
       case 'commandLine': setCommandLineOpen(result.value); break;
@@ -470,6 +497,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openFonts,
     openAbout,
     setCleanScreen,
+    setDynamicPrompt,
+    setDynMode,
     closeProperties,
     closeLayers,
     setCommandLineOpen,

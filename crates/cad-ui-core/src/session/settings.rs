@@ -1,6 +1,6 @@
 //! Typed settings wire surface for the Options dialog.
 //!
-//! The session exposes the same closed thirty-nine-key surface the host
+//! The session exposes the same closed forty-one-key surface the host
 //! persists; it adds no second validation and no raw-JSON entry point. A UI
 //! writes one typed key/value pair, the host validates it against the closed
 //! table, persists the matching preference leaf and applies it to the live
@@ -22,7 +22,7 @@ pub use cad_host::{
 /// the font directory actually used and `fontsDirOverride` the persisted choice
 /// behind it; both are omitted when the carrier cannot answer them (the Web
 /// `dom-canvas` host has no local font directory), which renders the row
-/// disabled rather than inventing a path. The other thirty-nine fields correspond
+/// disabled rather than inventing a path. The other forty-one fields correspond
 /// one-to-one with [`CadSettingKey`] (`fontsDir` included), the two
 /// backgrounds as canonical `#rrggbb` strings, the crosshair and the GPU memory
 /// budget as integer percentages, the pickbox/aperture as integer pixel counts,
@@ -75,6 +75,14 @@ pub struct CadSettings {
     /// Whether a committed two-finger gesture may switch pan/zoom mid-gesture
     /// (`interaction.pinchSwitchChannel`, default `false`).
     pub pinch_switch_channel: bool,
+    /// AutoCAD `DYNMODE` (`interaction.dynMode`, default `3`): `0` off, `1`
+    /// pointer coordinates, `2` dynamic prompt, `3` both. The React shell reads
+    /// it from `cad_status.dynMode` and writes the `dynMode` setting.
+    pub dyn_mode: u8,
+    /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`, default `true`):
+    /// whether the near-cursor prompt is shown. Independent of
+    /// [`Self::dyn_mode`]'s coordinate half.
+    pub dynamic_prompt: bool,
     /// Model-space canvas background, canonical lower-case `#rrggbb`.
     pub background_model: String,
     /// Paper-space canvas background, canonical lower-case `#rrggbb`.
@@ -189,6 +197,8 @@ impl From<HostSettings> for CadSettings {
             pinch_pan_deadzone_px: value.pinch_pan_deadzone_px,
             pinch_zoom_deadzone_px: value.pinch_zoom_deadzone_px,
             pinch_switch_channel: value.pinch_switch_channel,
+            dyn_mode: value.dyn_mode,
+            dynamic_prompt: value.dynamic_prompt,
             background_model: value.background_model,
             background_paper: value.background_paper,
             crosshair_percent: value.crosshair_percent,

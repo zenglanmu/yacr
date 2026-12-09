@@ -351,6 +351,11 @@ impl CadSession {
             document_ready,
             None,
         );
+        // The persisted dynamic-input preferences are not session switches: the
+        // effective config is the authority, so the shell reads them from every
+        // status poll and a `cad_set_setting` write is visible on the next one.
+        status.dyn_mode = self.core.dyn_mode();
+        status.dynamic_prompt = self.core.dynamic_prompt();
         // Real live open progress (running only) from the host snapshot, so the
         // chrome can show a determinate/indeterminate bar without inventing data.
         status.import_progress = self

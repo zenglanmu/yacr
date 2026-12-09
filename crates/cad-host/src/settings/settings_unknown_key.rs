@@ -65,6 +65,13 @@ pub enum CadSettingKey {
     /// Whether a committed two-finger gesture may switch pan/zoom mid-gesture
     /// (`interaction.pinchSwitchChannel`, default `false`).
     PinchSwitchChannel,
+    /// AutoCAD `DYNMODE` (`interaction.dynMode`): `0` off, `1` pointer
+    /// coordinates, `2` dynamic prompt, `3` both. Default `3`.
+    DynMode,
+    /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`): whether the near-cursor
+    /// prompt is shown. Default `true`; independent of [`Self::DynMode`]'s
+    /// coordinate half.
+    DynamicPrompt,
     BackgroundModel,
     BackgroundPaper,
     CrosshairSize,
@@ -128,7 +135,7 @@ pub enum CadSettingKey {
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 41] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -147,6 +154,8 @@ impl CadSettingKey {
         Self::PinchPanDeadzonePx,
         Self::PinchZoomDeadzonePx,
         Self::PinchSwitchChannel,
+        Self::DynMode,
+        Self::DynamicPrompt,
         Self::BackgroundModel,
         Self::BackgroundPaper,
         Self::CrosshairSize,
@@ -204,6 +213,8 @@ impl CadSettingKey {
             Self::PinchPanDeadzonePx => "pinchPanDeadzonePx",
             Self::PinchZoomDeadzonePx => "pinchZoomDeadzonePx",
             Self::PinchSwitchChannel => "pinchSwitchChannel",
+            Self::DynMode => "dynMode",
+            Self::DynamicPrompt => "dynamicPrompt",
             Self::BackgroundModel => "backgroundModel",
             Self::BackgroundPaper => "backgroundPaper",
             Self::CrosshairSize => "crosshairSize",
@@ -252,8 +263,8 @@ impl CadSettingKey {
     /// `orbitSensitivityPercent` a finite percentage in `25..=200` (again an
     /// integer or a real, rejected rather than clamped), `orbitPoleMode` only the
     /// three pole-policy tokens (`clamp`/`free`/`roll`), and
-    /// every switch (including `gridSnapEnabled`, `orthoEnabled` and
-    /// `leftDragPans`) is a boolean.
+    /// every switch (including `gridSnapEnabled`, `orthoEnabled`, `leftDragPans`
+    /// and `dynamicPrompt`) is a boolean, and `dynMode` is an integer in `0..=3`.
     pub fn validate(self, value: &CadSettingValue) -> Result<(), &'static str> {
         match self {
             Self::WgpuBackend => match value {
@@ -419,6 +430,12 @@ impl CadSettingKey {
                 }
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
+            // `DYNMODE` is the closed AutoCAD 0..=3 set. Out of range is refused,
+            // never clamped to a neighbour.
+            Self::DynMode => match value {
+                CadSettingValue::Number(mode) if *mode <= 3 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
             // The two-finger gesture deadzones: the schema's own CSS-pixel range,
             // refused rather than clamped.
             Self::PinchPanDeadzonePx | Self::PinchZoomDeadzonePx => match value {
@@ -440,6 +457,7 @@ impl CadSettingKey {
             | Self::OrthoEnabled
             | Self::LeftDragPans
             | Self::PinchSwitchChannel
+            | Self::DynamicPrompt
             | Self::NavbarVisible
             | Self::ViewCubeIn2d
             | Self::ViewCubeIn3d

@@ -42,8 +42,8 @@
             map
         }};
     }
-mod part1;
-pub(crate) use part1::{DecodedTables, encode, encode_layers, encode_layer_attributes, encode_line_weight, encode_blocks, encode_dynamic_visibility, encode_layouts, encode_viewport, encode_transform3, encode_completeness, encode_plot_settings, encode_mleader_styles, encode_linetypes, encode_xrefs, decode, LayerTables, decode_layers, decode_layer_row, decode_layer_attributes, decode_layer_color, decode_line_weight, DecodedBlocks, BlockRow};
-mod part2;
-pub(crate) use part2::{decode_blocks, decode_block_row, decode_dynamic_visibility, decode_dynamic_state, decode_layout_row, decode_viewport, decode_transform3, decode_completeness, decode_plot_row, decode_mleader_style, decode_linetype, decode_xrefs, decode_xref, rows, row_error, pid, entity_ids, f64s, bytes, text, num, int, flag, kind_tag, strings, read_unit_tag, Reader, value_of_str, value_of_i16, value_of_u32, value_of_uint, value_of_f64, value_of_id};
-mod part3;
+mod tables;
+pub(crate) use tables::{DecodedTables, encode, encode_layers, encode_layer_attributes, encode_line_weight, encode_blocks, encode_dynamic_visibility, encode_layouts, encode_viewport, encode_transform3, encode_completeness, encode_plot_settings, encode_mleader_styles, encode_linetypes, encode_xrefs, decode, LayerTables, decode_layers, decode_layer_row, decode_layer_attributes, decode_layer_color, decode_line_weight, DecodedBlocks, BlockRow};
+mod rows;
+pub(crate) use rows::{decode_blocks, decode_block_row, decode_dynamic_visibility, decode_dynamic_state, decode_layout_row, decode_viewport, decode_transform3, decode_completeness, decode_plot_row, decode_mleader_style, decode_linetype, decode_xrefs, decode_xref, rows, row_error, pid, entity_ids, f64s, bytes, text, num, int, flag, kind_tag, strings, read_unit_tag, Reader, value_of_str, value_of_i16, value_of_u32, value_of_uint, value_of_f64, value_of_id};
+mod tests;

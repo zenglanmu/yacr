@@ -101,6 +101,11 @@ pub(crate) fn assemble_status(
         snap_grid_enabled,
         snap_spacing,
         ortho_enabled,
+        // `CadSession` overwrites these from the effective interaction config;
+        // the assembler's defaults are the documented AutoCAD values (both
+        // dynamic-input halves on).
+        dyn_mode: 3,
+        dynamic_prompt: true,
         // The session owns the two chrome-facing session tokens: `CadSession`
         // projects their real values onto the snapshot it returns. These are the
         // documented session defaults for a status assembled without them.

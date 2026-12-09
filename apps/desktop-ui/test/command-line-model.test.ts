@@ -186,7 +186,8 @@ test('the controller owns the command-line rules and both presentations render f
   // The text step's catalog keys are read in the hook, not spelled by a view.
   assert.ok(hook.includes('textStepKey: textMode ? TEXT_STEP_PROMPT_KEY : null'));
   assert.ok(hook.includes('t(commandLinePlaceholderKey(textMode, promptMode))'));
-  assert.ok(desktop.includes('t(line.textStepKey)'));
+  assert.ok(hook.includes('promptLine,'));
+  assert.ok(desktop.includes('{line.promptLine}'));
   // The mobile bar keeps the upward sheet, and it is an overlay in the same tree.
   assert.ok(mobile.includes('className="mobile-sheet"'));
   assert.equal(mobile.includes('createPortal'), false, 'the sheet is in-DOM, not a portal');

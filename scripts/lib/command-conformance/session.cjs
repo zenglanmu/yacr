@@ -325,16 +325,16 @@ async function captureCanvas(page, rect, file) {
  * Visible prompt text from the chrome's prompt surfaces.
  *
  * Only surfaces that can carry an **active** tool prompt are read: the status
- * bar's tool/step chips, a `[data-tool-prompt]` node, a dynamic-input/tooltip
- * overlay, and the command history from this fresh document. Ribbon buttons,
- * palettes, the start panel, notices and the completion list are excluded; a
- * command name printed on a button is not a prompt.
+ * bar's tool chip (identity/progress), the command window's `[data-tool-prompt]`
+ * row, a dynamic-input/tooltip overlay, and the command history from this fresh
+ * document. Ribbon buttons, palettes, the start panel, notices and the
+ * completion list are excluded; a command name printed on a button is not a
+ * prompt.
  */
 async function readPromptText(page) {
   return page.evaluate(() => {
     const selectors = [
       '.statusbar__tool',
-      '.statusbar__tool-step',
       '[data-tool-prompt]',
       '.dynamic-input',
       '[class*="dynamic-input"]',

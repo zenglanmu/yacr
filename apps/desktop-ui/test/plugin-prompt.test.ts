@@ -283,10 +283,10 @@ test('the echo follows the plugin message store, bounded and newest first', () =
 
 test('both presentations show the prompt, its keywords, its error and the echo', async () => {
   const commandLine = await readModule('components/CommandLine.tsx');
-  assert.ok(commandLine.includes('line.promptMessage'));
+  assert.ok(commandLine.includes('line.promptLine'));
   assert.ok(commandLine.includes('line.promptKeywords.map('));
   assert.ok(commandLine.includes('line.chooseKeyword(keyword)'));
-  assert.ok(commandLine.includes('className="commandline__prompt-step"'));
+  assert.ok(commandLine.includes('className="commandline__prompt-row"'));
   assert.ok(commandLine.includes('className="commandline__echo"'));
   assert.ok(commandLine.includes('className="commandline__echo-line is-invalid"'));
   // The history toggle steps aside for a prompt, like it does for a text step.

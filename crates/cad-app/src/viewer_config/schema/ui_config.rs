@@ -335,6 +335,16 @@ pub struct InteractionConfig {
     /// mid-gesture. `false` (the default) locks the chosen channel until every
     /// finger lifts; `true` lets a clearly dominant opposite motion re-commit.
     pub pinch_switch_channel: bool,
+    /// AutoCAD `DYNMODE`: which halves of the near-cursor dynamic input are
+    /// shown. `0` is off, `1` is the live coordinate (pointer input), `2` is the
+    /// prompt (dimensional input) and `3` is both. `None` keeps the default
+    /// (`3`); a value outside `0..=3` is refused by [`ViewerConfig::validate`],
+    /// never clamped.
+    pub dyn_mode: Option<u8>,
+    /// AutoCAD `DYNPROMPT`: whether the near-cursor prompt text is shown. This
+    /// is independent of [`Self::dyn_mode`]'s pointer half: `false` hides only
+    /// the prompt, never the coordinate. `None` keeps the default (`true`).
+    pub dynamic_prompt: Option<bool>,
 }
 impl InteractionConfig {
     /// The accepted pinch-deadzone range in CSS pixels (both channels).
@@ -361,6 +371,8 @@ impl Default for InteractionConfig {
             pinch_pan_deadzone_px: 8,
             pinch_zoom_deadzone_px: 8,
             pinch_switch_channel: false,
+            dyn_mode: None,
+            dynamic_prompt: None,
         }
     }
 }

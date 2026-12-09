@@ -421,4 +421,16 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // parsers already existed; the tray buttons were refused locally without these
   // rows, exactly like `PAINT`/`MATERIAL` before them.
   ...CONCEPT_ARGUMENT_COMMANDS,
+  // `DYNPROMPT [0|OFF|1|ON]`: the chrome-local near-cursor prompt switch. The
+  // bare word toggles on the name-only funnel; the explicit system-variable
+  // values are admitted here and answered by the local selector, never the router.
+  DYNPROMPT: Object.freeze({
+    parse: (argument: string) => ['ON', 'OFF', '1', '0'].includes(argument.trim().toUpperCase()),
+  }),
+  // `DYNMODE 0|1|2|3`: the near-cursor dynamic-input mode. The bare word is not
+  // admitted (a system variable needs a value). The local selector writes the
+  // same `interaction.dynMode` preference the Options dialog/file carries.
+  DYNMODE: Object.freeze({
+    parse: (argument: string) => ['0', '1', '2', '3'].includes(argument.trim()),
+  }),
 });

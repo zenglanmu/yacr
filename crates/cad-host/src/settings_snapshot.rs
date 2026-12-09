@@ -55,6 +55,13 @@ pub struct HostSettings {
     /// Whether a committed two-finger gesture may switch pan/zoom mid-gesture
     /// (`interaction.pinchSwitchChannel`, default `false`).
     pub pinch_switch_channel: bool,
+    /// AutoCAD `DYNMODE` (`interaction.dynMode`, default `3`): `0` off, `1`
+    /// pointer coordinates, `2` dynamic prompt, `3` both.
+    pub dyn_mode: u8,
+    /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`, default `true`):
+    /// whether the near-cursor prompt is shown. The coordinate half is governed
+    /// by [`Self::dyn_mode`] alone.
+    pub dynamic_prompt: bool,
     /// Canonical lower-case `#rrggbb` of the model-space background.
     pub background_model: String,
     /// Canonical lower-case `#rrggbb` of the paper-space background.
@@ -176,13 +183,21 @@ impl HostCore {
             .effective()
             .interaction
             .left_drag_pans;
-        let (pinch_pan_deadzone_px, pinch_zoom_deadzone_px, pinch_switch_channel) = {
+        let (
+            pinch_pan_deadzone_px,
+            pinch_zoom_deadzone_px,
+            pinch_switch_channel,
+            dyn_mode,
+            dynamic_prompt,
+        ) = {
             let store = self.viewer_config.borrow();
             let interaction = &store.effective().interaction;
             (
                 interaction.pinch_pan_deadzone_px,
                 interaction.pinch_zoom_deadzone_px,
                 interaction.pinch_switch_channel,
+                interaction.dyn_mode.unwrap_or(3),
+                interaction.dynamic_prompt.unwrap_or(true),
             )
         };
         let (acis_version, dxf_version) = {
@@ -273,6 +288,8 @@ impl HostCore {
             pinch_pan_deadzone_px,
             pinch_zoom_deadzone_px,
             pinch_switch_channel,
+            dyn_mode,
+            dynamic_prompt,
             background_model,
             background_paper,
             crosshair_percent,
@@ -308,5 +325,25 @@ impl HostCore {
             fonts_dir_override: self.fonts_dir_override(),
             fonts_dir_missing: self.fonts_dir_is_missing(),
         }
+    }
+
+    /// The effective `DYNMODE` (`0..=3`), default `3`.
+    pub fn dyn_mode(&self) -> u8 {
+        self.viewer_config
+            .borrow()
+            .effective()
+            .interaction
+            .dyn_mode
+            .unwrap_or(3)
+    }
+
+    /// The effective `DYNPROMPT`, default `true`.
+    pub fn dynamic_prompt(&self) -> bool {
+        self.viewer_config
+            .borrow()
+            .effective()
+            .interaction
+            .dynamic_prompt
+            .unwrap_or(true)
     }
 }

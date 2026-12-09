@@ -3,6 +3,8 @@ import {
   ABOUT_COMMAND,
   CLEANSCREENOFF_COMMAND,
   CLEANSCREENON_COMMAND,
+  DYNMODE_COMMAND,
+  DYNPROMPT_COMMAND,
   LAYERCLOSE_COMMAND,
   PROPERTIESCLOSE_COMMAND,
   SQL_COMMAND,
@@ -20,7 +22,9 @@ import { PARAMETERS_CLOSE_COMMAND, PARAMETERS_COMMAND } from '../params/params.t
  * `CLEANSCREENON` sets the chrome's existing clean-screen state (the same state
  * the File tab's `cleanScreen` toggle flips; it sets, never toggles).
  * `CLEANSCREENOFF` clears that same state and is likewise an explicit set, never
- * a toggle. `PROPERTIESCLOSE` closes the properties window (an idempotent
+ * a toggle. `DYNPROMPT` is the near-cursor prompt switch (bare toggles; the
+ * `0|OFF` / `1|ON` forms set), entirely chrome-local like the two clean-screen
+ * words. `PROPERTIESCLOSE` closes the properties window (an idempotent
  * success when it is already closed), so it is not gated by layout either.
  * `LAYERCLOSE` does the same for the layers palette: the palette's own close
  * control and the typed word close the one window, and a second close is still
@@ -87,6 +91,13 @@ export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   // panel's writes are the dashed `-PARAMETERS` command, which *is* a router
   // selector and is admitted through the loaded host vocabulary like any other.
   PARAMETERS_COMMAND, PARAMETERS_CLOSE_COMMAND,
+  // `DYNPROMPT` switches this chrome's near-cursor prompt (bare toggles; the
+  // `0|OFF` / `1|ON` system-variable forms set). It touches no CAD state and
+  // needs no document, so it is admitted like the other chrome-local words.
+  DYNPROMPT_COMMAND,
+  // `DYNMODE <0..3>` sets the same dynamic-input preference; the bare word is
+  // not this selector (a system variable needs a value).
+  DYNMODE_COMMAND,
   // `SQL` opens the SQL console; the console sends its statements through the
   // plugin-API submit lane, never through `cad_command`.
   SQL_COMMAND,

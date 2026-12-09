@@ -90,13 +90,15 @@ const WAVE = [
   'WORKSPACE', 'WSSAVE', 'WSSETTINGS',
   'QCCLOSE', 'UPDATETHUMBSNOW', 'TOOLBAR', '-TOOLBAR',
   'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'SQL', 'PERFANALYZER', 'PERFANALYZERCLOSE',
-  'PARAMETERS', 'PARAMETERSCLOSE',
+  'PARAMETERS', 'PARAMETERSCLOSE', 'DYNPROMPT', 'DYNMODE',
 ];
 
-// `TPNAVIGATE` is the second declared argument-taking row (`-TOOLBAR` is the
-// first): its grammar is a tab name, so the "bare word only" loop skips it and
-// the explicit block below pins its own rule.
-const EXACT_WORD_WAVE = WAVE.filter(name => name !== 'TPNAVIGATE');
+// The declared argument-taking rows: `-TOOLBAR` (SHOW|HIDE), `TPNAVIGATE` (a
+// tab name), `DYNPROMPT` (0|OFF|1|ON) and `DYNMODE` (0..3). The "bare word
+// only" loop skips them and the explicit blocks below pin each rule.
+const EXACT_WORD_WAVE = WAVE.filter(
+  name => name !== 'TPNAVIGATE' && name !== 'DYNPROMPT' && name !== 'DYNMODE',
+);
 
 const CATALOG_SLUG = {
   '-TOOLBAR': 'draw.kind.dashtoolbar',
@@ -113,7 +115,7 @@ async function iconNames() {
 }
 
 test('the selector table is append-only and every row matches its documented word or argument', () => {
-  assert.equal(CHROME_COMMANDS.length, 41);
+  assert.equal(CHROME_COMMANDS.length, 43);
   assert.deepEqual([...CHROME_COMMAND_NAMES], [
     'ABOUT', 'CLEANSCREENON', 'CLEANSCREENOFF', 'PROPERTIESCLOSE', 'LAYERCLOSE', 'DSETTINGS',
     'QUICKPROPERTIES', 'CLASSICLAYER', 'COMMANDLINE', 'COMMANDLINEHIDE',
@@ -124,7 +126,7 @@ test('the selector table is append-only and every row matches its documented wor
     'WORKSPACE', 'WSSAVE', 'WSSETTINGS',
     'QCCLOSE', 'UPDATETHUMBSNOW', 'TOOLBAR', '-TOOLBAR',
     'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'SQL', 'PERFANALYZER', 'PERFANALYZERCLOSE',
-    'PARAMETERS', 'PARAMETERSCLOSE',
+    'PARAMETERS', 'PARAMETERSCLOSE', 'DYNPROMPT', 'DYNMODE',
   ]);
   for (const name of EXACT_WORD_WAVE) {
     const row = CHROME_COMMANDS.find(selector => selector.name === name);
@@ -149,6 +151,29 @@ test('the selector table is append-only and every row matches its documented wor
   assert.equal(toolPalettesTab('TPNAVIGATE  Blocks '), 'BLOCKS', 'the tab is trimmed and upper-cased');
   assert.equal(toolPalettesTab('TPNAVIGATE'), '');
   assert.equal(toolPalettesTab('TOOLPALETTES'), null);
+  // `DYNPROMPT` accepts the bare toggle and its two system-variable values; an
+  // undocumented value is not this row, so admission refuses it instead of
+  // silently becoming a command.
+  const dynPrompt = CHROME_COMMANDS.find(selector => selector.name === 'DYNPROMPT');
+  assert.ok(dynPrompt, 'DYNPROMPT must have a row');
+  assert.equal(dynPrompt.matches('dynprompt'), true);
+  assert.equal(dynPrompt.matches('  DYNPROMPT  '), true);
+  assert.equal(dynPrompt.matches('DYNPROMPT 1'), true);
+  assert.equal(dynPrompt.matches('dynprompt on'), true);
+  assert.equal(dynPrompt.matches('DYNPROMPT 0'), true);
+  assert.equal(dynPrompt.matches('DYNPROMPT OFF'), true);
+  assert.equal(dynPrompt.matches('DYNPROMPT 2'), false);
+  // `DYNMODE` is a value system variable: the bare word is the "needs a value"
+  // answer, and only 0..3 are this row.
+  const dynMode = CHROME_COMMANDS.find(selector => selector.name === 'DYNMODE');
+  assert.ok(dynMode, 'DYNMODE must have a row');
+  assert.equal(dynMode.matches('dynmode'), true);
+  assert.equal(dynMode.matches('  DYNMODE 0  '), true);
+  assert.equal(dynMode.matches('DYNMODE 1'), true);
+  assert.equal(dynMode.matches('DYNMODE 2'), true);
+  assert.equal(dynMode.matches('DYNMODE 3'), true);
+  assert.equal(dynMode.matches('DYNMODE 4'), false);
+  assert.equal(dynMode.matches('DYNMODE ON'), false);
 });
 
 test('every word resolves to a chrome-local result on desktop and mobile', () => {
@@ -158,6 +183,8 @@ test('every word resolves to a chrome-local result on desktop and mobile', () =>
     HIDEPALETTES: { kind: 'paletteChrome', value: false },
     SHOWPALETTES: { kind: 'paletteChrome', value: true },
     PMTOGGLE: { kind: 'paletteToggle' },
+    DYNPROMPT: { kind: 'dynamicPrompt', value: 'toggle' },
+    DYNMODE: { kind: 'dynMode', value: 'missing' },
     CLASSICXREF: { kind: 'classicXref' },
     CLASSICINSERT: { kind: 'classicPanel', panel: 'insert' },
     CLASSICGROUP: { kind: 'classicPanel', panel: 'group' },
@@ -190,8 +217,20 @@ test('every word resolves to a chrome-local result on desktop and mobile', () =>
   assert.deepEqual(localSelectorFor('-TOOLBAR', 'desktop'), { kind: 'toolbar', value: true });
   assert.deepEqual(localSelectorFor('-TOOLBAR SHOW', 'mobile'), { kind: 'toolbar', value: true });
   assert.deepEqual(localSelectorFor('-TOOLBAR HIDE', 'desktop'), { kind: 'toolbar', value: false });
+  // `DYNPROMPT`'s explicit system-variable forms set the same chrome flag.
+  assert.deepEqual(localSelectorFor('DYNPROMPT 1', 'desktop'), { kind: 'dynamicPrompt', value: true });
+  assert.deepEqual(localSelectorFor('dynprompt on', 'mobile'), { kind: 'dynamicPrompt', value: true });
+  assert.deepEqual(localSelectorFor('DYNPROMPT 0', 'desktop'), { kind: 'dynamicPrompt', value: false });
+  assert.deepEqual(localSelectorFor('DYNPROMPT OFF', 'mobile'), { kind: 'dynamicPrompt', value: false });
   // A near miss is a router line, not a silent toggle.
   assert.equal(localSelectorFor('-TOOLBAR TOGGLE', 'desktop'), null);
+  assert.equal(localSelectorFor('DYNPROMPT 2', 'desktop'), null);
+  // `DYNMODE <0..3>` sets the mode; the bare word is answered locally with the
+  // "needs a value" sentence, and an out-of-range value is a router line.
+  assert.deepEqual(localSelectorFor('DYNMODE 2', 'desktop'), { kind: 'dynMode', value: 2 });
+  assert.deepEqual(localSelectorFor('dynmode 0', 'mobile'), { kind: 'dynMode', value: 0 });
+  assert.deepEqual(localSelectorFor('DYNMODE', 'desktop'), { kind: 'dynMode', value: 'missing' });
+  assert.equal(localSelectorFor('DYNMODE 4', 'desktop'), null);
   assert.equal(localSelectorFor('RIBBONS', 'desktop'), null);
 
   // TPNAVIGATE only knows the Blocks tab. That name opens the panel; every other

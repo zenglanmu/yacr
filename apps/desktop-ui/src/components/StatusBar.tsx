@@ -4,6 +4,13 @@
 // right-side utilities including the real clean-screen / command-line view
 // toggles.
 //
+// The tool chip is **identity and progress only** (name + points/ready). The full
+// command prompt is not a status-bar fact: AutoCAD's status bar shows coordinates
+// and environment switches while the command window and the near-cursor dynamic
+// input carry the prompt. A fixed 26px row cannot show a CIRCLE/HATCH sentence
+// without clipping it, so the prompt lives in `CommandLine`'s prompt row; the
+// chip keeps the same sentence in `title` for hover.
+//
 // The state word and the drafting toggles are the bar's fixed left anchor: they
 // come first, and every readout whose text changes width (coordinates, the tool
 // chip, the parameter strip) sits to their right. That way a longer coordinate
@@ -93,9 +100,16 @@ export function StatusBar() {
   const toolNameKey = tool ? toolLabelKey(tool.key) : null;
   const toolPoints = tool && Number.isSafeInteger(tool.points) ? tool.points : 0;
   // The next expected pick for a tool whose steps have names (the dimension
-  // family). `null` for every other tool, so its chip is unchanged. Derived from
-  // the host's real `tool.key` + captured count, never a local guess.
+  // family). The chip does **not** draw it: a fixed-height status-bar row would
+  // clip a CIRCLE/HATCH prompt. It stays in the chip's `title` for hover, while
+  // the command window's prompt row and the near-cursor dynamic input carry the
+  // full sentence. Derived from the host's real `tool.key` + captured count.
   const toolStepKey = tool ? toolStepPromptKey(tool) : null;
+  const toolTitle = [
+    toolStepKey !== null ? t(toolStepKey) : null,
+    `${t('tool.prompt.confirm')} (Enter)`,
+    `${t('tool.prompt.cancel')} (Esc)`,
+  ].filter(part => part !== null).join(' \u00b7 ');
   // Whether the host reports this capture as open-ended (`status.tool.openEnded`,
   // ADR 0015 decision B). Read from the status only — never inferred from the
   // point count — so an open tool shows the honest "more points accepted, Enter
@@ -268,15 +282,9 @@ export function StatusBar() {
       </output>
 
       {tool && toolNameKey ? (
-        <span
-          className="statusbar__tool"
-          title={`${t('tool.prompt.confirm')} (Enter) \u00b7 ${t('tool.prompt.cancel')} (Esc)`}
-        >
+        <span className="statusbar__tool" title={toolTitle}>
           <Icon name="snap" size={13} />
           {t(toolNameKey)}
-          {toolStepKey ? (
-            <span className="statusbar__tool-step">{t(toolStepKey)}</span>
-          ) : null}
           <span className="mono">
             {toolOpenEnded ? t('tool.open_ended') : t('tool.points', { count: toolPoints })}
           </span>
@@ -367,6 +375,16 @@ export function StatusBar() {
               on={shell.commandLineOpen}
               title={`${t('status.command_line')} (Ctrl+9)`}
               onClick={() => shell.setCommandLineOpen(!shell.commandLineOpen)}
+            />
+            {/* The near-cursor prompt switch (`DYNPROMPT`). It is the same
+                chrome-local flag the typed word and `DYNPROMPT 0|OFF` / `1|ON`
+                set; the coordinate readout and the command window's prompt row
+                are deliberately unaffected. */}
+            <Toggle
+              label={t('status.toggle.dynamic_prompt')}
+              on={shell.status?.dynamicPrompt !== false}
+              title={`${t('status.toggle.dynamic_prompt')} (DYNPROMPT)`}
+              onClick={() => shell.setDynamicPrompt('toggle')}
             />
             <Toggle
               label={t('status.clean_screen')}

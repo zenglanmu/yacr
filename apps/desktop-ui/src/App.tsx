@@ -48,6 +48,7 @@ import {
 } from './chrome/surfaces.ts';
 import { applyPaletteWidthPreset } from './components/PaletteWindow.tsx';
 import { openOptionsDialog } from './options/open-options.ts';
+import { writeSetting } from './options/options.ts';
 import { useShellShortcuts } from './shell/use-shell-shortcuts.ts';
 import { buildShellValue } from './shell/shell-value.ts';
 import { useCommandFunnel } from './shell/use-command-funnel.ts';
@@ -276,6 +277,27 @@ function Shell() {
     setPropertiesOpen(true);
   }, [status]);
 
+  // `DYNPROMPT` / `DYNMODE` are persisted options, not local mirrors: the write
+  // goes through `cad_set_setting`, and the next status poll is what changes the
+  // painted dynamic input. A refused write reaches the host banner rather than
+  // silently leaving the chip in a state the file does not have.
+  const setDynamicPromptPreference = useCallback((value: boolean | 'toggle') => {
+    const current = status?.dynamicPrompt !== false;
+    const next = value === 'toggle' ? !current : value;
+    void writeSetting(invoke, 'dynamicPrompt', next).then(result => {
+      if (result.kind !== 'accepted') {
+        setError(`${t('options.error.generic')} (${result.code})`);
+      }
+    });
+  }, [status, t]);
+  const setDynModePreference = useCallback((mode: number) => {
+    void writeSetting(invoke, 'dynMode', mode).then(result => {
+      if (result.kind !== 'accepted') {
+        setError(`${t('options.error.generic')} (${result.code})`);
+      }
+    });
+  }, [t]);
+
   // Chrome-local selectors are answered here; a router line falls through.
   const runLocalSelector = useLocalSelectors({
     layout,
@@ -289,6 +311,8 @@ function Shell() {
     openFonts: () => setFontsOpen(true),
     openAbout: () => requestOpenPopup('about'),
     setCleanScreen,
+    setDynamicPrompt: setDynamicPromptPreference,
+    setDynMode: setDynModePreference,
     closeProperties: () => setPropertiesOpen(false),
     closeLayers: () => setLayersOpen(false),
     setCommandLineOpen: (value: boolean) => setCommandLineOpen(value),
@@ -423,6 +447,7 @@ function Shell() {
     setFontsOpen,
     commandLineOpen,
     setCommandLineOpen,
+    setDynamicPrompt: setDynamicPromptPreference,
     surfaceRef,
     canCommand,
     toolParameterPending,

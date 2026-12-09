@@ -1,8 +1,8 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-mod part1;
-pub(crate) use part1::{
+mod ring;
+pub(crate) use ring::{
     envelope, events_are_shared_by_arc_across_subscribers,
     exhausted_ring_delivers_committed_events_then_reports_at_the_tail,
     exhausted_ring_drains_lag_then_retained_events,
@@ -16,8 +16,8 @@ pub(crate) use part1::{
     subscribe_caps_at_thirty_two_and_unsubscribe_frees_a_slot,
     unknown_subscription_ids_are_explicit_errors, watermark_reports_oldest_tail_and_capacity,
 };
-mod part2;
-pub(crate) use part2::{
+mod admission;
+pub(crate) use admission::{
     new_admission_refused_at_capacity_but_existing_permits_still_publish,
     publish_batch_rejects_atomically_without_partial_commit,
     reservation_cannot_exceed_sequence_headroom,

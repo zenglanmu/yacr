@@ -211,6 +211,14 @@ pub struct CadStatus {
     /// changes the drawing database, history or a persisted preference, and it is
     /// **not** grid snap (`SNAP`/F9 is the separate [`Self::snap_grid_enabled`]).
     pub ortho_enabled: bool,
+    /// AutoCAD `DYNMODE` (`interaction.dynMode`, default `3`): which halves of
+    /// the near-cursor dynamic input the shell paints. `0` off, `1` pointer
+    /// coordinates, `2` dynamic prompt, `3` both.
+    pub dyn_mode: u8,
+    /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`, default `true`):
+    /// whether the near-cursor prompt text is shown. It is independent of
+    /// [`Self::dyn_mode`]'s coordinate half.
+    pub dynamic_prompt: bool,
     /// Whether the session text screen is open (`TEXTSCR` / `GRAPHSCR`).
     ///
     /// Session/display state only, projected from the session's own

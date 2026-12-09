@@ -68,6 +68,10 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // `snap_grid_enabled: false` keeps it clear that nothing is snapping.
         snap_spacing: cad_app::DEFAULT_SNAP_SPACING,
         ortho_enabled: false,
+        // No session paints no near-cursor dynamic input: the documented
+        // defaults (both halves off/no prompt) are reported.
+        dyn_mode: 0,
+        dynamic_prompt: false,
         // No session means no text screen and no status-bar tray to hide: the
         // documented session defaults (text screen closed, tray shown) are
         // reported rather than a fabricated open window.

@@ -424,9 +424,14 @@ test('the pre-selection chip asks for the boundary, then reports it ready from t
   assert.equal(toolStepPromptKey({ key: 'draw.dimlinear', points: 0 }), 'tool.prompt.dim.origin_first');
   assert.equal(toolStepPromptKey({ key: 'draw.dimlinear', points: 3 }), 'tool.prompt.dim.ready');
   assert.equal(toolStepPromptKey(null), null);
-  // The status bar renders that key next to the tool name, so the chip really
-  // carries the copy and not just a test-only value.
+  // The command window's prompt row renders that key in full; the status-bar
+  // chip keeps only the tool name/count and the same sentence in its title, so
+  // the copy is real and a long HATCH boundary prompt is never clipped.
+  const controller = await readModule('commands/use-command-line.ts');
+  const desktop = await readModule('components/CommandLine.tsx');
   const statusbar = await readModule('components/StatusBar.tsx');
-  assert.ok(statusbar.includes('const toolStepKey = tool ? toolStepPromptKey(tool) : null;'));
-  assert.ok(statusbar.includes('{t(toolStepKey)}'));
+  assert.ok(controller.includes('const toolStepKey = toolStepPromptKey(tool);'));
+  assert.ok(desktop.includes('{line.promptLine}'));
+  assert.equal(statusbar.includes('className="statusbar__tool-step"'), false);
+  assert.ok(statusbar.includes('t(toolStepKey)'));
 });

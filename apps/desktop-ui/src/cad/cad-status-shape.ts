@@ -94,6 +94,16 @@ export interface CadStatus {
   /** Session grid-snap spacing in drawing units (finite, strictly positive). */
   readonly snapSpacing: number;
   readonly orthoEnabled: boolean;
+  /**
+   * AutoCAD `DYNMODE` (`0` off, `1` coordinates, `2` prompt, `3` both). Absent
+   * on an older host, which reads as the documented default `3`.
+   */
+  readonly dynMode?: number;
+  /**
+   * AutoCAD `DYNPROMPT`: whether the near-cursor prompt is shown. Absent on an
+   * older host, which reads as the documented default `true`.
+   */
+  readonly dynamicPrompt?: boolean;
   /** Additive host session surfaces: text screen open (`TEXTSCR`) and status-bar tray shown (`TRAYSETTINGS`); absent = closed / shown. */
   readonly textScreen?: boolean; readonly traySettings?: boolean;
   /**

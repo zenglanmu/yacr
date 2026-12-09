@@ -78,6 +78,7 @@ export interface ShellValueInput {
   readonly setFontsOpen: Dispatch<SetStateAction<boolean>>;
   readonly commandLineOpen: ShellValue['commandLineOpen'];
   readonly setCommandLineOpen: Dispatch<SetStateAction<boolean>>;
+  readonly setDynamicPrompt: ShellValue['setDynamicPrompt'];
   readonly surfaceRef: ShellValue['surfaceRef'];
   readonly canCommand: ShellValue['canCommand'];
   readonly toolParameterPending: ShellValue['toolParameterPending'];
@@ -143,6 +144,7 @@ export function buildShellValue({
   setFontsOpen,
   commandLineOpen,
   setCommandLineOpen,
+  setDynamicPrompt,
   surfaceRef,
   canCommand,
   toolParameterPending,
@@ -258,6 +260,7 @@ export function buildShellValue({
     setFontsOpen,
     commandLineOpen,
     setCommandLineOpen,
+    setDynamicPrompt,
     surfaceRef,
     canCommand,
     runCommand: id => { void submitCommand(id); },

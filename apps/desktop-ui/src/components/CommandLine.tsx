@@ -1,7 +1,9 @@
-// Command line, docked bottom-left above the status bar. Both things it can add
-// to the screen — the suggestion list and the command history — are **overlays
-// above the row**: the bar itself is one fixed-height line, and neither a
-// keystroke nor a click ever makes it taller.
+// Command line, docked bottom-left above the status bar. It owns the full
+// command prompt: a row above the field (AutoCAD's command window habit) shows
+// the active tool's or plugin's whole sentence, wrapped to at most two lines, so
+// the status bar only has to carry tool identity and progress. The suggestion
+// list and the command history are still **overlays above the region**; only the
+// prompt row is in flow, and it exists exactly while a prompt is pending.
 //
 // There used to be two records of the same session: an in-flow echo strip stacked
 // above the input (what the host reported) and the chevron popup (what was typed).
@@ -252,23 +254,21 @@ export function CommandLine() {
 
   return (
     <div ref={rootRef} className="region region--cmdline commandline app-region">
+      {line.promptLine !== null ? (
+        // The command-window prompt row (AutoCAD's command window, not its status
+        // bar): the **full** current prompt, wrapped to at most two lines above
+        // the field. It is an in-flow row on purpose — a prompt is the thing the
+        // user is answering, so it may take one or two lines from the drawing;
+        // the overlays below still float and never reflow the shell. The
+        // `data-tool-prompt` attribute marks the one node the conformance
+        // harness reads.
+        <div className="commandline__prompt-row" data-tool-prompt="" role="status">
+          <span className="commandline__prompt-text" title={line.promptLine}>{line.promptLine}</span>
+        </div>
+      ) : null}
       <div className="commandline__row">
         <Icon name={line.textMode ? 'text' : 'terminal'} size={15} className="commandline__prompt" />
         <CommandField id="cad-command" className="commandline__input" line={line} />
-        {line.promptMode ? (
-          // The pending plugin prompt: the plugin's own sentence, in the command
-          // line's accent label — quiet, inline, and the field never moves. It is
-          // deliberately its own class rather than the status bar's tool-step
-          // chip, which is hidden on a narrow window: the question being answered
-          // must not disappear.
-          <span className="commandline__prompt-step" role="status" title={line.promptMessage ?? undefined}>
-            {line.promptMessage}
-          </span>
-        ) : line.textMode ? (
-          // The named step, in the shared bounded accent label: it ellipsizes
-          // instead of pushing the field, and the field never moves between modes.
-          <span className="statusbar__tool-step" title={line.textStepKey ?? undefined}>{line.textStepKey ? t(line.textStepKey) : null}</span>
-        ) : null}
         {line.promptKeywords.length > 0 ? (
           // The prompt's accepted keywords, as chips: a press answers the prompt
           // with that keyword (the host matches it), and `onMouseDown` keeps the

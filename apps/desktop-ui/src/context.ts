@@ -170,6 +170,12 @@ export interface ShellValue {
   readonly setFontsOpen: Dispatch<SetStateAction<boolean>>;
   readonly commandLineOpen: boolean;
   readonly setCommandLineOpen: Dispatch<SetStateAction<boolean>>;
+  /**
+   * Write the persisted near-cursor prompt switch (`DYNPROMPT`). `'toggle'`
+   * flips the host-reported value; a boolean sets it. The host owns the value,
+   * so the next `cad_status` poll is what changes the painted prompt.
+   */
+  readonly setDynamicPrompt: (value: boolean | 'toggle') => void;
   /** The CAD surface node's ref callback (also used to restore focus). */
   readonly surfaceRef: RefCallback<HTMLElement>;
   /** Whether a router command may run right now. */
