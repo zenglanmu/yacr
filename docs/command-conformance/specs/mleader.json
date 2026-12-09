@@ -1,0 +1,59 @@
+{
+  "id": "MLEADER",
+  "displayName": "MLEADER",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-764DA12B-1280-4D1A-8673-F9F8A136CB83.htm",
+    "title": "MLEADER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "mleader.command",
+      "title": "MLEADER starts an arrow/landing/text capture",
+      "doc": "“多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "MLEADER",
+        "expectToolKey": "draw.mleader"
+      }
+    },
+    {
+      "id": "mleader.prompt.arrow",
+      "title": "The prompt asks for the arrow location",
+      "doc": "“指定引线箭头的位置”。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "MLEADER",
+        "patterns": [
+          "arrow|箭头|leader|引线|point|点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "mleader.create",
+      "title": "An arrow, landing and text create one multileader",
+      "doc": "“多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。”",
+      "check": {
+        "kind": "workflow",
+        "command": "MLEADER",
+        "expectToolKey": "draw.mleader",
+        "clicks": [
+          [
+            0.36,
+            0.38
+          ],
+          [
+            0.58,
+            0.46
+          ]
+        ],
+        "text": "Note",
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

@@ -9,23 +9,23 @@
 >
 > Native Wayland/Windows/macOS/Android, a real GPU and a real vendor file are **NOT RUN**.
 
-- Generated: `2026-12-09T13:23:46.080Z`
-- Commit: `df59bc1a12c80955dd84a6d66632b308c928304a`
+- Generated: `2026-12-09T17:30:21.465Z`
+- Commit: `5fb67d712e29603295b040cd287ca94364aa2b0b`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
 
 ## Summary
 
-Official index: **981** · smoke rows: **973** · deep specs excluded: ARC, CIRCLE, DIMLINEAR, ERASE, LINE, MOVE, PLINE, RECTANG
+Official index: **981** · smoke rows: **929** · deep specs excluded: ALIGN, ARC, ARRAYPOLAR, ARRAYRECT, BLOCK, BOX, BREAK, BREAKATPOINT, CHAMFER, CIRCLE, CONE, COPY, CYLINDER, DIMALIGNED, DIMANGULAR, DIMCENTER, DIMDIAMETER, DIMLINEAR, DIMORDINATE, DIMRADIUS, DONUT, ELLIPSE, ERASE, EXPLODE, EXTEND, FILLET, HATCH, INSERT, JOIN, LINE, MIRROR, MLEADER, MOVE, MTEXT, OFFSET, PLINE, POINT, POLYGON, RAY, RECTANG, ROTATE, SCALE, SOLID, SPHERE, SPLINE, STRETCH, TEXT, TORUS, TRIM, WEDGE, WIPEOUT, XLINE
 
-Smoke: PASS **973** · FAIL **0** · BLOCKED **0**
+Smoke: PASS **929** · FAIL **0** · BLOCKED **0**
 
 | Declared status | Commands | PASS | FAIL | BLOCKED |
 | --- | ---: | ---: | ---: | ---: |
-| 部分实现 | 693 | 693 | 0 | 0 |
-| 完整实现 | 176 | 176 | 0 | 0 |
-| 已实现 | 102 | 102 | 0 | 0 |
+| 部分实现 | 686 | 686 | 0 | 0 |
+| 完整实现 | 158 | 158 | 0 | 0 |
+| 已实现 | 83 | 83 | 0 | 0 |
 | 未实现（同名不同义） | 2 | 2 | 0 | 0 |
 
 ## Failures and blocked measurements

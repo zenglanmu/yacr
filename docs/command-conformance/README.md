@@ -159,11 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-09): **973 smoke rows, 973 PASS,
-0 FAIL, 0 BLOCKED** (plus the eight deep specs below). The previously measured
-gaps are closed: the wasm clock/save panic (`EDITTIME`, `JULIAN`, `TIME`, `SAVE`,
-`QSAVE`, `SAVEAS`) was a `std::time::SystemTime` call on `wasm32-unknown-unknown`,
-now routed through `web-time`; `OPTIONS` has an exact chrome-local completion row.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **929 smoke rows, 929 PASS,
+0 FAIL, 0 BLOCKED** (the 52 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 52.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -185,38 +183,60 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
   typed into the production `#cad-command`; clicks/moves are `PointerEvent`
   dispatches on `.native-input`; every assertion reads the host's own
   `cad_status`. This is **synthetic IPC/DOM input, not a real OS mouse**.
+- Typed text/values use the session's own `cad_set_tool_text` / `cad_tool_value`
+  wire commands (`session` step); no direct session mutation.
 - Visual checks use the native `cad_capture_full` PNG (`YACR_PROBE_CAPTURE_FULL`),
   decoded by `scripts/lib/command-conformance/png.cjs`; no system screenshot tool.
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
-Baseline (2026-12-09, native Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`):
+Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
+`synthetic-four-lines.dwg`): **27 scenarios, 24 PASS, 3 PARTIAL, 0 BLOCKED**.
 
-| Command | Native result | Notes |
+The three partials are prompt-text gaps only; their creation checks pass:
+
+| Command | Native result | Gap |
 | --- | --- | --- |
-| `DIMLINEAR` | **PASS 4/4** | prompts and creation |
-| `RECTANG` | **PASS 4/4** | first/other-corner prompts, creation |
-| `ARC` | **PASS 4/4** | start/second prompts, creation |
-| `PLINE` | **PASS 5/5** | start/next prompts, creation |
-| `LINE` | **PASS 6/6** | first/next prompts, typed `#4.0,6.75`, red preview |
-| `CIRCLE` | **PASS 9/9** | centre/method prompts, 3P, typed radius |
-| `ERASE` | **PASS 2/2** | pre-selected line erased, selection empty |
-| `MOVE` | **PASS 3/3** | pre-selected line moved, start row changed |
+| `ELLIPSE` | **PARTIAL 5/1** | no axis-endpoint / other-axis prompt |
+| `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
+| `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The native LINE preview capture is red (`redShare` above the 0.55 threshold; the
-antialiased pink edges count as red, not magenta). The full run, logs and PNG
-evidence are in `native-status.md/json`.
+The full run and PNG evidence are in `native-status.md/json`. The 25 specs
+outside this native set are **web-lane only** for now.
 
-## Current coverage and baseline (2026-12-09)
+## Current coverage and baseline (2026-12-10)
 
-Deep behaviour specs: **LINE**, **CIRCLE**, **RECTANG**, **ARC**, **PLINE**,
-**DIMLINEAR**, **ERASE**, **MOVE**. Web baseline: **LINE 12/12**, **CIRCLE
-12/12**, **RECTANG 4/4**, **ARC 5/5**, **PLINE 5/5**, **DIMLINEAR 5/5**,
-**ERASE 1/1**, **MOVE 1/1**; native baseline is the table above. No blocked
-measurements. The checked-in `status.md` is the authoritative web result and
+**Deep behaviour specs: 52 commands.**
+
+- Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
+  `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
+  `SOLID`, `MLEADER`
+- 3D primitives: `BOX`, `CYLINDER`, `CONE`, `SPHERE`, `TORUS`, `WEDGE`
+- Annotation: `TEXT`, `MTEXT`, `DIMALIGNED`, `DIMLINEAR`, `DIMORDINATE`,
+  `DIMANGULAR`, `DIMRADIUS`, `DIMDIAMETER`, `DIMCENTER`
+- Modify/array: `ERASE`, `MOVE`, `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`,
+  `ALIGN`, `STRETCH`, `BREAK`, `BREAKATPOINT`, `TRIM`, `EXTEND`, `FILLET`,
+  `CHAMFER`, `JOIN`, `EXPLODE`, `ARRAYRECT`, `ARRAYPOLAR`
+- Blocks: `BLOCK`, `INSERT`
+
+**Web baseline: 43 full PASS, 9 PARTIAL, 0 BLOCKED.** The nine partials are
+behaviourally measured prompt/method gaps; their creation checks pass:
+
+| Command | Web result | Measured gap |
+| --- | --- | --- |
+| `CHAMFER` | PARTIAL 2/1 | prompt is only `Chamfer`, no first-line/option text |
+| `DIMANGULAR` | PARTIAL 2/1 | prompt advertises `Line` only, not `Arc`/`Circle` |
+| `ELLIPSE` | PARTIAL 3/2 | no axis-endpoint / other-axis prompt |
+| `EXTEND` | PARTIAL 2/1 | prompt is only `Extend` |
+| `FILLET` | PARTIAL 2/1 | prompt is only `Fillet` |
+| `POLYGON` | PARTIAL 3/3 | no side-count / centre / inscribed-circumscribed prompt |
+| `SPLINE` | PARTIAL 3/2 | no first/next fit-point prompt |
+| `TEXT` | PARTIAL 3/1 | no height prompt after the insertion point |
+| `TRIM` | PARTIAL 2/1 | prompt is only `Trim` |
+
+The checked-in `status.md` is the authoritative web result and
 `native-status.md` is the native Wayland result.
 
-### What the LINE spec now measures
+### What the LINE spec measures
 
 - The first/next-point prompts, Close/Undo on the next-point prompt, exact
   absolute/relative coordinate entry, a live near-cursor coordinate overlay, the
@@ -228,7 +248,7 @@ measurements. The checked-in `status.md` is the authoritative web result and
   Enter); a two-point open capture is still one LINE entity, and a longer/closed
   capture commits one LINE per segment in one transaction.
 
-### What the CIRCLE spec now measures
+### What the CIRCLE spec measures
 
 - The centre prompt advertises `3P`, `2P` and `Ttr`; the radius prompt advertises
   `Diameter`.
@@ -245,66 +265,23 @@ measurements. The checked-in `status.md` is the authoritative web result and
 These are behaviour results on the `dom-canvas` web carrier under software
 rasterisation and on the Linux Wayland `native-below` host with synthetic
 DOM/IPC input. Windows/macOS/Android and real GPU/pixel/performance acceptance
-remain **NOT RUN**.
+remain **NOT RUN**. A web/native `PASS` here is not an AutoCAD-compatibility
+claim.
 
-## Pending deep specs (authored, NOT RUN)
-
-The following specs were added from the AutoCAD 2024 CHS command reference and
-are **authored only**. No acceptance run has been performed for them: they have
-no `status.md`/`native-status.md` row, and `catalog.json` still reflects the
-eight accepted deep specs. A written spec is not evidence.
-
-- Draw: `POLYGON`, `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`
-- Annotation: `TEXT`, `MTEXT`, `DIMALIGNED`, `DIMORDINATE`, `DIMANGULAR`,
-  `DIMRADIUS`, `DIMDIAMETER`, `DIMCENTER`
-- Modify: `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`
-
-They use the existing declarative check kinds. The modify specs reuse the
-`selection-command` transform branches (`copied`, `rotated`, `scaled`,
-`mirrored`, `offset`). Native scenarios were authored for all 19 as well, using
-the generic `YACR_PROBE_CAD_SCRIPT_FILE` command/click/key/assert steps; they are
-**NOT RUN** too.
-
-A second authored batch covers the remaining interactive families:
-
-- Draw/annotation: `HATCH`, `DONUT`, `BOX`, `CYLINDER`, `CONE`, `SPHERE`,
-  `TORUS`, `WEDGE`
-- Modify/array: `ARRAYRECT`, `ARRAYPOLAR`, `TRIM`, `EXTEND`, `FILLET`,
-  `CHAMFER`
-- Blocks: `BLOCK`, `INSERT`
-
-`HATCH`, the arrays, the corner commands and the block commands use the new
-`workflow` check kind: setup geometry and the command still run through
-`#cad-command` and real pointer picks, and the typed parameters/text use the
-session's own `cad_set_tool_parameter` / `cad_set_tool_text` wire channel.
-`DONUT` uses its declared typed command line.
+### 3D primitive boundary
 
 The 3D primitives (`BOX`/`CYLINDER`/`CONE`/`SPHERE`/`TORUS`/`WEDGE`) take a
 structured `CommandPayload` (`Points`/`Solid`) at the command layer. The chrome
 command line does not carry that payload, so their specs use `payload-required`:
 they assert the stable `<name>.requires_points` refusal and an unchanged drawing.
 They are **carrier-boundary checks, not creation checks**; creation remains
-covered by the existing Rust/kernel contract tests, not this lane. The second
-batch is web-lane only: it has no native scenarios yet.
-
-When acceptance is requested, run the web lane first, then the native lane, then
-regenerate the catalog:
-
-```bash
-NODE_PATH=/tmp/opencode/pw/node_modules \
-  node scripts/command-conformance.cjs --update-status
-WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
-  node scripts/command-conformance-native.cjs --update-status
-python3 scripts/build-command-conformance-catalog.py
-NODE_PATH=/tmp/opencode/pw/node_modules \
-  node scripts/command-conformance.cjs --catalog-only --update-status
-```
+covered by the existing Rust/kernel contract tests, not this lane.
 
 ## Relationship to the coverage document
 
 `docs/autocad-2026-command-coverage.md` remains the single inventory of command
 names and their declared implementation boundaries. This directory adds the
 official-reference behaviour checks and their run results. Neither document
-authorises an “AutoCAD compatible” claim: a `PASS` here means the named
+authorises an "AutoCAD compatible" claim: a `PASS` here means the named
 requirements passed on the `dom-canvas` web carrier under software rasterisation
 in that run.

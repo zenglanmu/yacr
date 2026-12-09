@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-09T14:33:51.150Z`
+- Generated: `2026-12-09T17:03:18.410Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -20,12 +20,31 @@
 | --- | --- | ---: | ---: | ---: | --- |
 | ARC | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm> | 4 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 9 | 0 | 0 | PASS |
+| COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 3 | 0 | 0 | PASS |
+| DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 6 | 0 | 0 | PASS |
+| DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 3 | 0 | 0 | PASS |
+| DIMCENTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm> | 3 | 0 | 0 | PASS |
+| DIMDIAMETER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm> | 3 | 0 | 0 | PASS |
 | DIMLINEAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm> | 4 | 0 | 0 | PASS |
+| DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 5 | 0 | 0 | PASS |
+| DIMRADIUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm> | 3 | 0 | 0 | PASS |
+| ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 5 | 1 | 0 | PARTIAL |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 2 | 0 | 0 | PASS |
 | LINE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F> | 6 | 0 | 0 | PASS |
+| MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 3 | 0 | 0 | PASS |
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 3 | 0 | 0 | PASS |
+| MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
+| OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 3 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
+| POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 1 | 0 | PARTIAL |
+| POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 5 | 0 | 0 | PASS |
+| RAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm> | 5 | 0 | 0 | PASS |
 | RECTANG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm> | 4 | 0 | 0 | PASS |
+| ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 3 | 0 | 0 | PASS |
+| SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 3 | 0 | 0 | PASS |
+| SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 4 | 1 | 0 | PARTIAL |
+| TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 4 | 0 | 0 | PASS |
+| XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 5 | 0 | 0 | PASS |
 
 ## ARC
 
@@ -36,7 +55,7 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `arc.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.arc"}] |
-| PASS | `arc.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆弧\n指定圆弧的起点\n0 个点\n指定圆弧的起点\n—, —","found":["指定圆弧的起点","起点"]}}] |
+| PASS | `arc.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆弧\n0 个点\n指定圆弧的起点\n—, —","found":["指定圆弧的起点","起点"]}}] |
 | PASS | `arc.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `arc.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
 
@@ -49,14 +68,77 @@ Exit: stopped after read-back · 9/9 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `circle.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.circle"}] |
-| PASS | `circle.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["指定圆心","圆心"]}}] |
-| PASS | `circle.native.3` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["3P"]}}] |
-| PASS | `circle.native.4` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["2P"]}}] |
-| PASS | `circle.native.5` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["Ttr"]}}] |
+| PASS | `circle.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["指定圆心","圆心"]}}] |
+| PASS | `circle.native.3` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["3P"]}}] |
+| PASS | `circle.native.4` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["2P"]}}] |
+| PASS | `circle.native.5` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —","found":["Ttr"]}}] |
 | PASS | `circle.native.6` | [{"id":"toolKey","ok":true,"observed":"draw.circle3p"}] |
 | PASS | `circle.native.7` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
 | PASS | `circle.native.8` | [{"id":"entityDeltaMin","ok":true,"observed":{"before":5,"after":6}}] |
-| PASS | `circle.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1853,"height":1011,"colored":1984,"red":1777,"magenta":0,"preview":1777,"redShare":1,"mean":{"r":230,"g":144,"b":145},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
+| PASS | `circle.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1853,"height":1011,"colored":2075,"red":1720,"magenta":0,"preview":1720,"redShare":1,"mean":{"r":216,"g":140,"b":146},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
+
+## COPY
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `copy.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `copy.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.copy"}] |
+| PASS | `copy.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":2}}] |
+
+## DIMALIGNED
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm>
+
+Exit: stopped after read-back · 6/6 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dimaligned.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimaligned"}] |
+| PASS | `dimaligned.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"对齐标注\n0 个点\n指定第一条尺寸界线原点\n—, —","found":["尺寸界线原点"]}}] |
+| PASS | `dimaligned.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `dimaligned.native.4` | [{"id":"points","ok":true,"observed":2}] |
+| PASS | `dimaligned.native.5` | [{"id":"points","ok":true,"observed":3}] |
+| PASS | `dimaligned.native.6` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## DIMANGULAR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dimangular.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimangular"}] |
+| PASS | `dimangular.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"角度标注\n0 个点\n选择一条直线，或指定角的顶点\n—, —","found":["选择一条直线","顶点"]}}] |
+| PASS | `dimangular.native.3` | [{"id":"toolKey","ok":true,"observed":"draw.dimangular"}] |
+
+## DIMCENTER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dimcenter.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimcenter"}] |
+| PASS | `dimcenter.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"圆心标记\n0 个点\n选择圆弧或圆\n—, —","found":["圆弧或圆"]}}] |
+| PASS | `dimcenter.native.3` | [{"id":"toolKey","ok":true,"observed":"draw.dimcenter"}] |
+
+## DIMDIAMETER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dimdiameter.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimdiameter"}] |
+| PASS | `dimdiameter.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"直径标注\n0 个点\n选择圆弧或圆\n—, —","found":["圆弧或圆"]}}] |
+| PASS | `dimdiameter.native.3` | [{"id":"toolKey","ok":true,"observed":"draw.dimdiameter"}] |
 
 ## DIMLINEAR
 
@@ -67,9 +149,75 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `dimlinear.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimlinear"}] |
-| PASS | `dimlinear.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"线性标注\n指定第一条尺寸界线原点\n0 个点\n指定第一条尺寸界线原点\n—, —","found":["第一条尺寸界线","指定第一条"]}}] |
-| PASS | `dimlinear.native.3` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"线性标注\n指定尺寸线位置（水平或垂直）\n2 个点\n指定尺寸线位置（水平或垂直）\n1.801, 0.652","found":["尺寸线位置","指定尺寸线位置"]}}] |
+| PASS | `dimlinear.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"线性标注\n0 个点\n指定第一条尺寸界线原点\n—, —","found":["第一条尺寸界线","指定第一条"]}}] |
+| PASS | `dimlinear.native.3` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"线性标注\n2 个点\n指定尺寸线位置（水平或垂直）\n1.801, 0.648","found":["尺寸线位置","指定尺寸线位置"]}}] |
 | PASS | `dimlinear.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
+
+## DIMORDINATE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm>
+
+Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dimordinate.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimordinate"}] |
+| PASS | `dimordinate.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"坐标标注\n0 个点\n指定特征点\n—, —","found":["特征点"]}}] |
+| PASS | `dimordinate.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `dimordinate.native.4` | [{"id":"points","ok":true,"observed":2}] |
+| PASS | `dimordinate.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## DIMRADIUS
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dimradius.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimradius"}] |
+| PASS | `dimradius.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"半径标注\n0 个点\n选择圆弧或圆\n—, —","found":["圆弧或圆"]}}] |
+| PASS | `dimradius.native.3` | [{"id":"toolKey","ok":true,"observed":"draw.dimradius"}] |
+
+## ELLIPSE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm>
+
+Exit: stopped after read-back · 5/6 pass · 1 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `ellipse.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.ellipse"}] |
+| FAIL | `ellipse.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"椭圆\n0 个点\n—, —","found":[]}}] |
+| PASS | `ellipse.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `ellipse.native.4` | [{"id":"points","ok":true,"observed":2}] |
+| PASS | `ellipse.native.5` | [{"id":"points","ok":true,"observed":3}] |
+| PASS | `ellipse.native.6` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+### Gaps
+
+#### FAIL `ellipse.native.2`
+
+```json
+{
+  "assert": {
+    "promptContainsAny": [
+      "轴端点",
+      "axis"
+    ]
+  },
+  "checks": [
+    {
+      "id": "promptContainsAny",
+      "ok": false,
+      "observed": {
+        "text": "椭圆\n0 个点\n—, —",
+        "found": []
+      }
+    }
+  ]
+}
+```
 
 ## ERASE
 
@@ -91,11 +239,23 @@ Exit: stopped after read-back · 6/6 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `line.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.line"}] |
-| PASS | `line.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"直线\n指定第一个点\n可继续添加点，按回车结束\n指定第一个点\n—, —","found":["指定第一个点","第一个点"]}}] |
+| PASS | `line.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"直线\n可继续添加点，按回车结束\n指定第一个点\n—, —","found":["指定第一个点","第一个点"]}}] |
 | PASS | `line.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `line.native.4` | [{"id":"points","ok":true,"observed":2}] |
-| PASS | `line.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1853,"height":1011,"colored":688,"red":481,"magenta":0,"preview":481,"redShare":1,"mean":{"r":192,"g":127,"b":132},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
-| PASS | `line.native.preview.red` | [{"id":"redShare","ok":true,"observed":{"redShare":1,"red":481,"magenta":0,"mean":{"r":192,"g":127,"b":132}}}] |
+| PASS | `line.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1853,"height":1011,"colored":848,"red":493,"magenta":0,"preview":493,"redShare":1,"mean":{"r":166,"g":121,"b":136},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
+| PASS | `line.native.preview.red` | [{"id":"redShare","ok":true,"observed":{"redShare":1,"red":493,"magenta":0,"mean":{"r":166,"g":121,"b":136}}}] |
+
+## MIRROR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `mirror.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `mirror.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.mirror"}] |
+| PASS | `mirror.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":2}}] |
 
 ## MOVE
 
@@ -107,7 +267,32 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `move.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `move.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.move"}] |
-| PASS | `move.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-370.599976, 120.000000, 0.000000","after":"55.590026, 29.999994, 0.000000"}}] |
+| PASS | `move.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-370.599976, 116.960007, 0.000000","after":"55.999571, 29.555373, 0.000000"}}] |
+
+## MTEXT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm>
+
+Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `mtext.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.mtext"}] |
+| PASS | `mtext.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多行文字\n0 个点\n指定文字边框的第一个角点（插入点）\n—, —","found":["第一个角点"]}}] |
+| PASS | `mtext.native.3` | [{"id":"points","ok":true,"observed":2}] |
+| PASS | `mtext.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## OFFSET
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `offset.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `offset.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.offset"}] |
+| PASS | `offset.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":2}}] |
 
 ## PLINE
 
@@ -118,10 +303,76 @@ Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `pline.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.polyline"}] |
-| PASS | `pline.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多段线\n指定起点\n可继续添加点，按回车结束\n指定起点\n—, —","found":["指定起点","起点"]}}] |
+| PASS | `pline.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多段线\n可继续添加点，按回车结束\n指定起点\n—, —","found":["指定起点","起点"]}}] |
 | PASS | `pline.native.3` | [{"id":"points","ok":true,"observed":1}] |
-| PASS | `pline.native.4` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多段线\n指定下一点（按回车结束）\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.748, 0.743","found":["指定下一点","下一点"]}}] |
+| PASS | `pline.native.4` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多段线\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.748, 0.737","found":["指定下一点","下一点"]}}] |
 | PASS | `pline.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
+
+## POINT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm>
+
+Exit: stopped after read-back · 3/4 pass · 1 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `point.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.point"}] |
+| FAIL | `point.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"点\n0 个点\n—, —","found":[]}}] |
+| PASS | `point.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `point.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+### Gaps
+
+#### FAIL `point.native.2`
+
+```json
+{
+  "assert": {
+    "promptContainsAny": [
+      "指定点",
+      "point"
+    ]
+  },
+  "checks": [
+    {
+      "id": "promptContainsAny",
+      "ok": false,
+      "observed": {
+        "text": "点\n0 个点\n—, —",
+        "found": []
+      }
+    }
+  ]
+}
+```
+
+## POLYGON
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm>
+
+Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `polygon.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.polygon"}] |
+| PASS | `polygon.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"正多边形\n0 个点\n—, —","found":["多边形"]}}] |
+| PASS | `polygon.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `polygon.native.4` | [{"id":"points","ok":true,"observed":2}] |
+| PASS | `polygon.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## RAY
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm>
+
+Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `ray.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.ray"}] |
+| PASS | `ray.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"射线\n0 个点\n指定射线起点\n—, —","found":["起点"]}}] |
+| PASS | `ray.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `ray.native.4` | [{"id":"points","ok":true,"observed":2}] |
+| PASS | `ray.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
 
 ## RECTANG
 
@@ -132,9 +383,99 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `rectang.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.rectang"}] |
-| PASS | `rectang.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"矩形\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n—, —","found":["指定第一个角点","第一个角点"]}}] |
+| PASS | `rectang.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"矩形\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n—, —","found":["指定第一个角点","第一个角点"]}}] |
 | PASS | `rectang.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `rectang.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
+
+## ROTATE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `rotate.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `rotate.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.rotate"}] |
+| PASS | `rotate.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-370.599976, 116.960007, 0.000000","after":"-372.721627, 107.920770, 0.000000"}}] |
+
+## SCALE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `scale.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `scale.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.scale"}] |
+| PASS | `scale.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"468.982063","after":"266.056657"}}] |
+
+## SPLINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm>
+
+Exit: stopped after read-back · 4/5 pass · 1 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `spline.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.spline"}] |
+| FAIL | `spline.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"样条曲线\n可继续添加点，按回车结束\n—, —","found":[]}}] |
+| PASS | `spline.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `spline.native.4` | [{"id":"points","ok":true,"observed":4}] |
+| PASS | `spline.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+### Gaps
+
+#### FAIL `spline.native.2`
+
+```json
+{
+  "assert": {
+    "promptContainsAny": [
+      "第一点",
+      "first point"
+    ]
+  },
+  "checks": [
+    {
+      "id": "promptContainsAny",
+      "ok": false,
+      "observed": {
+        "text": "样条曲线\n可继续添加点，按回车结束\n—, —",
+        "found": []
+      }
+    }
+  ]
+}
+```
+
+## TEXT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm>
+
+Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `text.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.text"}] |
+| PASS | `text.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"文字\n0 个点\n指定文字插入点\n—, —","found":["插入点"]}}] |
+| PASS | `text.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `text.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## XLINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm>
+
+Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `xline.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.xline"}] |
+| PASS | `xline.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"构造线\n0 个点\n指定构造线上的点\n—, —","found":["点"]}}] |
+| PASS | `xline.native.3` | [{"id":"points","ok":true,"observed":1}] |
+| PASS | `xline.native.4` | [{"id":"points","ok":true,"observed":2}] |
+| PASS | `xline.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
 
 ## Scope
 

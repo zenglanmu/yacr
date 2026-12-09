@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-09T14:31:07.617Z`
-- Commit: `df59bc1a12c80955dd84a6d66632b308c928304a`
+- Generated: `2026-12-09T17:20:02.795Z`
+- Commit: `5fb67d712e29603295b040cd287ca94364aa2b0b`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -18,14 +18,69 @@
 
 | Command | Official reference | Pass | Fail | Blocked | Verdict |
 | --- | --- | ---: | ---: | ---: | --- |
+| ALIGN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0FA10D5-76EE-4B80-A285-43C7F39916DB.htm> | 2 | 0 | 0 | PASS |
 | ARC | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm> | 5 | 0 | 0 | PASS |
+| ARRAYPOLAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6E74297-2CB3-4B1C-A07B-69CD08630052.htm> | 2 | 0 | 0 | PASS |
+| ARRAYRECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BB3DA888-0C3A-4C68-A3ED-E0E528781205.htm> | 2 | 0 | 0 | PASS |
+| BLOCK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm> | 3 | 0 | 0 | PASS |
+| BOX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8B9B2875-3CA1-448D-ACF2-94C503DA54C6.htm> | 1 | 0 | 0 | PASS |
+| BREAK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-36A1CDE0-3871-4B25-AC98-93235FA83863.htm> | 3 | 0 | 0 | PASS |
+| BREAKATPOINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E0439DE0-B2C3-4233-BB4D-5A574A00694B.htm> | 3 | 0 | 0 | PASS |
+| CHAMFER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm> | 2 | 1 | 0 | PARTIAL |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 12 | 0 | 0 | PASS |
+| CONE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm> | 1 | 0 | 0 | PASS |
+| COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 1 | 0 | 0 | PASS |
+| CYLINDER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81157F00-D5A5-4307-AD0C-4332066DE2AE.htm> | 1 | 0 | 0 | PASS |
+| DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 5 | 0 | 0 | PASS |
+| DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 2 | 1 | 0 | PARTIAL |
+| DIMCENTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm> | 2 | 0 | 0 | PASS |
+| DIMDIAMETER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm> | 2 | 0 | 0 | PASS |
 | DIMLINEAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm> | 5 | 0 | 0 | PASS |
+| DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 4 | 0 | 0 | PASS |
+| DIMRADIUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm> | 2 | 0 | 0 | PASS |
+| DONUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-46C0F9F2-6112-415C-AB2C-29EEE5984A6F.htm> | 1 | 0 | 0 | PASS |
+| ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 3 | 2 | 0 | PARTIAL |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 1 | 0 | 0 | PASS |
+| EXPLODE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E98BCEF4-DED6-48A6-87EB-10FE87188083.htm> | 1 | 0 | 0 | PASS |
+| EXTEND | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm> | 2 | 1 | 0 | PARTIAL |
+| FILLET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm> | 2 | 1 | 0 | PARTIAL |
+| HATCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm> | 3 | 0 | 0 | PASS |
+| INSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B840AB4A-91E2-4FEC-900A-33E40D1E1925.htm> | 3 | 0 | 0 | PASS |
+| JOIN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4D2A28C3-3E7F-4830-BE6A-7C9907C95488.htm> | 1 | 0 | 0 | PASS |
 | LINE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F> | 12 | 0 | 0 | PASS |
+| MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 1 | 0 | 0 | PASS |
+| MLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-764DA12B-1280-4D1A-8673-F9F8A136CB83.htm> | 3 | 0 | 0 | PASS |
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 1 | 0 | 0 | PASS |
+| MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
+| OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 1 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
+| POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
+| POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 3 | 3 | 0 | PARTIAL |
+| RAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm> | 4 | 0 | 0 | PASS |
 | RECTANG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm> | 4 | 0 | 0 | PASS |
+| ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 1 | 0 | 0 | PASS |
+| SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
+| SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
+| SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
+| SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 3 | 2 | 0 | PARTIAL |
+| STRETCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm> | 2 | 0 | 0 | PASS |
+| TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 3 | 1 | 0 | PARTIAL |
+| TORUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F7F2E0D8-58D2-4068-BBC1-60740D1A024A.htm> | 1 | 0 | 0 | PASS |
+| TRIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm> | 2 | 1 | 0 | PARTIAL |
+| WEDGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm> | 1 | 0 | 0 | PASS |
+| WIPEOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm> | 3 | 0 | 0 | PASS |
+| XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 4 | 0 | 0 | PASS |
+
+## ALIGN
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0FA10D5-76EE-4B80-A285-43C7F39916DB.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `align.command` ALIGN starts a selection transform capture | “在二维和三维空间中将对象与其他对象对齐 ... 指定一对、两对或三对源点和定义点。” | {"command":"ALIGN","toolKey":"draw.align","points":0,"entityCountBefore":0} |
+| PASS | `align.create` ALIGN moves a pre-selected line in one transaction | “在二维和三维空间中将对象与其他对象对齐 ... 指定一对、两对或三对源点和定义点。” | {"command":"ALIGN","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nu... |
 
 ## ARC
 
@@ -36,11 +91,115 @@ Retrieved: 2026-12-09 · 5/5 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `arc.command` ARC starts the default three-point capture | “使用圆弧周线上的三个指定点绘制圆弧。第一个点 (1) 为起点。” | {"command":"ARC","toolKey":"draw.arc","points":0,"entityCountBefore":0} |
-| PASS | `arc.prompt.start` The first prompt asks for the arc start point | “起点 … 指定圆弧的起点。” | {"command":"ARC","clicks":[],"promptText":"Arc\nSpecify start point of arc\n0 points \n Specify start point of arc","matchedPatterns":["start\\s+point\|指定圆弧的起点\|起点"]} |
-| PASS | `arc.prompt.second` After the start point the prompt asks for the second point | “第二点 指定第二个点 (2)，它是圆弧周线上的一个点。” | {"command":"ARC","clicks":[[0.34,0.36]],"promptText":"Arc\nSpecify second point of arc\n1 points \n Specify second point of arc \n Specify second point of arc\n-204.800, 75.460 \n -204.800, 75.460","matchedPatterns":["second\\s+point\|第二点\|指定第二个点"]} |
+| PASS | `arc.prompt.start` The first prompt asks for the arc start point | “起点 … 指定圆弧的起点。” | {"command":"ARC","clicks":[],"promptText":"Arc\n0 points \n Specify start point of arc","matchedPatterns":["start\\s+point\|指定圆弧的起点\|起点"]} |
+| PASS | `arc.prompt.second` After the start point the prompt asks for the second point | “第二点 指定第二个点 (2)，它是圆弧周线上的一个点。” | {"command":"ARC","clicks":[[0.34,0.36]],"promptText":"Arc\n1 points \n Specify second point of arc \n Specify second point of arc\n-204.800, 65.866 \n -204.800, 65.866","matchedPatterns":["second\\s+point\|第二点\|指定第二个点"]} |
 | PASS | `arc.create` Three points create one arc | “端点 指定圆弧上的最后一个点 (3)。” | {"command":"ARC","toolKey":"draw.arc","pointsBeforeConfirm":3,"clicks":[[0.34,0.36],[0.64,0.48],[0.46,0.62]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
-| PASS | `arc.preview.visible` The arc preview follows the third point | The reference figure shows the in-progress arc. | {"command":"ARC","firstPick":[0.34,0.36],"secondPick":[0.64,0.48],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":2858,"saturatedPixels":587,"redPixels":489,"redShare":0.833,"mean":{"r":178,"g":75,"b":75},"samples":[[158,65,65],[118,47,47],[207,89,89],[229,99,99],[248,108,108],[231,100,100],[210,90,90],[185,78,78],[155,64,64],[115,46,46],[113,45,45],[154,64,64]],"minChangedPixels":20}} |
+| PASS | `arc.preview.visible` The arc preview follows the third point | The reference figure shows the in-progress arc. | {"command":"ARC","firstPick":[0.34,0.36],"secondPick":[0.64,0.48],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":2825,"saturatedPixels":587,"redPixels":489,"redShare":0.833,"mean":{"r":178,"g":75,"b":75},"samples":[[158,65,65],[118,47,47],[207,89,89],[229,99,99],[248,108,108],[231,100,100],[210,90,90],[185,78,78],[155,64,64],[115,46,46],[113,45,45],[154,64,64]],"minChangedPixels":20}} |
 
+## ARRAYPOLAR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6E74297-2CB3-4B1C-A07B-69CD08630052.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `arraypolar.command` ARRAYPOLAR starts a polar array capture | “以环形图案均匀分布对象副本。” | {"command":"ARRAYPOLAR","toolKey":"draw.arraypolar","points":0,"entityCountBefore":0} |
+| PASS | `arraypolar.create` Four items around a centre create three copies | “将对象副本按环形图案均匀分布 ... 中心点”。 | {"command":"ARRAYPOLAR","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+
+## ARRAYRECT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BB3DA888-0C3A-4C68-A3ED-E0E528781205.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `arrayrect.command` ARRAYRECT starts a row/column array capture | “将对象副本分配到任意行、列和层级的组合。” | {"command":"ARRAYRECT","toolKey":"draw.arrayrect","points":0,"entityCountBefore":0} |
+| PASS | `arrayrect.create` A 2x2 array creates three copies of the selection | “将对象副本分配到任意行、列和层级的组合。” | {"command":"ARRAYRECT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error... |
+
+## BLOCK
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `block.command` BLOCK starts a named block-definition capture | “从选定的对象中创建一个块定义。” | {"command":"BLOCK","toolKey":"draw.blockdefine","points":0,"entityCountBefore":0} |
+| PASS | `block.prompt.base` The prompt asks for the block base point | “通过选择对象、指定插入点然后为其命名，可创建块定义。” | {"command":"BLOCK","clicks":[],"promptText":"Create block\n0 points \n Pick the block base point (the selected objects move into the new block)","matchedPatterns":["base point\|基点\|insertion point\|插入点"]} |
+| PASS | `block.create` A selected line and a name create a block definition | “通过选择对象、指定插入点然后为其命名，可创建块定义。” | {"command":"BLOCK","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nu... |
+
+## BOX
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8B9B2875-3CA1-448D-ACF2-94C503DA54C6.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `box.payload` BOX refuses the bare chrome line without a payload | “创建三维实体长方体 ... 第一角点 ... 另一角点 ... 立方体 ... 长度”。本构建的长方体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"BOX","pattern":"box\\.requires_points","error":"InvalidInput(\"box.requires_points: BOX takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"box.requires_points: BOX takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## BREAK
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-36A1CDE0-3871-4B25-AC98-93235FA83863.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `break.command` BREAK starts a two-point gap capture | “可以在对象上的两个指定点之间创建间隔，从而将对象打断为两个对象。” | {"command":"BREAK","toolKey":"draw.break","points":0,"entityCountBefore":0} |
+| PASS | `break.prompt.first` The prompt asks for the object and first break point | “选择对象 ... 指定第二个打断点”。 | {"command":"BREAK","clicks":[],"promptText":"Break\n0 points \n Select the curve to break (the pick is also the first break point)","matchedPatterns":["select object\|选择对象\|break\|打断\|point\|点"]} |
+| PASS | `break.create` Two points split a line into two objects | “可以在对象上的两个指定点之间创建间隔，从而将对象打断为两个对象。” | {"command":"BREAK","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nu... |
+
+## BREAKATPOINT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E0439DE0-B2C3-4233-BB4D-5A574A00694B.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `breakatpoint.command` BREAKATPOINT starts a single-point break capture | “在指定点将选定对象打断为两个对象。” | {"command":"BREAKATPOINT","toolKey":"draw.breakatpoint","points":0,"entityCountBefore":0} |
+| PASS | `breakatpoint.prompt.point` The prompt asks for the object and break point | “选择对象 ... 指定打断点”。 | {"command":"BREAKATPOINT","clicks":[],"promptText":"Break at Point\n0 points \n Select the object to break at a point","matchedPatterns":["break\|打断\|point\|点\|object\|对象"]} |
+| PASS | `breakatpoint.create` One point splits a line into two objects | “在指定点将选定对象打断为两个对象。” | {"command":"BREAKATPOINT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"er... |
+
+## CHAMFER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm>
+
+Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `chamfer.command` CHAMFER starts a two-object chamfer capture | “在两个二维对象的边之间创建倒角。” | {"command":"CHAMFER","toolKey":"draw.chamfer","points":0,"entityCountBefore":0} |
+| FAIL | `chamfer.prompt.first` The prompt asks for the first line | “选择第一条直线或 [放弃(U)/多段线(P)/距离(D)/角度(A)/修剪(T)/方式(E)/多个(M)]”。 | {"command":"CHAMFER","clicks":[],"promptText":"Chamfer\n0 points","matchedPatterns":[]} |
+| PASS | `chamfer.create` Two positive distances insert one bevel segment | “倒角使用成角的直线连接两个二维对象。” | {"command":"CHAMFER","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":... |
+
+### Gaps and blocked measurements
+
+#### FAIL `chamfer.prompt.first` — The prompt asks for the first line
+
+Official-document basis: “选择第一条直线或 [放弃(U)/多段线(P)/距离(D)/角度(A)/修剪(T)/方式(E)/多个(M)]”。
+
+Expected:
+```json
+{
+  "patterns": [
+    "first line|第一条直线|select first|距离|distance"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "CHAMFER",
+  "clicks": [],
+  "promptText": "Chamfer\n0 points",
+  "matchedPatterns": []
+}
+```
 ## CIRCLE
 
 Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48>
@@ -50,17 +209,121 @@ Retrieved: 2026-12-09 · 12/12 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `circle.command` CIRCLE starts the default centre-radius capture | “圆心 … 基于圆心和半径或直径值创建圆。” | {"command":"CIRCLE","toolKey":"draw.circle","points":0,"entityCountBefore":0} |
-| PASS | `circle.prompt.center` The first prompt asks for the centre point | “圆心 … 指定圆心” is the default method's first prompt. | {"command":"CIRCLE","clicks":[],"promptText":"Circle\nSpecify center point or [3P/2P/Ttr (tan tan radius)]\n0 points \n Specify center point or [3P/2P/Ttr (tan tan radius)]","matchedPatterns":["specify\\s+(the\\s+)?cent(er\|re)\\s+point"]} |
-| PASS | `circle.methods.advertised` The command prompt advertises the other creation methods | The reference lists 圆心/半径、3P、2P and Ttr (and Tan, Tan, Tan) as selectable methods; the active prompt must tell the user they exist. | {"command":"CIRCLE","promptText":"Circle\nSpecify center point or [3P/2P/Ttr (tan tan radius)]\n0 points \n Specify center point or [3P/2P/Ttr (tan tan radius)]","foundTokens":["3P","2P","Ttr"]} |
+| PASS | `circle.prompt.center` The first prompt asks for the centre point | “圆心 … 指定圆心” is the default method's first prompt. | {"command":"CIRCLE","clicks":[],"promptText":"Circle\n0 points \n Specify center point or [3P/2P/Ttr (tan tan radius)]","matchedPatterns":["specify\\s+(the\\s+)?cent(er\|re)\\s+point"]} |
+| PASS | `circle.methods.advertised` The command prompt advertises the other creation methods | The reference lists 圆心/半径、3P、2P and Ttr (and Tan, Tan, Tan) as selectable methods; the active prompt must tell the user they exist. | {"command":"CIRCLE","promptText":"Circle\n0 points \n Specify center point or [3P/2P/Ttr (tan tan radius)]","foundTokens":["3P","2P","Ttr"]} |
 | PASS | `circle.method.3p` Typing 3P at the prompt starts the three-point method | “三点 (3P) … 基于圆周上的三点创建圆。” | {"command":"CIRCLE","option":"3P","baseToolKey":"draw.circle","toolKeyAfterOption":"draw.circle3p","pointsAfterOption":0} |
 | PASS | `circle.method.2p` Typing 2P at the prompt starts the two-point (diameter) method | “两点（2P）… 基于直径上的两个端点创建圆。” | {"command":"CIRCLE","option":"2P","baseToolKey":"draw.circle","toolKeyAfterOption":"draw.circle2p","pointsAfterOption":0} |
 | PASS | `circle.method.ttr` Typing Ttr at the prompt starts the tangent-tangent-radius method | “切点、切点、半径 … 基于指定半径和两个相切对象创建圆。” | {"command":"CIRCLE","option":"Ttr","baseToolKey":"draw.circle","toolKeyAfterOption":"draw.circlettr","pointsAfterOption":0} |
-| PASS | `circle.prompt.diameter` The centre prompt offers a Diameter entry | “半径 … 直径 … 输入值，或指定第二个点。” The radius prompt must expose the diameter alternative. | {"command":"CIRCLE","clicks":[[0.45,0.45]],"promptText":"Circle\nSpecify radius or [Diameter]\n1 points \n Specify radius or [Diameter] \n Specify radius or [Diameter]\n-64.000, 26.950 \n -64.000, 26.950","matchedPatterns":["\\bdiameter\\b"]} |
+| PASS | `circle.prompt.diameter` The centre prompt offers a Diameter entry | “半径 … 直径 … 输入值，或指定第二个点。” The radius prompt must expose the diameter alternative. | {"command":"CIRCLE","clicks":[[0.45,0.45]],"promptText":"Circle\n1 points \n Specify radius or [Diameter] \n Specify radius or [Diameter]\n-64.000, 17.356 \n -64.000, 17.356","matchedPatterns":["\\bdiameter\\b"]} |
 | PASS | `circle.mode.3p` CIRCLE 3P creates a circle through three picked points | “三点 (3P) … 基于圆周上的三点创建圆。” | {"command":"CIRCLE 3P","toolKey":"draw.circle3p","pointsBeforeConfirm":3,"clicks":[[0.34,0.36],[0.64,0.48],[0.46,0.62]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `circle.mode.2p` CIRCLE 2P creates a circle from two diameter endpoints | “两点（2P）… 基于直径上的两个端点创建圆。” | {"command":"CIRCLE 2P","toolKey":"draw.circle2p","pointsBeforeConfirm":2,"clicks":[[0.34,0.42],[0.64,0.55]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `circle.mode.diameter` CIRCLE D creates a circle from a centre and a diameter point | “直径 … 输入值，或指定第二个点。” | {"command":"CIRCLE D","toolKey":"draw.circlediameter","pointsBeforeConfirm":2,"clicks":[[0.45,0.45],[0.62,0.55]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `circle.typed.radius` Typing a radius value at the radius prompt creates the circle | “半径 … 输入值” — a numeric value is an accepted radius entry. | {"command":"CIRCLE","clicks":[[0.45,0.45]],"pointsBeforeValue":1,"value":"2.5","toolAfterValue":null,"entityCountBefore":0,"entityCountAfter":1,"selectionRows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbCircle","group":"entit... |
-| PASS | `circle.preview.visible` A live circle preview is drawn while the radius point is pending | The reference figures show the in-progress circle following the cursor. | {"command":"CIRCLE","firstPick":[0.45,0.45],"secondPick":[0.65,0.55],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":5163,"saturatedPixels":2607,"redPixels":2182,"redShare":0.837,"mean":{"r":179,"g":75,"b":75},"samples":[[81,30,30],[219,94,94],[239,103,103],[225,97,97],[176,74,74],[94,36,36],[94,36,36],[176,74,74],[225,97,97],[239,103,103],[219,94,94],[85,32,32]],"minChangedPixels":20}} |
+| PASS | `circle.preview.visible` A live circle preview is drawn while the radius point is pending | The reference figures show the in-progress circle following the cursor. | {"command":"CIRCLE","firstPick":[0.45,0.45],"secondPick":[0.65,0.55],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":5098,"saturatedPixels":2606,"redPixels":2182,"redShare":0.837,"mean":{"r":179,"g":75,"b":75},"samples":[[81,30,30],[219,94,94],[239,103,103],[225,97,97],[176,74,74],[94,36,36],[94,36,36],[176,74,74],[225,97,97],[239,103,103],[219,94,94],[85,32,32]],"minChangedPixels":20}} |
+
+## CONE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `cone.payload` CONE refuses the bare chrome line without a payload | “创建三维实体圆锥体 ... 指定底面圆心、半径或直径和高度”。本构建的圆锥体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"CONE","pattern":"cone\\.requires_points","error":"InvalidInput(\"cone.requires_points: CONE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"cone.requires_points: CONE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":t... |
+
+## COPY
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `copy.selection` COPY copies a pre-selected object with two points | “选择对象 ... 指定基点 ... 指定第二个点” 且“单一 创建选定对象的单个副本，并结束命令。” | {"command":"COPY","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"la... |
+
+## CYLINDER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81157F00-D5A5-4307-AD0C-4332066DE2AE.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `cylinder.payload` CYLINDER refuses the bare chrome line without a payload | “创建三维实体圆柱体 ... 使用圆心、半径上的一点和表示高度的一点”。本构建的圆柱体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"CYLINDER","pattern":"cylinder\\.requires_points","error":"InvalidInput(\"cylinder.requires_points: CYLINDER takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"cylinder.requires_points: CYLINDER takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"too... |
+
+## DIMALIGNED
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm>
+
+Retrieved: 2026-12-10 · 5/5 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimaligned.command` DIMALIGNED starts an aligned-dimension capture | “创建对齐线性标注。” | {"command":"DIMALIGNED","toolKey":"draw.dimaligned","points":0,"entityCountBefore":0} |
+| PASS | `dimaligned.prompt.first` The first prompt asks for extension-line origins | “尺寸界线原点 指定第一条和第二条尺寸界线的原点。” | {"command":"DIMALIGNED","clicks":[],"promptText":"Aligned dimension\n0 points \n Specify first extension line origin","matchedPatterns":["extension line origin\|尺寸界线原点\|第一条"]} |
+| PASS | `dimaligned.prompt.second` The second origin is requested before the dimension line | “尺寸界线原点 指定第一条和第二条尺寸界线的原点。” | {"command":"DIMALIGNED","clicks":[[0.3,0.34]],"promptText":"Aligned dimension\n1 points \n Specify second extension line origin \n Specify second extension line origin\n-256.000, 76.646 \n -256.000, 76.646","matchedPatterns":["second extension line\|第二条\|second origin"]} |
+| PASS | `dimaligned.prompt.location` The final prompt asks for the dimension-line location | “尺寸线位置 指定尺寸线的位置并确定绘制尺寸界线的方向。” | {"command":"DIMALIGNED","clicks":[[0.3,0.34],[0.55,0.44]],"promptText":"Aligned dimension\n2 points \n Specify dimension line location \n Specify dimension line location\n64.000, 22.746 \n 64.000, 22.746","matchedPatterns":["dimension line location\|尺寸线位置\|dimension line"]} |
+| PASS | `dimaligned.create` Two origins and a location create one aligned dimension | “指定位置之后，DIMALIGNED 命令结束。” | {"command":"DIMALIGNED","toolKey":"draw.dimaligned","pointsBeforeConfirm":3,"clicks":[[0.3,0.34],[0.55,0.44],[0.45,0.58]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped... |
+
+## DIMANGULAR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm>
+
+Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimangular.command` DIMANGULAR starts an angular-dimension capture | “创建角度标注。” | {"command":"DIMANGULAR","toolKey":"draw.dimangular","points":0,"entityCountBefore":0} |
+| PASS | `dimangular.prompt.select` The prompt accepts a line, arc, circle or vertex | “测量选定的几何对象或 3 个点之间的角度。” | {"command":"DIMANGULAR","clicks":[],"promptText":"Angular dimension\n0 points \n Select a line, or specify the vertex of the angle","matchedPatterns":["select a line\|选择直线\|选择圆弧\|选择圆\|顶点"]} |
+| FAIL | `dimangular.methods` The command advertises arc, circle and line selection | “选择圆弧 ... 选择圆 ... 选择直线 ... 指定三点 ...” | {"command":"DIMANGULAR","promptText":"Angular dimension\n0 points \n Select a line, or specify the vertex of the angle","foundTokens":["Line"]} |
+
+### Gaps and blocked measurements
+
+#### FAIL `dimangular.methods` — The command advertises arc, circle and line selection
+
+Official-document basis: “选择圆弧 ... 选择圆 ... 选择直线 ... 指定三点 ...”
+
+Expected:
+```json
+{
+  "tokens": [
+    "Arc",
+    "Circle",
+    "Line"
+  ]
+}
+```
+Observed:
+```json
+{
+  "command": "DIMANGULAR",
+  "promptText": "Angular dimension\n0 points \n Select a line, or specify the vertex of the angle",
+  "foundTokens": [
+    "Line"
+  ]
+}
+```
+## DIMCENTER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimcenter.command` DIMCENTER starts a center-mark capture | “创建圆和圆弧的非关联中心标记或中心线。” | {"command":"DIMCENTER","toolKey":"draw.dimcenter","points":0,"entityCountBefore":0} |
+| PASS | `dimcenter.prompt.select` The prompt asks for an arc or circle | “选择圆弧或圆” 指定要标记的圆弧或圆。 | {"command":"DIMCENTER","clicks":[],"promptText":"Center mark\n0 points \n Select arc or circle","matchedPatterns":["arc or circle\|圆弧或圆"]} |
+
+## DIMDIAMETER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimdiameter.command` DIMDIAMETER starts a diameter-dimension capture | “为圆或圆弧创建直径标注。” | {"command":"DIMDIAMETER","toolKey":"draw.dimdiameter","points":0,"entityCountBefore":0} |
+| PASS | `dimdiameter.prompt.select` The prompt asks for an arc or circle | “选择圆弧或圆” 指定要标注的圆弧或圆。 | {"command":"DIMDIAMETER","clicks":[],"promptText":"Diameter dimension\n0 points \n Select arc or circle","matchedPatterns":["arc or circle\|圆弧或圆"]} |
 
 ## DIMLINEAR
 
@@ -71,11 +334,110 @@ Retrieved: 2026-12-09 · 5/5 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `dimlinear.command` DIMLINEAR starts its three-pick capture | “创建线性标注 … 第一条和第二条尺寸界线的原点 … 尺寸线位置”. | {"command":"DIMLINEAR","toolKey":"draw.dimlinear","points":0,"entityCountBefore":0} |
-| PASS | `dimlinear.prompt.first` The first prompt asks for the first extension-line origin | “第一条和第二条尺寸界线的原点 … 提示输入第一条和第二條尺寸界线的原点。” | {"command":"DIMLINEAR","clicks":[],"promptText":"Linear dimension\nSpecify first extension line origin\n0 points \n Specify first extension line origin","matchedPatterns":["first\\s+extension\|第一条尺寸界线\|指定第一条"]} |
-| PASS | `dimlinear.prompt.location` After two origins the prompt asks for the dimension-line location | “尺寸线位置 … 使用指定点定位尺寸线并且确定绘制尺寸界线的方向。” | {"command":"DIMLINEAR","clicks":[[0.3,0.34],[0.58,0.4]],"promptText":"Linear dimension\nSpecify dimension line location (horizontal or vertical)\n2 points \n Specify dimension line location (horizontal or vertical) \n Specify dimension line location (horizontal or vertical)\n102.400, 53.900 \n 102.400, 53.900","matchedPatterns":["dimension\\s+line\\s+location\|尺寸线位置\|指定尺寸线位置"]} |
+| PASS | `dimlinear.prompt.first` The first prompt asks for the first extension-line origin | “第一条和第二条尺寸界线的原点 … 提示输入第一条和第二條尺寸界线的原点。” | {"command":"DIMLINEAR","clicks":[],"promptText":"Linear dimension\n0 points \n Specify first extension line origin","matchedPatterns":["first\\s+extension\|第一条尺寸界线\|指定第一条"]} |
+| PASS | `dimlinear.prompt.location` After two origins the prompt asks for the dimension-line location | “尺寸线位置 … 使用指定点定位尺寸线并且确定绘制尺寸界线的方向。” | {"command":"DIMLINEAR","clicks":[[0.3,0.34],[0.58,0.4]],"promptText":"Linear dimension\n2 points \n Specify dimension line location (horizontal or vertical) \n Specify dimension line location (horizontal or vertical)\n102.400, 44.306 \n 102.400, 44.306","matchedPatterns":["dimension\\s+line\\s+location\|尺寸线位置\|指定尺寸线位置"]} |
 | PASS | `dimlinear.create` Two origins and a location create one linear dimension | “尺寸线位置 … 使用指定点定位尺寸线并且确定绘制尺寸界线的方向。” | {"command":"DIMLINEAR","toolKey":"draw.dimlinear","pointsBeforeConfirm":3,"clicks":[[0.3,0.34],[0.58,0.4],[0.44,0.58]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\"... |
-| PASS | `dimlinear.preview.visible` The dimension preview is drawn while the location is pending | The reference figure shows the in-progress dimension. | {"command":"DIMLINEAR","firstPick":[0.3,0.34],"secondPick":[0.58,0.4],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3393,"saturatedPixels":534,"redPixels":444,"redShare":0.831,"mean":{"r":177,"g":75,"b":75},"samples":[[166,70,70],[148,61,61],[127,51,51],[100,39,39],[58,19,19],[200,85,85],[212,91,91],[224,96,96],[235,101,101],[245,106,106],[243,105,105],[233,100,100]],"minChangedPixels":20}} |
+| PASS | `dimlinear.preview.visible` The dimension preview is drawn while the location is pending | The reference figure shows the in-progress dimension. | {"command":"DIMLINEAR","firstPick":[0.3,0.34],"secondPick":[0.58,0.4],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3633,"saturatedPixels":534,"redPixels":444,"redShare":0.831,"mean":{"r":177,"g":75,"b":75},"samples":[[166,70,70],[148,61,61],[127,51,51],[100,39,39],[58,19,19],[200,85,85],[212,91,91],[224,96,96],[235,101,101],[245,106,106],[243,105,105],[233,100,100]],"minChangedPixels":20}} |
 
+## DIMORDINATE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm>
+
+Retrieved: 2026-12-10 · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimordinate.command` DIMORDINATE starts an ordinate-dimension capture | “创建坐标标注。” | {"command":"DIMORDINATE","toolKey":"draw.dimordinate","points":0,"entityCountBefore":0} |
+| PASS | `dimordinate.prompt.feature` The first prompt asks for the feature location | “指定部件位置 提示部件上的点，例如端点、交点或对象的中心点。” | {"command":"DIMORDINATE","clicks":[],"promptText":"Ordinate dimension\n0 points \n Specify feature location","matchedPatterns":["feature location\|部件位置\|要素位置"]} |
+| PASS | `dimordinate.prompt.leader` The second prompt asks for the leader endpoint | “引线端点 使用点坐标和引线端点的坐标差可确定它是 X 坐标标注还是 Y 坐标标注。” | {"command":"DIMORDINATE","clicks":[[0.4,0.4]],"promptText":"Ordinate dimension\n1 points \n Specify leader endpoint \n Specify leader endpoint\n-128.000, 44.306 \n -128.000, 44.306","matchedPatterns":["leader endpoint\|引线端点"]} |
+| PASS | `dimordinate.create` A feature point and leader endpoint create one ordinate dimension | “引线端点 使用点坐标和引线端点的坐标差可确定它是 X 坐标标注还是 Y 坐标标注。” | {"command":"DIMORDINATE","toolKey":"draw.dimordinate","pointsBeforeConfirm":2,"clicks":[[0.4,0.4],[0.56,0.48]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"]} |
+
+## DIMRADIUS
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimradius.command` DIMRADIUS starts a radius-dimension capture | “为圆或圆弧创建半径标注。” | {"command":"DIMRADIUS","toolKey":"draw.dimradius","points":0,"entityCountBefore":0} |
+| PASS | `dimradius.prompt.select` The prompt asks for an arc or circle | “选择圆弧或圆” 指定要标注的圆弧或圆。 | {"command":"DIMRADIUS","clicks":[],"promptText":"Radius dimension\n0 points \n Select arc or circle","matchedPatterns":["arc or circle\|圆弧或圆"]} |
+
+## DONUT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-46C0F9F2-6112-415C-AB2C-29EEE5984A6F.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `donut.create` The typed DONUT form creates one filled ring | “创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。 | {"command":"DONUT","commandLine":"DONUT 0 0 2 4","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
+
+## ELLIPSE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm>
+
+Retrieved: 2026-12-10 · 3/5 pass · 2 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `ellipse.command` ELLIPSE starts the default axis-endpoint capture | “创建椭圆或椭圆弧。” | {"command":"ELLIPSE","toolKey":"draw.ellipse","points":0,"entityCountBefore":0} |
+| FAIL | `ellipse.prompt.axis` The first prompt asks for an axis endpoint | “轴端点 根据两个端点定义椭圆的第一条轴。” | {"command":"ELLIPSE","clicks":[],"promptText":"Ellipse\n0 points","matchedPatterns":[]} |
+| FAIL | `ellipse.prompt.other` After the first axis the prompt asks for the other semi-axis | “另一条半轴长度 使用从第一条轴的中点到第二条轴的端点的距离定义第二条轴。” | {"command":"ELLIPSE","clicks":[[0.3,0.38]],"promptText":"Ellipse\n1 points \n -256.000, 64.680","matchedPatterns":[]} |
+| PASS | `ellipse.create` Two axis endpoints and a third point create one ellipse | “第三个点确定椭圆的圆心与第二条轴的端点之间的距离。” | {"command":"ELLIPSE","toolKey":"draw.ellipse","pointsBeforeConfirm":3,"clicks":[[0.3,0.38],[0.58,0.38],[0.44,0.52]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
+| PASS | `ellipse.preview.visible` The ellipse preview follows the second axis point | The reference figure shows the in-progress ellipse. | {"command":"ELLIPSE","firstPick":[0.3,0.38],"secondPick":[0.58,0.38],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":1695,"saturatedPixels":548,"redPixels":548,"redShare":1,"mean":{"r":180,"g":76,"b":76},"samples":[[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90]],"minChangedPixels":20}} |
+
+### Gaps and blocked measurements
+
+#### FAIL `ellipse.prompt.axis` — The first prompt asks for an axis endpoint
+
+Official-document basis: “轴端点 根据两个端点定义椭圆的第一条轴。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "axis endpoint|轴端点|第一条轴"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "ELLIPSE",
+  "clicks": [],
+  "promptText": "Ellipse\n0 points",
+  "matchedPatterns": []
+}
+```
+#### FAIL `ellipse.prompt.other` — After the first axis the prompt asks for the other semi-axis
+
+Official-document basis: “另一条半轴长度 使用从第一条轴的中点到第二条轴的端点的距离定义第二条轴。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "other axis|另一条半轴|第二条轴"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "ELLIPSE",
+  "clicks": [
+    [
+      0.3,
+      0.38
+    ]
+  ],
+  "promptText": "Ellipse\n1 points \n -256.000, 64.680",
+  "matchedPatterns": []
+}
+```
 ## ERASE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm>
@@ -86,6 +448,122 @@ Retrieved: 2026-12-09 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `erase.preselected` ERASE removes a pre-selected object | “可以从图形中删除选定的对象。” | {"command":"ERASE","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"l... |
 
+## EXPLODE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E98BCEF4-DED6-48A6-87EB-10FE87188083.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `explode.create` A rectangular polyline explodes into its four line segments | “在希望单独修改复合对象的部件时，可分解复合对象。可以分解的对象包括块、多段线及面域等。” | {"command":"EXPLODE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":... |
+
+## EXTEND
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm>
+
+Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `extend.command` EXTEND starts a target/boundary extend capture | “延伸对象以适合其他对象的边。” | {"command":"EXTEND","toolKey":"draw.extend","points":0,"entityCountBefore":0} |
+| FAIL | `extend.prompt.target` The prompt asks for an object to extend | “选择要延伸的对象 ... 所有对象都自动用作边界边。” | {"command":"EXTEND","clicks":[],"promptText":"Extend\n0 points","matchedPatterns":[]} |
+| PASS | `extend.create` A target line is extended to the picked boundary | “延伸对象以适合其他对象的边 ... 选择要延伸的对象” | {"command":"EXTEND","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
+
+### Gaps and blocked measurements
+
+#### FAIL `extend.prompt.target` — The prompt asks for an object to extend
+
+Official-document basis: “选择要延伸的对象 ... 所有对象都自动用作边界边。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "target|延伸|boundary|边界|object|对象"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "EXTEND",
+  "clicks": [],
+  "promptText": "Extend\n0 points",
+  "matchedPatterns": []
+}
+```
+## FILLET
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm>
+
+Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `fillet.command` FILLET starts a two-object fillet capture | “在两个二维对象的边之间创建圆角。” | {"command":"FILLET","toolKey":"draw.fillet","points":0,"entityCountBefore":0} |
+| FAIL | `fillet.prompt.first` The prompt asks for the first object | “选择第一个对象或 [多段线(P)/半径(R)/修剪(T)/多个(U)]”。 | {"command":"FILLET","clicks":[],"promptText":"Fillet\n0 points","matchedPatterns":[]} |
+| PASS | `fillet.create` A positive radius inserts one tangent arc | “圆角半径确定由 FILLET 命令创建的圆弧的大小，该圆弧用于连接两个选定对象。” | {"command":"FILLET","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
+
+### Gaps and blocked measurements
+
+#### FAIL `fillet.prompt.first` — The prompt asks for the first object
+
+Official-document basis: “选择第一个对象或 [多段线(P)/半径(R)/修剪(T)/多个(U)]”。
+
+Expected:
+```json
+{
+  "patterns": [
+    "first object|第一个对象|select first|半径|radius"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "FILLET",
+  "clicks": [],
+  "promptText": "Fillet\n0 points",
+  "matchedPatterns": []
+}
+```
+## HATCH
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `hatch.command` HATCH starts a boundary-fill capture | “使用填充图案、实体填充或渐变填充来填充封闭区域或选定对象。” | {"command":"HATCH","toolKey":"draw.hatch","points":0,"entityCountBefore":0} |
+| PASS | `hatch.prompt.boundary` The prompt asks for boundary objects or an internal point | “添加:拾取点 根据围绕指定点构成封闭区域的现有对象来确定边界。” | {"command":"HATCH","clicks":[],"promptText":"Hatch\n0 points \n Select boundary objects (circle, ellipse, closed polyline, or LINE/ARC edges that join into a closed loop)","matchedPatterns":["boundary\|边界\|select objects\|选择对象"]} |
+| PASS | `hatch.create` A selected closed boundary creates one hatch | “选择封闭区域的边界对象 ... 填充封闭区域或选定对象。” | {"command":"HATCH","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nu... |
+
+## INSERT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B840AB4A-91E2-4FEC-900A-33E40D1E1925.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `insert.command` INSERT starts a block-reference insertion capture | “将块或图形插入当前图形中。” | {"command":"INSERT","toolKey":"draw.insertblock","points":0,"entityCountBefore":0} |
+| PASS | `insert.prompt.point` The prompt asks for the insertion point | “指定插入点。” | {"command":"INSERT","clicks":[],"promptText":"Insert block\n0 points \n Pick the block's insertion point","matchedPatterns":["insertion point\|插入点"]} |
+| PASS | `insert.create` A defined block and an insertion point create one reference | “将块或图形插入当前图形中 ... 指定插入点。” | {"command":"INSERT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
+
+## JOIN
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4D2A28C3-3E7F-4830-BE6A-7C9907C95488.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `join.create` Two lines sharing an endpoint join into one object | “在其公共端点处合并一系列有限的线性和开放的弯曲对象，以创建单个二维或三维对象。” | {"command":"JOIN","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nul... |
+
 ## LINE
 
 Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F>
@@ -95,17 +573,39 @@ Retrieved: 2026-12-09 · 12/12 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `line.command` LINE starts a line capture from the command line | “创建一系列连续的直线段。” The command prompt starts a line-segment capture. | {"command":"LINE","toolKey":"draw.line","points":0,"entityCountBefore":0} |
-| PASS | `line.prompt.first` The first prompt asks for the first point | “指定第一个点” — the prompt names the starting point and accepts a click or coordinates. | {"command":"LINE","clicks":[],"promptText":"Line\nSpecify first point\nMore points accepted; press Enter to finish","matchedPatterns":["specify\\s+(the\\s+)?first\\s+point"]} |
-| PASS | `line.prompt.next` The next prompt asks for the next point | “指定下一个点” — after the first point the prompt asks for the segment endpoint. | {"command":"LINE","clicks":[[0.32,0.34]],"promptText":"Line\nSpecify next point or [Close/Undo]\nMore points accepted; press Enter to finish \n Specify next point or [Close/Undo]\n-230.400, 86.240 \n Specify next point or [Close/Undo] \n -230.400, 86.240","matchedPatterns":["specify\\s+(the\\s+)?next\\s+point"]} |
-| PASS | `line.options.close-undo` The next-point prompt offers Close and Undo | “闭合 … 连接第一个和最后一个线段” and “放弃 … 删除直线序列中最近创建的线段”. | {"command":"LINE","clicks":[[0.32,0.34]],"promptText":"Line\nSpecify next point or [Close/Undo]\nMore points accepted; press Enter to finish \n Specify next point or [Close/Undo]\n-230.400, 86.240 \n Specify next point or [Close/Undo] \n -230.400, 86.240","matchedPatterns":["\\bclose\\b","\\bundo\\b"]} |
+| PASS | `line.prompt.first` The first prompt asks for the first point | “指定第一个点” — the prompt names the starting point and accepts a click or coordinates. | {"command":"LINE","clicks":[],"promptText":"Line\nMore points accepted; press Enter to finish \n Specify first point","matchedPatterns":["specify\\s+(the\\s+)?first\\s+point"]} |
+| PASS | `line.prompt.next` The next prompt asks for the next point | “指定下一个点” — after the first point the prompt asks for the segment endpoint. | {"command":"LINE","clicks":[[0.32,0.34]],"promptText":"Line\nMore points accepted; press Enter to finish \n Specify next point or [Close/Undo] \n Specify next point or [Close/Undo]\n-230.400, 76.646 \n -230.400, 76.646","matchedPatterns":["specify\\s+(the\\s+)?next\\s+point"]} |
+| PASS | `line.options.close-undo` The next-point prompt offers Close and Undo | “闭合 … 连接第一个和最后一个线段” and “放弃 … 删除直线序列中最近创建的线段”. | {"command":"LINE","clicks":[[0.32,0.34]],"promptText":"Line\nMore points accepted; press Enter to finish \n Specify next point or [Close/Undo] \n Specify next point or [Close/Undo]\n-230.400, 76.646 \n -230.400, 76.646","matchedPatterns":["\\bclose\\b","\\bundo\\b"]} |
 | PASS | `line.statusbar.coordinate` The status bar shows the live world coordinate | Coordinate entry requires a live cursor coordinate; this check isolates the existing status-bar readout from the near-cursor dynamic input. | {"probes":[{"fx":0.32,"fy":0.36},{"fx":0.66,"fy":0.58}],"cursorWorld":[[-230.39999389648438,75.45999145507812,0],[204.79998779296875,-43.1199951171875,0]],"text":["-230.400, 75.460","204.800, -43.120"]} |
-| PASS | `line.dynamic-input.coordinate` Dynamic input shows the coordinate next to the crosshair | “动态输入” repeats the active prompt and accepts coordinate/length/angle values near the crosshair. The status-bar readout is not this affordance. | {"command":"LINE","probes":[{"fx":0.34,"fy":0.4},{"fx":0.64,"fy":0.56}],"nearCursorLabels":[[{"text":"-204.800, 53.900","x":509.46875,"y":434.859375,"distance":86.5}],[{"text":"179.200, -32.340","x":893.46875,"y":521.09375,"distance":86.5}]],"statusbarCoords":["-204.800, 53.900","179.200, -32.340"],"maxDistance":180} |
+| PASS | `line.dynamic-input.coordinate` Dynamic input shows the coordinate next to the crosshair | “动态输入” repeats the active prompt and accepts coordinate/length/angle values near the crosshair. The status-bar readout is not this affordance. | {"command":"LINE","probes":[{"fx":0.34,"fy":0.4},{"fx":0.64,"fy":0.56}],"nearCursorLabels":[[{"text":"-204.800, 44.306","x":509.46875,"y":434.859375,"distance":86.5}],[{"text":"179.200, -41.934","x":893.46875,"y":521.09375,"distance":86.5}]],"statusbarCoords":["-204.800, 44.306","179.200, -41.934"],"maxDistance":180} |
 | PASS | `line.coordinate.dynamic-input` With dynamic input on, #x,y is absolute and a bare x,y is relative | “如果动态输入已启用：依次键入井号 (#)、X 值和 Y 值 … 相对坐标是默认设置。” Example: #4.0,6.75 then 4.0,6.75. | {"command":"LINE","inputs":["#4.0,6.75","2,1"],"points":[1,2],"expectedPoints":[1,2],"entityCountBefore":0,"entityCountAfter":1,"confirm":true,"selectionRows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity",... |
 | PASS | `line.coordinate.command-line` With dynamic input off, x,y is absolute and @x,y is relative | “如果动态输入已禁用：依次键入 X 值、逗号和 Y 值 … @4.0,6.75。” Example: 4.0,6.75 then @2,1. | {"command":"LINE","inputs":["4.0,6.75","@2,1"],"points":[1,2],"expectedPoints":[1,2],"entityCountBefore":0,"entityCountAfter":1,"confirm":true,"selectionRows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity",... |
 | PASS | `line.option.close` C at the next-point prompt closes the line back to the start | “闭合 … 连接第一个和最后一个线段”. | {"command":"LINE","clicks":[[0.32,0.34],[0.54,0.42]],"input":"C","pointsBeforeOption":2,"toolAfterOption":null,"pointsAfterOption":null,"entityCountBefore":0,"entityCountAfter":2,"alerts":[]} |
 | PASS | `line.option.undo` U at the next-point prompt removes the most recent segment | “放弃 … 删除直线序列中最近创建的线段”. | {"command":"LINE","clicks":[[0.32,0.34],[0.54,0.42]],"input":"U","pointsBeforeOption":2,"toolAfterOption":"draw.line","pointsAfterOption":1,"entityCountBefore":0,"entityCountAfter":0,"alerts":[]} |
-| PASS | `line.preview.visible` A rubber-band preview is drawn while the next point is pending | The official figures show the in-progress segment following the cursor. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3344,"saturatedPixels":604,"redPixels":504,"redShare":0.834,"mean":{"r":178,"g":75,"b":75},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
-| PASS | `line.preview.red` The LINE preview is red | The official LINE reference figure shows the preview segment in red; the user-facing reproduction reports it as magenta today. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3344,"saturatedPixels":604,"redPixels":504,"redShare":0.834,"mean":{"r":178,"g":75,"b":75},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
+| PASS | `line.preview.visible` A rubber-band preview is drawn while the next point is pending | The official figures show the in-progress segment following the cursor. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3333,"saturatedPixels":604,"redPixels":503,"redShare":0.833,"mean":{"r":178,"g":76,"b":76},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
+| PASS | `line.preview.red` The LINE preview is red | The official LINE reference figure shows the preview segment in red; the user-facing reproduction reports it as magenta today. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3333,"saturatedPixels":604,"redPixels":503,"redShare":0.833,"mean":{"r":178,"g":76,"b":76},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
+
+## MIRROR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `mirror.selection` MIRROR creates a mirrored copy about a two-point line | “指定镜像线的第一个点和第二个点 ... 确定在镜像原始对象后，是删除还是保留它们。” | {"command":"MIRROR","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"... |
+
+## MLEADER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-764DA12B-1280-4D1A-8673-F9F8A136CB83.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `mleader.command` MLEADER starts an arrow/landing/text capture | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","toolKey":"draw.mleader","points":0,"entityCountBefore":0} |
+| PASS | `mleader.prompt.arrow` The prompt asks for the arrow location | “指定引线箭头的位置”。 | {"command":"MLEADER","clicks":[],"promptText":"Multileader\n0 points \n Specify the arrowhead position","matchedPatterns":["arrow\|箭头\|leader\|引线\|point\|点"]} |
+| PASS | `mleader.create` An arrow, landing and text create one multileader | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"],"rowBefore":null,"rowAfter":null} |
 
 ## MOVE
 
@@ -117,6 +617,29 @@ Retrieved: 2026-12-09 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `move.preselected` MOVE translates a pre-selected object by two points | “基点 … 指定移动的起点。第二点 … 与第一个点结合，指定一个矢量，指示选定对象的移动距离和方向。” | {"command":"MOVE","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"la... |
 
+## MTEXT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm>
+
+Retrieved: 2026-12-10 · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `mtext.command` MTEXT starts a multiline-text capture | “创建多行文字对象。” | {"command":"MTEXT","toolKey":"draw.mtext","points":0,"entityCountBefore":0} |
+| PASS | `mtext.prompt.first` The first prompt asks for the first text-box corner | “指定对角点” 的第一点确定文字边界。 | {"command":"MTEXT","clicks":[],"promptText":"Multiline Text\n0 points \n Specify the first corner of the text box (insertion point)","matchedPatterns":["first corner\|第一个角点\|insertion point\|插入点"]} |
+| PASS | `mtext.prompt.opposite` The second prompt asks for the opposite corner | “指定对角点” 的第二点确定文字边界的宽度。 | {"command":"MTEXT","clicks":[[0.4,0.42]],"promptText":"Multiline Text\n1 points \n Specify the opposite corner of the text box (its horizontal span is the wrap width) \n Specify the opposite corner of the text box (its horizontal span is the wrap width)\n-128.000, 33.526 \n -128.000, 33.526","matchedPatterns":["opposite corner\|对角点\|second corner\|第二个角点"]} |
+| PASS | `mtext.create` Two corners and typed text create one multiline text object | “可以将若干文字段落创建为单个多行文字对象。” | {"command":"MTEXT","clicks":[[0.38,0.4],[0.62,0.52]],"input":"Hello","pointsBeforeOption":2,"toolAfterOption":null,"pointsAfterOption":null,"entityCountBefore":0,"entityCountAfter":1,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"]} |
+
+## OFFSET
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `offset.selection` OFFSET creates a parallel object at the picked side distance | “指定偏移距离 ... 选择要偏移的对象 ... 指定点 ... OFFSET 命令将重复。要退出该命令，请按 Enter 键。” 本构建的捕获是一个侧点（点与线的垂直距离即偏移距离），不是独立数值提示。 | {"command":"OFFSET","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"... |
+
 ## PLINE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm>
@@ -126,10 +649,119 @@ Retrieved: 2026-12-09 · 5/5 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `pline.command` PLINE starts a connected polyline capture | “创建二维多段线，它是由直线段和圆弧段组成的单个对象。” | {"command":"PLINE","toolKey":"draw.polyline","points":0,"entityCountBefore":0} |
-| PASS | `pline.prompt.start` The first prompt asks for the start point | “指定起点 设置多段线的起点。” | {"command":"PLINE","clicks":[],"promptText":"Polyline\nSpecify start point\nMore points accepted; press Enter to finish","matchedPatterns":["start\\s+point\|指定起点\|起点"]} |
-| PASS | `pline.prompt.next` The next prompt asks for the next point | “指定下一点 … 如果指定第二个点，则创建直线段。” | {"command":"PLINE","clicks":[[0.3,0.34]],"promptText":"Polyline\nSpecify next point (press Enter to finish)\nMore points accepted; press Enter to finish \n Specify next point (press Enter to finish)\n-256.000, 86.240 \n Specify next point (press Enter to finish) \n -256.000, 86.240","matchedPatterns":["next\\s+point\|下一点\|指定下一点"]} |
+| PASS | `pline.prompt.start` The first prompt asks for the start point | “指定起点 设置多段线的起点。” | {"command":"PLINE","clicks":[],"promptText":"Polyline\nMore points accepted; press Enter to finish \n Specify start point","matchedPatterns":["start\\s+point\|指定起点\|起点"]} |
+| PASS | `pline.prompt.next` The next prompt asks for the next point | “指定下一点 … 如果指定第二个点，则创建直线段。” | {"command":"PLINE","clicks":[[0.3,0.34]],"promptText":"Polyline\nMore points accepted; press Enter to finish \n Specify next point (press Enter to finish) \n Specify next point (press Enter to finish)\n-256.000, 76.646 \n -256.000, 76.646","matchedPatterns":["next\\s+point\|下一点\|指定下一点"]} |
 | PASS | `pline.create` Three picks and Enter create one connected polyline | “按 Enter 键结束命令，或选择闭合以将多段线闭合到其原始起点。” | {"command":"PLINE","toolKey":"draw.polyline","pointsBeforeConfirm":3,"clicks":[[0.3,0.34],[0.54,0.42],[0.6,0.62]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
-| PASS | `pline.preview.visible` The polyline preview follows the next point | The reference figure shows the in-progress connected segments. | {"command":"PLINE","firstPick":[0.3,0.34],"secondPick":[0.54,0.42],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3580,"saturatedPixels":435,"redPixels":363,"redShare":0.834,"mean":{"r":177,"g":75,"b":75},"samples":[[141,58,58],[103,40,40],[216,93,93],[234,101,101],[249,108,108],[233,100,100],[215,92,92],[196,83,83],[173,73,73],[145,60,60],[109,43,43],[106,42,42]],"minChangedPixels":20}} |
+| PASS | `pline.preview.visible` The polyline preview follows the next point | The reference figure shows the in-progress connected segments. | {"command":"PLINE","firstPick":[0.3,0.34],"secondPick":[0.54,0.42],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3788,"saturatedPixels":435,"redPixels":363,"redShare":0.834,"mean":{"r":177,"g":75,"b":75},"samples":[[141,58,58],[103,40,40],[216,93,93],[234,101,101],[249,108,108],[233,100,100],[215,92,92],[196,83,83],[173,73,73],[145,60,60],[109,43,43],[106,42,42]],"minChangedPixels":20}} |
+
+## POINT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `point.command` POINT starts a point-placement capture | “创建点对象。” | {"command":"POINT","toolKey":"draw.point","points":0,"entityCountBefore":0} |
+| PASS | `point.prompt.location` The prompt asks for the point location | “指定点 指定点对象的位置。” | {"command":"POINT","clicks":[],"promptText":"Point\n0 points","matchedPatterns":["point\|指定点"]} |
+| PASS | `point.create` One pick creates one point object | “指定点 指定点对象的位置。” | {"command":"POINT","toolKey":"draw.point","pointsBeforeConfirm":1,"clicks":[[0.4,0.4]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
+
+## POLYGON
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm>
+
+Retrieved: 2026-12-10 · 3/6 pass · 3 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `polygon.command` POLYGON starts a polygon capture | “创建等边闭合多段线。” | {"command":"POLYGON","toolKey":"draw.polygon","points":0,"entityCountBefore":0} |
+| FAIL | `polygon.prompt.sides` The first prompt asks for the number of sides | “指定多边形的边数 (3-1024)。” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points","matchedPatterns":[]} |
+| FAIL | `polygon.prompt.center` The next prompt asks for the polygon center | “指定多边形的中心点的位置，以及新对象是内接还是外切。” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points","matchedPatterns":[]} |
+| FAIL | `polygon.prompt.methods` The center prompt offers inscribed and circumscribed modes | “内接于圆 ... 外切于圆 ...” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points","matchedPatterns":[]} |
+| PASS | `polygon.create` Center and radius create one closed polyline | “用定点设备指定半径，决定正多边形的旋转角度和尺寸。” | {"command":"POLYGON","toolKey":"draw.polygon","pointsBeforeConfirm":2,"clicks":[[0.42,0.4],[0.58,0.4]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
+| PASS | `polygon.preview.visible` The polygon preview follows the radius point | The reference figure shows the in-progress regular polygon. | {"command":"POLYGON","firstPick":[0.42,0.4],"secondPick":[0.58,0.4],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3231,"saturatedPixels":2065,"redPixels":1687,"redShare":0.817,"mean":{"r":179,"g":76,"b":76},"samples":[[237,102,102],[120,48,48],[214,92,92],[221,95,95],[234,101,101],[109,43,43],[214,92,92],[196,83,83],[171,72,72],[234,101,101],[109,43,43],[214,92,92]],"minChangedPixels":20}} |
+
+### Gaps and blocked measurements
+
+#### FAIL `polygon.prompt.sides` — The first prompt asks for the number of sides
+
+Official-document basis: “指定多边形的边数 (3-1024)。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "sides?|边数"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "POLYGON",
+  "clicks": [],
+  "promptText": "Polygon\n0 points",
+  "matchedPatterns": []
+}
+```
+#### FAIL `polygon.prompt.center` — The next prompt asks for the polygon center
+
+Official-document basis: “指定多边形的中心点的位置，以及新对象是内接还是外切。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "center|中心"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "POLYGON",
+  "clicks": [],
+  "promptText": "Polygon\n0 points",
+  "matchedPatterns": []
+}
+```
+#### FAIL `polygon.prompt.methods` — The center prompt offers inscribed and circumscribed modes
+
+Official-document basis: “内接于圆 ... 外切于圆 ...”
+
+Expected:
+```json
+{
+  "patterns": [
+    "inscribed|内接",
+    "circumscribed|外切"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "POLYGON",
+  "clicks": [],
+  "promptText": "Polygon\n0 points",
+  "matchedPatterns": []
+}
+```
+## RAY
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm>
+
+Retrieved: 2026-12-10 · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `ray.command` RAY starts a ray capture | “创建始于一点并无限延伸的线性对象。” | {"command":"RAY","toolKey":"draw.ray","points":0,"entityCountBefore":0} |
+| PASS | `ray.prompt.start` The first prompt asks for the ray start point | “指定起点。” | {"command":"RAY","clicks":[],"promptText":"Ray\n0 points \n Specify the ray origin","matchedPatterns":["start point\|起点\|origin"]} |
+| PASS | `ray.prompt.through` The second prompt asks for a through point | “指定通过点。” | {"command":"RAY","clicks":[[0.34,0.38]],"promptText":"Ray\n1 points \n Specify a point along the ray \n Specify a point along the ray\n-204.800, 55.086 \n -204.800, 55.086","matchedPatterns":["through point\|通过点\|along the ray"]} |
+| PASS | `ray.create` Start and through points create one ray object | “起点和通过点定义了射线延伸的方向。” | {"command":"RAY","toolKey":"draw.ray","pointsBeforeConfirm":2,"clicks":[[0.34,0.38],[0.62,0.52]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 
 ## RECTANG
 
@@ -140,9 +772,248 @@ Retrieved: 2026-12-09 · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `rectang.command` RECTANG starts a rectangular-polyline capture | “创建矩形多段线 … 指定第一个角点”. | {"command":"RECTANG","toolKey":"draw.rectang","points":0,"entityCountBefore":0} |
-| PASS | `rectang.prompt.first` The first prompt asks for the first corner | “指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]”. | {"command":"RECTANG","clicks":[],"promptText":"Rectangle\nSpecify first corner point or [Chamfer/Elevation/Fillet/Thickness/Width]\n0 points \n Specify first corner point or [Chamfer/Elevation/Fillet/Thickness/Width]","matchedPatterns":["first\\s+corner\|指定第一个角点\|第一个角点"]} |
+| PASS | `rectang.prompt.first` The first prompt asks for the first corner | “指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]”. | {"command":"RECTANG","clicks":[],"promptText":"Rectangle\n0 points \n Specify first corner point or [Chamfer/Elevation/Fillet/Thickness/Width]","matchedPatterns":["first\\s+corner\|指定第一个角点\|第一个角点"]} |
 | PASS | `rectang.create` Two diagonal corners create one rectangular polyline | “另一个角点 使用指定的点作为对角点创建矩形。” | {"command":"RECTANG","toolKey":"draw.rectang","pointsBeforeConfirm":2,"clicks":[[0.3,0.34],[0.62,0.56]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
-| PASS | `rectang.preview.visible` The rectangle preview follows the second corner | The reference figure shows the in-progress rectangle between the two corners. | {"command":"RECTANG","firstPick":[0.3,0.34],"secondPick":[0.62,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":4071,"saturatedPixels":1773,"redPixels":1695,"redShare":0.956,"mean":{"r":178,"g":75,"b":75},"samples":[[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54]],"minChangedPixels":20}} |
+| PASS | `rectang.preview.visible` The rectangle preview follows the second corner | The reference figure shows the in-progress rectangle between the two corners. | {"command":"RECTANG","firstPick":[0.3,0.34],"secondPick":[0.62,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":4043,"saturatedPixels":1772,"redPixels":1695,"redShare":0.957,"mean":{"r":178,"g":75,"b":75},"samples":[[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54]],"minChangedPixels":20}} |
+
+## ROTATE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `rotate.selection` ROTATE rotates a pre-selected object about a base point | “指定基点 ... 指定旋转角度 ... 决定对象绕基点旋转的角度。” | {"command":"ROTATE","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"... |
+
+## SCALE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `scale.selection` SCALE scales a pre-selected object about a base point | “指定基点和比例因子。基点将作为缩放操作的中心，并保持静止。” | {"command":"SCALE","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"l... |
+
+## SOLID
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `solid.create` Four typed corners create one solid-filled quad | “创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。 | {"command":"SOLID","commandLine":"SOLID 0,0 10,0 10,10 0,10","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
+
+## SPHERE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `sphere.payload` SPHERE refuses the bare chrome line without a payload | “可以通过指定圆心和半径上的点创建球体”。本构建的球体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"SPHERE","pattern":"sphere\\.requires_points","error":"InvalidInput(\"sphere.requires_points: SPHERE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"sphere.requires_points: SPHERE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null... |
+
+## SPLINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm>
+
+Retrieved: 2026-12-10 · 3/5 pass · 2 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `spline.command` SPLINE starts a fit-point spline capture | “创建经过或靠近一组拟合点或由控制框的顶点定义的平滑曲线。” | {"command":"SPLINE","toolKey":"draw.spline","points":0,"entityCountBefore":0} |
+| FAIL | `spline.prompt.first` The first prompt asks for the first fit point | “第一点 指定样条曲线的第一个点，或者是第一个拟合点或者是第一个控制点。” | {"command":"SPLINE","clicks":[],"promptText":"Spline\nMore points accepted; press Enter to finish","matchedPatterns":[]} |
+| FAIL | `spline.prompt.next` After the first point the prompt accepts the next point | “下一点 创建其他样条曲线段，直到按 Enter 键为止。” | {"command":"SPLINE","clicks":[[0.28,0.34]],"promptText":"Spline\nMore points accepted; press Enter to finish \n -281.600, 86.240","matchedPatterns":[]} |
+| PASS | `spline.create` Four fit points and Enter create one spline | “下一点 创建其他样条曲线段，直到按 Enter 键为止。” | {"command":"SPLINE","toolKey":"draw.spline","pointsBeforeConfirm":4,"clicks":[[0.28,0.34],[0.42,0.48],[0.56,0.36],[0.68,0.52]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
+| PASS | `spline.preview.visible` The spline preview follows the next fit point | The reference figure shows the in-progress spline through the fit points. | {"command":"SPLINE","firstPick":[0.28,0.34],"secondPick":[0.42,0.48],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":1382,"saturatedPixels":214,"redPixels":178,"redShare":0.832,"mean":{"r":177,"g":74,"b":74},"samples":[[167,70,70],[143,59,59],[209,90,90],[243,105,105],[192,81,81],[111,44,44],[103,40,40],[188,80,80],[240,104,104],[213,91,91],[148,61,61],[163,68,68]],"minChangedPixels":20}} |
+
+### Gaps and blocked measurements
+
+#### FAIL `spline.prompt.first` — The first prompt asks for the first fit point
+
+Official-document basis: “第一点 指定样条曲线的第一个点，或者是第一个拟合点或者是第一个控制点。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "first point|第一个点|第一点"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "SPLINE",
+  "clicks": [],
+  "promptText": "Spline\nMore points accepted; press Enter to finish",
+  "matchedPatterns": []
+}
+```
+#### FAIL `spline.prompt.next` — After the first point the prompt accepts the next point
+
+Official-document basis: “下一点 创建其他样条曲线段，直到按 Enter 键为止。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "next point|下一点"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "SPLINE",
+  "clicks": [
+    [
+      0.28,
+      0.34
+    ]
+  ],
+  "promptText": "Spline\nMore points accepted; press Enter to finish \n -281.600, 86.240",
+  "matchedPatterns": []
+}
+```
+## STRETCH
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `stretch.command` STRETCH starts a selection transform capture | “将拉伸窗交窗口部分包围的对象 ... 通过首先指定一个基点，然后指定位移点可以拉伸对象。” | {"command":"STRETCH","toolKey":"draw.stretch","points":0,"entityCountBefore":0} |
+| PASS | `stretch.create` STRETCH moves a pre-selected line in one transaction | “将拉伸窗交窗口部分包围的对象 ... 通过首先指定一个基点，然后指定位移点可以拉伸对象。” | {"command":"STRETCH","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":... |
+
+## TEXT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm>
+
+Retrieved: 2026-12-10 · 3/4 pass · 1 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `text.command` TEXT starts a single-line text capture | “创建单行文字对象。” | {"command":"TEXT","toolKey":"draw.text","points":0,"entityCountBefore":0} |
+| PASS | `text.prompt.start` The prompt asks for the text start point | “起点 指定文字对象的起点。” | {"command":"TEXT","clicks":[],"promptText":"Text\n0 points \n Specify the text insertion point","matchedPatterns":["start point\|起点\|insertion point\|插入点"]} |
+| FAIL | `text.prompt.height` The conditional height prompt follows the start point | “仅在当前文字样式不是注释性且没有固定高度时，才显示‘指定高度’提示。” | {"command":"TEXT","clicks":[[0.4,0.42]],"promptText":"Text\n1 points \n Type the text and press Enter to submit \n Type the text and press Enter to submit\n-128.000, 33.526 \n -128.000, 33.526","matchedPatterns":[]} |
+| PASS | `text.create` A start point and typed text create one text object | “在单行文字的在位文字编辑器中，输入文字。” | {"command":"TEXT","clicks":[[0.4,0.42]],"input":"Hello","pointsBeforeOption":1,"toolAfterOption":null,"pointsAfterOption":null,"entityCountBefore":0,"entityCountAfter":1,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"]} |
+
+### Gaps and blocked measurements
+
+#### FAIL `text.prompt.height` — The conditional height prompt follows the start point
+
+Official-document basis: “仅在当前文字样式不是注释性且没有固定高度时，才显示‘指定高度’提示。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "height|高度"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "TEXT",
+  "clicks": [
+    [
+      0.4,
+      0.42
+    ]
+  ],
+  "promptText": "Text\n1 points \n Type the text and press Enter to submit \n Type the text and press Enter to submit\n-128.000, 33.526 \n -128.000, 33.526",
+  "matchedPatterns": []
+}
+```
+## TORUS
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F7F2E0D8-58D2-4068-BBC1-60740D1A024A.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `torus.payload` TORUS refuses the bare chrome line without a payload | “可以通过指定圆环体的圆心、半径或直径以及围绕圆环体的圆管的半径或直径创建圆环体”。本构建的圆环体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"TORUS","pattern":"torus\\.requires_points","error":"InvalidInput(\"torus.requires_points: TORUS takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"torus.requires_points: TORUS takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matc... |
+
+## TRIM
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm>
+
+Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `trim.command` TRIM starts a target/boundary trim capture | “修剪对象以适合其他对象的边。” | {"command":"TRIM","toolKey":"draw.trim","points":0,"entityCountBefore":0} |
+| FAIL | `trim.prompt.target` The prompt asks for a target to trim | “选择要修剪的对象 ... 所有对象都自动用作剪切边。” | {"command":"TRIM","clicks":[],"promptText":"Trim\n0 points","matchedPatterns":[]} |
+| PASS | `trim.create` A target crossing a boundary is trimmed in place | “修剪对象以适合其他对象的边 ... 选择要修剪的对象” | {"command":"TRIM","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nul... |
+
+### Gaps and blocked measurements
+
+#### FAIL `trim.prompt.target` — The prompt asks for a target to trim
+
+Official-document basis: “选择要修剪的对象 ... 所有对象都自动用作剪切边。”
+
+Expected:
+```json
+{
+  "patterns": [
+    "target|修剪|boundary|边界|object|对象"
+  ],
+  "match": "all"
+}
+```
+Observed:
+```json
+{
+  "command": "TRIM",
+  "clicks": [],
+  "promptText": "Trim\n0 points",
+  "matchedPatterns": []
+}
+```
+## WEDGE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `wedge.payload` WEDGE refuses the bare chrome line without a payload | “创建三维实体楔体 ... 第一角点 ... 另一角点 ... 长度”。本构建的楔体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"WEDGE","pattern":"wedge\\.requires_points","error":"InvalidInput(\"wedge.requires_points: WEDGE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"wedge.requires_points: WEDGE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matc... |
+
+## WIPEOUT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm>
+
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `wipeout.command` WIPEOUT starts a polygon-mask capture | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","toolKey":"draw.wipeout","points":0,"entityCountBefore":0} |
+| PASS | `wipeout.prompt.first` The first prompt asks for the first polygon point | “指定第一点 ... 指定下一点或 [放弃(U)]。” | {"command":"WIPEOUT","clicks":[],"promptText":"tool.draw.wipeout\nMore points accepted; press Enter to finish \n Specify the first wipeout boundary point","matchedPatterns":["first point\|第一点\|point\|点"]} |
+| PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
+
+## XLINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm>
+
+Retrieved: 2026-12-10 · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `xline.command` XLINE starts a construction-line capture | “创建无限长的构造线。” | {"command":"XLINE","toolKey":"draw.xline","points":0,"entityCountBefore":0} |
+| PASS | `xline.prompt.point` The first prompt asks for a point on the construction line | “点 用无限长直线所通过的两点定义构造线的位置。” | {"command":"XLINE","clicks":[],"promptText":"Construction line\n0 points \n Specify a point on the construction line","matchedPatterns":["point\|点"]} |
+| PASS | `xline.prompt.second` The second prompt asks for a second direction point | “用无限长直线所通过的两点定义构造线的位置。” | {"command":"XLINE","clicks":[[0.34,0.38]],"promptText":"Construction line\n1 points \n Specify a second point defining its direction \n Specify a second point defining its direction\n-204.800, 55.086 \n -204.800, 55.086","matchedPatterns":["second point\|第二\|direction"]} |
+| PASS | `xline.create` Two points create one construction line | “将创建通过指定点的构造线。” | {"command":"XLINE","toolKey":"draw.xline","pointsBeforeConfirm":2,"clicks":[[0.34,0.38],[0.62,0.52]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 
 ## How to run
 

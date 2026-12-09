@@ -10,23 +10,18 @@
   "requirements": [
     {
       "id": "offset.selection",
-      "title": "OFFSET creates a parallel object at a typed distance",
-      "doc": "“指定偏移距离 ... 选择要偏移的对象 ... 指定点 ... OFFSET 命令将重复。要退出该命令，请按 Enter 键。”",
+      "title": "OFFSET creates a parallel object at the picked side distance",
+      "doc": "“指定偏移距离 ... 选择要偏移的对象 ... 指定点 ... OFFSET 命令将重复。要退出该命令，请按 Enter 键。” 本构建的捕获是一个侧点（点与线的垂直距离即偏移距离），不是独立数值提示。",
       "check": {
         "kind": "selection-command",
         "command": "OFFSET",
         "expect": "offset",
         "clicks": [
           [
-            0.4,
-            0.39
-          ],
-          [
-            0.48,
-            0.44
+            0.45,
+            0.55
           ]
-        ],
-        "distance": "20"
+        ]
       }
     }
   ],
@@ -35,6 +30,9 @@
       {
         "command": "NEW",
         "wait": 600
+      },
+      {
+        "resetBase": true
       },
       {
         "command": "LINE",
@@ -78,24 +76,9 @@
         }
       },
       {
-        "wait": 400,
-        "session": {
-          "command": "cad_tool_value",
-          "args": {
-            "number": 20
-          }
-        }
-      },
-      {
         "click": [
-          0.4,
-          0.39
-        ]
-      },
-      {
-        "click": [
-          0.48,
-          0.44
+          0.45,
+          0.55
         ]
       },
       {

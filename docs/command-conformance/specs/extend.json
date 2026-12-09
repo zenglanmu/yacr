@@ -81,7 +81,7 @@
             0.35
           ]
         ],
-        "confirm": false,
+        "confirm": true,
         "expectedEntityDelta": 0,
         "expectTool": "none"
       }

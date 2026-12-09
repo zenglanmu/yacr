@@ -1,0 +1,75 @@
+{
+  "id": "BREAK",
+  "displayName": "BREAK",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-36A1CDE0-3871-4B25-AC98-93235FA83863.htm",
+    "title": "BREAK（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "break.command",
+      "title": "BREAK starts a two-point gap capture",
+      "doc": "“可以在对象上的两个指定点之间创建间隔，从而将对象打断为两个对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "BREAK",
+        "expectToolKey": "draw.break"
+      }
+    },
+    {
+      "id": "break.prompt.first",
+      "title": "The prompt asks for the object and first break point",
+      "doc": "“选择对象 ... 指定第二个打断点”。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "BREAK",
+        "patterns": [
+          "select object|选择对象|break|打断|point|点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "break.create",
+      "title": "Two points split a line into two objects",
+      "doc": "“可以在对象上的两个指定点之间创建间隔，从而将对象打断为两个对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BREAK",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.7,
+                0.4
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "expectToolKey": "draw.break",
+        "clicks": [
+          [
+            0.4,
+            0.4
+          ],
+          [
+            0.55,
+            0.4
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

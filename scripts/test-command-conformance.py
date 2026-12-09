@@ -75,7 +75,8 @@ def main() -> int:
         "DIMCENTER", "COPY", "ROTATE", "SCALE", "MIRROR", "OFFSET",
         "HATCH", "DONUT", "BOX", "CYLINDER", "CONE", "SPHERE", "TORUS", "WEDGE",
         "ARRAYRECT", "ARRAYPOLAR", "TRIM", "EXTEND", "FILLET", "CHAMFER",
-        "BLOCK", "INSERT",
+        "BLOCK", "INSERT", "WIPEOUT", "SOLID", "BREAK", "BREAKATPOINT",
+        "MLEADER", "JOIN", "EXPLODE", "ALIGN", "STRETCH",
     }
     for required in sorted(required_specs):
         check(required in by_id, f"{required} spec is missing")

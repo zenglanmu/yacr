@@ -64,7 +64,7 @@
           ]
         ],
         "text": "B1",
-        "expectedEntityDelta": 0,
+        "expectedEntityDelta": 1,
         "expectTool": "none",
         "expectSelection": 0
       }

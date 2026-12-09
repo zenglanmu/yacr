@@ -1,0 +1,62 @@
+{
+  "id": "WIPEOUT",
+  "displayName": "WIPEOUT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm",
+    "title": "WIPEOUT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "wipeout.command",
+      "title": "WIPEOUT starts a polygon-mask capture",
+      "doc": "“创建多边形区域，用当前背景色遮罩下面的对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "WIPEOUT",
+        "expectToolKey": "draw.wipeout"
+      }
+    },
+    {
+      "id": "wipeout.prompt.first",
+      "title": "The first prompt asks for the first polygon point",
+      "doc": "“指定第一点 ... 指定下一点或 [放弃(U)]。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "WIPEOUT",
+        "patterns": [
+          "first point|第一点|point|点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "wipeout.create",
+      "title": "Three picks and Enter create one wipeout",
+      "doc": "“创建多边形区域，用当前背景色遮罩下面的对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "WIPEOUT",
+        "expectToolKey": "draw.wipeout",
+        "clicks": [
+          [
+            0.34,
+            0.36
+          ],
+          [
+            0.6,
+            0.38
+          ],
+          [
+            0.48,
+            0.58
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

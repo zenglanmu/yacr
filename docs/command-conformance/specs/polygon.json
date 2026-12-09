@@ -105,6 +105,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "POLYGON",
         "wait": 700
       },

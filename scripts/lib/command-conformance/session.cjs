@@ -273,8 +273,19 @@ async function submitRawLine(page, timeout, text) {
 }
 
 async function freshDocument(page, timeout) {
-  // A previous check may have left a modal, a panel or a tool behind. Escape is
-  // the production cancel; repeat it until no dialog owns input (bounded).
+  // A previous check may have left a modal, a panel or a tool behind. The
+  // session's own CANCEL is the production cancel for an active capture (an
+  // in-canvas text editor can otherwise keep the command line from offering
+  // NEW); Escape then closes any dialog. Both are cleanup only, never a
+  // measurement.
+  await page.evaluate(() => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (module && typeof module.shell_command === 'function') {
+      try { return module.shell_command('CANCEL'); } catch (error) { return String(error); }
+    }
+    return null;
+  }).catch(() => {});
+  await page.waitForTimeout(120);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(80);

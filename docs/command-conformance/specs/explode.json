@@ -1,0 +1,42 @@
+{
+  "id": "EXPLODE",
+  "displayName": "EXPLODE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E98BCEF4-DED6-48A6-87EB-10FE87188083.htm",
+    "title": "EXPLODE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "explode.create",
+      "title": "A rectangular polyline explodes into its four line segments",
+      "doc": "“在希望单独修改复合对象的部件时，可分解复合对象。可以分解的对象包括块、多段线及面域等。”",
+      "check": {
+        "kind": "workflow",
+        "command": "EXPLODE",
+        "setup": [
+          {
+            "command": "RECTANG",
+            "expectToolKey": "draw.rectang",
+            "clicks": [
+              [
+                0.32,
+                0.38
+              ],
+              [
+                0.62,
+                0.56
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 3,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

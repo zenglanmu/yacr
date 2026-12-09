@@ -1,0 +1,72 @@
+{
+  "id": "STRETCH",
+  "displayName": "STRETCH",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm",
+    "title": "STRETCH（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "stretch.command",
+      "title": "STRETCH starts a selection transform capture",
+      "doc": "“将拉伸窗交窗口部分包围的对象 ... 通过首先指定一个基点，然后指定位移点可以拉伸对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "STRETCH",
+        "expectToolKey": "draw.stretch"
+      }
+    },
+    {
+      "id": "stretch.create",
+      "title": "STRETCH moves a pre-selected line in one transaction",
+      "doc": "“将拉伸窗交窗口部分包围的对象 ... 通过首先指定一个基点，然后指定位移点可以拉伸对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "STRETCH",
+        "expectToolKey": "draw.stretch",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "clicks": [
+          [
+            0.26,
+            0.34
+          ],
+          [
+            0.36,
+            0.46
+          ],
+          [
+            0.3,
+            0.4
+          ],
+          [
+            0.38,
+            0.5
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectEntityRowChanged": "start"
+      }
+    }
+  ]
+}

@@ -55,6 +55,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "POINT",
         "wait": 700
       },

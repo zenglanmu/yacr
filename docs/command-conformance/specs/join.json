@@ -1,0 +1,57 @@
+{
+  "id": "JOIN",
+  "displayName": "JOIN",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4D2A28C3-3E7F-4830-BE6A-7C9907C95488.htm",
+    "title": "JOIN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "join.create",
+      "title": "Two lines sharing an endpoint join into one object",
+      "doc": "“在其公共端点处合并一系列有限的线性和开放的弯曲对象，以创建单个二维或三维对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "JOIN",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.5,
+                0.4
+              ],
+              [
+                0.7,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": -1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

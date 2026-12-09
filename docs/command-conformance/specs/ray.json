@@ -39,7 +39,7 @@
         "kind": "prompt-text",
         "command": "RAY",
         "patterns": [
-          "through point|通过点"
+          "through point|通过点|along the ray"
         ],
         "match": "all",
         "clicks": [
@@ -76,6 +76,9 @@
       {
         "command": "NEW",
         "wait": 600
+      },
+      {
+        "resetBase": true
       },
       {
         "command": "RAY",

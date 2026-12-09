@@ -461,6 +461,10 @@ async function workflow(page, ctx, check) {
   }
   const before = await readStatus(page);
   const beforeCount = before?.entityCount ?? 0;
+  const rowKey = check.expectEntityRowChanged ?? null;
+  const rowBefore = rowKey === null
+    ? null
+    : (before?.selection?.rows ?? []).find(row => row.key === rowKey)?.value ?? null;
   if (check.commandLine !== undefined) {
     await submitRawLine(page, ctx.timeout, check.commandLine);
     await sleep(600);
@@ -486,6 +490,13 @@ async function workflow(page, ctx, check) {
   observed.entityDelta = delta;
   observed.toolAfter = after?.tool?.key ?? null;
   observed.selectionCount = after?.selection?.count ?? null;
+  let rowAfter = null;
+  if (rowKey !== null) {
+    const selection = await selectAllRows(page, ctx.timeout);
+    rowAfter = (selection?.rows ?? []).find(row => row.key === rowKey)?.value ?? null;
+  }
+  observed.rowBefore = rowBefore;
+  observed.rowAfter = rowAfter;
   observed.alerts = await readVisibleAlerts(page);
   const checks = [];
   if (check.expectedEntityDelta !== undefined) checks.push(delta === check.expectedEntityDelta);
@@ -493,6 +504,9 @@ async function workflow(page, ctx, check) {
   if (check.maxEntityDelta !== undefined) checks.push(delta <= check.maxEntityDelta);
   if (check.expectTool === 'none') checks.push(after?.tool == null);
   if (check.expectSelection !== undefined) checks.push(after?.selection?.count === check.expectSelection);
+  if (rowKey !== null) {
+    checks.push(rowBefore !== null && rowAfter !== null && rowAfter !== rowBefore);
+  }
   const expected = {
     command: check.command ?? check.commandLine,
     entityDelta: check.expectedEntityDelta ?? null,
@@ -626,10 +640,15 @@ async function selectionCommand(page, ctx, check) {
   if (transform) {
     const tool = await waitForTool(page, ctx.timeout, { key: transformTools[check.expect] });
     observed.toolBefore = tool?.key ?? null;
-    // OFFSET asks for the distance before the object/side picks. The other
-    // transforms take a base point and then a point/angle.
+    // OFFSET's distance is the typed tool value, not a command-line line; the
+    // capture then takes one side/distance point. The other transforms take a
+    // base point and then a point/angle.
     if (check.distance !== undefined) {
-      await submitRawLine(page, ctx.timeout, String(check.distance));
+      const distance = await invokeSession(page, 'cad_tool_value', { number: Number(check.distance) });
+      observed.distance = distance;
+      if (!distance.ok || distance.value?.accepted !== true) {
+        return fail({ distanceAccepted: Number(check.distance) }, observed);
+      }
       await sleep(300);
     }
     for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);

@@ -1,0 +1,72 @@
+{
+  "id": "ALIGN",
+  "displayName": "ALIGN",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0FA10D5-76EE-4B80-A285-43C7F39916DB.htm",
+    "title": "ALIGN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "align.command",
+      "title": "ALIGN starts a selection transform capture",
+      "doc": "“在二维和三维空间中将对象与其他对象对齐 ... 指定一对、两对或三对源点和定义点。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "ALIGN",
+        "expectToolKey": "draw.align"
+      }
+    },
+    {
+      "id": "align.create",
+      "title": "ALIGN moves a pre-selected line in one transaction",
+      "doc": "“在二维和三维空间中将对象与其他对象对齐 ... 指定一对、两对或三对源点和定义点。”",
+      "check": {
+        "kind": "workflow",
+        "command": "ALIGN",
+        "expectToolKey": "draw.align",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "clicks": [
+          [
+            0.3,
+            0.4
+          ],
+          [
+            0.34,
+            0.52
+          ],
+          [
+            0.5,
+            0.4
+          ],
+          [
+            0.54,
+            0.52
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectEntityRowChanged": "start"
+      }
+    }
+  ]
+}

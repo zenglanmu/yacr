@@ -26,6 +26,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "LINE",
         "wait": 700
       },

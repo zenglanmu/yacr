@@ -78,6 +78,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "XLINE",
         "wait": 700
       },

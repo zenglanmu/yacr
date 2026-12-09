@@ -80,6 +80,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "MTEXT",
         "wait": 700
       },

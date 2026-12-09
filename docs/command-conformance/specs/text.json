@@ -76,6 +76,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "TEXT",
         "wait": 700
       },
@@ -88,6 +91,7 @@
         "assert": {
           "promptContainsAny": [
             "起点",
+            "插入点",
             "insertion point",
             "start point"
           ]

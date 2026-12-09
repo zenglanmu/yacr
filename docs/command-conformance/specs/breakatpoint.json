@@ -1,0 +1,75 @@
+{
+  "id": "BREAKATPOINT",
+  "displayName": "BREAKATPOINT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E0439DE0-B2C3-4233-BB4D-5A574A00694B.htm",
+    "title": "BREAKATPOINT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "breakatpoint.command",
+      "title": "BREAKATPOINT starts a single-point break capture",
+      "doc": "“在指定点将选定对象打断为两个对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "BREAKATPOINT",
+        "expectToolKey": "draw.breakatpoint"
+      }
+    },
+    {
+      "id": "breakatpoint.prompt.point",
+      "title": "The prompt asks for the object and break point",
+      "doc": "“选择对象 ... 指定打断点”。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "BREAKATPOINT",
+        "patterns": [
+          "break|打断|point|点|object|对象"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "breakatpoint.create",
+      "title": "One point splits a line into two objects",
+      "doc": "“在指定点将选定对象打断为两个对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BREAKATPOINT",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.7,
+                0.4
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "expectToolKey": "draw.breakatpoint",
+        "clicks": [
+          [
+            0.5,
+            0.4
+          ],
+          [
+            0.5,
+            0.4
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

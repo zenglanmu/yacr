@@ -105,6 +105,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "DIMALIGNED",
         "wait": 700
       },

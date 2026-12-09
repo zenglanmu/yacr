@@ -101,6 +101,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "ELLIPSE",
         "wait": 700
       },

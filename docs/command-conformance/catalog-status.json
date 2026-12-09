@@ -1,43 +1,87 @@
 {
-  "generatedAt": "2026-12-09T13:23:46.080Z",
-  "commit": "df59bc1a12c80955dd84a6d66632b308c928304a",
+  "generatedAt": "2026-12-09T17:30:21.465Z",
+  "commit": "5fb67d712e29603295b040cd287ca94364aa2b0b",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
   "catalogMeta": {
     "officialCount": 981,
     "deep": [
+      "ALIGN",
       "ARC",
+      "ARRAYPOLAR",
+      "ARRAYRECT",
+      "BLOCK",
+      "BOX",
+      "BREAK",
+      "BREAKATPOINT",
+      "CHAMFER",
       "CIRCLE",
+      "CONE",
+      "COPY",
+      "CYLINDER",
+      "DIMALIGNED",
+      "DIMANGULAR",
+      "DIMCENTER",
+      "DIMDIAMETER",
       "DIMLINEAR",
+      "DIMORDINATE",
+      "DIMRADIUS",
+      "DONUT",
+      "ELLIPSE",
       "ERASE",
+      "EXPLODE",
+      "EXTEND",
+      "FILLET",
+      "HATCH",
+      "INSERT",
+      "JOIN",
       "LINE",
+      "MIRROR",
+      "MLEADER",
       "MOVE",
+      "MTEXT",
+      "OFFSET",
       "PLINE",
-      "RECTANG"
+      "POINT",
+      "POLYGON",
+      "RAY",
+      "RECTANG",
+      "ROTATE",
+      "SCALE",
+      "SOLID",
+      "SPHERE",
+      "SPLINE",
+      "STRETCH",
+      "TEXT",
+      "TORUS",
+      "TRIM",
+      "WEDGE",
+      "WIPEOUT",
+      "XLINE"
     ]
   },
   "summary": {
-    "total": 973,
-    "pass": 973,
+    "total": 929,
+    "pass": 929,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 693,
-        "pass": 693,
+        "total": 686,
+        "pass": 686,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 176,
-        "pass": 176,
+        "total": 158,
+        "pass": 158,
         "fail": 0,
         "blocked": 0
       },
       "已实现": {
-        "total": 102,
-        "pass": 102,
+        "total": 83,
+        "pass": 83,
         "fail": 0,
         "blocked": 0
       },
@@ -1023,26 +1067,6 @@
       "error": null
     },
     {
-      "id": "ALIGN",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ALIGN",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "ALIGNSPACE",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -1517,46 +1541,6 @@
         "answer": null,
         "error": "InvalidInput(\"arraypath.needs_argument: ARRAYPATH needs a typed position count, e.g. `ARRAYPATH 4 [ALIGN]`; nothing was changed\")",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "ARRAYPOLAR",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ARRAYPOLAR",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "ARRAYRECT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ARRAYRECT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -2497,26 +2481,6 @@
       "error": null
     },
     {
-      "id": "BLOCK",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "BLOCK",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "BLOCK?",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -2746,27 +2710,6 @@
       "error": null
     },
     {
-      "id": "BOX",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "BOX",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"box.requires_points: BOX takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "BPARAMETER",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -2784,46 +2727,6 @@
         "answer": null,
         "error": "bparameter.unsupported: this build has no dynamic-block parameter model",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "BREAK",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "BREAK",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "BREAKATPOINT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "BREAKATPOINT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -3345,26 +3248,6 @@
         "answer": null,
         "error": "centerreset.unsupported: center marks/centerlines are not modeled, so associativity/reset has nothing to edit",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "CHAMFER",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "CHAMFER",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -4093,27 +3976,6 @@
       "error": null
     },
     {
-      "id": "CONE",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "CONE",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"cone.requires_points: CONE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "CONSTRAINTBAR",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -4382,26 +4244,6 @@
         "answer": null,
         "error": "coordinationmodelattach.unsupported: this build has no Navisworks coordination-model attachment model",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "COPY",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "COPY",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -5048,27 +4890,6 @@
         "accepted": false,
         "answer": null,
         "error": "cvshow.unsupported: NURBS control-vertex editing is not modeled",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "CYLINDER",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "CYLINDER",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"cylinder.requires_points: CYLINDER takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -5933,46 +5754,6 @@
       "error": null
     },
     {
-      "id": "DIMALIGNED",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMALIGNED",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMANGULAR",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMANGULAR",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "DIMARC",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -6035,26 +5816,6 @@
       "error": null
     },
     {
-      "id": "DIMCENTER",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMCENTER",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "DIMCONSTRAINT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -6085,26 +5846,6 @@
       },
       "observed": {
         "command": "DIMCONTINUE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMDIAMETER",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMDIAMETER",
         "expected": "admitted",
         "projectStatus": "已实现",
         "resetFreshAccepted": true,
@@ -6283,26 +6024,6 @@
       "error": null
     },
     {
-      "id": "DIMORDINATE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMORDINATE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "DIMOVERRIDE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -6320,26 +6041,6 @@
         "answer": null,
         "error": "InvalidInput(\"dimoverride.needs_option: the typed form needs an option on the same command line\")",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMRADIUS",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMRADIUS",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -6566,27 +6267,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "DONUT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DONUT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"donut.payload: DONUT needs a Draw2::Donut { center, inner, outer } payload\")",
-        "mode": "named-refusal"
       },
       "error": null
     },
@@ -7118,26 +6798,6 @@
       "error": null
     },
     {
-      "id": "ELLIPSE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ELLIPSE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "-ETRANSMIT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -7217,27 +6877,6 @@
         "accepted": false,
         "answer": null,
         "error": "explan.unsupported: this build has no UCS model; the world +Z plan path is PLAN",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "EXPLODE",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "EXPLODE",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"EXPLODE needs a non-empty selection\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -7451,26 +7090,6 @@
       "error": null
     },
     {
-      "id": "EXTEND",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "EXTEND",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "EXTERNALREFERENCES",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -7665,26 +7284,6 @@
       },
       "observed": {
         "command": "FILL",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "FILLET",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "FILLET",
         "expected": "admitted",
         "projectStatus": "完整实现",
         "resetFreshAccepted": true,
@@ -8677,26 +8276,6 @@
       "error": null
     },
     {
-      "id": "HATCH",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "HATCH",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "-HATCHEDIT",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -9414,26 +8993,6 @@
       "error": null
     },
     {
-      "id": "INSERT",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "INSERT",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "-INSERTCONTENT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -9596,27 +9155,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "JOIN",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "JOIN",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"join.needs_two: JOIN needs at least two selected entities, got 0\")",
-        "mode": "named-refusal"
       },
       "error": null
     },
@@ -11559,26 +11097,6 @@
       "error": null
     },
     {
-      "id": "MIRROR",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "MIRROR",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "MIRROR3D",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -11638,26 +11156,6 @@
         "answer": null,
         "error": "mkshape.unsupported: this build has no SHX shape compiler",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "MLEADER",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "MLEADER",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -12035,26 +11533,6 @@
       "error": null
     },
     {
-      "id": "MTEXT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "MTEXT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "MULTIPLE",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -12382,26 +11860,6 @@
         "answer": null,
         "error": "objectscale.unsupported: this build has no annotative-object model",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "OFFSET",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "OFFSET",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -13742,26 +13200,6 @@
       "error": null
     },
     {
-      "id": "POINT",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "POINT",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "-POINTCLOUDATTACH",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -13989,26 +13427,6 @@
         "answer": null,
         "error": "pointlight.unsupported: no 3D light model",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "POLYGON",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "POLYGON",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -14959,26 +14377,6 @@
       "error": null
     },
     {
-      "id": "RAY",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "RAY",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "RECOVER",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -15913,26 +15311,6 @@
       "error": null
     },
     {
-      "id": "ROTATE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ROTATE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "ROTATE3D",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -16200,26 +15578,6 @@
         "answer": null,
         "error": "savetowebmobile.unsupported: no Autodesk Account (web/mobile) file-exchange model",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "SCALE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "SCALE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -17002,27 +16360,6 @@
       "error": null
     },
     {
-      "id": "SOLID",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "SOLID",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"solid.payload: SOLID needs a Draw2::Solid { points } payload\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "SOLIDEDIT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -17124,47 +16461,6 @@
         "answer": null,
         "error": "spell.unsupported: no spell-check dictionary or model is implemented",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "SPHERE",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "SPHERE",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"sphere.requires_points: SPHERE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "SPLINE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "SPLINE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -17290,26 +16586,6 @@
         "answer": null,
         "error": "stlout.unsupported: STL export is not implemented",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "STRETCH",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "STRETCH",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -18002,26 +17278,6 @@
       "error": null
     },
     {
-      "id": "TEXT",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "TEXT",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "TEXTALIGN",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -18456,27 +17712,6 @@
       "error": null
     },
     {
-      "id": "TORUS",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TORUS",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"torus.requires_points: TORUS takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "TPNAVIGATE",
       "projectStatus": "部分实现",
       "chromeLocal": true,
@@ -18732,26 +17967,6 @@
         "answer": null,
         "error": "InvalidInput(\"trex.payload: TREX needs a Draw2::Trex(mode) payload\")",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TRIM",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "TRIM",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -20163,27 +19378,6 @@
       "error": null
     },
     {
-      "id": "WEDGE",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "WEDGE",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"wedge.requires_points: WEDGE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "WHOHAS",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -20195,26 +19389,6 @@
         "command": "WHOHAS",
         "expected": "admitted",
         "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "WIPEOUT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "WIPEOUT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
         "resetFreshAccepted": true,
         "accepted": true,
         "answer": "{\"accepted\":true}",
@@ -20601,26 +19775,6 @@
         "answer": null,
         "error": "InvalidInput(\"xedges.selection_empty: XEDGES needs at least one selected 3D body\")",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "XLINE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "XLINE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },

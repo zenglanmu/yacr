@@ -78,6 +78,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "DIMORDINATE",
         "wait": 700
       },
@@ -90,6 +93,7 @@
         "assert": {
           "promptContainsAny": [
             "部件位置",
+            "特征点",
             "feature location"
           ]
         }

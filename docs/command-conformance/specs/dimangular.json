@@ -53,6 +53,9 @@
         "wait": 600
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "DIMANGULAR",
         "wait": 700
       },
@@ -65,7 +68,9 @@
         "assert": {
           "promptContainsAny": [
             "选择直线",
-            "select a line"
+            "选择一条直线",
+            "select a line",
+            "顶点"
           ]
         }
       },

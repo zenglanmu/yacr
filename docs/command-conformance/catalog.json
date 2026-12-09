@@ -18,6 +18,8 @@
     "COMMANDLINEHIDE",
     "DOMAIN",
     "DSETTINGS",
+    "DYNMODE",
+    "DYNPROMPT",
     "FILETAB",
     "FILETABCLOSE",
     "FONTS",
@@ -613,7 +615,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Aligns objects with other objects in 2D and 3D.",
       "projectNote": "1 对点移动、2 对点平移+旋转+可选均匀缩放、3 对点平面**刚性**（旋转+平移，不缩放）；退化/非共面/非全等/镜像按名拒绝；3 对点的 3D 平面旋转属全局范围",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -913,7 +915,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Evenly distributes object copies in a circular pattern around a center point or axis of rotation.",
       "projectNote": "独立、非关联副本；角度步长改为 AutoCAD 规则：半圈 `fill/(items−1)`、整圈 `fill/items`；负 fill 支持；关联编辑未建模",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -925,7 +927,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Distributes object copies into any combination of rows, columns, and levels.",
       "projectNote": "独立、非关联副本；**有符号行/列间距**（负值向负方向阵列）；`Levels`/网格 `angle` 无工具参数通道；`Path`/关联编辑未建模",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -1477,7 +1479,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a block definition from selected objects.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -1621,7 +1623,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a 3D solid box.",
       "projectNote": "完整实现：显式两点 + typed Cube/Center+corner/Length（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；一条事务/一步撤销；交互提示属 ADR 全局范围。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -1645,7 +1647,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Breaks the selected object between two points.",
       "projectNote": "两断点 + `F` 首点覆盖；`LINE`/`ARC`/`CIRCLE`/`SPLINE`/整椭圆/**椭圆弧**/`LWPOLYLINE`；圆→弧；第二点可投影；**无多段打断**（AutoCAD 无此模式）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -1657,7 +1659,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Breaks the selected object into two objects at a specified point.",
       "projectNote": "交互工具：拾取对象后指定断点（断点可投影）；LINE/ARC/CIRCLE/整椭圆与椭圆弧/开放 SPLINE/开放或闭合 LWPOLYLINE；开放曲线拆两段，闭合环在断点开成单段整圈弧；闭合 SPLINE 与其它非曲线种类按名拒绝；一条事务/一步撤销",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -1969,7 +1971,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Bevels or chamfers the edges of two 2D objects or the adjacent faces of a 3D solid.",
       "projectNote": "`Distance`/`Angle`/`Method`/`Trim`/No-Trim/`Polyline` 全顶点；双零距离/角度=仅延伸相交；`Angle=0` 且距离>0 按名拒绝；`Multiple`/命令内 `Undo` 属逐选项提示全局范围；负距离按名拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -2365,7 +2367,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a 3D solid cone.",
       "projectNote": "完整实现：显式三点 + typed 底面 Radius/Diameter/2P + Top radius（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；上下半径相等按 `cone.equal_radii` 拒绝；一条事务/一步撤销。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -2533,7 +2535,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Copies objects a specified distance in a specified direction.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -2917,7 +2919,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a 3D solid cylinder.",
       "projectNote": "完整实现：显式三点 + typed 底面 Radius/Diameter/2P（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；一条事务/一步撤销；交互提示属 ADR 全局范围。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3421,7 +3423,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates an aligned linear dimension.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3433,7 +3435,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates an angular dimension.",
       "projectNote": "两线形式与三点形式都由同一交互工具捕获：首步为混合步（拾线**或**给顶点），首次捕获决定形式，另一种捕获按 `dimangular.capture.mixed` 拒绝；弧位置拾取选择被测扇区；退化/共线/离面/顶点位置/缺当前层按名拒绝；一条事务/一步撤销",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3481,7 +3483,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates the non-associative center mark or the centerlines of circles and arcs.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3517,7 +3519,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a diameter dimension for a circle or an arc.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3637,7 +3639,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates ordinate dimensions.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3661,7 +3663,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a radius dimension for a circle or an arc.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3805,7 +3807,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a filled circle or a wide ring.",
       "projectNote": "类型化 `DONUT <cx> <cy> <inner> <outer>`；用 SOLID 三角网格路径建填充圆盘（inner=0）或环（inner>0）；一条事务/一步撤销；无中心拾取提示",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4117,7 +4119,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates an ellipse or an elliptical arc.",
       "projectNote": "轴端点整椭圆；payload 新增 **弧模式**（`start`/`sweep`，≤一圈）与**绕长轴旋转**（`normal` + `ratio·cos R` 的 DXF 投影规则）；点击臂仍只产整椭圆",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4189,7 +4191,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Breaks a compound object into its component objects.",
       "projectNote": "一层分解；标注→线/弧/箭头网格/文字、多重引线→引线/样条/箭头网格/MTEXT、非均匀块可表示子集；`EXPLMODE`/`EXPMODE` 会话开关真实门控；其余种类按名拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4321,7 +4323,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Extends objects to meet the edges of other objects.",
       "projectNote": "目标 LINE/ARC/**ELLIPSE（含椭圆弧）**/**开放 SPLINE（沿端点切线直线延伸：追加 degree+1 共线控制点与新端节点，C0/G1，不重拟合、不改源参数化）**；弧可超过半圈（至整圈前）；闭合样条/非钳制端点/无前方交点/非共面边界具名拒绝；CIRCLE/整椭圆/折线/INSERT/HATCH 目标按名拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4441,7 +4443,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Rounds or fillets the edges of two 2D objects or the adjacent faces of a 3D solid.",
       "projectNote": "`R>0`：LINE/ARC/CIRCLE/ELLIPSE/SPLINE 任意两两组合（SPLINE 精确子曲线修剪），插入一段相切 ARC；`R=0`：全部平面对（含 CIRCLE↔CIRCLE 双圆→拾取侧弧）只修剪不插入；一条事务/一步撤销；`Multiple`/`Undo`/多解循环属全局交互范围。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5017,7 +5019,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Fills an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill.",
       "projectNote": "整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器）、实时预览与图案选择对话框",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5437,7 +5439,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Displays the Blocks palette, which you can use to insert blocks and drawings into the current drawing.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5545,7 +5547,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Joins the endpoints of linear and curved objects to create a single object.",
       "projectNote": "混合 LINE/ARC/多段线/SPLINE/椭圆弧精确焊接为有理 B 样条；`JOIN CLOSE` 的混合 SPLINE 置 `closed` 标志（DXF 70 bit 1 往返）；链端不重合/有间隙按名拒绝，不桥接；一条事务/一步撤销。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6661,7 +6663,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a mirrored copy of selected objects.",
       "projectNote": "`MIRRTEXT=0`/`1` 可读镜像与真反射（字形镜像位 + 半转）、`MIRROR ERASE YES/NO`、标注重合成；文字镜像位随 `.ymodel` minor 15 与 DXF/DWG 往返；无镜像表示的种类按名拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6709,7 +6711,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a multileader object.",
       "projectNote": "单簇/单线/2 顶点/**仅直线**；**创建选项 `DOGLEG <len>`、`DOGLEGANGLE <deg>`、`ATTACH <1-3> <0-10>` 已实现**（落库到组 `40`/`11`/`179`/`173`/`171`/`174`，经唯一派生规则 `created_with_options`，DXF 往返）；狗腿/箭头/字高默认取 `Standard` 样式表|单簇/单线/2 顶点输入/仅直线；**创建选项** `DOGLEG`/`DOGLEGANGLE`/`ATTACH`/`STYLE <name>`/`TEXTANGLE HORIZONTAL|PARALLEL|OPTIMIZED`（`174` 实体覆盖 + `175` 样式继承，掩码 `0x2000`）**与无内容创建**（`172 = 0`）全部实现并 DXF 往返；默认值与旧写入器逐字节相同（`174/175 = 1`、掩码 0）|单簇/单线/2 点输入；创建选项 `DOGLEG`/`DOGLEGANGLE`/`ATTACH`/`STYLE <name>`/`TEXTANGLE HORIZONTAL|PARALLEL|OPTIMIZED`（实体 `174` + 样式 `175` + 掩码 `0x2000`）与**四种内容类型** `CONTENT MTEXT\\|BLOCK <name>\\|TOLER",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6949,7 +6951,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a multiline text object.",
       "projectNote": "两角宽度模型；无行距/分栏/背景填充",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7153,7 +7155,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates concentric circles, parallel lines, and parallel curves.",
       "projectNote": "`Through`/`Erase`/`Layer`/`Multiple`(单步)/固定距离；椭圆与椭圆弧→**样条**；`OFFSETGAPTYPE` Sharp/Fillet/Chamfer（含闭合环全部 wrap 角）；闭合环自交拒绝；开放折线远端自交未检查（AutoCAD 未文档化）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7897,7 +7899,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a point object.",
       "projectNote": "单点 + **payload 多点 `Multiple`**（n 个 `AcDbPoint`，一条事务/一步撤销）；交互重复捕获（Exact(1)）未接线",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8041,7 +8043,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates an equilateral closed polyline.",
       "projectNote": "默认内接 + 外切多词选择子；`Edge` 法与数字半径无输入通道；边数取会话 `POLYSIDES`",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8545,7 +8547,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a linear object that starts at a point and continues to infinity.",
       "projectNote": "两点创建，但落库为裁剪到模型包围盒的有限线段",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9097,7 +9099,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Rotates objects around a base point.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9265,7 +9267,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Enlarges or reduces selected objects, keeping the proportions of the object the same after scaling.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9721,7 +9723,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates solid-filled triangles and quadrilaterals.",
       "projectNote": "3-4 个 `x,y` 点 → 两三角 `Mesh`（`AcDbSolid`），一条事务/一步撤销；导出写**真类记录**：`SOLID`→`0/SOLID`、`TRACE`→`0/TRACE`（均 `100/AcDbTrace`，10/11/12/13 边界序、三角重复 13），类溯源由导入器 `Solid::is_trace` 给出并有导入→导出→再导入（DXF/DWG 双路径）往返测试|5+ 点/逐点颜色/不在 `+Z` 共面/异三角化 → 保留 polyface 并在 `export.converted.mesh` 里注明类；无厚度/挤出",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9793,7 +9795,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a 3D solid sphere.",
       "projectNote": "完整实现：显式两点 + typed Diameter/2P（2P 保留自身 z）→ `AcDb3dSolid`；一条事务/一步撤销；交互提示属 ADR 全局范围。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9805,7 +9807,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a smooth curve that passes through or near a set of fit points, or that is defined by the vertices in a control frame.",
       "projectNote": "fit 点法 + **CV 法**（degree 2/3，显式或简写 knots/weights）；`Close`/`Tangency`/`Knots` 参数化/`Object` 未建模",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9889,7 +9891,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Stretches objects crossed by a selection window or polygon.",
       "projectNote": "交叉矩形/多边形/自由手绘 lasso 的**交互捕获**都接线到同一 planner（`stretchWindow` 0/1/2）；even-odd 包含；退化/未闭合环具名拒绝；一条事务/一步撤销；`MULTILEADER` 整命令拒绝。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10297,7 +10299,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a single-line text object.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10537,7 +10539,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a donut-shaped 3D solid.",
       "projectNote": "完整实现：显式三点 + typed plan ring Radius/Diameter/2P + tube Radius/Diameter/2P（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；次半径须小于主半径；一条事务/一步撤销。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10693,7 +10695,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Trims objects to meet the edges of other objects.",
       "projectNote": "目标是 `LINE`/`ARC`/`CIRCLE`/`SPLINE`/`ELLIPSE`（含椭圆弧）/`LWPOLYLINE`（开放/闭合，bulge 保留为精确子弧）/**`HATCH`（单边界环，保留窗口沿直线切边闭合，保留 id/图层/空间/绘制顺序/显示状态/平面/样式/填充/种子/图案原点）**；拾取投影所在的段保留（本项目 TRIM 语义，见 `docs/drawing-edit.md` §3）；边界折线/样条采样。**按名拒绝**：`INSERT`（块参照只存摆放，成员是共享定义的行，切开等于改写所有实例 —— `trim.target_insert`）、`MESH`/`OPAQUE`/`COMPOUND`、HATCH 多环（`trim.hatch_nested_loops`）/曲线切边（`trim.hatch_cut_not_closable`）/倾斜含弧环（`trim.hatch_nonplanar_loop`）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -11509,7 +11511,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a 3D solid wedge.",
       "projectNote": "完整实现：显式三点 + typed Cube/Center+corner/Center+Length/Length（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；高面固定在最小 x 一侧；一条事务/一步撤销。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -11533,7 +11535,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a wipeout object, and controls whether wipeout frames are displayed in the drawing.",
       "projectNote": "`Frames ON|OFF|DISPLAY` 与系统变量拼写 `WIPEOUTFRAME 0|1|2`（同一 setter；`SETVAR WIPEOUTFRAME` 读写；越界 `wipeoutframe.out_of_range`）；`Polyline`/`Erase Polyline`；边框在 mask fill 之后以 Always-depth 绘制；**矢量出图按页面背景 flood**：普通遮罩在几何之后按 draw order 填充，`inverted` 用「页面环 + 边界环」的多环 even-odd 补集（SVG `fill-rule=\"evenodd\"`、PDF `f*`）；已有遮罩沿边界可拾取并可 `ERASE`/`MOVE`；一条事务/一步撤销|**全局范围**：`FRAME` 本身（图像/xref/PDF 边框显示模型不存在，`WIPEOUTFRAME` 是本构建的建模拼写）；遮罩的选择/悬停高亮（渲染器 flag 表只解析 GPU pick key，遮罩是 `MaskBatch`，引擎如实报 `flags.unresolved`）；遮罩顶点 grip 拖拽；`inverted` 只能导入/显示/出图，创建路径不产出；遮罩跨图纸视口窗口时不按窗口裁剪（`representation.viewport_clip_partial`）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -11749,7 +11751,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a construction line of infinite length.",
       "projectNote": "两点创建，但落库为裁剪到模型包围盒的有限线段",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

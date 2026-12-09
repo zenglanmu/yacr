@@ -1,0 +1,25 @@
+{
+  "id": "SOLID",
+  "displayName": "SOLID",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm",
+    "title": "SOLID（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "solid.create",
+      "title": "Four typed corners create one solid-filled quad",
+      "doc": "“创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。",
+      "check": {
+        "kind": "workflow",
+        "command": "SOLID",
+        "commandLine": "SOLID 0,0 10,0 10,10 0,10",
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}
