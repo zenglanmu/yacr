@@ -67,6 +67,57 @@ pub(crate) fn tail(body: &[(i32, String)]) -> &[(i32, String)] {
 pub(crate) fn hex(body: &[(i32, String)], code: i32) -> u64 {
     u64::from_str_radix(value(body, code).expect("handle group"), 16).expect("hex handle")
 }
+/// The `(name, handle)` entries of the DICTIONARY stored under `dictionary` in
+/// the root dictionary. A DXF writer emits a dictionary entry as group 3 (the
+/// key) followed by its 350/360 handle.
+pub(crate) fn dictionary_entries(
+    records: &[(String, Vec<(i32, String)>)],
+    dictionary: &str,
+) -> Vec<(String, u64)> {
+    let handle = records
+        .iter()
+        .filter(|(name, _)| name == "DICTIONARY")
+        .find_map(|(_, body)| {
+            let mut pending: Option<&str> = None;
+            for (code, value) in body {
+                match *code {
+                    3 => pending = Some(value.trim()),
+                    350 | 360 => {
+                        if let (Some(name), Ok(handle)) =
+                            (pending, u64::from_str_radix(value.trim(), 16))
+                        {
+                            if name == dictionary {
+                                return Some(handle);
+                            }
+                        }
+                        pending = None;
+                    }
+                    _ => pending = None,
+                }
+            }
+            None
+        })
+        .unwrap_or_else(|| panic!("{dictionary} dictionary entry"));
+    let body = records
+        .iter()
+        .find(|(name, body)| name == "DICTIONARY" && hex(body, 5) == handle)
+        .map(|(_, body)| body)
+        .unwrap_or_else(|| panic!("{dictionary} dictionary record"));
+    let mut entries = Vec::new();
+    let mut pending = None;
+    for (code, value) in body {
+        if *code == 3 {
+            pending = Some(value.trim().to_string());
+        } else if *code == 350 || *code == 360 {
+            if let Some(name) = pending.take() {
+                if let Ok(handle) = u64::from_str_radix(value.trim(), 16) {
+                    entries.push((name, handle));
+                }
+            }
+        }
+    }
+    entries
+}
 /// The nested `LEADER_LINE{ … }` bodies, in written order.
 pub(crate) fn leader_lines(body: &[(i32, String)]) -> Vec<Vec<(i32, String)>> {
     let mut out = Vec::new();
@@ -168,7 +219,16 @@ pub(crate) fn the_override_mask_and_style_handle_are_written_verbatim_in_the_tai
         .iter()
         .find(|style| hex(style, 5) == style_handle)
         .expect("the entity's style handle resolves to an emitted record");
-    assert_eq!(value(target, 3), Some("Standard"));
+    // Group 3 is the description (empty for Standard); the name is the
+    // ACAD_MLEADERSTYLE dictionary key.
+    assert_eq!(value(target, 3), Some(""));
+    assert_eq!(
+        dictionary_entries(&all, "ACAD_MLEADERSTYLE")
+            .into_iter()
+            .find(|(_, handle)| *handle == style_handle)
+            .map(|(name, _)| name),
+        Some("Standard".to_string())
+    );
 
     // A zero mask is still written (never omitted).
     let (zero_bytes, _) = export_one(SemanticGeometry::MultiLeader(Box::new(multileader(
@@ -306,7 +366,11 @@ pub(crate) fn classes_entries_carry_the_exact_names_and_flags() {
     assert_eq!(value(entity_class, 2), Some("AcDbMLeader"));
     assert_eq!(value(entity_class, 3), Some("ACDB_MLEADER_CLASS"));
     assert_eq!(value(entity_class, 90), Some("1025"), "proxy flags (U-5)");
-    assert_eq!(value(entity_class, 91), Some("0"), "instance count (U-5)");
+    assert_eq!(
+        value(entity_class, 91),
+        Some("1"),
+        "instance count: the writer now counts the emitted entity"
+    );
     assert_eq!(value(entity_class, 280), Some("0"), "was-zombie (U-5)");
     assert_eq!(value(entity_class, 281), Some("1"), "is-an-entity");
 
@@ -317,7 +381,11 @@ pub(crate) fn classes_entries_carry_the_exact_names_and_flags() {
     assert_eq!(value(style_class, 2), Some("AcDbMLeaderStyle"));
     assert_eq!(value(style_class, 3), Some("ACDB_MLEADERSTYLE_CLASS"));
     assert_eq!(value(style_class, 90), Some("4095"));
-    assert_eq!(value(style_class, 91), Some("0"));
+    assert_eq!(
+        value(style_class, 91),
+        Some("1"),
+        "the emitted Standard record"
+    );
     assert_eq!(value(style_class, 280), Some("0"));
     assert_eq!(value(style_class, 281), Some("0"), "not an entity");
 
@@ -348,13 +416,23 @@ pub(crate) fn one_style_record_per_distinct_name_is_shared_by_both_entities() {
 
     let styles = bodies(&all, "MLEADERSTYLE");
     assert_eq!(styles.len(), 2, "Standard plus one deduped 'Test' record");
-    let style_position = |wanted: &str| {
-        all.iter()
-            .position(|(name, body)| name == "MLEADERSTYLE" && value(body, 3) == Some(wanted))
+    let entries = dictionary_entries(&all, "ACAD_MLEADERSTYLE");
+    assert_eq!(entries.len(), 2, "{entries:?}");
+    let handle_of = |wanted: &str| {
+        entries
+            .iter()
+            .find(|(name, _)| name == wanted)
+            .map(|(_, handle)| *handle)
             .unwrap_or_else(|| panic!("{wanted} record"))
     };
-    let standard_position = style_position("Standard");
-    let test_position = style_position("Test");
+    let style_position = |handle: u64| {
+        all.iter()
+            .position(|(name, body)| name == "MLEADERSTYLE" && hex(body, 5) == handle)
+            .unwrap_or_else(|| panic!("MLEADERSTYLE {handle:X} record"))
+    };
+    let test_handle = handle_of("Test");
+    let standard_position = style_position(handle_of("Standard"));
+    let test_position = style_position(test_handle);
     // Standard is emitted first (the document already owns its low handle).
     assert!(
         standard_position < test_position,
@@ -362,7 +440,7 @@ pub(crate) fn one_style_record_per_distinct_name_is_shared_by_both_entities() {
     );
 
     let test = &all[test_position].1;
-    let test_handle = hex(test, 5);
+    assert_eq!(hex(test, 5), test_handle);
     let emitted: Vec<u64> = bodies(&all, "MULTILEADER")
         .iter()
         .map(|body| hex(tail(body), 340))

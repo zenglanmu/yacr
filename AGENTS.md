@@ -26,7 +26,7 @@ ADR 0027。
 1. 默认不改依赖源码、不加 Cargo patch。确需补丁时**只允许 `acadrust` 与 `rvt`**，必须固定
    版本/revision 或仓库内固定路径，并分别在 `docs/acadrust-patches.md`（ADR-0031）/
    `docs/rvt-patches.md`（ADR-0035）登记；`check-architecture.py` 强制这两份台账。其它任何
-   patch 表/键仍拒绝。当前状态：上游 `acadrust` 0.6.8 **未修改**（实验性 DWG 导出用上游
+   patch 表/键仍拒绝。当前状态：上游 `acadrust` 0.6.9 **未修改**（实验性 DWG 导出用上游
    `DwgWriter`）；`rvt` **0.27.0 未修改**（crates.io 精确固定，启用 `unstable-research`
    以暴露 `rvt::research`；`vendor/rvt` 与透明度补丁已于 2026-12-03 移除，见 ADR-0035
    与 `docs/rvt-patches.md` 的关闭记录）。
@@ -63,7 +63,7 @@ ADR 0027。
 
 ## 分层与边界（`scripts/check-architecture.py` 强制）
 
-唯一依赖：`cad-render-wgpu` → wgpu；`cad-connector-acadrust` → acadrust（0.6.8，当前未修改；如需补丁
+唯一依赖：`cad-render-wgpu` → wgpu；`cad-connector-acadrust` → acadrust（0.6.9，当前未修改；如需补丁
 只允许 acadrust 且必须在 `docs/acadrust-patches.md` 登记，见 ADR-0031）；
 `cad-connector-rvt` → rvt（0.27.0，**未修改**；`unstable-research` 只暴露 research 目录，
 不改变导入路径，见 ADR-0035 与 `docs/rvt-patches.md` 的关闭记录）。

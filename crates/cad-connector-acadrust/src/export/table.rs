@@ -23,9 +23,10 @@
 //!   plain TABLE entity — so a palette colour round-trips exactly and a true
 //!   colour canonicalises to the nearest palette entry, which the conversion
 //!   reason names. A per-border line **type** is not modelled at all;
-//! * a cell's border double-line spacing and border type have no per-cell group
-//!   in the writer this build links against (it emits no per-cell `GRIDFORMAT`),
-//!   so they re-resolve from the style object on re-import.
+//! * a cell's border double-line spacing and border type ride acadrust's
+//!   companion `TABLECONTENT` object (0.6.9 writes one beside every
+//!   `ACAD_TABLE` it exports and derives it from the entity record), so they
+//!   round-trip through that object rather than the entity's own legacy groups.
 //!
 //! A block-embedded table is written at its placed coordinates: the accumulated
 //! INSERT transform is applied through [`cad_db::transform_geometry`]
@@ -53,7 +54,7 @@ mod table_style_record;
 #[path = "table_tests.rs"]
 mod tests;
 pub(crate) use reason_content_kinds::{
-    emit_table, emit_table_content, ensure_table_style, existing_table_style_handle,
+    apply_cell_margins, emit_table, ensure_table_style, existing_table_style_handle,
     table_needs_content, table_style_dictionary, text_style_handle, RowTextStyle,
     REASON_CELL_APPEARANCE, REASON_CELL_GRID, REASON_CELL_LINEWEIGHT, REASON_CONTENT_KINDS,
     REASON_STYLE_TEXT_LOSSES,

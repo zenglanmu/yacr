@@ -386,9 +386,13 @@ fn the_grid_format_margins_and_border_type_round_trip() {
 }
 
 #[test]
-fn a_table_without_the_new_fields_writes_no_table_content_object() {
-    // No margin, no doubled border, no name/description: the file must keep
-    // exactly the pre-channel shape, so nothing is written beside the entity.
+fn a_table_without_the_extra_fields_writes_a_bare_table_content_mirror() {
+    // No margin, no doubled border, no name/description. acadrust 0.6.9 writes
+    // one `TABLECONTENT` object beside every `ACAD_TABLE` for R2007+ DXF and
+    // links it through the table's extension dictionary; with nothing extra to
+    // carry, that object is a bare mirror of the entity (no CELLMARGIN block,
+    // empty name/description; a zero-spacing GRIDFORMAT block may still follow
+    // the cell's legacy border visibility).
     let source = TableGeometry::from_import(TableParts {
         frame: TableFrame::default(),
         columns: vec![TableColumnGeometry {
@@ -408,16 +412,38 @@ fn a_table_without_the_new_fields_writes_no_table_content_object() {
         .expect("reader")
         .read()
         .expect("written DXF parses");
+    let contents: Vec<_> = document
+        .objects
+        .values()
+        .filter_map(|object| match object {
+            ObjectType::TableContent(content) => Some(content),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        contents.len(),
+        1,
+        "acadrust writes exactly one TABLECONTENT mirror"
+    );
+    let content = contents[0];
+    assert!(content.name.is_empty());
+    assert!(content.description.is_empty());
     assert!(
-        !document
-            .objects
+        content
+            .rows
             .iter()
-            .any(|(_, object)| matches!(object, ObjectType::TableContent(_))),
-        "an unset table writes no TABLECONTENT object"
+            .all(|row| row.cells.iter().all(|cell| cell
+                .style
+                .as_ref()
+                .is_none_or(|style| style.margin_override_flags == 0))),
+        "a bare mirror carries no CELLMARGIN override"
     );
     let text = String::from_utf8_lossy(&bytes).to_string();
+    // A cell's legacy border visibility still writes a GRIDFORMAT block, but
+    // with no doubled border its spacing is zero; a margin override would add
+    // a CELLMARGIN block, which an unset table must not have.
     assert!(
-        !text.contains("CELLMARGIN_BEGIN") && !text.contains("GRIDFORMAT_BEGIN"),
-        "an unset table writes no CELLMARGIN/GRIDFORMAT block"
+        !text.contains("CELLMARGIN_BEGIN"),
+        "an unset table writes no CELLMARGIN block"
     );
 }

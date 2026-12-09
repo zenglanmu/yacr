@@ -761,27 +761,56 @@ P5a 让标注成为一级域实体并迁入两分支导入 + 导出；**P5b** �
 | i18n | P5b **0 新键**；P5c **+9 键** | P5b **无 UI 表面**（无命令/面板/状态投影），诚实计数为**零**（计划里 P5c 行写的 "+ i18n" 指 **P5b**）；**P5c** 新增 9 键：`tool.prompt.dim.{origin_first,origin_second,location_linear,location_aligned,ready}`、`tool.draw.{dimlinear,dimaligned}`、`draw.kind.{dimlinear,dimaligned}` |
 
 
-## acadrust 依赖能力（0.6.8）
+## acadrust 依赖能力（0.6.9）
 
-`acadrust` 已由 0.5.5 → 0.6.3 → 0.6.5 → **0.6.8**（features `serde` + `import`，registry `rsproxy`；
+`acadrust` 已由 0.5.5 → 0.6.3 → 0.6.5 → 0.6.8 → **0.6.9**（features `serde` + `import`，registry `rsproxy`；
 上游代码**未修改**、当前没有 `[patch]`；如确需补丁，只允许 `acadrust` 且必须固定版本/revision 并在
 `docs/acadrust-patches.md` 登记，`scripts/check-architecture.py` 强制该台账——见 ADR-0031）。
 `cad-connector-acadrust` 是唯一消费方；`cad-proxy` 不依赖 acadrust，只消费原始字节。下表为源码核对后的能力增量，「本项目处理」一列说明 yacr 当前的读取/建模，不改变任何
-Unsupported 语义。**0.6.5 → 0.6.8 的差异**单列在表后的「0.6.8 增量」小节；只有被我们**实际执行**过的
-能力才写"已接入/已验证"，其余明确标注"上游已提供、本项目未消费"。
+Unsupported 语义。**0.6.8 → 0.6.9 的差异**单列在表后的「0.6.9 增量」小节（更早的 0.6.5 → 0.6.8
+另列）；只有被我们**实际执行**过的能力才写"已接入/已验证"，其余明确标注"上游已提供、本项目未消费"。
 
-| 能力 | acadrust 0.6.8 | 本项目处理 |
+| 能力 | acadrust 0.6.9 | 本项目处理 |
 |---|---|---|
 | STYLE xdata 字体面 | **支持（已类型化）**：`TextStyle.true_type_font` / `true_type_font_flags`；DXF 读 `1001 ACAD`/`1000`，DWG 经 `io/dwg/typeface_eed.rs` 按 APPID 名解析 | 已接入字体解析，链为 `类型化 true_type_font > group 3/4 声明字体 > 字节扫描`（`read_styles` 对 DXF/DWG 统一，DWG 经此通道自动生效）；字节扫描自身仍不覆盖 group 3/4 |
 | LAYOUT `group 72`/`group 73` | **支持**：`read_layout`/`read_plot_settings` 映射到 `Layout.plot_paper_units`/`plot_rotation` | `record_from_layout` 直接读取这两个字段；标准纸名带单位记号时仍优先用纸名（不伪造），仅当文件未声明旋转时才按视口范围推断 |
-| plot-style 解析值 | **不支持**：`PlotSettings` 只有 `current_style_sheet` 与标志，无颜色/线宽/alpha；引用名已类型化（0.6.8 未变） | 显式 Unsupported：`cad-connector-acadrust::plot` 读取 `current_style_sheet`/`Layout.plot_style_sheet` 与非缺省 shade plot，各产出 `import.plot_style_unsupported`/`import.shade_plot_unsupported` 诊断；颜色/线宽/alpha 仍不应用（`docs/render-order.md`、`docs/plot.md`） |
-| 代理记录 opcode | **不支持（0.6.8 未变）**：`proxy_graphics.rs` 与 0.6.5 **逐字节相同**，仅 FillOff(21, 空 payload)/UnicodeText(36)/Unknown | 显式 Unsupported：仅证据支持的记录被解码，其余保留原字节（`docs/proxy-support.md`） |
+| plot-style 解析值 | **不支持**：`PlotSettings` 只有 `current_style_sheet` 与标志，无颜色/线宽/alpha；引用名已类型化（0.6.9 字段集未变；CTB/STB `resolve_lineweight` 的差一修复见增量小节） | 显式 Unsupported：`cad-connector-acadrust::plot` 读取 `current_style_sheet`/`Layout.plot_style_sheet` 与非缺省 shade plot，各产出 `import.plot_style_unsupported`/`import.shade_plot_unsupported` 诊断；颜色/线宽/alpha 仍不应用（`docs/render-order.md`、`docs/plot.md`） |
+| 代理记录 opcode | **不支持（0.6.9 仍未变）**：`proxy_graphics` 在 0.6.9 拆成 `records`/`checked` 子模块并新增校验 API，但记录 opcode 仍只有 FillOff(21, 空 payload)/UnicodeText(36)/Unknown | 显式 Unsupported：仅证据支持的记录被解码，其余保留原字节（`docs/proxy-support.md`） |
 | DWG xdata（实体/对象） | **部分**：实体 EED 仅在 APPID 句柄经 `document.app_ids` 解析时解码，否则保留 `raw_dwg_eed`。**0.6.8 起对象 EED 可读**：`CadDocument::object_xdata(handle) -> Option<&ExtendedData>` 公开，另有 `set_object_xdata_record`/`remove_object_xdata_record`（0.6.5 的 `document.object_xdata` 字段是 crate-private） | 实体 xdata 仍为显式 Partial（未解码 EED 保留原字节，不猜测）。**对象 EED 已读入报告（2026-11-03）**：`ImportReport.object_xdata: Vec<ObjectXdataApplication>`（按应用名排序、`objects` 为“携带该应用的**对象数**”，同一对象重复记录不重复计数）+ 一条 `xdata.object_ignored` 诊断（最多列 5 个应用名）。**只报告、不应用**到几何/图层/任何导入状态 |
-| DXF 已知实体上的未知码 | **不支持（0.6.8 未变）**：未知码不保留；`EntityCommon.raw_record` 仍只由 DWG 读取器填充 | 显式 Unsupported；DWG 侧 `raw_record`（可变访问即失效）与 `layer_handle` 本项目仍未使用 |
+| DXF 已知实体上的未知码 | **不支持（0.6.9 仍未变）**：未知码不保留；`EntityCommon.raw_record` 在 0.6.9 仍只由 DWG 读取器填充 | 显式 Unsupported；DWG 侧 `raw_record`（可变访问即失效）与 `layer_handle` 本项目仍未使用 |
 | UnknownEntity 原始数据 | 不变（仅 `Entity` trait 形状改变） | 现有 raw 保留路径不变 |
 | **ACAD Architecture（AEC）实体** | **新支持（0.6.8）**：`ExtendedEntityData::Arch(ArchEntityData)`；`classes::arch` 提供 `ArchKind`（wall/door/window/stair/space/…）、**已解码的 `profiles: Vec<Vec<Vector3>>`（世界坐标，取自 proxy-graphics 预览）**、`DecodedAec`（`decode()`：placement/strings/handles）、`straight_wall_geometry()`（仅 AC1032 `AEC_WALL` 的直墙帧）、以及创建/编辑 API | **已接入读取（2026-11-03）**：① **直墙优先用原生参数**——`straight_wall_geometry()`（仅 AC1032 DWG 且类体为直墙参数布局的 `AEC_WALL`）存在时，用 `continuous_wall_outline([start, end], width)` 画**闭合定向轮廓**（矩形足迹），具名声明“高度不画、开洞不切、共享端点不做 miter（每段方头）”；② 否则每个 ≥2 点的 profile 画成**开放折线**（编码记录本身没有闭合标志；首尾重合的开放折线与闭合轮廓渲染等价，不臆造 `closed`），恒 `Partial` 并声明“只有 proxy-graphics 预览轮廓；开洞、3D 体量、类参数与样式对象未建模”；③ 无原生几何且无 profile ⇒ `Opaque` + `Partial` 具名原因。**不消费**创建/编辑/连续墙链级 miter |
 | 导入资源上限 | **新支持（0.6.8）**：`DwgReadOptions` 新增 `max_mesh_faces` / `max_mesh_face_indices` / `max_decompressed_bytes`（默认全 `None`） | **已接入（2026-11-03）**：`ImportLimits` 新增同三字段（`Option<usize>`，默认全 `None`），经 `dwg_read_options()` 逐字传入 DWG 读取器。默认 `None` = acadrust 自身行为，因此**不静默改变**接受/拒绝；宿主设 `Some(n)` 才收紧。**证据边界**：契约测试只证明选项透传，未用带 MESH 的 DWG 验证截断语义 |
 
+
+### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
+
+升级由 `Cargo.toml`/`Cargo.lock` 完成（`acadrust 0.6.9`，features 仍为 `serde` + `import`；无
+`[patch]`、未改上游）。0.6.9 的主要新增面是 `render`/`export` 特性下的显示编译、GLB 与
+`io::interchange`；本仓库**没有启用这两个特性**，因此它们不参与本项目的编译。下方只列与该
+feature 集相交、且经过源码核对的变更：
+
+| 变更 | acadrust 0.6.9 行为 | 对 yacr 的影响 |
+|---|---|---|
+| **MULTILEADER 文字附着点** | `TextAttachmentPointType` 由 `Left/Center/Right`(1..3) 扩为 `TopLeft`..`BottomRight`(1..9)；`From<i16>` 不再把 4..9 折成 Center。实体组 179 / 上下文组 171 保存 MTEXT 附着点 | **保真度提高**：域内 `MLeaderText::attachment_point` 本来就是 AutoCAD 的 1..9 码，0.6.8 会让 4..9 在导入时折叠成 2，0.6.9 起逐个值往返。新增契约测试遍历 1..=9（`tests_multileader_line_edit_roundtrip`） |
+| **MLEADERSTYLE 名称/描述** | 写出器把组 3 改为 **description**（名称是 `ACAD_MLEADERSTYLE` 字典键，不再写进组 3）；读取器新增 `name_mleader_styles_from_dictionary`，按字典键回填名称 | 导出仍以字典键写入样式名（`ensure_style_record` 不变）；**描述现在可往返**（0.6.8 读回时名称与描述都被组 3 覆盖）。原始 DXF 字节断言改为“组 3 = 描述、名称查字典”，类实例计数见下一行 |
+| **CLASSES 实例计数** | DXF 写出器在写 CLASSES 前统计实际实例（`class_instance_counts`），组 91 不再沿用存储的 0 | **导出字节变化**：有 1 个 MULTILEADER 时组 91 = 1（此前 0）。测试改为断言实际计数；这不是 yacr 的实体计数逻辑 |
+| **TABLECONTENT / TABLEGEOMETRY 往返（DXF ≥ AC1021）** | 写出器为每个 `ACAD_TABLE` 确保扩展字典 `ACAD_XREC_ROUNDTRIP` → XRecord → 组 360 内容对象 / 组 361 几何对象，并在根字典写 `ACDB_RECOMPOSE_DATA`；内容对象从**实体记录本身**派生。读取器按该链路恢复并合并回实体 | **导出实现调整**：边距覆盖改写到实体自己的 cell style（`apply_cell_margins`），不再手工插入孤立的 `TABLECONTENT` 对象（0.6.9 会用实体内容覆盖它）。**导入**先按扩展字典 → XRecord → 360 找内容对象，找不到再回退旧的 owner 匹配。单元格边距测试恢复往返 |
+| **TABLECONTENT 总是写出** | 只要 DXF ≥ AC1021，每个表都会得到一个内容对象；没有额外字段时它是实体的**裸镜像**（无 CELLMARGIN、无名称/描述） | 旧契约“未设置时完全不写对象”作废；测试改为“恰有一个裸镜像对象、无 CELLMARGIN 块”。报告仍只在有边距/双线/链接数据时才声明 `REASON_CELL_GRID` |
+| **表格边/边框标志** | `CellEdgeFlags` 增加 `grid_line_type()`/`from_grid_line_type()`：R2010 值 0x20 = right、2 = inside horizontal（此前读取按位直取） | 读取器现在把 0x20 映射回 RIGHT；导出仍写 `grid_line_type()`，边距/双线往返测试钉住 |
+| **TABLESTYLE 描述** | `write_table_style` 写组 3（description），读取器读回 | **描述现在往返**；`REASON_STYLE_TEXT_LOSSES` 收窄为“样式双线边框间距仍不写”。`TABLESTYLE` 的三组行值集不变 |
+| **DWG 读取选项** | `DwgReadOptions` 新增 `max_section_bytes`（`None` = 上游默认 1 GiB section 上限）、`password`、`defer_solid_reference_point`、`skip_roundtrip_data` | `dwg_read_options()` 改为 `..DwgReadOptions::default()`，只显式透传 `ImportLimits` 的三个既有预算；其余保持上游默认（尤其 `max_section_bytes` 的 1 GiB 上限），**未**在 `ImportLimits` 暴露（不静默改变接受/拒绝；也没有为大 section DWG 跑截断证据） |
+| **CTB/STB 线宽解析** | `PlotStyleTable::resolve_lineweight` 修正差一：样式号 N 现在读表项 N-1（0/255/越界仍保留对象线宽） | **未消费**：yacr 不读 `.ctb`/`.stb`，文档内 `PlotSettings` 仍无逐 ACI 值（上方 plot-style 行不变） |
+| **DXF 写出性能** | 扩展字典 owner 只收集一次（`CadDocument::owned_dictionaries`），消除 block record × object 的二次复杂度 | **仅性能**：导出字节语义不变 |
+| **其他源码变更（未逐项消费）** | ARC_DIMENSION/LARGE_RADIAL_DIMENSION 补 AcDbDimension 基础组；IMAGE 写组 290（内外裁剪）；DXF 格式代理实体；`io::dxf::multiline_attributes` 的旧版降写 | 维度/图像/代理的导入可能更准，但**本轮没有新夹具验证**；不据此宣称兼容性提高。多行属性降写未消费 |
+| **依赖** | 新增 `whichever` / `whichever-macros`（实体分发宏）；`acadrust` 自身依赖集另有调整 | `Cargo.lock` 相应变化；无新的直接依赖、无 `[patch]` |
+
+**导出夹具**：写出器字节再次变化（CLASSES/OBJECTS/头变量），已用
+`regenerate_synthetic_acis_cube_dxf` 重写 `fixtures/dxf/synthetic-acis-cube.dxf`，并复核它仍是
+一实体立方体、可离散。提交的夹具是**合成数据**，不是真实 vendor DWG/DXF 证据。
+
+**仍未改变（本轮只核对了相关文件）**：独立 `Xref` 对象（仍无该类型）、代理记录 opcode 集
+（21/36/Unknown）、点云点数据（仍只有元数据/范围）。未核对的上游行为不在此列。
 
 ### 0.6.5 → 0.6.8 增量（源码核对，2026-11-03）
 
@@ -1828,7 +1857,7 @@ Web/Android 宿主未接图像加载器；**`draw_order` 已贯通到场景批�
 **WIPEOUT 掩码已实现**（非 `inverted` 与 `inverted` 都渲染；不与更高 `draw_order` 交错、矢量出图按页面背景 flood，`inverted` 为多环 even-odd 补集）。**外部内容** PDF/DWF/DGN
 underlay、OLE2 嵌入对象、CoordinationModel/Navisworks NWD、**超出 ACIS lift 子集的**
 `3DSOLID`/`REGION`/`BODY`/`SURFACE`（可 lift 的平面/解析曲面子集**已绘制**，见上文「ACIS 实体显示状态」；
-其余仍是 `Opaque` + 内核具名码）、点云点数据（acadrust 0.6.8 仍只暴露元数据/范围，未暴露点数据）均不加载/不实现，显式
+其余仍是 `Opaque` + 内核具名码）、点云点数据（acadrust 0.6.9 仍只暴露元数据/范围，未暴露点数据）均不加载/不实现，显式
 `Partial`/`Unsupported`，不计入完成。代理 opcode 厂商记录仍按用户要求排除（见
 `docs/proxy-support.md`）。图元逐项状态见 `docs/dxf-entity-coverage.md`。
 
@@ -2126,7 +2155,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `CONVERTCTB` | **部分实现**：具名拒绝（`convertctb.unsupported`）：CTB 转换未实现（无 CTB/STB 模型）。 | 不写库/不升修订/不入历史（报告类只读） |
 | `CONVERTPOLY` | **部分实现**：只读报告（`convertpoly.single_representation`）：本构建只存一种 `LWPOLYLINE` 表示，无旧式多段线可转换。 | 不写库/不升修订/不入历史（报告类只读） |
 | `CONVERT` | **部分实现**：具名拒绝（`convert.unsupported`）：通用对象转换未实现。 | 不写库/不升修订/不入历史（报告类只读） |
-| `TABLE` | 部分实现 | 创建 + 导入模型可 MOVE/ROTATE/SCALE、FIND 逐格、真实 DXF 导出；逐格对齐/旋转/文字色/填充/逐边边框颜色与线宽、**逐格边距**、**逐边双线间距**都能存储、绘制、导出并可由 `TABLEDIT FORMAT|BORDERCOLOR|LINEWEIGHT`、`TABLESTYLE [ROW k]`、`MATCHCELL` 编辑；未设置时文件与几何逐字节不变 | 逐边框**线型**三重阻塞（LTYPE 句柄/实体写入器不发/`expand.rs` 覆盖片段线型）→ 具名拒绝；边框线宽渲染器只画 1px；块/FIELD 单元格、`TABLECONTENT` 名称描述、`annotative`、逐行边距缺；互操作：边距/间距挂在 `TABLECONTENT` 对象上 |
+| `TABLE` | 部分实现 | 创建 + 导入模型可 MOVE/ROTATE/SCALE、FIND 逐格、真实 DXF 导出；逐格对齐/旋转/文字色/填充/逐边边框颜色与线宽、**逐格边距**、**逐边双线间距**都能存储、绘制、导出并可由 `TABLEDIT FORMAT|BORDERCOLOR|LINEWEIGHT`、`TABLESTYLE [ROW k]`、`MATCHCELL` 编辑；未设置时几何/显示不变；DXF 侧（acadrust 0.6.9）会额外写一个裸 `TABLECONTENT` 镜像 | 逐边框**线型**三重阻塞（LTYPE 句柄/实体写入器不发/`expand.rs` 覆盖片段线型）→ 具名拒绝；边框线宽渲染器只画 1px；块/FIELD 单元格、`annotative`、逐行边距缺；互操作：边距/间距挂在经扩展字典链接的 `TABLECONTENT` 对象上（名称/描述同时在实体记录上） |
 | `-TABLE` | **部分实现（真实创建）**：命令行拼写，与 `TABLE` 同实现 | 同 `TABLE` |
 | `TABLEDIT` | 完整实现 | `TABLEDIT <row> <col> [text]`（1-based、选中一个表格、剩余整行文本、空文本清除）+ `MERGE <row> <col> <height> <width>` / `UNMERGE <row> <col>` / `STYLE <name>`；合并保留被覆盖单元格自身文本（诊断明示，不拼接），越界/覆盖锚点/重叠/未合并逐条具名拒绝；一条事务/一步撤销 | 无交互单元格对话框；块内容/字段单元格未建模（`TINSERT`/字段=全局） |
 | `TABLEEXPORT` | 完整实现 | `TABLEEXPORT <path.csv>` 经宿主文件通道（`HostResources::write_named_file`）写已建模网格：RFC 4180、CRLF、合并区锚点+覆盖格留空、临时文件+rename、64 MiB 上限、不建目录；只读（无事务/无修订、Viewer 合法）；浏览器宿主 `unsupported-runtime: table-export` | 单元格块/字段内容未建模，故不导出；裸 IPC 形式 `tableexport.needs_path` |

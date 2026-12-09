@@ -167,7 +167,7 @@ cargo build -p cad-cli-tools --release --locked
 [`docs/adr/`](docs/adr/)。
 
 yacr 是独立实现。DWG/DXF 读写使用 [acadrust](https://github.com/hakanaktt/acadrust)
-（未修改的 0.6.8），开源 QCAD `flange` 样本用作 fixture。更多参考与第三方许可见
+（未修改的 0.6.9），开源 QCAD `flange` 样本用作 fixture。更多参考与第三方许可见
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`fonts/SOURCE.md`](fonts/SOURCE.md)。
 
 ## 许可

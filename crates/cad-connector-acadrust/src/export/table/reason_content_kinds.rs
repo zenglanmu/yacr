@@ -138,17 +138,15 @@ pub(crate) fn emit_table(
     out.table_style_handle = Some(style_handle);
     reasons.extend(style_notes);
 
-    // The companion `TABLECONTENT` object is only written when the table stores
-    // one of the fields that object carries. Its owner is the entity, so the
-    // entity's own handle is fixed here first (a writer that allocated its own
-    // handle would break the pair); a table with none of those fields keeps its
-    // handle unassigned, exactly as before this channel existed, so its file
-    // stays byte-for-byte what it was.
+    // Margins must ride the ACAD_TABLE entity's own cell styles. acadrust
+    // 0.6.9 derives the `TABLECONTENT` object it writes beside the entity from
+    // the entity record (`prepare_table_entity_roundtrip`), linking it through
+    // the table's extension dictionary; a hand-inserted object is an orphan
+    // that the writer overwrites from the entity. Name/description and the
+    // border GRIDFORMAT data are already on `out`.
     let content_written = table_needs_content(table);
     if content_written {
-        out.common.handle = doc.allocate_handle();
-        let entity_handle = out.common.handle;
-        reasons.extend(emit_table_content(doc, &out, table, entity_handle));
+        reasons.extend(apply_cell_margins(&mut out, table));
     }
 
     acc.push(EntityType::Table(Box::new(out)), ctx)?;
@@ -161,32 +159,19 @@ pub(crate) fn emit_table(
     acc.record(object, "table", MappingOutcome::Converted(reasons));
     Ok(())
 }
-/// Write the `TABLECONTENT` object that carries the values the `ACAD_TABLE`
-/// entity record cannot: the linked-data name/description and each cell's
-/// `GRIDFORMAT` double-line spacing and `CELLMARGIN` margin override.
+/// Store each modelled margin override on the `ACAD_TABLE` entity's own cell
+/// style. acadrust writes a `TABLECONTENT` object beside the entity (linked
+/// through the extension dictionary) from this record, and the per-cell
+/// `CELLMARGIN` block comes from `margin_override_flags` plus the property
+/// flags, so both the entity record and the companion object carry the values.
 ///
-/// The object is a copy of the entity's own table record — same frame, columns,
-/// rows, cell texts and styles — so it is a self-consistent table for a reader
-/// that prefers it, with the per-cell `CELLMARGIN` block added for the cells that
-/// store a margin override. It is owned by the entity (hard `330`), which is the
-/// pair the importer resolves; a reader that ignores the object still sees the
-/// complete legacy grid on the entity. The caller asks
-/// [`table_needs_content`] first, so this only runs when there is something the
-/// entity record would lose.
-pub(crate) fn emit_table_content(
-    doc: &mut CadDocument,
-    entity: &AcadTable,
-    table: &TableGeometry,
-    entity_handle: Handle,
-) -> Vec<String> {
+/// The caller asks [`table_needs_content`] first; a table without margins,
+/// linked data or doubled borders still gets an upstream-written (empty)
+/// content object in 0.6.9, it just carries nothing beyond the legacy grid.
+pub(crate) fn apply_cell_margins(entity: &mut AcadTable, table: &TableGeometry) -> Vec<String> {
     let mut notes = Vec::new();
-    let mut content = entity.clone();
-    content.common.handle = doc.allocate_handle();
-    content.common.owner_handle = entity_handle;
-    content.name = table.name().to_string();
-    content.description = table.description().to_string();
     for ((row, column), margins) in table.margin_overrides() {
-        let Some(cell) = content
+        let Some(cell) = entity
             .rows
             .get_mut(row)
             .and_then(|row| row.cells.get_mut(column))
@@ -206,25 +191,26 @@ pub(crate) fn emit_table_content(
         let mut flags = 0i16;
         if let Some(top) = margins.top {
             flags |= CellStylePropertyFlags::MARGIN_TOP.bits() as i16;
+            style.property_flags |= CellStylePropertyFlags::MARGIN_TOP;
             style.margin_top = top;
         }
         if let Some(left) = margins.left {
             flags |= CellStylePropertyFlags::MARGIN_LEFT.bits() as i16;
+            style.property_flags |= CellStylePropertyFlags::MARGIN_LEFT;
             style.margin_left = left;
         }
         if let Some(bottom) = margins.bottom {
             flags |= CellStylePropertyFlags::MARGIN_BOTTOM.bits() as i16;
+            style.property_flags |= CellStylePropertyFlags::MARGIN_BOTTOM;
             style.margin_bottom = bottom;
         }
         if let Some(right) = margins.right {
             flags |= CellStylePropertyFlags::MARGIN_RIGHT.bits() as i16;
+            style.property_flags |= CellStylePropertyFlags::MARGIN_RIGHT;
             style.margin_right = right;
         }
         style.margin_override_flags = flags;
     }
-    let handle = content.common.handle;
-    doc.objects
-        .insert(handle, ObjectType::TableContent(content));
     notes
 }
 /// Whether this table stores a field the companion `TABLECONTENT` object carries
@@ -251,12 +237,12 @@ pub(crate) fn table_needs_content(table: &TableGeometry) -> bool {
             })
         })
 }
-/// Named conversion reason: two `TABLESTYLE` fields have no DXF group in the
+/// Named conversion reason: one `TABLESTYLE` field has no DXF group in the
 /// writer this build uses.
 pub(crate) const REASON_STYLE_TEXT_LOSSES: &str =
-    "the table style description and its double-line border spacing are not written (the DXF \
-     writer emits neither a description group nor a style-border spacing); re-import resolves \
-     both to their defaults";
+    "the table style's double-line border spacing is not written (the DXF writer emits no \
+     style-border spacing group); re-import resolves it to its default. The style description \
+     and the three row value sets do round-trip";
 /// The text style each of the three row records points at.
 pub(crate) struct RowTextStyle {
     pub(crate) style_name: String,

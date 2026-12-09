@@ -251,7 +251,7 @@ fn adversarial_round_trip_keeps_effective_fields_and_pins_normalisations() {
     assert!(approx(context.text_width, 1.5));
     assert_eq!(
         rich_written.text_attachment_point,
-        TextAttachmentPointType::Right
+        TextAttachmentPointType::TopRight
     );
     assert_eq!(
         rich_written.text_left_attachment,

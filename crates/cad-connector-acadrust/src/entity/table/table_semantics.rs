@@ -65,23 +65,12 @@ impl<'a> ImporterBuilder<'a> {
         let snapshot = table_style_snapshot(table_style);
 
         // The per-cell `GRIDFORMAT`/`CELLMARGIN` values live on the companion
-        // `TABLECONTENT` object this build's exporter writes beside the entity
-        // (the `ACAD_TABLE` entity record carries no such block). The object is
-        // owned by this entity, which is the pair rule; when it is absent the
-        // table keeps exactly the values the entity record carries.
-        let table_content = self
-            .acad
-            .objects
-            .iter()
-            .find_map(|(_, object)| match object {
-                acadrust::objects::ObjectType::TableContent(content)
-                    if !t.common.handle.is_null()
-                        && content.common.owner_handle == t.common.handle =>
-                {
-                    Some(content)
-                }
-                _ => None,
-            });
+        // `TABLECONTENT` object acadrust writes beside the entity (the
+        // `ACAD_TABLE` entity record carries no such block). 0.6.9 links it
+        // through the table's extension dictionary, not by ownership; when it
+        // is absent the table keeps exactly the values the entity record
+        // carries.
+        let table_content = table_content_for(self.acad, t);
         let mut margin_overrides: Vec<((usize, usize), TableCellMargins)> = Vec::new();
         let mut malformed_margins = false;
 
@@ -409,4 +398,60 @@ impl<'a> ImporterBuilder<'a> {
             _ => None,
         }
     }
+}
+
+/// The `TABLECONTENT` object linked to a table.
+///
+/// acadrust 0.6.9 writes the content object beside every `ACAD_TABLE` and
+/// links it through the table's extension dictionary
+/// (`ACAD_XREC_ROUNDTRIP` → XRecord → group 360). The object is then owned by
+/// that XRecord, not by the entity, so only the dictionary route identifies it.
+/// Files written before 0.6.9 owned the object directly, which is kept as a
+/// fallback.
+fn table_content_for<'a>(
+    acad: &'a acadrust::CadDocument,
+    table: &acadrust::entities::Table,
+) -> Option<&'a acadrust::entities::Table> {
+    use acadrust::objects::{ObjectType, XRecordValue};
+
+    let linked = table
+        .common
+        .xdictionary_handle
+        .and_then(|handle| acad.objects.get(&handle))
+        .and_then(|object| match object {
+            ObjectType::Dictionary(dictionary) => dictionary
+                .entries
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case("ACAD_XREC_ROUNDTRIP"))
+                .map(|(_, handle)| *handle),
+            _ => None,
+        })
+        .and_then(|record| acad.objects.get(&record))
+        .and_then(|object| match object {
+            ObjectType::XRecord(record) => record
+                .entries
+                .iter()
+                .find(|entry| entry.code == 360)
+                .and_then(|entry| match entry.value {
+                    XRecordValue::Handle(handle) => Some(handle),
+                    _ => None,
+                }),
+            _ => None,
+        })
+        .and_then(|handle| acad.objects.get(&handle))
+        .and_then(|object| match object {
+            ObjectType::TableContent(content) => Some(content),
+            _ => None,
+        });
+    linked.or_else(|| {
+        acad.objects.iter().find_map(|(_, object)| match object {
+            ObjectType::TableContent(content)
+                if !table.common.handle.is_null()
+                    && content.common.owner_handle == table.common.handle =>
+            {
+                Some(content)
+            }
+            _ => None,
+        })
+    })
 }

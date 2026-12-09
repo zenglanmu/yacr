@@ -137,6 +137,29 @@ fn a_created_leader_keeps_its_typed_dogleg_and_attachment_through_dxf() {
 }
 
 #[test]
+fn every_text_attachment_point_value_survives_a_dxf_round_trip() {
+    // acadrust 0.6.8 modelled only Left/Center/Right (1..3) and folded 4..9
+    // into Center; 0.6.9 models all nine MTEXT attachment points. The domain
+    // stores AutoCAD's 1..9 code, so every value must come back unchanged.
+    for attachment_point in 1..=9 {
+        let (source, _) = MultiLeaderGeometry::from_import(parts(
+            vec![line(at(0.0, 5.0), at(9.0, 5.0))],
+            attachment_point,
+            4,
+        ));
+        let (bytes, _) = export_one(SemanticGeometry::MultiLeader(Box::new(source)));
+        let reimported = import_bytes(&bytes);
+        let geometries = imported_geometries(&reimported);
+        assert_eq!(geometries.len(), 1, "value {attachment_point}");
+        assert_eq!(
+            geometries[0].text().attachment_point,
+            attachment_point,
+            "attachment point {attachment_point} must not fold"
+        );
+    }
+}
+
+#[test]
 fn mleaderedit_line_overrides_survive_a_dxf_round_trip() {
     // The state `MLEADEREDIT PATHTYPE 0 SPLINE` + `ARROWSIZE 0 2.5` leaves: the
     // line's own values behind the two override bits.

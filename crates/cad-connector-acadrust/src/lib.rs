@@ -62,6 +62,10 @@ pub(crate) fn dwg_read_options(limits: &ImportLimits) -> DwgReadOptions {
         max_mesh_faces: limits.max_mesh_faces,
         max_mesh_face_indices: limits.max_mesh_face_indices,
         max_decompressed_bytes: limits.max_decompressed_bytes,
+        // Every other option keeps acadrust's default: `max_section_bytes`,
+        // `password`, `defer_solid_reference_point` and `skip_roundtrip_data`
+        // must not silently change what a read accepts or how it round-trips.
+        ..DwgReadOptions::default()
     }
 }
 

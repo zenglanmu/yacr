@@ -17,7 +17,7 @@ ANSI_1252
   9
 $HANDSEED
   5
-33
+34
   9
 $INSBASE
  10
@@ -395,6 +395,18 @@ $DIMADEC
  70
      0
   9
+$DIMALTRND
+ 40
+0.0
+  9
+$DIMAZIN
+ 70
+     0
+  9
+$DIMUPT
+ 70
+     0
+  9
 $DIMJUST
  70
      0
@@ -555,6 +567,46 @@ $SURFV
  70
      6
   9
+$USERI1
+ 70
+     0
+  9
+$USERI2
+ 70
+     0
+  9
+$USERI3
+ 70
+     0
+  9
+$USERI4
+ 70
+     0
+  9
+$USERI5
+ 70
+     0
+  9
+$USERR1
+ 40
+0.0
+  9
+$USERR2
+ 40
+0.0
+  9
+$USERR3
+ 40
+0.0
+  9
+$USERR4
+ 40
+0.0
+  9
+$USERR5
+ 40
+0.0
+  9
 $WORLDVIEW
  70
      1
@@ -651,7 +703,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     1
 280
 0
 281
@@ -683,7 +735,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     2
 280
 0
 281
@@ -699,7 +751,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     1
 280
 0
 281
@@ -1653,7 +1705,7 @@ CLASS
   1
 ACDBASSOCASMBODYACTIONPARAM
   2
-AcDbAssocAsmbodyActionParam
+AcDbAssocAsmBodyActionParam
   3
 ObjectDBX Classes
  90
@@ -2613,7 +2665,7 @@ CLASS
   1
 BLOCKROTATEACTION
   2
-AcDbBlockRotationAction
+AcDbBlockRotateAction
   3
 ObjectDBX Classes
  90
@@ -2842,6 +2894,54 @@ CDocDataContainer
 "DERU003_CSAPP"
  90
   4095
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+IRD_DSC_DICT
+  2
+CIrdDscDict
+  3
+"IRD"
+ 90
+  1025
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+IRD_DSC_RECORD
+  2
+CIrdDscRecord
+  3
+"IRD"
+ 90
+  1025
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+IRD_OBJ_RECORD
+  2
+CIrdObjRecord
+  3
+"IRD"
+ 90
+  1025
  91
      0
 280
@@ -4315,7 +4415,7 @@ ObjectDBX Classes
  90
   1025
  91
-     0
+     1
 280
 0
 281
@@ -4363,7 +4463,7 @@ ACDB_MLEADERSTYLE_CLASS
  90
   4095
  91
-     0
+     1
 280
 0
 281
@@ -4595,6 +4695,22 @@ ObjectDBX Classes
   0
 CLASS
   1
+TABLETEMPLATE
+  2
+AcDbTableTemplate
+  3
+ObjectDBX Classes
+ 90
+  1152
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
 TABLEGEOMETRY
   2
 AcDbTableGeometry
@@ -4795,7 +4911,7 @@ ObjectDBX Classes
  90
      0
  91
-     0
+     1
 280
 0
 281
@@ -5414,8 +5530,6 @@ BLOCK
 AcDbEntity
   8
 0
-  8
-0
 100
 AcDbBlockBegin
   2
@@ -5452,8 +5566,6 @@ BLOCK
 18
 100
 AcDbEntity
-  8
-0
  67
      1
   8
@@ -5497,7 +5609,7 @@ ENTITIES
   0
 3DSOLID
   5
-31
+32
 330
 15
 100
@@ -5748,6 +5860,10 @@ ACAD_MLEADERSTYLE
 ACAD_TABLESTYLE
 350
 2A
+  3
+AcDbVariableDictionary
+350
+31
   0
 DICTIONARY
   5
@@ -5936,6 +6052,8 @@ MLEADERSTYLE
 29
 100
 AcDbMLeaderStyle
+179
+     2
 170
      2
 171
@@ -5965,7 +6083,7 @@ AcDbMLeaderStyle
  43
 0.36
   3
-Standard
+
  44
 0.18
 300
@@ -5974,12 +6092,12 @@ Standard
 14
 174
      1
+178
+     1
 175
      1
 176
      0
-178
-     1
  93
 -1056964608
  45
@@ -6014,16 +6132,30 @@ Standard
      0
 143
 0.125
+271
+     0
+272
+     4
+273
+     0
   0
 TABLESTYLE
   5
 2D
+102
+{ACAD_REACTORS
+330
+2A
+102
+}
 330
 2A
 100
 AcDbTableStyle
+280
+     0
   3
-Standard
+
  70
      0
  71
@@ -6040,6 +6172,60 @@ Standard
 Standard
 140
 0.18
+170
+     2
+ 62
+     0
+ 63
+     7
+283
+0
+ 90
+   512
+ 91
+     0
+  1
+
+274
+    -2
+284
+1
+ 64
+     0
+275
+    -2
+285
+1
+ 65
+     0
+276
+    -2
+286
+1
+ 66
+     0
+277
+    -2
+287
+1
+ 67
+     0
+278
+    -2
+288
+1
+ 68
+     0
+279
+    -2
+289
+1
+ 69
+     0
+  7
+Standard
+140
+0.25
 170
      5
  62
@@ -6095,61 +6281,7 @@ Standard
 140
 0.25
 170
-     2
- 62
-     0
- 63
-     7
-283
-0
- 90
-   512
- 91
-     0
-  1
-
-274
-    -2
-284
-1
- 64
-     0
-275
-    -2
-285
-1
- 65
-     0
-276
-    -2
-286
-1
- 66
-     0
-277
-    -2
-287
-1
- 67
-     0
-278
-    -2
-288
-1
- 68
-     0
-279
-    -2
-289
-1
- 69
-     0
-  7
-Standard
-140
-0.25
-170
-     2
+     5
  62
      0
  63
@@ -6202,6 +6334,12 @@ Standard
 LAYOUT
   5
 2E
+102
+{ACAD_REACTORS
+330
+23
+102
+}
 330
 23
 100
@@ -6328,6 +6466,12 @@ Model
 LAYOUT
   5
 2F
+102
+{ACAD_REACTORS
+330
+23
+102
+}
 330
 23
 100
@@ -6462,6 +6606,18 @@ ACDBPLACEHOLDER
 }
 330
 25
+  0
+DICTIONARY
+  5
+31
+330
+C
+100
+AcDbDictionary
+280
+0
+281
+1
   0
 ENDSEC
   0

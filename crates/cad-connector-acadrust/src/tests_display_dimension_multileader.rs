@@ -375,7 +375,7 @@ fn multileader_text_uses_the_attachment_enums() {
     ml.context.text_string = "Note".into();
     ml.context.text_location = acadrust::types::Vector3::new(10.0, 2.0, 0.0);
     ml.context.text_height = 0.25;
-    ml.text_attachment_point = acadrust::entities::TextAttachmentPointType::Right;
+    ml.text_attachment_point = acadrust::entities::TextAttachmentPointType::TopRight;
     ml.text_left_attachment = acadrust::entities::TextAttachmentType::BottomOfBottomLine;
 
     let req = request();

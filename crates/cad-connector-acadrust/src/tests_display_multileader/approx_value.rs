@@ -169,7 +169,7 @@ pub(crate) fn migrated_text_preserves_its_fields_and_attachment_mapping() {
     ml.context.text_height = 0.25;
     ml.context.text_width = 4.0;
     ml.context.text_rotation = 0.3;
-    ml.text_attachment_point = acadrust::entities::TextAttachmentPointType::Right;
+    ml.text_attachment_point = acadrust::entities::TextAttachmentPointType::TopRight;
     ml.text_left_attachment = acadrust::entities::TextAttachmentType::BottomOfBottomLine;
     let req = request();
     let builder = ImporterBuilder::new(&req, &doc, ReadStats::default(), compute_identity(&[]));

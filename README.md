@@ -218,7 +218,7 @@ boundaries and invariants: [`docs/architecture.md`](docs/architecture.md),
 decisions: [`docs/adr/`](docs/adr/).
 
 yacr is an independent implementation. It uses
-[acadrust](https://github.com/hakanaktt/acadrust) (unmodified 0.6.8) for DWG/DXF
+[acadrust](https://github.com/hakanaktt/acadrust) (unmodified 0.6.9) for DWG/DXF
 reading and writing, and the open-source QCAD `flange` sample as a fixture.
 Further references and third-party licenses are in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`fonts/SOURCE.md`](fonts/SOURCE.md).

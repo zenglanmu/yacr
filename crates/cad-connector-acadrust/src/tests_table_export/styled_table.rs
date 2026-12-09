@@ -65,8 +65,9 @@ pub(crate) fn the_table_style_object_round_trips_through_dxf() {
             _ => None,
         })
         .expect("TABLESTYLE object");
-    // The description has no DXF group in this writer, so it is **not** part of
-    // the round trip; the report says so instead (asserted below).
+    // The description is a real DXF group (3) in this writer, so it is part of
+    // the round trip; the report names the one field that is still lost (the
+    // style's double-line border spacing).
     assert!((written_style.horizontal_margin - 0.2).abs() < 1e-9);
     assert!((written_style.vertical_margin - 0.3).abs() < 1e-9);
     assert!((written_style.data_row_style.text_height - 3.5).abs() < 1e-9);
@@ -82,14 +83,14 @@ pub(crate) fn the_table_style_object_round_trips_through_dxf() {
     let table = imported_table(&reimported);
     let style = table.style();
     assert_eq!(style.name, "Report");
-    // Two style fields have no group in this writer; the description and the
-    // style-border double spacing come back as defaults, and the report names
-    // that explicitly instead of implying a full round trip.
-    assert_eq!(style.description, "");
+    // The style description now has a DXF group and round-trips. The style's
+    // double-line border spacing still has none, and the report names that
+    // explicitly instead of implying a full round trip.
+    assert_eq!(style.description, "project report");
     assert!(
         report.entries.iter().any(|entry| entry
             .message
-            .contains("the table style description and its double-line border spacing are not")),
+            .contains("the table style's double-line border spacing is not written")),
         "{report:?}"
     );
     assert!((style.horizontal_margin - 0.2).abs() < 1e-9);

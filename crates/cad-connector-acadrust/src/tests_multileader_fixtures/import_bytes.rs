@@ -64,7 +64,7 @@ pub(crate) fn source_rich_multileader(style: AcadHandle) -> AcadMultiLeader {
     ml.arrowhead_size = 0.2;
     ml.text_height = 0.25;
     ml.scale_factor = 2.0;
-    ml.text_attachment_point = TextAttachmentPointType::Right;
+    ml.text_attachment_point = TextAttachmentPointType::TopRight;
     ml.text_left_attachment = TextAttachmentType::BottomOfBottomLine;
     // Adversarial: the entity-level direction is Vertical while root 0 says
     // Horizontal. The model stores only the root value, so the export must

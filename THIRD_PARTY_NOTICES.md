@@ -1,6 +1,6 @@
 # 第三方来源与许可
 
-- acadrust：正式 0.6.8，唯一依赖入口 cad-connector-acadrust；未修改上游，未使用 Cargo patch。
+- acadrust：正式 0.6.9，唯一依赖入口 cad-connector-acadrust；未修改上游，未使用 Cargo patch。
   上游 <https://github.com/hakanaktt/acadrust>。DWG/DXF 导入与实验性 DWG 导出都经该适配层；
   采用 API 与对外分发前审计锁定包许可及其传递依赖。
 - tobj 4.0.5：Wavefront OBJ 读取器，MIT，上游 <https://github.com/Twinklebear/tobj>。

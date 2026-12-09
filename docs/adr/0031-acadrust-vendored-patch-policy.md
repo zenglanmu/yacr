@@ -25,7 +25,7 @@
 
 ### D1 补丁是例外，不是默认
 
-默认仍然使用上游固定版本（当前 `acadrust 0.6.8`，registry `rsproxy`，features `serde` +
+默认仍然使用上游固定版本（当前 `acadrust 0.6.9`，registry `rsproxy`，features `serde` +
 `import`）。优先级：升级上游 → 工作区规避/显式 `Unsupported` → 本地补丁。补丁只在无法规避
 且必须修复时使用。
 
@@ -37,7 +37,7 @@
   acadrust = { git = "…", rev = "<40-hex>" } # 或仓库内固定路径
   ```
 - 不允许其它 patch 表、不允许 `[patch.crates-io]` 中出现其它键、不允许浮动分支。
-- workspace 依赖仍钉住一个明确版本字符串（当前 `0.6.8`），补丁不得悄悄改变 API 语义。
+- workspace 依赖仍钉住一个明确版本字符串（当前 `0.6.9`），补丁不得悄悄改变 API 语义。
 
 ### D3 台账是补丁存在的前提
 
