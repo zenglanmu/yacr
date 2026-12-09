@@ -1,0 +1,32 @@
+{
+  "id": "ROTATE",
+  "displayName": "ROTATE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm",
+    "title": "ROTATE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "rotate.selection",
+      "title": "ROTATE rotates a pre-selected object about a base point",
+      "doc": "“指定基点 ... 指定旋转角度 ... 决定对象绕基点旋转的角度。”",
+      "check": {
+        "kind": "selection-command",
+        "command": "ROTATE",
+        "expect": "rotated",
+        "clicks": [
+          [
+            0.42,
+            0.42
+          ],
+          [
+            0.62,
+            0.4
+          ]
+        ]
+      }
+    }
+  ]
+}

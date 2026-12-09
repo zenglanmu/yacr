@@ -1,0 +1,74 @@
+{
+  "id": "RAY",
+  "displayName": "RAY",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm",
+    "title": "RAY（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "ray.command",
+      "title": "RAY starts a ray capture",
+      "doc": "“创建始于一点并无限延伸的线性对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "RAY",
+        "expectToolKey": "draw.ray"
+      }
+    },
+    {
+      "id": "ray.prompt.start",
+      "title": "The first prompt asks for the ray start point",
+      "doc": "“指定起点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "RAY",
+        "patterns": [
+          "start point|起点|origin"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "ray.prompt.through",
+      "title": "The second prompt asks for a through point",
+      "doc": "“指定通过点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "RAY",
+        "patterns": [
+          "through point|通过点"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.34,
+            0.38
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ray.create",
+      "title": "Start and through points create one ray object",
+      "doc": "“起点和通过点定义了射线延伸的方向。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "RAY",
+        "expectToolKey": "draw.ray",
+        "clicks": [
+          [
+            0.34,
+            0.38
+          ],
+          [
+            0.62,
+            0.52
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "OFFSET",
+  "displayName": "OFFSET",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm",
+    "title": "OFFSET（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "offset.selection",
+      "title": "OFFSET creates a parallel object at a typed distance",
+      "doc": "“指定偏移距离 ... 选择要偏移的对象 ... 指定点 ... OFFSET 命令将重复。要退出该命令，请按 Enter 键。”",
+      "check": {
+        "kind": "selection-command",
+        "command": "OFFSET",
+        "expect": "offset",
+        "clicks": [
+          [
+            0.4,
+            0.39
+          ],
+          [
+            0.48,
+            0.44
+          ]
+        ],
+        "distance": "20"
+      }
+    }
+  ]
+}

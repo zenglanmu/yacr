@@ -1,0 +1,35 @@
+{
+  "id": "DIMRADIUS",
+  "displayName": "DIMRADIUS",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm",
+    "title": "DIMRADIUS（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimradius.command",
+      "title": "DIMRADIUS starts a radius-dimension capture",
+      "doc": "“为圆或圆弧创建半径标注。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMRADIUS",
+        "expectToolKey": "draw.dimradius"
+      }
+    },
+    {
+      "id": "dimradius.prompt.select",
+      "title": "The prompt asks for an arc or circle",
+      "doc": "“选择圆弧或圆” 指定要标注的圆弧或圆。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMRADIUS",
+        "patterns": [
+          "arc or circle|圆弧或圆"
+        ],
+        "match": "all"
+      }
+    }
+  ]
+}

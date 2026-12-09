@@ -1,0 +1,97 @@
+{
+  "id": "ELLIPSE",
+  "displayName": "ELLIPSE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm",
+    "title": "ELLIPSE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "ellipse.command",
+      "title": "ELLIPSE starts the default axis-endpoint capture",
+      "doc": "“创建椭圆或椭圆弧。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "ELLIPSE",
+        "expectToolKey": "draw.ellipse"
+      }
+    },
+    {
+      "id": "ellipse.prompt.axis",
+      "title": "The first prompt asks for an axis endpoint",
+      "doc": "“轴端点 根据两个端点定义椭圆的第一条轴。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "ELLIPSE",
+        "patterns": [
+          "axis endpoint|轴端点|第一条轴"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "ellipse.prompt.other",
+      "title": "After the first axis the prompt asks for the other semi-axis",
+      "doc": "“另一条半轴长度 使用从第一条轴的中点到第二条轴的端点的距离定义第二条轴。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "ELLIPSE",
+        "patterns": [
+          "other axis|另一条半轴|第二条轴"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.3,
+            0.38
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ellipse.create",
+      "title": "Two axis endpoints and a third point create one ellipse",
+      "doc": "“第三个点确定椭圆的圆心与第二条轴的端点之间的距离。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "ELLIPSE",
+        "expectToolKey": "draw.ellipse",
+        "clicks": [
+          [
+            0.3,
+            0.38
+          ],
+          [
+            0.58,
+            0.38
+          ],
+          [
+            0.44,
+            0.52
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ellipse.preview.visible",
+      "title": "The ellipse preview follows the second axis point",
+      "doc": "The reference figure shows the in-progress ellipse.",
+      "check": {
+        "kind": "preview-color",
+        "command": "ELLIPSE",
+        "clicks": [
+          [
+            0.3,
+            0.38
+          ],
+          [
+            0.58,
+            0.38
+          ]
+        ]
+      }
+    }
+  ]
+}

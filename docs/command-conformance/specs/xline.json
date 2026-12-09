@@ -1,0 +1,74 @@
+{
+  "id": "XLINE",
+  "displayName": "XLINE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm",
+    "title": "XLINE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "xline.command",
+      "title": "XLINE starts a construction-line capture",
+      "doc": "“创建无限长的构造线。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "XLINE",
+        "expectToolKey": "draw.xline"
+      }
+    },
+    {
+      "id": "xline.prompt.point",
+      "title": "The first prompt asks for a point on the construction line",
+      "doc": "“点 用无限长直线所通过的两点定义构造线的位置。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "XLINE",
+        "patterns": [
+          "point|点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "xline.prompt.second",
+      "title": "The second prompt asks for a second direction point",
+      "doc": "“用无限长直线所通过的两点定义构造线的位置。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "XLINE",
+        "patterns": [
+          "second point|第二|direction"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.34,
+            0.38
+          ]
+        ]
+      }
+    },
+    {
+      "id": "xline.create",
+      "title": "Two points create one construction line",
+      "doc": "“将创建通过指定点的构造线。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "XLINE",
+        "expectToolKey": "draw.xline",
+        "clicks": [
+          [
+            0.34,
+            0.38
+          ],
+          [
+            0.62,
+            0.52
+          ]
+        ]
+      }
+    }
+  ]
+}

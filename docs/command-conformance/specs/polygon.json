@@ -1,0 +1,101 @@
+{
+  "id": "POLYGON",
+  "displayName": "POLYGON",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm",
+    "title": "POLYGON（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "polygon.command",
+      "title": "POLYGON starts a polygon capture",
+      "doc": "“创建等边闭合多段线。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "POLYGON",
+        "expectToolKey": "draw.polygon"
+      }
+    },
+    {
+      "id": "polygon.prompt.sides",
+      "title": "The first prompt asks for the number of sides",
+      "doc": "“指定多边形的边数 (3-1024)。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "POLYGON",
+        "patterns": [
+          "sides?|边数"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "polygon.prompt.center",
+      "title": "The next prompt asks for the polygon center",
+      "doc": "“指定多边形的中心点的位置，以及新对象是内接还是外切。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "POLYGON",
+        "patterns": [
+          "center|中心"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "polygon.prompt.methods",
+      "title": "The center prompt offers inscribed and circumscribed modes",
+      "doc": "“内接于圆 ... 外切于圆 ...”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "POLYGON",
+        "patterns": [
+          "inscribed|内接",
+          "circumscribed|外切"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "polygon.create",
+      "title": "Center and radius create one closed polyline",
+      "doc": "“用定点设备指定半径，决定正多边形的旋转角度和尺寸。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "POLYGON",
+        "expectToolKey": "draw.polygon",
+        "clicks": [
+          [
+            0.42,
+            0.4
+          ],
+          [
+            0.58,
+            0.4
+          ]
+        ]
+      }
+    },
+    {
+      "id": "polygon.preview.visible",
+      "title": "The polygon preview follows the radius point",
+      "doc": "The reference figure shows the in-progress regular polygon.",
+      "check": {
+        "kind": "preview-color",
+        "command": "POLYGON",
+        "clicks": [
+          [
+            0.42,
+            0.4
+          ],
+          [
+            0.58,
+            0.4
+          ]
+        ]
+      }
+    }
+  ]
+}

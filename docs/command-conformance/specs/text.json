@@ -1,0 +1,72 @@
+{
+  "id": "TEXT",
+  "displayName": "TEXT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm",
+    "title": "TEXT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "text.command",
+      "title": "TEXT starts a single-line text capture",
+      "doc": "“创建单行文字对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "TEXT",
+        "expectToolKey": "draw.text"
+      }
+    },
+    {
+      "id": "text.prompt.start",
+      "title": "The prompt asks for the text start point",
+      "doc": "“起点 指定文字对象的起点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "TEXT",
+        "patterns": [
+          "start point|起点|insertion point|插入点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "text.prompt.height",
+      "title": "The conditional height prompt follows the start point",
+      "doc": "“仅在当前文字样式不是注释性且没有固定高度时，才显示‘指定高度’提示。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "TEXT",
+        "patterns": [
+          "height|高度"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.4,
+            0.42
+          ]
+        ]
+      }
+    },
+    {
+      "id": "text.create",
+      "title": "A start point and typed text create one text object",
+      "doc": "“在单行文字的在位文字编辑器中，输入文字。”",
+      "check": {
+        "kind": "option-effect",
+        "command": "TEXT",
+        "clicks": [
+          [
+            0.4,
+            0.42
+          ]
+        ],
+        "input": "Hello",
+        "expectTool": "none",
+        "minEntityDelta": 1
+      }
+    }
+  ]
+}

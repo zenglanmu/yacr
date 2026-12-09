@@ -1,0 +1,32 @@
+{
+  "id": "SCALE",
+  "displayName": "SCALE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm",
+    "title": "SCALE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "scale.selection",
+      "title": "SCALE scales a pre-selected object about a base point",
+      "doc": "“指定基点和比例因子。基点将作为缩放操作的中心，并保持静止。”",
+      "check": {
+        "kind": "selection-command",
+        "command": "SCALE",
+        "expect": "scaled",
+        "clicks": [
+          [
+            0.42,
+            0.42
+          ],
+          [
+            0.62,
+            0.5
+          ]
+        ]
+      }
+    }
+  ]
+}

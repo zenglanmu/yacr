@@ -1,0 +1,51 @@
+{
+  "id": "POINT",
+  "displayName": "POINT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm",
+    "title": "POINT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "point.command",
+      "title": "POINT starts a point-placement capture",
+      "doc": "“创建点对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "POINT",
+        "expectToolKey": "draw.point"
+      }
+    },
+    {
+      "id": "point.prompt.location",
+      "title": "The prompt asks for the point location",
+      "doc": "“指定点 指定点对象的位置。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "POINT",
+        "patterns": [
+          "point|指定点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "point.create",
+      "title": "One pick creates one point object",
+      "doc": "“指定点 指定点对象的位置。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "POINT",
+        "expectToolKey": "draw.point",
+        "clicks": [
+          [
+            0.4,
+            0.4
+          ]
+        ]
+      }
+    }
+  ]
+}

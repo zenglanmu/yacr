@@ -1,0 +1,49 @@
+{
+  "id": "DIMANGULAR",
+  "displayName": "DIMANGULAR",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm",
+    "title": "DIMANGULAR（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimangular.command",
+      "title": "DIMANGULAR starts an angular-dimension capture",
+      "doc": "“创建角度标注。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMANGULAR",
+        "expectToolKey": "draw.dimangular"
+      }
+    },
+    {
+      "id": "dimangular.prompt.select",
+      "title": "The prompt accepts a line, arc, circle or vertex",
+      "doc": "“测量选定的几何对象或 3 个点之间的角度。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMANGULAR",
+        "patterns": [
+          "select a line|选择直线|选择圆弧|选择圆|顶点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "dimangular.methods",
+      "title": "The command advertises arc, circle and line selection",
+      "doc": "“选择圆弧 ... 选择圆 ... 选择直线 ... 指定三点 ...”",
+      "check": {
+        "kind": "methods-advertised",
+        "command": "DIMANGULAR",
+        "tokens": [
+          "Arc",
+          "Circle",
+          "Line"
+        ]
+      }
+    }
+  ]
+}

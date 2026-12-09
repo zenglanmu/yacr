@@ -1,0 +1,101 @@
+{
+  "id": "DIMALIGNED",
+  "displayName": "DIMALIGNED",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm",
+    "title": "DIMALIGNED（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimaligned.command",
+      "title": "DIMALIGNED starts an aligned-dimension capture",
+      "doc": "“创建对齐线性标注。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMALIGNED",
+        "expectToolKey": "draw.dimaligned"
+      }
+    },
+    {
+      "id": "dimaligned.prompt.first",
+      "title": "The first prompt asks for extension-line origins",
+      "doc": "“尺寸界线原点 指定第一条和第二条尺寸界线的原点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMALIGNED",
+        "patterns": [
+          "extension line origin|尺寸界线原点|第一条"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "dimaligned.prompt.second",
+      "title": "The second origin is requested before the dimension line",
+      "doc": "“尺寸界线原点 指定第一条和第二条尺寸界线的原点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMALIGNED",
+        "patterns": [
+          "second extension line|第二条|second origin"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ]
+        ]
+      }
+    },
+    {
+      "id": "dimaligned.prompt.location",
+      "title": "The final prompt asks for the dimension-line location",
+      "doc": "“尺寸线位置 指定尺寸线的位置并确定绘制尺寸界线的方向。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMALIGNED",
+        "patterns": [
+          "dimension line location|尺寸线位置|dimension line"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.55,
+            0.44
+          ]
+        ]
+      }
+    },
+    {
+      "id": "dimaligned.create",
+      "title": "Two origins and a location create one aligned dimension",
+      "doc": "“指定位置之后，DIMALIGNED 命令结束。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "DIMALIGNED",
+        "expectToolKey": "draw.dimaligned",
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.55,
+            0.44
+          ],
+          [
+            0.45,
+            0.58
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "COPY",
+  "displayName": "COPY",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm",
+    "title": "COPY（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "copy.selection",
+      "title": "COPY copies a pre-selected object with two points",
+      "doc": "“选择对象 ... 指定基点 ... 指定第二个点” 且“单一 创建选定对象的单个副本，并结束命令。”",
+      "check": {
+        "kind": "selection-command",
+        "command": "COPY",
+        "expect": "copied",
+        "clicks": [
+          [
+            0.4,
+            0.4
+          ],
+          [
+            0.6,
+            0.56
+          ]
+        ]
+      }
+    }
+  ]
+}

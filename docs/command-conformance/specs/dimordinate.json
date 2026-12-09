@@ -1,0 +1,74 @@
+{
+  "id": "DIMORDINATE",
+  "displayName": "DIMORDINATE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm",
+    "title": "DIMORDINATE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimordinate.command",
+      "title": "DIMORDINATE starts an ordinate-dimension capture",
+      "doc": "“创建坐标标注。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMORDINATE",
+        "expectToolKey": "draw.dimordinate"
+      }
+    },
+    {
+      "id": "dimordinate.prompt.feature",
+      "title": "The first prompt asks for the feature location",
+      "doc": "“指定部件位置 提示部件上的点，例如端点、交点或对象的中心点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMORDINATE",
+        "patterns": [
+          "feature location|部件位置|要素位置"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "dimordinate.prompt.leader",
+      "title": "The second prompt asks for the leader endpoint",
+      "doc": "“引线端点 使用点坐标和引线端点的坐标差可确定它是 X 坐标标注还是 Y 坐标标注。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMORDINATE",
+        "patterns": [
+          "leader endpoint|引线端点"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.4,
+            0.4
+          ]
+        ]
+      }
+    },
+    {
+      "id": "dimordinate.create",
+      "title": "A feature point and leader endpoint create one ordinate dimension",
+      "doc": "“引线端点 使用点坐标和引线端点的坐标差可确定它是 X 坐标标注还是 Y 坐标标注。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "DIMORDINATE",
+        "expectToolKey": "draw.dimordinate",
+        "clicks": [
+          [
+            0.4,
+            0.4
+          ],
+          [
+            0.56,
+            0.48
+          ]
+        ]
+      }
+    }
+  ]
+}

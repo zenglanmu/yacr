@@ -1,0 +1,101 @@
+{
+  "id": "SPLINE",
+  "displayName": "SPLINE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm",
+    "title": "SPLINE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "spline.command",
+      "title": "SPLINE starts a fit-point spline capture",
+      "doc": "“创建经过或靠近一组拟合点或由控制框的顶点定义的平滑曲线。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "SPLINE",
+        "expectToolKey": "draw.spline"
+      }
+    },
+    {
+      "id": "spline.prompt.first",
+      "title": "The first prompt asks for the first fit point",
+      "doc": "“第一点 指定样条曲线的第一个点，或者是第一个拟合点或者是第一个控制点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "SPLINE",
+        "patterns": [
+          "first point|第一个点|第一点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "spline.prompt.next",
+      "title": "After the first point the prompt accepts the next point",
+      "doc": "“下一点 创建其他样条曲线段，直到按 Enter 键为止。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "SPLINE",
+        "patterns": [
+          "next point|下一点"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.28,
+            0.34
+          ]
+        ]
+      }
+    },
+    {
+      "id": "spline.create",
+      "title": "Four fit points and Enter create one spline",
+      "doc": "“下一点 创建其他样条曲线段，直到按 Enter 键为止。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "SPLINE",
+        "expectToolKey": "draw.spline",
+        "clicks": [
+          [
+            0.28,
+            0.34
+          ],
+          [
+            0.42,
+            0.48
+          ],
+          [
+            0.56,
+            0.36
+          ],
+          [
+            0.68,
+            0.52
+          ]
+        ]
+      }
+    },
+    {
+      "id": "spline.preview.visible",
+      "title": "The spline preview follows the next fit point",
+      "doc": "The reference figure shows the in-progress spline through the fit points.",
+      "check": {
+        "kind": "preview-color",
+        "command": "SPLINE",
+        "clicks": [
+          [
+            0.28,
+            0.34
+          ],
+          [
+            0.42,
+            0.48
+          ]
+        ]
+      }
+    }
+  ]
+}

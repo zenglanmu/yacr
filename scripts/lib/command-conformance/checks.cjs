@@ -442,6 +442,7 @@ async function selectionCommand(page, ctx, check) {
   const beforeCount = before?.entityCount ?? 0;
   const beforeRows = beforeSelection?.rows ?? [];
   const beforeStart = beforeRows.find(row => row.key === 'start')?.value ?? null;
+  const beforeLength = beforeRows.find(row => row.key === 'length')?.value ?? null;
   const observed = {
     command: check.command,
     entityCountBefore: beforeCount,
@@ -456,9 +457,24 @@ async function selectionCommand(page, ctx, check) {
   }
   await typeCommandName(page, ctx.timeout, check.command);
   await sleep(500);
-  if (check.expect === 'moved') {
-    const tool = await waitForTool(page, ctx.timeout, { key: 'draw.move' });
+  const transformTools = {
+    moved: 'draw.move',
+    copied: 'draw.copy',
+    rotated: 'draw.rotate',
+    scaled: 'draw.scale',
+    mirrored: 'draw.mirror',
+    offset: 'draw.offset',
+  };
+  const transform = Object.prototype.hasOwnProperty.call(transformTools, check.expect);
+  if (transform) {
+    const tool = await waitForTool(page, ctx.timeout, { key: transformTools[check.expect] });
     observed.toolBefore = tool?.key ?? null;
+    // OFFSET asks for the distance before the object/side picks. The other
+    // transforms take a base point and then a point/angle.
+    if (check.distance !== undefined) {
+      await submitRawLine(page, ctx.timeout, String(check.distance));
+      await sleep(300);
+    }
     for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
     await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
   } else {
@@ -467,18 +483,32 @@ async function selectionCommand(page, ctx, check) {
   const after = await readStatus(page);
   observed.entityCountAfter = after?.entityCount ?? null;
   observed.alerts = await readVisibleAlerts(page);
-  if (check.expect === 'moved') {
+  if (transform) {
     const afterSelection = await selectAllRows(page, ctx.timeout);
     observed.selectionAfter = afterSelection;
-    const afterStart = (afterSelection?.rows ?? []).find(row => row.key === 'start')?.value ?? null;
+    const afterRows = afterSelection?.rows ?? [];
+    const afterStart = afterRows.find(row => row.key === 'start')?.value ?? null;
+    const afterLength = afterRows.find(row => row.key === 'length')?.value ?? null;
     observed.beforeStart = beforeStart;
     observed.afterStart = afterStart;
-    const ok = afterSelection?.count === 1
-      && afterStart !== null && beforeStart !== null && afterStart !== beforeStart
-      && after?.entityCount === beforeCount;
-    return ok
-      ? pass({ moved: true, entityCountUnchanged: beforeCount }, observed)
-      : fail({ moved: true, entityCountUnchanged: beforeCount }, observed);
+    observed.beforeLength = beforeLength;
+    observed.afterLength = afterLength;
+    const unchanged = after?.entityCount === beforeCount;
+    const grewByOne = after?.entityCount === beforeCount + 1;
+    let ok = false;
+    if (check.expect === 'moved' || check.expect === 'rotated') {
+      ok = afterSelection?.count === 1
+        && afterStart !== null && beforeStart !== null && afterStart !== beforeStart
+        && unchanged;
+    } else if (check.expect === 'scaled') {
+      ok = afterSelection?.count === 1
+        && afterLength !== null && beforeLength !== null && afterLength !== beforeLength
+        && unchanged;
+    } else if (check.expect === 'copied' || check.expect === 'mirrored' || check.expect === 'offset') {
+      ok = grewByOne && after?.tool == null;
+    }
+    const expected = { transform: check.expect, entityCountBefore: beforeCount, entityCountAfter: after?.entityCount ?? null };
+    return ok ? pass(expected, observed) : fail(expected, observed);
   }
   const ok = typeof after?.entityCount === 'number'
     && after.entityCount < beforeCount

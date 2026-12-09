@@ -68,11 +68,19 @@ def main() -> int:
     specs = json.loads(listing.stdout) if listing.returncode == 0 else []
 
     by_id = {spec["id"]: spec for spec in specs}
-    for required in ("LINE", "CIRCLE"):
+    required_specs = {
+        "LINE", "CIRCLE", "RECTANG", "ARC", "PLINE", "DIMLINEAR", "ERASE", "MOVE",
+        "POLYGON", "ELLIPSE", "POINT", "SPLINE", "XLINE", "RAY", "TEXT", "MTEXT",
+        "DIMALIGNED", "DIMORDINATE", "DIMANGULAR", "DIMRADIUS", "DIMDIAMETER",
+        "DIMCENTER", "COPY", "ROTATE", "SCALE", "MIRROR", "OFFSET",
+    }
+    for required in sorted(required_specs):
         check(required in by_id, f"{required} spec is missing")
     for spec in specs:
         check(spec["official"]["url"].startswith("https://help.autodesk.com/"),
               f"{spec['id']}: official URL is not an Autodesk help URL")
+        check("2024" in spec["official"]["url"],
+              f"{spec['id']}: official URL is not the 2024 reference")
         check(len(spec["requirements"]) >= 1,
               f"{spec['id']}: expected at least one requirement, got {len(spec['requirements'])}")
         check(len({item["id"] for item in spec["requirements"]}) == len(spec["requirements"]),
@@ -82,7 +90,7 @@ def main() -> int:
                 check(bool(requirement.get(key)), f"{spec['id']}.{requirement.get('id')}: missing {key}")
 
     spec_files = sorted(SPECS.glob("*.json"))
-    check(len(spec_files) >= 6, f"expected at least six spec files, got {len(spec_files)}")
+    check(len(spec_files) >= 20, f"expected at least twenty spec files, got {len(spec_files)}")
     native_specs = []
     for spec_file in spec_files:
         data = json.loads(spec_file.read_text(encoding="utf-8"))

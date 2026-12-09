@@ -1,0 +1,35 @@
+{
+  "id": "DIMCENTER",
+  "displayName": "DIMCENTER",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm",
+    "title": "DIMCENTER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimcenter.command",
+      "title": "DIMCENTER starts a center-mark capture",
+      "doc": "“创建圆和圆弧的非关联中心标记或中心线。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMCENTER",
+        "expectToolKey": "draw.dimcenter"
+      }
+    },
+    {
+      "id": "dimcenter.prompt.select",
+      "title": "The prompt asks for an arc or circle",
+      "doc": "“选择圆弧或圆” 指定要标记的圆弧或圆。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMCENTER",
+        "patterns": [
+          "arc or circle|圆弧或圆"
+        ],
+        "match": "all"
+      }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "MTEXT",
+  "displayName": "MTEXT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm",
+    "title": "MTEXT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "mtext.command",
+      "title": "MTEXT starts a multiline-text capture",
+      "doc": "“创建多行文字对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "MTEXT",
+        "expectToolKey": "draw.mtext"
+      }
+    },
+    {
+      "id": "mtext.prompt.first",
+      "title": "The first prompt asks for the first text-box corner",
+      "doc": "“指定对角点” 的第一点确定文字边界。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "MTEXT",
+        "patterns": [
+          "first corner|第一个角点|insertion point|插入点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "mtext.prompt.opposite",
+      "title": "The second prompt asks for the opposite corner",
+      "doc": "“指定对角点” 的第二点确定文字边界的宽度。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "MTEXT",
+        "patterns": [
+          "opposite corner|对角点|second corner|第二个角点"
+        ],
+        "match": "all",
+        "clicks": [
+          [
+            0.4,
+            0.42
+          ]
+        ]
+      }
+    },
+    {
+      "id": "mtext.create",
+      "title": "Two corners and typed text create one multiline text object",
+      "doc": "“可以将若干文字段落创建为单个多行文字对象。”",
+      "check": {
+        "kind": "option-effect",
+        "command": "MTEXT",
+        "clicks": [
+          [
+            0.38,
+            0.4
+          ],
+          [
+            0.62,
+            0.52
+          ]
+        ],
+        "input": "Hello",
+        "expectTool": "none",
+        "minEntityDelta": 1
+      }
+    }
+  ]
+}

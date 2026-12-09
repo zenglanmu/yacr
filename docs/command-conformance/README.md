@@ -5,7 +5,7 @@ another command inventory. `docs/autocad-2026-command-coverage.md` answers “do
 the name exist and what is its declared boundary?”; this lane answers “does the
 observable command flow match the official command reference?”.
 
-The first two specs are `LINE` and `CIRCLE`. The framework is deliberately
+The first specs were `LINE` and `CIRCLE`. The framework is deliberately
 data-driven so more commands can be added without writing another browser
 harness.
 
@@ -246,6 +246,34 @@ These are behaviour results on the `dom-canvas` web carrier under software
 rasterisation and on the Linux Wayland `native-below` host with synthetic
 DOM/IPC input. Windows/macOS/Android and real GPU/pixel/performance acceptance
 remain **NOT RUN**.
+
+## Pending deep specs (authored, NOT RUN)
+
+The following specs were added from the AutoCAD 2024 CHS command reference and
+are **authored only**. No acceptance run has been performed for them: they have
+no `status.md`/`native-status.md` row, and `catalog.json` still reflects the
+eight accepted deep specs. A written spec is not evidence.
+
+- Draw: `POLYGON`, `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`
+- Annotation: `TEXT`, `MTEXT`, `DIMALIGNED`, `DIMORDINATE`, `DIMANGULAR`,
+  `DIMRADIUS`, `DIMDIAMETER`, `DIMCENTER`
+- Modify: `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`
+
+They use the existing declarative check kinds. The modify specs reuse the
+`selection-command` transform branches (`copied`, `rotated`, `scaled`,
+`mirrored`, `offset`), which were added with the specs and are also **NOT RUN**.
+When acceptance is requested, run the web lane first, then the native lane, then
+regenerate the catalog:
+
+```bash
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --update-status
+WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
+  node scripts/command-conformance-native.cjs --update-status
+python3 scripts/build-command-conformance-catalog.py
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --catalog-only --update-status
+```
 
 ## Relationship to the coverage document
 
