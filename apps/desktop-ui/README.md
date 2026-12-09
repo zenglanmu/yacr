@@ -27,6 +27,7 @@ npm run dev     # http://127.0.0.1:1420
 | `src/layout/` | 宽度布局开关（`matchMedia`，断点 1024 CSS px）、移动端抽屉状态与功能区折叠、移动端命令栏开关与“必须显示”规则（`mobile-commandbar.ts`）、共享拒绝句（按原因键折叠）、浮动窗口几何（`floating-window.ts`，纯函数：拖动/单轴或双轴缩放/层级）、左侧面板预设几何（`palette-window.ts`，纯函数）、QuickCalc 浮窗几何（`quick-calc-window.ts`，纯函数，视口坐标）、SQL 控制台浮窗几何（`sql-console-window.ts`，纯函数，视口坐标） |
 | `src/layers/` | 图层投影、属性与标签 |
 | `src/properties/` | 实体属性投影、显示模型与标签 |
+| `src/sql/` | SQL 控制台：wire 客户端（submit/poll）、选中语句规则、`sql_tables`/`sql_columns` 目录解码与表名/参数引用（`catalog.ts`）、CSV/TSV 与下载锚点（`result-text.ts`）、表浏览器（`SchemaBrowser.tsx`）和结果表格/复制/导出/单元格编辑（`ResultGrid.tsx`）；`SqlConsole.tsx` 只编排事务与面板状态 |
 | `src/params/` | 参数管理器：`cad_param_list` 严格解析、`-PARAMETERS` 命令构造与单飞写回状态机、面板开关（`PARAMETERS`/`PARAMETERSCLOSE` 本地选择子） |
 | `src/recorder/` | 动作录制器面板：`cad_action_recorder` 严格解析、`ACTRECORD`/`ACTSTOP`/`ACTMANAGER` 命令构造与单飞写回、面板开关（ADR-0056） |
 | `src/references/` | 外部引用投影（宿主状态码、稳定原因码）与 `RESOURCES` 本地选择器 |
@@ -62,6 +63,10 @@ CAD 分区矩形，也不会触发宿主重排或重绘原生表面。
 `position: fixed`，标题栏拖动，右边/底边/右下角三处把手在**两个轴**上缩放，关闭后重新打开
 保留位置与大小。它不占布局空间，也不会改变 CAD 分区。控制台自己的数字（右下角默认位置、
 760px / 70% 视口初始大小与缩放上下限）在 `src/layout/sql-console-window.ts`，面板内没有窗口逻辑。
+控制台内部左侧是 `sql_tables`/`sql_columns` 表浏览器（单击展开列、双击打开数据），右侧是
+编辑器与结果表；结果表提供 Copy（TSV）、Export CSV 与仅对“可写表 + 主键结果”开放的
+单元格编辑（每格一条命名绑定 `UPDATE`，COMMIT 前保持暂存）。紧凑布局（`data-layout="mobile"`）
+把表浏览器收成编辑器上方的一条短列表。
 
 `QUICKCALC` 是同一类**非模态**浮窗，但坐标空间是视口：`components/QuickCalcDialog.tsx`
 portal 到 `document.body`，`position: fixed`，标题栏拖动、位置在会话内保留，无遮罩、不占布局

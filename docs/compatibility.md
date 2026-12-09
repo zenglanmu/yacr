@@ -457,11 +457,21 @@ SketchUp / Revit 打开我们导出的文件一律 **NOT RUN**。
   `sql.tx.stale` 拒绝。
 - **入口**：UI `SQL` 命令与 Manage 选项卡的 SQL 面板；插件 API
   `DatabaseServices.database.sql`（submit/poll 车道，参数 `{ database, sql, params }`）。
+- **面板（2026-12-09）**：左侧表浏览器读 `sql_tables`/`sql_columns`（单击展开列、双击以
+  `SELECT * ... LIMIT 500` 打开）；结果显示 **Copy**（TSV，含表头与全部返回行）与
+  **Export CSV**（RFC 4180 + UTF-8 BOM，客户端 Blob/`<a download>`，不经宿主文件 API）。
+  **Edit** 只在“可写表、从表浏览器打开、结果仍带主键”时可用：双击单元格后以命名绑定写
+  `UPDATE "<table>" SET "<column>" = :value WHERE "<pk>" = :key`，暂存到 `COMMIT`；只读表/联接/自定义
+  SQL 按名禁用编辑（tooltip 说明），不猜行身份。未提交修改有常驻提示条；编辑后刷新同一 SELECT。
 - **限额**：结果 10 000 行（超出 `sql.limit.rows`，提示加 `LIMIT`）；每文档一个事务；语句由
-  SQLite 亲和比较、写入列严格转换（不做静默截断）。
-- **证据**：`crates/cad-app/src/sql/` 的 20 条 Rust 契约（解析/绑定/JOIN/GROUP BY/参数/
-  更新/删除/插入/commit/域表投影）与 `desktop-ui`/插件 API 的前端契约；Linux 运行证据、真实 GPU、
-  Windows/macOS/Android/Web 运行时 **NOT VERIFIED**。
+  SQLite 亲和比较、写入列严格转换（不做静默截断）。**位置参数按语句文本顺序编号**：`UPDATE`
+  先绑 `SET` 再绑 `WHERE`（此前 binder 先绑 `WHERE`，`SET c = ? WHERE id = ?` 的两个 `?`
+  会被交换；控制台本身用命名绑定 `:value`/`:key`，不受影响）。
+- **证据**：`crates/cad-app/src/sql/` 的 22 条 Rust 契约（解析/绑定/JOIN/GROUP BY/参数/
+  更新/删除/插入/commit/域表投影）与 `desktop-ui`/插件 API 的前端契约（新增目录解码、标识符
+  引用、单元格解析、CSV/TSV 与下载锚点纯函数契约）；**没有 DOM/React 渲染测试**，CSV 落盘依赖
+  WebView/browser 下载原语。Linux 运行证据、真实 GPU、Windows/macOS/Android/Web 运行时与原生
+  下载对话框 **NOT VERIFIED**。
 
 ### BIM 语义（构件 / 类型 / 楼层 / 材质 / 属性 / 关系 / 查询，2026-11-21，ADR-0042 Phase 1–3）
 

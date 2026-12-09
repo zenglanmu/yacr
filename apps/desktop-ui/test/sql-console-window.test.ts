@@ -142,7 +142,9 @@ test('the stylesheet floats the console and paints the resize grips', async () =
   assert.doesNotMatch(panel, /right:\s*24px/, 'placement comes from the geometry store, not the dock edge');
   assert.doesNotMatch(panel, /bottom:\s*64px/);
   assert.match(rule('.sql-console__header'), /cursor:\s*grab/);
-  assert.match(rule('.sql-console__body'), /overflow:\s*auto/);
+  assert.match(rule('.sql-console__body'), /flex-direction:\s*row/);
+  assert.match(rule('.sql-console__body'), /overflow:\s*hidden/);
+  assert.match(rule('.sql-console__main'), /overflow:\s*auto/);
   assert.match(rule('.sql-console__resize--east'), /cursor:\s*ew-resize/);
   assert.match(rule('.sql-console__resize--south'), /cursor:\s*ns-resize/);
   assert.match(rule('.sql-console__resize--southeast'), /cursor:\s*nwse-resize/);

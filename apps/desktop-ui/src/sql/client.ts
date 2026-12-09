@@ -110,11 +110,30 @@ function decodeResult(value: unknown): SqlStatementResult {
   };
 }
 
+/**
+ * One lane for every console request.
+ *
+ * `cad_api_poll` drains **all** completed outcomes, so two concurrent pollers
+ * would race and one would silently lose the other's answer. The console can
+ * have a schema read in flight while the user runs a statement, so requests
+ * are serialized here; a failure releases the lane for the next request.
+ */
+let lane: Promise<unknown> = Promise.resolve();
+
 /** Run one SQL script; resolves only after the host reported its outcome. */
-export async function runSql(sql: string, params?: SqlParameters): Promise<SqlResponse> {
+export function runSql(sql: string, params?: SqlParameters): Promise<SqlResponse> {
   if (typeof sql !== 'string' || sql.trim().length === 0) {
-    throw new Error('sql.syntax: empty statement');
+    return Promise.reject(new Error('sql.syntax: empty statement'));
   }
+  const task = lane.then(() => runSqlNow(sql, params));
+  lane = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
+}
+
+async function runSqlNow(sql: string, params?: SqlParameters): Promise<SqlResponse> {
   const requestId = nextRequestId();
   await invoke('cad_api_submit', {
     requestId,

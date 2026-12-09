@@ -45,7 +45,9 @@ transaction. Any other `SHOW <word>` is `sql.syntax`.
 
 - literals: `NULL`, `TRUE`, `FALSE`, integer, real, `'text'` (`''` escapes);
 - identifiers: bare (case-insensitive) or `"quoted"` (exact); `t.column`;
-- parameters: `?`, `?3`, `:name`, `@name`, `$name`;
+- parameters: `?`, `?3`, `:name`, `@name`, `$name`; an implicit `?` is
+  numbered in the order it appears in the statement (in `UPDATE`, the `SET`
+  values come before the `WHERE` filter);
 - comparison: `=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, `>=`;
 - boolean: `AND`, `OR`, `NOT`; `IS [NOT] NULL`; `[NOT] IN (...)`;
   `[NOT] LIKE`; `[NOT] BETWEEN`;
@@ -220,6 +222,26 @@ SELECT bounded, cached, revision, min_x, min_y, max_x, max_y FROM drawing_bounds
 
 - UI: type `SQL` or use **Manage → SQL** to open the console. Run/Commit/Rollback
   are explicit; `Ctrl+Enter` runs the editor.
+  - **Table browser** (left pane): `sql_tables` fills the list and `sql_columns`
+    fills one table's columns. A single click expands/collapses the column list;
+    a double click opens the table as `SELECT * FROM "<table>" LIMIT 500` in the
+    editor and result pane. Domain and read-only/writable state are shown, so a
+    read-only table is never presented as editable.
+  - **Result actions**: **Copy** writes the last result as TSV (header plus all
+    returned rows, `NULL` as an empty cell, embedded tabs/newlines flattened to
+    spaces). **Export CSV** writes RFC 4180 CSV (CRLF, quoted fields, UTF-8 BOM)
+    through a client-side Blob + `<a download>`; it does not call the host's
+    file API.
+  - **Cell editing**: **Edit** is enabled only for a writable table opened from
+    the table browser, and only while the result carries that table's primary
+    key. Double-click a writable cell, type the value, then Enter/blur commits
+    one bound `UPDATE "<table>" SET "<column>" = :value WHERE "<primary_key>" = :key`;
+    Escape cancels. Numeric/boolean input is parsed by the catalog type before
+    it is sent, and an unchanged cell sends nothing. The write stays staged
+    until COMMIT; the console shows an uncommitted-changes banner and refreshes
+    the SELECT so the grid shows the staged row. Read-only tables, joins and
+    custom SQL keep Edit disabled (the tooltip names why); the UI never guesses
+    a row identity.
 - Plugin: `DatabaseServices.database.sql` on the submit/poll lane with
   `{ database, sql, params }` (`params` is an array for positional parameters or
   an object for named parameters). The TypeScript client exposes
@@ -288,6 +310,10 @@ authoritative document.
 ## Evidence boundary
 
 The Rust engine and the host commit path have unit/contract tests. The UI
-console has type/catalog/selector contracts. Linux real-window, real GPU,
-Windows/macOS/Android/Web runtime and JOIN/aggregate performance are **NOT
+console has type/catalog/selector contracts, plus pure tests for the CSV/TSV
+serializers, catalog decoding, identifier quoting, cell parsing and the
+download-anchor path. **No DOM/React renderer is exercised** by the frontend
+suite, and the actual CSV save is the WebView/browser download primitive: Linux
+real-window, Windows/macOS/Android/Web runtime, real GPU,
+JOIN/aggregate performance and native download-dialog behaviour are **NOT
 VERIFIED** in this round.

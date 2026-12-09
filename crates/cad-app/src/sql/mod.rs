@@ -57,6 +57,8 @@ mod parser_show;
 mod tables;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_console;
 mod value;
 
 use std::collections::BTreeMap;

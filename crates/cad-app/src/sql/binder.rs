@@ -580,10 +580,9 @@ pub fn bind_update(update: &Update) -> CadResult<BoundUpdate> {
         width: table.columns.len(),
     };
     binder.push_source(source);
-    let filter = match &update.filter {
-        Some(expr) => Some(binder.expr(expr)?),
-        None => None,
-    };
+    // Bind the SET values before the WHERE filter so an implicit positional
+    // parameter (`?`) is numbered in the order it appears in the statement:
+    // `UPDATE t SET c = ? WHERE id = ?` is value then key, not key then value.
     let mut assignments = Vec::new();
     for assignment in &update.assignments {
         let column = table
@@ -599,6 +598,10 @@ pub fn bind_update(update: &Update) -> CadResult<BoundUpdate> {
         }
         assignments.push((column, value));
     }
+    let filter = match &update.filter {
+        Some(expr) => Some(binder.expr(expr)?),
+        None => None,
+    };
     Ok(BoundUpdate {
         table,
         parameters: binder.parameters,

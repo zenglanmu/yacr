@@ -18,12 +18,16 @@ fn test_state() -> crate::SessionState {
     crate::SessionState::new(DocumentId(7), crate::AppMode::Work)
 }
 
-fn run(session: &mut SqlSession, sql: &str, params: &SqlParams) -> CadResult<SqlResult> {
+pub(super) fn run(session: &mut SqlSession, sql: &str, params: &SqlParams) -> CadResult<SqlResult> {
     let state = test_state();
     session.execute(&state, sql, params)
 }
 
-fn read(drawing: &DrawingDatabase, sql: &str, params: &SqlParams) -> CadResult<SqlResult> {
+pub(super) fn read(
+    drawing: &DrawingDatabase,
+    sql: &str,
+    params: &SqlParams,
+) -> CadResult<SqlResult> {
     let state = test_state();
     super::engine::execute_read(drawing, &state, sql, params)
 }
@@ -59,7 +63,7 @@ fn db_entity_on_layer(id: u128, layer: u128, geometry: SemanticGeometry) -> DbEn
     entity
 }
 
-fn database() -> DrawingDatabase {
+pub(super) fn database() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
