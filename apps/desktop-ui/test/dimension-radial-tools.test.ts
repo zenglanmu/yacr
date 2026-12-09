@@ -157,7 +157,7 @@ test('the step prompt names each radial pick from the host captured count', () =
   assert.equal(toolStepPromptKey({ key: 'draw.dimdiameter', points: -1 }), 'tool.prompt.dim.select_arc');
   assert.equal(toolStepPromptKey({ key: 'draw.dimcenter', points: -1 }), 'tool.prompt.dim.select_arc');
   // A tool with no named steps still renders no prompt at all.
-  assert.equal(toolStepPromptKey({ key: 'draw.line', points: 1 }), null);
+  assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 1 }), null);
 });
 
 test('the radial location prompt never claims the user positions the text', () => {

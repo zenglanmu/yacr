@@ -57,9 +57,9 @@ use crate::shell::check_command_with_aliases;
 
 use super::admission::{
     check_layer_write, check_orbit, check_selected_property, check_selected_text, check_setting,
-    check_standard_view, check_tool_parameter, check_tool_text, parse_layer_property_write,
-    parse_orbit, parse_orbit_phase, parse_property_write, parse_standard_view,
-    parse_tool_parameter,
+    check_standard_view, check_tool_input, check_tool_parameter, check_tool_text,
+    parse_layer_property_write, parse_orbit, parse_orbit_phase, parse_property_write,
+    parse_standard_view, parse_tool_parameter,
 };
 use super::api::CadApiStatus;
 use super::api_call::{
@@ -75,8 +75,8 @@ pub use super::admission::APPLICATION_DOMAIN_UNAVAILABLE;
 
 pub use super::admission::Channel;
 pub use super::wire_types::{
-    CadCommandAck, CadCommandAlias, OrbitDelta, OrbitPhase, ORBIT_ANGLES_NOT_FINITE,
-    ORBIT_UNKNOWN_PHASE,
+    CadCommandAck, CadCommandAlias, OrbitDelta, OrbitPhase, ToolInputRequest,
+    ORBIT_ANGLES_NOT_FINITE, ORBIT_UNKNOWN_PHASE,
 };
 // The `cad_set_view` wire shape and seam live in a sibling module (size gate);
 // re-exported so the registry and both transports keep naming `wire::…`.
@@ -90,6 +90,7 @@ mod parse_setting_request;
 pub use cad_waiting::{
     AdmissionTarget, ControlReads, NoPopups, PopupTarget, QueueFamily, QueueReads, QueueSink,
     API_SUBMIT_UNAVAILABLE, CAD_WAITING, POPUP_HOST_UNAVAILABLE, SELECT_UNAVAILABLE,
+    TOOL_INPUT_UNAVAILABLE,
 };
 pub(crate) use new::layer_write;
 pub use new::{
@@ -97,6 +98,6 @@ pub use new::{
     create_layer, delete_layer, fonts, layers, open_popup, orbit, rename_layer, restore_layers,
     select_entities, set_active_layer, set_layer_property, set_layer_visible,
     set_selected_property, set_selected_text, set_setting, set_tool_parameter, set_tool_text,
-    settings, standard_view,
+    settings, standard_view, tool_option, tool_point, tool_value,
 };
 pub use parse_setting_request::parse_setting_request;

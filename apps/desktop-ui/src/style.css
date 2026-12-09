@@ -775,6 +775,30 @@ button, input, select { font: inherit; color: inherit; }
    absent and the system arrow stays: the pointer is never left invisible. */
 .native-input.is-crosshair { cursor: none; }
 
+/* Near-cursor dynamic input: the active prompt and the live world coordinate.
+   It is a display-only sibling of `.native-input`, pointer-transparent so it
+   never takes a click from the CAD lane, and it sits above the CAD carriers but
+   below palettes/dialogs. */
+.dynamic-input {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 6px;
+  border: 1px solid #666;
+  border-radius: 4px;
+  background: rgb(24 24 24 / 78%);
+  color: #f0f0f0;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+}
+.dynamic-input__prompt { color: #c0c0c0; }
+.dynamic-input__coords { color: #f0f0f0; }
+
 .palette { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--line); }
 .palette__head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

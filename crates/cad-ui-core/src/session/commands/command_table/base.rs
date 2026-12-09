@@ -91,6 +91,9 @@ pub(super) const ROWS: &[Row] = &[
     ("CIRCLE 2P", CommandId::CreateCircle2P),
     ("CIRCLE 3P", CommandId::CreateCircle3P),
     ("CIRCLE D", CommandId::CreateCircleDiameter),
+    // Tangent-tangent-radius: two entity picks then a typed radius. Only the
+    // two-LINE pair is implemented; other pairs are refused by name at commit.
+    ("CIRCLE TTR", CommandId::CreateCircleTtr),
     ("ARC", CommandId::CreateArc),
     ("PLINE", CommandId::CreatePolyline),
     // WIPEOUT is its own open-ended polygon capture: first point, then every further boundary point, Enter finishes. It stores one closed `SemanticGeometry::Mask` (`AcDbWipeout`, `inverted: false`); AutoCAD's `Frames`/`Polyline`/`Erase Polyline` surface is NOT IMPLEMENTED, so no argument form is admitted here.

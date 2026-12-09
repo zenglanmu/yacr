@@ -55,7 +55,7 @@ pub use cad_tool_parameter_cap::{
 };
 pub(crate) use cad_tool_parameter_cap::{
     check_select_entities, check_selected_property, check_selected_text, check_standard_view,
-    check_text, check_tool_parameter, check_tool_text,
+    check_text, check_tool_input, check_tool_parameter, check_tool_text,
 };
 pub use check_orbit::{
     admit_layer_write, admit_orbit, admit_set_view, admit_setting, check_set_view,

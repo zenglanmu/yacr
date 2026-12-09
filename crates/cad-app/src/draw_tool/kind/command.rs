@@ -29,6 +29,7 @@ impl DrawToolKind {
             Self::Circle2P => CommandId::CreateCircle2P,
             Self::Circle3P => CommandId::CreateCircle3P,
             Self::CircleDiameter => CommandId::CreateCircleDiameter,
+            Self::CircleTtr => CommandId::CreateCircleTtr,
             Self::Arc => CommandId::CreateArc,
             Self::Polyline => CommandId::CreatePolyline,
             // FREEHAND commits through the existing `SKETCH` write: one open

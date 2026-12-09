@@ -2410,8 +2410,8 @@
 
 | AutoCAD 名 | 状态 | 界 |
 |---|---|---|
-| `LINE` | 实现 | 两点；退化/共线/非有限拒绝 |
-| `CIRCLE` | 实现 | 圆心 + 半径点；**`2P`/`3P`/`D` 已实现（2026-11-01，多词 canonical）**：`CIRCLE 2P` 直径两端点、`CIRCLE 3P` 三点外接圆（复用 `arc_parameters`）、`CIRCLE D` 圆心 + **直径距离**（半径 = 距离/2）；三者都产一个 `Circle`，活动图层/模型空间，一条事务/一步撤销 |
+| `LINE` | 实现 | 连续直线链（至少 2 点，可继续加点，Enter 结束）；两点开口仍产一个 `LINE`，更长或 `C` 闭合的捕获按段各产一个 `LINE`，整批一条事务/一步撤销；`C`/`U` 在下一个点提示路由到活动捕获；typed `#x,y`/`@x,y` 精确落点；退化/共线/非有限拒绝；预览为红色 |
+| `CIRCLE` | 实现 | 圆心 + 半径点；**`2P`/`3P`/`D`/`Ttr` 已实现（多词 canonical）**：`CIRCLE 2P` 直径两端点、`CIRCLE 3P` 三点外接圆（复用 `arc_parameters`）、`CIRCLE D` 圆心 + **直径距离**（半径 = 距离/2）；`CIRCLE TTR` 两个拾取对象 + typed 半径，目前只解两个 `+Z` `LINE` 的相切圆，其它对象/平行/缺半径按名拒绝；typed 半径在圆心拾取后直接完成圆 |
 | `ARC` | 实现 | **三点弧**；无 起点-圆心-端点 / 起点-圆心-角 / 连续弧 |
 |  `PLINE` | 实现 | `Geometry(Polyline)` 接受 bulge 弧段与 Close；**统一宽度**由 `polylineWidth` 工具参数或 `Geometry(Polyline)` 自带 `width` 写入（0=细线），表示层按 ±w/2 实心带宽绘制；逐段 start/end 锥形宽度未建模；交互逐顶点 Undo 未建模 |
 | `RECTANG` | 实现 | 两对角点 → 闭合 4 顶点 LWPOLYLINE；无 `Chamfer`/`Fillet`/`Width`/`Elevation`/`Rotation`/`Area` |

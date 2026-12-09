@@ -21,6 +21,7 @@ impl Application {
             | CommandId::CreateCircle2P
             | CommandId::CreateCircle3P
             | CommandId::CreateCircleDiameter
+            | CommandId::CreateCircleTtr
             | CommandId::CreateArc
             | CommandId::CreateXLine
             | CommandId::CreateRay

@@ -28,6 +28,7 @@ import React from 'react';
 import { NavigationDock } from './NavigationDock.tsx';
 import { DomainSurface } from './DomainSurface.tsx';
 import { ViewCube } from './ViewCube.tsx';
+import { DynamicInput } from './DynamicInput.tsx';
 import { StartPanel } from './StartPanel.tsx';
 import { PaletteWindow } from './PaletteWindow.tsx';
 import { LayersPalette } from './LayersPalette.tsx';
@@ -170,6 +171,7 @@ export function Workspace() {
           className={['native-input', crosshair ? 'is-crosshair' : ''].filter(Boolean).join(' ')}
           aria-label={t('a11y.canvas_label')}
         />
+        <DynamicInput />
         {/* The orientation ball: a floating overlay after the native input (so it
             paints above the CAD surface) and before the palettes (so a palette
             still covers it). The layer takes no layout space and is

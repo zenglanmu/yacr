@@ -23,6 +23,20 @@ export interface OpenEndedPrompts {
 
 /** Prompt keys by tool key (`cad.mjs`'s `tool.key`). */
 export const OPEN_ENDED_PROMPTS: Readonly<Record<string, OpenEndedPrompts>> = Object.freeze({
+  // LINE is open-ended: the first pick starts the chain and every further pick
+  // extends it; Enter finishes. Its repeat prompt advertises Close/Undo, which
+  // the command line routes to the host's line-option lane while the tool is
+  // live.
+  'draw.line': Object.freeze({
+    select: 'tool.prompt.line.first',
+    point: 'tool.prompt.line.next',
+  }),
+  // PLINE is the same open-ended shape without the Close/Undo lane yet; its
+  // repeat prompt names only the next point and Enter.
+  'draw.polyline': Object.freeze({
+    select: 'tool.prompt.polyline.first',
+    point: 'tool.prompt.polyline.next',
+  }),
   'draw.dimbaseline': Object.freeze({
     select: 'tool.prompt.dim.select_base',
     point: 'tool.prompt.dim.baseline_point',

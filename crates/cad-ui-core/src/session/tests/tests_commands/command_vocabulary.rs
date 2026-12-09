@@ -73,6 +73,7 @@ command_selector_contract! {
     CreateRay => "RAY",
     CreateCircle => "CIRCLE",
     CreateCircle2P => "CIRCLE 2P",
+    CreateCircleTtr => "CIRCLE TTR",
     CreateCircle3P => "CIRCLE 3P",
     CreateCircleDiameter => "CIRCLE D",
     CreateArc => "ARC",

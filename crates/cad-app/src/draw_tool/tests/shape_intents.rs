@@ -331,3 +331,41 @@ fn polygon_vertices_refuse_degenerate_or_out_of_range_input() {
         Err(CadError::InvalidInput(_))
     ));
 }
+
+#[test]
+fn line_is_a_continuous_chain_with_close_and_vertex_undo() {
+    // Three picks become two segments in one chain intent.
+    let mut chain = DrawTool::new(DrawToolKind::Line, 0);
+    for point in [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 3.0)] {
+        chain.push_point(point).unwrap();
+    }
+    assert_eq!(
+        chain.intent().unwrap(),
+        DrawIntent::LineChain {
+            points: vec![p(0.0, 0.0), p(4.0, 0.0), p(4.0, 3.0)]
+        }
+    );
+    // Undo removes the most recent segment and keeps the chain live.
+    chain.undo_last_point().unwrap();
+    assert_eq!(chain.points().len(), 2);
+    assert_eq!(
+        chain.intent().unwrap(),
+        DrawIntent::Line {
+            start: p(0.0, 0.0),
+            end: p(4.0, 0.0)
+        }
+    );
+    // Close appends the first point once, so the last segment returns to it.
+    chain.request_line_close().unwrap();
+    assert_eq!(
+        chain.intent().unwrap(),
+        DrawIntent::LineChain {
+            points: vec![p(0.0, 0.0), p(4.0, 0.0), p(0.0, 0.0)]
+        }
+    );
+    // A one-point chain has no segment to undo.
+    let mut fresh = DrawTool::new(DrawToolKind::Line, 0);
+    fresh.push_point(p(1.0, 1.0)).unwrap();
+    assert!(fresh.undo_last_point().is_err());
+    assert!(fresh.request_line_close().is_err());
+}

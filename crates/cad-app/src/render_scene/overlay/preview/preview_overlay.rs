@@ -151,6 +151,9 @@ pub fn draw_preview_overlay(
         // host's capture tint plus the cursor/chain, never a fabricated geometry.
         | DrawToolKind::TextEdit
         | DrawToolKind::Line
+        // CIRCLE TTR picks two entities; its live affordance is the capture
+        // highlight, so the overlay is the same cursor/chain rubber band.
+        | DrawToolKind::CircleTtr
         // XLINE/RAY capture two free points (base, through); the live preview is
         // the existing rubber-band chain through them and the cursor. The finite
         // clipped segment is produced at commit, never fabricated here.

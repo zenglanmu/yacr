@@ -399,3 +399,31 @@ fn a_typed_offset_distance_selects_the_side_and_sets_the_distance() {
         _ => panic!("expected the legacy Offset payload"),
     }
 }
+
+#[test]
+fn a_typed_circle_radius_completes_a_one_point_capture() {
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    controller.set_snap_enabled(false);
+    controller.begin_draw_tool(DrawToolKind::Circle).unwrap();
+    controller.capture_tool_point(p(10.0, 10.0)).unwrap();
+    controller
+        .session
+        .set_tool_parameter(
+            crate::ToolParameter::CircleRadius,
+            crate::ToolValue::Number(5.0),
+        )
+        .unwrap();
+    // No second click: the typed radius fully defines the circle.
+    let outcome = controller.confirm_draw().unwrap();
+    assert_eq!(outcome.objects.len(), 1);
+    let drawing = controller.drawing().unwrap();
+    let entity = drawing
+        .entity(crate::EntityId(outcome.objects[0].0))
+        .unwrap();
+    let cad_domain::SemanticGeometry::Circle { center, radius, .. } = &entity.geometry else {
+        panic!("expected a circle, got {:?}", entity.geometry);
+    };
+    assert!((center.x - 10.0).abs() < 1e-9, "{center:?}");
+    assert!((center.y - 10.0).abs() < 1e-9, "{center:?}");
+    assert!((radius - 5.0).abs() < 1e-9, "typed radius: {radius}");
+}

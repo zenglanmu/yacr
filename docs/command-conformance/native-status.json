@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T09:54:28.462Z",
+  "generatedAt": "2026-12-09T14:33:51.150Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -36,7 +36,7 @@
         },
         {
           "id": "arc.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "指定圆弧的起点",
@@ -47,10 +47,13 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "圆弧\n0 个点\n—, —",
-                "found": []
+                "text": "圆弧\n指定圆弧的起点\n0 个点\n指定圆弧的起点\n—, —",
+                "found": [
+                  "指定圆弧的起点",
+                  "起点"
+                ]
               }
             }
           ],
@@ -137,7 +140,7 @@
         },
         {
           "id": "circle.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "指定圆心",
@@ -148,10 +151,13 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "圆\n0 个点\n—, —",
-                "found": []
+                "text": "圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —",
+                "found": [
+                  "指定圆心",
+                  "圆心"
+                ]
               }
             }
           ],
@@ -162,7 +168,7 @@
         },
         {
           "id": "circle.native.3",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "3P"
@@ -171,10 +177,12 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "圆\n0 个点\n—, —",
-                "found": []
+                "text": "圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —",
+                "found": [
+                  "3P"
+                ]
               }
             }
           ],
@@ -185,7 +193,7 @@
         },
         {
           "id": "circle.native.4",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "2P"
@@ -194,10 +202,12 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "圆\n0 个点\n—, —",
-                "found": []
+                "text": "圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —",
+                "found": [
+                  "2P"
+                ]
               }
             }
           ],
@@ -208,7 +218,7 @@
         },
         {
           "id": "circle.native.5",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "Ttr"
@@ -217,10 +227,12 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "圆\n0 个点\n—, —",
-                "found": []
+                "text": "圆\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n0 个点\n指定圆心或 [三点(3P)/两点(2P)/切点、切点、半径(Ttr)]\n—, —",
+                "found": [
+                  "Ttr"
+                ]
               }
             }
           ],
@@ -276,17 +288,17 @@
         },
         {
           "id": "circle.native.8",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "entityDeltaMin": 1
           },
           "checks": [
             {
               "id": "entityDeltaMin",
-              "ok": false,
+              "ok": true,
               "observed": {
                 "before": 5,
-                "after": 5
+                "after": 6
               }
             }
           ],
@@ -305,15 +317,15 @@
               "observed": {
                 "width": 1853,
                 "height": 1011,
-                "colored": 1204,
-                "red": 0,
-                "magenta": 997,
-                "preview": 997,
-                "redShare": 0,
+                "colored": 1984,
+                "red": 1777,
+                "magenta": 0,
+                "preview": 1777,
+                "redShare": 1,
                 "mean": {
-                  "r": 216,
-                  "g": 156,
-                  "b": 212
+                  "r": 230,
+                  "g": 144,
+                  "b": 145
                 },
                 "samples": [
                   [
@@ -591,7 +603,7 @@
         },
         {
           "id": "line.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "指定第一个点",
@@ -602,10 +614,13 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "直线\n0 个点\n—, —",
-                "found": []
+                "text": "直线\n指定第一个点\n可继续添加点，按回车结束\n指定第一个点\n—, —",
+                "found": [
+                  "指定第一个点",
+                  "第一个点"
+                ]
               }
             }
           ],
@@ -634,15 +649,15 @@
         },
         {
           "id": "line.native.4",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "points": 2
           },
           "checks": [
             {
               "id": "points",
-              "ok": false,
-              "observed": 1
+              "ok": true,
+              "observed": 2
             }
           ],
           "evidence": {
@@ -660,15 +675,15 @@
               "observed": {
                 "width": 1853,
                 "height": 1011,
-                "colored": 473,
-                "red": 0,
-                "magenta": 266,
-                "preview": 266,
-                "redShare": 0,
+                "colored": 688,
+                "red": 481,
+                "magenta": 0,
+                "preview": 481,
+                "redShare": 1,
                 "mean": {
-                  "r": 165,
-                  "g": 128,
-                  "b": 171
+                  "r": 192,
+                  "g": 127,
+                  "b": 132
                 },
                 "samples": [
                   [
@@ -743,19 +758,19 @@
         },
         {
           "id": "line.native.preview.red",
-          "status": "fail",
+          "status": "pass",
           "checks": [
             {
               "id": "redShare",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "redShare": 0,
-                "red": 0,
-                "magenta": 266,
+                "redShare": 1,
+                "red": 481,
+                "magenta": 0,
                 "mean": {
-                  "r": 165,
-                  "g": 128,
-                  "b": 171
+                  "r": 192,
+                  "g": 127,
+                  "b": 132
                 }
               }
             }
@@ -882,7 +897,7 @@
         },
         {
           "id": "pline.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "指定起点",
@@ -893,10 +908,13 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "多段线\n可继续添加点，按回车结束\n—, —",
-                "found": []
+                "text": "多段线\n指定起点\n可继续添加点，按回车结束\n指定起点\n—, —",
+                "found": [
+                  "指定起点",
+                  "起点"
+                ]
               }
             }
           ],
@@ -925,7 +943,7 @@
         },
         {
           "id": "pline.native.4",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "指定下一点",
@@ -936,10 +954,13 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "多段线\n可继续添加点，按回车结束\n0.748, 0.743",
-                "found": []
+                "text": "多段线\n指定下一点（按回车结束）\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.748, 0.743",
+                "found": [
+                  "指定下一点",
+                  "下一点"
+                ]
               }
             }
           ],
@@ -1008,7 +1029,7 @@
         },
         {
           "id": "rectang.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "指定第一个角点",
@@ -1019,10 +1040,13 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "矩形\n0 个点\n—, —",
-                "found": []
+                "text": "矩形\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n—, —",
+                "found": [
+                  "指定第一个角点",
+                  "第一个角点"
+                ]
               }
             }
           ],

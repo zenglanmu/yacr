@@ -82,6 +82,10 @@ pub struct DrawTool {
     /// still being collected; only meaningful when the mode
     /// [`StretchWindowMode::is_ring`].
     ring_closed: bool,
+    /// Whether a LINE capture was closed back to its first point (`C`/`Close` at
+    /// the next-point prompt). Only meaningful for [`DrawToolKind::Line`]; the
+    /// commit appends the first point once and creates the closing segment.
+    line_closed: bool,
 }
 
 impl DrawTool {
@@ -105,6 +109,7 @@ impl DrawTool {
             window_mode: StretchWindowMode::Rect,
             window_ring: Vec::new(),
             ring_closed: false,
+            line_closed: false,
         }
     }
 
@@ -225,6 +230,51 @@ impl DrawTool {
         self.points.len() >= plan.points
             && (!self.kind.requires_selection() || self.selection_count > 0)
             && self.picks.len() >= plan.picks
+    }
+
+    /// Close an active LINE chain back to its first point.
+    ///
+    /// This only records the request; the commit ([`Self::intent`]) appends the
+    /// first point once. A kind other than LINE, or a LINE with fewer than two
+    /// captured points, is refused by name: there is no segment to close.
+    pub fn request_line_close(&mut self) -> CadResult<()> {
+        if self.kind != DrawToolKind::Line {
+            return Err(CadError::InvalidInput(
+                "draw.close: only a LINE capture can be closed".into(),
+            ));
+        }
+        if self.points.len() < 2 {
+            return Err(CadError::InvalidInput(
+                "draw.close: a LINE needs at least two points before Close".into(),
+            ));
+        }
+        self.line_closed = true;
+        Ok(())
+    }
+
+    /// Remove the most recent LINE segment by dropping its endpoint.
+    ///
+    /// The first point is never removed: after two points, Undo returns the
+    /// capture to one point (the segment is gone and the chain stays live).
+    pub fn undo_last_point(&mut self) -> CadResult<()> {
+        if self.kind != DrawToolKind::Line {
+            return Err(CadError::InvalidInput(
+                "draw.undo: only a LINE capture supports vertex undo".into(),
+            ));
+        }
+        if self.points.len() <= 1 {
+            return Err(CadError::InvalidInput(
+                "draw.undo: there is no line segment to undo".into(),
+            ));
+        }
+        self.points.pop();
+        self.line_closed = false;
+        Ok(())
+    }
+
+    /// Whether this LINE capture is closed (only meaningful for LINE).
+    pub fn line_closed(&self) -> bool {
+        self.line_closed
     }
 
     pub fn preview(&self) -> DrawPreview {

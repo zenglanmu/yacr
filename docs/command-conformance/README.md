@@ -159,18 +159,11 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-09): **973 smoke rows, 966 PASS,
-7 FAIL, 0 BLOCKED** (plus the eight deep specs below). The seven measured gaps are:
-
-| Command | Declared | Measured |
-| --- | --- | --- |
-| `EDITTIME` | 部分实现 | `RuntimeError: unreachable` — the wasm session dies. |
-| `JULIAN` | 完整实现 | `RuntimeError: unreachable` — the wasm session dies. |
-| `TIME` | 部分实现 | `RuntimeError: unreachable` — the wasm session dies. |
-| `SAVE` | 部分实现 | `RuntimeError: unreachable` through `shell_command`; the host save gate may intercept the UI path, but the shared API is not panic-safe. |
-| `QSAVE` | 部分实现 | same `SAVE` path. |
-| `SAVEAS` | 部分实现 | same `SAVE` path. |
-| `OPTIONS` | 已实现 | No exact completion row; Enter would submit `-INPUTSEARCHOPTIONS`. The Options dialog is reachable from chrome, not from the typed word. |
+Baseline on the `dom-canvas` web carrier (2026-12-09): **973 smoke rows, 973 PASS,
+0 FAIL, 0 BLOCKED** (plus the eight deep specs below). The previously measured
+gaps are closed: the wasm clock/save panic (`EDITTIME`, `JULIAN`, `TIME`, `SAVE`,
+`QSAVE`, `SAVEAS`) was a `std::time::SystemTime` call on `wasm32-unknown-unknown`,
+now routed through `web-time`; `OPTIONS` has an exact chrome-local completion row.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -199,64 +192,60 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 Baseline (2026-12-09, native Wayland, Quadro P620 Vulkan, fixture
 `synthetic-four-lines.dwg`):
 
-| Command | Native result | Key gaps |
+| Command | Native result | Notes |
 | --- | --- | --- |
-| `DIMLINEAR` | **PASS 4/4** | none |
-| `RECTANG` | PARTIAL 3/4 | no “specify first corner” prompt |
-| `ARC` | PARTIAL 3/4 | no “specify start point” prompt |
-| `PLINE` | PARTIAL 3/5 | no start/next point prompt |
-| `LINE` | PARTIAL 3/6 | no first-point prompt; typed `#4.0,6.75` does not add a point; preview red check fails |
-| `CIRCLE` | PARTIAL 4/9 | no centre prompt/methods; typed radius is swallowed |
+| `DIMLINEAR` | **PASS 4/4** | prompts and creation |
+| `RECTANG` | **PASS 4/4** | first/other-corner prompts, creation |
+| `ARC` | **PASS 4/4** | start/second prompts, creation |
+| `PLINE` | **PASS 5/5** | start/next prompts, creation |
+| `LINE` | **PASS 6/6** | first/next prompts, typed `#4.0,6.75`, red preview |
+| `CIRCLE` | **PASS 9/9** | centre/method prompts, 3P, typed radius |
 | `ERASE` | **PASS 2/2** | pre-selected line erased, selection empty |
 | `MOVE` | **PASS 3/3** | pre-selected line moved, start row changed |
 
-The native LINE preview capture measured **266 magenta pixels and 0 red pixels**
-(mean RGB ≈ `(165,128,171)`), matching the web finding. The full run, logs and
-PNG evidence are in `native-status.md/json`.
+The native LINE preview capture is red (`redShare` above the 0.55 threshold; the
+antialiased pink edges count as red, not magenta). The full run, logs and PNG
+evidence are in `native-status.md/json`.
 
 ## Current coverage and baseline (2026-12-09)
 
 Deep behaviour specs: **LINE**, **CIRCLE**, **RECTANG**, **ARC**, **PLINE**,
-**DIMLINEAR**, **ERASE**, **MOVE**. Baseline: **LINE 3/12**, **CIRCLE 7/12**,
-**RECTANG 3/4**, **ARC 3/5**, **PLINE 3/5**, **DIMLINEAR 5/5**, **ERASE 1/1**,
-**MOVE 1/1**; no blocked measurements. The
-checked-in `status.md` is the authoritative web result and `native-status.md` is
-the native Wayland result.
+**DIMLINEAR**, **ERASE**, **MOVE**. Web baseline: **LINE 12/12**, **CIRCLE
+12/12**, **RECTANG 4/4**, **ARC 5/5**, **PLINE 5/5**, **DIMLINEAR 5/5**,
+**ERASE 1/1**, **MOVE 1/1**; native baseline is the table above. No blocked
+measurements. The checked-in `status.md` is the authoritative web result and
+`native-status.md` is the native Wayland result.
 
-### LINE
+### What the LINE spec now measures
 
-- **No first/next-point prompt.** The status bar shows `Line / 0 points`, not
-  “Specify first point” / “Specify next point”.
-- **No dynamic input.** There is no coordinate label near the crosshair.
-- **Manual coordinates are swallowed.** Typing `#4.0,6.75` or `4.0,6.75` while
-  LINE is capturing does not add a point and does not produce a visible refusal;
-  the capture stays at zero points. The command-line and dynamic-input forms
-  (`x,y` / `@x,y` and `#x,y` / `x,y`) both fail.
-- **Close/Undo are not routed to the active capture.** `C` is interpreted as
-  another command (`cal.unsupported`), and `U` as another command
-  (`ucs.unsupported`); the LINE point count and entity count do not change.
-- **The preview exists but is magenta.** The measured mean colour is
-  approximately `(178, 113, 169)` with a red share of `0`; the official LINE
-  reference shows a red preview.
-- **The status-bar coordinate readout works after a pointer-down**, but stays
-  `—, —` on hover without one. This is why the status-bar and near-cursor checks
-  are separate.
+- The first/next-point prompts, Close/Undo on the next-point prompt, exact
+  absolute/relative coordinate entry, a live near-cursor coordinate overlay, the
+  status-bar readout, and a red preview.
+- `C` closes the captured chain back to its first point and commits it; `U` drops
+  the most recent segment and keeps the capture live. Both are routed to the
+  active capture before command admission.
+- A LINE capture is a continuous chain (at least two points, more accepted until
+  Enter); a two-point open capture is still one LINE entity, and a longer/closed
+  capture commits one LINE per segment in one transaction.
 
-### CIRCLE
+### What the CIRCLE spec now measures
 
-- **No centre prompt.** The active prompt does not say “Specify center point”.
-- **The prompt does not advertise the other methods.** It does not name `3P`,
-  `2P` or `Ttr`.
-- **The methods exist but only as separate commands.** `CIRCLE 3P`, `CIRCLE 2P`
-  and `CIRCLE D` create circles correctly; typing `3P` / `2P` at the active
-  `CIRCLE` prompt also starts those modes.
-- **`Ttr` is missing.** Typing it at the prompt does not start a tangent mode.
-- **No Diameter option at the radius prompt.**
-- **A typed radius is swallowed.** After picking the centre, typing `2.5` does
-  not create the circle; the capture stays at one point.
-- **The live circle preview exists.** The preview check passes; its colour is
-  not asserted here because the official CIRCLE page does not state the LINE
-  preview's red colour.
+- The centre prompt advertises `3P`, `2P` and `Ttr`; the radius prompt advertises
+  `Diameter`.
+- `3P`, `2P`, `D` and `Ttr` start their own captures. `Ttr` is a real
+  tangent-tangent-radius capture: two LINE picks and a typed radius, solved from
+  the two offset-line intersections. Other TTR participant pairs (circles, arcs,
+  splines, non-`+Z` or parallel lines) and a missing/zero radius are named
+  refusals, not fake circles.
+- A typed radius after the centre pick completes the circle (the value lane sets
+  the parameter and confirms in one owner-thread step).
+
+### Evidence boundary
+
+These are behaviour results on the `dom-canvas` web carrier under software
+rasterisation and on the Linux Wayland `native-below` host with synthetic
+DOM/IPC input. Windows/macOS/Android and real GPU/pixel/performance acceptance
+remain **NOT RUN**.
 
 ## Relationship to the coverage document
 

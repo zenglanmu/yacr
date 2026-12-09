@@ -158,6 +158,9 @@ pub enum CommandId {
     /// pick lies on the far side, so the stored radius is **half** the centre→pick distance (AutoCAD's Diameter option). A non-finite pair or a zero
     /// distance is `circlediameter.degenerate`. Work-only.
     CreateCircleDiameter,
+    /// `CIRCLE TTR`: tangent-tangent-radius capture (two entity picks, then a
+    /// typed radius). Work-only because the commit writes one circle.
+    CreateCircleTtr,
     /// Draw an ARC through three points (start, a point on the arc, end) on the work plane. The three points must be non-collinear and finite; a
     /// degenerate input is an explicit refusal that changes nothing. Work-only.
     CreateArc,

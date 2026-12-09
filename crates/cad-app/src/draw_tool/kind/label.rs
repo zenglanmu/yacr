@@ -132,6 +132,7 @@ impl DrawToolKind {
             Self::Circle2P => "CIRCLE 2P",
             Self::Circle3P => "CIRCLE 3P",
             Self::CircleDiameter => "CIRCLE D",
+            Self::CircleTtr => "CIRCLE TTR",
             // WIPEOUT shares the locale-neutral ASCII fallback rule.
             Self::Wipeout => "WIPEOUT",
             // POLYGON CIRCUMSCRIBED: the canonical multi-word selector is also the
@@ -167,6 +168,11 @@ impl DrawToolKind {
             // finished with Enter. WIPEOUT is the same open-ended shape with the
             // three-vertex minimum a real closed ring needs.
             Self::Polyline => PointArity::AtLeast(2),
+            // LINE is a continuous chain: the first pick starts it and every
+            // further pick extends it until Enter (or Close). Two points are the
+            // minimum, so a two-point capture still commits exactly one LINE and
+            // the existing single-segment path is preserved.
+            Self::Line => PointArity::AtLeast(2),
             Self::Freehand => PointArity::AtLeast(2),
             Self::PositionCamera => PointArity::Exact(2),
             Self::Walk | Self::LookAround => PointArity::Exact(1),
@@ -267,8 +273,7 @@ impl DrawToolKind {
             // Two endpoints, centre+radius point, two opposite rectangle
             // corners, a move/copy delta, target+boundary, or a rotate angle /
             // mirror axis.
-            Self::Line
-            | Self::Circle
+            Self::Circle
             | Self::Rectang
             | Self::Polygon
             | Self::PolygonCircumscribed
@@ -303,7 +308,8 @@ impl DrawToolKind {
             // CIRCLE 2P: the two diameter endpoints. CIRCLE D: the centre and the
             // diameter point.
             | Self::Circle2P
-            | Self::CircleDiameter => PointArity::Exact(2),
+            | Self::CircleDiameter
+            | Self::CircleTtr => PointArity::Exact(2),
         }
     }
 
@@ -414,6 +420,8 @@ impl DrawToolKind {
             // three-point form resolves no ref at all, which is why the live
             // capture plan — not this static count — is what readiness checks.
             Self::DimAngular => 2,
+            // CIRCLE TTR picks two tangent objects before the typed radius.
+            Self::CircleTtr => 2,
             _ => 0,
         }
     }

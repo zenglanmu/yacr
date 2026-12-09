@@ -19,6 +19,7 @@ import { pluginCommandFor, runPluginCommand } from '../plugin-api/commands.ts';
 import { useSaveGate } from '../components/use-save-gate.tsx';
 import { setToolText } from '../tools/text.ts';
 import { setSelectedText } from '../tools/textedit.ts';
+import { toolInputFor } from '../commands/tool-input.ts';
 
 /** The options `submitCommand` accepts from a region (`fromInput` keeps a draft). */
 export interface SubmitOptions { readonly fromInput?: boolean; }
@@ -70,6 +71,56 @@ export function useCommandFunnel({
       commandHistory.appendCommand(text);
       await runPluginCommand(pluginRun.run, pluginRun.name);
       return;
+    }
+    // An active draw tool owns typed input: a coordinate, LINE Close/Undo, a
+    // typed CIRCLE radius or the Ttr method. Coordinates/options/values travel on
+    // the dedicated tool-input lane (the value lane applies its parameter and
+    // confirms in one owner-thread step); a method falls through to the ordinary
+    // command funnel as its canonical `CIRCLE TTR` selector.
+    const toolInput = toolInputFor(status, text);
+    if (toolInput !== null) {
+      if (toolInput.kind === 'method') {
+        text = toolInput.command;
+      } else {
+        if (submitting.current) return;
+        submitting.current = true;
+        setPending(true);
+        setError('');
+        try {
+          if (toolInput.kind === 'point') {
+            const response = await invoke('cad_tool_point', {
+              x: toolInput.x, y: toolInput.y, z: toolInput.z, relative: toolInput.relative,
+            });
+            if (!response || (response as { accepted?: unknown }).accepted !== true) {
+              throw Error('CAD_TOOL_POINT_NOT_ACCEPTED');
+            }
+          } else if (toolInput.kind === 'value') {
+            const response = await invoke('cad_tool_value', { number: toolInput.number });
+            if (!response || (response as { accepted?: unknown }).accepted !== true) {
+              throw Error('CAD_TOOL_VALUE_NOT_ACCEPTED');
+            }
+          } else {
+            const response = await invoke('cad_tool_option', { option: toolInput.option });
+            if (!response || (response as { accepted?: unknown }).accepted !== true) {
+              throw Error('CAD_TOOL_OPTION_NOT_ACCEPTED');
+            }
+          }
+          commandHistory.appendCommand(toolInput.kind === 'point'
+            ? `${toolInput.x},${toolInput.y}${toolInput.relative ? ' (relative)' : ''}`
+            : toolInput.kind === 'value'
+              ? String(toolInput.number)
+              : toolInput.option);
+          framesRef.current?.pump();
+          if (options.fromInput) setCommand('');
+        } catch (error) {
+          setError(String(error));
+          commandHistory.recordError(String(error));
+        } finally {
+          submitting.current = false;
+          setPending(false);
+        }
+        return;
+      }
     }
     if (submitting.current) return;
     submitting.current = true;

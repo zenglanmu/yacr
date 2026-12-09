@@ -12,6 +12,10 @@ import type { CommandCatalogEntry } from './catalog.ts';
 
 /** OPEN … CLOSE: the file group, in the catalog's listing order. */
 export const FILE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
+  // OPTIONS is chrome-local (the host-owned dialog); its row is what gives the
+  // command line an exact `OPTIONS` completion instead of the longer
+  // `-INPUTSEARCHOPTIONS` name.
+  { id: 'OPTIONS', labelKey: 'dialog.options.title', icon: 'settings', group: 'file' },
   { id: 'OPEN', labelKey: 'file.open', icon: 'open', group: 'file' },
   { id: 'NEW', labelKey: 'qat.new', icon: 'new', group: 'file' },
   { id: 'SAVE', labelKey: 'qat.save', icon: 'save', group: 'file' },

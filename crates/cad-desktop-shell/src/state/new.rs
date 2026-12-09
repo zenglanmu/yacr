@@ -15,6 +15,7 @@ impl Shared {
             layout_bounds: None,
             launch,
             cad_tool_parameters: Vec::new(),
+            cad_tool_inputs: std::collections::VecDeque::new(),
             cad_tool_texts: Vec::new(),
             cad_selected_texts: Vec::new(),
             cad_selected_properties: Vec::new(),
@@ -83,6 +84,7 @@ impl Shared {
             QueueFamily {
                 commands: &mut self.shell.cad_commands,
                 tool_parameters: &mut self.cad_tool_parameters,
+                tool_inputs: &mut self.cad_tool_inputs,
                 tool_texts: &mut self.cad_tool_texts,
                 selected_texts: &mut self.cad_selected_texts,
                 selected_properties: &mut self.cad_selected_properties,

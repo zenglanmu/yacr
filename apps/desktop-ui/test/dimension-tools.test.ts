@@ -41,7 +41,7 @@ test('a ready dimension capture names the confirm step, never a stale pick', () 
 });
 
 test('tools with no named steps render no prompt at all', () => {
-  for (const key of ['draw.line', 'draw.polygon', 'draw.move', 'draw.spline', 'measure.distance']) {
+  for (const key of ['draw.freehand', 'draw.polygon', 'draw.move', 'draw.spline', 'measure.distance']) {
     assert.equal(toolStepPromptKey({ key, points: 1 }), null, key);
   }
   // No tool, a non-object, or a missing key yields nothing (never a guess).

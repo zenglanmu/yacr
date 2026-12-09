@@ -127,7 +127,7 @@ test('the awaiting-text chip names the text step instead of claiming a dimension
   // The flag is key-agnostic: it names the step for any text-carrying tool.
   assert.equal(toolStepPromptKey({ key: 'draw.mleader', points: 0, awaiting_text: true }), TEXT_STEP_PROMPT_KEY);
   // A tool with no text step and no named picks is unchanged.
-  assert.equal(toolStepPromptKey({ key: 'draw.line', points: 1, ready: false }), null);
+  assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 1, ready: false }), null);
 });
 
 test('every text-mode catalog key resolves in both locales', () => {

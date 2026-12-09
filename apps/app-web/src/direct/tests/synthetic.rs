@@ -57,6 +57,7 @@ pub(crate) fn session() -> CadSession {
 pub(crate) struct Queues {
     shell: ShellState,
     tool_parameters: Vec<(ToolParameter, ToolValue)>,
+    tool_inputs: VecDeque<cad_ui_core::session::wire::ToolInputRequest>,
     tool_texts: Vec<String>,
     selected_texts: Vec<String>,
     selected_properties: Vec<(String, String)>,
@@ -81,6 +82,7 @@ impl Queues {
         Self {
             shell: ShellState::new(cad_mode),
             tool_parameters: Vec::new(),
+            tool_inputs: VecDeque::new(),
             tool_texts: Vec::new(),
             selected_texts: Vec::new(),
             selected_properties: Vec::new(),
@@ -106,6 +108,7 @@ impl Queues {
             QueueFamily {
                 commands: &mut self.shell.cad_commands,
                 tool_parameters: &mut self.tool_parameters,
+                tool_inputs: &mut self.tool_inputs,
                 tool_texts: &mut self.tool_texts,
                 selected_texts: &mut self.selected_texts,
                 selected_properties: &mut self.selected_properties,

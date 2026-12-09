@@ -102,18 +102,60 @@ impl SessionState {
         if !radius.is_finite() || radius <= 0.0 {
             return None;
         }
+        // A full circle has no direction: the typed radius owns the distance and
+        // any non-zero direction places the edge. A cursor still on the centre
+        // therefore falls back to +X instead of refusing the one honest input.
         let edge = cursor?;
         let dx = edge.x - center.x;
         let dy = edge.y - center.y;
         let distance = dx.hypot(dy);
-        if !distance.is_finite() || distance <= f64::EPSILON {
-            return None;
-        }
+        let (ux, uy) = if distance.is_finite() && distance > f64::EPSILON {
+            (dx / distance, dy / distance)
+        } else {
+            (1.0, 0.0)
+        };
         Some(Point3 {
-            x: center.x + dx / distance * radius,
-            y: center.y + dy / distance * radius,
+            x: center.x + ux * radius,
+            y: center.y + uy * radius,
             z: center.z,
         })
+    }
+
+    /// Complete a one-point CIRCLE capture when a typed radius is set.
+    ///
+    /// A typed radius fully defines the circle once its centre is picked: there
+    /// is no direction left to choose. This adds the radius endpoint (using the
+    /// live cursor direction, or +X when the cursor is still on the centre) so
+    /// the ordinary two-point validator and the typed-radius override both run.
+    /// No-op for every other kind, for an unset radius, and when a second point
+    /// is already captured.
+    pub fn complete_typed_circle(&mut self) -> CadResult<()> {
+        let radius = self
+            .tool_parameter(ToolParameter::CircleRadius)
+            .number()
+            .unwrap_or(0.0);
+        if !radius.is_finite() || radius <= 0.0 {
+            return Ok(());
+        }
+        let center = match &self.tool {
+            ToolState::Drawing(capture)
+                if capture.tool.kind() == DrawToolKind::Circle
+                    && capture.tool.points().len() == 1 =>
+            {
+                capture.tool.points()[0]
+            }
+            _ => return Ok(()),
+        };
+        let cursor = self.draw_preview().and_then(|preview| preview.cursor);
+        let edge = self.typed_circle_edge(center, cursor).unwrap_or(Point3 {
+            x: center.x + radius,
+            y: center.y,
+            z: center.z,
+        });
+        if let ToolState::Drawing(capture) = &mut self.tool {
+            capture.tool.push_point(edge)?;
+        }
+        Ok(())
     }
 
     /// The preview cursor a typed ROTATE angle selects, or `None` when the angle

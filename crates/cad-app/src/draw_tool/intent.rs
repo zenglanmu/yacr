@@ -84,7 +84,18 @@ pub enum AngularPicks {
 #[derive(Debug, Clone, PartialEq)]
 pub enum DrawIntent {
     /// Insert a LINE from `start` to `end` on the active layer.
+    ///
+    /// Used for a two-point capture (the minimum LINE). A longer capture, or one
+    /// closed with `C`, uses [`DrawIntent::LineChain`] so every segment is one
+    /// entity and one transaction.
     Line { start: Point3, end: Point3 },
+    /// Insert a continuous series of LINE segments through `points`.
+    ///
+    /// Consecutive points become one `SemanticGeometry::Line` each. A closed
+    /// capture carries the repeated first point as its last entry, so the ring
+    /// needs no separate flag. The command layer refuses a chain with fewer than
+    /// two points or a non-finite point and commits the whole batch atomically.
+    LineChain { points: Vec<Point3> },
     /// Insert a CIRCLE centred at `center` through `edge` (radius = |edge−center|).
     Circle { center: Point3, edge: Point3 },
     /// `CIRCLE 2P`: insert a CIRCLE whose **diameter endpoints** are `first` and
@@ -111,6 +122,16 @@ pub enum DrawIntent {
     /// (AutoCAD's Diameter option); the construction is the command layer's
     /// (`create_circle_diameter`).
     CircleDiameter { center: Point3, diameter: Point3 },
+    /// `CIRCLE TTR`: a circle tangent to the two picked objects at the typed
+    /// radius. `first_pick`/`second_pick` are the raw clicks used only to choose
+    /// among the up-to-four tangent solutions; the commit reads the two objects
+    /// from the document and never re-picks.
+    CircleTtr {
+        first: SelectionRef,
+        second: SelectionRef,
+        first_pick: Point3,
+        second_pick: Point3,
+    },
     /// Insert an ARC through three points (start, on-arc, end).
     Arc { points: [Point3; 3] },
     /// Insert an open polyline through `points` (at least two), on the active

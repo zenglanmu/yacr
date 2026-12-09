@@ -135,6 +135,57 @@ impl SessionState {
     /// The active drawing tool's kind, or `None` when no drawing capture is
     /// active. The host reads it to apply kind-specific pick rules (TEXTEDIT
     /// validates its pick and records the current string).
+    /// Capture one **exact** world point, bypassing object snap and the
+    /// drafting constraints (grid/ortho).
+    ///
+    /// Typed coordinates (`#4.0,6.75`, `@2,1`) are precise input: the user named
+    /// the point, so snapping it to a nearby vertex or forcing it onto an ortho
+    /// axis would silently change the value. This is the same capture state
+    /// machine as a picked point, only without the resolution step. A non-finite
+    /// point, or no point-capture tool, is refused by name.
+    pub fn capture_exact_point(&mut self, point: Point3) -> CadResult<bool> {
+        if !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite() {
+            return Err(CadError::InvalidInput("tool point must be finite".into()));
+        }
+        match &mut self.tool {
+            ToolState::Drawing(capture) => {
+                capture.tool.push_point(point)?;
+                Ok(false)
+            }
+            ToolState::Measuring(tool) => {
+                tool.push_point_with_snap(point, None);
+                Ok(tool.auto_ready())
+            }
+            _ => Err(CadError::InvalidInput(
+                "no point-capture tool is active".into(),
+            )),
+        }
+    }
+
+    /// The last captured point of the active drawing tool, if any.
+    pub fn last_draw_point(&self) -> Option<Point3> {
+        match &self.tool {
+            ToolState::Drawing(capture) => capture.tool.points().last().copied(),
+            _ => None,
+        }
+    }
+
+    /// Close the active LINE capture back to its first point.
+    pub fn request_draw_close(&mut self) -> CadResult<()> {
+        match &mut self.tool {
+            ToolState::Drawing(capture) => capture.tool.request_line_close(),
+            _ => Err(CadError::InvalidInput("no drawing tool is active".into())),
+        }
+    }
+
+    /// Undo the most recent LINE vertex (drop the last segment).
+    pub fn undo_draw_point(&mut self) -> CadResult<()> {
+        match &mut self.tool {
+            ToolState::Drawing(capture) => capture.tool.undo_last_point(),
+            _ => Err(CadError::InvalidInput("no drawing tool is active".into())),
+        }
+    }
+
     pub fn draw_kind(&self) -> Option<DrawToolKind> {
         match &self.tool {
             ToolState::Drawing(capture) => Some(capture.tool.kind()),

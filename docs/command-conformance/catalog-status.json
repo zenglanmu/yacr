@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-09T09:42:48.813Z",
-  "commit": "5687f57329ba662ce49f0b8f21749535416d0afe",
+  "generatedAt": "2026-12-09T13:23:46.080Z",
+  "commit": "df59bc1a12c80955dd84a6d66632b308c928304a",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -19,26 +19,26 @@
   },
   "summary": {
     "total": 973,
-    "pass": 966,
-    "fail": 7,
+    "pass": 973,
+    "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
         "total": 693,
-        "pass": 688,
-        "fail": 5,
+        "pass": 693,
+        "fail": 0,
         "blocked": 0
       },
       "完整实现": {
         "total": 176,
-        "pass": 175,
-        "fail": 1,
+        "pass": 176,
+        "fail": 0,
         "blocked": 0
       },
       "已实现": {
         "total": 102,
-        "pass": 101,
-        "fail": 1,
+        "pass": 102,
+        "fail": 0,
         "blocked": 0
       },
       "未实现（同名不同义）": {
@@ -7081,21 +7081,19 @@
       "id": "EDITTIME",
       "projectStatus": "部分实现",
       "chromeLocal": false,
-      "status": "fail",
+      "status": "pass",
       "expected": {
-        "routed": true,
-        "sessionSurvives": true
+        "routed": true
       },
       "observed": {
         "command": "EDITTIME",
         "expected": "admitted",
         "projectStatus": "部分实现",
         "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "RuntimeError: unreachable",
-        "mode": "session-crash",
-        "sessionAlive": false
+        "accepted": true,
+        "answer": "{\"accepted\":true}",
+        "error": null,
+        "mode": "accepted"
       },
       "error": null
     },
@@ -9647,21 +9645,19 @@
       "id": "JULIAN",
       "projectStatus": "完整实现",
       "chromeLocal": false,
-      "status": "fail",
+      "status": "pass",
       "expected": {
-        "routed": true,
-        "sessionSurvives": true
+        "routed": true
       },
       "observed": {
         "command": "JULIAN",
         "expected": "admitted",
         "projectStatus": "完整实现",
         "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "RuntimeError: unreachable",
-        "mode": "session-crash",
-        "sessionAlive": false
+        "accepted": true,
+        "answer": "{\"accepted\":true}",
+        "error": null,
+        "mode": "accepted"
       },
       "error": null
     },
@@ -12643,18 +12639,23 @@
       "id": "OPTIONS",
       "projectStatus": "已实现",
       "chromeLocal": true,
-      "status": "fail",
+      "status": "pass",
       "expected": {
-        "commandOffered": true
+        "offered": true,
+        "noUnsupportedSentence": true
       },
       "observed": {
         "command": "OPTIONS",
-        "mode": "command-line-entry",
-        "submitted": false,
+        "projectStatus": "已实现",
+        "offered": true,
         "completionRows": [
           {
-            "id": "-INPUTSEARCHOPTIONS",
+            "id": "OPTIONS",
             "selected": true
+          },
+          {
+            "id": "-INPUTSEARCHOPTIONS",
+            "selected": false
           },
           {
             "id": "ANALYSISOPTIONS",
@@ -12681,7 +12682,13 @@
             "selected": false
           }
         ],
-        "note": "the command line has no exact completion row for this name; Enter would submit a different command"
+        "toolBefore": null,
+        "toolAfter": null,
+        "entityCountBefore": 0,
+        "entityCountAfter": 0,
+        "dialogs": 1,
+        "alerts": [],
+        "dialogsAfterEscape": 0
       },
       "error": null
     },
@@ -14670,21 +14677,19 @@
       "id": "QSAVE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
-      "status": "fail",
+      "status": "pass",
       "expected": {
-        "routed": true,
-        "sessionSurvives": true
+        "routed": true
       },
       "observed": {
         "command": "QSAVE",
         "expected": "admitted",
         "projectStatus": "部分实现",
         "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "RuntimeError: unreachable",
-        "mode": "session-crash",
-        "sessionAlive": false
+        "accepted": true,
+        "answer": "{\"accepted\":true}",
+        "error": null,
+        "mode": "accepted"
       },
       "error": null
     },
@@ -16099,21 +16104,19 @@
       "id": "SAVE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
-      "status": "fail",
+      "status": "pass",
       "expected": {
-        "routed": true,
-        "sessionSurvives": true
+        "routed": true
       },
       "observed": {
         "command": "SAVE",
         "expected": "admitted",
         "projectStatus": "部分实现",
         "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "RuntimeError: unreachable",
-        "mode": "session-crash",
-        "sessionAlive": false
+        "accepted": true,
+        "answer": "{\"accepted\":true}",
+        "error": null,
+        "mode": "accepted"
       },
       "error": null
     },
@@ -16142,21 +16145,19 @@
       "id": "SAVEAS",
       "projectStatus": "部分实现",
       "chromeLocal": false,
-      "status": "fail",
+      "status": "pass",
       "expected": {
-        "routed": true,
-        "sessionSurvives": true
+        "routed": true
       },
       "observed": {
         "command": "SAVEAS",
         "expected": "admitted",
         "projectStatus": "部分实现",
         "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "RuntimeError: unreachable",
-        "mode": "session-crash",
-        "sessionAlive": false
+        "accepted": true,
+        "answer": "{\"accepted\":true}",
+        "error": null,
+        "mode": "accepted"
       },
       "error": null
     },
@@ -18230,21 +18231,19 @@
       "id": "TIME",
       "projectStatus": "部分实现",
       "chromeLocal": false,
-      "status": "fail",
+      "status": "pass",
       "expected": {
-        "routed": true,
-        "sessionSurvives": true
+        "routed": true
       },
       "observed": {
         "command": "TIME",
         "expected": "admitted",
         "projectStatus": "部分实现",
         "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "RuntimeError: unreachable",
-        "mode": "session-crash",
-        "sessionAlive": false
+        "accepted": true,
+        "answer": "{\"accepted\":true}",
+        "error": null,
+        "mode": "accepted"
       },
       "error": null
     },

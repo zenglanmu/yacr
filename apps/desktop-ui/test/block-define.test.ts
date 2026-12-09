@@ -157,7 +157,7 @@ test('the selection plus one base point, then the new block name', () => {
   assert.notEqual(INSERT_BLOCK_TEXT_PROMPT_KEY, BLOCK.text);
   assert.equal(textStepPromptKey({ key: 'draw.text' }), TEXT_STEP_PROMPT_KEY);
   assert.equal(textStepPromptKey({ key: 'draw.mtext' }), 'tool.prompt.mtext.type_text');
-  assert.equal(toolStepPromptKey({ key: 'draw.line', points: 1 }), null);
+  assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 1 }), null);
 });
 
 test('both locales carry the BLOCK copy, and it states the v1 boundaries', () => {

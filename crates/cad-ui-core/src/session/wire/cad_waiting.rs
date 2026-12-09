@@ -70,6 +70,14 @@ pub trait AdmissionTarget {
     /// Store or apply one typed tool parameter.
     fn tool_parameter(&mut self, parameter: ToolParameter, value: ToolValue) -> Result<(), String>;
 
+    /// Store or apply one typed tool input (an exact point or Close/Undo).
+    ///
+    /// The default refuses with [`TOOL_INPUT_UNAVAILABLE`], the honest answer
+    /// for a sink whose carrier has no typed-input lane.
+    fn tool_input(&mut self, _request: super::ToolInputRequest) -> Result<(), String> {
+        Err(TOOL_INPUT_UNAVAILABLE.to_string())
+    }
+
     /// Store or apply one terminal tool text.
     fn tool_text(&mut self, text: String) -> Result<(), String>;
 
@@ -202,6 +210,8 @@ impl PopupTarget for NoPopups {
         Err(POPUP_HOST_UNAVAILABLE.to_string())
     }
 }
+/// The stable refusal of a sink with no typed tool-input lane.
+pub const TOOL_INPUT_UNAVAILABLE: &str = "unsupported-runtime: cad_tool_input";
 /// The bounded-queue family of one desktop host, as the sink seam sees it.
 ///
 /// A borrow of the host's own queues (no copy, no second authority). The desktop
@@ -211,6 +221,8 @@ pub struct QueueFamily<'a> {
     pub commands: &'a mut Vec<String>,
     /// `cad_tool_parameters`.
     pub tool_parameters: &'a mut Vec<(ToolParameter, ToolValue)>,
+    /// `cad_tool_point` / `cad_tool_option` requests.
+    pub tool_inputs: &'a mut std::collections::VecDeque<super::ToolInputRequest>,
     /// `cad_tool_texts`.
     pub tool_texts: &'a mut Vec<String>,
     /// `cad_selected_texts`.
@@ -281,6 +293,7 @@ impl AdmissionTarget for QueueSink<'_> {
         match channel {
             Channel::Command => self.queues.commands.len(),
             Channel::ToolParameter => self.queues.tool_parameters.len(),
+            Channel::ToolInput => self.queues.tool_inputs.len(),
             Channel::ToolText => self.queues.tool_texts.len(),
             Channel::SelectedText => self.queues.selected_texts.len(),
             Channel::SelectedProperty => self.queues.selected_properties.len(),
@@ -305,6 +318,11 @@ impl AdmissionTarget for QueueSink<'_> {
 
     fn tool_parameter(&mut self, parameter: ToolParameter, value: ToolValue) -> Result<(), String> {
         self.queues.tool_parameters.push((parameter, value));
+        Ok(())
+    }
+
+    fn tool_input(&mut self, request: super::ToolInputRequest) -> Result<(), String> {
+        self.queues.tool_inputs.push_back(request);
         Ok(())
     }
 

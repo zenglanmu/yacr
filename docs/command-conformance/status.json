@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-09T09:51:52.926Z",
-  "commit": "5687f57329ba662ce49f0b8f21749535416d0afe",
+  "generatedAt": "2026-12-09T14:31:07.617Z",
+  "commit": "df59bc1a12c80955dd84a6d66632b308c928304a",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -47,7 +47,7 @@
               "start\\s+point|指定圆弧的起点|起点"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "start\\s+point|指定圆弧的起点|起点"
@@ -57,8 +57,10 @@
           "observed": {
             "command": "ARC",
             "clicks": [],
-            "promptText": "Arc\n0 points",
-            "matchedPatterns": []
+            "promptText": "Arc\nSpecify start point of arc\n0 points \n Specify start point of arc",
+            "matchedPatterns": [
+              "start\\s+point|指定圆弧的起点|起点"
+            ]
           },
           "evidence": null
         },
@@ -79,7 +81,7 @@
               "second\\s+point|第二点|指定第二个点"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "second\\s+point|第二点|指定第二个点"
@@ -94,8 +96,10 @@
                 0.36
               ]
             ],
-            "promptText": "Arc\n1 points",
-            "matchedPatterns": []
+            "promptText": "Arc\nSpecify second point of arc\n1 points \n Specify second point of arc \n Specify second point of arc\n-204.800, 75.460 \n -204.800, 75.460",
+            "matchedPatterns": [
+              "second\\s+point|第二点|指定第二个点"
+            ]
           },
           "evidence": null
         },
@@ -189,75 +193,75 @@
               "ok": true,
               "width": 1280,
               "height": 539,
-              "changedPixels": 605,
+              "changedPixels": 2858,
               "saturatedPixels": 587,
-              "redPixels": 0,
-              "redShare": 0,
+              "redPixels": 489,
+              "redShare": 0.833,
               "mean": {
                 "r": 178,
-                "g": 112,
-                "b": 169
+                "g": 75,
+                "b": 75
               },
               "samples": [
                 [
                   158,
-                  99,
-                  150
+                  65,
+                  65
                 ],
                 [
                   118,
-                  73,
-                  112
+                  47,
+                  47
                 ],
                 [
                   207,
-                  132,
-                  197
+                  89,
+                  89
                 ],
                 [
                   229,
-                  146,
-                  218
+                  99,
+                  99
                 ],
                 [
                   248,
-                  159,
-                  236
+                  108,
+                  108
                 ],
                 [
                   231,
-                  148,
-                  220
+                  100,
+                  100
                 ],
                 [
                   210,
-                  134,
-                  200
+                  90,
+                  90
                 ],
                 [
                   185,
-                  117,
-                  176
+                  78,
+                  78
                 ],
                 [
                   155,
-                  98,
-                  148
+                  64,
+                  64
                 ],
                 [
                   115,
-                  71,
-                  109
+                  46,
+                  46
                 ],
                 [
                   113,
-                  70,
-                  107
+                  45,
+                  45
                 ],
                 [
                   154,
-                  97,
-                  146
+                  64,
+                  64
                 ]
               ],
               "minChangedPixels": 20
@@ -316,7 +320,7 @@
               "specify\\s+(the\\s+)?cent(er|re)\\s+point"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "specify\\s+(the\\s+)?cent(er|re)\\s+point"
@@ -326,8 +330,10 @@
           "observed": {
             "command": "CIRCLE",
             "clicks": [],
-            "promptText": "Circle\n0 points",
-            "matchedPatterns": []
+            "promptText": "Circle\nSpecify center point or [3P/2P/Ttr (tan tan radius)]\n0 points \n Specify center point or [3P/2P/Ttr (tan tan radius)]",
+            "matchedPatterns": [
+              "specify\\s+(the\\s+)?cent(er|re)\\s+point"
+            ]
           },
           "evidence": null
         },
@@ -344,7 +350,7 @@
               "Ttr"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "tokens": [
               "3P",
@@ -354,8 +360,12 @@
           },
           "observed": {
             "command": "CIRCLE",
-            "promptText": "Circle\n0 points",
-            "foundTokens": []
+            "promptText": "Circle\nSpecify center point or [3P/2P/Ttr (tan tan radius)]\n0 points \n Specify center point or [3P/2P/Ttr (tan tan radius)]",
+            "foundTokens": [
+              "3P",
+              "2P",
+              "Ttr"
+            ]
           },
           "evidence": null
         },
@@ -415,7 +425,7 @@
             "option": "Ttr",
             "expectToolPattern": "^draw\\.circle.*(ttr|tangent)"
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "toolPattern": "^draw\\.circle.*(ttr|tangent)"
           },
@@ -423,7 +433,7 @@
             "command": "CIRCLE",
             "option": "Ttr",
             "baseToolKey": "draw.circle",
-            "toolKeyAfterOption": "draw.circle",
+            "toolKeyAfterOption": "draw.circlettr",
             "pointsAfterOption": 0
           },
           "evidence": null
@@ -445,7 +455,7 @@
               "\\bdiameter\\b"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "\\bdiameter\\b"
@@ -460,8 +470,10 @@
                 0.45
               ]
             ],
-            "promptText": "Circle\n1 points",
-            "matchedPatterns": []
+            "promptText": "Circle\nSpecify radius or [Diameter]\n1 points \n Specify radius or [Diameter] \n Specify radius or [Diameter]\n-64.000, 26.950 \n -64.000, 26.950",
+            "matchedPatterns": [
+              "\\bdiameter\\b"
+            ]
           },
           "evidence": null
         },
@@ -629,7 +641,7 @@
             "expectedRowValue": 2.5,
             "rowTolerance": 0.0001
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "saveValue": "2.5",
             "toolEnds": true,
@@ -648,11 +660,163 @@
             ],
             "pointsBeforeValue": 1,
             "value": "2.5",
-            "toolAfterValue": "draw.circle",
+            "toolAfterValue": null,
             "entityCountBefore": 0,
-            "entityCountAfter": 0,
-            "selectionRows": null,
-            "alerts": []
+            "entityCountAfter": 1,
+            "selectionRows": [
+              {
+                "key": "id",
+                "value": "1",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "handle",
+                "value": "none",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "type",
+                "value": "AcDbCircle",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "layer",
+                "value": "0 (0)",
+                "group": "entity",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "0"
+                ]
+              },
+              {
+                "key": "space",
+                "value": "model",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "enum",
+                "options": []
+              },
+              {
+                "key": "draw_order",
+                "value": "0",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "number",
+                "options": []
+              },
+              {
+                "key": "center",
+                "value": "-64.000000, 26.950012, 0.000000",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "normal",
+                "value": "0.000000, 0.000000, 1.000000",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "radius",
+                "value": "2.500000",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "number",
+                "options": []
+              },
+              {
+                "key": "color",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "linetype",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "ByBlock",
+                  "ByLayer"
+                ]
+              },
+              {
+                "key": "lineweight",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "0.00",
+                  "0.05",
+                  "0.09",
+                  "0.13",
+                  "0.15",
+                  "0.18",
+                  "0.20",
+                  "0.25",
+                  "0.30",
+                  "0.35",
+                  "0.40",
+                  "0.50",
+                  "0.53",
+                  "0.60",
+                  "0.70",
+                  "0.80",
+                  "0.90",
+                  "1.00",
+                  "1.06",
+                  "1.20",
+                  "1.40",
+                  "1.58",
+                  "2.00",
+                  "2.11",
+                  "ByBlock",
+                  "ByLayer",
+                  "Default"
+                ]
+              },
+              {
+                "key": "transparency",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "number",
+                "options": []
+              }
+            ],
+            "alerts": [],
+            "rowValue": 2.5
           },
           "evidence": null
         },
@@ -692,75 +856,75 @@
               "ok": true,
               "width": 1280,
               "height": 539,
-              "changedPixels": 2696,
-              "saturatedPixels": 2604,
-              "redPixels": 0,
-              "redShare": 0,
+              "changedPixels": 5163,
+              "saturatedPixels": 2607,
+              "redPixels": 2182,
+              "redShare": 0.837,
               "mean": {
                 "r": 179,
-                "g": 113,
-                "b": 170
+                "g": 75,
+                "b": 75
               },
               "samples": [
                 [
                   81,
-                  49,
-                  77
+                  30,
+                  30
                 ],
                 [
                   219,
-                  140,
-                  208
+                  94,
+                  94
                 ],
                 [
                   239,
-                  152,
-                  227
+                  103,
+                  103
                 ],
                 [
                   225,
-                  144,
-                  215
+                  97,
+                  97
                 ],
                 [
                   176,
-                  111,
-                  167
+                  74,
+                  74
                 ],
                 [
                   94,
-                  57,
-                  89
+                  36,
+                  36
                 ],
                 [
                   94,
-                  57,
-                  89
+                  36,
+                  36
                 ],
                 [
                   176,
-                  111,
-                  167
+                  74,
+                  74
                 ],
                 [
                   225,
-                  144,
-                  215
+                  97,
+                  97
                 ],
                 [
                   239,
-                  153,
-                  227
+                  103,
+                  103
                 ],
                 [
                   219,
-                  140,
-                  209
+                  94,
+                  94
                 ],
                 [
                   85,
-                  51,
-                  80
+                  32,
+                  32
                 ]
               ],
               "minChangedPixels": 20
@@ -876,7 +1040,7 @@
                 0.4
               ]
             ],
-            "promptText": "Linear dimension\nSpecify dimension line location (horizontal or vertical)\n2 points \n Specify dimension line location (horizontal or vertical)",
+            "promptText": "Linear dimension\nSpecify dimension line location (horizontal or vertical)\n2 points \n Specify dimension line location (horizontal or vertical) \n Specify dimension line location (horizontal or vertical)\n102.400, 53.900 \n 102.400, 53.900",
             "matchedPatterns": [
               "dimension\\s+line\\s+location|尺寸线位置|指定尺寸线位置"
             ]
@@ -975,75 +1139,75 @@
               "ok": true,
               "width": 1280,
               "height": 539,
-              "changedPixels": 546,
+              "changedPixels": 3393,
               "saturatedPixels": 534,
-              "redPixels": 0,
-              "redShare": 0,
+              "redPixels": 444,
+              "redShare": 0.831,
               "mean": {
                 "r": 177,
-                "g": 112,
-                "b": 168
+                "g": 75,
+                "b": 75
               },
               "samples": [
                 [
                   166,
-                  105,
-                  158
+                  70,
+                  70
                 ],
                 [
                   148,
-                  93,
-                  141
+                  61,
+                  61
                 ],
                 [
                   127,
-                  79,
-                  121
+                  51,
+                  51
                 ],
                 [
                   100,
-                  61,
-                  95
+                  39,
+                  39
                 ],
                 [
                   58,
-                  34,
-                  55
+                  19,
+                  19
                 ],
                 [
                   200,
-                  127,
-                  190
+                  85,
+                  85
                 ],
                 [
                   212,
-                  135,
-                  202
+                  91,
+                  91
                 ],
                 [
                   224,
-                  143,
-                  213
+                  96,
+                  96
                 ],
                 [
                   235,
-                  150,
-                  224
+                  101,
+                  101
                 ],
                 [
                   245,
-                  157,
-                  234
+                  106,
+                  106
                 ],
                 [
                   243,
-                  156,
-                  232
+                  105,
+                  105
                 ],
                 [
                   233,
-                  149,
-                  222
+                  100,
+                  100
                 ]
               ],
               "minChangedPixels": 20
@@ -1304,7 +1468,7 @@
               "specify\\s+(the\\s+)?first\\s+point"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "specify\\s+(the\\s+)?first\\s+point"
@@ -1314,8 +1478,10 @@
           "observed": {
             "command": "LINE",
             "clicks": [],
-            "promptText": "Line\n0 points",
-            "matchedPatterns": []
+            "promptText": "Line\nSpecify first point\nMore points accepted; press Enter to finish",
+            "matchedPatterns": [
+              "specify\\s+(the\\s+)?first\\s+point"
+            ]
           },
           "evidence": null
         },
@@ -1336,7 +1502,7 @@
               "specify\\s+(the\\s+)?next\\s+point"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "specify\\s+(the\\s+)?next\\s+point"
@@ -1351,8 +1517,10 @@
                 0.34
               ]
             ],
-            "promptText": "Line\n1 points",
-            "matchedPatterns": []
+            "promptText": "Line\nSpecify next point or [Close/Undo]\nMore points accepted; press Enter to finish \n Specify next point or [Close/Undo]\n-230.400, 86.240 \n Specify next point or [Close/Undo] \n -230.400, 86.240",
+            "matchedPatterns": [
+              "specify\\s+(the\\s+)?next\\s+point"
+            ]
           },
           "evidence": null
         },
@@ -1375,7 +1543,7 @@
             ],
             "match": "all"
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "\\bclose\\b",
@@ -1391,8 +1559,11 @@
                 0.34
               ]
             ],
-            "promptText": "Line\n1 points",
-            "matchedPatterns": []
+            "promptText": "Line\nSpecify next point or [Close/Undo]\nMore points accepted; press Enter to finish \n Specify next point or [Close/Undo]\n-230.400, 86.240 \n Specify next point or [Close/Undo] \n -230.400, 86.240",
+            "matchedPatterns": [
+              "\\bclose\\b",
+              "\\bundo\\b"
+            ]
           },
           "evidence": null
         },
@@ -1448,7 +1619,7 @@
             "command": "LINE",
             "maxDistance": 180
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "nearCursorLabelAtEachProbe": true,
             "labelChanges": true
@@ -1466,12 +1637,26 @@
               }
             ],
             "nearCursorLabels": [
-              [],
-              []
+              [
+                {
+                  "text": "-204.800, 53.900",
+                  "x": 509.46875,
+                  "y": 434.859375,
+                  "distance": 86.5
+                }
+              ],
+              [
+                {
+                  "text": "179.200, -32.340",
+                  "x": 893.46875,
+                  "y": 521.09375,
+                  "distance": 86.5
+                }
+              ]
             ],
             "statusbarCoords": [
-              "—, —",
-              "—, —"
+              "-204.800, 53.900",
+              "179.200, -32.340"
             ],
             "maxDistance": 180
           },
@@ -1506,10 +1691,26 @@
               "tolerance": 0.000001
             }
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
-            "points": 1,
-            "input": "#4.0,6.75"
+            "points": [
+              1,
+              2
+            ],
+            "entityCountGreaterThan": 0,
+            "entity": {
+              "start": [
+                4,
+                6.75,
+                0
+              ],
+              "end": [
+                6,
+                7.75,
+                0
+              ],
+              "tolerance": 0.000001
+            }
           },
           "observed": {
             "command": "LINE",
@@ -1518,18 +1719,179 @@
               "2,1"
             ],
             "points": [
-              0
+              1,
+              2
             ],
             "expectedPoints": [
               1,
               2
             ],
             "entityCountBefore": 0,
-            "entityCountAfter": null,
-            "confirm": null,
-            "selectionRows": null,
+            "entityCountAfter": 1,
+            "confirm": true,
+            "selectionRows": [
+              {
+                "key": "id",
+                "value": "1",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "handle",
+                "value": "none",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "type",
+                "value": "AcDbLine",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "layer",
+                "value": "0 (0)",
+                "group": "entity",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "0"
+                ]
+              },
+              {
+                "key": "space",
+                "value": "model",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "enum",
+                "options": []
+              },
+              {
+                "key": "draw_order",
+                "value": "0",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "number",
+                "options": []
+              },
+              {
+                "key": "start",
+                "value": "4.000000, 6.750000, 0.000000",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "end",
+                "value": "6.000000, 7.750000, 0.000000",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "length",
+                "value": "2.236068",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "number",
+                "options": []
+              },
+              {
+                "key": "color",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "linetype",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "ByBlock",
+                  "ByLayer"
+                ]
+              },
+              {
+                "key": "lineweight",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "0.00",
+                  "0.05",
+                  "0.09",
+                  "0.13",
+                  "0.15",
+                  "0.18",
+                  "0.20",
+                  "0.25",
+                  "0.30",
+                  "0.35",
+                  "0.40",
+                  "0.50",
+                  "0.53",
+                  "0.60",
+                  "0.70",
+                  "0.80",
+                  "0.90",
+                  "1.00",
+                  "1.06",
+                  "1.20",
+                  "1.40",
+                  "1.58",
+                  "2.00",
+                  "2.11",
+                  "ByBlock",
+                  "ByLayer",
+                  "Default"
+                ]
+              },
+              {
+                "key": "transparency",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "number",
+                "options": []
+              }
+            ],
             "alerts": [],
-            "toolAfterInput": "draw.line"
+            "start": [
+              4,
+              6.75,
+              0
+            ],
+            "end": [
+              6,
+              7.75,
+              0
+            ]
           },
           "evidence": null
         },
@@ -1562,10 +1924,26 @@
               "tolerance": 0.000001
             }
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
-            "points": 1,
-            "input": "4.0,6.75"
+            "points": [
+              1,
+              2
+            ],
+            "entityCountGreaterThan": 0,
+            "entity": {
+              "start": [
+                4,
+                6.75,
+                0
+              ],
+              "end": [
+                6,
+                7.75,
+                0
+              ],
+              "tolerance": 0.000001
+            }
           },
           "observed": {
             "command": "LINE",
@@ -1574,18 +1952,179 @@
               "@2,1"
             ],
             "points": [
-              0
+              1,
+              2
             ],
             "expectedPoints": [
               1,
               2
             ],
             "entityCountBefore": 0,
-            "entityCountAfter": null,
-            "confirm": null,
-            "selectionRows": null,
+            "entityCountAfter": 1,
+            "confirm": true,
+            "selectionRows": [
+              {
+                "key": "id",
+                "value": "1",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "handle",
+                "value": "none",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "type",
+                "value": "AcDbLine",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "layer",
+                "value": "0 (0)",
+                "group": "entity",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "0"
+                ]
+              },
+              {
+                "key": "space",
+                "value": "model",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "enum",
+                "options": []
+              },
+              {
+                "key": "draw_order",
+                "value": "0",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "number",
+                "options": []
+              },
+              {
+                "key": "start",
+                "value": "4.000000, 6.750000, 0.000000",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "end",
+                "value": "6.000000, 7.750000, 0.000000",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "length",
+                "value": "2.236068",
+                "group": "geometry",
+                "mixed": false,
+                "editable": false,
+                "kind": "number",
+                "options": []
+              },
+              {
+                "key": "color",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "text",
+                "options": []
+              },
+              {
+                "key": "linetype",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "ByBlock",
+                  "ByLayer"
+                ]
+              },
+              {
+                "key": "lineweight",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "0.00",
+                  "0.05",
+                  "0.09",
+                  "0.13",
+                  "0.15",
+                  "0.18",
+                  "0.20",
+                  "0.25",
+                  "0.30",
+                  "0.35",
+                  "0.40",
+                  "0.50",
+                  "0.53",
+                  "0.60",
+                  "0.70",
+                  "0.80",
+                  "0.90",
+                  "1.00",
+                  "1.06",
+                  "1.20",
+                  "1.40",
+                  "1.58",
+                  "2.00",
+                  "2.11",
+                  "ByBlock",
+                  "ByLayer",
+                  "Default"
+                ]
+              },
+              {
+                "key": "transparency",
+                "value": "ByLayer",
+                "group": "display",
+                "mixed": false,
+                "editable": true,
+                "kind": "number",
+                "options": []
+              }
+            ],
             "alerts": [],
-            "toolAfterInput": "draw.line"
+            "start": [
+              4,
+              6.75,
+              0
+            ],
+            "end": [
+              6,
+              7.75,
+              0
+            ]
           },
           "evidence": null
         },
@@ -1610,7 +2149,7 @@
             "expectTool": "none",
             "minEntityDelta": 1
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "input": "C",
             "tool": "none",
@@ -1632,13 +2171,11 @@
             ],
             "input": "C",
             "pointsBeforeOption": 2,
-            "toolAfterOption": "draw.line",
-            "pointsAfterOption": 2,
+            "toolAfterOption": null,
+            "pointsAfterOption": null,
             "entityCountBefore": 0,
-            "entityCountAfter": 0,
-            "alerts": [
-              "cal.unsupported: no expression evaluator is implemented"
-            ]
+            "entityCountAfter": 2,
+            "alerts": []
           },
           "evidence": null
         },
@@ -1664,7 +2201,7 @@
             "expectPoints": 1,
             "maxEntityDelta": 0
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "input": "U",
             "tool": "active",
@@ -1687,12 +2224,10 @@
             "input": "U",
             "pointsBeforeOption": 2,
             "toolAfterOption": "draw.line",
-            "pointsAfterOption": 2,
+            "pointsAfterOption": 1,
             "entityCountBefore": 0,
             "entityCountAfter": 0,
-            "alerts": [
-              "ucs.unsupported: this build has no UCS model"
-            ]
+            "alerts": []
           },
           "evidence": null
         },
@@ -1732,75 +2267,75 @@
               "ok": true,
               "width": 1280,
               "height": 539,
-              "changedPixels": 622,
-              "saturatedPixels": 602,
-              "redPixels": 0,
-              "redShare": 0,
+              "changedPixels": 3344,
+              "saturatedPixels": 604,
+              "redPixels": 504,
+              "redShare": 0.834,
               "mean": {
                 "r": 178,
-                "g": 113,
-                "b": 169
+                "g": 75,
+                "b": 75
               },
               "samples": [
                 [
                   236,
-                  151,
-                  224
+                  102,
+                  102
                 ],
                 [
                   200,
-                  127,
-                  191
+                  85,
+                  85
                 ],
                 [
                   154,
-                  97,
-                  147
+                  64,
+                  64
                 ],
                 [
                   74,
-                  44,
-                  70
+                  27,
+                  27
                 ],
                 [
                   110,
-                  68,
-                  104
+                  43,
+                  43
                 ],
                 [
                   172,
-                  108,
-                  163
+                  72,
+                  72
                 ],
                 [
                   213,
-                  136,
-                  203
+                  91,
+                  91
                 ],
                 [
                   246,
-                  157,
-                  234
+                  106,
+                  106
                 ],
                 [
                   221,
-                  141,
-                  210
+                  95,
+                  95
                 ],
                 [
                   182,
-                  115,
-                  173
+                  77,
+                  77
                 ],
                 [
                   127,
-                  79,
-                  121
+                  51,
+                  51
                 ],
                 [
                   141,
-                  88,
-                  134
+                  58,
+                  58
                 ]
               ],
               "minChangedPixels": 20
@@ -1828,7 +2363,7 @@
             "requireRed": true,
             "minRedShare": 0.55
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "previewVisible": true,
             "previewRedShareAtLeast": 0.55
@@ -1847,75 +2382,75 @@
               "ok": true,
               "width": 1280,
               "height": 539,
-              "changedPixels": 622,
-              "saturatedPixels": 602,
-              "redPixels": 0,
-              "redShare": 0,
+              "changedPixels": 3344,
+              "saturatedPixels": 604,
+              "redPixels": 504,
+              "redShare": 0.834,
               "mean": {
                 "r": 178,
-                "g": 113,
-                "b": 169
+                "g": 75,
+                "b": 75
               },
               "samples": [
                 [
                   236,
-                  151,
-                  224
+                  102,
+                  102
                 ],
                 [
                   200,
-                  127,
-                  191
+                  85,
+                  85
                 ],
                 [
                   154,
-                  97,
-                  147
+                  64,
+                  64
                 ],
                 [
                   74,
-                  44,
-                  70
+                  27,
+                  27
                 ],
                 [
                   110,
-                  68,
-                  104
+                  43,
+                  43
                 ],
                 [
                   172,
-                  108,
-                  163
+                  72,
+                  72
                 ],
                 [
                   213,
-                  136,
-                  203
+                  91,
+                  91
                 ],
                 [
                   246,
-                  157,
-                  234
+                  106,
+                  106
                 ],
                 [
                   221,
-                  141,
-                  210
+                  95,
+                  95
                 ],
                 [
                   182,
-                  115,
-                  173
+                  77,
+                  77
                 ],
                 [
                   127,
-                  79,
-                  121
+                  51,
+                  51
                 ],
                 [
                   141,
-                  88,
-                  134
+                  58,
+                  58
                 ]
               ],
               "minChangedPixels": 20
@@ -2346,7 +2881,7 @@
               "start\\s+point|指定起点|起点"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "start\\s+point|指定起点|起点"
@@ -2356,8 +2891,10 @@
           "observed": {
             "command": "PLINE",
             "clicks": [],
-            "promptText": "Polyline\nMore points accepted; press Enter to finish",
-            "matchedPatterns": []
+            "promptText": "Polyline\nSpecify start point\nMore points accepted; press Enter to finish",
+            "matchedPatterns": [
+              "start\\s+point|指定起点|起点"
+            ]
           },
           "evidence": null
         },
@@ -2378,7 +2915,7 @@
               "next\\s+point|下一点|指定下一点"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "next\\s+point|下一点|指定下一点"
@@ -2393,8 +2930,10 @@
                 0.34
               ]
             ],
-            "promptText": "Polyline\nMore points accepted; press Enter to finish",
-            "matchedPatterns": []
+            "promptText": "Polyline\nSpecify next point (press Enter to finish)\nMore points accepted; press Enter to finish \n Specify next point (press Enter to finish)\n-256.000, 86.240 \n Specify next point (press Enter to finish) \n -256.000, 86.240",
+            "matchedPatterns": [
+              "next\\s+point|下一点|指定下一点"
+            ]
           },
           "evidence": null
         },
@@ -2488,75 +3027,75 @@
               "ok": true,
               "width": 1280,
               "height": 539,
-              "changedPixels": 448,
-              "saturatedPixels": 434,
-              "redPixels": 0,
-              "redShare": 0,
+              "changedPixels": 3580,
+              "saturatedPixels": 435,
+              "redPixels": 363,
+              "redShare": 0.834,
               "mean": {
                 "r": 177,
-                "g": 112,
-                "b": 168
+                "g": 75,
+                "b": 75
               },
               "samples": [
                 [
                   141,
-                  89,
-                  134
+                  58,
+                  58
                 ],
                 [
                   103,
-                  63,
-                  98
+                  40,
+                  40
                 ],
                 [
                   216,
-                  138,
-                  206
+                  93,
+                  93
                 ],
                 [
                   234,
-                  150,
-                  223
+                  101,
+                  101
                 ],
                 [
                   249,
-                  159,
-                  237
+                  108,
+                  108
                 ],
                 [
                   233,
-                  149,
-                  222
+                  100,
+                  100
                 ],
                 [
                   215,
-                  137,
-                  205
+                  92,
+                  92
                 ],
                 [
                   196,
-                  124,
-                  186
+                  83,
+                  83
                 ],
                 [
                   173,
-                  109,
-                  164
+                  73,
+                  73
                 ],
                 [
                   145,
-                  91,
-                  138
+                  60,
+                  60
                 ],
                 [
                   109,
-                  67,
-                  103
+                  43,
+                  43
                 ],
                 [
                   106,
-                  65,
-                  101
+                  42,
+                  42
                 ]
               ],
               "minChangedPixels": 20
@@ -2615,7 +3154,7 @@
               "first\\s+corner|指定第一个角点|第一个角点"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "patterns": [
               "first\\s+corner|指定第一个角点|第一个角点"
@@ -2625,8 +3164,10 @@
           "observed": {
             "command": "RECTANG",
             "clicks": [],
-            "promptText": "Rectangle\n0 points",
-            "matchedPatterns": []
+            "promptText": "Rectangle\nSpecify first corner point or [Chamfer/Elevation/Fillet/Thickness/Width]\n0 points \n Specify first corner point or [Chamfer/Elevation/Fillet/Thickness/Width]",
+            "matchedPatterns": [
+              "first\\s+corner|指定第一个角点|第一个角点"
+            ]
           },
           "evidence": null
         },
@@ -2712,75 +3253,75 @@
               "ok": true,
               "width": 1280,
               "height": 539,
-              "changedPixels": 1777,
-              "saturatedPixels": 1771,
-              "redPixels": 0,
-              "redShare": 0,
+              "changedPixels": 4071,
+              "saturatedPixels": 1773,
+              "redPixels": 1695,
+              "redShare": 0.956,
               "mean": {
                 "r": 178,
-                "g": 112,
-                "b": 169
+                "g": 75,
+                "b": 75
               },
               "samples": [
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ],
                 [
                   134,
-                  83,
-                  127
+                  54,
+                  54
                 ]
               ],
               "minChangedPixels": 20
@@ -2806,20 +3347,20 @@
       "displayName": "ARC",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm",
       "total": 5,
-      "pass": 3,
-      "fail": 2,
+      "pass": 5,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "partial"
+      "verdict": "pass"
     },
     {
       "id": "CIRCLE",
       "displayName": "CIRCLE",
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48",
       "total": 12,
-      "pass": 7,
-      "fail": 5,
+      "pass": 12,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "partial"
+      "verdict": "pass"
     },
     {
       "id": "DIMLINEAR",
@@ -2846,10 +3387,10 @@
       "displayName": "LINE",
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
       "total": 12,
-      "pass": 3,
-      "fail": 9,
+      "pass": 12,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "partial"
+      "verdict": "pass"
     },
     {
       "id": "MOVE",
@@ -2866,20 +3407,20 @@
       "displayName": "PLINE",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm",
       "total": 5,
-      "pass": 3,
-      "fail": 2,
+      "pass": 5,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "partial"
+      "verdict": "pass"
     },
     {
       "id": "RECTANG",
       "displayName": "RECTANG",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm",
       "total": 4,
-      "pass": 3,
-      "fail": 1,
+      "pass": 4,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "partial"
+      "verdict": "pass"
     }
   ]
 }

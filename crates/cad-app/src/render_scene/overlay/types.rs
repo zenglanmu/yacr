@@ -142,9 +142,9 @@ pub type SnapHintKind = SnapKind;
 
 /// Preview colour: a cool cyan, distinct from the warm highlight tint.
 pub const MEASUREMENT_PREVIEW_COLOR: [f32; 3] = [0.20, 0.85, 0.95];
-/// Preview colour for drawing/editing tools: magenta, distinct from highlight
-/// and measurement.
-pub const DRAW_PREVIEW_COLOR: [f32; 3] = [0.95, 0.35, 0.85];
+/// Preview colour for drawing/editing tools: red, matching the official
+/// AutoCAD reference figures and distinct from the cyan measurement preview.
+pub const DRAW_PREVIEW_COLOR: [f32; 3] = [0.95, 0.15, 0.15];
 
 /// Paint parameters for the tool preview overlay.
 #[derive(Debug, Clone, Copy, PartialEq)]

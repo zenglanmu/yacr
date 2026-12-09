@@ -33,6 +33,7 @@ pub(super) fn apply_batch(
             setting_writes,
             layer_writes,
             tool_parameters,
+            tool_inputs,
             tool_texts,
             selected_texts,
             selected_properties,
@@ -49,6 +50,7 @@ pub(super) fn apply_batch(
                 std::mem::take(&mut state.cad_setting_writes),
                 std::mem::take(&mut state.cad_layer_writes),
                 std::mem::take(&mut state.cad_tool_parameters),
+                std::mem::take(&mut state.cad_tool_inputs),
                 std::mem::take(&mut state.cad_tool_texts),
                 std::mem::take(&mut state.cad_selected_texts),
                 std::mem::take(&mut state.cad_selected_properties),
@@ -63,6 +65,7 @@ pub(super) fn apply_batch(
             + setting_writes.len()
             + layer_writes.len()
             + tool_parameters.len()
+            + tool_inputs.len()
             + tool_texts.len()
             + selected_texts.len()
             + selected_properties.len()
@@ -139,6 +142,24 @@ pub(super) fn apply_batch(
                     for (parameter, value) in &tool_parameters {
                         if let Err(error) = session.set_tool_parameter(*parameter, *value) {
                             eprintln!("[probe] cad tool parameter rejected: {error}");
+                        }
+                    }
+                    // Typed tool inputs: exact/relative coordinates and the LINE
+                    // Close/Undo options. Applied before this batch's commands so a
+                    // typed point queued before a confirming command is captured
+                    // first. A refusal is its own error.
+                    for request in tool_inputs {
+                        use cad_ui_core::session::wire::ToolInputRequest;
+                        let result = match request {
+                            ToolInputRequest::Point { point, relative } => {
+                                session.capture_tool_point(point.x, point.y, point.z, relative)
+                            }
+                            ToolInputRequest::Close => session.close_tool_capture(),
+                            ToolInputRequest::Undo => session.undo_tool_point(),
+                            ToolInputRequest::Value { number } => session.apply_tool_value(number),
+                        };
+                        if let Err(error) = result {
+                            eprintln!("[probe] cad tool input rejected: {error}");
                         }
                     }
                     // One render publication for the whole tick: every input is

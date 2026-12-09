@@ -83,6 +83,52 @@ impl HostController {
         self.session.capture_point_with_snap(point, snap)
     }
 
+    /// Apply a typed numeric value to the active capture and confirm it.
+    ///
+    /// Today the only value-carrying capture is CIRCLE's radius. The parameter
+    /// and the confirmation run in one owner-thread step, so a queued value can
+    /// never be applied after the confirm it belongs to. Other kinds are refused
+    /// by name.
+    pub fn apply_typed_tool_value(&mut self, number: f64) -> CadResult<CommandOutcome> {
+        let kind = self.session.draw_kind().ok_or_else(|| {
+            CadError::InvalidInput("tool.value: no drawing tool is active".into())
+        })?;
+        match kind {
+            DrawToolKind::Circle => {
+                self.session.set_tool_parameter(
+                    crate::ToolParameter::CircleRadius,
+                    crate::ToolValue::Number(number),
+                )?;
+                self.confirm_draw()
+            }
+            _ => Err(CadError::Unsupported(format!(
+                "tool.value: '{}' has no typed-value capture",
+                kind.key()
+            ))),
+        }
+    }
+
+    /// Capture one exact world point without object snap or drafting
+    /// constraints; used by the typed-coordinate channel.
+    pub fn capture_tool_point_exact(&mut self, point: Point3) -> CadResult<bool> {
+        self.session.capture_exact_point(point)
+    }
+
+    /// The last captured point of the active drawing tool, if any.
+    pub fn last_draw_point(&self) -> Option<Point3> {
+        self.session.last_draw_point()
+    }
+
+    /// Close the active LINE capture back to its first point.
+    pub fn request_draw_close(&mut self) -> CadResult<()> {
+        self.session.request_draw_close()
+    }
+
+    /// Undo the most recent LINE vertex.
+    pub fn undo_draw_point(&mut self) -> CadResult<()> {
+        self.session.undo_draw_point()
+    }
+
     /// Move the active tool preview cursor without advancing its generation.
     ///
     /// Like [`HostController::capture_tool_point`], the stored cursor is the
@@ -116,6 +162,7 @@ impl HostController {
     /// `Esc`/`CANCEL`, a failed re-start or the repetition guard.
     pub fn confirm_draw(&mut self) -> CadResult<CommandOutcome> {
         let kind = self.session.draw_kind();
+        self.session.complete_typed_circle()?;
         let intent = self.session.draw_intent()?;
         let selection = self
             .session
@@ -138,6 +185,7 @@ impl HostController {
     /// is retained in the returned trace and leaves the capture untouched.
     pub fn confirm_draw_traced(&mut self) -> CadResult<crate::TracedCommandOutcome> {
         let kind = self.session.draw_kind();
+        self.session.complete_typed_circle()?;
         let intent = self.session.draw_intent()?;
         let selection = self
             .session

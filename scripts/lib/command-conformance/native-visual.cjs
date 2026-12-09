@@ -38,8 +38,12 @@ function analyzeCapture(file, options = {}) {
       sumR += r;
       sumG += g;
       sumB += b;
-      if (r >= 120 && r >= 1.5 * g && r >= 1.5 * b) red += 1;
-      if (r >= 120 && b >= 100 && g <= 0.75 * r) magenta += 1;
+      // Red and its antialiased pink edges both keep red clearly dominant over
+      // blue; the old magenta preview had blue at least as strong as red. This
+      // separates "the preview is red" from "the preview is magenta" without
+      // mistaking a red line's light-theme antialiasing for magenta.
+      if (r >= 120 && r >= 1.25 * g && r >= 1.15 * b) red += 1;
+      else if (r >= 120 && b >= 100 && b >= 0.95 * r && g <= 0.75 * r) magenta += 1;
       if (samples.length < 12) samples.push([r, g, b]);
     }
   }

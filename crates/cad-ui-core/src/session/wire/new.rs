@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use cad_domain::Point3;
 
 impl<'a> QueueReads<'a> {
     /// Reads over one host's mirrored projections (`None` = no tick yet).
@@ -141,6 +142,60 @@ pub fn set_tool_parameter(
     let (parameter, value) = parse_tool_parameter(parameter, number, flag)?;
     check_tool_parameter(target.cad_mode(), target.pending(Channel::ToolParameter))?;
     target.tool_parameter(parameter, value)?;
+    Ok(CadCommandAck::accepted())
+}
+/// `cad_tool_point`: admit one exact or relative world coordinate.
+///
+/// `z` defaults to `0` (the flat work plane), and `relative` defaults to `false`.
+/// The session resolves a relative point against its own last captured point;
+/// this function only validates finiteness and the queue bound.
+pub fn tool_point(
+    target: &mut dyn AdmissionTarget,
+    x: f64,
+    y: f64,
+    z: Option<f64>,
+    relative: Option<bool>,
+) -> Result<CadCommandAck, String> {
+    let point = Point3 {
+        x,
+        y,
+        z: z.unwrap_or(0.0),
+    };
+    if !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite() {
+        return Err("tool.point_not_finite: a typed coordinate must be finite".into());
+    }
+    check_tool_input(target.cad_mode(), target.pending(Channel::ToolInput))?;
+    target.tool_input(ToolInputRequest::Point {
+        point,
+        relative: relative.unwrap_or(false),
+    })?;
+    Ok(CadCommandAck::accepted())
+}
+/// `cad_tool_option`: admit the LINE next-point `Close` or `Undo` option.
+pub fn tool_option(
+    target: &mut dyn AdmissionTarget,
+    option: &str,
+) -> Result<CadCommandAck, String> {
+    let request = match option.trim().to_ascii_lowercase().as_str() {
+        "close" | "c" => ToolInputRequest::Close,
+        "undo" | "u" => ToolInputRequest::Undo,
+        other => {
+            return Err(format!(
+                "tool.option_unknown: cad_tool_option takes close or undo, got '{other}'"
+            ))
+        }
+    };
+    check_tool_input(target.cad_mode(), target.pending(Channel::ToolInput))?;
+    target.tool_input(request)?;
+    Ok(CadCommandAck::accepted())
+}
+/// `cad_tool_value`: apply a typed numeric value and confirm the capture.
+pub fn tool_value(target: &mut dyn AdmissionTarget, number: f64) -> Result<CadCommandAck, String> {
+    if !number.is_finite() {
+        return Err("tool.value_not_finite: a typed value must be finite".into());
+    }
+    check_tool_input(target.cad_mode(), target.pending(Channel::ToolInput))?;
+    target.tool_input(ToolInputRequest::Value { number })?;
     Ok(CadCommandAck::accepted())
 }
 /// `cad_set_tool_text`: admit one terminal tool text.

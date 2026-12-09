@@ -7,7 +7,8 @@ use super::*;
 
 #[test]
 fn a_third_point_and_a_non_finite_point_are_refused_without_capture() {
-    let mut tool = DrawTool::new(DrawToolKind::Line, 0);
+    // CIRCLE is still an exact two-point capture; LINE is open-ended now.
+    let mut tool = DrawTool::new(DrawToolKind::Circle, 0);
     tool.push_point(p(0.0, 0.0)).unwrap();
     tool.push_point(p(1.0, 0.0)).unwrap();
     assert!(matches!(
@@ -16,7 +17,7 @@ fn a_third_point_and_a_non_finite_point_are_refused_without_capture() {
     ));
     assert_eq!(tool.points().len(), 2);
 
-    let mut fresh = DrawTool::new(DrawToolKind::Line, 0);
+    let mut fresh = DrawTool::new(DrawToolKind::Circle, 0);
     assert!(fresh.push_point(p(f64::NAN, 0.0)).is_err());
     assert!(fresh.points().is_empty());
 }
@@ -30,15 +31,24 @@ fn intent_refuses_incomplete_capture() {
 #[test]
 fn preview_status_and_cursor_follow_the_state_machine() {
     let mut tool = DrawTool::new(DrawToolKind::Line, 0);
-    assert_eq!(tool.preview().status_line(), "直线：已选 0 点，还需 2 点");
+    assert_eq!(
+        tool.preview().status_line(),
+        "line: 0 point(s) captured, at least 2 needed"
+    );
     tool.set_cursor(Some(p(5.0, 5.0)));
     assert_eq!(tool.cursor(), Some(p(5.0, 5.0)));
     // The cursor never counts as a captured point.
     assert!(tool.points().is_empty());
     tool.push_point(p(0.0, 0.0)).unwrap();
-    assert_eq!(tool.preview().status_line(), "直线：已选 1 点，还需 1 点");
+    assert_eq!(
+        tool.preview().status_line(),
+        "line: 1 point(s) captured, at least 2 needed"
+    );
     tool.push_point(p(1.0, 1.0)).unwrap();
-    assert_eq!(tool.preview().status_line(), "直线：已选 2 点，可确认");
+    assert_eq!(
+        tool.preview().status_line(),
+        "line: 2 point(s) captured, press Enter to finish"
+    );
 }
 
 #[test]

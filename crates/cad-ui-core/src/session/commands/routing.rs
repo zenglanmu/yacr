@@ -42,6 +42,7 @@ pub(crate) fn interaction_request_for(
         CommandId::CreateCircleDiameter => {
             Some(InteractionRequest::BeginDraw(DrawToolKind::CircleDiameter))
         }
+        CommandId::CreateCircleTtr => Some(InteractionRequest::BeginDraw(DrawToolKind::CircleTtr)),
         CommandId::CreateArc => Some(InteractionRequest::BeginDraw(DrawToolKind::Arc)),
         CommandId::CreatePolyline => Some(InteractionRequest::BeginDraw(DrawToolKind::Polyline)),
         // SKETCH is the freehand capture: the press starts the stroke, the

@@ -71,7 +71,7 @@ impl DrawToolKind {
     /// Every kind, in the order the UI selector presents them. This is the one
     /// authoritative ordering; the UI shell mirrors it instead of keeping a
     /// second hand-written list that can drift.
-    pub const ALL: [DrawToolKind; 77] = [
+    pub const ALL: [DrawToolKind; 78] = [
         DrawToolKind::Line,
         DrawToolKind::Circle,
         DrawToolKind::Arc,
@@ -205,6 +205,8 @@ impl DrawToolKind {
         DrawToolKind::Thicken,
         DrawToolKind::Sweep,
         DrawToolKind::Loft,
+        // CIRCLE TTR is appended for index stability.
+        DrawToolKind::CircleTtr,
     ];
 
     /// Stable, locale-independent machine key (never translated).
@@ -269,6 +271,7 @@ impl DrawToolKind {
             Self::Circle2P => "circle2p",
             Self::Circle3P => "circle3p",
             Self::CircleDiameter => "circlediameter",
+            Self::CircleTtr => "circlettr",
             Self::Wipeout => "wipeout",
             Self::PolygonCircumscribed => "polygoncircumscribed",
             Self::Boundary => "boundary",
@@ -353,6 +356,7 @@ impl DrawToolKind {
             "circle2p" => Some(Self::Circle2P),
             "circle3p" => Some(Self::Circle3P),
             "circlediameter" => Some(Self::CircleDiameter),
+            "circlettr" => Some(Self::CircleTtr),
             "wipeout" => Some(Self::Wipeout),
             "polygoncircumscribed" => Some(Self::PolygonCircumscribed),
             "boundary" => Some(Self::Boundary),

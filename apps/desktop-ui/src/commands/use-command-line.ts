@@ -39,6 +39,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { useI18n, useShell } from '../context.ts';
 import { handleCommandKey } from '../cad/cad-command.ts';
+import { toolInputFor } from './tool-input.ts';
 import { defaultSuggestionIndex } from './commands.ts';
 import type { CommandAlias, CommandSuggestion } from './commands.ts';
 import type { ComposingKeyEvent } from '../components/key-events.ts';
@@ -273,7 +274,16 @@ export function useCommandLine(): CommandLineController {
       submitText();
       return;
     }
-    void shell.submitCommand(commandLineSubmitText({ command: shell.command, highlight, suggestions }));
+    // While a draw tool owns the line, a coordinate, Close/Undo or a typed
+    // radius is the raw text the user typed. The completion list may highlight a
+    // longer command (`C` -> `CAL`, `U` -> `UCS`); submitting that would replace
+    // the tool input with an unrelated command.
+    const typed = shell.command;
+    if (toolInputFor(shell.status, typed) !== null) {
+      void shell.submitCommand(typed);
+      return;
+    }
+    void shell.submitCommand(commandLineSubmitText({ command: typed, highlight, suggestions }));
   }
 
   /**

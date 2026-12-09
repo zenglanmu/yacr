@@ -4,6 +4,7 @@ use super::*;
 /// A queue-sink harness: the desktop's bounded family with explicit gate inputs.
 pub(crate) struct Queues {
     tool_parameters: Vec<(cad_app::ToolParameter, ToolValue)>,
+    tool_inputs: std::collections::VecDeque<wire::ToolInputRequest>,
     tool_texts: Vec<String>,
     selected_texts: Vec<String>,
     selected_properties: Vec<(String, String)>,
@@ -24,6 +25,7 @@ impl Queues {
     pub(crate) fn new(cad_mode: bool, modal_open: bool) -> Self {
         Self {
             tool_parameters: Vec::new(),
+            tool_inputs: std::collections::VecDeque::new(),
             tool_texts: Vec::new(),
             selected_texts: Vec::new(),
             selected_properties: Vec::new(),
@@ -49,6 +51,7 @@ impl Queues {
             QueueFamily {
                 commands: &mut self.commands,
                 tool_parameters: &mut self.tool_parameters,
+                tool_inputs: &mut self.tool_inputs,
                 tool_texts: &mut self.tool_texts,
                 selected_texts: &mut self.selected_texts,
                 selected_properties: &mut self.selected_properties,

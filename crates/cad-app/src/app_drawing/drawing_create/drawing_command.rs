@@ -331,6 +331,12 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
+        // A LINE capture longer than one segment (or closed back to its first
+        // point) travels on this same command as `Points([p0, p1, ...])`; the
+        // chain path creates one LINE entity per consecutive pair.
+        if matches!(&command.payload, CommandPayload::Points(points) if points.len() > 2) {
+            return self.create_line_chain(session, command);
+        }
         let geometry = match &command.payload {
             CommandPayload::Points(points) => {
                 let start = *points.first().ok_or_else(|| {
@@ -396,6 +402,87 @@ impl Application {
                     if let Some(face) = self.create_face_for_line(session, command, line_id)? {
                         outcome.diagnostics.extend(face.diagnostics);
                     }
+                }
+            }
+        }
+        Ok(outcome)
+    }
+
+    /// Insert a continuous LINE chain into model space on the active layer.
+    ///
+    /// Payload is `Points([p0, p1, ...])` with at least two finite points. Every
+    /// consecutive pair is one `SemanticGeometry::Line`; a closed chain already
+    /// repeats its first point as the last entry. The whole batch is committed
+    /// through [`Self::commit_new_entities`] (one transaction / one undo step,
+    /// all-or-nothing). Each created segment then runs the same concept-domain
+    /// face-split behaviour as [`Self::create_line`], one segment at a time.
+    pub(crate) fn create_line_chain(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Points(points) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "LINE chain needs a Points([start, end, ...]) payload".into(),
+            ));
+        };
+        if points.len() < 2 {
+            return Err(CadError::InvalidInput(
+                "LINE chain needs at least two points".into(),
+            ));
+        }
+        if points
+            .iter()
+            .any(|point| !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite())
+        {
+            return Err(CadError::InvalidInput(
+                "LINE chain points must all be finite".into(),
+            ));
+        }
+        let geometries = points
+            .windows(2)
+            .map(|pair| SemanticGeometry::Line {
+                start: pair[0],
+                end: pair[1],
+            })
+            .collect::<Vec<_>>();
+        let mut outcome =
+            self.commit_new_entities(session, command, geometries, "create line chain")?;
+        // Concept-domain SketchUp behaviour, one segment at a time: a segment
+        // drawn across a mesh face splits it, and a segment that closes a
+        // coplanar LINE loop creates the face row. This mirrors `create_line`
+        // without inventing a second geometry path.
+        let segments = outcome
+            .objects
+            .iter()
+            .filter_map(|object| {
+                let id = EntityId(object.0);
+                let line = self
+                    .workspace
+                    .documents
+                    .get(&command.document)
+                    .and_then(|document| document.drawing.entity(id))
+                    .and_then(|entity| match &entity.geometry {
+                        SemanticGeometry::Line { start, end } => Some((*start, *end)),
+                        _ => None,
+                    });
+                line.map(|segment| (id, segment.0, segment.1))
+            })
+            .collect::<Vec<_>>();
+        for (line_id, start, end) in segments {
+            let sticky = self.split_crossed_edges(command, line_id, start, end)?;
+            let sticky_done = sticky.is_some();
+            if let Some(sticky) = sticky {
+                outcome.diagnostics.extend(sticky.diagnostics);
+            }
+            let split = self.split_mesh_face_by_line(command, start, end)?;
+            let split_done = split.is_some();
+            if let Some(split) = split {
+                outcome.diagnostics.extend(split.diagnostics);
+            }
+            if !sticky_done && !split_done {
+                if let Some(face) = self.create_face_for_line(session, command, line_id)? {
+                    outcome.diagnostics.extend(face.diagnostics);
                 }
             }
         }

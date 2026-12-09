@@ -118,7 +118,7 @@ test('SCALETEXT is a pre-selection tool whose chip follows the host readiness on
   assert.equal(toolStepPromptKey(tool(7, true)), READY);
   // An absent tool never becomes this tool by accident.
   assert.equal(toolStepPromptKey(null), null);
-  assert.equal(toolStepPromptKey({ key: 'draw.line', points: 0, ready: true }), null);
+  assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 0, ready: true }), null);
 });
 
 // --- the parameter -----------------------------------------------------------

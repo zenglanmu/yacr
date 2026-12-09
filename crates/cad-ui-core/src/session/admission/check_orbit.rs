@@ -189,6 +189,8 @@ pub enum Channel {
     Command,
     /// Typed tool parameters (ADR 0016 decision A).
     ToolParameter,
+    /// Typed tool inputs (exact points, Close/Undo).
+    ToolInput,
     /// Terminal tool texts (ADR 0019 decision A.1).
     ToolText,
     /// Replacement texts for the current single selection (ADR 0020 amendment B).

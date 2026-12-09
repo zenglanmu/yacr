@@ -19,6 +19,7 @@ const {
   confirmWithEnter,
   freshDocument,
   findNearCursorCoordinate,
+  focusCanvas,
   moveFraction,
   partitionBox,
   readPromptText,
@@ -176,6 +177,11 @@ async function nearCursorCoordinate(page, ctx, check) {
     { fx: 0.64, fy: 0.56 },
   ];
   const maxDistance = Number.isFinite(check.maxDistance) ? check.maxDistance : 170;
+  // Hand the keyboard back to the drawing surface: the command line suspends the
+  // pointer lane while it owns focus (a typing field must not leave a pressed
+  // pointer behind), and dynamic input is a pointer affordance. This is the same
+  // hand-back the Enter/confirm path performs.
+  await focusCanvas(page);
   const found = [];
   const statusbar = [];
   for (const probe of probes) {

@@ -42,6 +42,20 @@ pub(crate) fn check_tool_parameter(cad_mode: bool, pending: usize) -> Result<(),
     }
     Ok(())
 }
+/// The gate of the typed tool-input channel (exact points and Close/Undo).
+///
+/// Reuses the tool-parameter bound: both are small owner-thread input queues and
+/// one CAD mode gate is enough. The session validates the request itself (a
+/// relative point needs a previous point, Close needs a LINE capture, …).
+pub(crate) fn check_tool_input(cad_mode: bool, pending: usize) -> Result<(), String> {
+    if !cad_mode {
+        return Err("CAD is disabled in probe mode".into());
+    }
+    if pending >= CAD_TOOL_PARAMETER_CAP {
+        return Err("CAD tool-input queue is full".into());
+    }
+    Ok(())
+}
 /// Admit one typed tool parameter into the bounded main-thread queue.
 ///
 /// Pure and toolkit-free so the admission discipline (disabled CAD session,

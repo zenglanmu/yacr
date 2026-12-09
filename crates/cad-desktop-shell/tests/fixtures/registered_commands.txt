@@ -5,6 +5,8 @@ cad_api_status
 cad_api_submit
 cad_app_version
 cad_bim_query
+cad_capture
+cad_capture_full
 cad_close_popup
 cad_command
 cad_command_aliases
@@ -41,6 +43,9 @@ cad_set_selected_text
 cad_set_setting
 cad_set_tool_parameter
 cad_set_tool_text
+cad_tool_option
+cad_tool_point
+cad_tool_value
 cad_settings
 cad_standard_view
 cad_set_view

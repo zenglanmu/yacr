@@ -24,61 +24,65 @@ fn keys_indices_and_labels_round_trip_and_reject_unknowns() {
     assert_eq!(DrawToolKind::from_label("半径"), None);
     // The catalogue length is mirrored by the UI selector, so a new kind must be
     // appended (never inserted) and the count updated deliberately.
-    assert_eq!(DrawToolKind::ALL.len(), 77);
+    assert_eq!(DrawToolKind::ALL.len(), 78);
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 1),
-        Some(DrawToolKind::Loft)
+        Some(DrawToolKind::CircleTtr)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 2),
-        Some(DrawToolKind::Sweep)
+        Some(DrawToolKind::Loft)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 3),
-        Some(DrawToolKind::Thicken)
+        Some(DrawToolKind::Sweep)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 4),
-        Some(DrawToolKind::DraftCheck)
+        Some(DrawToolKind::Thicken)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 5),
-        Some(DrawToolKind::DatumAxis)
+        Some(DrawToolKind::DraftCheck)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 6),
-        Some(DrawToolKind::DatumPlane)
+        Some(DrawToolKind::DatumAxis)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 7),
+        Some(DrawToolKind::DatumPlane)
+    );
+    assert_eq!(
+        DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 8),
         Some(DrawToolKind::WeldSymbol)
     );
     assert_eq!(
         DrawToolKind::LookAround.index(),
-        DrawToolKind::ALL.len() - 8
-    );
-    assert_eq!(
-        DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 8),
-        Some(DrawToolKind::LookAround)
+        DrawToolKind::ALL.len() - 9
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 9),
-        Some(DrawToolKind::Walk)
+        Some(DrawToolKind::LookAround)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 10),
-        Some(DrawToolKind::PositionCamera)
+        Some(DrawToolKind::Walk)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 11),
-        Some(DrawToolKind::Freehand)
+        Some(DrawToolKind::PositionCamera)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 12),
-        Some(DrawToolKind::Pie)
+        Some(DrawToolKind::Freehand)
     );
     assert_eq!(
         DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 13),
+        Some(DrawToolKind::Pie)
+    );
+    assert_eq!(
+        DrawToolKind::from_index(DrawToolKind::ALL.len() as i32 - 14),
         Some(DrawToolKind::RectangRotated)
     );
 }

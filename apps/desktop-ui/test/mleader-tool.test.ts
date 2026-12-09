@@ -188,7 +188,7 @@ test('the two picks are named by the captured count and the text step is never a
   assert.equal(TOOL_STEP_PROMPTS[MLEADER.toolKey].includes(TEXT_STEP_PROMPT_KEY), false);
   assert.notEqual(MLEADER.text, TEXT_STEP_PROMPT_KEY, 'MLEADER keeps its own next-step name');
   // The neighbouring tools keep their own derivations.
-  assert.equal(toolStepPromptKey({ key: 'draw.line', points: 1 }), null);
+  assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 1 }), null);
   assert.equal(toolStepPromptKey({ key: 'draw.text', points: 0 }), 'tool.prompt.text.pick_point');
 });
 

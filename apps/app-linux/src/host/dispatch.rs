@@ -143,6 +143,9 @@ pub fn command_aliases(mode: SurfaceMode) -> Vec<CadCommandAlias> {
 pub const NATIVE_SESSION_COMMANDS: &[&str] = &[
     "cad_command",
     "cad_set_tool_parameter",
+    "cad_tool_point",
+    "cad_tool_option",
+    "cad_tool_value",
     "cad_set_tool_text",
     "cad_set_selected_text",
     "cad_set_selected_property",

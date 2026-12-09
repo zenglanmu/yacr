@@ -420,7 +420,7 @@ test('the pre-selection chip asks for the boundary, then reports it ready from t
     assert.equal(TOOL_STEP_PROMPTS['draw.dimlinear']?.includes(key), false);
   }
   // The other tools keep their derivations untouched.
-  assert.equal(toolStepPromptKey({ key: 'draw.line', points: 0 }), null);
+  assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 0 }), null);
   assert.equal(toolStepPromptKey({ key: 'draw.dimlinear', points: 0 }), 'tool.prompt.dim.origin_first');
   assert.equal(toolStepPromptKey({ key: 'draw.dimlinear', points: 3 }), 'tool.prompt.dim.ready');
   assert.equal(toolStepPromptKey(null), null);

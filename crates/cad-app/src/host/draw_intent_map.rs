@@ -157,12 +157,14 @@ fn intent_group(intent: &DrawIntent) -> IntentGroup {
     use DrawIntent::*;
     match intent {
         Line { .. }
+        | LineChain { .. }
         | XLine { .. }
         | Ray { .. }
         | Circle { .. }
         | Circle2P { .. }
         | Circle3P { .. }
         | CircleDiameter { .. }
+        | CircleTtr { .. }
         | Arc { .. }
         | Polyline { .. }
         | Freehand { .. }

@@ -100,6 +100,7 @@ mod table_export;
 mod text3d_arguments;
 mod text_batch;
 mod text_commands;
+mod tool_input;
 mod util_arguments;
 pub mod vendor;
 mod view_arguments;

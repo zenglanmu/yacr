@@ -23,6 +23,14 @@ import {
  * the shared dimension ready prompt.
  */
 export const TOOL_READY_PROMPTS: Readonly<Record<string, string>> = Object.freeze({
+  // LINE/PLINE are open-ended and complete at their minimum; the shared
+  // dimension sentence would be false.
+  'draw.line': 'tool.prompt.line.ready',
+  'draw.polyline': 'tool.prompt.polyline.ready',
+  'draw.circle': 'tool.prompt.circle.ready',
+  'draw.circlettr': 'tool.prompt.circlettr.ready',
+  'draw.arc': 'tool.prompt.arc.ready',
+  'draw.rectang': 'tool.prompt.rectang.ready',
   // XLINE and RAY (2026-11-01) are complete once both picks land: the span is
   // captured and Enter commits it. The shared dimension copy ("Dimension
   // defined; press Enter to confirm") would be false — nothing is dimensioned —

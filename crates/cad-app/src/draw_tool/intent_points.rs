@@ -17,7 +17,19 @@ impl DrawTool {
         // does not read `b`.
         let b = self.points.get(1).copied().unwrap_or(a);
         Ok(match self.kind {
-            DrawToolKind::Line => DrawIntent::Line { start: a, end: b },
+            DrawToolKind::Line => {
+                if self.points.len() == 2 && !self.line_closed() {
+                    DrawIntent::Line { start: a, end: b }
+                } else {
+                    let mut points = self.points.clone();
+                    if self.line_closed() {
+                        // The capture stores the first point once; the closing
+                        // segment is the one that returns to it.
+                        points.push(points[0]);
+                    }
+                    DrawIntent::LineChain { points }
+                }
+            }
             // XLINE/RAY: the base point and the through point exactly as clicked.
             // The clip box, span and finite-segment reduction live in the command
             // layer, so the capture never invents a length.
@@ -48,6 +60,19 @@ impl DrawTool {
             DrawToolKind::CircleDiameter => DrawIntent::CircleDiameter {
                 center: a,
                 diameter: b,
+            },
+            // CIRCLE TTR: the two resolved entity refs and their raw clicks.
+            DrawToolKind::CircleTtr => DrawIntent::CircleTtr {
+                first: self.picks.first().cloned().ok_or_else(|| {
+                    CadError::InvalidInput("circle.ttr: the first tangent object is missing".into())
+                })?,
+                second: self.picks.get(1).cloned().ok_or_else(|| {
+                    CadError::InvalidInput(
+                        "circle.ttr: the second tangent object is missing".into(),
+                    )
+                })?,
+                first_pick: a,
+                second_pick: b,
             },
             DrawToolKind::Arc => DrawIntent::Arc {
                 points: [a, b, self.points[2]],

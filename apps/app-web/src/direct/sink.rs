@@ -93,6 +93,18 @@ impl AdmissionTarget for DirectSink<'_> {
         self.applied(outcome)
     }
 
+    fn tool_input(&mut self, request: wire::ToolInputRequest) -> Result<(), String> {
+        let outcome = match request {
+            wire::ToolInputRequest::Point { point, relative } => self
+                .session
+                .capture_tool_point(point.x, point.y, point.z, relative),
+            wire::ToolInputRequest::Close => self.session.close_tool_capture(),
+            wire::ToolInputRequest::Undo => self.session.undo_tool_point(),
+            wire::ToolInputRequest::Value { number } => self.session.apply_tool_value(number),
+        };
+        self.applied(outcome)
+    }
+
     fn tool_text(&mut self, text: String) -> Result<(), String> {
         let outcome = self.session.set_tool_text(&text);
         self.applied(outcome)

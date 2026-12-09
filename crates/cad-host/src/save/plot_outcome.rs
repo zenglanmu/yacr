@@ -54,8 +54,8 @@ pub(crate) struct YmodelSaveOutcome {
 /// instant to record, so the document keeps its stored timestamps rather than
 /// writing a negative or invented one.
 pub(crate) fn unix_seconds_now() -> Option<u64> {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .ok()
         .map(|elapsed| elapsed.as_secs())
 }

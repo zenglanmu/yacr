@@ -74,6 +74,26 @@ const ID_POINT_PROMPT_KEY = 'tool.prompt.point';
  * resolved from [`TOOL_READY_PROMPTS`] below.
  */
 export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  // LINE, CIRCLE, ARC, PLINE and RECTANG name their picks in order. LINE and
+  // PLINE are open-ended and their repeat/ready prompts live in
+  // `OPEN_ENDED_PROMPTS`; the other three are exact captures.
+  'draw.circle': [
+    'tool.prompt.circle.center',
+    'tool.prompt.circle.radius',
+  ],
+  'draw.circlettr': [
+    'tool.prompt.circlettr.first',
+    'tool.prompt.circlettr.second',
+  ],
+  'draw.arc': [
+    'tool.prompt.arc.start',
+    'tool.prompt.arc.second',
+    'tool.prompt.arc.end',
+  ],
+  'draw.rectang': [
+    'tool.prompt.rectang.first',
+    'tool.prompt.rectang.other',
+  ],
   // XLINE and RAY (2026-11-01) are **two-point** captures: a base point and a
   // through point. Both are finite captures that commit **one bounded segment**
   // clipped to the model bounds (the entity keeps its construction type key,

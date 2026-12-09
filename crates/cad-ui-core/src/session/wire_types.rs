@@ -3,6 +3,36 @@
 //! Split out of `wire.rs` for the code-size gate. They carry no policy: the
 //! gates and parsers live in `admission.rs`, and `wire.rs` re-exports these so
 //! every existing `wire::…` path is unchanged.
+/// One typed tool input admitted on the owner thread.
+///
+/// `Point` is a world coordinate (or an offset from the current drawing tool's
+/// last captured point) and is captured without object snap or drafting
+/// constraints. `Close`/`Undo` edit the live LINE capture (no database write
+/// until the closing commit).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ToolInputRequest {
+    /// Capture an exact world point, or a relative offset from the last point.
+    Point {
+        /// The typed coordinate or offset.
+        point: cad_domain::Point3,
+        /// Whether `point` is an offset from the previous captured point.
+        relative: bool,
+    },
+    /// Close the active LINE chain back to its first point and commit it.
+    Close,
+    /// Drop the most recent LINE vertex (the most recent segment).
+    Undo,
+    /// Apply a typed numeric value to the active capture and confirm it.
+    ///
+    /// The session maps the value to the tool's own parameter (today: CIRCLE's
+    /// radius) and completes the capture in one owner-thread step, so the value
+    /// and the confirming command can never be split across two batches.
+    Value {
+        /// The typed value.
+        number: f64,
+    },
+}
+
 /// Admission result of a queued/applied command: **accepted**, not completed.
 ///
 /// `{accepted:true}` is the whole promise: on the desktop it means *queued* onto

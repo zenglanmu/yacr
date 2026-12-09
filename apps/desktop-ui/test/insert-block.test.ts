@@ -152,7 +152,7 @@ test('one pick, then the block name: the point step and the terminal text step',
   // The neighbouring text-carrying tools keep their own derivations.
   assert.equal(textStepPromptKey({ key: 'draw.text' }), TEXT_STEP_PROMPT_KEY);
   assert.equal(textStepPromptKey({ key: 'draw.mtext' }), 'tool.prompt.mtext.type_text');
-  assert.equal(toolStepPromptKey({ key: 'draw.line', points: 1 }), null);
+  assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 1 }), null);
 });
 
 test('both locales carry the INSERT copy, and it states the missing block list', () => {

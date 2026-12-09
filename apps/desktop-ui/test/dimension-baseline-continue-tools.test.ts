@@ -256,7 +256,7 @@ test('the fixed-arity prompt table cannot express these tools and does not prete
   // real member of the shared table.
   assert.deepEqual(
     Object.keys(OPEN_ENDED_PROMPTS).sort(),
-    ['draw.dimbaseline', 'draw.dimcontinue', 'draw.wipeout'],
+    ['draw.dimbaseline', 'draw.dimcontinue', 'draw.line', 'draw.polyline', 'draw.wipeout'],
   );
   // The ready copy really does claim a dimension — that is why it is shared and
   // why neither tool may inherit the centre-mark (plain geometry) copy.
@@ -303,6 +303,10 @@ test('every new key resolves in both catalogs and the copy names the base pick a
       BASE,
       'tool.prompt.dim.baseline_point',
       'tool.prompt.dim.continue_point',
+      'tool.prompt.line.first',
+      'tool.prompt.line.next',
+      'tool.prompt.polyline.first',
+      'tool.prompt.polyline.next',
       'tool.prompt.wipeout.first',
       'tool.prompt.wipeout.next',
     ].sort(),

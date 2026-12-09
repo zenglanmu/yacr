@@ -261,12 +261,22 @@ pub(crate) fn cad_tool_open_ended_reports_only_the_open_arity_tools() {
     assert_eq!(tool.key, "draw.spline");
     assert!(tool.open_ended, "SPLINE is an open-ended capture");
 
-    // A fixed-arity draw kind reports the honest `false`.
+    // LINE is the continuous-chain capture: at least two points, more accepted.
     let line = fresh_session();
     line.command("LINE").expect("LINE is admitted");
     let tool = line.snapshot(None, None, 0).tool.expect("LINE is active");
     assert_eq!(tool.key, "draw.line");
-    assert!(!tool.open_ended, "LINE has a fixed arity of two points");
+    assert!(tool.open_ended, "LINE is a continuous, open-ended chain");
+
+    // A fixed-arity draw kind reports the honest `false`.
+    let circle = fresh_session();
+    circle.command("CIRCLE").expect("CIRCLE is admitted");
+    let tool = circle
+        .snapshot(None, None, 0)
+        .tool
+        .expect("CIRCLE is active");
+    assert_eq!(tool.key, "draw.circle");
+    assert!(!tool.open_ended, "CIRCLE has a fixed arity of two points");
 
     // A measurement tool is never open-ended either.
     let measure = fresh_session();

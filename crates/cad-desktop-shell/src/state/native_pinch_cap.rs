@@ -151,6 +151,9 @@ pub struct Shared {
     /// separate from `shell.cad_commands` (name-only) so the rejected command-line
     /// text-payload path is never reintroduced.
     pub cad_tool_parameters: Vec<(ToolParameter, ToolValue)>,
+    /// Bounded main-thread queue of typed tool inputs (`cad_tool_point`,
+    /// `cad_tool_option`): exact/relative coordinates and LINE Close/Undo.
+    pub cad_tool_inputs: std::collections::VecDeque<cad_ui_core::session::wire::ToolInputRequest>,
     /// Bounded main-thread queue of terminal tool texts (ADR 0019 decision A.1):
     /// admitted by the dedicated `cad_set_tool_text` IPC and drained by the owner
     /// tick into `CadSession::set_tool_text`, which completes the command

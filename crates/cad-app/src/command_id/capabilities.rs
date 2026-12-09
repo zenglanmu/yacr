@@ -26,6 +26,7 @@ impl CommandId {
                 | Self::CreateCircle2P
                 | Self::CreateCircle3P
                 | Self::CreateCircleDiameter
+                | Self::CreateCircleTtr
                 | Self::CreateArc
                 | Self::CreatePolyline
                 | Self::Wipeout
