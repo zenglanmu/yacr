@@ -1,0 +1,456 @@
+'use strict';
+
+/*
+ * One runnable check per requirement `kind`.
+ *
+ * Every check starts from a fresh document (`NEW`) so requirements cannot leak
+ * state into one another, and every check returns the same shape:
+ * `{ status: 'pass' | 'fail', expected, observed, evidence }`. A harness failure
+ * (no browser, a broken page) is thrown and becomes `blocked` in the runner, not
+ * a silent pass.
+ */
+
+const path = require('node:path');
+
+const {
+  captureCanvas,
+  clickFraction,
+  confirmWithEnter,
+  freshDocument,
+  findNearCursorCoordinate,
+  moveFraction,
+  partitionBox,
+  readPromptText,
+  readStatus,
+  readStatusbarCoords,
+  readVisibleAlerts,
+  selectAllRows,
+  submitRawLine,
+  typeCommandName,
+  waitForTool,
+  canvasRect,
+  parsePointLabel,
+  parseNumber,
+  sleep,
+} = require('./session.cjs');
+const { analyzePreviewDiff, MIN_CHANGED_PIXELS } = require('./pixels.cjs');
+
+const DEFAULT_CLICK_FRACTIONS = Object.freeze([
+  Object.freeze([0.32, 0.34]),
+  Object.freeze([0.58, 0.46]),
+  Object.freeze([0.44, 0.62]),
+  Object.freeze([0.70, 0.58]),
+]);
+
+function fractions(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((entry, index) => {
+    if (Array.isArray(entry) && entry.length === 2 && entry.every(Number.isFinite)) return entry;
+    return DEFAULT_CLICK_FRACTIONS[index] ?? DEFAULT_CLICK_FRACTIONS[DEFAULT_CLICK_FRACTIONS.length - 1];
+  });
+}
+
+function evidencePath(ctx, name) {
+  if (!ctx.evidenceDir) return null;
+  return path.join(ctx.evidenceDir, `${ctx.commandId}-${name}.png`);
+}
+
+function pass(expected, observed, evidence = null) {
+  return { status: 'pass', expected, observed, evidence };
+}
+
+function fail(expected, observed, evidence = null) {
+  return { status: 'fail', expected, observed, evidence };
+}
+
+async function startTool(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const before = await readStatus(page);
+  await typeCommandName(page, ctx.timeout, check.command);
+  const tool = await waitForTool(page, ctx.timeout, check.expectToolKey
+    ? { key: check.expectToolKey }
+    : { prefix: check.expectToolPrefix ?? 'draw.' });
+  const observed = {
+    command: check.command,
+    toolKey: tool?.key ?? null,
+    points: tool?.points ?? null,
+    entityCountBefore: before?.entityCount ?? null,
+  };
+  const expected = { toolKey: check.expectToolKey ?? check.expectToolPrefix ?? 'any draw.*' };
+  return tool === null ? fail(expected, observed) : pass(expected, observed);
+}
+
+async function promptText(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const box = await partitionBox(page);
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  await typeCommandName(page, ctx.timeout, check.command);
+  await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
+  for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
+  await sleep(250);
+  const text = await readPromptText(page);
+  const patterns = Array.isArray(check.patterns) ? check.patterns : [];
+  const matched = patterns.filter(pattern => new RegExp(pattern, 'i').test(text));
+  const mode = check.match === 'any' ? 'any' : 'all';
+  const ok = mode === 'any' ? matched.length > 0 : matched.length === patterns.length;
+  const observed = {
+    command: check.command,
+    clicks: fractions(check.clicks),
+    promptText: text.slice(0, 1200),
+    matchedPatterns: matched,
+  };
+  return ok
+    ? pass({ patterns, match: mode }, observed)
+    : fail({ patterns, match: mode }, observed);
+}
+
+async function methodsAdvertised(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  await typeCommandName(page, ctx.timeout, check.command);
+  await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
+  await sleep(250);
+  const text = await readPromptText(page);
+  const tokens = Array.isArray(check.tokens) ? check.tokens : [];
+  const found = tokens.filter(token => new RegExp(`(^|[^A-Za-z0-9])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z0-9]|$)`, 'i').test(text));
+  const observed = { command: check.command, promptText: text.slice(0, 1200), foundTokens: found };
+  return found.length === tokens.length
+    ? pass({ tokens }, observed)
+    : fail({ tokens }, observed);
+}
+
+async function methodStarts(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  await typeCommandName(page, ctx.timeout, check.command);
+  const base = await waitForTool(page, ctx.timeout, { prefix: check.baseToolPrefix ?? 'draw.' });
+  await submitRawLine(page, ctx.timeout, check.option);
+  await sleep(400);
+  const after = await readStatus(page);
+  const key = after?.tool?.key ?? null;
+  const expected = check.expectToolPattern
+    ? { toolPattern: check.expectToolPattern }
+    : { toolKey: check.expectToolKey };
+  const matches = check.expectToolPattern
+    ? new RegExp(check.expectToolPattern, 'i').test(key ?? '')
+    : key === check.expectToolKey;
+  const observed = {
+    command: check.command,
+    option: check.option,
+    baseToolKey: base?.key ?? null,
+    toolKeyAfterOption: key,
+    pointsAfterOption: after?.tool?.points ?? null,
+  };
+  return matches ? pass(expected, observed) : fail(expected, observed);
+}
+
+async function nearCursorCoordinate(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const box = await partitionBox(page);
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  await typeCommandName(page, ctx.timeout, check.command);
+  await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
+  const points = fractions(check.clicks);
+  for (const [fx, fy] of points) await clickFraction(page, box, fx, fy);
+  const probes = [
+    { fx: 0.34, fy: 0.40 },
+    { fx: 0.64, fy: 0.56 },
+  ];
+  const maxDistance = Number.isFinite(check.maxDistance) ? check.maxDistance : 170;
+  const found = [];
+  const statusbar = [];
+  for (const probe of probes) {
+    await moveFraction(page, box, probe.fx, probe.fy);
+    const point = {
+      x: box.x + box.width * probe.fx,
+      y: box.y + box.height * probe.fy,
+    };
+    found.push(await findNearCursorCoordinate(page, point, maxDistance));
+    statusbar.push(await readStatusbarCoords(page));
+  }
+  const ok = found.every(list => list.length > 0)
+    && found[0][0].text !== found[1][0].text;
+  const observed = {
+    command: check.command,
+    probes,
+    nearCursorLabels: found,
+    statusbarCoords: statusbar,
+    maxDistance,
+  };
+  const expected = { nearCursorLabelAtEachProbe: true, labelChanges: true };
+  return ok ? pass(expected, observed) : fail(expected, observed);
+}
+
+async function statusbarCoordinate(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const box = await partitionBox(page);
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  // A real user may hover first; the separate near-cursor check measures that.
+  // This check pins the existing status-bar readout once the surface has had a
+  // pointer-down, so a hover-only limitation is not mistaken for "no readout".
+  if (check.clickFirst !== false) await clickFraction(page, box, 0.30, 0.34);
+  const probes = [
+    { fx: 0.32, fy: 0.36 },
+    { fx: 0.66, fy: 0.58 },
+  ];
+  const observed = { probes, cursorWorld: [], text: [] };
+  for (const probe of probes) {
+    await moveFraction(page, box, probe.fx, probe.fy);
+    await sleep(250);
+    const status = await readStatus(page);
+    observed.cursorWorld.push(status?.cursorWorld ?? null);
+    observed.text.push(await readStatusbarCoords(page));
+  }
+  const finite = observed.cursorWorld.every(point => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite));
+  const changed = observed.text[0] !== observed.text[1];
+  const placed = observed.text.every(text => typeof text === 'string' && !text.includes('\u2014'));
+  const expected = { cursorWorldFinite: true, statusbarTextChanges: true, statusbarTextNotPlaceholder: true };
+  const ok = finite && changed && placed;
+  return ok ? pass(expected, observed) : fail(expected, observed);
+}
+
+async function typedCoordinate(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const before = await readStatus(page);
+  const beforeCount = before?.entityCount ?? 0;
+  await typeCommandName(page, ctx.timeout, check.command);
+  await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
+  const observed = {
+    command: check.command,
+    inputs: check.inputs,
+    points: [],
+    expectedPoints: check.expectedPoints ?? null,
+    entityCountBefore: beforeCount,
+    entityCountAfter: null,
+    confirm: null,
+    selectionRows: null,
+    alerts: [],
+  };
+  const expectedPoints = Array.isArray(check.expectedPoints) ? check.expectedPoints : [];
+  for (let index = 0; index < check.inputs.length; index += 1) {
+    await submitRawLine(page, ctx.timeout, check.inputs[index]);
+    await sleep(500);
+    const status = await readStatus(page);
+    const points = status?.tool?.points ?? null;
+    observed.points.push(points);
+    if (expectedPoints[index] !== undefined && points !== expectedPoints[index]) {
+      observed.alerts = await readVisibleAlerts(page);
+      observed.toolAfterInput = status?.tool?.key ?? null;
+      return fail(
+        { points: expectedPoints[index], input: check.inputs[index] },
+        observed,
+      );
+    }
+  }
+  observed.confirm = await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
+  const after = await readStatus(page);
+  observed.entityCountAfter = after?.entityCount ?? null;
+  observed.alerts = await readVisibleAlerts(page);
+  const entityGrew = typeof after?.entityCount === 'number' && after.entityCount > beforeCount;
+  let entityOk = entityGrew;
+  if (check.expectedEntity && entityGrew) {
+    const selection = await selectAllRows(page, ctx.timeout);
+    observed.selectionRows = selection?.rows ?? null;
+    const start = selection?.rows?.find(row => row.key === 'start')?.value ?? null;
+    const end = selection?.rows?.find(row => row.key === 'end')?.value ?? null;
+    const startPoint = parsePointLabel(start);
+    const endPoint = parsePointLabel(end);
+    const tolerance = Number.isFinite(check.expectedEntity.tolerance) ? check.expectedEntity.tolerance : 1e-6;
+    entityOk = selection?.count === 1
+      && startPoint !== null && endPoint !== null
+      && arraysClose(startPoint, check.expectedEntity.start, tolerance)
+      && arraysClose(endPoint, check.expectedEntity.end, tolerance);
+    observed.start = startPoint;
+    observed.end = endPoint;
+  }
+  const expected = {
+    points: expectedPoints,
+    entityCountGreaterThan: beforeCount,
+    entity: check.expectedEntity ?? null,
+  };
+  return entityOk ? pass(expected, observed) : fail(expected, observed);
+}
+
+async function typedValue(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const before = await readStatus(page);
+  const beforeCount = before?.entityCount ?? 0;
+  const box = await partitionBox(page);
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  await typeCommandName(page, ctx.timeout, check.command);
+  await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
+  for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
+  const beforeValue = await readStatus(page);
+  await submitRawLine(page, ctx.timeout, check.value);
+  await sleep(700);
+  const after = await readStatus(page);
+  const observed = {
+    command: check.command,
+    clicks: fractions(check.clicks),
+    pointsBeforeValue: beforeValue?.tool?.points ?? null,
+    value: check.value,
+    toolAfterValue: after?.tool?.key ?? null,
+    entityCountBefore: beforeCount,
+    entityCountAfter: after?.entityCount ?? null,
+    selectionRows: null,
+    alerts: [],
+  };
+  observed.alerts = await readVisibleAlerts(page);
+  let match = false;
+  if (after?.tool == null && typeof after?.entityCount === 'number' && after.entityCount > beforeCount) {
+    const selection = await selectAllRows(page, ctx.timeout);
+    observed.selectionRows = selection?.rows ?? null;
+    const row = selection?.rows?.find(item => item.key === check.rowKey);
+    const value = parseNumber(row?.value);
+    match = selection?.count === 1 && value !== null && Math.abs(value - check.expectedRowValue) <= (check.rowTolerance ?? 1e-4);
+    observed.rowValue = value;
+  }
+  const expected = {
+    saveValue: check.value,
+    toolEnds: true,
+    row: { key: check.rowKey, value: check.expectedRowValue },
+  };
+  return match ? pass(expected, observed) : fail(expected, observed);
+}
+
+async function optionEffect(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const before = await readStatus(page);
+  const beforeCount = before?.entityCount ?? 0;
+  const box = await partitionBox(page);
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  await typeCommandName(page, ctx.timeout, check.command);
+  await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
+  for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
+  const beforeOption = await readStatus(page);
+  await submitRawLine(page, ctx.timeout, check.input);
+  await sleep(650);
+  const after = await readStatus(page);
+  const observed = {
+    command: check.command,
+    clicks: fractions(check.clicks),
+    input: check.input,
+    pointsBeforeOption: beforeOption?.tool?.points ?? null,
+    toolAfterOption: after?.tool?.key ?? null,
+    pointsAfterOption: after?.tool?.points ?? null,
+    entityCountBefore: beforeCount,
+    entityCountAfter: after?.entityCount ?? null,
+    alerts: [],
+  };
+  observed.alerts = await readVisibleAlerts(page);
+  const delta = (after?.entityCount ?? beforeCount) - beforeCount;
+  const checks = [];
+  if (check.expectTool === 'none') checks.push(after?.tool == null);
+  if (check.expectTool === 'active') checks.push(after?.tool != null);
+  if (check.expectPoints !== undefined) checks.push(after?.tool?.points === check.expectPoints);
+  if (check.minEntityDelta !== undefined) checks.push(delta >= check.minEntityDelta);
+  if (check.maxEntityDelta !== undefined) checks.push(delta <= check.maxEntityDelta);
+  const expected = {
+    input: check.input,
+    tool: check.expectTool ?? null,
+    points: check.expectPoints ?? null,
+    minEntityDelta: check.minEntityDelta ?? null,
+    maxEntityDelta: check.maxEntityDelta ?? null,
+  };
+  return checks.every(Boolean) ? pass(expected, observed) : fail(expected, observed);
+}
+
+async function previewColor(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const box = await partitionBox(page);
+  const rect = await canvasRect(page);
+  if (box === null || rect === null) throw new Error('the CAD canvas has no measurable box');
+  await typeCommandName(page, ctx.timeout, check.command);
+  await waitForTool(page, ctx.timeout, { prefix: check.expectToolPrefix ?? 'draw.' });
+  const [first, second] = fractions(check.clicks).length >= 2
+    ? fractions(check.clicks)
+    : [[0.34, 0.36], [0.64, 0.56]];
+  await clickFraction(page, box, first[0], first[1]);
+  const afterClick = await readStatus(page);
+  if ((afterClick?.tool?.points ?? 0) < 1) {
+    return fail(
+      { firstPickAccepted: true },
+      { command: check.command, pointsAfterFirstClick: afterClick?.tool?.points ?? null, tool: afterClick?.tool?.key ?? null },
+    );
+  }
+  await sleep(250);
+  const beforeShot = await captureCanvas(page, rect, evidencePath(ctx, 'preview-before'));
+  await moveFraction(page, box, second[0], second[1]);
+  await sleep(450);
+  const afterShot = await captureCanvas(page, rect, evidencePath(ctx, 'preview-after'));
+  const local = point => ({
+    x: box.x + box.width * point[0] - rect.x,
+    y: box.y + box.height * point[1] - rect.y,
+  });
+  const analysis = await analyzePreviewDiff(page, beforeShot.bytesRaw, afterShot.bytesRaw, rect, local(first), local(second));
+  const visible = analysis.ok === true && analysis.changedPixels >= (check.minChangedPixels ?? MIN_CHANGED_PIXELS);
+  const red = analysis.ok === true && analysis.redShare >= (check.minRedShare ?? 0.55);
+  const observed = {
+    command: check.command,
+    firstPick: first,
+    secondPick: second,
+    analysis,
+  };
+  if (beforeShot.file) observed.screenshots = { before: beforeShot.file, after: afterShot.file };
+  const expected = check.requireRed
+    ? { previewVisible: true, previewRedShareAtLeast: check.minRedShare ?? 0.55 }
+    : { previewVisible: true };
+  const ok = check.requireRed ? visible && red : visible;
+  return ok ? pass(expected, observed, observed.screenshots) : fail(expected, observed, observed.screenshots);
+}
+
+async function createMode(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const before = await readStatus(page);
+  const beforeCount = before?.entityCount ?? 0;
+  const box = await partitionBox(page);
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  await typeCommandName(page, ctx.timeout, check.command);
+  const tool = await waitForTool(page, ctx.timeout, check.expectToolKey
+    ? { key: check.expectToolKey }
+    : { prefix: check.expectToolPrefix ?? 'draw.' });
+  const clicks = fractions(check.clicks);
+  for (const [fx, fy] of clicks) await clickFraction(page, box, fx, fy);
+  const pending = await readStatus(page);
+  const confirmed = await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
+  const after = await readStatus(page);
+  const observed = {
+    command: check.command,
+    toolKey: tool?.key ?? null,
+    pointsBeforeConfirm: pending?.tool?.points ?? null,
+    clicks,
+    confirmEndedTool: confirmed,
+    entityCountBefore: beforeCount,
+    entityCountAfter: after?.entityCount ?? null,
+    toolAfterConfirm: after?.tool?.key ?? null,
+    alerts: [],
+  };
+  observed.alerts = await readVisibleAlerts(page);
+  const ok = typeof after?.entityCount === 'number'
+    && after.entityCount > beforeCount
+    && after?.tool == null;
+  const expected = { entityCountGreaterThan: beforeCount, toolEnds: true };
+  return ok ? pass(expected, observed) : fail(expected, observed);
+}
+
+function arraysClose(a, b, tolerance) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  return a.every((value, index) => Math.abs(value - b[index]) <= tolerance);
+}
+
+async function runCheck(page, ctx, check) {
+  switch (check.kind) {
+    case 'start-tool': return startTool(page, ctx, check);
+    case 'prompt-text': return promptText(page, ctx, check);
+    case 'methods-advertised': return methodsAdvertised(page, ctx, check);
+    case 'method-starts': return methodStarts(page, ctx, check);
+    case 'near-cursor-coordinate': return nearCursorCoordinate(page, ctx, check);
+    case 'statusbar-coordinate': return statusbarCoordinate(page, ctx, check);
+    case 'typed-coordinate': return typedCoordinate(page, ctx, check);
+    case 'typed-value': return typedValue(page, ctx, check);
+    case 'option-effect': return optionEffect(page, ctx, check);
+    case 'preview-color': return previewColor(page, ctx, check);
+    case 'create-mode': return createMode(page, ctx, check);
+    default: throw new Error(`unknown check kind ${check.kind}`);
+  }
+}
+
+module.exports = { runCheck };

@@ -1,0 +1,177 @@
+# Command conformance: official-document verification
+
+This directory is a **behaviour-level** verification lane for commands. It is not
+another command inventory. `docs/autocad-2026-command-coverage.md` answers “does
+the name exist and what is its declared boundary?”; this lane answers “does the
+observable command flow match the official command reference?”.
+
+The first two specs are `LINE` and `CIRCLE`. The framework is deliberately
+data-driven so more commands can be added without writing another browser
+harness.
+
+## What is verified
+
+Every requirement is a runnable check with four parts:
+
+1. an official Autodesk help URL and a short quote/paraphrase of the clause;
+2. a declarative `check` (prompt text, option keyword, coordinate entry, live
+   cursor coordinate, preview colour, option effect, creation mode, ...);
+3. a fresh `NEW` document for each requirement;
+4. a `pass`/`fail`/`blocked` result plus the observed state and evidence files.
+
+The runner drives the **production chrome**: `#cad-command` for typed lines,
+Playwright's real mouse for CAD picks, and the session's own `shell_status()` /
+`probe_input` lane. It never calls a session API to manufacture a result.
+
+## Screenshot contract
+
+Screenshots are `page.screenshot({clip: #cad-canvas})`, decoded back inside the
+page with `createImageBitmap`. That is the same contract as
+`scripts/web-ui-smoke.cjs` and `scripts/canvas-pixels.cjs`: the page's own
+composited output, not a system screenshot tool, not the desktop framebuffer, not
+`grim`/`gnome-screenshot`/`x11grab`.
+
+A preview check captures two frames (pointer on the first pick, then pointer on
+the second pick), excludes small disks around both pointer positions, and judges
+the pixels that changed. The crosshair/snap markers cannot be mistaken for the
+preview. The report records the mean RGB and the share of red pixels, so “preview
+exists but is magenta” and “no preview” are different findings.
+
+The native Wayland `cad_capture_full` path is the other project capture contract,
+but it has no automated pointer lane. **This harness does not run native Wayland,
+Windows, macOS, Android or a real GPU.** A web-carrier result is web-carrier
+evidence only.
+
+The near-cursor coordinate check reads **visible DOM text** near the pointer
+(outside the status bar and command region). A dynamic-input HUD drawn only into
+the CAD canvas would not be measurable by that check; adding it requires a new
+measurement kind (for example a screenshot region + OCR, or a stable DOM
+attribute) rather than weakening this one.
+
+## Status semantics
+
+| Status | Meaning |
+| --- | --- |
+| `PASS` | The observed behaviour matched the requirement in this run. |
+| `FAIL` | The harness measured the behaviour and it contradicted the requirement. This is a real gap. |
+| `BLOCKED` | The harness could not measure (browser/page failure). Not a pass, not a gap claim. |
+
+Exit codes: `0` every selected requirement passed, `1` at least one measured gap,
+`2` the harness could not run or a measurement was blocked.
+
+## Run
+
+```bash
+# Browser bundle (once)
+bash scripts/build-web-ui.sh
+
+# Playwright is intentionally not a repository dependency
+(cd /tmp/opencode/pw && npm i playwright@1.64.1)
+
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --specs LINE,CIRCLE --verbose \
+  --evidence /tmp/opencode/yacr-command-conformance
+
+# Recheck one requirement while fixing it
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --requirement line.preview.red --verbose
+
+# Regenerate the checked-in status page after an intentional run
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --update-status
+```
+
+`--list` loads and validates the specs without Playwright. The static contract
+test is `python3 scripts/test-command-conformance.py`.
+
+## Spec shape
+
+```json
+{
+  "id": "LINE",
+  "displayName": "LINE",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
+    "title": "LINE（命令）",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "line.preview.red",
+      "title": "The LINE preview is red",
+      "doc": "The official figure shows the in-progress segment in red.",
+      "check": { "kind": "preview-color", "command": "LINE", "requireRed": true }
+    }
+  ]
+}
+```
+
+`doc` is the clause the requirement is accountable to. `check` is the one
+measurement; a requirement that cannot be measured is `BLOCKED`, never silently
+omitted. `--list` validates the same object without launching a browser.
+
+## Add a command
+
+1. Copy an existing spec in `specs/` and set `id`, `displayName`, `official` and
+   `requirements`.
+2. For each official clause add one requirement: a stable `id`, a one-sentence
+   `title`, the clause as `doc`, and one `check`.
+3. Use only the check kinds listed in `scripts/lib/command-conformance/config.cjs`
+   (`CHECK_KINDS`); add a new kind there and in `checks.cjs` only when the
+   official behaviour needs a measurement the existing kinds cannot express.
+4. Run the spec. A failing requirement is a finding; do not weaken it to make it
+   pass. Record the boundary in the requirement's `doc` if the official reference
+   is silent or the check is intentionally scoped (for example “TTR starts the
+   method; tangency geometry is not asserted”).
+5. Regenerate `status.md` and commit the spec, the status report and the harness
+   change together.
+
+## Current coverage and baseline (2026-12-09)
+
+Baseline result: **LINE 3/12**, **CIRCLE 7/12**; no blocked measurements. The
+checked-in `status.md` is the authoritative run result. The first baseline found
+these gaps:
+
+### LINE
+
+- **No first/next-point prompt.** The status bar shows `Line / 0 points`, not
+  “Specify first point” / “Specify next point”.
+- **No dynamic input.** There is no coordinate label near the crosshair.
+- **Manual coordinates are swallowed.** Typing `#4.0,6.75` or `4.0,6.75` while
+  LINE is capturing does not add a point and does not produce a visible refusal;
+  the capture stays at zero points. The command-line and dynamic-input forms
+  (`x,y` / `@x,y` and `#x,y` / `x,y`) both fail.
+- **Close/Undo are not routed to the active capture.** `C` is interpreted as
+  another command (`cal.unsupported`), and `U` as another command
+  (`ucs.unsupported`); the LINE point count and entity count do not change.
+- **The preview exists but is magenta.** The measured mean colour is
+  approximately `(178, 113, 169)` with a red share of `0`; the official LINE
+  reference shows a red preview.
+- **The status-bar coordinate readout works after a pointer-down**, but stays
+  `—, —` on hover without one. This is why the status-bar and near-cursor checks
+  are separate.
+
+### CIRCLE
+
+- **No centre prompt.** The active prompt does not say “Specify center point”.
+- **The prompt does not advertise the other methods.** It does not name `3P`,
+  `2P` or `Ttr`.
+- **The methods exist but only as separate commands.** `CIRCLE 3P`, `CIRCLE 2P`
+  and `CIRCLE D` create circles correctly; typing `3P` / `2P` at the active
+  `CIRCLE` prompt also starts those modes.
+- **`Ttr` is missing.** Typing it at the prompt does not start a tangent mode.
+- **No Diameter option at the radius prompt.**
+- **A typed radius is swallowed.** After picking the centre, typing `2.5` does
+  not create the circle; the capture stays at one point.
+- **The live circle preview exists.** The preview check passes; its colour is
+  not asserted here because the official CIRCLE page does not state the LINE
+  preview's red colour.
+
+## Relationship to the coverage document
+
+`docs/autocad-2026-command-coverage.md` remains the single inventory of command
+names and their declared implementation boundaries. This directory adds the
+official-reference behaviour checks and their run results. Neither document
+authorises an “AutoCAD compatible” claim: a `PASS` here means the named
+requirements passed on the `dom-canvas` web carrier under software rasterisation
+in that run.

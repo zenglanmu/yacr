@@ -1,0 +1,1204 @@
+{
+  "generatedAt": "2026-12-09T07:09:14.613Z",
+  "commit": "7f4a347bf5665f16e3ea0b1b8e26bc878f6656fe",
+  "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
+  "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
+  "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
+  "specs": [
+    {
+      "id": "CIRCLE",
+      "displayName": "CIRCLE",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48",
+        "title": "CIRCLE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "circle.command",
+          "title": "CIRCLE starts the default centre-radius capture",
+          "doc": "“圆心 … 基于圆心和半径或直径值创建圆。”",
+          "check": {
+            "kind": "start-tool",
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.circle"
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "toolKey": "draw.circle",
+            "points": 0,
+            "entityCountBefore": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.prompt.center",
+          "title": "The first prompt asks for the centre point",
+          "doc": "“圆心 … 指定圆心” is the default method's first prompt.",
+          "check": {
+            "kind": "prompt-text",
+            "command": "CIRCLE",
+            "patterns": [
+              "specify\\s+(the\\s+)?cent(er|re)\\s+point"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "specify\\s+(the\\s+)?cent(er|re)\\s+point"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "clicks": [],
+            "promptText": "Circle\n0 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.methods.advertised",
+          "title": "The command prompt advertises the other creation methods",
+          "doc": "The reference lists 圆心/半径、3P、2P and Ttr (and Tan, Tan, Tan) as selectable methods; the active prompt must tell the user they exist.",
+          "check": {
+            "kind": "methods-advertised",
+            "command": "CIRCLE",
+            "tokens": [
+              "3P",
+              "2P",
+              "Ttr"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "tokens": [
+              "3P",
+              "2P",
+              "Ttr"
+            ]
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "promptText": "Circle\n0 points",
+            "foundTokens": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.method.3p",
+          "title": "Typing 3P at the prompt starts the three-point method",
+          "doc": "“三点 (3P) … 基于圆周上的三点创建圆。”",
+          "check": {
+            "kind": "method-starts",
+            "command": "CIRCLE",
+            "option": "3P",
+            "expectToolKey": "draw.circle3p"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.circle3p"
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "option": "3P",
+            "baseToolKey": "draw.circle",
+            "toolKeyAfterOption": "draw.circle3p",
+            "pointsAfterOption": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.method.2p",
+          "title": "Typing 2P at the prompt starts the two-point (diameter) method",
+          "doc": "“两点（2P）… 基于直径上的两个端点创建圆。”",
+          "check": {
+            "kind": "method-starts",
+            "command": "CIRCLE",
+            "option": "2P",
+            "expectToolKey": "draw.circle2p"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.circle2p"
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "option": "2P",
+            "baseToolKey": "draw.circle",
+            "toolKeyAfterOption": "draw.circle2p",
+            "pointsAfterOption": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.method.ttr",
+          "title": "Typing Ttr at the prompt starts the tangent-tangent-radius method",
+          "doc": "“切点、切点、半径 … 基于指定半径和两个相切对象创建圆。”",
+          "check": {
+            "kind": "method-starts",
+            "command": "CIRCLE",
+            "option": "Ttr",
+            "expectToolPattern": "^draw\\.circle.*(ttr|tangent)"
+          },
+          "status": "fail",
+          "expected": {
+            "toolPattern": "^draw\\.circle.*(ttr|tangent)"
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "option": "Ttr",
+            "baseToolKey": "draw.circle",
+            "toolKeyAfterOption": "draw.circle",
+            "pointsAfterOption": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.prompt.diameter",
+          "title": "The centre prompt offers a Diameter entry",
+          "doc": "“半径 … 直径 … 输入值，或指定第二个点。” The radius prompt must expose the diameter alternative.",
+          "check": {
+            "kind": "prompt-text",
+            "command": "CIRCLE",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "patterns": [
+              "\\bdiameter\\b"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "\\bdiameter\\b"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "promptText": "Circle\n1 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.mode.3p",
+          "title": "CIRCLE 3P creates a circle through three picked points",
+          "doc": "“三点 (3P) … 基于圆周上的三点创建圆。”",
+          "check": {
+            "kind": "create-mode",
+            "command": "CIRCLE 3P",
+            "expectToolKey": "draw.circle3p",
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ],
+              [
+                0.64,
+                0.48
+              ],
+              [
+                0.46,
+                0.62
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "entityCountGreaterThan": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "CIRCLE 3P",
+            "toolKey": "draw.circle3p",
+            "pointsBeforeConfirm": 3,
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ],
+              [
+                0.64,
+                0.48
+              ],
+              [
+                0.46,
+                0.62
+              ]
+            ],
+            "confirmEndedTool": true,
+            "entityCountBefore": 0,
+            "entityCountAfter": 1,
+            "toolAfterConfirm": null,
+            "alerts": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.mode.2p",
+          "title": "CIRCLE 2P creates a circle from two diameter endpoints",
+          "doc": "“两点（2P）… 基于直径上的两个端点创建圆。”",
+          "check": {
+            "kind": "create-mode",
+            "command": "CIRCLE 2P",
+            "expectToolKey": "draw.circle2p",
+            "clicks": [
+              [
+                0.34,
+                0.42
+              ],
+              [
+                0.64,
+                0.55
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "entityCountGreaterThan": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "CIRCLE 2P",
+            "toolKey": "draw.circle2p",
+            "pointsBeforeConfirm": 2,
+            "clicks": [
+              [
+                0.34,
+                0.42
+              ],
+              [
+                0.64,
+                0.55
+              ]
+            ],
+            "confirmEndedTool": true,
+            "entityCountBefore": 0,
+            "entityCountAfter": 1,
+            "toolAfterConfirm": null,
+            "alerts": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.mode.diameter",
+          "title": "CIRCLE D creates a circle from a centre and a diameter point",
+          "doc": "“直径 … 输入值，或指定第二个点。”",
+          "check": {
+            "kind": "create-mode",
+            "command": "CIRCLE D",
+            "expectToolKey": "draw.circlediameter",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ],
+              [
+                0.62,
+                0.55
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "entityCountGreaterThan": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "CIRCLE D",
+            "toolKey": "draw.circlediameter",
+            "pointsBeforeConfirm": 2,
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ],
+              [
+                0.62,
+                0.55
+              ]
+            ],
+            "confirmEndedTool": true,
+            "entityCountBefore": 0,
+            "entityCountAfter": 1,
+            "toolAfterConfirm": null,
+            "alerts": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.typed.radius",
+          "title": "Typing a radius value at the radius prompt creates the circle",
+          "doc": "“半径 … 输入值” — a numeric value is an accepted radius entry.",
+          "check": {
+            "kind": "typed-value",
+            "command": "CIRCLE",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "value": "2.5",
+            "rowKey": "radius",
+            "expectedRowValue": 2.5,
+            "rowTolerance": 0.0001
+          },
+          "status": "fail",
+          "expected": {
+            "saveValue": "2.5",
+            "toolEnds": true,
+            "row": {
+              "key": "radius",
+              "value": 2.5
+            }
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "pointsBeforeValue": 1,
+            "value": "2.5",
+            "toolAfterValue": "draw.circle",
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "selectionRows": null,
+            "alerts": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "circle.preview.visible",
+          "title": "A live circle preview is drawn while the radius point is pending",
+          "doc": "The reference figures show the in-progress circle following the cursor.",
+          "check": {
+            "kind": "preview-color",
+            "command": "CIRCLE",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ],
+              [
+                0.65,
+                0.55
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "previewVisible": true
+          },
+          "observed": {
+            "command": "CIRCLE",
+            "firstPick": [
+              0.45,
+              0.45
+            ],
+            "secondPick": [
+              0.65,
+              0.55
+            ],
+            "analysis": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 2696,
+              "saturatedPixels": 2604,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 179,
+                "g": 113,
+                "b": 170
+              },
+              "samples": [
+                [
+                  81,
+                  49,
+                  77
+                ],
+                [
+                  219,
+                  140,
+                  208
+                ],
+                [
+                  239,
+                  152,
+                  227
+                ],
+                [
+                  225,
+                  144,
+                  215
+                ],
+                [
+                  176,
+                  111,
+                  167
+                ],
+                [
+                  94,
+                  57,
+                  89
+                ],
+                [
+                  94,
+                  57,
+                  89
+                ],
+                [
+                  176,
+                  111,
+                  167
+                ],
+                [
+                  225,
+                  144,
+                  215
+                ],
+                [
+                  239,
+                  153,
+                  227
+                ],
+                [
+                  219,
+                  140,
+                  209
+                ],
+                [
+                  85,
+                  51,
+                  80
+                ]
+              ],
+              "minChangedPixels": 20
+            }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "LINE",
+      "displayName": "LINE",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
+        "title": "LINE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "line.command",
+          "title": "LINE starts a line capture from the command line",
+          "doc": "“创建一系列连续的直线段。” The command prompt starts a line-segment capture.",
+          "check": {
+            "kind": "start-tool",
+            "command": "LINE",
+            "expectToolKey": "draw.line"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.line"
+          },
+          "observed": {
+            "command": "LINE",
+            "toolKey": "draw.line",
+            "points": 0,
+            "entityCountBefore": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.prompt.first",
+          "title": "The first prompt asks for the first point",
+          "doc": "“指定第一个点” — the prompt names the starting point and accepts a click or coordinates.",
+          "check": {
+            "kind": "prompt-text",
+            "command": "LINE",
+            "patterns": [
+              "specify\\s+(the\\s+)?first\\s+point"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "specify\\s+(the\\s+)?first\\s+point"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "LINE",
+            "clicks": [],
+            "promptText": "Line\n0 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.prompt.next",
+          "title": "The next prompt asks for the next point",
+          "doc": "“指定下一个点” — after the first point the prompt asks for the segment endpoint.",
+          "check": {
+            "kind": "prompt-text",
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ]
+            ],
+            "patterns": [
+              "specify\\s+(the\\s+)?next\\s+point"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "specify\\s+(the\\s+)?next\\s+point"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ]
+            ],
+            "promptText": "Line\n1 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.options.close-undo",
+          "title": "The next-point prompt offers Close and Undo",
+          "doc": "“闭合 … 连接第一个和最后一个线段” and “放弃 … 删除直线序列中最近创建的线段”.",
+          "check": {
+            "kind": "prompt-text",
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ]
+            ],
+            "patterns": [
+              "\\bclose\\b",
+              "\\bundo\\b"
+            ],
+            "match": "all"
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "\\bclose\\b",
+              "\\bundo\\b"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ]
+            ],
+            "promptText": "Line\n1 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.statusbar.coordinate",
+          "title": "The status bar shows the live world coordinate",
+          "doc": "Coordinate entry requires a live cursor coordinate; this check isolates the existing status-bar readout from the near-cursor dynamic input.",
+          "check": {
+            "kind": "statusbar-coordinate"
+          },
+          "status": "pass",
+          "expected": {
+            "cursorWorldFinite": true,
+            "statusbarTextChanges": true,
+            "statusbarTextNotPlaceholder": true
+          },
+          "observed": {
+            "probes": [
+              {
+                "fx": 0.32,
+                "fy": 0.36
+              },
+              {
+                "fx": 0.66,
+                "fy": 0.58
+              }
+            ],
+            "cursorWorld": [
+              [
+                -230.39999389648438,
+                75.45999145507812,
+                0
+              ],
+              [
+                204.79998779296875,
+                -43.1199951171875,
+                0
+              ]
+            ],
+            "text": [
+              "-230.400, 75.460",
+              "204.800, -43.120"
+            ]
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.dynamic-input.coordinate",
+          "title": "Dynamic input shows the coordinate next to the crosshair",
+          "doc": "“动态输入” repeats the active prompt and accepts coordinate/length/angle values near the crosshair. The status-bar readout is not this affordance.",
+          "check": {
+            "kind": "near-cursor-coordinate",
+            "command": "LINE",
+            "maxDistance": 180
+          },
+          "status": "fail",
+          "expected": {
+            "nearCursorLabelAtEachProbe": true,
+            "labelChanges": true
+          },
+          "observed": {
+            "command": "LINE",
+            "probes": [
+              {
+                "fx": 0.34,
+                "fy": 0.4
+              },
+              {
+                "fx": 0.64,
+                "fy": 0.56
+              }
+            ],
+            "nearCursorLabels": [
+              [],
+              []
+            ],
+            "statusbarCoords": [
+              "—, —",
+              "—, —"
+            ],
+            "maxDistance": 180
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.coordinate.dynamic-input",
+          "title": "With dynamic input on, #x,y is absolute and a bare x,y is relative",
+          "doc": "“如果动态输入已启用：依次键入井号 (#)、X 值和 Y 值 … 相对坐标是默认设置。” Example: #4.0,6.75 then 4.0,6.75.",
+          "check": {
+            "kind": "typed-coordinate",
+            "command": "LINE",
+            "inputs": [
+              "#4.0,6.75",
+              "2,1"
+            ],
+            "expectedPoints": [
+              1,
+              2
+            ],
+            "expectedEntity": {
+              "start": [
+                4,
+                6.75,
+                0
+              ],
+              "end": [
+                6,
+                7.75,
+                0
+              ],
+              "tolerance": 0.000001
+            }
+          },
+          "status": "fail",
+          "expected": {
+            "points": 1,
+            "input": "#4.0,6.75"
+          },
+          "observed": {
+            "command": "LINE",
+            "inputs": [
+              "#4.0,6.75",
+              "2,1"
+            ],
+            "points": [
+              0
+            ],
+            "expectedPoints": [
+              1,
+              2
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": null,
+            "confirm": null,
+            "selectionRows": null,
+            "alerts": [],
+            "toolAfterInput": "draw.line"
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.coordinate.command-line",
+          "title": "With dynamic input off, x,y is absolute and @x,y is relative",
+          "doc": "“如果动态输入已禁用：依次键入 X 值、逗号和 Y 值 … @4.0,6.75。” Example: 4.0,6.75 then @2,1.",
+          "check": {
+            "kind": "typed-coordinate",
+            "command": "LINE",
+            "inputs": [
+              "4.0,6.75",
+              "@2,1"
+            ],
+            "expectedPoints": [
+              1,
+              2
+            ],
+            "expectedEntity": {
+              "start": [
+                4,
+                6.75,
+                0
+              ],
+              "end": [
+                6,
+                7.75,
+                0
+              ],
+              "tolerance": 0.000001
+            }
+          },
+          "status": "fail",
+          "expected": {
+            "points": 1,
+            "input": "4.0,6.75"
+          },
+          "observed": {
+            "command": "LINE",
+            "inputs": [
+              "4.0,6.75",
+              "@2,1"
+            ],
+            "points": [
+              0
+            ],
+            "expectedPoints": [
+              1,
+              2
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": null,
+            "confirm": null,
+            "selectionRows": null,
+            "alerts": [],
+            "toolAfterInput": "draw.line"
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.option.close",
+          "title": "C at the next-point prompt closes the line back to the start",
+          "doc": "“闭合 … 连接第一个和最后一个线段”.",
+          "check": {
+            "kind": "option-effect",
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ],
+              [
+                0.54,
+                0.42
+              ]
+            ],
+            "input": "C",
+            "expectTool": "none",
+            "minEntityDelta": 1
+          },
+          "status": "fail",
+          "expected": {
+            "input": "C",
+            "tool": "none",
+            "points": null,
+            "minEntityDelta": 1,
+            "maxEntityDelta": null
+          },
+          "observed": {
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ],
+              [
+                0.54,
+                0.42
+              ]
+            ],
+            "input": "C",
+            "pointsBeforeOption": 2,
+            "toolAfterOption": "draw.line",
+            "pointsAfterOption": 2,
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "alerts": [
+              "cal.unsupported: no expression evaluator is implemented"
+            ]
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.option.undo",
+          "title": "U at the next-point prompt removes the most recent segment",
+          "doc": "“放弃 … 删除直线序列中最近创建的线段”.",
+          "check": {
+            "kind": "option-effect",
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ],
+              [
+                0.54,
+                0.42
+              ]
+            ],
+            "input": "U",
+            "expectTool": "active",
+            "expectPoints": 1,
+            "maxEntityDelta": 0
+          },
+          "status": "fail",
+          "expected": {
+            "input": "U",
+            "tool": "active",
+            "points": 1,
+            "minEntityDelta": null,
+            "maxEntityDelta": 0
+          },
+          "observed": {
+            "command": "LINE",
+            "clicks": [
+              [
+                0.32,
+                0.34
+              ],
+              [
+                0.54,
+                0.42
+              ]
+            ],
+            "input": "U",
+            "pointsBeforeOption": 2,
+            "toolAfterOption": "draw.line",
+            "pointsAfterOption": 2,
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "alerts": [
+              "ucs.unsupported: this build has no UCS model"
+            ]
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.preview.visible",
+          "title": "A rubber-band preview is drawn while the next point is pending",
+          "doc": "The official figures show the in-progress segment following the cursor.",
+          "check": {
+            "kind": "preview-color",
+            "command": "LINE",
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ],
+              [
+                0.64,
+                0.56
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "previewVisible": true
+          },
+          "observed": {
+            "command": "LINE",
+            "firstPick": [
+              0.34,
+              0.36
+            ],
+            "secondPick": [
+              0.64,
+              0.56
+            ],
+            "analysis": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 622,
+              "saturatedPixels": 602,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 178,
+                "g": 113,
+                "b": 169
+              },
+              "samples": [
+                [
+                  236,
+                  151,
+                  224
+                ],
+                [
+                  200,
+                  127,
+                  191
+                ],
+                [
+                  154,
+                  97,
+                  147
+                ],
+                [
+                  74,
+                  44,
+                  70
+                ],
+                [
+                  110,
+                  68,
+                  104
+                ],
+                [
+                  172,
+                  108,
+                  163
+                ],
+                [
+                  213,
+                  136,
+                  203
+                ],
+                [
+                  246,
+                  157,
+                  234
+                ],
+                [
+                  221,
+                  141,
+                  210
+                ],
+                [
+                  182,
+                  115,
+                  173
+                ],
+                [
+                  127,
+                  79,
+                  121
+                ],
+                [
+                  141,
+                  88,
+                  134
+                ]
+              ],
+              "minChangedPixels": 20
+            }
+          },
+          "evidence": null
+        },
+        {
+          "id": "line.preview.red",
+          "title": "The LINE preview is red",
+          "doc": "The official LINE reference figure shows the preview segment in red; the user-facing reproduction reports it as magenta today.",
+          "check": {
+            "kind": "preview-color",
+            "command": "LINE",
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ],
+              [
+                0.64,
+                0.56
+              ]
+            ],
+            "requireRed": true,
+            "minRedShare": 0.55
+          },
+          "status": "fail",
+          "expected": {
+            "previewVisible": true,
+            "previewRedShareAtLeast": 0.55
+          },
+          "observed": {
+            "command": "LINE",
+            "firstPick": [
+              0.34,
+              0.36
+            ],
+            "secondPick": [
+              0.64,
+              0.56
+            ],
+            "analysis": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 622,
+              "saturatedPixels": 602,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 178,
+                "g": 113,
+                "b": 169
+              },
+              "samples": [
+                [
+                  236,
+                  151,
+                  224
+                ],
+                [
+                  200,
+                  127,
+                  191
+                ],
+                [
+                  154,
+                  97,
+                  147
+                ],
+                [
+                  74,
+                  44,
+                  70
+                ],
+                [
+                  110,
+                  68,
+                  104
+                ],
+                [
+                  172,
+                  108,
+                  163
+                ],
+                [
+                  213,
+                  136,
+                  203
+                ],
+                [
+                  246,
+                  157,
+                  234
+                ],
+                [
+                  221,
+                  141,
+                  210
+                ],
+                [
+                  182,
+                  115,
+                  173
+                ],
+                [
+                  127,
+                  79,
+                  121
+                ],
+                [
+                  141,
+                  88,
+                  134
+                ]
+              ],
+              "minChangedPixels": 20
+            }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    }
+  ],
+  "summary": [
+    {
+      "id": "CIRCLE",
+      "displayName": "CIRCLE",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48",
+      "total": 12,
+      "pass": 7,
+      "fail": 5,
+      "blocked": 0,
+      "verdict": "partial"
+    },
+    {
+      "id": "LINE",
+      "displayName": "LINE",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
+      "total": 12,
+      "pass": 3,
+      "fail": 9,
+      "blocked": 0,
+      "verdict": "partial"
+    }
+  ]
+}

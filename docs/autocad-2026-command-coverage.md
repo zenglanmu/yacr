@@ -11,6 +11,11 @@
 >
 > **证据边界**：本清单的状态来自**源码表 + 既有契约测试 + 本文件的静态映射**；
 > 没有 GUI/像素/运行时证据。Windows/macOS/Android/Web 结论均为 **NOT VERIFIED**。
+>
+> **行为级官方文档核验**是另一条通道：`docs/command-conformance/` 用官方命令参考
+> 逐条驱动真实浏览器 chrome（提示、动态输入/坐标输入、选项效果、预览颜色），
+> 结果写在 `docs/command-conformance/status.md`。当前起步覆盖 `LINE`、`CIRCLE`；
+> 本文件仍是**命令名覆盖**的唯一清单，两者不可互相替代。
 
 ## 数据来源
 

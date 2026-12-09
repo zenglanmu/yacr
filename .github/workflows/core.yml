@@ -104,6 +104,11 @@ jobs:
         run: |
           python3 scripts/check-command-docs.py
           python3 scripts/test-check-command-docs.py
+      - name: Command-conformance contracts (official-reference specs)
+        # Static only: validates the specs and proves the lane cannot regress
+        # into a system-screenshot harness. It does not need the web bundle or
+        # Playwright; the browser run is a manual lane with its own evidence.
+        run: python3 scripts/test-command-conformance.py
       - name: Workflow, packaging and migration contracts
         run: |
           python3 scripts/check-workflows.py

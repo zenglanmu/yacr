@@ -1,0 +1,387 @@
+'use strict';
+
+/*
+ * The browser side of the command-conformance harness.
+ *
+ * It reuses the repository's existing `web-ui-smoke` page helpers for the two
+ * shared operations (typing a real command and clicking the CAD partition) so
+ * this lane cannot drift into a second input model. Everything else here is a
+ * read-only measurement or a page-owned action (screenshot, pointer move, blur).
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { BUNDLE_DIR } = require('./config.cjs');
+const {
+  clickPartition,
+  partitionBox,
+  readShellStatus,
+} = require('../web-ui-command/helpers.cjs');
+const { waitForServer, stopServer } = require('../../web-ui-server.cjs');
+
+const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (error) {
+    throw new Error(
+      `cannot resolve 'playwright': ${error.message}\n` +
+        'install it outside the repo (e.g. npm i playwright@1.64.1 in /tmp/opencode/pw) and run with ' +
+        'NODE_PATH=<that dir>/node_modules',
+    );
+  }
+}
+
+function startServer(serverScript, port, repoRoot) {
+  const { spawn } = require('node:child_process');
+  const log = [];
+  const child = spawn(
+    'python3',
+    [serverScript, '--directory', BUNDLE_DIR, '--port', String(port)],
+    { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', chunk => log.push(String(chunk)));
+  child.stderr.on('data', chunk => log.push(String(chunk)));
+  return { child, log };
+}
+
+async function launchBrowser(browserArgs) {
+  const { chromium } = loadPlaywright();
+  return chromium.launch({ args: browserArgs });
+}
+
+async function newPage(browser, viewport, timeout) {
+  const context = await browser.newContext({
+    viewport: { ...viewport },
+    deviceScaleFactor: 1,
+    locale: 'en-US',
+  });
+  const page = await context.newPage();
+  const bucket = { pageErrors: [], failedRequests: [], consoleLines: [] };
+  page.on('pageerror', error => bucket.pageErrors.push(String(error)));
+  page.on('requestfailed', request => {
+    if (!request.url().includes('favicon')) bucket.failedRequests.push(`${request.url()}: ${request.failure()?.errorText}`);
+  });
+  page.on('console', message => bucket.consoleLines.push(`${message.type()}: ${message.text()}`));
+  return { context, page, bucket, timeout };
+}
+
+async function gotoAndWait(page, url, timeout) {
+  const response = await page.goto(url, { waitUntil: 'load', timeout });
+  if (response === null || !response.ok()) {
+    throw new Error(`the bundle URL did not load: ${url} -> ${response?.status() ?? 'no response'}`);
+  }
+  await page.waitForFunction(() => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    return !!module && typeof module.shell_status === 'function';
+  }, undefined, { timeout });
+}
+
+async function readStatus(page) {
+  return readShellStatus(page);
+}
+
+async function waitForTool(page, timeout, predicate) {
+  try {
+    await page.waitForFunction(source => {
+      const module = window.__YACR_CANVAS_MODULE__;
+      if (!module || typeof module.shell_status !== 'function') return false;
+      let status;
+      try {
+        status = JSON.parse(module.shell_status());
+      } catch (error) {
+        return false;
+      }
+      const tool = status?.tool;
+      if (!tool || typeof tool !== 'object') return false;
+      if (source.key && tool.key !== source.key) return false;
+      if (source.prefix && !String(tool.key ?? '').startsWith(source.prefix)) return false;
+      return true;
+    }, predicate, { timeout });
+    return (await readStatus(page))?.tool ?? null;
+  } catch (error) {
+    return null;
+  }
+}
+
+async function waitForEntityCount(page, minimum, timeout) {
+  try {
+    await page.waitForFunction(value => {
+      const module = window.__YACR_CANVAS_MODULE__;
+      if (!module || typeof module.shell_status !== 'function') return false;
+      try {
+        const count = JSON.parse(module.shell_status()).entityCount;
+        return typeof count === 'number' && count > value;
+      } catch (error) {
+        return false;
+      }
+    }, minimum, { timeout });
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+async function waitForNoTool(page, timeout) {
+  try {
+    await page.waitForFunction(() => {
+      const module = window.__YACR_CANVAS_MODULE__;
+      if (!module || typeof module.shell_status !== 'function') return false;
+      try {
+        return JSON.parse(module.shell_status()).tool == null;
+      } catch (error) {
+        return false;
+      }
+    }, undefined, { timeout });
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+async function waitForField(page, timeout) {
+  await page.waitForFunction(() => {
+    const input = document.getElementById('cad-command');
+    return !!input && !input.disabled;
+  }, undefined, { timeout });
+}
+
+/** Type a real command name and press Enter. */
+async function typeCommandName(page, timeout, text) {
+  const field = page.locator('#cad-command');
+  await field.waitFor({ state: 'visible', timeout });
+  await waitForField(page, timeout);
+  await field.click();
+  await field.fill('');
+  await page.waitForTimeout(80);
+  await field.pressSequentially(text, { delay: 20 });
+  // Submit immediately: the field's own value is the command, and waiting for a
+  // suggestion effect can let an older highlighted row win the Enter.
+  await field.press('Enter');
+  await sleep(250);
+}
+
+/**
+ * Submit one raw line exactly as typed.
+ *
+ * Used for **answers** (a coordinate, `C`, `2.5`, `3P`) where the line is not a
+ * command name. The command line still owns the submit, so this measures the
+ * production path; it never calls the session directly.
+ */
+async function submitRawLine(page, timeout, text) {
+  const field = page.locator('#cad-command');
+  await field.waitFor({ state: 'visible', timeout });
+  await waitForField(page, timeout);
+  await field.click();
+  await field.fill('');
+  await page.waitForTimeout(100);
+  await field.pressSequentially(text, { delay: 25 });
+  await page.waitForTimeout(100);
+  await field.press('Enter');
+  await sleep(250);
+}
+
+async function freshDocument(page, timeout) {
+  // A previous failed check may have left a modal or a tool behind. Escape is
+  // the production cancel; a second press dismisses any field focus.
+  await page.keyboard.press('Escape').catch(() => {});
+  await page.waitForTimeout(150);
+  await typeCommandName(page, timeout, 'NEW');
+  await page.waitForTimeout(350);
+  return readStatus(page);
+}
+
+async function moveFraction(page, box, fx, fy) {
+  await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+  await page.waitForTimeout(220);
+}
+
+async function clickFraction(page, box, fx, fy) {
+  await clickPartition(page, box, { fx, fy });
+  await page.waitForTimeout(220);
+}
+
+async function canvasRect(page) {
+  return page.evaluate(() => {
+    const canvas = document.getElementById('cad-canvas');
+    if (!canvas) return null;
+    const box = canvas.getBoundingClientRect();
+    if (box.width < 4 || box.height < 4) return null;
+    return {
+      x: Math.round(box.x),
+      y: Math.round(box.y),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    };
+  });
+}
+
+async function captureCanvas(page, rect, file) {
+  const bytes = await page.screenshot({ clip: rect });
+  if (file) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, bytes);
+  }
+  return { file, bytes: bytes.length, bytesRaw: bytes };
+}
+
+/**
+ * Visible prompt text from the chrome's prompt surfaces.
+ *
+ * Only surfaces that can carry an **active** tool prompt are read: the status
+ * bar's tool/step chips, a `[data-tool-prompt]` node, a dynamic-input/tooltip
+ * overlay, and the command history from this fresh document. Ribbon buttons,
+ * palettes, the start panel, notices and the completion list are excluded; a
+ * command name printed on a button is not a prompt.
+ */
+async function readPromptText(page) {
+  return page.evaluate(() => {
+    const selectors = [
+      '.statusbar__tool',
+      '.statusbar__tool-step',
+      '[data-tool-prompt]',
+      '.dynamic-input',
+      '[class*="dynamic-input"]',
+      '[role="tooltip"]',
+      '.command-history',
+    ];
+    const parts = [];
+    const seen = new Set();
+    const add = element => {
+      if (!element || seen.has(element)) return;
+      seen.add(element);
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return;
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return;
+      const text = (element.innerText ?? element.textContent ?? '').trim();
+      if (text) parts.push(text);
+    };
+    for (const selector of selectors) document.querySelectorAll(selector).forEach(add);
+    return [...new Set(parts)].join(' \n ');
+  });
+}
+
+async function readStatusbarCoords(page) {
+  return page.locator('.statusbar__coords .mono').first().textContent().catch(() => null);
+}
+
+async function readVisibleAlerts(page) {
+  return page.locator('[role="alert"]').allTextContents().catch(() => []);
+}
+
+/**
+ * Find a coordinate-shaped visible label near `point` (viewport CSS px).
+ *
+ * This is the dynamic-input requirement made observable without dictating a
+ * component: the label may live in any element, but it must be visible, outside
+ * the status bar / command region, and within `maxDistance` of the pointer.
+ */
+async function findNearCursorCoordinate(page, point, maxDistance) {
+  return page.evaluate(args => {
+    const { x, y, maxDistance } = args;
+    const excluded = ['.statusbar', '.command-line', '.command-region', '.command-history',
+      '.ribbon', '.palette', '.nav-rail', '.layout-tabs', '.menu', '.start-panel',
+      '.properties', '.layers-palette', '.completion'];
+    const pattern = /(?:#|@)?-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)?/;
+    const found = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const text = (walk.currentNode.textContent ?? '').trim();
+      if (!text || !pattern.test(text)) continue;
+      const element = walk.currentNode.parentElement;
+      if (!element) continue;
+      if (excluded.some(selector => element.closest(selector) !== null)) continue;
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) continue;
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      const distance = Math.hypot(cx - x, cy - y);
+      if (distance <= maxDistance) {
+        found.push({ text, x: cx, y: cy, distance: Math.round(distance * 10) / 10 });
+      }
+    }
+    found.sort((a, b) => a.distance - b.distance);
+    return found.slice(0, 5);
+  }, { x: point.x, y: point.y, maxDistance });
+}
+
+async function focusCanvas(page) {
+  await page.evaluate(() => {
+    const input = document.getElementById('cad-command');
+    if (input) input.blur();
+  });
+  await page.waitForTimeout(80);
+}
+
+async function confirmWithEnter(page, timeout) {
+  await focusCanvas(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  return waitForNoTool(page, timeout);
+}
+
+async function selectAllRows(page, timeout) {
+  await typeCommandName(page, timeout, 'SELECTALL');
+  await page.waitForTimeout(250);
+  return (await readStatus(page))?.selection ?? null;
+}
+
+function parsePointLabel(value) {
+  if (typeof value !== 'string') return null;
+  const parts = value.split(',').map(part => Number(part.trim()));
+  if (parts.length !== 3 || !parts.every(Number.isFinite)) return null;
+  return parts;
+}
+
+function parseNumber(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+async function checkBundle() {
+  if (!fs.existsSync(path.join(BUNDLE_DIR, 'index.html'))) {
+    throw new Error(`no browser bundle at ${BUNDLE_DIR} (build it first: bash scripts/build-web-ui.sh)`);
+  }
+}
+
+module.exports = {
+  sleep,
+  loadPlaywright,
+  startServer,
+  stopServer,
+  waitForServer,
+  launchBrowser,
+  newPage,
+  gotoAndWait,
+  readStatus,
+  waitForTool,
+  waitForEntityCount,
+  waitForNoTool,
+  waitForField,
+  typeCommandName,
+  submitRawLine,
+  freshDocument,
+  partitionBox,
+  moveFraction,
+  clickFraction,
+  canvasRect,
+  captureCanvas,
+  readPromptText,
+  readStatusbarCoords,
+  readVisibleAlerts,
+  findNearCursorCoordinate,
+  focusCanvas,
+  confirmWithEnter,
+  selectAllRows,
+  parsePointLabel,
+  parseNumber,
+  checkBundle,
+};

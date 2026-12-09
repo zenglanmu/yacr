@@ -1,0 +1,143 @@
+{
+  "id": "CIRCLE",
+  "displayName": "CIRCLE",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48",
+    "title": "CIRCLE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "circle.command",
+      "title": "CIRCLE starts the default centre-radius capture",
+      "doc": "“圆心 … 基于圆心和半径或直径值创建圆。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "CIRCLE",
+        "expectToolKey": "draw.circle"
+      }
+    },
+    {
+      "id": "circle.prompt.center",
+      "title": "The first prompt asks for the centre point",
+      "doc": "“圆心 … 指定圆心” is the default method's first prompt.",
+      "check": {
+        "kind": "prompt-text",
+        "command": "CIRCLE",
+        "patterns": ["specify\\s+(the\\s+)?cent(er|re)\\s+point"]
+      }
+    },
+    {
+      "id": "circle.methods.advertised",
+      "title": "The command prompt advertises the other creation methods",
+      "doc": "The reference lists 圆心/半径、3P、2P and Ttr (and Tan, Tan, Tan) as selectable methods; the active prompt must tell the user they exist.",
+      "check": {
+        "kind": "methods-advertised",
+        "command": "CIRCLE",
+        "tokens": ["3P", "2P", "Ttr"]
+      }
+    },
+    {
+      "id": "circle.method.3p",
+      "title": "Typing 3P at the prompt starts the three-point method",
+      "doc": "“三点 (3P) … 基于圆周上的三点创建圆。”",
+      "check": {
+        "kind": "method-starts",
+        "command": "CIRCLE",
+        "option": "3P",
+        "expectToolKey": "draw.circle3p"
+      }
+    },
+    {
+      "id": "circle.method.2p",
+      "title": "Typing 2P at the prompt starts the two-point (diameter) method",
+      "doc": "“两点（2P）… 基于直径上的两个端点创建圆。”",
+      "check": {
+        "kind": "method-starts",
+        "command": "CIRCLE",
+        "option": "2P",
+        "expectToolKey": "draw.circle2p"
+      }
+    },
+    {
+      "id": "circle.method.ttr",
+      "title": "Typing Ttr at the prompt starts the tangent-tangent-radius method",
+      "doc": "“切点、切点、半径 … 基于指定半径和两个相切对象创建圆。”",
+      "check": {
+        "kind": "method-starts",
+        "command": "CIRCLE",
+        "option": "Ttr",
+        "expectToolPattern": "^draw\\.circle.*(ttr|tangent)"
+      }
+    },
+    {
+      "id": "circle.prompt.diameter",
+      "title": "The centre prompt offers a Diameter entry",
+      "doc": "“半径 … 直径 … 输入值，或指定第二个点。” The radius prompt must expose the diameter alternative.",
+      "check": {
+        "kind": "prompt-text",
+        "command": "CIRCLE",
+        "clicks": [[0.45, 0.45]],
+        "patterns": ["\\bdiameter\\b"]
+      }
+    },
+    {
+      "id": "circle.mode.3p",
+      "title": "CIRCLE 3P creates a circle through three picked points",
+      "doc": "“三点 (3P) … 基于圆周上的三点创建圆。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "CIRCLE 3P",
+        "expectToolKey": "draw.circle3p",
+        "clicks": [[0.34, 0.36], [0.64, 0.48], [0.46, 0.62]]
+      }
+    },
+    {
+      "id": "circle.mode.2p",
+      "title": "CIRCLE 2P creates a circle from two diameter endpoints",
+      "doc": "“两点（2P）… 基于直径上的两个端点创建圆。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "CIRCLE 2P",
+        "expectToolKey": "draw.circle2p",
+        "clicks": [[0.34, 0.42], [0.64, 0.55]]
+      }
+    },
+    {
+      "id": "circle.mode.diameter",
+      "title": "CIRCLE D creates a circle from a centre and a diameter point",
+      "doc": "“直径 … 输入值，或指定第二个点。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "CIRCLE D",
+        "expectToolKey": "draw.circlediameter",
+        "clicks": [[0.45, 0.45], [0.62, 0.55]]
+      }
+    },
+    {
+      "id": "circle.typed.radius",
+      "title": "Typing a radius value at the radius prompt creates the circle",
+      "doc": "“半径 … 输入值” — a numeric value is an accepted radius entry.",
+      "check": {
+        "kind": "typed-value",
+        "command": "CIRCLE",
+        "clicks": [[0.45, 0.45]],
+        "value": "2.5",
+        "rowKey": "radius",
+        "expectedRowValue": 2.5,
+        "rowTolerance": 0.0001
+      }
+    },
+    {
+      "id": "circle.preview.visible",
+      "title": "A live circle preview is drawn while the radius point is pending",
+      "doc": "The reference figures show the in-progress circle following the cursor.",
+      "check": {
+        "kind": "preview-color",
+        "command": "CIRCLE",
+        "clicks": [[0.45, 0.45], [0.65, 0.55]]
+      }
+    }
+  ]
+}

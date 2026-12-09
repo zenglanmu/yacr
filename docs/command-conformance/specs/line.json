@@ -1,0 +1,154 @@
+{
+  "id": "LINE",
+  "displayName": "LINE",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
+    "title": "LINE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "line.command",
+      "title": "LINE starts a line capture from the command line",
+      "doc": "“创建一系列连续的直线段。” The command prompt starts a line-segment capture.",
+      "check": {
+        "kind": "start-tool",
+        "command": "LINE",
+        "expectToolKey": "draw.line"
+      }
+    },
+    {
+      "id": "line.prompt.first",
+      "title": "The first prompt asks for the first point",
+      "doc": "“指定第一个点” — the prompt names the starting point and accepts a click or coordinates.",
+      "check": {
+        "kind": "prompt-text",
+        "command": "LINE",
+        "patterns": ["specify\\s+(the\\s+)?first\\s+point"]
+      }
+    },
+    {
+      "id": "line.prompt.next",
+      "title": "The next prompt asks for the next point",
+      "doc": "“指定下一个点” — after the first point the prompt asks for the segment endpoint.",
+      "check": {
+        "kind": "prompt-text",
+        "command": "LINE",
+        "clicks": [[0.32, 0.34]],
+        "patterns": ["specify\\s+(the\\s+)?next\\s+point"]
+      }
+    },
+    {
+      "id": "line.options.close-undo",
+      "title": "The next-point prompt offers Close and Undo",
+      "doc": "“闭合 … 连接第一个和最后一个线段” and “放弃 … 删除直线序列中最近创建的线段”.",
+      "check": {
+        "kind": "prompt-text",
+        "command": "LINE",
+        "clicks": [[0.32, 0.34]],
+        "patterns": ["\\bclose\\b", "\\bundo\\b"],
+        "match": "all"
+      }
+    },
+    {
+      "id": "line.statusbar.coordinate",
+      "title": "The status bar shows the live world coordinate",
+      "doc": "Coordinate entry requires a live cursor coordinate; this check isolates the existing status-bar readout from the near-cursor dynamic input.",
+      "check": {
+        "kind": "statusbar-coordinate"
+      }
+    },
+    {
+      "id": "line.dynamic-input.coordinate",
+      "title": "Dynamic input shows the coordinate next to the crosshair",
+      "doc": "“动态输入” repeats the active prompt and accepts coordinate/length/angle values near the crosshair. The status-bar readout is not this affordance.",
+      "check": {
+        "kind": "near-cursor-coordinate",
+        "command": "LINE",
+        "maxDistance": 180
+      }
+    },
+    {
+      "id": "line.coordinate.dynamic-input",
+      "title": "With dynamic input on, #x,y is absolute and a bare x,y is relative",
+      "doc": "“如果动态输入已启用：依次键入井号 (#)、X 值和 Y 值 … 相对坐标是默认设置。” Example: #4.0,6.75 then 4.0,6.75.",
+      "check": {
+        "kind": "typed-coordinate",
+        "command": "LINE",
+        "inputs": ["#4.0,6.75", "2,1"],
+        "expectedPoints": [1, 2],
+        "expectedEntity": {
+          "start": [4.0, 6.75, 0.0],
+          "end": [6.0, 7.75, 0.0],
+          "tolerance": 0.000001
+        }
+      }
+    },
+    {
+      "id": "line.coordinate.command-line",
+      "title": "With dynamic input off, x,y is absolute and @x,y is relative",
+      "doc": "“如果动态输入已禁用：依次键入 X 值、逗号和 Y 值 … @4.0,6.75。” Example: 4.0,6.75 then @2,1.",
+      "check": {
+        "kind": "typed-coordinate",
+        "command": "LINE",
+        "inputs": ["4.0,6.75", "@2,1"],
+        "expectedPoints": [1, 2],
+        "expectedEntity": {
+          "start": [4.0, 6.75, 0.0],
+          "end": [6.0, 7.75, 0.0],
+          "tolerance": 0.000001
+        }
+      }
+    },
+    {
+      "id": "line.option.close",
+      "title": "C at the next-point prompt closes the line back to the start",
+      "doc": "“闭合 … 连接第一个和最后一个线段”.",
+      "check": {
+        "kind": "option-effect",
+        "command": "LINE",
+        "clicks": [[0.32, 0.34], [0.54, 0.42]],
+        "input": "C",
+        "expectTool": "none",
+        "minEntityDelta": 1
+      }
+    },
+    {
+      "id": "line.option.undo",
+      "title": "U at the next-point prompt removes the most recent segment",
+      "doc": "“放弃 … 删除直线序列中最近创建的线段”.",
+      "check": {
+        "kind": "option-effect",
+        "command": "LINE",
+        "clicks": [[0.32, 0.34], [0.54, 0.42]],
+        "input": "U",
+        "expectTool": "active",
+        "expectPoints": 1,
+        "maxEntityDelta": 0
+      }
+    },
+    {
+      "id": "line.preview.visible",
+      "title": "A rubber-band preview is drawn while the next point is pending",
+      "doc": "The official figures show the in-progress segment following the cursor.",
+      "check": {
+        "kind": "preview-color",
+        "command": "LINE",
+        "clicks": [[0.34, 0.36], [0.64, 0.56]]
+      }
+    },
+    {
+      "id": "line.preview.red",
+      "title": "The LINE preview is red",
+      "doc": "The official LINE reference figure shows the preview segment in red; the user-facing reproduction reports it as magenta today.",
+      "check": {
+        "kind": "preview-color",
+        "command": "LINE",
+        "clicks": [[0.34, 0.36], [0.64, 0.56]],
+        "requireRed": true,
+        "minRedShare": 0.55
+      }
+    }
+  ]
+}
