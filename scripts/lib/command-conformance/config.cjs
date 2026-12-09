@@ -23,6 +23,7 @@ const SPEC_DIR = path.join(REPO_ROOT, 'docs', 'command-conformance', 'specs');
 const CATALOG_PATH = path.join(REPO_ROOT, 'docs', 'command-conformance', 'catalog.json');
 const STATUS_PATH = path.join(REPO_ROOT, 'docs', 'command-conformance', 'status.md');
 const CATALOG_STATUS_PATH = path.join(REPO_ROOT, 'docs', 'command-conformance', 'catalog-status.md');
+const NATIVE_STATUS_PATH = path.join(REPO_ROOT, 'docs', 'command-conformance', 'native-status.md');
 const DEFAULT_PORT = 8091;
 
 /** The desktop viewport the command line exists at. */
@@ -51,6 +52,7 @@ const CHECK_KINDS = Object.freeze([
   'option-effect',
   'preview-color',
   'create-mode',
+  'selection-command',
   'router-smoke',
   'chrome-smoke',
 ]);
@@ -63,6 +65,7 @@ module.exports = {
   CATALOG_PATH,
   STATUS_PATH,
   CATALOG_STATUS_PATH,
+  NATIVE_STATUS_PATH,
   DEFAULT_TIMEOUT_MS,
   DEFAULT_PORT,
   VIEWPORT,

@@ -1,0 +1,36 @@
+{
+  "id": "ERASE",
+  "displayName": "ERASE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm",
+    "title": "ERASE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "erase.preselected",
+      "title": "ERASE removes a pre-selected object",
+      "doc": "“可以从图形中删除选定的对象。”",
+      "check": {
+        "kind": "selection-command",
+        "command": "ERASE",
+        "expect": "erased"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      { "command": "NEW", "wait": 600 },
+      { "command": "LINE", "wait": 700 },
+      { "click": [0.30, 0.34] },
+      { "click": [0.55, 0.44] },
+      { "key": "Enter", "wait": 700 },
+      { "resetBase": true },
+      { "command": "SELECTALL", "wait": 500 },
+      { "assert": { "selectionCount": 1 } },
+      { "command": "ERASE", "wait": 700 },
+      { "assert": { "entityDeltaExact": -1, "selectionCount": 0 } }
+    ]
+  }
+}

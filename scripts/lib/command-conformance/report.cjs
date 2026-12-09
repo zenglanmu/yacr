@@ -162,7 +162,7 @@ function renderMarkdown(report) {
   lines.push('> chrome on the `dom-canvas` carrier. The run below used software rasterisation; colour and');
   lines.push('> geometry are pixel evidence from that software renderer only. Native Wayland/Windows/macOS/');
   lines.push('> Android are **NOT RUN** by this harness. The full 981-name route smoke is in');
-  lines.push('> `catalog-status.md`; the two deep specs here are the behaviour-level checks.');
+  lines.push('> `catalog-status.md`; the deep specs here are the behaviour-level checks.');
   lines.push('');
   lines.push(`- Generated: \`${summary.generatedAt}\``);
   lines.push(`- Commit: \`${summary.commit}\``);
@@ -182,7 +182,8 @@ function renderMarkdown(report) {
     const totals = count(spec);
     lines.push(`## ${spec.displayName}`);
     lines.push('');
-    lines.push(`Official reference: <${spec.official.url}>  `);
+    lines.push(`Official reference: <${spec.official.url}>`);
+    lines.push('');
     lines.push(`Retrieved: ${spec.official.retrieved ?? 'unknown'} · ${totals.pass}/${totals.total} pass · ${totals.fail} gap(s) · ${totals.blocked} blocked`);
     lines.push('');
     lines.push('| Status | Requirement | Official-document basis | Observed |');

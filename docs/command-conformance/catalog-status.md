@@ -9,23 +9,23 @@
 >
 > Native Wayland/Windows/macOS/Android, a real GPU and a real vendor file are **NOT RUN**.
 
-- Generated: `2026-12-09T08:18:39.477Z`
-- Commit: `d6f7f65ed439cdaf80318ea6a34432716abe3e41`
+- Generated: `2026-12-09T09:42:48.813Z`
+- Commit: `5687f57329ba662ce49f0b8f21749535416d0afe`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
 
 ## Summary
 
-Official index: **981** · smoke rows: **979** · deep specs excluded: CIRCLE, LINE
+Official index: **981** · smoke rows: **973** · deep specs excluded: ARC, CIRCLE, DIMLINEAR, ERASE, LINE, MOVE, PLINE, RECTANG
 
-Smoke: PASS **972** · FAIL **7** · BLOCKED **0**
+Smoke: PASS **966** · FAIL **7** · BLOCKED **0**
 
 | Declared status | Commands | PASS | FAIL | BLOCKED |
 | --- | ---: | ---: | ---: | ---: |
 | 部分实现 | 693 | 688 | 5 | 0 |
 | 完整实现 | 176 | 175 | 1 | 0 |
-| 已实现 | 108 | 107 | 1 | 0 |
+| 已实现 | 102 | 101 | 1 | 0 |
 | 未实现（同名不同义） | 2 | 2 | 0 | 0 |
 
 ## Failures and blocked measurements

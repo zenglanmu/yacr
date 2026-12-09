@@ -139,5 +139,34 @@
         "clicks": [[0.45, 0.45], [0.65, 0.55]]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      { "command": "CIRCLE", "wait": 700 },
+      { "assert": { "toolKey": "draw.circle" } },
+      { "assert": { "promptContainsAny": ["指定圆心", "Specify center point", "圆心"] } },
+      { "assert": { "promptContainsAny": ["3P"] } },
+      { "assert": { "promptContainsAny": ["2P"] } },
+      { "assert": { "promptContainsAny": ["Ttr"] } },
+      { "command": "3P", "wait": 600 },
+      { "assert": { "toolKey": "draw.circle3p" } },
+      { "click": [0.34, 0.36] },
+      { "click": [0.64, 0.48] },
+      { "click": [0.46, 0.62] },
+      { "key": "Enter", "wait": 700 },
+      { "assert": { "toolNull": true, "entityDeltaMin": 1 } },
+      { "resetBase": true },
+      { "command": "CIRCLE", "wait": 700 },
+      { "click": [0.45, 0.45] },
+      { "command": "2.5", "wait": 700 },
+      { "assert": { "entityDeltaMin": 1 } }
+    ],
+    "visual": {
+      "command": "CIRCLE",
+      "first": [0.45, 0.45],
+      "second": [0.65, 0.55],
+      "requireRed": false,
+      "minPreviewPixels": 60
+    }
+  }
 }

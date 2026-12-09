@@ -1,10 +1,279 @@
 {
-  "generatedAt": "2026-12-09T08:24:13.798Z",
-  "commit": "d6f7f65ed439cdaf80318ea6a34432716abe3e41",
+  "generatedAt": "2026-12-09T09:51:52.926Z",
+  "commit": "5687f57329ba662ce49f0b8f21749535416d0afe",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
   "specs": [
+    {
+      "id": "ARC",
+      "displayName": "ARC",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm",
+        "title": "ARC（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "arc.command",
+          "title": "ARC starts the default three-point capture",
+          "doc": "“使用圆弧周线上的三个指定点绘制圆弧。第一个点 (1) 为起点。”",
+          "check": {
+            "kind": "start-tool",
+            "command": "ARC",
+            "expectToolKey": "draw.arc"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.arc"
+          },
+          "observed": {
+            "command": "ARC",
+            "toolKey": "draw.arc",
+            "points": 0,
+            "entityCountBefore": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "arc.prompt.start",
+          "title": "The first prompt asks for the arc start point",
+          "doc": "“起点 … 指定圆弧的起点。”",
+          "check": {
+            "kind": "prompt-text",
+            "command": "ARC",
+            "patterns": [
+              "start\\s+point|指定圆弧的起点|起点"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "start\\s+point|指定圆弧的起点|起点"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "ARC",
+            "clicks": [],
+            "promptText": "Arc\n0 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "arc.prompt.second",
+          "title": "After the start point the prompt asks for the second point",
+          "doc": "“第二点 指定第二个点 (2)，它是圆弧周线上的一个点。”",
+          "check": {
+            "kind": "prompt-text",
+            "command": "ARC",
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ]
+            ],
+            "patterns": [
+              "second\\s+point|第二点|指定第二个点"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "second\\s+point|第二点|指定第二个点"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "ARC",
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ]
+            ],
+            "promptText": "Arc\n1 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "arc.create",
+          "title": "Three points create one arc",
+          "doc": "“端点 指定圆弧上的最后一个点 (3)。”",
+          "check": {
+            "kind": "create-mode",
+            "command": "ARC",
+            "expectToolKey": "draw.arc",
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ],
+              [
+                0.64,
+                0.48
+              ],
+              [
+                0.46,
+                0.62
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "entityCountGreaterThan": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "ARC",
+            "toolKey": "draw.arc",
+            "pointsBeforeConfirm": 3,
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ],
+              [
+                0.64,
+                0.48
+              ],
+              [
+                0.46,
+                0.62
+              ]
+            ],
+            "confirmEndedTool": true,
+            "entityCountBefore": 0,
+            "entityCountAfter": 1,
+            "toolAfterConfirm": null,
+            "alerts": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "arc.preview.visible",
+          "title": "The arc preview follows the third point",
+          "doc": "The reference figure shows the in-progress arc.",
+          "check": {
+            "kind": "preview-color",
+            "command": "ARC",
+            "clicks": [
+              [
+                0.34,
+                0.36
+              ],
+              [
+                0.64,
+                0.48
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "previewVisible": true
+          },
+          "observed": {
+            "command": "ARC",
+            "firstPick": [
+              0.34,
+              0.36
+            ],
+            "secondPick": [
+              0.64,
+              0.48
+            ],
+            "analysis": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 605,
+              "saturatedPixels": 587,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 178,
+                "g": 112,
+                "b": 169
+              },
+              "samples": [
+                [
+                  158,
+                  99,
+                  150
+                ],
+                [
+                  118,
+                  73,
+                  112
+                ],
+                [
+                  207,
+                  132,
+                  197
+                ],
+                [
+                  229,
+                  146,
+                  218
+                ],
+                [
+                  248,
+                  159,
+                  236
+                ],
+                [
+                  231,
+                  148,
+                  220
+                ],
+                [
+                  210,
+                  134,
+                  200
+                ],
+                [
+                  185,
+                  117,
+                  176
+                ],
+                [
+                  155,
+                  98,
+                  148
+                ],
+                [
+                  115,
+                  71,
+                  109
+                ],
+                [
+                  113,
+                  70,
+                  107
+                ],
+                [
+                  154,
+                  97,
+                  146
+                ]
+              ],
+              "minChangedPixels": 20
+            }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
     {
       "id": "CIRCLE",
       "displayName": "CIRCLE",
@@ -496,6 +765,491 @@
               ],
               "minChangedPixels": 20
             }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "DIMLINEAR",
+      "displayName": "DIMLINEAR",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm",
+        "title": "DIMLINEAR（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "dimlinear.command",
+          "title": "DIMLINEAR starts its three-pick capture",
+          "doc": "“创建线性标注 … 第一条和第二条尺寸界线的原点 … 尺寸线位置”.",
+          "check": {
+            "kind": "start-tool",
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.dimlinear"
+          },
+          "observed": {
+            "command": "DIMLINEAR",
+            "toolKey": "draw.dimlinear",
+            "points": 0,
+            "entityCountBefore": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "dimlinear.prompt.first",
+          "title": "The first prompt asks for the first extension-line origin",
+          "doc": "“第一条和第二条尺寸界线的原点 … 提示输入第一条和第二條尺寸界线的原点。”",
+          "check": {
+            "kind": "prompt-text",
+            "command": "DIMLINEAR",
+            "patterns": [
+              "first\\s+extension|第一条尺寸界线|指定第一条"
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "patterns": [
+              "first\\s+extension|第一条尺寸界线|指定第一条"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "DIMLINEAR",
+            "clicks": [],
+            "promptText": "Linear dimension\nSpecify first extension line origin\n0 points \n Specify first extension line origin",
+            "matchedPatterns": [
+              "first\\s+extension|第一条尺寸界线|指定第一条"
+            ]
+          },
+          "evidence": null
+        },
+        {
+          "id": "dimlinear.prompt.location",
+          "title": "After two origins the prompt asks for the dimension-line location",
+          "doc": "“尺寸线位置 … 使用指定点定位尺寸线并且确定绘制尺寸界线的方向。”",
+          "check": {
+            "kind": "prompt-text",
+            "command": "DIMLINEAR",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.58,
+                0.4
+              ]
+            ],
+            "patterns": [
+              "dimension\\s+line\\s+location|尺寸线位置|指定尺寸线位置"
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "patterns": [
+              "dimension\\s+line\\s+location|尺寸线位置|指定尺寸线位置"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "DIMLINEAR",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.58,
+                0.4
+              ]
+            ],
+            "promptText": "Linear dimension\nSpecify dimension line location (horizontal or vertical)\n2 points \n Specify dimension line location (horizontal or vertical)",
+            "matchedPatterns": [
+              "dimension\\s+line\\s+location|尺寸线位置|指定尺寸线位置"
+            ]
+          },
+          "evidence": null
+        },
+        {
+          "id": "dimlinear.create",
+          "title": "Two origins and a location create one linear dimension",
+          "doc": "“尺寸线位置 … 使用指定点定位尺寸线并且确定绘制尺寸界线的方向。”",
+          "check": {
+            "kind": "create-mode",
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.58,
+                0.4
+              ],
+              [
+                0.44,
+                0.58
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "entityCountGreaterThan": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "DIMLINEAR",
+            "toolKey": "draw.dimlinear",
+            "pointsBeforeConfirm": 3,
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.58,
+                0.4
+              ],
+              [
+                0.44,
+                0.58
+              ]
+            ],
+            "confirmEndedTool": true,
+            "entityCountBefore": 0,
+            "entityCountAfter": 1,
+            "toolAfterConfirm": null,
+            "alerts": [
+              "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"
+            ]
+          },
+          "evidence": null
+        },
+        {
+          "id": "dimlinear.preview.visible",
+          "title": "The dimension preview is drawn while the location is pending",
+          "doc": "The reference figure shows the in-progress dimension.",
+          "check": {
+            "kind": "preview-color",
+            "command": "DIMLINEAR",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.58,
+                0.4
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "previewVisible": true
+          },
+          "observed": {
+            "command": "DIMLINEAR",
+            "firstPick": [
+              0.3,
+              0.34
+            ],
+            "secondPick": [
+              0.58,
+              0.4
+            ],
+            "analysis": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 546,
+              "saturatedPixels": 534,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 177,
+                "g": 112,
+                "b": 168
+              },
+              "samples": [
+                [
+                  166,
+                  105,
+                  158
+                ],
+                [
+                  148,
+                  93,
+                  141
+                ],
+                [
+                  127,
+                  79,
+                  121
+                ],
+                [
+                  100,
+                  61,
+                  95
+                ],
+                [
+                  58,
+                  34,
+                  55
+                ],
+                [
+                  200,
+                  127,
+                  190
+                ],
+                [
+                  212,
+                  135,
+                  202
+                ],
+                [
+                  224,
+                  143,
+                  213
+                ],
+                [
+                  235,
+                  150,
+                  224
+                ],
+                [
+                  245,
+                  157,
+                  234
+                ],
+                [
+                  243,
+                  156,
+                  232
+                ],
+                [
+                  233,
+                  149,
+                  222
+                ]
+              ],
+              "minChangedPixels": 20
+            }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "ERASE",
+      "displayName": "ERASE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm",
+        "title": "ERASE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "erase.preselected",
+          "title": "ERASE removes a pre-selected object",
+          "doc": "“可以从图形中删除选定的对象。”",
+          "check": {
+            "kind": "selection-command",
+            "command": "ERASE",
+            "expect": "erased"
+          },
+          "status": "pass",
+          "expected": {
+            "erased": true,
+            "selectionEmpty": true
+          },
+          "observed": {
+            "command": "ERASE",
+            "entityCountBefore": 1,
+            "selectionBefore": {
+              "count": 1,
+              "empty": false,
+              "rows": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "handle",
+                  "value": "none",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "type",
+                  "value": "AcDbLine",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "layer",
+                  "value": "0 (0)",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "0"
+                  ]
+                },
+                {
+                  "key": "space",
+                  "value": "model",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "enum",
+                  "options": []
+                },
+                {
+                  "key": "draw_order",
+                  "value": "0",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "number",
+                  "options": []
+                },
+                {
+                  "key": "start",
+                  "value": "-256.000000, 86.239990, 0.000000",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "end",
+                  "value": "64.000000, 32.339996, 0.000000",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "length",
+                  "value": "324.507641",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "number",
+                  "options": []
+                },
+                {
+                  "key": "color",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "linetype",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "ByBlock",
+                    "ByLayer"
+                  ]
+                },
+                {
+                  "key": "lineweight",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "0.00",
+                    "0.05",
+                    "0.09",
+                    "0.13",
+                    "0.15",
+                    "0.18",
+                    "0.20",
+                    "0.25",
+                    "0.30",
+                    "0.35",
+                    "0.40",
+                    "0.50",
+                    "0.53",
+                    "0.60",
+                    "0.70",
+                    "0.80",
+                    "0.90",
+                    "1.00",
+                    "1.06",
+                    "1.20",
+                    "1.40",
+                    "1.58",
+                    "2.00",
+                    "2.11",
+                    "ByBlock",
+                    "ByLayer",
+                    "Default"
+                  ]
+                },
+                {
+                  "key": "transparency",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "number",
+                  "options": []
+                }
+              ],
+              "mixedKeys": [],
+              "text": null,
+              "text_multiline": false
+            },
+            "toolBefore": null,
+            "entityCountAfter": 0,
+            "selectionAfter": null,
+            "alerts": []
           },
           "evidence": null
         }
@@ -1177,11 +1931,886 @@
           "warning: using deprecated parameters for the initialization function; pass a single object instead"
         ]
       }
+    },
+    {
+      "id": "MOVE",
+      "displayName": "MOVE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm",
+        "title": "MOVE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "move.preselected",
+          "title": "MOVE translates a pre-selected object by two points",
+          "doc": "“基点 … 指定移动的起点。第二点 … 与第一个点结合，指定一个矢量，指示选定对象的移动距离和方向。”",
+          "check": {
+            "kind": "selection-command",
+            "command": "MOVE",
+            "expect": "moved",
+            "clicks": [
+              [
+                0.35,
+                0.36
+              ],
+              [
+                0.58,
+                0.48
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "moved": true,
+            "entityCountUnchanged": 1
+          },
+          "observed": {
+            "command": "MOVE",
+            "entityCountBefore": 1,
+            "selectionBefore": {
+              "count": 1,
+              "empty": false,
+              "rows": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "handle",
+                  "value": "none",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "type",
+                  "value": "AcDbLine",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "layer",
+                  "value": "0 (0)",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "0"
+                  ]
+                },
+                {
+                  "key": "space",
+                  "value": "model",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "enum",
+                  "options": []
+                },
+                {
+                  "key": "draw_order",
+                  "value": "0",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "number",
+                  "options": []
+                },
+                {
+                  "key": "start",
+                  "value": "-256.000000, 86.239990, 0.000000",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "end",
+                  "value": "64.000000, 32.339996, 0.000000",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "length",
+                  "value": "324.507641",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "number",
+                  "options": []
+                },
+                {
+                  "key": "color",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "linetype",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "ByBlock",
+                    "ByLayer"
+                  ]
+                },
+                {
+                  "key": "lineweight",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "0.00",
+                    "0.05",
+                    "0.09",
+                    "0.13",
+                    "0.15",
+                    "0.18",
+                    "0.20",
+                    "0.25",
+                    "0.30",
+                    "0.35",
+                    "0.40",
+                    "0.50",
+                    "0.53",
+                    "0.60",
+                    "0.70",
+                    "0.80",
+                    "0.90",
+                    "1.00",
+                    "1.06",
+                    "1.20",
+                    "1.40",
+                    "1.58",
+                    "2.00",
+                    "2.11",
+                    "ByBlock",
+                    "ByLayer",
+                    "Default"
+                  ]
+                },
+                {
+                  "key": "transparency",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "number",
+                  "options": []
+                }
+              ],
+              "mixedKeys": [],
+              "text": null,
+              "text_multiline": false
+            },
+            "toolBefore": "draw.move",
+            "entityCountAfter": 1,
+            "selectionAfter": {
+              "count": 1,
+              "empty": false,
+              "rows": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "handle",
+                  "value": "none",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "type",
+                  "value": "AcDbLine",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "layer",
+                  "value": "0 (0)",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "0"
+                  ]
+                },
+                {
+                  "key": "space",
+                  "value": "model",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "enum",
+                  "options": []
+                },
+                {
+                  "key": "draw_order",
+                  "value": "0",
+                  "group": "entity",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "number",
+                  "options": []
+                },
+                {
+                  "key": "start",
+                  "value": "38.400024, 21.559998, 0.000000",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "end",
+                  "value": "358.400024, -32.339996, 0.000000",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "length",
+                  "value": "324.507641",
+                  "group": "geometry",
+                  "mixed": false,
+                  "editable": false,
+                  "kind": "number",
+                  "options": []
+                },
+                {
+                  "key": "color",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "text",
+                  "options": []
+                },
+                {
+                  "key": "linetype",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "ByBlock",
+                    "ByLayer"
+                  ]
+                },
+                {
+                  "key": "lineweight",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "enum",
+                  "options": [
+                    "0.00",
+                    "0.05",
+                    "0.09",
+                    "0.13",
+                    "0.15",
+                    "0.18",
+                    "0.20",
+                    "0.25",
+                    "0.30",
+                    "0.35",
+                    "0.40",
+                    "0.50",
+                    "0.53",
+                    "0.60",
+                    "0.70",
+                    "0.80",
+                    "0.90",
+                    "1.00",
+                    "1.06",
+                    "1.20",
+                    "1.40",
+                    "1.58",
+                    "2.00",
+                    "2.11",
+                    "ByBlock",
+                    "ByLayer",
+                    "Default"
+                  ]
+                },
+                {
+                  "key": "transparency",
+                  "value": "ByLayer",
+                  "group": "display",
+                  "mixed": false,
+                  "editable": true,
+                  "kind": "number",
+                  "options": []
+                }
+              ],
+              "mixedKeys": [],
+              "text": null,
+              "text_multiline": false
+            },
+            "alerts": [],
+            "beforeStart": "-256.000000, 86.239990, 0.000000",
+            "afterStart": "38.400024, 21.559998, 0.000000"
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "PLINE",
+      "displayName": "PLINE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm",
+        "title": "PLINE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "pline.command",
+          "title": "PLINE starts a connected polyline capture",
+          "doc": "“创建二维多段线，它是由直线段和圆弧段组成的单个对象。”",
+          "check": {
+            "kind": "start-tool",
+            "command": "PLINE",
+            "expectToolKey": "draw.polyline"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.polyline"
+          },
+          "observed": {
+            "command": "PLINE",
+            "toolKey": "draw.polyline",
+            "points": 0,
+            "entityCountBefore": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "pline.prompt.start",
+          "title": "The first prompt asks for the start point",
+          "doc": "“指定起点 设置多段线的起点。”",
+          "check": {
+            "kind": "prompt-text",
+            "command": "PLINE",
+            "patterns": [
+              "start\\s+point|指定起点|起点"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "start\\s+point|指定起点|起点"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "PLINE",
+            "clicks": [],
+            "promptText": "Polyline\nMore points accepted; press Enter to finish",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "pline.prompt.next",
+          "title": "The next prompt asks for the next point",
+          "doc": "“指定下一点 … 如果指定第二个点，则创建直线段。”",
+          "check": {
+            "kind": "prompt-text",
+            "command": "PLINE",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ]
+            ],
+            "patterns": [
+              "next\\s+point|下一点|指定下一点"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "next\\s+point|下一点|指定下一点"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "PLINE",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ]
+            ],
+            "promptText": "Polyline\nMore points accepted; press Enter to finish",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "pline.create",
+          "title": "Three picks and Enter create one connected polyline",
+          "doc": "“按 Enter 键结束命令，或选择闭合以将多段线闭合到其原始起点。”",
+          "check": {
+            "kind": "create-mode",
+            "command": "PLINE",
+            "expectToolKey": "draw.polyline",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.54,
+                0.42
+              ],
+              [
+                0.6,
+                0.62
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "entityCountGreaterThan": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "PLINE",
+            "toolKey": "draw.polyline",
+            "pointsBeforeConfirm": 3,
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.54,
+                0.42
+              ],
+              [
+                0.6,
+                0.62
+              ]
+            ],
+            "confirmEndedTool": true,
+            "entityCountBefore": 0,
+            "entityCountAfter": 1,
+            "toolAfterConfirm": null,
+            "alerts": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "pline.preview.visible",
+          "title": "The polyline preview follows the next point",
+          "doc": "The reference figure shows the in-progress connected segments.",
+          "check": {
+            "kind": "preview-color",
+            "command": "PLINE",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.54,
+                0.42
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "previewVisible": true
+          },
+          "observed": {
+            "command": "PLINE",
+            "firstPick": [
+              0.3,
+              0.34
+            ],
+            "secondPick": [
+              0.54,
+              0.42
+            ],
+            "analysis": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 448,
+              "saturatedPixels": 434,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 177,
+                "g": 112,
+                "b": 168
+              },
+              "samples": [
+                [
+                  141,
+                  89,
+                  134
+                ],
+                [
+                  103,
+                  63,
+                  98
+                ],
+                [
+                  216,
+                  138,
+                  206
+                ],
+                [
+                  234,
+                  150,
+                  223
+                ],
+                [
+                  249,
+                  159,
+                  237
+                ],
+                [
+                  233,
+                  149,
+                  222
+                ],
+                [
+                  215,
+                  137,
+                  205
+                ],
+                [
+                  196,
+                  124,
+                  186
+                ],
+                [
+                  173,
+                  109,
+                  164
+                ],
+                [
+                  145,
+                  91,
+                  138
+                ],
+                [
+                  109,
+                  67,
+                  103
+                ],
+                [
+                  106,
+                  65,
+                  101
+                ]
+              ],
+              "minChangedPixels": 20
+            }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "RECTANG",
+      "displayName": "RECTANG",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm",
+        "title": "RECTANG（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "requirements": [
+        {
+          "id": "rectang.command",
+          "title": "RECTANG starts a rectangular-polyline capture",
+          "doc": "“创建矩形多段线 … 指定第一个角点”.",
+          "check": {
+            "kind": "start-tool",
+            "command": "RECTANG",
+            "expectToolKey": "draw.rectang"
+          },
+          "status": "pass",
+          "expected": {
+            "toolKey": "draw.rectang"
+          },
+          "observed": {
+            "command": "RECTANG",
+            "toolKey": "draw.rectang",
+            "points": 0,
+            "entityCountBefore": 0
+          },
+          "evidence": null
+        },
+        {
+          "id": "rectang.prompt.first",
+          "title": "The first prompt asks for the first corner",
+          "doc": "“指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]”.",
+          "check": {
+            "kind": "prompt-text",
+            "command": "RECTANG",
+            "patterns": [
+              "first\\s+corner|指定第一个角点|第一个角点"
+            ]
+          },
+          "status": "fail",
+          "expected": {
+            "patterns": [
+              "first\\s+corner|指定第一个角点|第一个角点"
+            ],
+            "match": "all"
+          },
+          "observed": {
+            "command": "RECTANG",
+            "clicks": [],
+            "promptText": "Rectangle\n0 points",
+            "matchedPatterns": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "rectang.create",
+          "title": "Two diagonal corners create one rectangular polyline",
+          "doc": "“另一个角点 使用指定的点作为对角点创建矩形。”",
+          "check": {
+            "kind": "create-mode",
+            "command": "RECTANG",
+            "expectToolKey": "draw.rectang",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.62,
+                0.56
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "entityCountGreaterThan": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "RECTANG",
+            "toolKey": "draw.rectang",
+            "pointsBeforeConfirm": 2,
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.62,
+                0.56
+              ]
+            ],
+            "confirmEndedTool": true,
+            "entityCountBefore": 0,
+            "entityCountAfter": 1,
+            "toolAfterConfirm": null,
+            "alerts": []
+          },
+          "evidence": null
+        },
+        {
+          "id": "rectang.preview.visible",
+          "title": "The rectangle preview follows the second corner",
+          "doc": "The reference figure shows the in-progress rectangle between the two corners.",
+          "check": {
+            "kind": "preview-color",
+            "command": "RECTANG",
+            "clicks": [
+              [
+                0.3,
+                0.34
+              ],
+              [
+                0.62,
+                0.56
+              ]
+            ]
+          },
+          "status": "pass",
+          "expected": {
+            "previewVisible": true
+          },
+          "observed": {
+            "command": "RECTANG",
+            "firstPick": [
+              0.3,
+              0.34
+            ],
+            "secondPick": [
+              0.62,
+              0.56
+            ],
+            "analysis": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 1777,
+              "saturatedPixels": 1771,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 178,
+                "g": 112,
+                "b": 169
+              },
+              "samples": [
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ],
+                [
+                  134,
+                  83,
+                  127
+                ]
+              ],
+              "minChangedPixels": 20
+            }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
     }
   ],
   "catalog": [],
   "catalogMeta": null,
   "summary": [
+    {
+      "id": "ARC",
+      "displayName": "ARC",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm",
+      "total": 5,
+      "pass": 3,
+      "fail": 2,
+      "blocked": 0,
+      "verdict": "partial"
+    },
     {
       "id": "CIRCLE",
       "displayName": "CIRCLE",
@@ -1193,12 +2822,62 @@
       "verdict": "partial"
     },
     {
+      "id": "DIMLINEAR",
+      "displayName": "DIMLINEAR",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm",
+      "total": 5,
+      "pass": 5,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "ERASE",
+      "displayName": "ERASE",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "LINE",
       "displayName": "LINE",
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
       "total": 12,
       "pass": 3,
       "fail": 9,
+      "blocked": 0,
+      "verdict": "partial"
+    },
+    {
+      "id": "MOVE",
+      "displayName": "MOVE",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "PLINE",
+      "displayName": "PLINE",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm",
+      "total": 5,
+      "pass": 3,
+      "fail": 2,
+      "blocked": 0,
+      "verdict": "partial"
+    },
+    {
+      "id": "RECTANG",
+      "displayName": "RECTANG",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm",
+      "total": 4,
+      "pass": 3,
+      "fail": 1,
       "blocked": 0,
       "verdict": "partial"
     }

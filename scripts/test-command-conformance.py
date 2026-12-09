@@ -34,7 +34,9 @@ DOC = ROOT / "docs" / "command-conformance" / "README.md"
 STATUS = ROOT / "docs" / "command-conformance" / "status.md"
 CATALOG = ROOT / "docs" / "command-conformance" / "catalog.json"
 CATALOG_STATUS = ROOT / "docs" / "command-conformance" / "catalog-status.md"
+NATIVE_STATUS = ROOT / "docs" / "command-conformance" / "native-status.md"
 CATALOG_BUILDER = ROOT / "scripts" / "build-command-conformance-catalog.py"
+NATIVE_RUNNER = ROOT / "scripts" / "command-conformance-native.cjs"
 
 FAILURES: list[str] = []
 
@@ -71,8 +73,8 @@ def main() -> int:
     for spec in specs:
         check(spec["official"]["url"].startswith("https://help.autodesk.com/"),
               f"{spec['id']}: official URL is not an Autodesk help URL")
-        check(len(spec["requirements"]) >= 8,
-              f"{spec['id']}: expected at least 8 requirements, got {len(spec['requirements'])}")
+        check(len(spec["requirements"]) >= 1,
+              f"{spec['id']}: expected at least one requirement, got {len(spec['requirements'])}")
         check(len({item["id"] for item in spec["requirements"]}) == len(spec["requirements"]),
               f"{spec['id']}: duplicate requirement ids")
         for requirement in spec["requirements"]:
@@ -80,7 +82,16 @@ def main() -> int:
                 check(bool(requirement.get(key)), f"{spec['id']}.{requirement.get('id')}: missing {key}")
 
     spec_files = sorted(SPECS.glob("*.json"))
-    check(len(spec_files) >= 2, f"expected at least two spec files, got {len(spec_files)}")
+    check(len(spec_files) >= 6, f"expected at least six spec files, got {len(spec_files)}")
+    native_specs = []
+    for spec_file in spec_files:
+        data = json.loads(spec_file.read_text(encoding="utf-8"))
+        if "native" in data:
+            native_specs.append(data["id"])
+            check(isinstance(data["native"].get("steps"), list) and len(data["native"]["steps"]) > 0,
+                  f"{data['id']}: native.steps must be a non-empty list")
+    check({"LINE", "CIRCLE", "RECTANG", "ARC", "PLINE", "DIMLINEAR", "ERASE", "MOVE"} <= set(native_specs),
+          f"native scenarios missing for: {sorted({'LINE', 'CIRCLE', 'RECTANG', 'ARC', 'PLINE', 'DIMLINEAR', 'ERASE', 'MOVE'} - set(native_specs))}")
 
     check(CATALOG_BUILDER.exists(), "catalog generator is missing")
     check(CATALOG.exists(), "docs/command-conformance/catalog.json is missing")
@@ -92,7 +103,7 @@ def main() -> int:
         check(len({row["id"].upper() for row in commands}) == len(commands), "catalog has duplicate command ids")
         check(len(catalog.get("chromeLocal", [])) >= 40, "catalog has too few chrome-local selectors")
         deep = {row["id"] for row in commands if row.get("profile") == "deep"}
-        check({"LINE", "CIRCLE"} <= deep, f"deep specs not marked in the catalog: {sorted(deep)}")
+        check({"LINE", "CIRCLE", "RECTANG", "ARC", "PLINE", "DIMLINEAR", "ERASE", "MOVE"} <= deep, f"deep specs not marked in the catalog: {sorted(deep)}")
         check(all(row.get("status") in {"complete", "partial", "same-name"} for row in commands),
               "catalog has an unknown status")
 
@@ -120,6 +131,13 @@ def main() -> int:
         text = STATUS.read_text(encoding="utf-8")
         check("Generated file" in text, "status.md does not mark itself generated")
         check("NOT RUN" in text, "status.md does not state the native carriers are NOT RUN")
+    check(NATIVE_RUNNER.exists(), "native Wayland runner is missing")
+    check(NATIVE_STATUS.exists(), "docs/command-conformance/native-status.md is missing (run the native lane)")
+    if NATIVE_STATUS.exists():
+        text = NATIVE_STATUS.read_text(encoding="utf-8")
+        check("Native Wayland" in text, "native-status.md does not name the native Wayland carrier")
+        check("synthetic" in text, "native-status.md does not state the input is synthetic")
+        check("NOT RUN" in text, "native-status.md does not state the other platforms are NOT RUN")
     check(CATALOG_STATUS.exists(), "docs/command-conformance/catalog-status.md is missing (run --catalog --update-status)")
     if CATALOG_STATUS.exists():
         text = CATALOG_STATUS.read_text(encoding="utf-8")

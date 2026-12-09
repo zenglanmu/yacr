@@ -422,8 +422,67 @@ async function previewColor(page, ctx, check) {
   return ok ? pass(expected, observed, observed.screenshots) : fail(expected, observed, observed.screenshots);
 }
 
-async function createMode(page, ctx, check) {
+async function selectionCommand(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
+  const box = await partitionBox(page);
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  await typeCommandName(page, ctx.timeout, 'LINE');
+  await waitForTool(page, ctx.timeout, { key: 'draw.line' });
+  await clickFraction(page, box, 0.30, 0.34);
+  await clickFraction(page, box, 0.55, 0.44);
+  await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
+  const before = await readStatus(page);
+  const beforeSelection = await selectAllRows(page, ctx.timeout);
+  const beforeCount = before?.entityCount ?? 0;
+  const beforeRows = beforeSelection?.rows ?? [];
+  const beforeStart = beforeRows.find(row => row.key === 'start')?.value ?? null;
+  const observed = {
+    command: check.command,
+    entityCountBefore: beforeCount,
+    selectionBefore: beforeSelection,
+    toolBefore: null,
+    entityCountAfter: null,
+    selectionAfter: null,
+    alerts: [],
+  };
+  if (beforeSelection?.count !== 1) {
+    return fail({ preselectedLine: 1 }, observed);
+  }
+  await typeCommandName(page, ctx.timeout, check.command);
+  await sleep(500);
+  if (check.expect === 'moved') {
+    const tool = await waitForTool(page, ctx.timeout, { key: 'draw.move' });
+    observed.toolBefore = tool?.key ?? null;
+    for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
+    await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
+  } else {
+    await sleep(300);
+  }
+  const after = await readStatus(page);
+  observed.entityCountAfter = after?.entityCount ?? null;
+  observed.alerts = await readVisibleAlerts(page);
+  if (check.expect === 'moved') {
+    const afterSelection = await selectAllRows(page, ctx.timeout);
+    observed.selectionAfter = afterSelection;
+    const afterStart = (afterSelection?.rows ?? []).find(row => row.key === 'start')?.value ?? null;
+    observed.beforeStart = beforeStart;
+    observed.afterStart = afterStart;
+    const ok = afterSelection?.count === 1
+      && afterStart !== null && beforeStart !== null && afterStart !== beforeStart
+      && after?.entityCount === beforeCount;
+    return ok
+      ? pass({ moved: true, entityCountUnchanged: beforeCount }, observed)
+      : fail({ moved: true, entityCountUnchanged: beforeCount }, observed);
+  }
+  const ok = typeof after?.entityCount === 'number'
+    && after.entityCount < beforeCount
+    && after?.selection?.count === 0;
+  return ok
+    ? pass({ erased: true, selectionEmpty: true }, observed)
+    : fail({ erased: true, selectionEmpty: true }, observed);
+}
+
+async function createMode(page, ctx, check) {  await freshDocument(page, ctx.timeout);
   const before = await readStatus(page);
   const beforeCount = before?.entityCount ?? 0;
   const box = await partitionBox(page);
@@ -570,6 +629,7 @@ async function runCheck(page, ctx, check) {
     case 'option-effect': return optionEffect(page, ctx, check);
     case 'preview-color': return previewColor(page, ctx, check);
     case 'create-mode': return createMode(page, ctx, check);
+    case 'selection-command': return selectionCommand(page, ctx, check);
     case 'router-smoke': return routerSmoke(page, ctx, check);
     case 'chrome-smoke': return chromeSmoke(page, ctx, check);
     default: throw new Error(`unknown check kind ${check.kind}`);

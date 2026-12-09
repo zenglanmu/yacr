@@ -1,0 +1,1082 @@
+{
+  "generatedAt": "2026-12-09T09:54:28.462Z",
+  "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
+  "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
+  "binary": "target/release/yacr",
+  "fixture": "fixtures/dwg/synthetic-four-lines.dwg",
+  "specs": [
+    {
+      "id": "ARC",
+      "displayName": "ARC",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm",
+        "title": "ARC（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "arc.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.arc"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.arc"
+            }
+          ],
+          "evidence": {
+            "script": "arc.js",
+            "log": "arc.log"
+          }
+        },
+        {
+          "id": "arc.native.2",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "指定圆弧的起点",
+              "起点",
+              "start point"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "圆弧\n0 个点\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "arc.js",
+            "log": "arc.log"
+          }
+        },
+        {
+          "id": "arc.native.3",
+          "status": "pass",
+          "assert": {
+            "points": 1
+          },
+          "checks": [
+            {
+              "id": "points",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "arc.js",
+            "log": "arc.log"
+          }
+        },
+        {
+          "id": "arc.native.4",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 4,
+                "after": 5
+              }
+            }
+          ],
+          "evidence": {
+            "script": "arc.js",
+            "log": "arc.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "CIRCLE",
+      "displayName": "CIRCLE",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48",
+        "title": "CIRCLE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "circle.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.circle"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.circle"
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.2",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "指定圆心",
+              "Specify center point",
+              "圆心"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "圆\n0 个点\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.3",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "3P"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "圆\n0 个点\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.4",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "2P"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "圆\n0 个点\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.5",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "Ttr"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "圆\n0 个点\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.6",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.circle3p"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.circle3p"
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.7",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 4,
+                "after": 5
+              }
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.8",
+          "status": "fail",
+          "assert": {
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "entityDeltaMin",
+              "ok": false,
+              "observed": {
+                "before": 5,
+                "after": 5
+              }
+            }
+          ],
+          "evidence": {
+            "script": "circle.js",
+            "log": "circle.log"
+          }
+        },
+        {
+          "id": "circle.native.preview",
+          "status": "pass",
+          "checks": [
+            {
+              "id": "previewPixels",
+              "ok": true,
+              "observed": {
+                "width": 1853,
+                "height": 1011,
+                "colored": 1204,
+                "red": 0,
+                "magenta": 997,
+                "preview": 997,
+                "redShare": 0,
+                "mean": {
+                  "r": 216,
+                  "g": 156,
+                  "b": 212
+                },
+                "samples": [
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    42,
+                    51,
+                    62
+                  ],
+                  [
+                    49,
+                    58,
+                    67
+                  ],
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    39,
+                    47,
+                    58
+                  ],
+                  [
+                    46,
+                    55,
+                    65
+                  ],
+                  [
+                    48,
+                    57,
+                    66
+                  ],
+                  [
+                    33,
+                    41,
+                    52
+                  ],
+                  [
+                    60,
+                    72,
+                    86
+                  ],
+                  [
+                    60,
+                    72,
+                    86
+                  ]
+                ]
+              }
+            }
+          ],
+          "evidence": {
+            "script": "circle-visual.js",
+            "log": "circle-visual.log",
+            "capture": "circle-preview.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DIMLINEAR",
+      "displayName": "DIMLINEAR",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm",
+        "title": "DIMLINEAR（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimlinear.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.dimlinear"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.dimlinear"
+            }
+          ],
+          "evidence": {
+            "script": "dimlinear.js",
+            "log": "dimlinear.log"
+          }
+        },
+        {
+          "id": "dimlinear.native.2",
+          "status": "pass",
+          "assert": {
+            "promptContainsAny": [
+              "第一条尺寸界线",
+              "指定第一条",
+              "first extension"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": true,
+              "observed": {
+                "text": "线性标注\n指定第一条尺寸界线原点\n0 个点\n指定第一条尺寸界线原点\n—, —",
+                "found": [
+                  "第一条尺寸界线",
+                  "指定第一条"
+                ]
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimlinear.js",
+            "log": "dimlinear.log"
+          }
+        },
+        {
+          "id": "dimlinear.native.3",
+          "status": "pass",
+          "assert": {
+            "promptContainsAny": [
+              "尺寸线位置",
+              "指定尺寸线位置",
+              "dimension line location"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": true,
+              "observed": {
+                "text": "线性标注\n指定尺寸线位置（水平或垂直）\n2 个点\n指定尺寸线位置（水平或垂直）\n1.801, 0.652",
+                "found": [
+                  "尺寸线位置",
+                  "指定尺寸线位置"
+                ]
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimlinear.js",
+            "log": "dimlinear.log"
+          }
+        },
+        {
+          "id": "dimlinear.native.4",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 4,
+                "after": 5
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimlinear.js",
+            "log": "dimlinear.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ERASE",
+      "displayName": "ERASE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm",
+        "title": "ERASE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "erase.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "erase.js",
+            "log": "erase.log"
+          }
+        },
+        {
+          "id": "erase.native.2",
+          "status": "pass",
+          "assert": {
+            "entityDeltaExact": -1,
+            "selectionCount": 0
+          },
+          "checks": [
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 0
+              }
+            },
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 0
+            }
+          ],
+          "evidence": {
+            "script": "erase.js",
+            "log": "erase.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LINE",
+      "displayName": "LINE",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
+        "title": "LINE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "line.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.line"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.line"
+            }
+          ],
+          "evidence": {
+            "script": "line.js",
+            "log": "line.log"
+          }
+        },
+        {
+          "id": "line.native.2",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "指定第一个点",
+              "Specify first point",
+              "第一个点"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "直线\n0 个点\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "line.js",
+            "log": "line.log"
+          }
+        },
+        {
+          "id": "line.native.3",
+          "status": "pass",
+          "assert": {
+            "points": 1
+          },
+          "checks": [
+            {
+              "id": "points",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "line.js",
+            "log": "line.log"
+          }
+        },
+        {
+          "id": "line.native.4",
+          "status": "fail",
+          "assert": {
+            "points": 2
+          },
+          "checks": [
+            {
+              "id": "points",
+              "ok": false,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "line.js",
+            "log": "line.log"
+          }
+        },
+        {
+          "id": "line.native.preview",
+          "status": "pass",
+          "checks": [
+            {
+              "id": "previewPixels",
+              "ok": true,
+              "observed": {
+                "width": 1853,
+                "height": 1011,
+                "colored": 473,
+                "red": 0,
+                "magenta": 266,
+                "preview": 266,
+                "redShare": 0,
+                "mean": {
+                  "r": 165,
+                  "g": 128,
+                  "b": 171
+                },
+                "samples": [
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    42,
+                    51,
+                    62
+                  ],
+                  [
+                    49,
+                    58,
+                    67
+                  ],
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    51,
+                    63,
+                    78
+                  ],
+                  [
+                    39,
+                    47,
+                    58
+                  ],
+                  [
+                    46,
+                    55,
+                    65
+                  ],
+                  [
+                    48,
+                    57,
+                    66
+                  ],
+                  [
+                    33,
+                    41,
+                    52
+                  ],
+                  [
+                    60,
+                    72,
+                    86
+                  ],
+                  [
+                    60,
+                    72,
+                    86
+                  ]
+                ]
+              }
+            }
+          ],
+          "evidence": {
+            "script": "line-visual.js",
+            "log": "line-visual.log",
+            "capture": "line-preview.png"
+          }
+        },
+        {
+          "id": "line.native.preview.red",
+          "status": "fail",
+          "checks": [
+            {
+              "id": "redShare",
+              "ok": false,
+              "observed": {
+                "redShare": 0,
+                "red": 0,
+                "magenta": 266,
+                "mean": {
+                  "r": 165,
+                  "g": 128,
+                  "b": 171
+                }
+              }
+            }
+          ],
+          "evidence": {
+            "capture": "line-preview.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MOVE",
+      "displayName": "MOVE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm",
+        "title": "MOVE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "move.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "move.js",
+            "log": "move.log"
+          }
+        },
+        {
+          "id": "move.native.2",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.move"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.move"
+            }
+          ],
+          "evidence": {
+            "script": "move.js",
+            "log": "move.log"
+          }
+        },
+        {
+          "id": "move.native.3",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "start"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "-370.599976, 120.000000, 0.000000",
+                "after": "55.590026, 29.999994, 0.000000"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "move.js",
+            "log": "move.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PLINE",
+      "displayName": "PLINE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm",
+        "title": "PLINE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "pline.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.polyline"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.polyline"
+            }
+          ],
+          "evidence": {
+            "script": "pline.js",
+            "log": "pline.log"
+          }
+        },
+        {
+          "id": "pline.native.2",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "指定起点",
+              "起点",
+              "start point"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "多段线\n可继续添加点，按回车结束\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "pline.js",
+            "log": "pline.log"
+          }
+        },
+        {
+          "id": "pline.native.3",
+          "status": "pass",
+          "assert": {
+            "points": 1
+          },
+          "checks": [
+            {
+              "id": "points",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "pline.js",
+            "log": "pline.log"
+          }
+        },
+        {
+          "id": "pline.native.4",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "指定下一点",
+              "下一点",
+              "next point"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "多段线\n可继续添加点，按回车结束\n0.748, 0.743",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "pline.js",
+            "log": "pline.log"
+          }
+        },
+        {
+          "id": "pline.native.5",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 4,
+                "after": 5
+              }
+            }
+          ],
+          "evidence": {
+            "script": "pline.js",
+            "log": "pline.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "RECTANG",
+      "displayName": "RECTANG",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm",
+        "title": "RECTANG（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-09"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "rectang.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.rectang"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.rectang"
+            }
+          ],
+          "evidence": {
+            "script": "rectang.js",
+            "log": "rectang.log"
+          }
+        },
+        {
+          "id": "rectang.native.2",
+          "status": "fail",
+          "assert": {
+            "promptContainsAny": [
+              "指定第一个角点",
+              "第一个角点",
+              "first corner"
+            ]
+          },
+          "checks": [
+            {
+              "id": "promptContainsAny",
+              "ok": false,
+              "observed": {
+                "text": "矩形\n0 个点\n—, —",
+                "found": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "rectang.js",
+            "log": "rectang.log"
+          }
+        },
+        {
+          "id": "rectang.native.3",
+          "status": "pass",
+          "assert": {
+            "points": 1
+          },
+          "checks": [
+            {
+              "id": "points",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "rectang.js",
+            "log": "rectang.log"
+          }
+        },
+        {
+          "id": "rectang.native.4",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 4,
+                "after": 5
+              }
+            }
+          ],
+          "evidence": {
+            "script": "rectang.js",
+            "log": "rectang.log"
+          }
+        }
+      ]
+    }
+  ]
+}

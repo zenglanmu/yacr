@@ -1,0 +1,61 @@
+{
+  "id": "RECTANG",
+  "displayName": "RECTANG",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm",
+    "title": "RECTANG（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "rectang.command",
+      "title": "RECTANG starts a rectangular-polyline capture",
+      "doc": "“创建矩形多段线 … 指定第一个角点”.",
+      "check": { "kind": "start-tool", "command": "RECTANG", "expectToolKey": "draw.rectang" }
+    },
+    {
+      "id": "rectang.prompt.first",
+      "title": "The first prompt asks for the first corner",
+      "doc": "“指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]”.",
+      "check": {
+        "kind": "prompt-text",
+        "command": "RECTANG",
+        "patterns": ["first\\s+corner|指定第一个角点|第一个角点"]
+      }
+    },
+    {
+      "id": "rectang.create",
+      "title": "Two diagonal corners create one rectangular polyline",
+      "doc": "“另一个角点 使用指定的点作为对角点创建矩形。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "RECTANG",
+        "expectToolKey": "draw.rectang",
+        "clicks": [[0.30, 0.34], [0.62, 0.56]]
+      }
+    },
+    {
+      "id": "rectang.preview.visible",
+      "title": "The rectangle preview follows the second corner",
+      "doc": "The reference figure shows the in-progress rectangle between the two corners.",
+      "check": {
+        "kind": "preview-color",
+        "command": "RECTANG",
+        "clicks": [[0.30, 0.34], [0.62, 0.56]]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      { "command": "RECTANG", "wait": 700 },
+      { "assert": { "toolKey": "draw.rectang" } },
+      { "assert": { "promptContainsAny": ["指定第一个角点", "第一个角点", "first corner"] } },
+      { "click": [0.30, 0.34] },
+      { "assert": { "points": 1 } },
+      { "click": [0.62, 0.56] },
+      { "key": "Enter", "wait": 700 },
+      { "assert": { "toolNull": true, "entityDeltaMin": 1 } }
+    ]
+  }
+}

@@ -1,19 +1,25 @@
 {
-  "generatedAt": "2026-12-09T08:18:39.477Z",
-  "commit": "d6f7f65ed439cdaf80318ea6a34432716abe3e41",
+  "generatedAt": "2026-12-09T09:42:48.813Z",
+  "commit": "5687f57329ba662ce49f0b8f21749535416d0afe",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
   "catalogMeta": {
     "officialCount": 981,
     "deep": [
+      "ARC",
       "CIRCLE",
-      "LINE"
+      "DIMLINEAR",
+      "ERASE",
+      "LINE",
+      "MOVE",
+      "PLINE",
+      "RECTANG"
     ]
   },
   "summary": {
-    "total": 979,
-    "pass": 972,
+    "total": 973,
+    "pass": 966,
     "fail": 7,
     "blocked": 0,
     "byStatus": {
@@ -30,8 +36,8 @@
         "blocked": 0
       },
       "已实现": {
-        "total": 108,
-        "pass": 107,
+        "total": 102,
+        "pass": 101,
         "fail": 1,
         "blocked": 0
       },
@@ -1305,26 +1311,6 @@
         "answer": null,
         "error": "appstore.unsupported: the host owns this browser/store/chrome action",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "ARC",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ARC",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -6297,26 +6283,6 @@
       "error": null
     },
     {
-      "id": "DIMLINEAR",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMLINEAR",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "DIMORDINATE",
       "projectStatus": "已实现",
       "chromeLocal": false,
@@ -7170,27 +7136,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "ERASE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ERASE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"ERASE needs a non-empty selection\")",
-        "mode": "named-refusal"
       },
       "error": null
     },
@@ -11929,26 +11874,6 @@
       "error": null
     },
     {
-      "id": "MOVE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "MOVE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "MOVEBAK",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -13593,26 +13518,6 @@
       "error": null
     },
     {
-      "id": "PLINE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "PLINE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "-PLOT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -15100,26 +15005,6 @@
         "command": "RECOVERALL",
         "expected": "admitted",
         "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "RECTANG",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "RECTANG",
-        "expected": "admitted",
-        "projectStatus": "已实现",
         "resetFreshAccepted": true,
         "accepted": true,
         "answer": "{\"accepted\":true}",

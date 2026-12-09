@@ -1,0 +1,42 @@
+{
+  "id": "MOVE",
+  "displayName": "MOVE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm",
+    "title": "MOVE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "move.preselected",
+      "title": "MOVE translates a pre-selected object by two points",
+      "doc": "“基点 … 指定移动的起点。第二点 … 与第一个点结合，指定一个矢量，指示选定对象的移动距离和方向。”",
+      "check": {
+        "kind": "selection-command",
+        "command": "MOVE",
+        "expect": "moved",
+        "clicks": [[0.35, 0.36], [0.58, 0.48]]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      { "command": "NEW", "wait": 600 },
+      { "command": "LINE", "wait": 700 },
+      { "click": [0.30, 0.34] },
+      { "click": [0.55, 0.44] },
+      { "key": "Enter", "wait": 700 },
+      { "resetBase": true },
+      { "command": "SELECTALL", "wait": 500 },
+      { "assert": { "selectionCount": 1 } },
+      { "rememberSelectionRow": "start" },
+      { "command": "MOVE", "wait": 600 },
+      { "assert": { "toolKey": "draw.move" } },
+      { "click": [0.35, 0.36] },
+      { "click": [0.58, 0.48] },
+      { "key": "Enter", "wait": 700 },
+      { "assert": { "toolNull": true, "entityDeltaExact": 0, "selectionRowChangedFrom": "start" } }
+    ]
+  }
+}

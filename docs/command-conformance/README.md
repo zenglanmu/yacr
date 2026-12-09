@@ -159,8 +159,8 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-09): **979 smoke rows, 972 PASS,
-7 FAIL, 0 BLOCKED** (plus the two deep specs below). The seven measured gaps are:
+Baseline on the `dom-canvas` web carrier (2026-12-09): **973 smoke rows, 966 PASS,
+7 FAIL, 0 BLOCKED** (plus the eight deep specs below). The seven measured gaps are:
 
 | Command | Declared | Measured |
 | --- | --- | --- |
@@ -175,11 +175,53 @@ Baseline on the `dom-canvas` web carrier (2026-12-09): **979 smoke rows, 972 PAS
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
 
+## Native Wayland lane
+
+The native lane uses the app's own `YACR_PROBE_CAD_SCRIPT_FILE` evidence driver in
+the real Tauri/WebKitGTK `native-below` host:
+
+```bash
+WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
+  node scripts/command-conformance-native.cjs --update-status
+```
+
+- It launches `target/release/yacr --open fixtures/dwg/synthetic-four-lines.dwg`
+  under `GDK_BACKEND=wayland`. There is no X11/XWayland fallback: without
+  `WAYLAND_DISPLAY`/`XDG_RUNTIME_DIR` it exits 2.
+- The scenario is JavaScript evaluated in the real main webview. Commands are
+  typed into the production `#cad-command`; clicks/moves are `PointerEvent`
+  dispatches on `.native-input`; every assertion reads the host's own
+  `cad_status`. This is **synthetic IPC/DOM input, not a real OS mouse**.
+- Visual checks use the native `cad_capture_full` PNG (`YACR_PROBE_CAPTURE_FULL`),
+  decoded by `scripts/lib/command-conformance/png.cjs`; no system screenshot tool.
+- A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
+
+Baseline (2026-12-09, native Wayland, Quadro P620 Vulkan, fixture
+`synthetic-four-lines.dwg`):
+
+| Command | Native result | Key gaps |
+| --- | --- | --- |
+| `DIMLINEAR` | **PASS 4/4** | none |
+| `RECTANG` | PARTIAL 3/4 | no “specify first corner” prompt |
+| `ARC` | PARTIAL 3/4 | no “specify start point” prompt |
+| `PLINE` | PARTIAL 3/5 | no start/next point prompt |
+| `LINE` | PARTIAL 3/6 | no first-point prompt; typed `#4.0,6.75` does not add a point; preview red check fails |
+| `CIRCLE` | PARTIAL 4/9 | no centre prompt/methods; typed radius is swallowed |
+| `ERASE` | **PASS 2/2** | pre-selected line erased, selection empty |
+| `MOVE` | **PASS 3/3** | pre-selected line moved, start row changed |
+
+The native LINE preview capture measured **266 magenta pixels and 0 red pixels**
+(mean RGB ≈ `(165,128,171)`), matching the web finding. The full run, logs and
+PNG evidence are in `native-status.md/json`.
+
 ## Current coverage and baseline (2026-12-09)
 
-Baseline result: **LINE 3/12**, **CIRCLE 7/12**; no blocked measurements. The
-checked-in `status.md` is the authoritative run result. The first baseline found
-these gaps:
+Deep behaviour specs: **LINE**, **CIRCLE**, **RECTANG**, **ARC**, **PLINE**,
+**DIMLINEAR**, **ERASE**, **MOVE**. Baseline: **LINE 3/12**, **CIRCLE 7/12**,
+**RECTANG 3/4**, **ARC 3/5**, **PLINE 3/5**, **DIMLINEAR 5/5**, **ERASE 1/1**,
+**MOVE 1/1**; no blocked measurements. The
+checked-in `status.md` is the authoritative web result and `native-status.md` is
+the native Wayland result.
 
 ### LINE
 

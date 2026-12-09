@@ -150,5 +150,23 @@
         "minRedShare": 0.55
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      { "command": "LINE", "wait": 700 },
+      { "assert": { "toolKey": "draw.line" } },
+      { "assert": { "promptContainsAny": ["指定第一个点", "Specify first point", "第一个点"] } },
+      { "click": [0.34, 0.40] },
+      { "assert": { "points": 1 } },
+      { "command": "#4.0,6.75", "wait": 600 },
+      { "assert": { "points": 2 } }
+    ],
+    "visual": {
+      "command": "LINE",
+      "first": [0.34, 0.40],
+      "second": [0.64, 0.56],
+      "requireRed": true,
+      "minPreviewPixels": 100
+    }
+  }
 }

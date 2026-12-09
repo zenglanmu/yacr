@@ -1,0 +1,73 @@
+{
+  "id": "DIMLINEAR",
+  "displayName": "DIMLINEAR",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm",
+    "title": "DIMLINEAR（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "dimlinear.command",
+      "title": "DIMLINEAR starts its three-pick capture",
+      "doc": "“创建线性标注 … 第一条和第二条尺寸界线的原点 … 尺寸线位置”.",
+      "check": { "kind": "start-tool", "command": "DIMLINEAR", "expectToolKey": "draw.dimlinear" }
+    },
+    {
+      "id": "dimlinear.prompt.first",
+      "title": "The first prompt asks for the first extension-line origin",
+      "doc": "“第一条和第二条尺寸界线的原点 … 提示输入第一条和第二條尺寸界线的原点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMLINEAR",
+        "patterns": ["first\\s+extension|第一条尺寸界线|指定第一条"]
+      }
+    },
+    {
+      "id": "dimlinear.prompt.location",
+      "title": "After two origins the prompt asks for the dimension-line location",
+      "doc": "“尺寸线位置 … 使用指定点定位尺寸线并且确定绘制尺寸界线的方向。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "DIMLINEAR",
+        "clicks": [[0.30, 0.34], [0.58, 0.40]],
+        "patterns": ["dimension\\s+line\\s+location|尺寸线位置|指定尺寸线位置"]
+      }
+    },
+    {
+      "id": "dimlinear.create",
+      "title": "Two origins and a location create one linear dimension",
+      "doc": "“尺寸线位置 … 使用指定点定位尺寸线并且确定绘制尺寸界线的方向。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "DIMLINEAR",
+        "expectToolKey": "draw.dimlinear",
+        "clicks": [[0.30, 0.34], [0.58, 0.40], [0.44, 0.58]]
+      }
+    },
+    {
+      "id": "dimlinear.preview.visible",
+      "title": "The dimension preview is drawn while the location is pending",
+      "doc": "The reference figure shows the in-progress dimension.",
+      "check": {
+        "kind": "preview-color",
+        "command": "DIMLINEAR",
+        "clicks": [[0.30, 0.34], [0.58, 0.40]]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      { "command": "DIMLINEAR", "wait": 700 },
+      { "assert": { "toolKey": "draw.dimlinear" } },
+      { "assert": { "promptContainsAny": ["第一条尺寸界线", "指定第一条", "first extension"] } },
+      { "click": [0.30, 0.34] },
+      { "click": [0.58, 0.40] },
+      { "assert": { "promptContainsAny": ["尺寸线位置", "指定尺寸线位置", "dimension line location"] } },
+      { "click": [0.44, 0.58] },
+      { "key": "Enter", "wait": 700 },
+      { "assert": { "toolNull": true, "entityDeltaMin": 1 } }
+    ]
+  }
+}

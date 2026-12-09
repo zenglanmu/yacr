@@ -781,7 +781,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates an arc.",
       "projectNote": "三点弧；payload 可写 `(center,radius,start,sweep)`（负 sweep = CW），S-C-E/S-C-A/S-E-A 的几何都可表达；交互关键字 SCE/SCA/SEA/Continue 尚未接线",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3625,7 +3625,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a linear dimension.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4129,7 +4129,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Removes objects from a drawing.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6841,7 +6841,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Moves objects a specified distance in a specified direction.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7765,7 +7765,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a 2D polyline, a single object that is composed of line and arc segments.",
       "projectNote": "`Geometry(Polyline)` 接受 bulge 弧段与 Close；**统一宽度**由 `polylineWidth` 工具参数或 `Geometry(Polyline)` 自带 `width` 写入（0=细线），表示层按 ±w/2 实心带宽绘制；逐段 start/end 锥形宽度未建模；交互逐顶点 Undo 未建模",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8581,7 +8581,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a rectangular polyline.",
       "projectNote": "两角→闭合四顶点 LWPOLYLINE；`payload_length` 守卫；`Fillet`/`Chamfer`/`Rotation`/`Area` 无输入通道（payload 仅两角），矩形可由 `PLINE` 表达",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

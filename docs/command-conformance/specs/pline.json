@@ -1,0 +1,74 @@
+{
+  "id": "PLINE",
+  "displayName": "PLINE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm",
+    "title": "PLINE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-09"
+  },
+  "requirements": [
+    {
+      "id": "pline.command",
+      "title": "PLINE starts a connected polyline capture",
+      "doc": "“创建二维多段线，它是由直线段和圆弧段组成的单个对象。”",
+      "check": { "kind": "start-tool", "command": "PLINE", "expectToolKey": "draw.polyline" }
+    },
+    {
+      "id": "pline.prompt.start",
+      "title": "The first prompt asks for the start point",
+      "doc": "“指定起点 设置多段线的起点。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "PLINE",
+        "patterns": ["start\\s+point|指定起点|起点"]
+      }
+    },
+    {
+      "id": "pline.prompt.next",
+      "title": "The next prompt asks for the next point",
+      "doc": "“指定下一点 … 如果指定第二个点，则创建直线段。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "PLINE",
+        "clicks": [[0.30, 0.34]],
+        "patterns": ["next\\s+point|下一点|指定下一点"]
+      }
+    },
+    {
+      "id": "pline.create",
+      "title": "Three picks and Enter create one connected polyline",
+      "doc": "“按 Enter 键结束命令，或选择闭合以将多段线闭合到其原始起点。”",
+      "check": {
+        "kind": "create-mode",
+        "command": "PLINE",
+        "expectToolKey": "draw.polyline",
+        "clicks": [[0.30, 0.34], [0.54, 0.42], [0.60, 0.62]]
+      }
+    },
+    {
+      "id": "pline.preview.visible",
+      "title": "The polyline preview follows the next point",
+      "doc": "The reference figure shows the in-progress connected segments.",
+      "check": {
+        "kind": "preview-color",
+        "command": "PLINE",
+        "clicks": [[0.30, 0.34], [0.54, 0.42]]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      { "command": "PLINE", "wait": 700 },
+      { "assert": { "toolKey": "draw.polyline" } },
+      { "assert": { "promptContainsAny": ["指定起点", "起点", "start point"] } },
+      { "click": [0.30, 0.34] },
+      { "assert": { "points": 1 } },
+      { "assert": { "promptContainsAny": ["指定下一点", "下一点", "next point"] } },
+      { "click": [0.54, 0.42] },
+      { "click": [0.60, 0.62] },
+      { "key": "Enter", "wait": 700 },
+      { "assert": { "toolNull": true, "entityDeltaMin": 1 } }
+    ]
+  }
+}
