@@ -23,6 +23,7 @@ PUBLISH = ROOT / ".github" / "workflows" / "publish-release.yml"
 WORKFLOW = ROOT / ".github" / "workflows" / "site.yml"
 BUILD_CHANGELOG = ROOT / "scripts" / "build-landing-changelog.py"
 CHANGELOG = LANDING / "changelog.json"
+RELEASE_NOTES = ROOT / "docs" / "release-notes"
 HEADERS = LANDING / "_headers"
 
 RELEASE = "v0.1.23"
@@ -186,18 +187,45 @@ def check_changelog(text: str, release: str | None, errors: list[str]) -> None:
         if not isinstance(sections, list) or not sections:
             fail(f"{where}.sections must be a non-empty array", errors)
             continue
-        for section in sections:
+        has_en_note = (
+            isinstance(version, str)
+            and (RELEASE_NOTES / "en" / f"{version}.md").is_file()
+        )
+        for section_index, section in enumerate(sections):
+            section_where = f"{where}.sections[{section_index}]"
             if not isinstance(section, dict):
                 fail(f"{where}.sections entries must be objects", errors)
                 continue
             if not isinstance(section.get("heading"), str) or not section["heading"].strip():
                 fail(f"{where}.sections[].heading must be a non-empty string", errors)
+            heading_en = section.get("headingEn")
+            if heading_en is not None and (
+                not isinstance(heading_en, str) or not heading_en.strip()
+            ):
+                fail(f"{section_where}.headingEn must be a non-empty string", errors)
             items = section.get("items")
             if not isinstance(items, list) or not items:
                 fail(f"{where}.sections[].items must be a non-empty array", errors)
                 continue
             if any(not isinstance(item, str) or not item.strip() for item in items):
                 fail(f"{where}.sections[].items must be non-empty strings", errors)
+            items_en = section.get("itemsEn")
+            if items_en is not None:
+                if not isinstance(items_en, list) or len(items_en) != len(items):
+                    fail(
+                        f"{section_where}.itemsEn must pair one-to-one with items",
+                        errors,
+                    )
+                elif any(
+                    not isinstance(item, str) or not item.strip() for item in items_en
+                ):
+                    fail(f"{section_where}.itemsEn must be non-empty strings", errors)
+            if has_en_note and (heading_en is None or items_en is None):
+                fail(
+                    f"{section_where} must carry headingEn/itemsEn because "
+                    f"docs/release-notes/en/{version}.md exists",
+                    errors,
+                )
 
     if len(versions) != len(set(versions)):
         fail("changelog.json releases contain duplicate versions", errors)

@@ -39,4 +39,6 @@
 - 大段命令清单、逐条实现细节放到 docs/ 下的专门文档，这里只留入口。
 - `## 本版变化` 下的 bullet 会被 scripts/build-landing-changelog.py 发布到落地页
   更新日志；改完必须重跑该脚本。
+- 若要落地页更新日志同时显示英文，提供 `docs/release-notes/en/vX.Y.Z.md`；脚本按
+  顺序配对章节与 bullet，数量不一致会直接失败。没有英文对照的旧版本保留中文回退。
 -->

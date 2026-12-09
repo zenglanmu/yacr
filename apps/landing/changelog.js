@@ -26,6 +26,16 @@
     return node;
   }
 
+  /* Older release notes have no English counterpart; keep their Chinese text
+     visible in both languages instead of leaving an empty English slot. */
+  function bilingualLeaf(tag, zh, en) {
+    if (en) return bilingual(tag, zh, en);
+    const node = shared().doc.createElement(tag);
+    node.lang = 'zh-CN';
+    node.textContent = zh;
+    return node;
+  }
+
   function showChangelogFallback() {
     const mount = shared().doc.querySelector('[data-changelog]');
     const loading = shared().doc.querySelector('[data-changelog-loading]');
@@ -139,24 +149,23 @@
     let renderedGroups = 0;
     groups.forEach((group) => {
       const headingText = typeof group.heading === 'string' ? group.heading.trim() : '';
+      const headingEn = typeof group.headingEn === 'string' ? group.headingEn.trim() : '';
       const entries = Array.isArray(group.items)
         ? group.items.filter((entry) => typeof entry === 'string' && entry.trim())
         : [];
+      const entriesEn = Array.isArray(group.itemsEn) ? group.itemsEn : [];
       if (!headingText && !entries.length) return;
 
       const block = shared().doc.createElement('section');
       block.className = 'cl-group';
       if (headingText) {
-        const groupHeading = shared().doc.createElement('h4');
-        groupHeading.textContent = headingText;
-        block.append(groupHeading);
+        block.append(bilingualLeaf('h4', headingText, headingEn));
       }
       if (entries.length) {
         const list = shared().doc.createElement('ul');
-        entries.forEach((entry) => {
-          const entryNode = shared().doc.createElement('li');
-          entryNode.textContent = entry.trim();
-          list.append(entryNode);
+        entries.forEach((entry, index) => {
+          const en = typeof entriesEn[index] === 'string' ? entriesEn[index].trim() : '';
+          list.append(bilingualLeaf('li', entry.trim(), en));
         });
         block.append(list);
       }

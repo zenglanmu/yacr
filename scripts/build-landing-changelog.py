@@ -6,6 +6,12 @@ no build step, so this script is the only "build" its changelog has: it turns th
 committed release notes into `apps/landing/changelog.json`, which `main.js`
 fetches at runtime.
 
+Each release note may have an English counterpart in `docs/release-notes/en/`;
+when present it is paired section-by-section and bullet-by-bullet, and the JSON
+carries `headingEn`/`itemsEn` next to the Chinese source. Releases without an
+English counterpart stay Chinese-only and the renderer keeps the Chinese text
+visible in both languages.
+
 The output is deterministic (no timestamps) so `--check` can run in CI and fail
 when a release note was added without regenerating the committed JSON.
 
@@ -23,6 +29,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NOTES_DIR = ROOT / "docs" / "release-notes"
+EN_NOTES_DIR = NOTES_DIR / "en"
 METAINFO = ROOT / "packaging" / "flatpak" / "io.github.zenglanmu.yacr.metainfo.xml"
 OUTPUT = ROOT / "apps" / "landing" / "changelog.json"
 RELEASE_URL = "https://github.com/zenglanmu/yacr/releases/tag/{version}"
@@ -33,6 +40,7 @@ TAG_RE = re.compile(r"<[^>]+>")
 FENCE_RE = re.compile(r"^\s*```")
 RELEASED_RE = re.compile(r"\bReleased:\s*(\d{4}-\d{2}-\d{2})\b")
 CJK_PUNCTUATION = "，。；：、（）【】“”‘’！？《》·"
+CJK_RE = re.compile(r"[\u3400-\u9fff]")
 
 
 def fail(message: str) -> None:
@@ -101,13 +109,15 @@ def find_section(lines: list[str], prefix: str) -> tuple[int, int] | None:
     return start, len(lines)
 
 
-def parse_changes(lines: list[str], changed_heading: str) -> list[dict[str, object]]:
-    """Parse the `## 本版变化` block into heading/item sections.
+def parse_changes(
+    lines: list[str], changed_heading: str, prefix: str = "本版变化"
+) -> list[dict[str, object]]:
+    """Parse a `## <prefix>` block into heading/item sections.
 
     Release notes use `### heading` subsections; older notes (v0.1.4) put bullets
     directly under `##`, so they fall back to a single section.
     """
-    block = find_section(lines, "本版变化")
+    block = find_section(lines, prefix)
     if block is None:
         return []
     start, end = block
@@ -167,6 +177,53 @@ def release_date(
     return dates.get(version.lstrip("v"))
 
 
+def chinese_heading(heading: str) -> str:
+    """Drop the English half of a `中文 / English` heading when it is separable.
+
+    Headings such as `DWG / DXF` use the slash inside a single term, so only
+    split when the left side contains CJK and the right side does not.
+    """
+    if " / " not in heading:
+        return heading
+    left, right = heading.split(" / ", 1)
+    if CJK_RE.search(left) and not CJK_RE.search(right):
+        return left.strip()
+    return heading
+
+
+def merge_sections(
+    zh_sections: list[dict[str, object]],
+    en_sections: list[dict[str, object]],
+    path: pathlib.Path,
+) -> list[dict[str, object]]:
+    """Pair the Chinese sections with the English counterpart, by position."""
+    if len(zh_sections) != len(en_sections):
+        fail(
+            f"{path.name}: Chinese release note has {len(zh_sections)} sections "
+            f"but docs/release-notes/en/{path.name} has {len(en_sections)}"
+        )
+    merged: list[dict[str, object]] = []
+    for index, (zh, en) in enumerate(zip(zh_sections, en_sections)):
+        zh_items = zh["items"]
+        en_items = en["items"]
+        if not isinstance(zh_items, list) or not isinstance(en_items, list):
+            fail(f"{path.name}: section {index + 1} items are not lists")
+        if len(zh_items) != len(en_items):
+            fail(
+                f"{path.name}: section {index + 1} has {len(zh_items)} Chinese "
+                f"bullets but {len(en_items)} English bullets"
+            )
+        merged.append(
+            {
+                "heading": chinese_heading(str(zh["heading"])),
+                "headingEn": en["heading"],
+                "items": zh_items,
+                "itemsEn": en_items,
+            }
+        )
+    return merged
+
+
 def parse_release(path: pathlib.Path, dates: dict[str, str]) -> dict[str, object]:
     version = path.stem
     key = version_key(version)
@@ -183,12 +240,20 @@ def parse_release(path: pathlib.Path, dates: dict[str, str]) -> dict[str, object
         if match:
             changed_heading = strip_inline_markdown(match.group(1))
             break
+    sections = parse_changes(lines, changed_heading)
+    en_path = EN_NOTES_DIR / path.name
+    if en_path.is_file():
+        en_lines = en_path.read_text(encoding="utf-8").splitlines()
+        en_sections = parse_changes(en_lines, "What changed", prefix="What changed")
+        if not en_sections:
+            fail(f"docs/release-notes/en/{path.name} has no `## What changed` bullets")
+        sections = merge_sections(sections, en_sections, path)
     return {
         "version": version,
         "title": title,
         "date": release_date(lines, version, dates),
         "url": RELEASE_URL.format(version=version),
-        "sections": parse_changes(lines, changed_heading),
+        "sections": sections,
         "_key": key,
     }
 
