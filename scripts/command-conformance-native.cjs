@@ -138,6 +138,11 @@ function generateStep(step) {
   if (step.key !== undefined) {
     return `await key(${JSON.stringify(step.key)}); await sleep(${wait ?? 500});`;
   }
+  if (step.session !== undefined) {
+    const command = JSON.stringify(step.session.command);
+    const args = JSON.stringify(step.session.args ?? {});
+    return `await invoke(${command}, ${args}); await sleep(${wait ?? 300});`;
+  }
   if (step.wait !== undefined && Object.keys(step).length === 1) {
     return `await sleep(${wait});`;
   }

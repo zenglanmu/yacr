@@ -383,6 +383,163 @@ async function optionEffect(page, ctx, check) {
   return checks.every(Boolean) ? pass(expected, observed) : fail(expected, observed);
 }
 
+async function invokeSession(page, command, args) {
+  return page.evaluate(async ({ command, args }) => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (!module || typeof module.invoke !== 'function') {
+      return { ok: false, error: 'the session has no invoke export' };
+    }
+    try {
+      const raw = await module.invoke(command, JSON.stringify(args ?? {}));
+      const answer = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (answer && answer.ok === false) {
+        return { ok: false, error: String(answer.error ?? 'the session refused without a reason') };
+      }
+      return {
+        ok: true,
+        value: answer && Object.prototype.hasOwnProperty.call(answer, 'value') ? answer.value : answer,
+      };
+    } catch (error) {
+      return { ok: false, error: String(error) };
+    }
+  }, { command, args: args ?? {} });
+}
+
+/**
+ * Declarative multi-step workflow through the production chrome.
+ *
+ * The setup steps, the command and the picks all run through `#cad-command` and
+ * real Playwright pointer events. The only non-pointer call is the session's own
+ * `cad_set_tool_parameter` / `cad_set_tool_text` wire command, which is the
+ * production typed-parameter/text channel (never a direct session mutation).
+ */
+async function workflow(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const box = await partitionBox(page);
+  const observed = {
+    command: check.command ?? null,
+    commandLine: check.commandLine ?? null,
+    setup: [],
+    parameters: {},
+    entityCountBefore: null,
+    entityCountAfter: null,
+    entityDelta: null,
+    toolAfter: null,
+    selectionCount: null,
+    alerts: [],
+  };
+  if (box === null) throw new Error('the CAD partition has no measurable box');
+  for (const step of check.setup ?? []) {
+    if (step.command !== undefined) {
+      const entry = await typeCommandName(page, ctx.timeout, step.command);
+      if (!entry.submitted) return commandEntryFailure(step.command, entry);
+      if (step.expectToolKey) await waitForTool(page, ctx.timeout, { key: step.expectToolKey });
+      await sleep(250);
+    }
+    for (const [fx, fy] of fractions(step.clicks)) await clickFraction(page, box, fx, fy);
+    if (step.value !== undefined) await submitRawLine(page, ctx.timeout, String(step.value));
+    if (step.text !== undefined) {
+      const result = await invokeSession(page, 'cad_set_tool_text', { text: String(step.text) });
+      if (!result.ok) return fail({ textAccepted: true }, { ...observed, error: result.error });
+      await sleep(300);
+    }
+    if (step.enter === true) await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
+    if (step.selectAll === true) await selectAllRows(page, ctx.timeout);
+    observed.setup.push(await readStatus(page));
+  }
+  if (check.selectAll === true) await selectAllRows(page, ctx.timeout);
+  for (const [key, value] of Object.entries(check.parameters ?? {})) {
+    const args = { parameter: key };
+    if (typeof value === 'boolean') args.flag = value;
+    else args.number = Number(value);
+    const result = await invokeSession(page, 'cad_set_tool_parameter', args);
+    observed.parameters[key] = result;
+    if (!result.ok || result.value?.accepted !== true) {
+      return fail({ parameterAccepted: key }, observed);
+    }
+    await sleep(150);
+  }
+  const before = await readStatus(page);
+  const beforeCount = before?.entityCount ?? 0;
+  if (check.commandLine !== undefined) {
+    await submitRawLine(page, ctx.timeout, check.commandLine);
+    await sleep(600);
+  } else {
+    const entry = await typeCommandName(page, ctx.timeout, check.command);
+    if (!entry.submitted) return commandEntryFailure(check.command, entry);
+    if (check.expectToolKey) await waitForTool(page, ctx.timeout, { key: check.expectToolKey });
+    await sleep(300);
+  }
+  for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
+  if (check.distance !== undefined) await submitRawLine(page, ctx.timeout, String(check.distance));
+  if (check.text !== undefined) {
+    const result = await invokeSession(page, 'cad_set_tool_text', { text: String(check.text) });
+    if (!result.ok) return fail({ textAccepted: true }, { ...observed, error: result.error });
+    await sleep(300);
+  }
+  if (check.confirm !== false) await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
+  await sleep(400);
+  const after = await readStatus(page);
+  const delta = (after?.entityCount ?? 0) - beforeCount;
+  observed.entityCountBefore = beforeCount;
+  observed.entityCountAfter = after?.entityCount ?? null;
+  observed.entityDelta = delta;
+  observed.toolAfter = after?.tool?.key ?? null;
+  observed.selectionCount = after?.selection?.count ?? null;
+  observed.alerts = await readVisibleAlerts(page);
+  const checks = [];
+  if (check.expectedEntityDelta !== undefined) checks.push(delta === check.expectedEntityDelta);
+  if (check.minEntityDelta !== undefined) checks.push(delta >= check.minEntityDelta);
+  if (check.maxEntityDelta !== undefined) checks.push(delta <= check.maxEntityDelta);
+  if (check.expectTool === 'none') checks.push(after?.tool == null);
+  if (check.expectSelection !== undefined) checks.push(after?.selection?.count === check.expectSelection);
+  const expected = {
+    command: check.command ?? check.commandLine,
+    entityDelta: check.expectedEntityDelta ?? null,
+    toolEnds: check.expectTool === 'none' ? true : null,
+  };
+  return checks.length > 0 && checks.every(Boolean) ? pass(expected, observed) : fail(expected, observed);
+}
+
+/**
+ * A payload-only command must refuse by name on the chrome line.
+ *
+ * Some command-layer implementations take a structured `CommandPayload` that
+ * the command line does not carry (the 3D primitives are the current case). The
+ * chrome path is still testable: typing the bare name must return the stable
+ * `*.requires_points` refusal and must not create a partial entity.
+ */
+async function payloadRequired(page, ctx, check) {
+  await freshDocument(page, ctx.timeout);
+  const before = await readStatus(page);
+  const entry = await typeCommandName(page, ctx.timeout, check.command);
+  if (!entry.submitted) return commandEntryFailure(check.command, entry);
+  await sleep(700);
+  const after = await readStatus(page);
+  const alerts = await readVisibleAlerts(page);
+  const error = String(after?.error ?? '');
+  const haystack = [error, ...alerts].join('\n');
+  const found = new RegExp(check.pattern, 'i').test(haystack);
+  const observed = {
+    command: check.command,
+    pattern: check.pattern,
+    error,
+    alerts,
+    entityCountBefore: before?.entityCount ?? null,
+    entityCountAfter: after?.entityCount ?? null,
+    toolAfter: after?.tool?.key ?? null,
+    matched: found,
+  };
+  const expected = {
+    namedRefusal: check.pattern,
+    entityCountUnchanged: true,
+  };
+  const ok = found
+    && after?.entityCount === before?.entityCount
+    && after?.tool == null;
+  return ok ? pass(expected, observed) : fail(expected, observed);
+}
+
 async function previewColor(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const box = await partitionBox(page);
@@ -666,6 +823,8 @@ async function runCheck(page, ctx, check) {
     case 'preview-color': return previewColor(page, ctx, check);
     case 'create-mode': return createMode(page, ctx, check);
     case 'selection-command': return selectionCommand(page, ctx, check);
+    case 'workflow': return workflow(page, ctx, check);
+    case 'payload-required': return payloadRequired(page, ctx, check);
     case 'router-smoke': return routerSmoke(page, ctx, check);
     case 'chrome-smoke': return chromeSmoke(page, ctx, check);
     default: throw new Error(`unknown check kind ${check.kind}`);

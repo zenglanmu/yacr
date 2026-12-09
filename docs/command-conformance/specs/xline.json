@@ -70,5 +70,62 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "XLINE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.xline"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "点",
+            "point"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.34,
+          0.38
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.62,
+          0.52
+        ]
+      },
+      {
+        "assert": {
+          "points": 2
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

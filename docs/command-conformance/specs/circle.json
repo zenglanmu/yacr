@@ -25,7 +25,9 @@
       "check": {
         "kind": "prompt-text",
         "command": "CIRCLE",
-        "patterns": ["specify\\s+(the\\s+)?cent(er|re)\\s+point"]
+        "patterns": [
+          "specify\\s+(the\\s+)?cent(er|re)\\s+point"
+        ]
       }
     },
     {
@@ -35,7 +37,11 @@
       "check": {
         "kind": "methods-advertised",
         "command": "CIRCLE",
-        "tokens": ["3P", "2P", "Ttr"]
+        "tokens": [
+          "3P",
+          "2P",
+          "Ttr"
+        ]
       }
     },
     {
@@ -78,8 +84,15 @@
       "check": {
         "kind": "prompt-text",
         "command": "CIRCLE",
-        "clicks": [[0.45, 0.45]],
-        "patterns": ["\\bdiameter\\b"]
+        "clicks": [
+          [
+            0.45,
+            0.45
+          ]
+        ],
+        "patterns": [
+          "\\bdiameter\\b"
+        ]
       }
     },
     {
@@ -90,7 +103,20 @@
         "kind": "create-mode",
         "command": "CIRCLE 3P",
         "expectToolKey": "draw.circle3p",
-        "clicks": [[0.34, 0.36], [0.64, 0.48], [0.46, 0.62]]
+        "clicks": [
+          [
+            0.34,
+            0.36
+          ],
+          [
+            0.64,
+            0.48
+          ],
+          [
+            0.46,
+            0.62
+          ]
+        ]
       }
     },
     {
@@ -101,7 +127,16 @@
         "kind": "create-mode",
         "command": "CIRCLE 2P",
         "expectToolKey": "draw.circle2p",
-        "clicks": [[0.34, 0.42], [0.64, 0.55]]
+        "clicks": [
+          [
+            0.34,
+            0.42
+          ],
+          [
+            0.64,
+            0.55
+          ]
+        ]
       }
     },
     {
@@ -112,7 +147,16 @@
         "kind": "create-mode",
         "command": "CIRCLE D",
         "expectToolKey": "draw.circlediameter",
-        "clicks": [[0.45, 0.45], [0.62, 0.55]]
+        "clicks": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.62,
+            0.55
+          ]
+        ]
       }
     },
     {
@@ -122,7 +166,12 @@
       "check": {
         "kind": "typed-value",
         "command": "CIRCLE",
-        "clicks": [[0.45, 0.45]],
+        "clicks": [
+          [
+            0.45,
+            0.45
+          ]
+        ],
         "value": "2.5",
         "rowKey": "radius",
         "expectedRowValue": 2.5,
@@ -136,35 +185,130 @@
       "check": {
         "kind": "preview-color",
         "command": "CIRCLE",
-        "clicks": [[0.45, 0.45], [0.65, 0.55]]
+        "clicks": [
+          [
+            0.45,
+            0.45
+          ],
+          [
+            0.65,
+            0.55
+          ]
+        ]
       }
     }
   ],
   "native": {
     "steps": [
-      { "command": "CIRCLE", "wait": 700 },
-      { "assert": { "toolKey": "draw.circle" } },
-      { "assert": { "promptContainsAny": ["指定圆心", "Specify center point", "圆心"] } },
-      { "assert": { "promptContainsAny": ["3P"] } },
-      { "assert": { "promptContainsAny": ["2P"] } },
-      { "assert": { "promptContainsAny": ["Ttr"] } },
-      { "command": "3P", "wait": 600 },
-      { "assert": { "toolKey": "draw.circle3p" } },
-      { "click": [0.34, 0.36] },
-      { "click": [0.64, 0.48] },
-      { "click": [0.46, 0.62] },
-      { "key": "Enter", "wait": 700 },
-      { "assert": { "toolNull": true, "entityDeltaMin": 1 } },
-      { "resetBase": true },
-      { "command": "CIRCLE", "wait": 700 },
-      { "click": [0.45, 0.45] },
-      { "command": "2.5", "wait": 700 },
-      { "assert": { "entityDeltaMin": 1 } }
+      {
+        "command": "CIRCLE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.circle"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "指定圆心",
+            "Specify center point",
+            "圆心"
+          ]
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "3P"
+          ]
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "2P"
+          ]
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "Ttr"
+          ]
+        }
+      },
+      {
+        "command": "3P",
+        "wait": 600
+      },
+      {
+        "assert": {
+          "toolKey": "draw.circle3p"
+        }
+      },
+      {
+        "click": [
+          0.34,
+          0.36
+        ]
+      },
+      {
+        "click": [
+          0.64,
+          0.48
+        ]
+      },
+      {
+        "click": [
+          0.46,
+          0.62
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "CIRCLE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "command": "2.5",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "entityDeltaMin": 1
+        }
+      }
     ],
     "visual": {
       "command": "CIRCLE",
-      "first": [0.45, 0.45],
-      "second": [0.65, 0.55],
+      "first": [
+        0.45,
+        0.45
+      ],
+      "second": [
+        0.65,
+        0.55
+      ],
       "requireRed": false,
       "minPreviewPixels": 60
     }

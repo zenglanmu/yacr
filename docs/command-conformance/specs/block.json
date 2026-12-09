@@ -1,0 +1,73 @@
+{
+  "id": "BLOCK",
+  "displayName": "BLOCK",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm",
+    "title": "BLOCK（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "block.command",
+      "title": "BLOCK starts a named block-definition capture",
+      "doc": "“从选定的对象中创建一个块定义。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "BLOCK",
+        "expectToolKey": "draw.blockdefine"
+      }
+    },
+    {
+      "id": "block.prompt.base",
+      "title": "The prompt asks for the block base point",
+      "doc": "“通过选择对象、指定插入点然后为其命名，可创建块定义。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "BLOCK",
+        "patterns": [
+          "base point|基点|insertion point|插入点"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "block.create",
+      "title": "A selected line and a name create a block definition",
+      "doc": "“通过选择对象、指定插入点然后为其命名，可创建块定义。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BLOCK",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "expectToolKey": "draw.blockdefine",
+        "clicks": [
+          [
+            0.4,
+            0.4
+          ]
+        ],
+        "text": "B1",
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectSelection": 0
+      }
+    }
+  ]
+}

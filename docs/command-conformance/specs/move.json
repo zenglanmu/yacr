@@ -16,27 +16,92 @@
         "kind": "selection-command",
         "command": "MOVE",
         "expect": "moved",
-        "clicks": [[0.35, 0.36], [0.58, 0.48]]
+        "clicks": [
+          [
+            0.35,
+            0.36
+          ],
+          [
+            0.58,
+            0.48
+          ]
+        ]
       }
     }
   ],
   "native": {
     "steps": [
-      { "command": "NEW", "wait": 600 },
-      { "command": "LINE", "wait": 700 },
-      { "click": [0.30, 0.34] },
-      { "click": [0.55, 0.44] },
-      { "key": "Enter", "wait": 700 },
-      { "resetBase": true },
-      { "command": "SELECTALL", "wait": 500 },
-      { "assert": { "selectionCount": 1 } },
-      { "rememberSelectionRow": "start" },
-      { "command": "MOVE", "wait": 600 },
-      { "assert": { "toolKey": "draw.move" } },
-      { "click": [0.35, 0.36] },
-      { "click": [0.58, 0.48] },
-      { "key": "Enter", "wait": 700 },
-      { "assert": { "toolNull": true, "entityDeltaExact": 0, "selectionRowChangedFrom": "start" } }
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.44
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 500
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "rememberSelectionRow": "start"
+      },
+      {
+        "command": "MOVE",
+        "wait": 600
+      },
+      {
+        "assert": {
+          "toolKey": "draw.move"
+        }
+      },
+      {
+        "click": [
+          0.35,
+          0.36
+        ]
+      },
+      {
+        "click": [
+          0.58,
+          0.48
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "start"
+        }
+      }
     ]
   }
 }

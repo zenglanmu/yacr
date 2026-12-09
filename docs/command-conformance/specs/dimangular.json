@@ -45,5 +45,35 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "DIMANGULAR",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimangular"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "选择直线",
+            "select a line"
+          ]
+        }
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimangular"
+        }
+      }
+    ]
+  }
 }

@@ -53,6 +53,8 @@ const CHECK_KINDS = Object.freeze([
   'preview-color',
   'create-mode',
   'selection-command',
+  'workflow',
+  'payload-required',
   'router-smoke',
   'chrome-smoke',
 ]);

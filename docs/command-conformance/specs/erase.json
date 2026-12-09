@@ -21,16 +21,52 @@
   ],
   "native": {
     "steps": [
-      { "command": "NEW", "wait": 600 },
-      { "command": "LINE", "wait": 700 },
-      { "click": [0.30, 0.34] },
-      { "click": [0.55, 0.44] },
-      { "key": "Enter", "wait": 700 },
-      { "resetBase": true },
-      { "command": "SELECTALL", "wait": 500 },
-      { "assert": { "selectionCount": 1 } },
-      { "command": "ERASE", "wait": 700 },
-      { "assert": { "entityDeltaExact": -1, "selectionCount": 0 } }
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.44
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 500
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "command": "ERASE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "entityDeltaExact": -1,
+          "selectionCount": 0
+        }
+      }
     ]
   }
 }

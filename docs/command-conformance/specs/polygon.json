@@ -97,5 +97,63 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "POLYGON",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.polygon"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "边数",
+            "sides",
+            "多边形"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.42,
+          0.4
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.58,
+          0.4
+        ]
+      },
+      {
+        "assert": {
+          "points": 2
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

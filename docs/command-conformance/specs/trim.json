@@ -1,0 +1,90 @@
+{
+  "id": "TRIM",
+  "displayName": "TRIM",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm",
+    "title": "TRIM（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "trim.command",
+      "title": "TRIM starts a target/boundary trim capture",
+      "doc": "“修剪对象以适合其他对象的边。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "TRIM",
+        "expectToolKey": "draw.trim"
+      }
+    },
+    {
+      "id": "trim.prompt.target",
+      "title": "The prompt asks for a target to trim",
+      "doc": "“选择要修剪的对象 ... 所有对象都自动用作剪切边。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "TRIM",
+        "patterns": [
+          "target|修剪|boundary|边界|object|对象"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "trim.create",
+      "title": "A target crossing a boundary is trimmed in place",
+      "doc": "“修剪对象以适合其他对象的边 ... 选择要修剪的对象”",
+      "check": {
+        "kind": "workflow",
+        "command": "TRIM",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.5
+              ],
+              [
+                0.75,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.5,
+                0.25
+              ],
+              [
+                0.5,
+                0.75
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "expectToolKey": "draw.trim",
+        "clicks": [
+          [
+            0.35,
+            0.5
+          ],
+          [
+            0.5,
+            0.3
+          ]
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

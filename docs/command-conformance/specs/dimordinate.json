@@ -70,5 +70,62 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "DIMORDINATE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimordinate"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "部件位置",
+            "feature location"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.4,
+          0.4
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.56,
+          0.48
+        ]
+      },
+      {
+        "assert": {
+          "points": 2
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

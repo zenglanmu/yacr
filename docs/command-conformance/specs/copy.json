@@ -28,5 +28,76 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.44
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "command": "COPY",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.copy"
+        }
+      },
+      {
+        "click": [
+          0.4,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.56
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 1
+        }
+      }
+    ]
+  }
 }

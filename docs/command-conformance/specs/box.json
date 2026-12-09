@@ -1,0 +1,22 @@
+{
+  "id": "BOX",
+  "displayName": "BOX",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8B9B2875-3CA1-448D-ACF2-94C503DA54C6.htm",
+    "title": "BOX（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "box.payload",
+      "title": "BOX refuses the bare chrome line without a payload",
+      "doc": "“创建三维实体长方体 ... 第一角点 ... 另一角点 ... 立方体 ... 长度”。本构建的长方体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。",
+      "check": {
+        "kind": "payload-required",
+        "command": "BOX",
+        "pattern": "box\\.requires_points"
+      }
+    }
+  ]
+}

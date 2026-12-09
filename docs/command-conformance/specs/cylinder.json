@@ -1,0 +1,22 @@
+{
+  "id": "CYLINDER",
+  "displayName": "CYLINDER",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81157F00-D5A5-4307-AD0C-4332066DE2AE.htm",
+    "title": "CYLINDER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "cylinder.payload",
+      "title": "CYLINDER refuses the bare chrome line without a payload",
+      "doc": "“创建三维实体圆柱体 ... 使用圆心、半径上的一点和表示高度的一点”。本构建的圆柱体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。",
+      "check": {
+        "kind": "payload-required",
+        "command": "CYLINDER",
+        "pattern": "cylinder\\.requires_points"
+      }
+    }
+  ]
+}

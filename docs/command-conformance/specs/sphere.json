@@ -1,0 +1,22 @@
+{
+  "id": "SPHERE",
+  "displayName": "SPHERE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm",
+    "title": "SPHERE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "sphere.payload",
+      "title": "SPHERE refuses the bare chrome line without a payload",
+      "doc": "“可以通过指定圆心和半径上的点创建球体”。本构建的球体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。",
+      "check": {
+        "kind": "payload-required",
+        "command": "SPHERE",
+        "pattern": "sphere\\.requires_points"
+      }
+    }
+  ]
+}

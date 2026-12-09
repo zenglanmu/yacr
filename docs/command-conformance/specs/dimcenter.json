@@ -31,5 +31,35 @@
         "match": "all"
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "DIMCENTER",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimcenter"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "圆弧或圆",
+            "arc or circle"
+          ]
+        }
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimcenter"
+        }
+      }
+    ]
+  }
 }

@@ -1,0 +1,93 @@
+{
+  "id": "FILLET",
+  "displayName": "FILLET",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm",
+    "title": "FILLET（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "fillet.command",
+      "title": "FILLET starts a two-object fillet capture",
+      "doc": "“在两个二维对象的边之间创建圆角。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "FILLET",
+        "expectToolKey": "draw.fillet"
+      }
+    },
+    {
+      "id": "fillet.prompt.first",
+      "title": "The prompt asks for the first object",
+      "doc": "“选择第一个对象或 [多段线(P)/半径(R)/修剪(T)/多个(U)]”。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "FILLET",
+        "patterns": [
+          "first object|第一个对象|select first|半径|radius"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "fillet.create",
+      "title": "A positive radius inserts one tangent arc",
+      "doc": "“圆角半径确定由 FILLET 命令创建的圆弧的大小，该圆弧用于连接两个选定对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "FILLET",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.4
+              ],
+              [
+                0.65,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.5,
+                0.25
+              ],
+              [
+                0.5,
+                0.65
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "parameters": {
+          "filletRadius": 8
+        },
+        "expectToolKey": "draw.fillet",
+        "clicks": [
+          [
+            0.35,
+            0.4
+          ],
+          [
+            0.5,
+            0.55
+          ]
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

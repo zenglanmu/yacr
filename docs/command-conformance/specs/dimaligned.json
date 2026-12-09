@@ -97,5 +97,73 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "DIMALIGNED",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimaligned"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "尺寸界线原点",
+            "extension line"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.55,
+          0.44
+        ]
+      },
+      {
+        "assert": {
+          "points": 2
+        }
+      },
+      {
+        "click": [
+          0.45,
+          0.58
+        ]
+      },
+      {
+        "assert": {
+          "points": 3
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

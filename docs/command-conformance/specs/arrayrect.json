@@ -1,0 +1,59 @@
+{
+  "id": "ARRAYRECT",
+  "displayName": "ARRAYRECT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BB3DA888-0C3A-4C68-A3ED-E0E528781205.htm",
+    "title": "ARRAYRECT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "arrayrect.command",
+      "title": "ARRAYRECT starts a row/column array capture",
+      "doc": "“将对象副本分配到任意行、列和层级的组合。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "ARRAYRECT",
+        "expectToolKey": "draw.arrayrect"
+      }
+    },
+    {
+      "id": "arrayrect.create",
+      "title": "A 2x2 array creates three copies of the selection",
+      "doc": "“将对象副本分配到任意行、列和层级的组合。”",
+      "check": {
+        "kind": "workflow",
+        "command": "ARRAYRECT",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "parameters": {
+          "arrayRows": 2,
+          "arrayColumns": 2,
+          "arrayRowSpacing": 50,
+          "arrayColumnSpacing": 50
+        },
+        "expectToolKey": "draw.arrayrect",
+        "confirm": true,
+        "expectedEntityDelta": 3,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

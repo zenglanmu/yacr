@@ -1,0 +1,25 @@
+{
+  "id": "DONUT",
+  "displayName": "DONUT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-46C0F9F2-6112-415C-AB2C-29EEE5984A6F.htm",
+    "title": "DONUT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "donut.create",
+      "title": "The typed DONUT form creates one filled ring",
+      "doc": "“创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。",
+      "check": {
+        "kind": "workflow",
+        "command": "DONUT",
+        "commandLine": "DONUT 0 0 2 4",
+        "expectedEntityDelta": 1,
+        "expectTool": "none",
+        "confirm": false
+      }
+    }
+  ]
+}

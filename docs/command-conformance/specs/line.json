@@ -25,7 +25,9 @@
       "check": {
         "kind": "prompt-text",
         "command": "LINE",
-        "patterns": ["specify\\s+(the\\s+)?first\\s+point"]
+        "patterns": [
+          "specify\\s+(the\\s+)?first\\s+point"
+        ]
       }
     },
     {
@@ -35,8 +37,15 @@
       "check": {
         "kind": "prompt-text",
         "command": "LINE",
-        "clicks": [[0.32, 0.34]],
-        "patterns": ["specify\\s+(the\\s+)?next\\s+point"]
+        "clicks": [
+          [
+            0.32,
+            0.34
+          ]
+        ],
+        "patterns": [
+          "specify\\s+(the\\s+)?next\\s+point"
+        ]
       }
     },
     {
@@ -46,8 +55,16 @@
       "check": {
         "kind": "prompt-text",
         "command": "LINE",
-        "clicks": [[0.32, 0.34]],
-        "patterns": ["\\bclose\\b", "\\bundo\\b"],
+        "clicks": [
+          [
+            0.32,
+            0.34
+          ]
+        ],
+        "patterns": [
+          "\\bclose\\b",
+          "\\bundo\\b"
+        ],
         "match": "all"
       }
     },
@@ -76,12 +93,26 @@
       "check": {
         "kind": "typed-coordinate",
         "command": "LINE",
-        "inputs": ["#4.0,6.75", "2,1"],
-        "expectedPoints": [1, 2],
+        "inputs": [
+          "#4.0,6.75",
+          "2,1"
+        ],
+        "expectedPoints": [
+          1,
+          2
+        ],
         "expectedEntity": {
-          "start": [4.0, 6.75, 0.0],
-          "end": [6.0, 7.75, 0.0],
-          "tolerance": 0.000001
+          "start": [
+            4.0,
+            6.75,
+            0.0
+          ],
+          "end": [
+            6.0,
+            7.75,
+            0.0
+          ],
+          "tolerance": 1e-06
         }
       }
     },
@@ -92,12 +123,26 @@
       "check": {
         "kind": "typed-coordinate",
         "command": "LINE",
-        "inputs": ["4.0,6.75", "@2,1"],
-        "expectedPoints": [1, 2],
+        "inputs": [
+          "4.0,6.75",
+          "@2,1"
+        ],
+        "expectedPoints": [
+          1,
+          2
+        ],
         "expectedEntity": {
-          "start": [4.0, 6.75, 0.0],
-          "end": [6.0, 7.75, 0.0],
-          "tolerance": 0.000001
+          "start": [
+            4.0,
+            6.75,
+            0.0
+          ],
+          "end": [
+            6.0,
+            7.75,
+            0.0
+          ],
+          "tolerance": 1e-06
         }
       }
     },
@@ -108,7 +153,16 @@
       "check": {
         "kind": "option-effect",
         "command": "LINE",
-        "clicks": [[0.32, 0.34], [0.54, 0.42]],
+        "clicks": [
+          [
+            0.32,
+            0.34
+          ],
+          [
+            0.54,
+            0.42
+          ]
+        ],
         "input": "C",
         "expectTool": "none",
         "minEntityDelta": 1
@@ -121,7 +175,16 @@
       "check": {
         "kind": "option-effect",
         "command": "LINE",
-        "clicks": [[0.32, 0.34], [0.54, 0.42]],
+        "clicks": [
+          [
+            0.32,
+            0.34
+          ],
+          [
+            0.54,
+            0.42
+          ]
+        ],
         "input": "U",
         "expectTool": "active",
         "expectPoints": 1,
@@ -135,7 +198,16 @@
       "check": {
         "kind": "preview-color",
         "command": "LINE",
-        "clicks": [[0.34, 0.36], [0.64, 0.56]]
+        "clicks": [
+          [
+            0.34,
+            0.36
+          ],
+          [
+            0.64,
+            0.56
+          ]
+        ]
       }
     },
     {
@@ -145,7 +217,16 @@
       "check": {
         "kind": "preview-color",
         "command": "LINE",
-        "clicks": [[0.34, 0.36], [0.64, 0.56]],
+        "clicks": [
+          [
+            0.34,
+            0.36
+          ],
+          [
+            0.64,
+            0.56
+          ]
+        ],
         "requireRed": true,
         "minRedShare": 0.55
       }
@@ -153,18 +234,55 @@
   ],
   "native": {
     "steps": [
-      { "command": "LINE", "wait": 700 },
-      { "assert": { "toolKey": "draw.line" } },
-      { "assert": { "promptContainsAny": ["指定第一个点", "Specify first point", "第一个点"] } },
-      { "click": [0.34, 0.40] },
-      { "assert": { "points": 1 } },
-      { "command": "#4.0,6.75", "wait": 600 },
-      { "assert": { "points": 2 } }
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.line"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "指定第一个点",
+            "Specify first point",
+            "第一个点"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.34,
+          0.4
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "command": "#4.0,6.75",
+        "wait": 600
+      },
+      {
+        "assert": {
+          "points": 2
+        }
+      }
     ],
     "visual": {
       "command": "LINE",
-      "first": [0.34, 0.40],
-      "second": [0.64, 0.56],
+      "first": [
+        0.34,
+        0.4
+      ],
+      "second": [
+        0.64,
+        0.56
+      ],
       "requireRed": true,
       "minPreviewPixels": 100
     }

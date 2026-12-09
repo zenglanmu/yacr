@@ -1,0 +1,22 @@
+{
+  "id": "TORUS",
+  "displayName": "TORUS",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F7F2E0D8-58D2-4068-BBC1-60740D1A024A.htm",
+    "title": "TORUS（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "torus.payload",
+      "title": "TORUS refuses the bare chrome line without a payload",
+      "doc": "“可以通过指定圆环体的圆心、半径或直径以及围绕圆环体的圆管的半径或直径创建圆环体”。本构建的圆环体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。",
+      "check": {
+        "kind": "payload-required",
+        "command": "TORUS",
+        "pattern": "torus\\.requires_points"
+      }
+    }
+  ]
+}

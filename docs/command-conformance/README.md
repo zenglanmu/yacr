@@ -261,7 +261,32 @@ eight accepted deep specs. A written spec is not evidence.
 
 They use the existing declarative check kinds. The modify specs reuse the
 `selection-command` transform branches (`copied`, `rotated`, `scaled`,
-`mirrored`, `offset`), which were added with the specs and are also **NOT RUN**.
+`mirrored`, `offset`). Native scenarios were authored for all 19 as well, using
+the generic `YACR_PROBE_CAD_SCRIPT_FILE` command/click/key/assert steps; they are
+**NOT RUN** too.
+
+A second authored batch covers the remaining interactive families:
+
+- Draw/annotation: `HATCH`, `DONUT`, `BOX`, `CYLINDER`, `CONE`, `SPHERE`,
+  `TORUS`, `WEDGE`
+- Modify/array: `ARRAYRECT`, `ARRAYPOLAR`, `TRIM`, `EXTEND`, `FILLET`,
+  `CHAMFER`
+- Blocks: `BLOCK`, `INSERT`
+
+`HATCH`, the arrays, the corner commands and the block commands use the new
+`workflow` check kind: setup geometry and the command still run through
+`#cad-command` and real pointer picks, and the typed parameters/text use the
+session's own `cad_set_tool_parameter` / `cad_set_tool_text` wire channel.
+`DONUT` uses its declared typed command line.
+
+The 3D primitives (`BOX`/`CYLINDER`/`CONE`/`SPHERE`/`TORUS`/`WEDGE`) take a
+structured `CommandPayload` (`Points`/`Solid`) at the command layer. The chrome
+command line does not carry that payload, so their specs use `payload-required`:
+they assert the stable `<name>.requires_points` refusal and an unchanged drawing.
+They are **carrier-boundary checks, not creation checks**; creation remains
+covered by the existing Rust/kernel contract tests, not this lane. The second
+batch is web-lane only: it has no native scenarios yet.
+
 When acceptance is requested, run the web lane first, then the native lane, then
 regenerate the catalog:
 

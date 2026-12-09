@@ -16,11 +16,14 @@
 > 逐条驱动真实浏览器 chrome 与 native Wayland 宿主（提示、动态输入/坐标输入、选项效果、
 > 预览颜色），并生成 `status.md`（Web 深检查）、`catalog-status.md`（981 条全量 smoke）
 > 与 `native-status.md`（native Wayland 深检查）。当前**已运行**深检查覆盖 `LINE`、`CIRCLE`、
-> `RECTANG`、`ARC`、`PLINE`、`DIMLINEAR`、`ERASE`、`MOVE`；另有 19 条已编写但**未运行**的
-> specs（`POLYGON`、`ELLIPSE`、`POINT`、`SPLINE`、`XLINE`、`RAY`、`TEXT`、`MTEXT`、
+> `RECTANG`、`ARC`、`PLINE`、`DIMLINEAR`、`ERASE`、`MOVE`；另有 35 条已编写但**未运行**的
+> specs（第一批 `POLYGON`、`ELLIPSE`、`POINT`、`SPLINE`、`XLINE`、`RAY`、`TEXT`、`MTEXT`、
 > `DIMALIGNED`、`DIMORDINATE`、`DIMANGULAR`、`DIMRADIUS`、`DIMDIAMETER`、`DIMCENTER`、
-> `COPY`、`ROTATE`、`SCALE`、`MIRROR`、`OFFSET`），只存在于
-> `docs/command-conformance/specs/` 和 README 的 Pending 节，**不计为已验收**。本文件仍是
+> `COPY`、`ROTATE`、`SCALE`、`MIRROR`、`OFFSET`；第二批 `HATCH`、`DONUT`、`BOX`、
+> `CYLINDER`、`CONE`、`SPHERE`、`TORUS`、`WEDGE`、`ARRAYRECT`、`ARRAYPOLAR`、`TRIM`、
+> `EXTEND`、`FILLET`、`CHAMFER`、`BLOCK`、`INSERT`），只存在于
+> `docs/command-conformance/specs/` 和 README 的 Pending 节，**不计为已验收**。3D 图元的
+> chrome 规格是 `<name>.requires_points` 载荷边界检查，不是创建检查。本文件仍是
 > **命令名覆盖**的唯一清单，两者不可互相替代。
 
 ## 数据来源

@@ -1,0 +1,63 @@
+{
+  "id": "ARRAYPOLAR",
+  "displayName": "ARRAYPOLAR",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6E74297-2CB3-4B1C-A07B-69CD08630052.htm",
+    "title": "ARRAYPOLAR（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "arraypolar.command",
+      "title": "ARRAYPOLAR starts a polar array capture",
+      "doc": "“以环形图案均匀分布对象副本。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "ARRAYPOLAR",
+        "expectToolKey": "draw.arraypolar"
+      }
+    },
+    {
+      "id": "arraypolar.create",
+      "title": "Four items around a centre create three copies",
+      "doc": "“将对象副本按环形图案均匀分布 ... 中心点”。",
+      "check": {
+        "kind": "workflow",
+        "command": "ARRAYPOLAR",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "parameters": {
+          "arrayItems": 4,
+          "arrayFillAngle": 360
+        },
+        "expectToolKey": "draw.arraypolar",
+        "clicks": [
+          [
+            0.5,
+            0.6
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 3,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

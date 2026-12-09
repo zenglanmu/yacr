@@ -73,6 +73,9 @@ def main() -> int:
         "POLYGON", "ELLIPSE", "POINT", "SPLINE", "XLINE", "RAY", "TEXT", "MTEXT",
         "DIMALIGNED", "DIMORDINATE", "DIMANGULAR", "DIMRADIUS", "DIMDIAMETER",
         "DIMCENTER", "COPY", "ROTATE", "SCALE", "MIRROR", "OFFSET",
+        "HATCH", "DONUT", "BOX", "CYLINDER", "CONE", "SPHERE", "TORUS", "WEDGE",
+        "ARRAYRECT", "ARRAYPOLAR", "TRIM", "EXTEND", "FILLET", "CHAMFER",
+        "BLOCK", "INSERT",
     }
     for required in sorted(required_specs):
         check(required in by_id, f"{required} spec is missing")
@@ -89,17 +92,50 @@ def main() -> int:
             for key in ("id", "title", "doc", "check"):
                 check(bool(requirement.get(key)), f"{spec['id']}.{requirement.get('id')}: missing {key}")
 
+
     spec_files = sorted(SPECS.glob("*.json"))
-    check(len(spec_files) >= 20, f"expected at least twenty spec files, got {len(spec_files)}")
+    check(len(spec_files) >= 40, f"expected at least forty spec files, got {len(spec_files)}")
     native_specs = []
     for spec_file in spec_files:
         data = json.loads(spec_file.read_text(encoding="utf-8"))
         if "native" in data:
             native_specs.append(data["id"])
-            check(isinstance(data["native"].get("steps"), list) and len(data["native"]["steps"]) > 0,
+            steps = data["native"].get("steps")
+            check(isinstance(steps, list) and len(steps) > 0,
                   f"{data['id']}: native.steps must be a non-empty list")
-    check({"LINE", "CIRCLE", "RECTANG", "ARC", "PLINE", "DIMLINEAR", "ERASE", "MOVE"} <= set(native_specs),
-          f"native scenarios missing for: {sorted({'LINE', 'CIRCLE', 'RECTANG', 'ARC', 'PLINE', 'DIMLINEAR', 'ERASE', 'MOVE'} - set(native_specs))}")
+            if isinstance(steps, list):
+                for index, step in enumerate(steps):
+                    check(any(key in step for key in (
+                        "command", "click", "move", "key", "wait", "resetBase",
+                        "rememberSelectionRow", "assert", "session",
+                    )), f"{data['id']}: native step {index} has no recognised action")
+                    for key in ("click", "move"):
+                        if key in step:
+                            check(isinstance(step[key], list) and len(step[key]) == 2,
+                                  f"{data['id']}: native step {index} {key} must be [x, y]")
+                    if "session" in step:
+                        action = step["session"]
+                        check(isinstance(action, dict) and isinstance(action.get("command"), str)
+                              and isinstance(action.get("args", {}), dict),
+                              f"{data['id']}: native step {index} session needs command/args")
+        for requirement in data["requirements"]:
+            check_body = requirement["check"]
+            if check_body.get("kind") == "workflow":
+                check(bool(check_body.get("command") or check_body.get("commandLine")),
+                      f"{data['id']}.{requirement['id']}: workflow needs command or commandLine")
+                check(any(key in check_body for key in ("expectedEntityDelta", "minEntityDelta", "expectTool")),
+                      f"{data['id']}.{requirement['id']}: workflow has no measured outcome")
+            if check_body.get("kind") == "payload-required":
+                check(bool(check_body.get("pattern")),
+                      f"{data['id']}.{requirement['id']}: payload-required needs a stable refusal pattern")
+    required_native_specs = {
+        "LINE", "CIRCLE", "RECTANG", "ARC", "PLINE", "DIMLINEAR", "ERASE", "MOVE",
+        "POLYGON", "ELLIPSE", "POINT", "SPLINE", "XLINE", "RAY", "TEXT", "MTEXT",
+        "DIMALIGNED", "DIMORDINATE", "DIMANGULAR", "DIMRADIUS", "DIMDIAMETER",
+        "DIMCENTER", "COPY", "ROTATE", "SCALE", "MIRROR", "OFFSET",
+    }
+    check(required_native_specs <= set(native_specs),
+          f"native scenarios missing for: {sorted(required_native_specs - set(native_specs))}")
 
     check(CATALOG_BUILDER.exists(), "catalog generator is missing")
     check(CATALOG.exists(), "docs/command-conformance/catalog.json is missing")

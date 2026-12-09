@@ -12,7 +12,11 @@
       "id": "pline.command",
       "title": "PLINE starts a connected polyline capture",
       "doc": "“创建二维多段线，它是由直线段和圆弧段组成的单个对象。”",
-      "check": { "kind": "start-tool", "command": "PLINE", "expectToolKey": "draw.polyline" }
+      "check": {
+        "kind": "start-tool",
+        "command": "PLINE",
+        "expectToolKey": "draw.polyline"
+      }
     },
     {
       "id": "pline.prompt.start",
@@ -21,7 +25,9 @@
       "check": {
         "kind": "prompt-text",
         "command": "PLINE",
-        "patterns": ["start\\s+point|指定起点|起点"]
+        "patterns": [
+          "start\\s+point|指定起点|起点"
+        ]
       }
     },
     {
@@ -31,8 +37,15 @@
       "check": {
         "kind": "prompt-text",
         "command": "PLINE",
-        "clicks": [[0.30, 0.34]],
-        "patterns": ["next\\s+point|下一点|指定下一点"]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ]
+        ],
+        "patterns": [
+          "next\\s+point|下一点|指定下一点"
+        ]
       }
     },
     {
@@ -43,7 +56,20 @@
         "kind": "create-mode",
         "command": "PLINE",
         "expectToolKey": "draw.polyline",
-        "clicks": [[0.30, 0.34], [0.54, 0.42], [0.60, 0.62]]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.54,
+            0.42
+          ],
+          [
+            0.6,
+            0.62
+          ]
+        ]
       }
     },
     {
@@ -53,22 +79,81 @@
       "check": {
         "kind": "preview-color",
         "command": "PLINE",
-        "clicks": [[0.30, 0.34], [0.54, 0.42]]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.54,
+            0.42
+          ]
+        ]
       }
     }
   ],
   "native": {
     "steps": [
-      { "command": "PLINE", "wait": 700 },
-      { "assert": { "toolKey": "draw.polyline" } },
-      { "assert": { "promptContainsAny": ["指定起点", "起点", "start point"] } },
-      { "click": [0.30, 0.34] },
-      { "assert": { "points": 1 } },
-      { "assert": { "promptContainsAny": ["指定下一点", "下一点", "next point"] } },
-      { "click": [0.54, 0.42] },
-      { "click": [0.60, 0.62] },
-      { "key": "Enter", "wait": 700 },
-      { "assert": { "toolNull": true, "entityDeltaMin": 1 } }
+      {
+        "command": "PLINE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.polyline"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "指定起点",
+            "起点",
+            "start point"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "指定下一点",
+            "下一点",
+            "next point"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.54,
+          0.42
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.62
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
     ]
   }
 }

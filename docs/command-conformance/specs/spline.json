@@ -97,5 +97,74 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "SPLINE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.spline"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "第一点",
+            "first point"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.28,
+          0.34
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.42,
+          0.48
+        ]
+      },
+      {
+        "click": [
+          0.56,
+          0.36
+        ]
+      },
+      {
+        "click": [
+          0.68,
+          0.52
+        ]
+      },
+      {
+        "assert": {
+          "points": 4
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

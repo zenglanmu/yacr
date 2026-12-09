@@ -29,5 +29,85 @@
         "distance": "20"
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.44
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "command": "OFFSET",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.offset"
+        }
+      },
+      {
+        "wait": 400,
+        "session": {
+          "command": "cad_tool_value",
+          "args": {
+            "number": 20
+          }
+        }
+      },
+      {
+        "click": [
+          0.4,
+          0.39
+        ]
+      },
+      {
+        "click": [
+          0.48,
+          0.44
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 1
+        }
+      }
+    ]
+  }
 }

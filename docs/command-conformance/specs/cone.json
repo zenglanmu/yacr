@@ -1,0 +1,22 @@
+{
+  "id": "CONE",
+  "displayName": "CONE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm",
+    "title": "CONE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "cone.payload",
+      "title": "CONE refuses the bare chrome line without a payload",
+      "doc": "“创建三维实体圆锥体 ... 指定底面圆心、半径或直径和高度”。本构建的圆锥体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。",
+      "check": {
+        "kind": "payload-required",
+        "command": "CONE",
+        "pattern": "cone\\.requires_points"
+      }
+    }
+  ]
+}

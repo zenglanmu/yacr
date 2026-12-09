@@ -47,5 +47,51 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "POINT",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.point"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "指定点",
+            "point"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.4,
+          0.4
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

@@ -12,7 +12,11 @@
       "id": "dimlinear.command",
       "title": "DIMLINEAR starts its three-pick capture",
       "doc": "“创建线性标注 … 第一条和第二条尺寸界线的原点 … 尺寸线位置”.",
-      "check": { "kind": "start-tool", "command": "DIMLINEAR", "expectToolKey": "draw.dimlinear" }
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMLINEAR",
+        "expectToolKey": "draw.dimlinear"
+      }
     },
     {
       "id": "dimlinear.prompt.first",
@@ -21,7 +25,9 @@
       "check": {
         "kind": "prompt-text",
         "command": "DIMLINEAR",
-        "patterns": ["first\\s+extension|第一条尺寸界线|指定第一条"]
+        "patterns": [
+          "first\\s+extension|第一条尺寸界线|指定第一条"
+        ]
       }
     },
     {
@@ -31,8 +37,19 @@
       "check": {
         "kind": "prompt-text",
         "command": "DIMLINEAR",
-        "clicks": [[0.30, 0.34], [0.58, 0.40]],
-        "patterns": ["dimension\\s+line\\s+location|尺寸线位置|指定尺寸线位置"]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.58,
+            0.4
+          ]
+        ],
+        "patterns": [
+          "dimension\\s+line\\s+location|尺寸线位置|指定尺寸线位置"
+        ]
       }
     },
     {
@@ -43,7 +60,20 @@
         "kind": "create-mode",
         "command": "DIMLINEAR",
         "expectToolKey": "draw.dimlinear",
-        "clicks": [[0.30, 0.34], [0.58, 0.40], [0.44, 0.58]]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.58,
+            0.4
+          ],
+          [
+            0.44,
+            0.58
+          ]
+        ]
       }
     },
     {
@@ -53,21 +83,76 @@
       "check": {
         "kind": "preview-color",
         "command": "DIMLINEAR",
-        "clicks": [[0.30, 0.34], [0.58, 0.40]]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.58,
+            0.4
+          ]
+        ]
       }
     }
   ],
   "native": {
     "steps": [
-      { "command": "DIMLINEAR", "wait": 700 },
-      { "assert": { "toolKey": "draw.dimlinear" } },
-      { "assert": { "promptContainsAny": ["第一条尺寸界线", "指定第一条", "first extension"] } },
-      { "click": [0.30, 0.34] },
-      { "click": [0.58, 0.40] },
-      { "assert": { "promptContainsAny": ["尺寸线位置", "指定尺寸线位置", "dimension line location"] } },
-      { "click": [0.44, 0.58] },
-      { "key": "Enter", "wait": 700 },
-      { "assert": { "toolNull": true, "entityDeltaMin": 1 } }
+      {
+        "command": "DIMLINEAR",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimlinear"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "第一条尺寸界线",
+            "指定第一条",
+            "first extension"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "click": [
+          0.58,
+          0.4
+        ]
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "尺寸线位置",
+            "指定尺寸线位置",
+            "dimension line location"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.44,
+          0.58
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
     ]
   }
 }

@@ -12,7 +12,11 @@
       "id": "arc.command",
       "title": "ARC starts the default three-point capture",
       "doc": "“使用圆弧周线上的三个指定点绘制圆弧。第一个点 (1) 为起点。”",
-      "check": { "kind": "start-tool", "command": "ARC", "expectToolKey": "draw.arc" }
+      "check": {
+        "kind": "start-tool",
+        "command": "ARC",
+        "expectToolKey": "draw.arc"
+      }
     },
     {
       "id": "arc.prompt.start",
@@ -21,7 +25,9 @@
       "check": {
         "kind": "prompt-text",
         "command": "ARC",
-        "patterns": ["start\\s+point|指定圆弧的起点|起点"]
+        "patterns": [
+          "start\\s+point|指定圆弧的起点|起点"
+        ]
       }
     },
     {
@@ -31,8 +37,15 @@
       "check": {
         "kind": "prompt-text",
         "command": "ARC",
-        "clicks": [[0.34, 0.36]],
-        "patterns": ["second\\s+point|第二点|指定第二个点"]
+        "clicks": [
+          [
+            0.34,
+            0.36
+          ]
+        ],
+        "patterns": [
+          "second\\s+point|第二点|指定第二个点"
+        ]
       }
     },
     {
@@ -43,7 +56,20 @@
         "kind": "create-mode",
         "command": "ARC",
         "expectToolKey": "draw.arc",
-        "clicks": [[0.34, 0.36], [0.64, 0.48], [0.46, 0.62]]
+        "clicks": [
+          [
+            0.34,
+            0.36
+          ],
+          [
+            0.64,
+            0.48
+          ],
+          [
+            0.46,
+            0.62
+          ]
+        ]
       }
     },
     {
@@ -53,21 +79,72 @@
       "check": {
         "kind": "preview-color",
         "command": "ARC",
-        "clicks": [[0.34, 0.36], [0.64, 0.48]]
+        "clicks": [
+          [
+            0.34,
+            0.36
+          ],
+          [
+            0.64,
+            0.48
+          ]
+        ]
       }
     }
   ],
   "native": {
     "steps": [
-      { "command": "ARC", "wait": 700 },
-      { "assert": { "toolKey": "draw.arc" } },
-      { "assert": { "promptContainsAny": ["指定圆弧的起点", "起点", "start point"] } },
-      { "click": [0.34, 0.36] },
-      { "assert": { "points": 1 } },
-      { "click": [0.64, 0.48] },
-      { "click": [0.46, 0.62] },
-      { "key": "Enter", "wait": 700 },
-      { "assert": { "toolNull": true, "entityDeltaMin": 1 } }
+      {
+        "command": "ARC",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.arc"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "指定圆弧的起点",
+            "起点",
+            "start point"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.34,
+          0.36
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.64,
+          0.48
+        ]
+      },
+      {
+        "click": [
+          0.46,
+          0.62
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
     ]
   }
 }

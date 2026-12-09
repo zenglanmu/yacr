@@ -1,0 +1,94 @@
+{
+  "id": "CHAMFER",
+  "displayName": "CHAMFER",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm",
+    "title": "CHAMFER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "chamfer.command",
+      "title": "CHAMFER starts a two-object chamfer capture",
+      "doc": "“在两个二维对象的边之间创建倒角。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "CHAMFER",
+        "expectToolKey": "draw.chamfer"
+      }
+    },
+    {
+      "id": "chamfer.prompt.first",
+      "title": "The prompt asks for the first line",
+      "doc": "“选择第一条直线或 [放弃(U)/多段线(P)/距离(D)/角度(A)/修剪(T)/方式(E)/多个(M)]”。",
+      "check": {
+        "kind": "prompt-text",
+        "command": "CHAMFER",
+        "patterns": [
+          "first line|第一条直线|select first|距离|distance"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "chamfer.create",
+      "title": "Two positive distances insert one bevel segment",
+      "doc": "“倒角使用成角的直线连接两个二维对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "CHAMFER",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.4
+              ],
+              [
+                0.65,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.5,
+                0.25
+              ],
+              [
+                0.5,
+                0.65
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "parameters": {
+          "chamferDistanceA": 8,
+          "chamferDistanceB": 8
+        },
+        "expectToolKey": "draw.chamfer",
+        "clicks": [
+          [
+            0.35,
+            0.4
+          ],
+          [
+            0.5,
+            0.55
+          ]
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

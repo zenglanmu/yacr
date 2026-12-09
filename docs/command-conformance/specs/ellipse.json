@@ -93,5 +93,73 @@
         ]
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "ELLIPSE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.ellipse"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "轴端点",
+            "axis"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.3,
+          0.38
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.58,
+          0.38
+        ]
+      },
+      {
+        "assert": {
+          "points": 2
+        }
+      },
+      {
+        "click": [
+          0.44,
+          0.52
+        ]
+      },
+      {
+        "assert": {
+          "points": 3
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

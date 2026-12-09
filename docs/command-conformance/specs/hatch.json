@@ -1,0 +1,65 @@
+{
+  "id": "HATCH",
+  "displayName": "HATCH",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm",
+    "title": "HATCH（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "hatch.command",
+      "title": "HATCH starts a boundary-fill capture",
+      "doc": "“使用填充图案、实体填充或渐变填充来填充封闭区域或选定对象。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "HATCH",
+        "expectToolKey": "draw.hatch"
+      }
+    },
+    {
+      "id": "hatch.prompt.boundary",
+      "title": "The prompt asks for boundary objects or an internal point",
+      "doc": "“添加:拾取点 根据围绕指定点构成封闭区域的现有对象来确定边界。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "HATCH",
+        "patterns": [
+          "boundary|边界|select objects|选择对象"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "hatch.create",
+      "title": "A selected closed boundary creates one hatch",
+      "doc": "“选择封闭区域的边界对象 ... 填充封闭区域或选定对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "HATCH",
+        "setup": [
+          {
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle",
+            "clicks": [
+              [
+                0.42,
+                0.4
+              ]
+            ],
+            "value": "2",
+            "selectAll": true
+          }
+        ],
+        "parameters": {
+          "hatchPatternType": 0
+        },
+        "expectToolKey": "draw.hatch",
+        "confirm": true,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

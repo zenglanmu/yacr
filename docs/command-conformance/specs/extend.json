@@ -1,0 +1,90 @@
+{
+  "id": "EXTEND",
+  "displayName": "EXTEND",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm",
+    "title": "EXTEND（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "extend.command",
+      "title": "EXTEND starts a target/boundary extend capture",
+      "doc": "“延伸对象以适合其他对象的边。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "EXTEND",
+        "expectToolKey": "draw.extend"
+      }
+    },
+    {
+      "id": "extend.prompt.target",
+      "title": "The prompt asks for an object to extend",
+      "doc": "“选择要延伸的对象 ... 所有对象都自动用作边界边。”",
+      "check": {
+        "kind": "prompt-text",
+        "command": "EXTEND",
+        "patterns": [
+          "target|延伸|boundary|边界|object|对象"
+        ],
+        "match": "all"
+      }
+    },
+    {
+      "id": "extend.create",
+      "title": "A target line is extended to the picked boundary",
+      "doc": "“延伸对象以适合其他对象的边 ... 选择要延伸的对象”",
+      "check": {
+        "kind": "workflow",
+        "command": "EXTEND",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.5
+              ],
+              [
+                0.45,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.65,
+                0.25
+              ],
+              [
+                0.65,
+                0.75
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "expectToolKey": "draw.extend",
+        "clicks": [
+          [
+            0.43,
+            0.5
+          ],
+          [
+            0.65,
+            0.35
+          ]
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

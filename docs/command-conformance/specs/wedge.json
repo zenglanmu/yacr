@@ -1,0 +1,22 @@
+{
+  "id": "WEDGE",
+  "displayName": "WEDGE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm",
+    "title": "WEDGE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "wedge.payload",
+      "title": "WEDGE refuses the bare chrome line without a payload",
+      "doc": "“创建三维实体楔体 ... 第一角点 ... 另一角点 ... 长度”。本构建的楔体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。",
+      "check": {
+        "kind": "payload-required",
+        "command": "WEDGE",
+        "pattern": "wedge\\.requires_points"
+      }
+    }
+  ]
+}

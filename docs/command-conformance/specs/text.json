@@ -68,5 +68,57 @@
         "minEntityDelta": 1
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.text"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "起点",
+            "insertion point",
+            "start point"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.4,
+          0.42
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "wait": 400,
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Hello"
+          }
+        }
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
 }

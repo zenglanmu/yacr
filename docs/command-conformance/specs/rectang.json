@@ -12,7 +12,11 @@
       "id": "rectang.command",
       "title": "RECTANG starts a rectangular-polyline capture",
       "doc": "“创建矩形多段线 … 指定第一个角点”.",
-      "check": { "kind": "start-tool", "command": "RECTANG", "expectToolKey": "draw.rectang" }
+      "check": {
+        "kind": "start-tool",
+        "command": "RECTANG",
+        "expectToolKey": "draw.rectang"
+      }
     },
     {
       "id": "rectang.prompt.first",
@@ -21,7 +25,9 @@
       "check": {
         "kind": "prompt-text",
         "command": "RECTANG",
-        "patterns": ["first\\s+corner|指定第一个角点|第一个角点"]
+        "patterns": [
+          "first\\s+corner|指定第一个角点|第一个角点"
+        ]
       }
     },
     {
@@ -32,7 +38,16 @@
         "kind": "create-mode",
         "command": "RECTANG",
         "expectToolKey": "draw.rectang",
-        "clicks": [[0.30, 0.34], [0.62, 0.56]]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.62,
+            0.56
+          ]
+        ]
       }
     },
     {
@@ -42,20 +57,66 @@
       "check": {
         "kind": "preview-color",
         "command": "RECTANG",
-        "clicks": [[0.30, 0.34], [0.62, 0.56]]
+        "clicks": [
+          [
+            0.3,
+            0.34
+          ],
+          [
+            0.62,
+            0.56
+          ]
+        ]
       }
     }
   ],
   "native": {
     "steps": [
-      { "command": "RECTANG", "wait": 700 },
-      { "assert": { "toolKey": "draw.rectang" } },
-      { "assert": { "promptContainsAny": ["指定第一个角点", "第一个角点", "first corner"] } },
-      { "click": [0.30, 0.34] },
-      { "assert": { "points": 1 } },
-      { "click": [0.62, 0.56] },
-      { "key": "Enter", "wait": 700 },
-      { "assert": { "toolNull": true, "entityDeltaMin": 1 } }
+      {
+        "command": "RECTANG",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.rectang"
+        }
+      },
+      {
+        "assert": {
+          "promptContainsAny": [
+            "指定第一个角点",
+            "第一个角点",
+            "first corner"
+          ]
+        }
+      },
+      {
+        "click": [
+          0.3,
+          0.34
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "click": [
+          0.62,
+          0.56
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
     ]
   }
 }
