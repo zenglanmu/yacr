@@ -40,4 +40,27 @@ async function readLayers(page) {
   return { ok: true, layers, active: value.active ?? null };
 }
 
-module.exports = { invokeSession, readLayers };
+//
+/// The `expectLayerCount` / `expectLayers` assertions over one `cad_layers`
+/// read. A missing row fails the named expectation instead of being skipped.
+function layerAssertions(check, layersAfter) {
+  const checks = [];
+  if (check.expectLayerCount !== undefined) {
+    checks.push(Array.isArray(layersAfter) && layersAfter.length === check.expectLayerCount);
+  }
+  for (const [name, expected] of Object.entries(check.expectLayers ?? {})) {
+    const row = Array.isArray(layersAfter)
+      ? layersAfter.find(layer => layer.name === name) ?? null
+      : null;
+    if (row === null) {
+      checks.push(false);
+      continue;
+    }
+    for (const [key, value] of Object.entries(expected ?? {})) {
+      checks.push(JSON.stringify(row[key]) === JSON.stringify(value));
+    }
+  }
+  return checks;
+}
+
+module.exports = { invokeSession, readLayers, layerAssertions };

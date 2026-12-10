@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T19:54:13.933Z",
-  "commit": "1cda8feaa3498db142237f15b7e86d7699d4c245",
+  "generatedAt": "2026-12-10T21:40:24.624Z",
+  "commit": "0d8d1185451da63fbd4e61058388f930d1eac537",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -62,9 +62,12 @@
       "JOIN",
       "JUSTIFYTEXT",
       "LAYCUR",
+      "LAYDEL",
       "LAYERSTATE",
       "LAYFRZ",
       "LAYLCK",
+      "LAYMCH",
+      "LAYMRG",
       "LAYOFF",
       "LAYOUT",
       "LAYULK",
@@ -135,8 +138,8 @@
     ]
   },
   "summary": {
-    "total": 855,
-    "pass": 855,
+    "total": 852,
+    "pass": 852,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
@@ -147,8 +150,8 @@
         "blocked": 0
       },
       "完整实现": {
-        "total": 130,
-        "pass": 130,
+        "total": 127,
+        "pass": 127,
         "fail": 0,
         "blocked": 0
       },
@@ -8799,27 +8802,6 @@
       "error": null
     },
     {
-      "id": "LAYDEL",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYDEL",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"laydel.selection: LAYDEL needs at least one selected object in model space or a paper-space layout\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "-LAYER",
       "projectStatus": "已实现",
       "chromeLocal": false,
@@ -9049,27 +9031,6 @@
       "error": null
     },
     {
-      "id": "LAYMCH",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYMCH",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"laymch.selection: LAYMCH needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "LAYMCUR",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -9101,27 +9062,6 @@
       },
       "observed": {
         "command": "-LAYMRG",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"laymrg.selection: LAYMRG needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "LAYMRG",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYMRG",
         "expected": "admitted",
         "projectStatus": "完整实现",
         "resetFreshAccepted": true,

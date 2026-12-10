@@ -1,0 +1,104 @@
+{
+  "id": "BOMCOLUMN",
+  "displayName": "BOMCOLUMN",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-71111111-1111-2222-3333-444444444444.htm",
+    "title": "BOMCOLUMN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "bomcolumn.add",
+      "title": "BOMCOLUMN ADD defines an extra column",
+      "doc": "“定义文档级额外 BOM 列。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BOMCOLUMN",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "text": "B1"
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.6,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.6
+              ],
+              [
+                0.75,
+                0.6
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "MAKEDRAWING"
+          },
+          {
+            "sessionCommand": "DRAWBOM"
+          }
+        ],
+        "sessionCommand": "BOMCOLUMN ADD DESCRIPTION Description",
+        "confirm": false,
+        "expectTool": "none",
+        "expectStatusChanged": [
+          "drawingBom"
+        ],
+        "expectStatus": {
+          "drawingBom.extraColumns.0.key": "DESCRIPTION"
+        },
+        "expectStatusLength": {
+          "drawingBom.extraColumns": 1
+        },
+        "minEntityDelta": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "id": "LAYMRG",
+  "displayName": "LAYMRG",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D66940F-EC67-4DEC-89BC-82B887EABD6E.htm",
+    "title": "LAYMRG（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "laymrg.merge",
+      "title": "LAYMRG merges the selected object layer into the current layer",
+      "doc": "“将选定图层合并为一个目标图层，并从图形中将它们删除。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYMRG",
+        "confirm": true,
+        "expectTool": "none",
+        "setup": [
+          {
+            "session": {
+              "command": "cad_create_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "0"
+              }
+            }
+          },
+          {
+            "command": "SELECTALL",
+            "selectAll": true
+          }
+        ],
+        "expectedEntityDelta": 0,
+        "expectLayerCount": 1
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_create_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "0"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LAYMRG",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerCount": 1,
+          "layerAbsent": [
+            "A"
+          ]
+        }
+      }
+    ]
+  }
+}

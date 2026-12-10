@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T18:38:07.125Z",
+  "generatedAt": "2026-12-10T20:48:22.598Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -2246,6 +2246,78 @@
       ]
     },
     {
+      "id": "LAYDEL",
+      "displayName": "LAYDEL",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A24D1310-E176-4A1E-943C-47211C07F94A.htm",
+        "title": "LAYDEL（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "laydel.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "laydel.js",
+            "log": "laydel.log"
+          }
+        },
+        {
+          "id": "laydel.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": -1,
+            "layerCount": 1,
+            "layerAbsent": [
+              "A"
+            ]
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 0
+              }
+            },
+            {
+              "id": "layerCount",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "layerAbsent:A",
+              "ok": true,
+              "observed": "A"
+            }
+          ],
+          "evidence": {
+            "script": "laydel.js",
+            "log": "laydel.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "LAYERSTATE",
       "displayName": "LAYERSTATE",
       "official": {
@@ -2479,6 +2551,157 @@
           "evidence": {
             "script": "laylck.js",
             "log": "laylck.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYMCH",
+      "displayName": "LAYMCH",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-73F158B0-8401-4CAE-9204-94C36DF6D409.htm",
+        "title": "LAYMCH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "laymch.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 2
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "laymch.js",
+            "log": "laymch.log"
+          }
+        },
+        {
+          "id": "laymch.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowEquals": {
+              "key": "layer",
+              "value": "A (1)"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "selectionRowEquals",
+              "ok": true,
+              "observed": {
+                "key": "layer",
+                "value": "A (1)",
+                "group": "entity",
+                "mixed": false,
+                "editable": true,
+                "kind": "enum",
+                "options": [
+                  "0",
+                  "A",
+                  "B"
+                ]
+              }
+            }
+          ],
+          "evidence": {
+            "script": "laymch.js",
+            "log": "laymch.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYMRG",
+      "displayName": "LAYMRG",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D66940F-EC67-4DEC-89BC-82B887EABD6E.htm",
+        "title": "LAYMRG（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "laymrg.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "laymrg.js",
+            "log": "laymrg.log"
+          }
+        },
+        {
+          "id": "laymrg.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerCount": 1,
+            "layerAbsent": [
+              "A"
+            ]
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "layerCount",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "layerAbsent:A",
+              "ok": true,
+              "observed": "A"
+            }
+          ],
+          "evidence": {
+            "script": "laymrg.js",
+            "log": "laymrg.log"
           }
         }
       ]

@@ -232,6 +232,17 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     LOOKAROUND_SELECTOR,
     // `TEXT3D <x> <y> <z> <height> <extrusion> <text>`: one extruded glyph mesh.
     TEXT3D_SELECTOR,
+    // The drawing-BOM row/column/template edits. The application owns the
+    // payload; without these rows the gate refuses the BOM panel's own
+    // `BOMSET <item> QTY <n>` / `BOMDELETE <item>` command strings.
+    "BOMSET",
+    "BOMDELETE",
+    "BOMCOLUMN",
+    "BOMDERIVED",
+    "BOMTEMPLATE",
+    "BOMTEMPLATESAVE",
+    "BOMTEMPLATEAPPLY",
+    "BOMTEMPLATEDELETE",
     // `PROTRACTOR GUIDE`: the reference tool's guide mode, refused by name (no
     // guide model); the bare selector stays a measurement selector.
     PROTRACTOR_SELECTOR,

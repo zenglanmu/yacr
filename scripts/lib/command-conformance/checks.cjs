@@ -12,7 +12,7 @@
 
 const path = require('node:path');
 
-const { invokeSession, readLayers } = require('./invoke.cjs');
+const { invokeSession, readLayers, layerAssertions } = require('./invoke.cjs');
 
 const {
   callShellCommand,
@@ -536,7 +536,15 @@ async function workflow(page, ctx, check) {
   }
   if (check.confirm !== false) await confirmWithEnter(page, Math.min(ctx.timeout, 6000));
   await sleep(400);
-  const after = await readStatus(page);
+  let after = await readStatus(page);
+  if (Array.isArray(check.postSelectEntities)) {
+    const result = await invokeSession(page, 'cad_select_entities', { entityIds: check.postSelectEntities });
+    if (!result.ok) {
+      return fail({ postSelectEntities: true }, { ...observed, error: result.error ?? null });
+    }
+    await sleep(300);
+    after = await readStatus(page);
+  }
   const delta = (after?.entityCount ?? 0) - beforeCount;
   observed.entityCountBefore = beforeCount;
   observed.entityCountAfter = after?.entityCount ?? null;
@@ -617,6 +625,12 @@ async function workflow(page, ctx, check) {
     checks.push(selectionRowBefore !== null && selectionRowAfter !== null
       && selectionRowBefore !== selectionRowAfter);
   }
+  if (check.expectSelectionRow !== undefined) {
+    const row = (after?.selection?.rows ?? [])
+      .find(item => item.key === check.expectSelectionRow.key) ?? null;
+    checks.push(row !== null
+      && String(row.value) === String(check.expectSelectionRow.value));
+  }
   if (check.expectAlertPattern !== undefined) {
     checks.push(observed.alerts.some(text => new RegExp(check.expectAlertPattern, 'i').test(text)));
   }
@@ -624,21 +638,7 @@ async function workflow(page, ctx, check) {
     checks.push(typeof observed.error === 'string'
       && new RegExp(check.expectErrorPattern, 'i').test(observed.error));
   }
-  if (check.expectLayerCount !== undefined) {
-    checks.push(Array.isArray(layersAfter) && layersAfter.length === check.expectLayerCount);
-  }
-  for (const [name, expected] of Object.entries(check.expectLayers ?? {})) {
-    const row = Array.isArray(layersAfter)
-      ? layersAfter.find(layer => layer.name === name) ?? null
-      : null;
-    if (row === null) {
-      checks.push(false);
-      continue;
-    }
-    for (const [key, value] of Object.entries(expected ?? {})) {
-      checks.push(sameJson(row[key], value));
-    }
-  }
+  checks.push(...layerAssertions(check, layersAfter));
   if (check.expectCanvasChanged === true) {
     checks.push(canvasAnalysis !== null && canvasAnalysis.ok === true
       && canvasAnalysis.changedPixels >= (check.minChangedPixels ?? 20));

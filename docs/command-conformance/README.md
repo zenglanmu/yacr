@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **855 smoke rows, 855 PASS,
-0 FAIL, 0 BLOCKED** (the 126 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 126.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **852 smoke rows, 852 PASS,
+0 FAIL, 0 BLOCKED** (the 133 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 133.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **74 scenarios, 71 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **77 scenarios, 74 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -200,12 +200,12 @@ The three partials are prompt-text gaps only; their creation checks pass:
 | `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
 | `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The full run and PNG evidence are in `native-status.json`. The 52 specs
+The full run and PNG evidence are in `native-status.json`. The 56 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 126 commands.**
+**Deep behaviour specs: 133 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -226,10 +226,11 @@ outside this native set are **web-lane only** for now.
   `TCOUNT`, `TXTEXP`, `TABLE`, `LAYOUT`, `MVIEW`, `GRADIENT`, `SETBYLAYER`,
   `CENTERMARK`, `CENTERLINE`, `DIMREASSOC`, `TABLEDIT`, `MATCHCELL`, `NEWVIEW`,
   `ATTDEF`, `ATTEDIT`, `LAYOFF`, `LAYFRZ`, `LAYLCK`, `LAYULK`, `LAYCUR`,
-  `LAYERSTATE`
+  `LAYERSTATE`, `LAYDEL`, `LAYMCH`, `LAYMRG`, `BOMSET`, `BOMDELETE`,
+  `BOMCOLUMN`, `BOMTEMPLATE`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 115 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 122 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -318,6 +319,14 @@ selection row's `layer`, and `LAYERSTATE` saves a real `off` table row, mutates
 it, and restores it. `ATTEDIT` is web-only because its observable effect is the
 rendered attribute text (canvas diff); `DIMOVERRIDE` now also asserts a canvas
 change so the override is not only an entity-count no-op.
+The drawing-BOM edits are measured through `cad_status.drawingBom`:
+`BOMSET 1 QTY 5` changes a row quantity, `BOMDELETE 1` removes a row and
+renumbers the rest, `BOMCOLUMN ADD` adds a document column, and
+`BOMTEMPLATE HEADER ITEM NUMBER` rewrites the header. The wire gate did not
+admit the typed BOM selectors, so the BOM panel's own command strings were
+refused with `unsupported CAD command`; the selectors are now in
+`ARGUMENT_SELECTORS`. The BOM specs stay **web-lane only** until the native
+read-back reliably observes an edit applied after the command.
 `DIMREASSOC` is counted as a **guard** deep check: the build clears the stored
 text override on selected dimensions, but the web carrier cannot render the
 restored measured text after the override (the post-commit text-shaping sync

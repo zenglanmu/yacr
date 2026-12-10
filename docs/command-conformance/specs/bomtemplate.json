@@ -1,0 +1,101 @@
+{
+  "id": "BOMTEMPLATE",
+  "displayName": "BOMTEMPLATE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-72111111-1111-2222-3333-444444444444.htm",
+    "title": "BOMTEMPLATE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "bomtemplate.header",
+      "title": "BOMTEMPLATE changes a header label",
+      "doc": "“修改三个表头、列宽与字高。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BOMTEMPLATE",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "text": "B1"
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.6,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.6
+              ],
+              [
+                0.75,
+                0.6
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "MAKEDRAWING"
+          },
+          {
+            "sessionCommand": "DRAWBOM"
+          }
+        ],
+        "sessionCommand": "BOMTEMPLATE HEADER ITEM NUMBER",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectStatusChanged": [
+          "drawingBom"
+        ],
+        "expectStatus": {
+          "drawingBom.headers.0": "NUMBER"
+        }
+      }
+    }
+  ]
+}

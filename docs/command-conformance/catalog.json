@@ -5619,7 +5619,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Deletes all objects on a layer and purges the layer.",
       "projectNote": "选择式（模型空间或任一图纸布局的顶层实体均可作为输入；块内成员/子元素按 `laydel.block_space` 拒绝）：删除选中对象所在层在模型空间、每个图纸布局与每个块定义内的全部实体（单一 `entities` 表按 `layer` 过滤；块成员删除走 ERASE 同一路径），并剪除各图纸视口的该层 `layer_overrides` 键；当前层/`0` 层拒绝，锁定层由数据库以 `layer.locked` 拒绝且不发布；实体补丁、布局补丁与层行一条事务/一步撤销，重做再次删除。会话层状态不重写。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5775,7 +5775,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Changes the layer of a selected object to match the destination layer.",
       "projectNote": "选择式：第一个选中对象的图层为目标，其余顶层对象（模型空间/图纸布局，含顶层 INSERT）移入（一条事务/一步撤销）；空选择/<2 对象/嵌套块成员/块定义成员/子图元按名拒绝；无交互 Select objects",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5811,7 +5811,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Merges selected layers into a target layer, removing them from the drawing.",
       "projectNote": "选择式：选中对象的层合并到当前层（重写模型/图纸/块内实体 + 删除源层行 + 剪除各图纸视口该层覆盖键），实体/布局/层行一条事务/一步撤销；当前层与 `0` 层不能作源；目标固定为当前层（声明的偏离）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

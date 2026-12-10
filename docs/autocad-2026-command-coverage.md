@@ -15,9 +15,9 @@
 > **行为级官方文档核验**是另一条通道：`docs/command-conformance/` 用官方命令参考
 > 逐条驱动真实浏览器 chrome 与 native Wayland 宿主（提示、动态输入/坐标输入、选项效果、
 > 预览颜色），并生成 `status.md`（Web 深检查）、`catalog-status.md`（981 条全量 smoke）
-> 与 `native-status.md`（native Wayland 深检查）。当前 **126 条**深检查已运行：Web **115 全 PASS /
-> 11 PARTIAL / 0 BLOCKED**，native（74 条场景）**71 PASS / 3 PARTIAL / 0 BLOCKED**；全量 smoke
-> **855/855 PASS**。`ATTDEF` 已在空白文档通过：`New` 会安装文档化的 `STANDARD` 文字样式（`StyleId(0)`），空白 STYLE 表不再为空；修复由 `attdef_writes_on_a_blank_document_that_carries_the_standard_style` 回归测试固定。剩余 PARTIAL 都是提示词/方法词缺口（`CHAMFER`、`DIMANGULAR`、`ELLIPSE`、
+> 与 `native-status.md`（native Wayland 深检查）。当前 **133 条**深检查已运行：Web **122 全 PASS /
+> 11 PARTIAL / 0 BLOCKED**，native（77 条场景）**74 PASS / 3 PARTIAL / 0 BLOCKED**；全量 smoke
+> **852/852 PASS**。`ATTDEF` 已在空白文档通过：`New` 会安装文档化的 `STANDARD` 文字样式（`StyleId(0)`），空白 STYLE 表不再为空；修复由 `attdef_writes_on_a_blank_document_that_carries_the_standard_style` 回归测试固定。剩余 PARTIAL 都是提示词/方法词缺口（`CHAMFER`、`DIMANGULAR`、`ELLIPSE`、
 > `EXTEND`、`FILLET`、`POLYGON`、`SPLINE`、`TEXT`、`TRIM`、`TEXTEDIT`、`TEXTFIT`）。3D 图元的 chrome 规格是
 > `<name>.requires_points` 载荷边界检查，不是创建检查；创建仍由既有 Rust/kernel 契约测试覆盖。
 > 本文件仍是**命令名覆盖**的唯一清单，两者不可互相替代。

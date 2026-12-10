@@ -1,0 +1,136 @@
+{
+  "id": "BOMDELETE",
+  "displayName": "BOMDELETE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-70111111-1111-2222-3333-444444444444.htm",
+    "title": "BOMDELETE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "bomdelete.row",
+      "title": "BOMDELETE removes the named BOM row",
+      "doc": "“删除 BOM 行并重新编号。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BOMDELETE",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.35
+              ],
+              [
+                0.5,
+                0.35
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.5,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "selectEntities": [
+              1
+            ]
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.35
+              ]
+            ],
+            "text": "B1"
+          },
+          {
+            "selectEntities": [
+              2
+            ]
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.5
+              ]
+            ],
+            "text": "B2"
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.45,
+                0.35
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "INSERT B2",
+            "clicks": [
+              [
+                0.45,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.65
+              ],
+              [
+                0.75,
+                0.65
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "MAKEDRAWING"
+          },
+          {
+            "sessionCommand": "DRAWBOM"
+          }
+        ],
+        "sessionCommand": "BOMDELETE 1",
+        "confirm": false,
+        "expectTool": "none",
+        "expectStatusChanged": [
+          "drawingBom"
+        ],
+        "expectStatus": {
+          "drawingBom.rows.0.part": "B2"
+        },
+        "maxEntityDelta": -1
+      }
+    }
+  ]
+}
