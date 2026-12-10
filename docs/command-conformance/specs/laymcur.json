@@ -1,0 +1,160 @@
+{
+  "id": "LAYMCUR",
+  "displayName": "LAYMCUR",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E44FA50E-DB98-48C4-AE6B-052ED7287497.htm",
+    "title": "LAYMCUR（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "laymcur.current",
+      "title": "LAYMCUR sets the current layer to the selected object layer",
+      "doc": "“将当前图层设定为选定对象所在的图层。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYMCUR",
+        "confirm": true,
+        "expectTool": "none",
+        "setup": [
+          {
+            "session": {
+              "command": "cad_create_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "0"
+              }
+            }
+          },
+          {
+            "command": "SELECTALL",
+            "selectAll": true
+          }
+        ],
+        "expectedEntityDelta": 0,
+        "expectLayers": {
+          "A": {
+            "current": true
+          },
+          "0": {
+            "current": false
+          }
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_create_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "0"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LAYMCUR",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerEquals": {
+            "A": {
+              "current": true
+            },
+            "0": {
+              "current": false
+            }
+          }
+        }
+      }
+    ]
+  }
+}

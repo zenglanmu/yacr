@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T21:40:24.624Z",
-  "commit": "0d8d1185451da63fbd4e61058388f930d1eac537",
+  "generatedAt": "2026-12-10T23:12:06.819Z",
+  "commit": "f6ce70c47235fe1567a7ac0e40e55b3f41c3413a",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -63,13 +63,17 @@
       "JUSTIFYTEXT",
       "LAYCUR",
       "LAYDEL",
+      "LAYERP",
       "LAYERSTATE",
       "LAYFRZ",
+      "LAYISO",
       "LAYLCK",
       "LAYMCH",
+      "LAYMCUR",
       "LAYMRG",
       "LAYOFF",
       "LAYOUT",
+      "LAYTHW",
       "LAYULK",
       "LEADER",
       "LENGTHEN",
@@ -138,8 +142,8 @@
     ]
   },
   "summary": {
-    "total": 852,
-    "pass": 852,
+    "total": 848,
+    "pass": 848,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
@@ -150,14 +154,14 @@
         "blocked": 0
       },
       "完整实现": {
-        "total": 127,
-        "pass": 127,
+        "total": 124,
+        "pass": 124,
         "fail": 0,
         "blocked": 0
       },
       "已实现": {
-        "total": 64,
-        "pass": 64,
+        "total": 63,
+        "pass": 63,
         "fail": 0,
         "blocked": 0
       },
@@ -8908,26 +8912,6 @@
       "error": null
     },
     {
-      "id": "LAYERP",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "LAYERP",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "LAYERPALETTE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -8989,27 +8973,6 @@
       "error": null
     },
     {
-      "id": "LAYISO",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYISO",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"layers.isolate.needs_selection: select at least one object first\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "-LAYMCH",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -9026,27 +8989,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"laymch.selection: LAYMCH needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "LAYMCUR",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYMCUR",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"laymcur.selection: LAYMCUR needs at least one selected object\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -9131,26 +9073,6 @@
         "answer": null,
         "error": "InvalidInput(\"layout.invalid_payload: the command needs a Layout payload\")",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "LAYTHW",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "LAYTHW",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },

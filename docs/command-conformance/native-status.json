@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T20:48:22.598Z",
+  "generatedAt": "2026-12-10T22:17:24.207Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -2318,6 +2318,74 @@
       ]
     },
     {
+      "id": "LAYERP",
+      "displayName": "LAYERP",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F266407A-0894-4930-9544-8D4087FD66B9.htm",
+        "title": "LAYERP（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "layerp.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerEquals": {
+              "A": {
+                "visible": true,
+                "overridden": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "layerp.js",
+            "log": "layerp.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "LAYERSTATE",
       "displayName": "LAYERSTATE",
       "official": {
@@ -2466,6 +2534,123 @@
           "evidence": {
             "script": "layfrz.js",
             "log": "layfrz.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYISO",
+      "displayName": "LAYISO",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E24B9866-9538-43BF-A3DF-AA7E2341C624.htm",
+        "title": "LAYISO（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "layiso.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerEquals": {
+              "0": {
+                "visible": true
+              },
+              "A": {
+                "visible": true
+              },
+              "B": {
+                "visible": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "layerEquals:0",
+              "ok": true,
+              "observed": {
+                "name": "0",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": true,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            },
+            {
+              "id": "layerEquals:B",
+              "ok": true,
+              "observed": {
+                "name": "B",
+                "visible": false,
+                "databaseVisible": true,
+                "overridden": true,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "layiso.js",
+            "log": "layiso.log"
           }
         }
       ]
@@ -2630,6 +2815,98 @@
           "evidence": {
             "script": "laymch.js",
             "log": "laymch.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYMCUR",
+      "displayName": "LAYMCUR",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E44FA50E-DB98-48C4-AE6B-052ED7287497.htm",
+        "title": "LAYMCUR（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "laymcur.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerEquals": {
+              "0": {
+                "current": false
+              },
+              "A": {
+                "current": true
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "layerEquals:0",
+              "ok": true,
+              "observed": {
+                "name": "0",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": true,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "laymcur.js",
+            "log": "laymcur.log"
           }
         }
       ]
@@ -2862,6 +3139,74 @@
           "evidence": {
             "script": "layout.js",
             "log": "layout.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYTHW",
+      "displayName": "LAYTHW",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8590F14F-49DE-40B1-AC90-44EB49ECC9AE.htm",
+        "title": "LAYTHW（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "laythw.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerEquals": {
+              "A": {
+                "frozen": false,
+                "visible": true
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "laythw.js",
+            "log": "laythw.log"
           }
         }
       ]

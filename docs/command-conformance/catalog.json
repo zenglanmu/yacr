@@ -5667,7 +5667,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Undoes the last change or set of changes made to layer settings.",
       "projectNote": "有界 16 步快照环（仅真实改动前压栈）：会话覆盖 + 层表属性（off/frozen/locked/colour/linetype/lineweight/transparency/plottable）；属性经 `LayerPatch` 一条事务/一步撤销恢复，纯覆盖步不写库；重命名/删除/新增层不恢复（与官方一致）；不持久化（会话级，与 AutoCAD 一致）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5739,7 +5739,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Hides or locks all layers except those of the selected objects.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5787,7 +5787,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Sets the current layer to that of a selected object.",
       "projectNote": "预选择输入（不弹 Select objects）；取第一个选中对象的层（模型/图纸空间、块定义成员或嵌套拾取的有效层）并用既有的锁定/冻结/关闭当前层拒绝；仅会话状态",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5883,7 +5883,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Thaws all layers in the drawing.",
       "projectNote": "无选择输入（载荷即拒绝）；解冻全部图层：绘图级 `frozen` 标志 + 每个图纸布局/视口的冻结覆盖（保留显式 `false` 覆盖、视口裁剪/矩阵与 `frozen_in_new_viewport`）；层补丁 + 布局补丁一条事务/一步撤销。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

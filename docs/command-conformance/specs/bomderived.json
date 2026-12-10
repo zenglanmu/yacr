@@ -1,0 +1,104 @@
+{
+  "id": "BOMDERIVED",
+  "displayName": "BOMDERIVED",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-73111111-1111-2222-3333-444444444444.htm",
+    "title": "BOMDERIVED（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "bomderived.add",
+      "title": "BOMDERIVED ADD defines a QTY-derived column",
+      "doc": "“定义 QTY×额外列 派生列。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BOMDERIVED",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "text": "B1"
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.6,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.6
+              ],
+              [
+                0.75,
+                0.6
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "MAKEDRAWING"
+          },
+          {
+            "sessionCommand": "DRAWBOM"
+          },
+          {
+            "sessionCommand": "BOMCOLUMN ADD DESCRIPTION Description"
+          }
+        ],
+        "sessionCommand": "BOMDERIVED ADD TOTAL Total DESCRIPTION",
+        "expectStatusChanged": [
+          "drawingBom"
+        ],
+        "expectStatus": {
+          "drawingBom.derivedColumns.0.key": "TOTAL"
+        },
+        "minEntityDelta": 1
+      }
+    }
+  ]
+}
