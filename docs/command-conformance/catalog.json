@@ -1923,7 +1923,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates centerline geometry associated with selected lines and linear polyline segments.",
       "projectNote": "恰好两条平行直线之间创建一条中间直线，覆盖投影重叠；`EXTENSION <d>`/`GAP <d>` 可调；一条事务/一步撤销；产出普通 `LINE`（非关联，声明边界）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -1935,7 +1935,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates an associative, cross-shaped mark at the center of a selected circle or arc.",
       "projectNote": "每个选中圆/圆弧圆心两条交叉直线；默认臂长=半径 10%，`ARM <d>`/`<factor>x` 可配；一条事务/一步撤销；产出普通 `LINE`（非关联，声明边界）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3675,7 +3675,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Restores the measured value to overridden or modified dimension text.",
       "projectNote": "真实写：预选中带文字覆盖的标注清除覆盖（`DIMEDIT` 组 1 同一字段）恢复测量值，`dimreassoc.restored` 逐实体报告；无覆盖者 `dimreassoc.no_override` 不写；非标注 `dimreassoc.not_dimension` 写入前拒绝整批；一条事务/一步撤销，无可写时不建事务；Work-only。关联性属 ADR 全局范围",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4911,7 +4911,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Fills an enclosed area or selected objects with a gradient fill.",
       "projectNote": "渐变填充取自会话渐变通道（形状/角度/两色 ACI→sRGB），创建时写入 `AcDbHatch` 渐变参数并保留边界，一条事务/一步撤销",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9459,7 +9459,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Changes the property overrides of selected objects to ByLayer.",
       "projectNote": "颜色/线型/线宽/透明度复位随层；Include blocks 递归块成员；锁定图层拒绝；材质/命名打印样式属未建模的全局范围（AutoCAD 的 SETBYLAYER 本就不含文字/标注/填充样式）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-10T12:32:00.786Z`
+- Generated: `2026-12-10T14:27:19.489Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -20,8 +20,10 @@
 | --- | --- | ---: | ---: | ---: | --- |
 | ARC | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm> | 4 | 0 | 0 | PASS |
 | ARRAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E23F6125-E5E9-4645-9615-23717902C33B.htm> | 1 | 0 | 0 | PASS |
-| ARRAYPATH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm> | 1 | 0 | 0 | PASS |
+| ARRAYPATH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm> | 2 | 0 | 0 | PASS |
 | BOUNDARY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5072D0D0-5DB7-4649-8B2F-1FD5A3FA3643.htm> | 2 | 0 | 0 | PASS |
+| CENTERLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D717F995-1A6E-40AA-851A-FF891DE21DED.htm> | 1 | 0 | 0 | PASS |
+| CENTERMARK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 9 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 3 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 6 | 0 | 0 | PASS |
@@ -41,6 +43,7 @@
 | ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 5 | 1 | 0 | PARTIAL |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 2 | 0 | 0 | PASS |
 | FLATTEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm> | 2 | 0 | 0 | PASS |
+| GRADIENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm> | 1 | 0 | 0 | PASS |
 | GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | HATCHEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm> | 3 | 0 | 0 | PASS |
 | LAYOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm> | 1 | 0 | 0 | PASS |
@@ -67,6 +70,7 @@
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 3 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 2 | 0 | 0 | PASS |
 | SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 2 | 0 | 0 | PASS |
+| SETBYLAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm> | 1 | 0 | 0 | PASS |
 | SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
 | SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 4 | 1 | 0 | PARTIAL |
 | SSX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-386ADF5E-C709-4940-8DB4-909C2760A23F.htm> | 2 | 0 | 0 | PASS |
@@ -109,11 +113,12 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm>
 
-Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `arraypath.native.1` | [{"id":"selectionCount","ok":true,"observed":2}] |
+| PASS | `arraypath.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":2,"after":5}}] |
 
 ## BOUNDARY
 
@@ -125,6 +130,26 @@ Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `boundary.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.boundary"}] |
 | PASS | `boundary.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":2}}] |
+
+## CENTERLINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D717F995-1A6E-40AA-851A-FF891DE21DED.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `centerline.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":2,"after":3}}] |
+
+## CENTERMARK
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `centermark.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":3}}] |
 
 ## CIRCLE
 
@@ -381,6 +406,16 @@ Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `flatten.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `flatten.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"0.000000, 0.000000, 5.000000","after":"0.000000, 0.000000, 0.000000"}}] |
+
+## GRADIENT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `gradient.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":2}}] |
 
 ## GROUP
 
@@ -662,7 +697,7 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `rectang.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.rectang"}] |
-| PASS | `rectang.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"矩形\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n—, —","found":["指定第一个角点","第一个角点"]}}] |
+| PASS | `rectang.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"矩形\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n-0.362, 0.360","found":["指定第一个角点","第一个角点"]}}] |
 | PASS | `rectang.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `rectang.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
 
@@ -712,6 +747,16 @@ Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 | PASS | `selectsimilar.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `selectsimilar.native.2` | [{"id":"entityDeltaExact","ok":true,"observed":{"before":2,"after":2}},{"id":"selectionCount","ok":true,"observed":2}] |
 
+## SETBYLAYER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `setbylayer.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"aci:1","after":"ByLayer"}}] |
+
 ## SNAP
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm>
@@ -731,7 +776,7 @@ Exit: stopped after read-back · 4/5 pass · 1 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `spline.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.spline"}] |
-| FAIL | `spline.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"样条曲线\n可继续添加点，按回车结束\n—, —","found":[]}}] |
+| FAIL | `spline.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"样条曲线\n可继续添加点，按回车结束\n-924.723, 41.848","found":[]}}] |
 | PASS | `spline.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `spline.native.4` | [{"id":"points","ok":true,"observed":4}] |
 | PASS | `spline.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
@@ -753,7 +798,7 @@ Exit: stopped after read-back · 4/5 pass · 1 gap(s) · 0 blocked
       "id": "promptContainsAny",
       "ok": false,
       "observed": {
-        "text": "样条曲线\n可继续添加点，按回车结束\n—, —",
+        "text": "样条曲线\n可继续添加点，按回车结束\n-924.723, 41.848",
         "found": []
       }
     }
@@ -824,7 +869,7 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `text.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.text"}] |
-| PASS | `text.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"文字\n0 个点\n指定文字插入点\n—, —","found":["插入点"]}}] |
+| PASS | `text.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"文字\n0 个点\n指定文字插入点\n-924.203, 27.813","found":["插入点"]}}] |
 | PASS | `text.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `text.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
 

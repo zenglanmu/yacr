@@ -1,0 +1,122 @@
+{
+  "id": "SETBYLAYER",
+  "displayName": "SETBYLAYER",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm",
+    "title": "SETBYLAYER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "setbylayer.apply",
+      "title": "SETBYLAYER resets an entity property override to ByLayer",
+      "doc": "“Changes the property overrides of selected objects to ByLayer ... color, linetype, lineweight.”",
+      "check": {
+        "kind": "workflow",
+        "command": "SETBYLAYER",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "session": {
+              "command": "cad_set_selected_property",
+              "args": {
+                "key": "color",
+                "value": "aci:1"
+              }
+            }
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectEntityRowChanged": "color"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_set_selected_property",
+          "args": {
+            "key": "color",
+            "value": "aci:1"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "rememberSelectionRow": "color"
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "SETBYLAYER",
+        "wait": 900
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "color"
+        }
+      }
+    ]
+  }
+}

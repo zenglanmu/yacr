@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **871 smoke rows, 871 PASS,
-0 FAIL, 0 BLOCKED** (the 110 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 110.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **866 smoke rows, 866 PASS,
+0 FAIL, 0 BLOCKED** (the 115 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 115.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **63 scenarios, 60 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **67 scenarios, 64 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -200,12 +200,12 @@ The three partials are prompt-text gaps only; their creation checks pass:
 | `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
 | `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The full run and PNG evidence are in `native-status.json`. The 47 specs
+The full run and PNG evidence are in `native-status.json`. The 48 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 110 commands.**
+**Deep behaviour specs: 115 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -223,10 +223,11 @@ outside this native set are **web-lane only** for now.
   `TEXTUNMASK`, `SSX`, `FLATTEN`, `GETSEL`, `TORIENT`, `TJUST`, `QSELECT`,
   `FILTER`, `MLEADERCOLLECT`, `JUSTIFYTEXT`, `TEXTALIGN`, `GRID`, `ORTHO`,
   `PAN`, `VIEW`, `ZOOM`, `SNAP`, `ARRAY`, `MINSERT`, `TOLERANCE`, `TCIRCLE`,
-  `TCOUNT`, `TXTEXP`, `TABLE`, `LAYOUT`, `MVIEW`
+  `TCOUNT`, `TXTEXP`, `TABLE`, `LAYOUT`, `MVIEW`, `GRADIENT`, `SETBYLAYER`,
+  `CENTERMARK`, `CENTERLINE`, `DIMREASSOC`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 99 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 104 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -296,6 +297,12 @@ covered by the existing Rust/kernel contract tests, not this lane.
 and are not counted.
 `TEXTALIGN` and `JUSTIFYTEXT` are now measured through the canvas render diff
 instead of a status row and are part of the deep set.
+`DIMREASSOC` is counted as a **guard** deep check: the build clears the stored
+text override on selected dimensions, but the web carrier cannot render the
+restored measured text after the override (the post-commit text-shaping sync
+fails without a staged font package), so the restore itself is **not observable
+as a canvas diff**. The run measures the documented non-dimension refusal by name
+(`dimreassoc.not_dimension`) and the unchanged entity count.
 
 ## Relationship to the coverage document
 

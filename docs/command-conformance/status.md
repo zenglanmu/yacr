@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-10T12:13:52.437Z`
-- Commit: `f783ad1da98b41e47ec00c88768c8341be9f59e3`
+- Generated: `2026-12-10T13:22:34.537Z`
+- Commit: `2fef1732498a9ddeaea5de16b1f8400a8270e264`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -29,6 +29,8 @@
 | BOX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8B9B2875-3CA1-448D-ACF2-94C503DA54C6.htm> | 1 | 0 | 0 | PASS |
 | BREAK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-36A1CDE0-3871-4B25-AC98-93235FA83863.htm> | 3 | 0 | 0 | PASS |
 | BREAKATPOINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E0439DE0-B2C3-4233-BB4D-5A574A00694B.htm> | 3 | 0 | 0 | PASS |
+| CENTERLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D717F995-1A6E-40AA-851A-FF891DE21DED.htm> | 1 | 0 | 0 | PASS |
+| CENTERMARK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm> | 1 | 0 | 0 | PASS |
 | CHAMFER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm> | 2 | 1 | 0 | PARTIAL |
 | CHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-05074362-FC4B-4582-A7A4-B3F6170BB4A7.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 12 | 0 | 0 | PASS |
@@ -46,6 +48,7 @@
 | DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 4 | 0 | 0 | PASS |
 | DIMOVERRIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
 | DIMRADIUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm> | 2 | 0 | 0 | PASS |
+| DIMREASSOC | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9D2D79DD-D8A9-4856-8459-4361B5A99655.htm> | 1 | 0 | 0 | PASS |
 | DIMROTATED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm> | 2 | 0 | 0 | PASS |
 | DIMSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
 | DIMTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B70E17BC-E284-4FD3-9F3D-A9F18C022BDE.htm> | 1 | 0 | 0 | PASS |
@@ -59,6 +62,7 @@
 | FILTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | FLATTEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm> | 1 | 0 | 0 | PASS |
 | GETSEL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C5227693-40C1-4AB8-A84A-BD53AA6B7963.htm> | 1 | 0 | 0 | PASS |
+| GRADIENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm> | 1 | 0 | 0 | PASS |
 | GRID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7EC38AD6-FA34-4115-9E1C-6F13E1BA033D.htm> | 1 | 0 | 0 | PASS |
 | GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | HATCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm> | 3 | 0 | 0 | PASS |
@@ -97,6 +101,7 @@
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 1 | 0 | 0 | PASS |
 | SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 1 | 0 | 0 | PASS |
+| SETBYLAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm> | 1 | 0 | 0 | PASS |
 | SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
@@ -252,6 +257,26 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `breakatpoint.command` BREAKATPOINT starts a single-point break capture | “在指定点将选定对象打断为两个对象。” | {"command":"BREAKATPOINT","toolKey":"draw.breakatpoint","points":0,"entityCountBefore":0} |
 | PASS | `breakatpoint.prompt.point` The prompt asks for the object and break point | “选择对象 ... 指定打断点”。 | {"command":"BREAKATPOINT","clicks":[],"promptText":"Break at Point\n0 points \n Select the object to break at a point","matchedPatterns":["break\|打断\|point\|点\|object\|对象"]} |
 | PASS | `breakatpoint.create` One point splits a line into two objects | “在指定点将选定对象打断为两个对象。” | {"command":"BREAKATPOINT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"er... |
+
+## CENTERLINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D717F995-1A6E-40AA-851A-FF891DE21DED.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `centerline.create` CENTERLINE adds one center line between two parallel lines | “Creates centerline geometry associated with selected lines and linear polyline segments.” | {"command":"CENTERLINE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+
+## CENTERMARK
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `centermark.cross` CENTERMARK adds two cross lines to a circle | “Creates an associative, cross-shaped mark at the center of a selected circle or arc.” | {"command":"CENTERMARK","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
 
 ## CHAMFER
 
@@ -504,6 +529,16 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | PASS | `dimradius.command` DIMRADIUS starts a radius-dimension capture | “为圆或圆弧创建半径标注。” | {"command":"DIMRADIUS","toolKey":"draw.dimradius","points":0,"entityCountBefore":0} |
 | PASS | `dimradius.prompt.select` The prompt asks for an arc or circle | “选择圆弧或圆” 指定要标注的圆弧或圆。 | {"command":"DIMRADIUS","clicks":[],"promptText":"Radius dimension\n0 points \n Select arc or circle","matchedPatterns":["arc or circle\|圆弧或圆"]} |
 
+## DIMREASSOC
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9D2D79DD-D8A9-4856-8459-4361B5A99655.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimreassoc.guard` DIMREASSOC refuses a non-dimension selection by name | “Restores the measured value to overridden or modified dimension text.” The build restores the stored text override; a non-dimension selection is a named refusal. | {"command":"DIMREASSOC","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+
 ## DIMROTATED
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm>
@@ -741,6 +776,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `getsel.type` GETSEL TYPE LINE replaces the selection with the matching lines | “GETSEL <LAYER\|TYPE\|COLOR\|LINETYPE\|SPACE> <name> ... 替换选择集”。 | {"command":"GETSEL","commandLine":"GETSEL TYPE LINE","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":... |
+
+## GRADIENT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `gradient.apply` GRADIENT applies its documented operation | “使用渐变填充填充封闭区域或选定对象。” | {"command":"GRADIENT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
 
 ## GRID
 
@@ -1228,6 +1273,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `selectsimilar.apply` SELECTSIMILAR applies its selection/order operation | “查找当前图形中与选定对象特性匹配的所有对象，然后将它们添加到选择集中。” | {"command":"SELECTSIMILAR","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"e... |
 
+## SETBYLAYER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `setbylayer.apply` SETBYLAYER resets an entity property override to ByLayer | “Changes the property overrides of selected objects to ByLayer ... color, linetype, lineweight.” | {"command":"SETBYLAYER","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+
 ## SNAP
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm>
@@ -1578,7 +1633,7 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 195,
+      "frameCount": 193,
       "commandLog": [
         {
           "sequence": 4,
@@ -1926,7 +1981,7 @@ Observed:
       "crosshair": false,
       "cursorWorld": null,
       "importCount": 0,
-      "frameCount": 116,
+      "frameCount": 119,
       "commandLog": [
         {
           "sequence": 2,

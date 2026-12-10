@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T12:32:00.786Z",
+  "generatedAt": "2026-12-10T14:27:19.489Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -177,6 +177,33 @@
             "script": "arraypath.js",
             "log": "arraypath.log"
           }
+        },
+        {
+          "id": "arraypath.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 3
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 5
+              }
+            }
+          ],
+          "evidence": {
+            "script": "arraypath.js",
+            "log": "arraypath.log"
+          }
         }
       ]
     },
@@ -234,6 +261,86 @@
           "evidence": {
             "script": "boundary.js",
             "log": "boundary.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "CENTERLINE",
+      "displayName": "CENTERLINE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D717F995-1A6E-40AA-851A-FF891DE21DED.htm",
+        "title": "CENTERLINE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "centerline.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 3
+              }
+            }
+          ],
+          "evidence": {
+            "script": "centerline.js",
+            "log": "centerline.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "CENTERMARK",
+      "displayName": "CENTERMARK",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm",
+        "title": "CENTERMARK（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "centermark.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 2
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 3
+              }
+            }
+          ],
+          "evidence": {
+            "script": "centermark.js",
+            "log": "centermark.log"
           }
         }
       ]
@@ -1890,6 +1997,46 @@
           "evidence": {
             "script": "flatten.js",
             "log": "flatten.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GRADIENT",
+      "displayName": "GRADIENT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm",
+        "title": "GRADIENT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "gradient.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 2
+              }
+            }
+          ],
+          "evidence": {
+            "script": "gradient.js",
+            "log": "gradient.log"
           }
         }
       ]
@@ -3612,7 +3759,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "矩形\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n—, —",
+                "text": "矩形\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n-0.362, 0.360",
                 "found": [
                   "指定第一个角点",
                   "第一个角点"
@@ -3968,6 +4115,55 @@
       ]
     },
     {
+      "id": "SETBYLAYER",
+      "displayName": "SETBYLAYER",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm",
+        "title": "SETBYLAYER（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "setbylayer.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "color"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "aci:1",
+                "after": "ByLayer"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "setbylayer.js",
+            "log": "setbylayer.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "SNAP",
       "displayName": "SNAP",
       "official": {
@@ -4058,7 +4254,7 @@
               "id": "promptContainsAny",
               "ok": false,
               "observed": {
-                "text": "样条曲线\n可继续添加点，按回车结束\n—, —",
+                "text": "样条曲线\n可继续添加点，按回车结束\n-924.723, 41.848",
                 "found": []
               }
             }
@@ -4468,7 +4664,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "文字\n0 个点\n指定文字插入点\n—, —",
+                "text": "文字\n0 个点\n指定文字插入点\n-924.203, 27.813",
                 "found": [
                   "插入点"
                 ]

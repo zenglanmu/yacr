@@ -1,0 +1,85 @@
+{
+  "id": "GRADIENT",
+  "displayName": "GRADIENT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm",
+    "title": "GRADIENT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "gradient.apply",
+      "title": "GRADIENT applies its documented operation",
+      "doc": "“使用渐变填充填充封闭区域或选定对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "GRADIENT",
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "value": "2",
+            "selectAll": true
+          }
+        ]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "CIRCLE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_tool_value",
+          "args": {
+            "number": 2
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "GRADIENT",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 1
+        }
+      }
+    ]
+  }
+}

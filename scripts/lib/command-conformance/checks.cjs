@@ -443,8 +443,21 @@ async function workflow(page, ctx, check) {
       if (!result.ok) return fail({ selectionAccepted: true }, { ...observed, error: result.error });
       await sleep(250);
     }
+    if (step.session !== undefined) {
+      const result = await invokeSession(page, step.session.command, step.session.args ?? {});
+      if (!result.ok || result.value?.accepted === false) {
+        return fail({ setupSession: true }, { ...observed, error: result.error ?? null });
+      }
+      await sleep(400);
+    }
     if (step.commandLine !== undefined) {
       await submitRawLine(page, ctx.timeout, step.commandLine);
+      await sleep(600);
+    } else if (step.sessionCommand !== undefined) {
+      const result = await invokeSession(page, 'cad_command', { command: step.sessionCommand });
+      if (!result.ok || result.value?.accepted !== true) {
+        return fail({ setupSessionCommand: true }, { ...observed, error: result.error ?? null });
+      }
       await sleep(600);
     } else if (step.command !== undefined) {
       const entry = await typeCommandName(page, ctx.timeout, step.command);
@@ -512,7 +525,10 @@ async function workflow(page, ctx, check) {
   if (check.sessionCommand !== undefined) {
     const result = await invokeSession(page, 'cad_command', { command: check.sessionCommand });
     if (!result.ok || result.value?.accepted !== true) {
-      return fail({ commandAccepted: true }, { ...observed, error: result.error ?? null });
+      if (check.expectErrorPattern === undefined) {
+        return fail({ commandAccepted: true }, { ...observed, error: result.error ?? null });
+      }
+      observed.error = result.error ?? null;
     }
     await sleep(700);
   } else if (check.commandLine !== undefined) {
@@ -611,6 +627,10 @@ async function workflow(page, ctx, check) {
   }
   if (check.expectAlertPattern !== undefined) {
     checks.push(observed.alerts.some(text => new RegExp(check.expectAlertPattern, 'i').test(text)));
+  }
+  if (check.expectErrorPattern !== undefined) {
+    checks.push(typeof observed.error === 'string'
+      && new RegExp(check.expectErrorPattern, 'i').test(observed.error));
   }
   if (check.expectCanvasChanged === true) {
     checks.push(canvasAnalysis !== null && canvasAnalysis.ok === true

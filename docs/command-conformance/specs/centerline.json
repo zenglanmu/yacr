@@ -1,0 +1,126 @@
+{
+  "id": "CENTERLINE",
+  "displayName": "CENTERLINE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D717F995-1A6E-40AA-851A-FF891DE21DED.htm",
+    "title": "CENTERLINE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "centerline.create",
+      "title": "CENTERLINE adds one center line between two parallel lines",
+      "doc": "“Creates centerline geometry associated with selected lines and linear polyline segments.”",
+      "check": {
+        "kind": "workflow",
+        "command": "CENTERLINE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.35
+              ],
+              [
+                0.6,
+                0.35
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.6,
+                0.5
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "CENTERLINE",
+        "expectedEntityDelta": 1
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.35
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.35
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.5
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.5
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "CENTERLINE",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 1
+        }
+      }
+    ]
+  }
+}

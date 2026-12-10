@@ -1,0 +1,44 @@
+{
+  "id": "DIMREASSOC",
+  "displayName": "DIMREASSOC",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9D2D79DD-D8A9-4856-8459-4361B5A99655.htm",
+    "title": "DIMREASSOC (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimreassoc.guard",
+      "title": "DIMREASSOC refuses a non-dimension selection by name",
+      "doc": "“Restores the measured value to overridden or modified dimension text.” The build restores the stored text override; a non-dimension selection is a named refusal.",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMREASSOC",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "DIMREASSOC",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectErrorPattern": "dimreassoc\\.(not_dimension|selection|not_addressable)"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T13:02:07.026Z",
-  "commit": "f783ad1da98b41e47ec00c88768c8341be9f59e3",
+  "generatedAt": "2026-12-10T15:12:40.551Z",
+  "commit": "2fef1732498a9ddeaea5de16b1f8400a8270e264",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -18,6 +18,8 @@
       "BOX",
       "BREAK",
       "BREAKATPOINT",
+      "CENTERLINE",
+      "CENTERMARK",
       "CHAMFER",
       "CHPROP",
       "CIRCLE",
@@ -35,6 +37,7 @@
       "DIMORDINATE",
       "DIMOVERRIDE",
       "DIMRADIUS",
+      "DIMREASSOC",
       "DIMROTATED",
       "DIMSPACE",
       "DIMTEDIT",
@@ -48,6 +51,7 @@
       "FILTER",
       "FLATTEN",
       "GETSEL",
+      "GRADIENT",
       "GRID",
       "GROUP",
       "HATCH",
@@ -86,6 +90,7 @@
       "SCALE",
       "SCALETEXT",
       "SELECTSIMILAR",
+      "SETBYLAYER",
       "SNAP",
       "SOLID",
       "SPHERE",
@@ -119,8 +124,8 @@
     ]
   },
   "summary": {
-    "total": 871,
-    "pass": 871,
+    "total": 866,
+    "pass": 866,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
@@ -131,14 +136,14 @@
         "blocked": 0
       },
       "完整实现": {
-        "total": 143,
-        "pass": 143,
+        "total": 139,
+        "pass": 139,
         "fail": 0,
         "blocked": 0
       },
       "已实现": {
-        "total": 66,
-        "pass": 66,
+        "total": 65,
+        "pass": 65,
         "fail": 0,
         "blocked": 0
       },
@@ -3164,48 +3169,6 @@
       "error": null
     },
     {
-      "id": "CENTERLINE",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "CENTERLINE",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"centerline.selection: centerline needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "CENTERMARK",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "CENTERMARK",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"centermark.selection: centermark needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "CENTERREASSOCIATE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -5938,27 +5901,6 @@
       "error": null
     },
     {
-      "id": "DIMREASSOC",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMREASSOC",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"dimreassoc.selection: DIMREASSOC needs at least one selected dimension\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "DIMREASSOCIATE",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -7834,27 +7776,6 @@
         "accepted": false,
         "answer": null,
         "error": "gotourl.unsupported: this build has no hyperlink storage model",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "GRADIENT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "GRADIENT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"gradient.selection: GRADIENT needs at least one selected closed boundary entity\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -15180,27 +15101,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"selectcount.selection_required: select at least one object first\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "SETBYLAYER",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "SETBYLAYER",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"setbylayer.selection: SETBYLAYER needs at least one selected object\")",
         "mode": "named-refusal"
       },
       "error": null

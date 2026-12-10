@@ -1,0 +1,86 @@
+{
+  "id": "CENTERMARK",
+  "displayName": "CENTERMARK",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm",
+    "title": "CENTERMARK（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "centermark.cross",
+      "title": "CENTERMARK adds two cross lines to a circle",
+      "doc": "“Creates an associative, cross-shaped mark at the center of a selected circle or arc.”",
+      "check": {
+        "kind": "workflow",
+        "command": "CENTERMARK",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "value": "20",
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "CENTERMARK",
+        "expectedEntityDelta": 2
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "CIRCLE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_tool_value",
+          "args": {
+            "number": 20
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "CENTERMARK",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 2
+        }
+      }
+    ]
+  }
+}

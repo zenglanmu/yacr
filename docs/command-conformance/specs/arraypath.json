@@ -160,6 +160,9 @@
         }
       },
       {
+        "resetBase": true
+      },
+      {
         "command": "ARRAYPATH 3",
         "wait": 900
       },
