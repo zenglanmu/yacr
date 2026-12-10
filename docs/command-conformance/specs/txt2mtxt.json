@@ -1,0 +1,115 @@
+{
+  "id": "TXT2MTXT",
+  "displayName": "TXT2MTXT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm",
+    "title": "TXT2MTXT (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "txt2mtxt.apply",
+      "title": "TXT2MTXT merges selected text into one multiline text",
+      "doc": "“合并选定文字 ... 合并为一个多行文字”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TXT2MTXT",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.3,
+                0.45
+              ]
+            ],
+            "text": "One"
+          },
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "text": "Two",
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": -1,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "One"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Two"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TXT2MTXT",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": -1
+        }
+      }
+    ]
+  }
+}

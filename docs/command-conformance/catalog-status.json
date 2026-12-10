@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T05:04:58.948Z",
-  "commit": "4b7c9569f7f58c1660bcf67f8496d5f6a71458dc",
+  "generatedAt": "2026-12-10T05:53:04.658Z",
+  "commit": "6cc94d9258947b3e53152d475170e0b69169f064",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -60,6 +60,7 @@
       "MOVE",
       "MTEXT",
       "OFFSET",
+      "OVERKILL",
       "PEDIT",
       "PLINE",
       "POINT",
@@ -77,11 +78,14 @@
       "SPLINE",
       "SPLINEDIT",
       "STRETCH",
+      "TCASE",
       "TEXT",
       "TEXTEDIT",
+      "TEXTFIT",
       "TORUS",
       "TRIM",
       "TSCALE",
+      "TXT2MTXT",
       "UNGROUP",
       "WEDGE",
       "WIPEOUT",
@@ -89,26 +93,26 @@
     ]
   },
   "summary": {
-    "total": 902,
-    "pass": 902,
+    "total": 898,
+    "pass": 898,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 675,
-        "pass": 675,
+        "total": 673,
+        "pass": 673,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 151,
-        "pass": 151,
+        "total": 150,
+        "pass": 150,
         "fail": 0,
         "blocked": 0
       },
       "已实现": {
-        "total": 74,
-        "pass": 74,
+        "total": 73,
+        "pass": 73,
         "fail": 0,
         "blocked": 0
       },
@@ -11868,27 +11872,6 @@
       "error": null
     },
     {
-      "id": "OVERKILL",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "OVERKILL",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"overkill.selection: OVERKILL needs at least one selected entity\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "-PAGESETUP",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -16746,27 +16729,6 @@
       "error": null
     },
     {
-      "id": "TCASE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TCASE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"tcase.needs_selection: TCASE needs at least one selected text entity\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "TCIRCLE",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -16825,27 +16787,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"textalign.invalid_payload: TEXTALIGN needs a TextAlignEdges { edge } or TextAlignSpacing { spacing } payload (type `TEXTALIGN LEFT|RIGHT|CENTER|TOP|MIDDLE|BOTTOM|TOPLEFT|…` or `TEXTALIGN DISTRIBUTE [X|Y]`)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TEXTFIT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TEXTFIT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"textfit.needs_width: TEXTFIT needs one target width (`TEXTFIT <target width>`)\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -17477,27 +17418,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"trex.payload: TREX needs a Draw2::Trex(mode) payload\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TXT2MTXT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TXT2MTXT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"txt2mtxt.needs_selection: TXT2MTXT needs at least one selected Text/MText entity\")",
         "mode": "named-refusal"
       },
       "error": null

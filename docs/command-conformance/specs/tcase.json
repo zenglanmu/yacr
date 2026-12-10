@@ -1,0 +1,100 @@
+{
+  "id": "TCASE",
+  "displayName": "TCASE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-085CF0C0-639C-4A4C-A2FC-CD885A7FDA38.htm",
+    "title": "TCASE (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "tcase.apply",
+      "title": "TCASE UPPER changes the selected text case",
+      "doc": "“TCASE 默认应用标题大小写（大写/小写/句首/切换）”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TCASE",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "hello",
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "commandLine": "TCASE UPPER",
+        "expectEntityRowChanged": "text"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "hello"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "rememberSelectionRow": "text"
+      },
+      {
+        "command": "TCASE UPPER",
+        "wait": 800
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "text"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "TEXTFIT",
+  "displayName": "TEXTFIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm",
+    "title": "TEXTFIT (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "textfit.apply",
+      "title": "TEXTFIT changes the selected text height for a target width",
+      "doc": "“TEXTFIT <目标宽度> 只按估算宽度（字高 x 字符数）调整字高”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TEXTFIT",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "hello",
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "commandLine": "TEXTFIT 20",
+        "expectEntityRowChanged": "height"
+      }
+    }
+  ]
+}

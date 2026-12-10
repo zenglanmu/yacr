@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T04:41:55.347Z",
+  "generatedAt": "2026-12-10T05:29:04.604Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -3833,6 +3833,73 @@
       ]
     },
     {
+      "id": "TCASE",
+      "displayName": "TCASE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-085CF0C0-639C-4A4C-A2FC-CD885A7FDA38.htm",
+        "title": "TCASE (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "tcase.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "tcase.js",
+            "log": "tcase.log"
+          }
+        },
+        {
+          "id": "tcase.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "text"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "hello",
+                "after": "HELLO"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "tcase.js",
+            "log": "tcase.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "TEXT",
       "displayName": "TEXT",
       "official": {
@@ -3999,6 +4066,46 @@
           "evidence": {
             "script": "tscale.js",
             "log": "tscale.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TXT2MTXT",
+      "displayName": "TXT2MTXT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm",
+        "title": "TXT2MTXT (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "txt2mtxt.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": -1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "txt2mtxt.js",
+            "log": "txt2mtxt.log"
           }
         }
       ]

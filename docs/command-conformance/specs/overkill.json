@@ -1,0 +1,57 @@
+{
+  "id": "OVERKILL",
+  "displayName": "OVERKILL",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44B9ECFC-752C-4CC5-9DA3-84DBF3B17CA6.htm",
+    "title": "OVERKILL（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "overkill.apply",
+      "title": "OVERKILL removes duplicate selected lines",
+      "doc": "“删除重复或重叠的直线、圆弧和多段线 ... 删除重复的对象副本”。",
+      "check": {
+        "kind": "workflow",
+        "command": "OVERKILL",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": -1,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

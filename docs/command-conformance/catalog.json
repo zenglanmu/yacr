@@ -7347,7 +7347,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Removes duplicate or overlapping lines, arcs, and polylines. Also, combines those that are partially overlapping or contiguous.",
       "projectNote": "容差（`0`=精确）、忽略 Color/Layer/Linetype/LTScale/Lineweight/Transparency、段优化与 `NOBREAK`、共线部分重叠/端到端合并、弧覆盖圆、重复段删除；保留最低 `(draw_order,id)`；一条事务/一步撤销",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10263,7 +10263,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Changes the case of selected text, mtext, attributes, and dimension text.",
       "projectNote": "选择式；只处理 Text/MText（MULTILEADER 走 with_text）；裸命令默认 Title，键入 `TCASE UPPER/LOWER/TITLE/SENTENCE/TOGGLE` 或 `U/L/T/S/G`；MTEXT 格式转义逐字保留；属性/标注文字未建模（`tcase.not_reset`）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10335,7 +10335,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Expands or compresses the width of text objects based on new starting and ending points.",
       "projectNote": "真实：改存储宽度因子（DXF group 41），字高/位置/justification/旋转/内容/样式不变；因子 = `target_width / 批量估算宽度`（`height × 字符数`，含对齐），逐实体输出 `textfit.estimated_width` 诊断；空字符串/非正目标具名拒绝；一条事务/一步撤销。MTEXT 导出无 group 41 通道（报告导出缺口）；ATTRIB/ATTDEF/RTEXT/表格/标注派生文字仍为 1.0。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10719,7 +10719,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Converts or combines single-line or multiline text objects into one or more multiline text objects.",
       "projectNote": "COMBINE/SEPARATE/ORDER/word-wrap；`UNIFORM <factor>` 写入 `TextLineSpacing`（DXF 44/73 往返，样式 `Exactly`），越界按名拒绝；表示层按 1.2×factor×行高排布，默认值与旧行为一致。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
