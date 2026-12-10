@@ -1,0 +1,53 @@
+{
+  "id": "TEXTALIGN",
+  "displayName": "TEXTALIGN",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC1BE498-4908-434E-8FDA-0DE87E05EA15.htm",
+    "title": "TEXTALIGN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "textalign.apply",
+      "title": "TEXTALIGN applies its documented operation",
+      "doc": "“将多个文字对象垂直、水平或倾斜对齐 ... 对齐。”",
+      "check": {
+        "kind": "workflow",
+        "command": "TEXTALIGN",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.3,
+                0.45
+              ]
+            ],
+            "text": "One"
+          },
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "text": "Two",
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "commandLine": "TEXTALIGN LEFT",
+        "expectCanvasChanged": true,
+        "minChangedPixels": 20,
+        "reselectForCanvas": true
+      }
+    }
+  ]
+}

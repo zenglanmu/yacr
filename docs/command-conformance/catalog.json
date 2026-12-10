@@ -4467,7 +4467,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a list of requirements that an object must meet to be included in a selection set.",
       "projectNote": "`AND`/`OR`/`XOR`/`NOT` 递归逻辑树（括号、元数校验）、相对运算符、已建模属性集；只读；**分类/自定义特性未建模**；**命名 `.nfl` 过滤器未实现**",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5583,7 +5583,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Changes the justification point of selected text objects without changing their locations.",
       "projectNote": "`JUSTIFYTEXT <H> <V>`（H∈LEFT/CENTER/RIGHT，V∈BASELINE/BOTTOM/MIDDLE/TOP）；只改 `h_align`/`v_align`，位置不动；非文字目标逐条 `justifytext.not_text` 跳过；空选择拒绝；`TJUST` 为同一实现",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6735,7 +6735,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Organizes selected multileaders that contain blocks into rows or columns, and displays the result with a single leader.",
       "projectNote": "合并 ≥2 MULTILEADER 为一条（根/线拼接、文本以 `\\P` 连接、根落点重定向）并删除源，一条事务/一步撤销；**样式/覆盖掩码/平面不一致的源现在接受**：逐线路径类型（`170`，覆盖字 `93` bit1）与箭头大小（`40`，bit16）按逐线覆盖保留，各根保留自身狗腿（`40`/`11`），无逐线组的字段（文本高 `41`、landing gap `145`、文字样式 `343`、实体缩放 `45`、使能位 `290/291`）与唯一的平面框（`110/111/112/297`）取自首条并逐项报告（`mleadercollect.style_adopted`/`.plane_adopted`）；带 `reserved` 源数据仍按名拒绝；DXF 往返测试覆盖",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8427,7 +8427,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a selection set based on filtering criteria.",
       "projectNote": "`Equals`/`Not Equal`/`>`/`<`/`>=`/`<=`/通配符/`Select All`；整图（当前空间）或当前选择；`Include`/`Exclude`/`Append`；嵌套块不参与；只读；**分类/自定义对象特性未建模**，属性集为基础子集",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10311,7 +10311,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Aligns multiple text objects vertically, horizontally, or obliquely.",
       "projectNote": "15 个对齐拼写按并集包围盒两轴对齐；`DISTRIBUTE [X\\|Y]` 按阅读序等间隙（首尾固定、≥3）；`SETSPACING <d> [X\\|Y]` 固定间距（首固定）；`CURRENTVERTICAL`/`CURRENTHORIZONTAL` 按各自 justification 对齐；只移动参照点；一条事务/一步撤销；宽高仍为估算值",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

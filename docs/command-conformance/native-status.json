@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T07:10:17.090Z",
+  "generatedAt": "2026-12-10T08:25:49.733Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -2455,6 +2455,64 @@
           "evidence": {
             "script": "mirror.js",
             "log": "mirror.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MLEADERCOLLECT",
+      "displayName": "MLEADERCOLLECT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CF5FE822-9F89-475D-8724-E0843EE4C5D4.htm",
+        "title": "MLEADERCOLLECT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "mleadercollect.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 2
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "mleadercollect.js",
+            "log": "mleadercollect.log"
+          }
+        },
+        {
+          "id": "mleadercollect.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": -1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "mleadercollect.js",
+            "log": "mleadercollect.log"
           }
         }
       ]

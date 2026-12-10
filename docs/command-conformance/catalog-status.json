@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T07:59:54.242Z",
-  "commit": "7ca072654cc9edf00994d7f12ca1a9ebc8104d76",
+  "generatedAt": "2026-12-10T08:52:10.060Z",
+  "commit": "42776e7eac60e274e5d0dacd43a6473cc1980fce",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -44,6 +44,7 @@
       "EXPLODE",
       "EXTEND",
       "FILLET",
+      "FILTER",
       "FLATTEN",
       "GETSEL",
       "GROUP",
@@ -51,12 +52,14 @@
       "HATCHEDIT",
       "INSERT",
       "JOIN",
+      "JUSTIFYTEXT",
       "LEADER",
       "LENGTHEN",
       "LINE",
       "MATCHPROP",
       "MIRROR",
       "MLEADER",
+      "MLEADERCOLLECT",
       "MLEADEREDIT",
       "MLINE",
       "MOVE",
@@ -69,6 +72,7 @@
       "POLYGON",
       "QDIM",
       "QLEADER",
+      "QSELECT",
       "RAY",
       "RECTANG",
       "ROTATE",
@@ -83,6 +87,7 @@
       "STRETCH",
       "TCASE",
       "TEXT",
+      "TEXTALIGN",
       "TEXTEDIT",
       "TEXTFIT",
       "TEXTMASK",
@@ -100,20 +105,20 @@
     ]
   },
   "summary": {
-    "total": 891,
-    "pass": 891,
+    "total": 886,
+    "pass": 886,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 668,
-        "pass": 668,
+        "total": 665,
+        "pass": 665,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 149,
-        "pass": 149,
+        "total": 147,
+        "pass": 147,
         "fail": 0,
         "blocked": 0
       },
@@ -7128,27 +7133,6 @@
       "error": null
     },
     {
-      "id": "FILTER",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "FILTER",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"FILTER needs a SelectFilter { property, value, mode } payload or its structured query payload\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "-FIND",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -8925,27 +8909,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "JUSTIFYTEXT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "JUSTIFYTEXT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"justifytext.invalid_payload: JUSTIFYTEXT needs a JustifyText { h_align, v_align } payload (type `JUSTIFYTEXT <H> <V>`)\")",
-        "mode": "named-refusal"
       },
       "error": null
     },
@@ -10843,27 +10806,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"mleaderalign.payload: MLEADERALIGN needs a MLeaderAlign { mode, spacing } payload; the current selection is the object input\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "MLEADERCOLLECT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MLEADERCOLLECT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"mleadercollect.selection: MLEADERCOLLECT needs at least two selected MULTILEADERs, got 0\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -13649,27 +13591,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "QSELECT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "QSELECT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"QSELECT needs a SelectFilter { property, value, mode } payload or its structured query payload\")",
-        "mode": "named-refusal"
       },
       "error": null
     },
@@ -16710,27 +16631,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"tcount.invalid_payload: TCOUNT needs a TextCount { start, step, prefix, suffix } payload\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TEXTALIGN",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TEXTALIGN",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"textalign.invalid_payload: TEXTALIGN needs a TextAlignEdges { edge } or TextAlignSpacing { spacing } payload (type `TEXTALIGN LEFT|RIGHT|CENTER|TOP|MIDDLE|BOTTOM|TOPLEFT|…` or `TEXTALIGN DISTRIBUTE [X|Y]`)\")",
         "mode": "named-refusal"
       },
       "error": null

@@ -1,0 +1,69 @@
+{
+  "id": "QSELECT",
+  "displayName": "QSELECT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm",
+    "title": "QSELECT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "qselect.apply",
+      "title": "QSELECT applies its documented operation",
+      "doc": "“创建选择集 ... 按对象类型和特性过滤”。",
+      "check": {
+        "kind": "workflow",
+        "command": "QSELECT",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle",
+            "clicks": [
+              [
+                0.7,
+                0.45
+              ]
+            ],
+            "value": "2"
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "commandLine": "QSELECT TYPE LINE",
+        "expectSelection": 2
+      }
+    }
+  ]
+}
