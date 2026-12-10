@@ -1,0 +1,42 @@
+{
+  "id": "TJUST",
+  "displayName": "TJUST",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-41833749-A62B-4696-BF9C-80538DC25485.htm",
+    "title": "TJUST (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "tjust.render",
+      "title": "TJUST changes the rendered text",
+      "doc": "“TJUST 为别名 ... 只改对齐，不移动位置”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TJUST",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "Rotate me",
+            "selectAll": true
+          }
+        ],
+        "commandLine": "TJUST RIGHT MIDDLE",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectCanvasChanged": true,
+        "minChangedPixels": 20,
+        "reselectForCanvas": true
+      }
+    }
+  ]
+}

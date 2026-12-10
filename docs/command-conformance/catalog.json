@@ -10455,7 +10455,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Changes the justification point of a text object without moving the text. Works with text, mtext, and attribute definition objects.",
       "projectNote": "`JUSTIFYTEXT` 的别名，同一语法与实现",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10527,7 +10527,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Rotates text, mtext, attribute definitions, and blocks with attributes for readability.",
       "projectNote": "裸命令 Most Readable、`TORIENT <角度>` 绝对旋转、`TORIENT REVERSE|R` 再加 180°（**本项目扩展**，AutoCAD 2026 无此选项）；只改 TEXT/MTEXT 的 rotation，位置不变；ATTDEF/带属性块因无属性模型不适用（全局范围）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-10T06:54:55.175Z`
-- Commit: `25b1453aaf7ed2fc3786d5ffc252971a663a3010`
+- Generated: `2026-12-10T07:44:11.805Z`
+- Commit: `7ca072654cc9edf00994d7f12ca1a9ebc8104d76`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -98,6 +98,8 @@
 | TEXTFIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm> | 0 | 1 | 0 | FAIL |
 | TEXTMASK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C16E8C64-1DB8-4706-A44D-3C5E0655540D.htm> | 1 | 0 | 0 | PASS |
 | TEXTUNMASK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C59A6D3D-C666-42A2-98A4-F856BB2D4A1F.htm> | 1 | 0 | 0 | PASS |
+| TJUST | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-41833749-A62B-4696-BF9C-80538DC25485.htm> | 1 | 0 | 0 | PASS |
+| TORIENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3A9CCCD9-7B1D-4C83-944C-2D66F5FF32DF.htm> | 1 | 0 | 0 | PASS |
 | TORUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F7F2E0D8-58D2-4068-BBC1-60740D1A024A.htm> | 1 | 0 | 0 | PASS |
 | TRIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm> | 2 | 1 | 0 | PARTIAL |
 | TSCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm> | 1 | 0 | 0 | PASS |
@@ -1396,10 +1398,10 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 220,
+      "frameCount": 196,
       "commandLog": [
         {
-          "sequence": 5,
+          "sequence": 4,
           "kind": "command",
           "command": "TEXT",
           "code": null,
@@ -1744,10 +1746,10 @@ Observed:
       "crosshair": false,
       "cursorWorld": null,
       "importCount": 0,
-      "frameCount": 136,
+      "frameCount": 117,
       "commandLog": [
         {
-          "sequence": 3,
+          "sequence": 2,
           "kind": "command",
           "command": "TEXT",
           "code": null,
@@ -1755,7 +1757,7 @@ Observed:
           "point": null
         },
         {
-          "sequence": 4,
+          "sequence": 3,
           "kind": "command",
           "command": "SELECTALL",
           "code": null,
@@ -1856,6 +1858,26 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `textunmask.apply` TEXTUNMASK removes the mask of the selected text | “TEXTUNMASK ... 删除位于估算文字范围内的选中遮罩”。 | {"command":"TEXTUNMASK","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"er... |
+
+## TJUST
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-41833749-A62B-4696-BF9C-80538DC25485.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `tjust.render` TJUST changes the rendered text | “TJUST 为别名 ... 只改对齐，不移动位置”。 | {"command":"TJUST","commandLine":"TJUST RIGHT MIDDLE","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdge... |
+
+## TORIENT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3A9CCCD9-7B1D-4C83-944C-2D66F5FF32DF.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `torient.render` TORIENT changes the rendered text | “TORIENT 恢复为最易读方向，或键入 TORIENT <角度> 设为绝对旋转”。 | {"command":"TORIENT","commandLine":"TORIENT 45","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":tru... |
 
 ## TORUS
 

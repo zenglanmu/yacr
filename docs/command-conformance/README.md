@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **893 smoke rows, 893 PASS,
-0 FAIL, 0 BLOCKED** (the 88 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 88.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **891 smoke rows, 891 PASS,
+0 FAIL, 0 BLOCKED** (the 90 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 90.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -200,12 +200,12 @@ The three partials are prompt-text gaps only; their creation checks pass:
 | `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
 | `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The full run and PNG evidence are in `native-status.json`. The 34 specs
+The full run and PNG evidence are in `native-status.json`. The 36 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 88 commands.**
+**Deep behaviour specs: 90 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -220,10 +220,10 @@ outside this native set are **web-lane only** for now.
   `SCALETEXT`, `TEXTEDIT`, `HATCHEDIT`, `DIMROTATED`, `DIMEDIT`, `DIMTEDIT`,
   `MLEADEREDIT`, `DIMSPACE`, `DIMOVERRIDE`, `GROUP`, `UNGROUP`, `QDIM`, `TSCALE`,
   `SELECTSIMILAR`, `OVERKILL`, `TXT2MTXT`, `TCASE`, `TEXTFIT`, `TEXTMASK`,
-  `TEXTUNMASK`, `SSX`, `FLATTEN`, `GETSEL`
+  `TEXTUNMASK`, `SSX`, `FLATTEN`, `GETSEL`, `TORIENT`, `TJUST`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 77 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 79 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |

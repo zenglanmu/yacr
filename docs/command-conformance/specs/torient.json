@@ -1,0 +1,42 @@
+{
+  "id": "TORIENT",
+  "displayName": "TORIENT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3A9CCCD9-7B1D-4C83-944C-2D66F5FF32DF.htm",
+    "title": "TORIENT (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "torient.render",
+      "title": "TORIENT changes the rendered text",
+      "doc": "“TORIENT 恢复为最易读方向，或键入 TORIENT <角度> 设为绝对旋转”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TORIENT",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "Rotate me",
+            "selectAll": true
+          }
+        ],
+        "commandLine": "TORIENT 45",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectCanvasChanged": true,
+        "minChangedPixels": 20,
+        "reselectForCanvas": true
+      }
+    }
+  ]
+}

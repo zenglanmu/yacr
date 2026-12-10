@@ -481,6 +481,15 @@ async function workflow(page, ctx, check) {
     }
     await sleep(150);
   }
+  const needsCanvas = check.expectCanvasChanged === true || check.expectCanvasUnchanged === true;
+  const canvasRectBox = needsCanvas ? await canvasRect(page) : null;
+  let canvasBefore = null;
+  if (needsCanvas) {
+    if (canvasRectBox === null) throw new Error('the CAD canvas has no measurable box');
+    await moveFraction(page, box, 0.95, 0.05);
+    await sleep(250);
+    canvasBefore = await captureCanvas(page, canvasRectBox);
+  }
   const before = await readStatus(page);
   const beforeCount = before?.entityCount ?? 0;
   const rowKey = check.expectEntityRowChanged ?? null;
@@ -536,6 +545,22 @@ async function workflow(page, ctx, check) {
   observed.selectionRowBefore = selectionRowBefore;
   observed.selectionRowAfter = selectionRowAfter;
   observed.groupCount = Array.isArray(after?.groups) ? after.groups.length : null;
+  let canvasAnalysis = null;
+  if (needsCanvas) {
+    if (check.reselectForCanvas === true) await selectAllRows(page, ctx.timeout);
+    await moveFraction(page, box, 0.95, 0.05);
+    await sleep(300);
+    const canvasAfter = await captureCanvas(page, canvasRectBox);
+    canvasAnalysis = await analyzePreviewDiff(
+      page,
+      canvasBefore.bytesRaw,
+      canvasAfter.bytesRaw,
+      canvasRectBox,
+      { x: canvasRectBox.width * 0.95, y: canvasRectBox.height * 0.05 },
+      { x: canvasRectBox.width * 0.05, y: canvasRectBox.height * 0.95 },
+    );
+    observed.canvas = canvasAnalysis;
+  }
   observed.alerts = await readVisibleAlerts(page);
   const checks = [];
   if (check.expectedEntityDelta !== undefined) checks.push(delta === check.expectedEntityDelta);
@@ -552,6 +577,14 @@ async function workflow(page, ctx, check) {
   if (selectionRowKey !== null) {
     checks.push(selectionRowBefore !== null && selectionRowAfter !== null
       && selectionRowBefore !== selectionRowAfter);
+  }
+  if (check.expectCanvasChanged === true) {
+    checks.push(canvasAnalysis !== null && canvasAnalysis.ok === true
+      && canvasAnalysis.changedPixels >= (check.minChangedPixels ?? 20));
+  }
+  if (check.expectCanvasUnchanged === true) {
+    checks.push(canvasAnalysis !== null && canvasAnalysis.ok === true
+      && canvasAnalysis.changedPixels < (check.maxChangedPixels ?? 20));
   }
   const expected = {
     command: check.command ?? check.commandLine,
