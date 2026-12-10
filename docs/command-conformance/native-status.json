@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T00:30:51.400Z",
+  "generatedAt": "2026-12-10T01:14:16.783Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -136,6 +136,64 @@
           "evidence": {
             "script": "arraypath.js",
             "log": "arraypath.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "BOUNDARY",
+      "displayName": "BOUNDARY",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5072D0D0-5DB7-4649-8B2F-1FD5A3FA3643.htm",
+        "title": "BOUNDARY（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "boundary.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.boundary"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.boundary"
+            }
+          ],
+          "evidence": {
+            "script": "boundary.js",
+            "log": "boundary.log"
+          }
+        },
+        {
+          "id": "boundary.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 2
+              }
+            }
+          ],
+          "evidence": {
+            "script": "boundary.js",
+            "log": "boundary.log"
           }
         }
       ]
@@ -990,6 +1048,46 @@
       ]
     },
     {
+      "id": "DIMEDIT",
+      "displayName": "DIMEDIT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4C422870-32A1-457B-8D1E-BD4AF7967FF1.htm",
+        "title": "DIMEDIT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimedit.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimedit.js",
+            "log": "dimedit.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "DIMLINEAR",
       "displayName": "DIMLINEAR",
       "official": {
@@ -1358,6 +1456,46 @@
       ]
     },
     {
+      "id": "DIMTEDIT",
+      "displayName": "DIMTEDIT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B70E17BC-E284-4FD3-9F3D-A9F18C022BDE.htm",
+        "title": "DIMTEDIT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimtedit.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimtedit.js",
+            "log": "dimtedit.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "DIVIDE",
       "displayName": "DIVIDE",
       "official": {
@@ -1681,6 +1819,46 @@
           "evidence": {
             "script": "hatchedit.js",
             "log": "hatchedit.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LEADER",
+      "displayName": "LEADER",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BC466DEE-ACD8-419A-B017-AB3065336AD7.htm",
+        "title": "LEADER（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "leader.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "leader.js",
+            "log": "leader.log"
           }
         }
       ]
@@ -2832,6 +3010,46 @@
           "evidence": {
             "script": "polygon.js",
             "log": "polygon.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "QLEADER",
+      "displayName": "QLEADER",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5FEC133A-5EBD-4EFA-9E44-771E85480DAD.htm",
+        "title": "QLEADER（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "qleader.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "qleader.js",
+            "log": "qleader.log"
           }
         }
       ]

@@ -53,6 +53,52 @@
         "expectedEntityDelta": 3,
         "expectTool": "none"
       }
+    },
+    {
+      "id": "arraypath.align",
+      "title": "ARRAYPATH 3 ALIGN aligns the copies to the path",
+      "doc": "“指定阵列中的项目如何相对于路径的起始方向对齐 ... 指定是否对齐每个项目以与路径的方向相切。”",
+      "check": {
+        "kind": "workflow",
+        "command": "ARRAYPATH",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.55
+              ],
+              [
+                0.75,
+                0.55
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.35
+              ],
+              [
+                0.32,
+                0.35
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "selectAll": true,
+        "commandLine": "ARRAYPATH 3 ALIGN",
+        "confirm": false,
+        "expectedEntityDelta": 3,
+        "expectTool": "none"
+      }
     }
   ],
   "native": {

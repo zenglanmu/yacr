@@ -1,0 +1,46 @@
+{
+  "id": "QLEADER",
+  "displayName": "QLEADER",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5FEC133A-5EBD-4EFA-9E44-771E85480DAD.htm",
+    "title": "QLEADER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "qleader.create",
+      "title": "A typed QLEADER arrow/landing/text creates one multileader",
+      "doc": "“创建引线 ... 指定引线箭头的位置 ... 指定引线落点 ... 输入文字”。本构建 typed 形式：`QLEADER <arrow x,y> <landing x,y> <text>`。",
+      "check": {
+        "kind": "workflow",
+        "command": "QLEADER",
+        "commandLine": "QLEADER 0,0 10,5 Note",
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "QLEADER 0,0 10,5 Note",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 1
+        }
+      }
+    ]
+  }
+}

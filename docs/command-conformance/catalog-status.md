@@ -9,22 +9,22 @@
 >
 > Native Wayland/Windows/macOS/Android, a real GPU and a real vendor file are **NOT RUN**.
 
-- Generated: `2026-12-10T00:49:11.725Z`
-- Commit: `ca5412b8c431fdfbcc749b857b7709b9e0fde9c0`
+- Generated: `2026-12-10T01:34:57.906Z`
+- Commit: `08437f930cbbbf3285cbb5532cb1272b2cd6d0e5`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
 
 ## Summary
 
-Official index: **981** · smoke rows: **916** · deep specs excluded: ALIGN, ARC, ARRAYPATH, ARRAYPOLAR, ARRAYRECT, BLOCK, BOX, BREAK, BREAKATPOINT, CHAMFER, CHPROP, CIRCLE, CONE, COPY, CYLINDER, DIMALIGNED, DIMANGULAR, DIMBASELINE, DIMCENTER, DIMCONTINUE, DIMDIAMETER, DIMLINEAR, DIMORDINATE, DIMRADIUS, DIMROTATED, DIVIDE, DONUT, ELLIPSE, ERASE, EXPLODE, EXTEND, FILLET, HATCH, HATCHEDIT, INSERT, JOIN, LENGTHEN, LINE, MATCHPROP, MIRROR, MLEADER, MLINE, MOVE, MTEXT, OFFSET, PEDIT, PLINE, POINT, POLYGON, RAY, RECTANG, ROTATE, SCALE, SCALETEXT, SOLID, SPHERE, SPLINE, STRETCH, TEXT, TEXTEDIT, TORUS, TRIM, WEDGE, WIPEOUT, XLINE
+Official index: **981** · smoke rows: **911** · deep specs excluded: ALIGN, ARC, ARRAYPATH, ARRAYPOLAR, ARRAYRECT, BLOCK, BOUNDARY, BOX, BREAK, BREAKATPOINT, CHAMFER, CHPROP, CIRCLE, CONE, COPY, CYLINDER, DIMALIGNED, DIMANGULAR, DIMBASELINE, DIMCENTER, DIMCONTINUE, DIMDIAMETER, DIMEDIT, DIMLINEAR, DIMORDINATE, DIMRADIUS, DIMROTATED, DIMTEDIT, DIVIDE, DONUT, ELLIPSE, ERASE, EXPLODE, EXTEND, FILLET, HATCH, HATCHEDIT, INSERT, JOIN, LEADER, LENGTHEN, LINE, MATCHPROP, MIRROR, MLEADER, MLINE, MOVE, MTEXT, OFFSET, PEDIT, PLINE, POINT, POLYGON, QLEADER, RAY, RECTANG, ROTATE, SCALE, SCALETEXT, SOLID, SPHERE, SPLINE, STRETCH, TEXT, TEXTEDIT, TORUS, TRIM, WEDGE, WIPEOUT, XLINE
 
-Smoke: PASS **916** · FAIL **0** · BLOCKED **0**
+Smoke: PASS **911** · FAIL **0** · BLOCKED **0**
 
 | Declared status | Commands | PASS | FAIL | BLOCKED |
 | --- | ---: | ---: | ---: | ---: |
-| 部分实现 | 682 | 682 | 0 | 0 |
-| 完整实现 | 155 | 155 | 0 | 0 |
+| 部分实现 | 678 | 678 | 0 | 0 |
+| 完整实现 | 154 | 154 | 0 | 0 |
 | 已实现 | 77 | 77 | 0 | 0 |
 | 未实现（同名不同义） | 2 | 2 | 0 | 0 |
 

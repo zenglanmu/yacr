@@ -1,0 +1,99 @@
+{
+  "id": "BOUNDARY",
+  "displayName": "BOUNDARY",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5072D0D0-5DB7-4649-8B2F-1FD5A3FA3643.htm",
+    "title": "BOUNDARY（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "boundary.create",
+      "title": "An interior point creates one closed boundary polyline",
+      "doc": "“从封闭区域创建面域或多段线 ... 指定的内部点使用周围和内部的对象，来创建闭合多段线和面域。”",
+      "check": {
+        "kind": "workflow",
+        "command": "BOUNDARY",
+        "setup": [
+          {
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "value": "2"
+          }
+        ],
+        "expectToolKey": "draw.boundary",
+        "clicks": [
+          [
+            0.45,
+            0.45
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "CIRCLE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_tool_value",
+          "args": {
+            "number": 2
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "BOUNDARY",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.boundary"
+        }
+      },
+      {
+        "click": [
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
+}

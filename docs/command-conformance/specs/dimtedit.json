@@ -1,0 +1,101 @@
+{
+  "id": "DIMTEDIT",
+  "displayName": "DIMTEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B70E17BC-E284-4FD3-9F3D-A9F18C022BDE.htm",
+    "title": "DIMTEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimtedit.angle",
+      "title": "DIMTEDIT ANGLE rotates the selected dimension text",
+      "doc": "“移动和旋转标注文字 ... 角度 ... 修改标注文字的角度”。",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMTEDIT",
+        "setup": [
+          {
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.6,
+                0.4
+              ],
+              [
+                0.45,
+                0.55
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "commandLine": "DIMTEDIT ANGLE 30",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMLINEAR",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.45,
+          0.55
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMTEDIT ANGLE 30",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}

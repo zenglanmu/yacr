@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T00:49:11.725Z",
-  "commit": "ca5412b8c431fdfbcc749b857b7709b9e0fde9c0",
+  "generatedAt": "2026-12-10T01:34:57.906Z",
+  "commit": "08437f930cbbbf3285cbb5532cb1272b2cd6d0e5",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -13,6 +13,7 @@
       "ARRAYPOLAR",
       "ARRAYRECT",
       "BLOCK",
+      "BOUNDARY",
       "BOX",
       "BREAK",
       "BREAKATPOINT",
@@ -28,10 +29,12 @@
       "DIMCENTER",
       "DIMCONTINUE",
       "DIMDIAMETER",
+      "DIMEDIT",
       "DIMLINEAR",
       "DIMORDINATE",
       "DIMRADIUS",
       "DIMROTATED",
+      "DIMTEDIT",
       "DIVIDE",
       "DONUT",
       "ELLIPSE",
@@ -43,6 +46,7 @@
       "HATCHEDIT",
       "INSERT",
       "JOIN",
+      "LEADER",
       "LENGTHEN",
       "LINE",
       "MATCHPROP",
@@ -56,6 +60,7 @@
       "PLINE",
       "POINT",
       "POLYGON",
+      "QLEADER",
       "RAY",
       "RECTANG",
       "ROTATE",
@@ -75,20 +80,20 @@
     ]
   },
   "summary": {
-    "total": 916,
-    "pass": 916,
+    "total": 911,
+    "pass": 911,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 682,
-        "pass": 682,
+        "total": 678,
+        "pass": 678,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 155,
-        "pass": 155,
+        "total": 154,
+        "pass": 154,
         "fail": 0,
         "blocked": 0
       },
@@ -2678,26 +2683,6 @@
         "answer": null,
         "error": "InvalidInput(\"boundary.payload: BOUNDARY needs a BoundaryPoint(BoundaryInput { seed, options }) payload\")",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "BOUNDARY",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "BOUNDARY",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -5808,27 +5793,6 @@
       "error": null
     },
     {
-      "id": "DIMEDIT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMEDIT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"dimedit.needs_option: the typed form needs an option on the same command line\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "DIMEX",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -6095,27 +6059,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"dimstyle.needs_option: the typed form needs an option on the same command line\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMTEDIT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMTEDIT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"dimtedit.needs_option: the typed form needs an option on the same command line\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -9753,27 +9696,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"layers.walk.needs_argument: LAYWALK needs one or more layer names separated by commas\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "LEADER",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LEADER",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"leader.needs_arguments: leader needs `<arrow x,y> <landing x,y> <text>`; a bare selector starts no capture in this build\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -13811,27 +13733,6 @@
         "accepted": false,
         "answer": null,
         "error": "qldetchset.unsupported: this build has no QLEADER annotation-attachment model",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "QLEADER",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "QLEADER",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"qleader.needs_arguments: qleader needs `<arrow x,y> <landing x,y> <text>`; a bare selector starts no capture in this build\")",
         "mode": "named-refusal"
       },
       "error": null

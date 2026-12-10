@@ -1611,7 +1611,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates regions or a polylines from enclosed areas.",
       "projectNote": "一个内部点 → 每个发现的闭合环一条闭合非关联多段线（含嵌套岛）；边界仅整实体圆/完整椭圆/闭合多段线、同 `+Z` 平面；**选项（载荷携带）**：`Boundary set` 用命名实体子集替换全图自动发现（校验直取/模型空间/可见/闭合候选；空集 `boundary.set_empty`、非候选 `boundary.set_not_candidate`，**绝不悄悄放宽回全图**），`Island detection` 开启时外层与每个内层各写一条折线并用 `boundary.islands` 明说「闭合折线不能携带孔洞列表，外层/孔洞关系仅由该诊断表达」，关闭时只写外层并把每个被跳过的内层逐条具名（`boundary.island_detection_off`）；整组环一条事务/一步撤销，源实体保留",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3543,7 +3543,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Edits dimension text and extension lines.",
       "projectNote": "对所有选中标注 `TEXT <override>`（组 1，`<>` 占位，≤1024）或 `RESET`；一条事务/一步撤销；延伸线编辑未实现",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3759,7 +3759,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Moves and rotates dimension text and relocates the dimension line.",
       "projectNote": "`MOVE`/`LEFT`/`RIGHT`/`CENTER`/`HOME`/`ANGLE`；Left/Right/Center 同时移动锚点并设置字形级 `h_align`（仅线性/对齐/半径/直径）；Angle 固定文字中心，`0` 复位；一条事务/一步撤销；角/坐标标注 justify 与 Oblique 未实现",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5955,7 +5955,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a line that connects annotation to a feature.",
       "projectNote": "同一共享引线计划（创建一个 MULTILEADER）；typed `CONTENT MTEXT\\|BLOCK <name>\\|TOLERANCE`（含空文本无内容，DXF 往返）；一条事务/一步撤销。仍缺：注释 `Copy an object`（内容类型无法表达）与设置对话框/箭头块选择/引线类型提示/注释比例（全局范围）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8379,7 +8379,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a leader and leader annotation.",
       "projectNote": "与 LEADER 同一实现：`CONTENT MTEXT\\|BLOCK <name>\\|TOLERANCE`、`ARROW ON\\|OFF`（逐线覆盖位 16，DXF 往返）、`MAXPOINTS`（`2` 合法；`> 2` 按 `mleader.option_max_points`、`< 2` 按 `qleader.invalid_max_points` 拒绝且不写）；一条事务/一步撤销。仍缺：注释 `Copy an object` 与设置对话框/箭头块选择/引线类型提示/注释比例（全局范围）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

@@ -1,0 +1,101 @@
+{
+  "id": "DIMEDIT",
+  "displayName": "DIMEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4C422870-32A1-457B-8D1E-BD4AF7967FF1.htm",
+    "title": "DIMEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimedit.text",
+      "title": "DIMEDIT TEXT applies a text override to the selected dimension",
+      "doc": "“编辑标注文字和尺寸界线 ... 新建 ... 使用在位文字编辑器更改标注文字”。",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMEDIT",
+        "setup": [
+          {
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.6,
+                0.4
+              ],
+              [
+                0.45,
+                0.55
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "commandLine": "DIMEDIT TEXT 99",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMLINEAR",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.45,
+          0.55
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMEDIT TEXT 99",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}
