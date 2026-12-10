@@ -57,7 +57,7 @@
         ],
         "sessionCommand": "ATTDEF B1 TAG hello",
         "confirm": false,
-        "expectedEntityDelta": 0,
+        "expectedEntityDelta": 1,
         "expectTool": "none",
         "expectStatusChanged": [
           "blocks"

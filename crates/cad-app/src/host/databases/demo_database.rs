@@ -115,6 +115,16 @@ pub fn blank_database() -> DrawingDatabase {
             visible: true,
         })
         .unwrap();
+    // Every AutoCAD drawing carries the STANDARD text style. TEXT/MTEXT/ATTDEF
+    // resolve their style through it, and the ATTDEF write path validates the
+    // reference, so a blank document must not leave the STYLE table empty.
+    builder
+        .insert_style(cad_db::Style {
+            id: StyleId(0),
+            name: "Standard".into(),
+            resource_keys: Vec::new(),
+        })
+        .unwrap();
     builder.finish().unwrap()
 }
 pub(crate) fn p(x: f64, y: f64) -> Point3 {

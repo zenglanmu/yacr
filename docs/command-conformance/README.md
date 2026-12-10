@@ -228,7 +228,7 @@ outside this native set are **web-lane only** for now.
   `ATTDEF`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 107 full PASS, 11 PARTIAL, 1 FAIL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 108 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -245,12 +245,13 @@ behaviourally measured prompt/method gaps; their creation checks pass:
 | `TEXTEDIT` | PARTIAL 0/2 | command line has no exact completion row; the router-side edit cannot be measured through the chrome |
 | `TEXTFIT` | PARTIAL 0/1 | selected text reports `flags.unresolved: 1`; the height does not change |
 
-`ATTDEF` is a separate **FAIL**, not a partial: the typed form is reached and
-the block resolves, but the write path refuses the documented `StyleId(0)`
-fallback on a blank document with
+`ATTDEF` now passes on a blank document: `New` installs the documented
+`STANDARD` text style (`StyleId(0)`) in the blank STYLE table, so the write-path
+reference resolves. Before that fix the check failed with
 `Invariant("entity ... attribute definition references missing style StyleId(0)")`.
-The deep check records that error verbatim; it is a product defect, not a missing
-measurement. TEXT/MTEXT store the same fallback without that validator rule.
+The regression test is
+`attdef_writes_on_a_blank_document_that_carries_the_standard_style` in
+`crates/cad-app/src/tests/attribute_commands/ref_of.rs`.
 
 The checked-in `status.md` is the authoritative web result and
 `native-status.md` is the native Wayland result.
@@ -305,12 +306,9 @@ covered by the existing Rust/kernel contract tests, not this lane.
 and are not counted.
 `TEXTALIGN` and `JUSTIFYTEXT` are now measured through the canvas render diff
 instead of a status row and are part of the deep set.
-`ATTDEF` is counted as a **failing** deep check, not a pass: on a blank
-document the created attribute definition stores the documented `StyleId(0)`
-fallback, but the write-path validator rejects it with
-`entity ... attribute definition references missing style StyleId(0)` because a
-blank document has no STYLE row (TEXT/MTEXT store the same fallback unvalidated).
-The run records that invariant verbatim; the command is not silently skipped.
+`ATTDEF` was a failing deep check until the blank document started
+carrying the `STANDARD` text style; it now passes, and the blank-database fix is
+pinned by a Rust regression test.
 `DIMREASSOC` is counted as a **guard** deep check: the build clears the stored
 text override on selected dimensions, but the web carrier cannot render the
 restored measured text after the override (the post-commit text-shaping sync

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T15:42:41.378Z",
+  "generatedAt": "2026-12-10T17:10:02.668Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -551,12 +551,12 @@
               "id": "previewPixels",
               "ok": true,
               "observed": {
-                "width": 1853,
+                "width": 1920,
                 "height": 1011,
-                "colored": 2075,
-                "red": 1720,
+                "colored": 2100,
+                "red": 1745,
                 "magenta": 0,
-                "preview": 1720,
+                "preview": 1745,
                 "redShare": 1,
                 "mean": {
                   "r": 216,
@@ -1306,7 +1306,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "线性标注\n2 个点\n指定尺寸线位置（水平或垂直）\n1.801, 0.648",
+                "text": "线性标注\n2 个点\n指定尺寸线位置（水平或垂直）\n1.799, 0.642",
                 "found": [
                   "尺寸线位置",
                   "指定尺寸线位置"
@@ -1392,7 +1392,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "坐标标注\n0 个点\n指定特征点\n-910.016, 24.082",
+                "text": "坐标标注\n0 个点\n指定特征点\n—, —",
                 "found": [
                   "特征点"
                 ]
@@ -2339,8 +2339,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "463.250000",
-                "after": "473.250000"
+                "before": "480.000000",
+                "after": "490.000000"
               }
             }
           ],
@@ -2452,17 +2452,17 @@
               "id": "previewPixels",
               "ok": true,
               "observed": {
-                "width": 1853,
+                "width": 1920,
                 "height": 1011,
-                "colored": 848,
-                "red": 493,
+                "colored": 907,
+                "red": 514,
                 "magenta": 0,
-                "preview": 493,
+                "preview": 514,
                 "redShare": 1,
                 "mean": {
-                  "r": 166,
-                  "g": 121,
-                  "b": 136
+                  "r": 171,
+                  "g": 126,
+                  "b": 137
                 },
                 "samples": [
                   [
@@ -2544,12 +2544,12 @@
               "ok": true,
               "observed": {
                 "redShare": 1,
-                "red": 493,
+                "red": 514,
                 "magenta": 0,
                 "mean": {
-                  "r": 166,
-                  "g": 121,
-                  "b": 136
+                  "r": 171,
+                  "g": 126,
+                  "b": 137
                 }
               }
             }
@@ -2945,8 +2945,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "-370.599976, 116.960007, 0.000000",
-                "after": "55.999571, 29.555373, 0.000000"
+                "before": "-384.000000, 116.960007, 0.000000",
+                "after": "57.995889, 29.559710, 0.000000"
               }
             }
           ],
@@ -3000,7 +3000,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "多行文字\n0 个点\n指定文字边框的第一个角点（插入点）\n-912.602, 218.230",
+                "text": "多行文字\n0 个点\n指定文字边框的第一个角点（插入点）\n—, —",
                 "found": [
                   "第一个角点"
                 ]
@@ -3340,7 +3340,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "多段线\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.748, 0.737",
+                "text": "多段线\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.753, 0.727",
                 "found": [
                   "指定下一点",
                   "下一点"
@@ -3425,7 +3425,7 @@
               "id": "promptContainsAny",
               "ok": false,
               "observed": {
-                "text": "点\n0 个点\n-919.129, 126.082",
+                "text": "点\n0 个点\n—, —",
                 "found": []
               }
             }
@@ -3940,8 +3940,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "-370.599976, 116.960007, 0.000000",
-                "after": "-372.721627, 107.920770, 0.000000"
+                "before": "-384.000000, 116.960007, 0.000000",
+                "after": "-386.047724, 107.923457, 0.000000"
               }
             }
           ],
@@ -4025,8 +4025,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "468.982063",
-                "after": "266.056657"
+                "before": "485.534358",
+                "after": "273.381336"
               }
             }
           ],
