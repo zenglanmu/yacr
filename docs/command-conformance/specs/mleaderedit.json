@@ -1,0 +1,95 @@
+{
+  "id": "MLEADEREDIT",
+  "displayName": "MLEADEREDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9B157447-A952-42A2-AF68-98CC7B6F12FD.htm",
+    "title": "MLEADEREDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "mleaderedit.add",
+      "title": "MLEADEREDIT ADD adds a leader line to the selected multileader",
+      "doc": "“向多重引线对象添加或删除引线。”",
+      "check": {
+        "kind": "workflow",
+        "command": "MLEADEREDIT",
+        "setup": [
+          {
+            "command": "MLEADER",
+            "expectToolKey": "draw.mleader",
+            "clicks": [
+              [
+                0.36,
+                0.38
+              ],
+              [
+                0.58,
+                0.46
+              ]
+            ],
+            "text": "Note"
+          }
+        ],
+        "commandLine": "MLEADEREDIT ADD 10 10",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "MLEADER",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.36,
+          0.38
+        ]
+      },
+      {
+        "click": [
+          0.58,
+          0.46
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Note"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "MLEADEREDIT ADD 10 10",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}

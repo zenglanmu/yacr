@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T01:14:16.783Z",
+  "generatedAt": "2026-12-10T02:02:10.858Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -1323,6 +1323,46 @@
       ]
     },
     {
+      "id": "DIMOVERRIDE",
+      "displayName": "DIMOVERRIDE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm",
+        "title": "DIM（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimoverride.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimoverride.js",
+            "log": "dimoverride.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "DIMRADIUS",
       "displayName": "DIMRADIUS",
       "official": {
@@ -1743,6 +1783,67 @@
           "evidence": {
             "script": "erase.js",
             "log": "erase.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GROUP",
+      "displayName": "GROUP",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm",
+        "title": "-GROUP（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "group.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "groupCount": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "groupCount",
+              "ok": true,
+              "observed": [
+                {
+                  "name": "G1",
+                  "memberCount": 2,
+                  "members": [
+                    {
+                      "entityId": "1",
+                      "instancePath": []
+                    },
+                    {
+                      "entityId": "2",
+                      "instancePath": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "evidence": {
+            "script": "group.js",
+            "log": "group.log"
           }
         }
       ]
@@ -2287,6 +2388,46 @@
           "evidence": {
             "script": "mirror.js",
             "log": "mirror.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MLEADEREDIT",
+      "displayName": "MLEADEREDIT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9B157447-A952-42A2-AF68-98CC7B6F12FD.htm",
+        "title": "MLEADEREDIT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "mleaderedit.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "mleaderedit.js",
+            "log": "mleaderedit.log"
           }
         }
       ]

@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-10T00:59:00.685Z`
-- Commit: `08437f930cbbbf3285cbb5532cb1272b2cd6d0e5`
+- Generated: `2026-12-10T01:43:57.900Z`
+- Commit: `57ebecedea73776159626b2248db005754314120`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -43,8 +43,10 @@
 | DIMEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4C422870-32A1-457B-8D1E-BD4AF7967FF1.htm> | 1 | 0 | 0 | PASS |
 | DIMLINEAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm> | 5 | 0 | 0 | PASS |
 | DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 4 | 0 | 0 | PASS |
+| DIMOVERRIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
 | DIMRADIUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm> | 2 | 0 | 0 | PASS |
 | DIMROTATED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm> | 2 | 0 | 0 | PASS |
+| DIMSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
 | DIMTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B70E17BC-E284-4FD3-9F3D-A9F18C022BDE.htm> | 1 | 0 | 0 | PASS |
 | DIVIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm> | 1 | 0 | 0 | PASS |
 | DONUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-46C0F9F2-6112-415C-AB2C-29EEE5984A6F.htm> | 1 | 0 | 0 | PASS |
@@ -53,6 +55,7 @@
 | EXPLODE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E98BCEF4-DED6-48A6-87EB-10FE87188083.htm> | 1 | 0 | 0 | PASS |
 | EXTEND | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm> | 2 | 1 | 0 | PARTIAL |
 | FILLET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm> | 2 | 1 | 0 | PARTIAL |
+| GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | HATCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm> | 3 | 0 | 0 | PASS |
 | HATCHEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm> | 1 | 0 | 0 | PASS |
 | INSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B840AB4A-91E2-4FEC-900A-33E40D1E1925.htm> | 3 | 0 | 0 | PASS |
@@ -63,6 +66,7 @@
 | MATCHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm> | 1 | 0 | 0 | PASS |
 | MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 1 | 0 | 0 | PASS |
 | MLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-764DA12B-1280-4D1A-8673-F9F8A136CB83.htm> | 3 | 0 | 0 | PASS |
+| MLEADEREDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9B157447-A952-42A2-AF68-98CC7B6F12FD.htm> | 1 | 0 | 0 | PASS |
 | MLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm> | 1 | 0 | 0 | PASS |
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 1 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
@@ -80,11 +84,13 @@
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
 | SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 3 | 2 | 0 | PARTIAL |
+| SPLINEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5530922C-6828-48B1-804C-EDD9053535BD.htm> | 1 | 0 | 0 | PASS |
 | STRETCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm> | 2 | 0 | 0 | PASS |
 | TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 3 | 1 | 0 | PARTIAL |
 | TEXTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm> | 0 | 2 | 0 | FAIL |
 | TORUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F7F2E0D8-58D2-4068-BBC1-60740D1A024A.htm> | 1 | 0 | 0 | PASS |
 | TRIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm> | 2 | 1 | 0 | PARTIAL |
+| UNGROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | WEDGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm> | 1 | 0 | 0 | PASS |
 | WIPEOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm> | 3 | 0 | 0 | PASS |
 | XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 4 | 0 | 0 | PASS |
@@ -433,6 +439,16 @@ Retrieved: 2026-12-10 · 4/4 pass · 0 gap(s) · 0 blocked
 | PASS | `dimordinate.prompt.leader` The second prompt asks for the leader endpoint | “引线端点 使用点坐标和引线端点的坐标差可确定它是 X 坐标标注还是 Y 坐标标注。” | {"command":"DIMORDINATE","clicks":[[0.4,0.4]],"promptText":"Ordinate dimension\n1 points \n Specify leader endpoint \n Specify leader endpoint\n-128.000, 44.306 \n -128.000, 44.306","matchedPatterns":["leader endpoint\|引线端点"]} |
 | PASS | `dimordinate.create` A feature point and leader endpoint create one ordinate dimension | “引线端点 使用点坐标和引线端点的坐标差可确定它是 X 坐标标注还是 Y 坐标标注。” | {"command":"DIMORDINATE","toolKey":"draw.dimordinate","pointsBeforeConfirm":2,"clicks":[[0.4,0.4],[0.56,0.48]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"]} |
 
+## DIMOVERRIDE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimoverride.text` DIMOVERRIDE writes a typed dimension-variable override | “标注变量替代 ... 控制选定标注的系统变量替代”。 | {"command":"DIMOVERRIDE","commandLine":"DIMOVERRIDE DIMTXT 5","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":3,"total":3,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bo... |
+
 ## DIMRADIUS
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm>
@@ -454,6 +470,16 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `dimrotated.command` DIMROTATED starts a rotated linear dimension | “创建旋转的线性标注。” | {"command":"DIMROTATED","toolKey":"draw.dimrotated","points":0,"entityCountBefore":0} |
 | PASS | `dimrotated.create` A rotated angle and three picks create one dimension | “指定第一条尺寸界线原点 ... 指定第二条尺寸界线原点 ... 指定尺寸线位置 ... 旋转”。 | {"command":"DIMROTATED","commandLine":null,"setup":[],"parameters":{"dimRotation":{"ok":true,"value":{"accepted":true}}},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unsha... |
+
+## DIMSPACE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimspace.apply` DIMSPACE spaces two selected linear dimensions | “分布 ... 按指定的偏移距离 ... 等距排列”。本构建 v1 使用固定自动间距。 | {"command":"DIMSPACE","commandLine":"DIMSPACE 10","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":3,"total":3,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":tru... |
 
 ## DIMTEDIT
 
@@ -483,7 +509,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `donut.create` The typed DONUT form creates one filled ring | “创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。 | {"command":"DONUT","commandLine":"DONUT 0 0 2 4","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
+| PASS | `donut.create` The typed DONUT form creates one filled ring | “创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。 | {"command":"DONUT","commandLine":"DONUT 0 0 2 4","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
 
 ## ELLIPSE
 
@@ -642,6 +668,16 @@ Observed:
   "matchedPatterns": []
 }
 ```
+## GROUP
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `group.create` GROUP CREATE stores the current selection as one group | “创建和管理已保存的对象集（称为编组） ... 创建 ... 编组名”。 | {"command":"GROUP","commandLine":"GROUP CREATE G1","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":tr... |
+
 ## HATCH
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm>
@@ -757,7 +793,17 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `mleader.command` MLEADER starts an arrow/landing/text capture | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","toolKey":"draw.mleader","points":0,"entityCountBefore":0} |
 | PASS | `mleader.prompt.arrow` The prompt asks for the arrow location | “指定引线箭头的位置”。 | {"command":"MLEADER","clicks":[],"promptText":"Multileader\n0 points \n Specify the arrowhead position","matchedPatterns":["arrow\|箭头\|leader\|引线\|point\|点"]} |
-| PASS | `mleader.create` An arrow, landing and text create one multileader | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"],"rowBefore":null,"rowAfter":null} |
+| PASS | `mleader.create` An arrow, landing and text create one multileader | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"],"rowBefore":null,"rowAfter":null,"groupCount... |
+
+## MLEADEREDIT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9B157447-A952-42A2-AF68-98CC7B6F12FD.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `mleaderedit.add` MLEADEREDIT ADD adds a leader line to the selected multileader | “向多重引线对象添加或删除引线。” | {"command":"MLEADEREDIT","commandLine":"MLEADEREDIT ADD 10 10","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":3,"total":3,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"b... |
 
 ## MLINE
 
@@ -767,7 +813,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `mline.create` A typed MLINE baseline creates two parallel lines | “创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。 | {"command":"MLINE","commandLine":"MLINE 5 0 0,0 100,0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":2,"entityDelta":2,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
+| PASS | `mline.create` A typed MLINE baseline creates two parallel lines | “创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。 | {"command":"MLINE","commandLine":"MLINE 5 0 0,0 100,0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":2,"entityDelta":2,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
 
 ## MOVE
 
@@ -996,7 +1042,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `solid.create` Four typed corners create one solid-filled quad | “创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。 | {"command":"SOLID","commandLine":"SOLID 0,0 10,0 10,10 0,10","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
+| PASS | `solid.create` Four typed corners create one solid-filled quad | “创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。 | {"command":"SOLID","commandLine":"SOLID 0,0 10,0 10,10 0,10","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
 
 ## SPHERE
 
@@ -1073,6 +1119,16 @@ Observed:
   "matchedPatterns": []
 }
 ```
+## SPLINEDIT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5530922C-6828-48B1-804C-EDD9053535BD.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `splinedit.unsupported` SPLINEDIT refuses the chrome line by name | “修改样条曲线的参数或将样条拟合多段线转换为样条曲线。”本构建没有 NURBS 编辑面。 | {"command":"SPLINEDIT","pattern":"splinedit\\.unsupported","error":"splinedit.unsupported: this build has no NURBS edit surface","alerts":["splinedit.unsupported: this build has no NURBS edit surface"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## STRETCH
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm>
@@ -1258,10 +1314,10 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 215,
+      "frameCount": 199,
       "commandLog": [
         {
-          "sequence": 5,
+          "sequence": 4,
           "kind": "command",
           "command": "TEXT",
           "code": null,
@@ -1383,6 +1439,16 @@ Observed:
   "matchedPatterns": []
 }
 ```
+## UNGROUP
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `ungroup.remove` UNGROUP removes the named group but keeps its entities | “创建和管理已保存的对象集（称为编组） ... 分解 ... 删除编组定义”。 | {"command":"UNGROUP","commandLine":"UNGROUP G1","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,... |
+
 ## WEDGE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm>
@@ -1403,7 +1469,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `wipeout.command` WIPEOUT starts a polygon-mask capture | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","toolKey":"draw.wipeout","points":0,"entityCountBefore":0} |
 | PASS | `wipeout.prompt.first` The first prompt asks for the first polygon point | “指定第一点 ... 指定下一点或 [放弃(U)]。” | {"command":"WIPEOUT","clicks":[],"promptText":"tool.draw.wipeout\nMore points accepted; press Enter to finish \n Specify the first wipeout boundary point","matchedPatterns":["first point\|第一点\|point\|点"]} |
-| PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
+| PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
 
 ## XLINE
 

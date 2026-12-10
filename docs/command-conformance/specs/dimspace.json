@@ -1,0 +1,66 @@
+{
+  "id": "DIMSPACE",
+  "displayName": "DIMSPACE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm",
+    "title": "DIM（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimspace.apply",
+      "title": "DIMSPACE spaces two selected linear dimensions",
+      "doc": "“分布 ... 按指定的偏移距离 ... 等距排列”。本构建 v1 使用固定自动间距。",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMSPACE",
+        "setup": [
+          {
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.6,
+                0.4
+              ],
+              [
+                0.45,
+                0.55
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear",
+            "clicks": [
+              [
+                0.3,
+                0.25
+              ],
+              [
+                0.6,
+                0.25
+              ],
+              [
+                0.45,
+                0.15
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "commandLine": "DIMSPACE 10",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T01:34:57.906Z",
-  "commit": "08437f930cbbbf3285cbb5532cb1272b2cd6d0e5",
+  "generatedAt": "2026-12-10T02:24:24.108Z",
+  "commit": "57ebecedea73776159626b2248db005754314120",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -32,8 +32,10 @@
       "DIMEDIT",
       "DIMLINEAR",
       "DIMORDINATE",
+      "DIMOVERRIDE",
       "DIMRADIUS",
       "DIMROTATED",
+      "DIMSPACE",
       "DIMTEDIT",
       "DIVIDE",
       "DONUT",
@@ -42,6 +44,7 @@
       "EXPLODE",
       "EXTEND",
       "FILLET",
+      "GROUP",
       "HATCH",
       "HATCHEDIT",
       "INSERT",
@@ -52,6 +55,7 @@
       "MATCHPROP",
       "MIRROR",
       "MLEADER",
+      "MLEADEREDIT",
       "MLINE",
       "MOVE",
       "MTEXT",
@@ -69,37 +73,39 @@
       "SOLID",
       "SPHERE",
       "SPLINE",
+      "SPLINEDIT",
       "STRETCH",
       "TEXT",
       "TEXTEDIT",
       "TORUS",
       "TRIM",
+      "UNGROUP",
       "WEDGE",
       "WIPEOUT",
       "XLINE"
     ]
   },
   "summary": {
-    "total": 911,
-    "pass": 911,
+    "total": 905,
+    "pass": 905,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 678,
-        "pass": 678,
+        "total": 676,
+        "pass": 676,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 154,
-        "pass": 154,
+        "total": 151,
+        "pass": 151,
         "fail": 0,
         "blocked": 0
       },
       "已实现": {
-        "total": 77,
-        "pass": 77,
+        "total": 76,
+        "pass": 76,
         "fail": 0,
         "blocked": 0
       },
@@ -5919,27 +5925,6 @@
       "error": null
     },
     {
-      "id": "DIMOVERRIDE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMOVERRIDE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"dimoverride.needs_option: the typed form needs an option on the same command line\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "DIMREASSOC",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -5997,27 +5982,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMSPACE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMSPACE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"dimspace.selection: DIMSPACE needs at least two selected dimensions, got 0\")",
-        "mode": "named-refusal"
       },
       "error": null
     },
@@ -8037,26 +8001,6 @@
       },
       "observed": {
         "command": "-GROUP",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "GROUP",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "GROUP",
         "expected": "admitted",
         "projectStatus": "完整实现",
         "resetFreshAccepted": true,
@@ -10948,27 +10892,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"mleadercollect.selection: MLEADERCOLLECT needs at least two selected MULTILEADERs, got 0\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "MLEADEREDIT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MLEADEREDIT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"mleaderedit.payload: MLEADEREDIT needs an MLeaderEdit { action } payload; the current selection is the object input\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -16133,27 +16056,6 @@
       "error": null
     },
     {
-      "id": "SPLINEDIT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "SPLINEDIT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "splinedit.unsupported: this build has no NURBS edit surface",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "SPOTLIGHT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -17823,27 +17725,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"nothing to undo\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "UNGROUP",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "UNGROUP",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"ungroup.needs_name: UNGROUP needs a group name (`UNGROUP <name>`)\")",
         "mode": "named-refusal"
       },
       "error": null

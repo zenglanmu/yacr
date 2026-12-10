@@ -430,7 +430,10 @@ async function workflow(page, ctx, check) {
   };
   if (box === null) throw new Error('the CAD partition has no measurable box');
   for (const step of check.setup ?? []) {
-    if (step.command !== undefined) {
+    if (step.commandLine !== undefined) {
+      await submitRawLine(page, ctx.timeout, step.commandLine);
+      await sleep(600);
+    } else if (step.command !== undefined) {
       const entry = await typeCommandName(page, ctx.timeout, step.command);
       if (!entry.submitted) return commandEntryFailure(step.command, entry);
       if (step.expectToolKey) await waitForTool(page, ctx.timeout, { key: step.expectToolKey });
@@ -504,6 +507,7 @@ async function workflow(page, ctx, check) {
   }
   observed.rowBefore = rowBefore;
   observed.rowAfter = rowAfter;
+  observed.groupCount = Array.isArray(after?.groups) ? after.groups.length : null;
   observed.alerts = await readVisibleAlerts(page);
   const checks = [];
   if (check.expectedEntityDelta !== undefined) checks.push(delta === check.expectedEntityDelta);
@@ -513,6 +517,9 @@ async function workflow(page, ctx, check) {
   if (check.expectSelection !== undefined) checks.push(after?.selection?.count === check.expectSelection);
   if (rowKey !== null) {
     checks.push(rowBefore !== null && rowAfter !== null && rowAfter !== rowBefore);
+  }
+  if (check.expectGroupCount !== undefined) {
+    checks.push(observed.groupCount === check.expectGroupCount);
   }
   const expected = {
     command: check.command ?? check.commandLine,

@@ -3651,7 +3651,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Controls overrides of system variables used in selected dimensions.",
       "projectNote": "闭集的实体快照变量；未知变量/仅表变量/坏值/未实现值分别具名拒绝；一条事务/一步撤销；不改样式表",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3723,7 +3723,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Adjusts the spacing between linear dimensions or angular dimensions.",
       "projectNote": "首个线性/对齐/角度标注为基准；显式间距（`0` = 对齐）或 Auto = **2 × 基准样式文字高度**；角度标注按同心弧半径步进；模型空间；关联重排属全局范围",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4983,7 +4983,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates and manages saved sets of objects called groups.",
       "projectNote": "持久编组表（`tables/groups.json`，minor 17，上限 64、名字大小写不敏感）；裸命令/`LIST` 只读、`CREATE` 从选择集建组、`DELETE` 只移除名字；一条事务/一步撤销；DXF/DWG 按 `AcDbGroup` 导入导出（名字经 `ACAD_GROUP` 字典）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6747,7 +6747,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Adds leader lines to, or removes leader lines from, a multileader object.",
       "projectNote": "`ADD <x> <y>` / `REMOVE <index>`（可清空一个根，整条最后一条 `mleaderedit.last_line`）+ **`PATHTYPE <i> LINE|SPLINE|INVISIBLE`**（组 `170` + 覆盖字 `93` bit1）、**`ARROWSIZE <i> <size>`**（组 `40` + bit16）、**`BYSTYLE <i> PATH|ARROW`**（清位并从样式重盖）；全部经唯一 MULTILEADER 写入器往返；一条事务/一步撤销，索引越界/不可用尺寸按名拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9819,7 +9819,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Modifies the parameters of a spline or converts a spline-fit polyline to a spline.",
       "projectNote": "具名拒绝（`splinedit.unsupported`）：无 NURBS 编辑面。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10827,7 +10827,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Disassociates the objects from a group.",
       "projectNote": "移除一个持久编组行并保留全部实体；未知组名拒绝；一条事务/一步撤销；不写实体几何",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

@@ -1,0 +1,22 @@
+{
+  "id": "SPLINEDIT",
+  "displayName": "SPLINEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5530922C-6828-48B1-804C-EDD9053535BD.htm",
+    "title": "SPLINEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "splinedit.unsupported",
+      "title": "SPLINEDIT refuses the chrome line by name",
+      "doc": "“修改样条曲线的参数或将样条拟合多段线转换为样条曲线。”本构建没有 NURBS 编辑面。",
+      "check": {
+        "kind": "payload-required",
+        "command": "SPLINEDIT",
+        "pattern": "splinedit\\.unsupported"
+      }
+    }
+  ]
+}

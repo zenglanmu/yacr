@@ -1,0 +1,101 @@
+{
+  "id": "DIMOVERRIDE",
+  "displayName": "DIMOVERRIDE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm",
+    "title": "DIM（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimoverride.text",
+      "title": "DIMOVERRIDE writes a typed dimension-variable override",
+      "doc": "“标注变量替代 ... 控制选定标注的系统变量替代”。",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMOVERRIDE",
+        "setup": [
+          {
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.6,
+                0.4
+              ],
+              [
+                0.45,
+                0.55
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "commandLine": "DIMOVERRIDE DIMTXT 5",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMLINEAR",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.45,
+          0.55
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMOVERRIDE DIMTXT 5",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}

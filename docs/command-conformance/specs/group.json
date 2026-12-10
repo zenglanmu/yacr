@@ -1,0 +1,135 @@
+{
+  "id": "GROUP",
+  "displayName": "GROUP",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm",
+    "title": "-GROUP（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "group.create",
+      "title": "GROUP CREATE stores the current selection as one group",
+      "doc": "“创建和管理已保存的对象集（称为编组） ... 创建 ... 编组名”。",
+      "check": {
+        "kind": "workflow",
+        "command": "GROUP",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "selectAll": true
+          }
+        ],
+        "commandLine": "GROUP CREATE G1",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectGroupCount": 1
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.5
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.5
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "wait": 800,
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "GROUP CREATE G1"
+          }
+        }
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "groupCount": 1
+        }
+      }
+    ]
+  }
+}

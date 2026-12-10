@@ -1,0 +1,64 @@
+{
+  "id": "UNGROUP",
+  "displayName": "UNGROUP",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm",
+    "title": "-GROUP（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "ungroup.remove",
+      "title": "UNGROUP removes the named group but keeps its entities",
+      "doc": "“创建和管理已保存的对象集（称为编组） ... 分解 ... 删除编组定义”。",
+      "check": {
+        "kind": "workflow",
+        "command": "UNGROUP",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "selectAll": true
+          },
+          {
+            "commandLine": "GROUP CREATE G1"
+          }
+        ],
+        "commandLine": "UNGROUP G1",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectGroupCount": 0
+      }
+    }
+  ]
+}

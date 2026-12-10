@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **911 smoke rows, 911 PASS,
-0 FAIL, 0 BLOCKED** (the 70 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 70.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **905 smoke rows, 905 PASS,
+0 FAIL, 0 BLOCKED** (the 76 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 76.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **43 scenarios, 40 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **46 scenarios, 43 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -200,16 +200,16 @@ The three partials are prompt-text gaps only; their creation checks pass:
 | `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
 | `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The full run and PNG evidence are in `native-status.json`. The 27 specs
+The full run and PNG evidence are in `native-status.json`. The 30 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 70 commands.**
+**Deep behaviour specs: 76 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
-  `SOLID`, `MLEADER`, `MLINE`, `QLEADER`, `LEADER`, `BOUNDARY`
+  `SOLID`, `MLEADER`, `MLINE`, `QLEADER`, `LEADER`, `BOUNDARY`, `SPLINEDIT`
 - 3D primitives: `BOX`, `CYLINDER`, `CONE`, `SPHERE`, `TORUS`, `WEDGE`
 - Annotation: `TEXT`, `MTEXT`, `DIMALIGNED`, `DIMLINEAR`, `DIMORDINATE`,
   `DIMANGULAR`, `DIMRADIUS`, `DIMDIAMETER`, `DIMCENTER`
@@ -217,10 +217,11 @@ outside this native set are **web-lane only** for now.
   `ALIGN`, `STRETCH`, `BREAK`, `BREAKATPOINT`, `TRIM`, `EXTEND`, `FILLET`,
   `CHAMFER`, `JOIN`, `EXPLODE`, `ARRAYRECT`, `ARRAYPOLAR`, `ARRAYPATH`, `DIVIDE`,
   `PEDIT`, `MATCHPROP`, `DIMBASELINE`, `DIMCONTINUE`, `LENGTHEN`, `CHPROP`,
-  `SCALETEXT`, `TEXTEDIT`, `HATCHEDIT`, `DIMROTATED`, `DIMEDIT`, `DIMTEDIT`
+  `SCALETEXT`, `TEXTEDIT`, `HATCHEDIT`, `DIMROTATED`, `DIMEDIT`, `DIMTEDIT`,
+  `MLEADEREDIT`, `DIMSPACE`, `DIMOVERRIDE`, `GROUP`, `UNGROUP`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 60 full PASS, 10 PARTIAL, 0 BLOCKED.** The ten partials are
+**Web baseline: 66 full PASS, 10 PARTIAL, 0 BLOCKED.** The ten partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |

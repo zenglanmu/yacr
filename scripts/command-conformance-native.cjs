@@ -240,6 +240,7 @@ function generateScript(spec) {
       add('coordsNotPlaceholder', a.coordsNotPlaceholder ? !coords.includes('\\u2014') && coords.trim().length > 0 : true, coords);
     }
     if (a.selectionCount !== undefined) add('selectionCount', s.selection && s.selection.count === a.selectionCount, s.selection && s.selection.count);
+    if (a.groupCount !== undefined) add('groupCount', Array.isArray(s.groups) && s.groups.length === a.groupCount, s.groups);
     if (a.selectionRowEquals !== undefined) {
       var row = s.selection && s.selection.rows ? s.selection.rows.find(function (item) { return item.key === a.selectionRowEquals.key; }) : null;
       add('selectionRowEquals', row && String(row.value) === String(a.selectionRowEquals.value), row);
