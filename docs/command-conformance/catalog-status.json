@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T02:49:00.478Z",
-  "commit": "06fcabb9da1827992d70360f71bc4377f1f1a87c",
+  "generatedAt": "2026-12-10T03:38:36.798Z",
+  "commit": "d7a38a0bdac2ec6171df6f62a570712aace8bbbe",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -80,6 +80,7 @@
       "TEXTEDIT",
       "TORUS",
       "TRIM",
+      "TSCALE",
       "UNGROUP",
       "WEDGE",
       "WIPEOUT",
@@ -87,14 +88,14 @@
     ]
   },
   "summary": {
-    "total": 904,
-    "pass": 904,
+    "total": 903,
+    "pass": 903,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 676,
-        "pass": 676,
+        "total": 675,
+        "pass": 675,
         "fail": 0,
         "blocked": 0
       },
@@ -17496,27 +17497,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"trex.payload: TREX needs a Draw2::Trex(mode) payload\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TSCALE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TSCALE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"tscale.invalid_payload: TSCALE needs a TextScale { factor } payload (type `TSCALE <factor>`)\")",
         "mode": "named-refusal"
       },
       "error": null

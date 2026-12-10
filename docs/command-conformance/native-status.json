@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T02:02:10.858Z",
+  "generatedAt": "2026-12-10T03:43:36.938Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -3874,6 +3874,73 @@
           "evidence": {
             "script": "text.js",
             "log": "text.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TSCALE",
+      "displayName": "TSCALE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm",
+        "title": "TSCALE (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "tscale.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "tscale.js",
+            "log": "tscale.log"
+          }
+        },
+        {
+          "id": "tscale.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "height"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "2.500000",
+                "after": "5.000000"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "tscale.js",
+            "log": "tscale.log"
           }
         }
       ]

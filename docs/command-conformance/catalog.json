@@ -10707,7 +10707,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Scales text, mtext, attributes, and attribute definitions.",
       "projectNote": "`TSCALE <factor>`；复用 SCALETEXT 的唯一 `scaled_text` 规则（height + MText `wrap_width`）；factor=1 为 `tscale.unchanged` 且不开事务",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

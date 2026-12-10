@@ -1,0 +1,100 @@
+{
+  "id": "TSCALE",
+  "displayName": "TSCALE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm",
+    "title": "TSCALE (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "tscale.factor",
+      "title": "TSCALE scales the selected text by a factor",
+      "doc": "“TSCALE 缩放选定文字对象 ... 输入比例因子”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TSCALE",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "Scale me",
+            "selectAll": true
+          }
+        ],
+        "commandLine": "TSCALE 2",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectEntityRowChanged": "height"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Scale me"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "rememberSelectionRow": "height"
+      },
+      {
+        "command": "TSCALE 2",
+        "wait": 800
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "height"
+        }
+      }
+    ]
+  }
+}

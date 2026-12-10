@@ -80,7 +80,7 @@ def main() -> int:
         "MLINE", "ARRAYPATH", "DIVIDE", "PEDIT", "MATCHPROP", "DIMBASELINE",
         "DIMCONTINUE", "DIMROTATED", "LENGTHEN", "SCALETEXT", "HATCHEDIT",
         "BOUNDARY", "DIMEDIT", "DIMTEDIT", "QLEADER", "LEADER",
-        "MLEADEREDIT", "DIMOVERRIDE", "GROUP",
+        "MLEADEREDIT", "DIMOVERRIDE", "GROUP", "TSCALE",
     }
     for required in sorted(required_specs):
         check(required in by_id, f"{required} spec is missing")
@@ -141,7 +141,7 @@ def main() -> int:
         "MLINE", "ARRAYPATH", "DIVIDE", "PEDIT", "MATCHPROP", "DIMBASELINE",
         "DIMCONTINUE", "DIMROTATED", "LENGTHEN", "SCALETEXT", "HATCHEDIT",
         "BOUNDARY", "DIMEDIT", "DIMTEDIT", "QLEADER", "LEADER",
-        "MLEADEREDIT", "DIMOVERRIDE", "GROUP",
+        "MLEADEREDIT", "DIMOVERRIDE", "GROUP", "TSCALE",
     }
     check(required_native_specs <= set(native_specs),
           f"native scenarios missing for: {sorted(required_native_specs - set(native_specs))}")
