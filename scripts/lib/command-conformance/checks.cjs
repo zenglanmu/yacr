@@ -445,6 +445,20 @@ async function workflow(page, ctx, check) {
       await sleep(250);
     }
     for (const [fx, fy] of fractions(step.clicks)) await clickFraction(page, box, fx, fy);
+    if (Array.isArray(step.toolPoints)) {
+      for (const point of step.toolPoints) {
+        if (!Array.isArray(point) || point.length < 2) {
+          return fail({ toolPoint: true }, { ...observed, error: 'toolPoints entries must be [x, y, z?]' });
+        }
+        const result = await invokeSession(page, 'cad_tool_point', {
+          x: Number(point[0]), y: Number(point[1]), z: point.length > 2 ? Number(point[2]) : 0,
+        });
+        if (!result.ok || result.value?.accepted !== true) {
+          return fail({ toolPoint: true }, { ...observed, error: result.error ?? 'tool point refused' });
+        }
+        await sleep(120);
+      }
+    }
     if (step.value !== undefined) await submitRawLine(page, ctx.timeout, String(step.value));
     if (step.text !== undefined) {
       const result = await invokeSession(page, 'cad_set_tool_text', { text: String(step.text) });

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T06:19:21.862Z",
+  "generatedAt": "2026-12-10T07:10:17.090Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -1783,6 +1783,73 @@
           "evidence": {
             "script": "erase.js",
             "log": "erase.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "FLATTEN",
+      "displayName": "FLATTEN",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm",
+        "title": "FLATTEN (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "flatten.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "flatten.js",
+            "log": "flatten.log"
+          }
+        },
+        {
+          "id": "flatten.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "start"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "0.000000, 0.000000, 5.000000",
+                "after": "0.000000, 0.000000, 0.000000"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "flatten.js",
+            "log": "flatten.log"
           }
         }
       ]

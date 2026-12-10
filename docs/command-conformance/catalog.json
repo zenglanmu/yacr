@@ -4539,7 +4539,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Converts 3D geometry to a projected 2D representation.",
       "projectNote": "真实编辑：LINE/POLYLINE/CIRCLE/ARC/ELLIPSE/POINT/SPLINE、TEXT/SHAPE/MASK/XY 平面 IMAGE/COMPOUND，以及竖直 INSERT（只改插入点 z 与属性文字 z，不编辑块定义；成员非平/放置倾斜按名拒绝）的 z 置 0；一条事务/一步撤销；MESH/Body3d/派生显示的 DIMENSION/HATCH/MULTILEADER/TABLE 按名拒绝（Express 投影行为简化为 z=0）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4875,7 +4875,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a selection set of objects based on layer and object type filters.",
       "projectNote": "`GETSEL LAYER\\|TYPE\\|COLOR\\|LINETYPE\\|SPACE <value>`；替换选择；只读（不写库/不升修订/不入历史）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

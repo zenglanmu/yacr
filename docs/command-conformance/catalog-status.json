@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T06:44:52.207Z",
-  "commit": "e88cf23f7d67a62fb41bbd396b4b75ffe089a59f",
+  "generatedAt": "2026-12-10T07:36:08.880Z",
+  "commit": "25b1453aaf7ed2fc3786d5ffc252971a663a3010",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -44,6 +44,8 @@
       "EXPLODE",
       "EXTEND",
       "FILLET",
+      "FLATTEN",
+      "GETSEL",
       "GROUP",
       "HATCH",
       "HATCHEDIT",
@@ -96,20 +98,20 @@
     ]
   },
   "summary": {
-    "total": 895,
-    "pass": 895,
+    "total": 893,
+    "pass": 893,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 670,
-        "pass": 670,
+        "total": 669,
+        "pass": 669,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 150,
-        "pass": 150,
+        "total": 149,
+        "pass": 149,
         "fail": 0,
         "blocked": 0
       },
@@ -7248,27 +7250,6 @@
       "error": null
     },
     {
-      "id": "FLATTEN",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "FLATTEN",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"flatten.selection: flatten needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "FREESPOT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -7831,27 +7812,6 @@
         "accepted": false,
         "answer": null,
         "error": "georeorientmarker.unsupported: this build has no geographic/GIS or online-map model",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "GETSEL",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "GETSEL",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"GETSEL needs a SelectFilter { property, value, mode } payload or its structured query payload\")",
         "mode": "named-refusal"
       },
       "error": null

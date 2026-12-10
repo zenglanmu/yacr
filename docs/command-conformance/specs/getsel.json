@@ -1,0 +1,69 @@
+{
+  "id": "GETSEL",
+  "displayName": "GETSEL",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C5227693-40C1-4AB8-A84A-BD53AA6B7963.htm",
+    "title": "GETSEL (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "getsel.type",
+      "title": "GETSEL TYPE LINE replaces the selection with the matching lines",
+      "doc": "“GETSEL <LAYER|TYPE|COLOR|LINETYPE|SPACE> <name> ... 替换选择集”。",
+      "check": {
+        "kind": "workflow",
+        "command": "GETSEL",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle",
+            "clicks": [
+              [
+                0.7,
+                0.45
+              ]
+            ],
+            "value": "2"
+          }
+        ],
+        "commandLine": "GETSEL TYPE LINE",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectSelection": 2
+      }
+    }
+  ]
+}
