@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **880 smoke rows, 880 PASS,
-0 FAIL, 0 BLOCKED** (the 101 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 101.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **877 smoke rows, 877 PASS,
+0 FAIL, 0 BLOCKED** (the 104 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 104.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **56 scenarios, 53 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **59 scenarios, 56 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -205,7 +205,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 101 commands.**
+**Deep behaviour specs: 104 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -222,10 +222,10 @@ outside this native set are **web-lane only** for now.
   `SELECTSIMILAR`, `OVERKILL`, `TXT2MTXT`, `TCASE`, `TEXTFIT`, `TEXTMASK`,
   `TEXTUNMASK`, `SSX`, `FLATTEN`, `GETSEL`, `TORIENT`, `TJUST`, `QSELECT`,
   `FILTER`, `MLEADERCOLLECT`, `JUSTIFYTEXT`, `TEXTALIGN`, `GRID`, `ORTHO`,
-  `PAN`, `VIEW`, `ZOOM`, `SNAP`
+  `PAN`, `VIEW`, `ZOOM`, `SNAP`, `ARRAY`, `MINSERT`, `TOLERANCE`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 90 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 93 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |

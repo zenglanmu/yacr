@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T10:10:00.178Z",
-  "commit": "eb448781fb0e6f62eb847beb28e588561c83937f",
+  "generatedAt": "2026-12-10T11:07:08.916Z",
+  "commit": "fd98f8f38a2de514f4e38df095df71854ddba62c",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -9,6 +9,7 @@
     "deep": [
       "ALIGN",
       "ARC",
+      "ARRAY",
       "ARRAYPATH",
       "ARRAYPOLAR",
       "ARRAYRECT",
@@ -58,6 +59,7 @@
       "LENGTHEN",
       "LINE",
       "MATCHPROP",
+      "MINSERT",
       "MIRROR",
       "MLEADER",
       "MLEADERCOLLECT",
@@ -97,6 +99,7 @@
       "TEXTMASK",
       "TEXTUNMASK",
       "TJUST",
+      "TOLERANCE",
       "TORIENT",
       "TORUS",
       "TRIM",
@@ -110,14 +113,14 @@
     ]
   },
   "summary": {
-    "total": 880,
-    "pass": 880,
+    "total": 877,
+    "pass": 877,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 664,
-        "pass": 664,
+        "total": 662,
+        "pass": 662,
         "fail": 0,
         "blocked": 0
       },
@@ -128,8 +131,8 @@
         "blocked": 0
       },
       "已实现": {
-        "total": 68,
-        "pass": 68,
+        "total": 67,
+        "pass": 67,
         "fail": 0,
         "blocked": 0
       },
@@ -1479,26 +1482,6 @@
       },
       "observed": {
         "command": "-ARRAY",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "ARRAY",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ARRAY",
         "expected": "admitted",
         "projectStatus": "部分实现",
         "resetFreshAccepted": true,
@@ -10691,27 +10674,6 @@
       "error": null
     },
     {
-      "id": "MINSERT",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MINSERT",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"minsert.payload: MINSERT needs an MInsert payload (block, rows, columns, row_spacing, column_spacing, x, y); the typed form is `MINSERT <block> <rows> <columns> <row_spacing> <column_spacing> <x> <y>`\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "MIRROR3D",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -16699,27 +16661,6 @@
         "accepted": false,
         "answer": null,
         "error": "tinsert.unsupported: no block-in-cell creation is implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TOLERANCE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TOLERANCE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"tolerance.payload: TOLERANCE needs a Tolerance { origin, text } payload\")",
         "mode": "named-refusal"
       },
       "error": null

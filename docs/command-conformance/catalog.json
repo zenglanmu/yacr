@@ -855,7 +855,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates copies of objects arranged in a pattern.",
       "projectNote": "路由 + **键入形式**：`ARRAY RECT <rows> <cols> <row-spacing> <col-spacing>` 与 `ARRAY POLAR <items> <fill-angle> <center-x> <center-y>` 写入规划器已读的同一会话通道并重新派发既有载荷（份数/摆放/上限/撤销步仍是规划器的）；`-ARRAY` 与 `ARRAYCLASSIC` 证明是同一命令（`array_router`），共用该键入行；拒绝码 `array.count`/`array.spacing`/`array.angle`/`array.cap`（规划器自己的常量）/`array.selection`|**仍部分实现**：关联性、`Levels`、旋转网格（`ANGLE`）与 `Path` 无模型/无通道；`ARRAYCLASSIC` 的旧式对话框属 chrome/全局",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6651,7 +6651,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Inserts multiple instances of a block in a rectangular array.",
       "projectNote": "`MINSERT <block> <rows> <cols> <row_spacing> <col_spacing> <x> <y>`：矩形 INSERT 阵列，ARRAYRECT 单元规则 + INSERT `T(i)·T(-base)`，一条事务；独立副本（域无 MINSERT 实体，非关联）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10467,7 +10467,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates geometric tolerances contained in a feature control frame.",
       "projectNote": "`TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）与 GDT 符号字体、`%%v`、`^J`；这些输入按 `tolerance.gdt_symbol`/`tolerance.multiline`/`tolerance.dxf_separator` 具名拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

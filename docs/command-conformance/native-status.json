@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T09:43:11.052Z",
+  "generatedAt": "2026-12-10T10:38:54.672Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -105,6 +105,46 @@
           "evidence": {
             "script": "arc.js",
             "log": "arc.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ARRAY",
+      "displayName": "ARRAY",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E23F6125-E5E9-4645-9615-23717902C33B.htm",
+        "title": "ARRAY（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "array.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 5
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 6
+              }
+            }
+          ],
+          "evidence": {
+            "script": "array.js",
+            "log": "array.log"
           }
         }
       ]
@@ -2384,6 +2424,46 @@
       ]
     },
     {
+      "id": "MINSERT",
+      "displayName": "MINSERT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A780A2FA-4A2E-4574-950F-E788AB71F527.htm",
+        "title": "MINSERT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "minsert.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 4
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 6
+              }
+            }
+          ],
+          "evidence": {
+            "script": "minsert.js",
+            "log": "minsert.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "MIRROR",
       "displayName": "MIRROR",
       "official": {
@@ -4310,6 +4390,46 @@
           "evidence": {
             "script": "textunmask.js",
             "log": "textunmask.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TOLERANCE",
+      "displayName": "TOLERANCE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F83AC6CE-B180-458F-BB88-6EEF424F99C4.htm",
+        "title": "TOLERANCE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "tolerance.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 4
+              }
+            }
+          ],
+          "evidence": {
+            "script": "tolerance.js",
+            "log": "tolerance.log"
           }
         }
       ]

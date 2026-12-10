@@ -509,7 +509,13 @@ async function workflow(page, ctx, check) {
   const selectionRowBefore = selectionRowKey === null
     ? null
     : (before?.selection?.rows ?? []).find(row => row.key === selectionRowKey)?.value ?? null;
-  if (check.commandLine !== undefined) {
+  if (check.sessionCommand !== undefined) {
+    const result = await invokeSession(page, 'cad_command', { command: check.sessionCommand });
+    if (!result.ok || result.value?.accepted !== true) {
+      return fail({ commandAccepted: true }, { ...observed, error: result.error ?? null });
+    }
+    await sleep(700);
+  } else if (check.commandLine !== undefined) {
     await submitRawLine(page, ctx.timeout, check.commandLine);
     await sleep(600);
   } else if (check.submitViaSession === true) {

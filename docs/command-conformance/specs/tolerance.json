@@ -1,0 +1,51 @@
+{
+  "id": "TOLERANCE",
+  "displayName": "TOLERANCE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F83AC6CE-B180-458F-BB88-6EEF424F99C4.htm",
+    "title": "TOLERANCE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "tolerance.create",
+      "title": "TOLERANCE creates a feature-control frame",
+      "doc": "“创建包含在特征控制框中的形位公差 ... 特征控制框。”",
+      "check": {
+        "kind": "workflow",
+        "command": "TOLERANCE",
+        "confirm": false,
+        "minEntityDelta": 1,
+        "expectTool": "none",
+        "sessionCommand": "TOLERANCE 0 0 A|B"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "TOLERANCE 0 0 A|B"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
+}
