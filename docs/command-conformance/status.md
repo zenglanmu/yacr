@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-10T13:22:34.537Z`
-- Commit: `2fef1732498a9ddeaea5de16b1f8400a8270e264`
+- Generated: `2026-12-10T15:23:41.332Z`
+- Commit: `22f1bee03f2dce79c0b17cd0814a7e22293e696b`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -24,6 +24,7 @@
 | ARRAYPATH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm> | 2 | 0 | 0 | PASS |
 | ARRAYPOLAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6E74297-2CB3-4B1C-A07B-69CD08630052.htm> | 2 | 0 | 0 | PASS |
 | ARRAYRECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BB3DA888-0C3A-4C68-A3ED-E0E528781205.htm> | 2 | 0 | 0 | PASS |
+| ATTDEF | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19B6B720-B40B-42B6-A521-888C1A383F34.htm> | 0 | 1 | 0 | FAIL |
 | BLOCK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm> | 3 | 0 | 0 | PASS |
 | BOUNDARY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5072D0D0-5DB7-4649-8B2F-1FD5A3FA3643.htm> | 1 | 0 | 0 | PASS |
 | BOX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8B9B2875-3CA1-448D-ACF2-94C503DA54C6.htm> | 1 | 0 | 0 | PASS |
@@ -74,6 +75,7 @@
 | LEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BC466DEE-ACD8-419A-B017-AB3065336AD7.htm> | 1 | 0 | 0 | PASS |
 | LENGTHEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76C74C62-DBAA-41E7-8422-F0EE7E769638.htm> | 1 | 0 | 0 | PASS |
 | LINE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F> | 12 | 0 | 0 | PASS |
+| MATCHCELL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CE2CC84F-944A-4EE6-B824-9B81692F5B7B.htm> | 1 | 0 | 0 | PASS |
 | MATCHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm> | 1 | 0 | 0 | PASS |
 | MINSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A780A2FA-4A2E-4574-950F-E788AB71F527.htm> | 1 | 0 | 0 | PASS |
 | MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 1 | 0 | 0 | PASS |
@@ -84,6 +86,7 @@
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 1 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
 | MVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-731B2752-B9E2-443E-816A-9B4851296455.htm> | 1 | 0 | 0 | PASS |
+| NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 1 | 0 | 0 | PASS |
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 1 | 0 | 0 | PASS |
 | ORTHO | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-128AC5D7-72B0-498F-958D-7F619A73EC5F.htm> | 1 | 0 | 0 | PASS |
 | OVERKILL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44B9ECFC-752C-4CC5-9DA3-84DBF3B17CA6.htm> | 1 | 0 | 0 | PASS |
@@ -110,6 +113,7 @@
 | SSX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-386ADF5E-C709-4940-8DB4-909C2760A23F.htm> | 1 | 0 | 0 | PASS |
 | STRETCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm> | 2 | 0 | 0 | PASS |
 | TABLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-367470A6-6E6E-4181-9E53-9B0EC88F50DC.htm> | 1 | 0 | 0 | PASS |
+| TABLEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44D79B63-B21B-4F1D-9E0D-1C3B69970BF3.htm> | 1 | 0 | 0 | PASS |
 | TCASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-085CF0C0-639C-4A4C-A2FC-CD885A7FDA38.htm> | 1 | 0 | 0 | PASS |
 | TCIRCLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-DEB79D5D-671A-437E-9C0F-3DE44F9C92A5.htm> | 1 | 0 | 0 | PASS |
 | TCOUNT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm> | 1 | 0 | 0 | PASS |
@@ -202,6 +206,688 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | PASS | `arrayrect.command` ARRAYRECT starts a row/column array capture | “将对象副本分配到任意行、列和层级的组合。” | {"command":"ARRAYRECT","toolKey":"draw.arrayrect","points":0,"entityCountBefore":0} |
 | PASS | `arrayrect.create` A 2x2 array creates three copies of the selection | “将对象副本分配到任意行、列和层级的组合。” | {"command":"ARRAYRECT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error... |
 
+## ATTDEF
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19B6B720-B40B-42B6-A521-888C1A383F34.htm>
+
+Retrieved: 2026-12-10 · 0/1 pass · 1 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| FAIL | `attdef.add` ATTDEF adds an attribute definition to a block | “Creates an attribute definition for storing data in a block.” | {"command":"ATTDEF","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
+
+### Gaps and blocked measurements
+
+#### FAIL `attdef.add` — ATTDEF adds an attribute definition to a block
+
+Official-document basis: “Creates an attribute definition for storing data in a block.”
+
+Expected:
+```json
+{
+  "commandAccepted": true
+}
+```
+Observed:
+```json
+{
+  "command": "ATTDEF",
+  "commandLine": null,
+  "setup": [
+    {
+      "documentLabel": "untitled",
+      "entityCount": 1,
+      "loading": false,
+      "importProgress": null,
+      "openProgress": null,
+      "sceneLoad": {
+        "phase": "preparing",
+        "done": 0,
+        "total": 0,
+        "unit": "batches",
+        "complete": false,
+        "paused": false
+      },
+      "documentReady": true,
+      "openSummary": null,
+      "applicationDomain": "cad2d",
+      "visualStyle": "SHADED",
+      "guideStyle": {
+        "color": [
+          51,
+          115,
+          217
+        ],
+        "dashed": true
+      },
+      "bodyEdges": true,
+      "error": "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")",
+      "canNew": true,
+      "canOpen": false,
+      "canSave": true,
+      "canPlot": true,
+      "canFit": true,
+      "backend": "webgl2",
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "camera": {
+        "center": [
+          0,
+          0
+        ],
+        "scale": 1
+      },
+      "selection": {
+        "count": 0,
+        "empty": true,
+        "rows": [],
+        "mixedKeys": [],
+        "text": null,
+        "text_multiline": false
+      },
+      "layouts": [],
+      "activeSpace": {
+        "kind": "model"
+      },
+      "drawingBom": null,
+      "pendingPrompt": null,
+      "references": [],
+      "blocks": [],
+      "groups": [],
+      "views": [],
+      "sourceSurfaces": [],
+      "levels": [],
+      "images": [],
+      "tool": null,
+      "hoverPreview": true,
+      "snapEnabled": true,
+      "gridEnabled": false,
+      "snapGridEnabled": false,
+      "snapSpacing": 10,
+      "orthoEnabled": false,
+      "dynMode": 3,
+      "dynamicPrompt": true,
+      "textScreen": false,
+      "traySettings": true,
+      "iblEnabled": true,
+      "snapKind": null,
+      "crosshair": true,
+      "cursorWorld": [
+        -256,
+        107.79998779296875,
+        0
+      ],
+      "importCount": 0,
+      "frameCount": 118,
+      "commandLog": [
+        {
+          "sequence": 2,
+          "kind": "command",
+          "command": "TEXT",
+          "code": null,
+          "measurement": null,
+          "point": null
+        }
+      ],
+      "popup": null,
+      "gripDrag": false,
+      "performance": null,
+      "theme": "dark",
+      "view": {
+        "mode": "2d",
+        "projection": "orthographic",
+        "eye": [
+          0,
+          0,
+          1000
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "units": {
+        "lengthFormat": "decimal",
+        "lengthPrecision": 3,
+        "angleFormat": "decimal_degrees",
+        "anglePrecision": 0,
+        "angleBaseDegrees": 0,
+        "angleClockwise": false
+      },
+      "navigation": {
+        "navbarVisible": true,
+        "viewCubeDisplay": 3,
+        "viewCubeIn2d": true,
+        "viewCubeIn3d": true,
+        "orbitSensitivityPercent": 100,
+        "pinchPanDeadzonePx": 8,
+        "pinchZoomDeadzonePx": 8,
+        "pinchSwitchChannel": false
+      },
+      "hostProfile": {
+        "surfaceMode": "dom-canvas",
+        "documentOwner": "wasm",
+        "palettesAvailable": true,
+        "standardViews": [
+          "top",
+          "bottom",
+          "front",
+          "back",
+          "left",
+          "right",
+          "isometric"
+        ],
+        "orbit": true
+      }
+    },
+    {
+      "documentLabel": "untitled",
+      "entityCount": 2,
+      "loading": false,
+      "importProgress": null,
+      "openProgress": null,
+      "sceneLoad": {
+        "phase": "preparing",
+        "done": 0,
+        "total": 0,
+        "unit": "batches",
+        "complete": false,
+        "paused": false
+      },
+      "documentReady": true,
+      "openSummary": null,
+      "applicationDomain": "cad2d",
+      "visualStyle": "SHADED",
+      "guideStyle": {
+        "color": [
+          51,
+          115,
+          217
+        ],
+        "dashed": true
+      },
+      "bodyEdges": true,
+      "error": null,
+      "canNew": true,
+      "canOpen": false,
+      "canSave": true,
+      "canPlot": true,
+      "canFit": true,
+      "backend": "webgl2",
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "camera": {
+        "center": [
+          0,
+          0
+        ],
+        "scale": 1
+      },
+      "selection": {
+        "count": 2,
+        "empty": false,
+        "rows": [
+          {
+            "key": "id",
+            "value": null,
+            "group": "entity",
+            "mixed": true,
+            "editable": false,
+            "kind": "text",
+            "options": []
+          },
+          {
+            "key": "handle",
+            "value": "none",
+            "group": "entity",
+            "mixed": false,
+            "editable": false,
+            "kind": "text",
+            "options": []
+          },
+          {
+            "key": "type",
+            "value": null,
+            "group": "entity",
+            "mixed": true,
+            "editable": false,
+            "kind": "text",
+            "options": []
+          },
+          {
+            "key": "layer",
+            "value": "0 (0)",
+            "group": "entity",
+            "mixed": false,
+            "editable": true,
+            "kind": "enum",
+            "options": [
+              "0"
+            ]
+          },
+          {
+            "key": "space",
+            "value": "model",
+            "group": "entity",
+            "mixed": false,
+            "editable": false,
+            "kind": "enum",
+            "options": []
+          },
+          {
+            "key": "draw_order",
+            "value": null,
+            "group": "entity",
+            "mixed": true,
+            "editable": false,
+            "kind": "number",
+            "options": []
+          },
+          {
+            "key": "color",
+            "value": "ByLayer",
+            "group": "display",
+            "mixed": false,
+            "editable": true,
+            "kind": "text",
+            "options": []
+          },
+          {
+            "key": "linetype",
+            "value": "ByLayer",
+            "group": "display",
+            "mixed": false,
+            "editable": true,
+            "kind": "enum",
+            "options": [
+              "ByBlock",
+              "ByLayer"
+            ]
+          },
+          {
+            "key": "lineweight",
+            "value": "ByLayer",
+            "group": "display",
+            "mixed": false,
+            "editable": true,
+            "kind": "enum",
+            "options": [
+              "0.00",
+              "0.05",
+              "0.09",
+              "0.13",
+              "0.15",
+              "0.18",
+              "0.20",
+              "0.25",
+              "0.30",
+              "0.35",
+              "0.40",
+              "0.50",
+              "0.53",
+              "0.60",
+              "0.70",
+              "0.80",
+              "0.90",
+              "1.00",
+              "1.06",
+              "1.20",
+              "1.40",
+              "1.58",
+              "2.00",
+              "2.11",
+              "ByBlock",
+              "ByLayer",
+              "Default"
+            ]
+          },
+          {
+            "key": "transparency",
+            "value": "ByLayer",
+            "group": "display",
+            "mixed": false,
+            "editable": true,
+            "kind": "number",
+            "options": []
+          }
+        ],
+        "mixedKeys": [
+          "id",
+          "type",
+          "draw_order"
+        ],
+        "text": null,
+        "text_multiline": false
+      },
+      "layouts": [],
+      "activeSpace": {
+        "kind": "model"
+      },
+      "drawingBom": null,
+      "pendingPrompt": null,
+      "references": [],
+      "blocks": [],
+      "groups": [],
+      "views": [],
+      "sourceSurfaces": [],
+      "levels": [],
+      "images": [],
+      "tool": null,
+      "hoverPreview": true,
+      "snapEnabled": true,
+      "gridEnabled": false,
+      "snapGridEnabled": false,
+      "snapSpacing": 10,
+      "orthoEnabled": false,
+      "dynMode": 3,
+      "dynamicPrompt": true,
+      "textScreen": false,
+      "traySettings": true,
+      "iblEnabled": true,
+      "snapKind": null,
+      "crosshair": false,
+      "cursorWorld": null,
+      "importCount": 0,
+      "frameCount": 118,
+      "commandLog": [
+        {
+          "sequence": 2,
+          "kind": "command",
+          "command": "TEXT",
+          "code": null,
+          "measurement": null,
+          "point": null
+        },
+        {
+          "sequence": 3,
+          "kind": "command",
+          "command": "LINE",
+          "code": null,
+          "measurement": null,
+          "point": null
+        },
+        {
+          "sequence": 4,
+          "kind": "command",
+          "command": "CONFIRM",
+          "code": null,
+          "measurement": null,
+          "point": null
+        },
+        {
+          "sequence": 5,
+          "kind": "command",
+          "command": "SELECTALL",
+          "code": null,
+          "measurement": null,
+          "point": null
+        }
+      ],
+      "popup": null,
+      "gripDrag": false,
+      "performance": null,
+      "theme": "dark",
+      "view": {
+        "mode": "2d",
+        "projection": "orthographic",
+        "eye": [
+          0,
+          0,
+          1000
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "units": {
+        "lengthFormat": "decimal",
+        "lengthPrecision": 3,
+        "angleFormat": "decimal_degrees",
+        "anglePrecision": 0,
+        "angleBaseDegrees": 0,
+        "angleClockwise": false
+      },
+      "navigation": {
+        "navbarVisible": true,
+        "viewCubeDisplay": 3,
+        "viewCubeIn2d": true,
+        "viewCubeIn3d": true,
+        "orbitSensitivityPercent": 100,
+        "pinchPanDeadzonePx": 8,
+        "pinchZoomDeadzonePx": 8,
+        "pinchSwitchChannel": false
+      },
+      "hostProfile": {
+        "surfaceMode": "dom-canvas",
+        "documentOwner": "wasm",
+        "palettesAvailable": true,
+        "standardViews": [
+          "top",
+          "bottom",
+          "front",
+          "back",
+          "left",
+          "right",
+          "isometric"
+        ],
+        "orbit": true
+      }
+    },
+    {
+      "documentLabel": "untitled",
+      "entityCount": 3,
+      "loading": false,
+      "importProgress": null,
+      "openProgress": null,
+      "sceneLoad": {
+        "phase": "complete",
+        "done": 1,
+        "total": 1,
+        "unit": "batches",
+        "complete": true,
+        "paused": false
+      },
+      "documentReady": true,
+      "openSummary": null,
+      "applicationDomain": "cad2d",
+      "visualStyle": "SHADED",
+      "guideStyle": {
+        "color": [
+          51,
+          115,
+          217
+        ],
+        "dashed": true
+      },
+      "bodyEdges": true,
+      "error": "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")",
+      "canNew": true,
+      "canOpen": false,
+      "canSave": true,
+      "canPlot": true,
+      "canFit": true,
+      "backend": "webgl2",
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "camera": {
+        "center": [
+          0,
+          0
+        ],
+        "scale": 1
+      },
+      "selection": {
+        "count": 0,
+        "empty": true,
+        "rows": [],
+        "mixedKeys": [],
+        "text": null,
+        "text_multiline": false
+      },
+      "layouts": [],
+      "activeSpace": {
+        "kind": "model"
+      },
+      "drawingBom": null,
+      "pendingPrompt": null,
+      "references": [],
+      "blocks": [
+        {
+          "name": "B1",
+          "memberCount": 2,
+          "basePoint": [
+            -128,
+            53.899993896484375,
+            0
+          ]
+        }
+      ],
+      "groups": [],
+      "views": [],
+      "sourceSurfaces": [],
+      "levels": [],
+      "images": [],
+      "tool": null,
+      "hoverPreview": true,
+      "snapEnabled": true,
+      "gridEnabled": false,
+      "snapGridEnabled": false,
+      "snapSpacing": 10,
+      "orthoEnabled": false,
+      "dynMode": 3,
+      "dynamicPrompt": true,
+      "textScreen": false,
+      "traySettings": true,
+      "iblEnabled": true,
+      "snapKind": null,
+      "crosshair": true,
+      "cursorWorld": [
+        -128,
+        53.899993896484375,
+        0
+      ],
+      "importCount": 0,
+      "frameCount": 136,
+      "commandLog": [
+        {
+          "sequence": 2,
+          "kind": "command",
+          "command": "TEXT",
+          "code": null,
+          "measurement": null,
+          "point": null
+        },
+        {
+          "sequence": 3,
+          "kind": "command",
+          "command": "LINE",
+          "code": null,
+          "measurement": null,
+          "point": null
+        },
+        {
+          "sequence": 4,
+          "kind": "command",
+          "command": "CONFIRM",
+          "code": null,
+          "measurement": null,
+          "point": null
+        },
+        {
+          "sequence": 5,
+          "kind": "command",
+          "command": "SELECTALL",
+          "code": null,
+          "measurement": null,
+          "point": null
+        },
+        {
+          "sequence": 6,
+          "kind": "command",
+          "command": "BLOCK",
+          "code": null,
+          "measurement": null,
+          "point": null
+        }
+      ],
+      "popup": null,
+      "gripDrag": false,
+      "performance": null,
+      "theme": "dark",
+      "view": {
+        "mode": "2d",
+        "projection": "orthographic",
+        "eye": [
+          0,
+          0,
+          1000
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "units": {
+        "lengthFormat": "decimal",
+        "lengthPrecision": 3,
+        "angleFormat": "decimal_degrees",
+        "anglePrecision": 0,
+        "angleBaseDegrees": 0,
+        "angleClockwise": false
+      },
+      "navigation": {
+        "navbarVisible": true,
+        "viewCubeDisplay": 3,
+        "viewCubeIn2d": true,
+        "viewCubeIn3d": true,
+        "orbitSensitivityPercent": 100,
+        "pinchPanDeadzonePx": 8,
+        "pinchZoomDeadzonePx": 8,
+        "pinchSwitchChannel": false
+      },
+      "hostProfile": {
+        "surfaceMode": "dom-canvas",
+        "documentOwner": "wasm",
+        "palettesAvailable": true,
+        "standardViews": [
+          "top",
+          "bottom",
+          "front",
+          "back",
+          "left",
+          "right",
+          "isometric"
+        ],
+        "orbit": true
+      }
+    }
+  ],
+  "parameters": {},
+  "entityCountBefore": null,
+  "entityCountAfter": null,
+  "entityDelta": null,
+  "toolAfter": null,
+  "selectionCount": null,
+  "alerts": [],
+  "error": "Invariant(\"entity EntityId(4) attribute definition references missing style StyleId(0)\")"
+}
+```
 ## BLOCK
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm>
@@ -912,6 +1598,16 @@ Retrieved: 2026-12-09 · 12/12 pass · 0 gap(s) · 0 blocked
 | PASS | `line.preview.visible` A rubber-band preview is drawn while the next point is pending | The official figures show the in-progress segment following the cursor. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3333,"saturatedPixels":604,"redPixels":503,"redShare":0.833,"mean":{"r":178,"g":76,"b":76},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
 | PASS | `line.preview.red` The LINE preview is red | The official LINE reference figure shows the preview segment in red; the user-facing reproduction reports it as magenta today. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3333,"saturatedPixels":604,"redPixels":503,"redShare":0.833,"mean":{"r":178,"g":76,"b":76},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
 
+## MATCHCELL
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CE2CC84F-944A-4EE6-B824-9B81692F5B7B.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `matchcell.bounds` MATCHCELL refuses an out-of-range cell without writing | “From here, you can ... Match cell styles.” | {"command":"MATCHCELL","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error... |
+
 ## MATCHPROP
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm>
@@ -1016,6 +1712,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `mview.apply` MVIEW applies its documented operation | “创建视口 ... 矩形图纸空间视口”。 | {"command":"MVIEW","commandLine":"MVIEW 0 0 100 100","setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":... |
+
+## NEWVIEW
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `newview.save` NEWVIEW saves a named view from the current display | “Saves a new, named view from the display in the current viewport, or by defining a rectangular window.” | {"command":"NEWVIEW","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
 
 ## OFFSET
 
@@ -1419,6 +2125,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `table.apply` TABLE applies its documented operation | “创建空表格对象 ... 行数/列数/列宽/行高”。 | {"command":"TABLE","commandLine":"TABLE 2 2 20 10 0 0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
 
+## TABLEDIT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44D79B63-B21B-4F1D-9E0D-1C3B69970BF3.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `tabledit.cell` TABLEDIT writes one table cell | “Edits text in a table cell.” | {"command":"TABLEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
+
 ## TCASE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-085CF0C0-639C-4A4C-A2FC-CD885A7FDA38.htm>
@@ -1633,7 +2349,7 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 193,
+      "frameCount": 196,
       "commandLog": [
         {
           "sequence": 4,
@@ -1981,7 +2697,7 @@ Observed:
       "crosshair": false,
       "cursorWorld": null,
       "importCount": 0,
-      "frameCount": 119,
+      "frameCount": 115,
       "commandLog": [
         {
           "sequence": 2,

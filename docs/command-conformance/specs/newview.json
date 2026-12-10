@@ -1,0 +1,52 @@
+{
+  "id": "NEWVIEW",
+  "displayName": "NEWVIEW",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm",
+    "title": "NEWVIEW（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "newview.save",
+      "title": "NEWVIEW saves a named view from the current display",
+      "doc": "“Saves a new, named view from the display in the current viewport, or by defining a rectangular window.”",
+      "check": {
+        "kind": "workflow",
+        "command": "NEWVIEW",
+        "sessionCommand": "NEWVIEW V1",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectStatusLength": {
+          "views": 1
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "NEWVIEW V1",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusLength": {
+            "views": 1
+          }
+        }
+      }
+    ]
+  }
+}

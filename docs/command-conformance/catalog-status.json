@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T15:12:40.551Z",
-  "commit": "2fef1732498a9ddeaea5de16b1f8400a8270e264",
+  "generatedAt": "2026-12-10T16:28:42.388Z",
+  "commit": "22f1bee03f2dce79c0b17cd0814a7e22293e696b",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -13,6 +13,7 @@
       "ARRAYPATH",
       "ARRAYPOLAR",
       "ARRAYRECT",
+      "ATTDEF",
       "BLOCK",
       "BOUNDARY",
       "BOX",
@@ -63,6 +64,7 @@
       "LEADER",
       "LENGTHEN",
       "LINE",
+      "MATCHCELL",
       "MATCHPROP",
       "MINSERT",
       "MIRROR",
@@ -73,6 +75,7 @@
       "MOVE",
       "MTEXT",
       "MVIEW",
+      "NEWVIEW",
       "OFFSET",
       "ORTHO",
       "OVERKILL",
@@ -99,6 +102,7 @@
       "SSX",
       "STRETCH",
       "TABLE",
+      "TABLEDIT",
       "TCASE",
       "TCIRCLE",
       "TCOUNT",
@@ -124,8 +128,8 @@
     ]
   },
   "summary": {
-    "total": 866,
-    "pass": 866,
+    "total": 862,
+    "pass": 862,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
@@ -136,8 +140,8 @@
         "blocked": 0
       },
       "完整实现": {
-        "total": 139,
-        "pass": 139,
+        "total": 135,
+        "pass": 135,
         "fail": 0,
         "blocked": 0
       },
@@ -1701,26 +1705,6 @@
       },
       "observed": {
         "command": "-ATTDEF",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "ATTDEF",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ATTDEF",
         "expected": "admitted",
         "projectStatus": "完整实现",
         "resetFreshAccepted": true,
@@ -10015,27 +9999,6 @@
       "error": null
     },
     {
-      "id": "MATCHCELL",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MATCHCELL",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"matchcell.payload: MATCHCELL needs a table payload (source cell, destination cells)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "MATEDITORCLOSE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -11197,26 +11160,6 @@
         "answer": null,
         "error": "newshot.unsupported: this build has no ShowMotion named-view/motion model",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "NEWVIEW",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "NEWVIEW",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -16172,27 +16115,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"table.payload: TABLE needs a TableCreate payload (rows, cols, col_width, row_height, origin)\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TABLEDIT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TABLEDIT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"tabledit.payload: TABLEDIT needs a TableEdit payload (row, col, text)\")",
         "mode": "named-refusal"
       },
       "error": null

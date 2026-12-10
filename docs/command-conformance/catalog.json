@@ -1023,7 +1023,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates an attribute definition for storing data in a block.",
       "projectNote": "完整实现：定义作为块成员创建（tag/prompt/default/flags/order/text placement）；裸命令为报告；一条事务/一步撤销。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6315,7 +6315,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "`MATCHCELL <src_r> <src_c> <dst_r> <dst_c> […]` 复制源单元格的**完整逐格格式**：文字高、文字样式（名/id/字体）、四条边框、**对齐（1–9）与文字旋转**；文本、合并跨度与位置不动；一次重建/一条事务/一步撤销",
       "projectNote": "",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7119,7 +7119,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Saves a new, named view from the display in the current viewport, or by defining a rectangular window.",
       "projectNote": "typed `NEWVIEW <name>` / `NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>`；写入 `tables/views.json`，一条事务/一步撤销；窗口仅 2D 正交；无对话框/缩略图（全局范围）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10179,7 +10179,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "文本编辑不变，新增 `TABLEDIT MERGE <row> <col> <height> <width>`、`TABLEDIT UNMERGE <row> <col>`、`TABLEDIT STYLE <name>`；合并保留被覆盖单元格自身文本（诊断明示，绝不拼接），越界/覆盖锚点/重叠/未合并逐条具名拒绝；一条事务/一步撤销",
       "projectNote": "",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

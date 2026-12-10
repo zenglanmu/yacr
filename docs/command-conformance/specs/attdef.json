@@ -1,0 +1,68 @@
+{
+  "id": "ATTDEF",
+  "displayName": "ATTDEF",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19B6B720-B40B-42B6-A521-888C1A383F34.htm",
+    "title": "ATTDEF（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "attdef.add",
+      "title": "ATTDEF adds an attribute definition to a block",
+      "doc": "“Creates an attribute definition for storing data in a block.”",
+      "check": {
+        "kind": "workflow",
+        "command": "ATTDEF",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.3,
+                0.3
+              ]
+            ],
+            "text": "A"
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "text": "B1"
+          }
+        ],
+        "sessionCommand": "ATTDEF B1 TAG hello",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectStatusChanged": [
+          "blocks"
+        ]
+      }
+    }
+  ]
+}

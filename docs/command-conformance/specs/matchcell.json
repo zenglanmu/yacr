@@ -1,0 +1,32 @@
+{
+  "id": "MATCHCELL",
+  "displayName": "MATCHCELL",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CE2CC84F-944A-4EE6-B824-9B81692F5B7B.htm",
+    "title": "About Modifying Tables",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "matchcell.bounds",
+      "title": "MATCHCELL refuses an out-of-range cell without writing",
+      "doc": "“From here, you can ... Match cell styles.”",
+      "check": {
+        "kind": "workflow",
+        "command": "MATCHCELL",
+        "setup": [
+          {
+            "sessionCommand": "TABLE 2 2 20 10 0 0",
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "MATCHCELL 1 1 9 9",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectErrorPattern": "matchcell\\."
+      }
+    }
+  ]
+}

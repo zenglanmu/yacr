@@ -1,0 +1,33 @@
+{
+  "id": "TABLEDIT",
+  "displayName": "TABLEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44D79B63-B21B-4F1D-9E0D-1C3B69970BF3.htm",
+    "title": "TABLEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "tabledit.cell",
+      "title": "TABLEDIT writes one table cell",
+      "doc": "“Edits text in a table cell.”",
+      "check": {
+        "kind": "workflow",
+        "command": "TABLEDIT",
+        "setup": [
+          {
+            "sessionCommand": "TABLE 2 2 20 10 0 0",
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "TABLEDIT 1 1 HELLO",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectCanvasChanged": true,
+        "minChangedPixels": 20
+      }
+    }
+  ]
+}

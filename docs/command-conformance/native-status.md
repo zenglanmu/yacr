@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-10T14:27:19.489Z`
+- Generated: `2026-12-10T15:42:41.378Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -58,6 +58,7 @@
 | MLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm> | 1 | 0 | 0 | PASS |
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 3 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
+| NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 1 | 0 | 0 | PASS |
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 3 | 0 | 0 | PASS |
 | PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 2 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
@@ -286,7 +287,7 @@ Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `dimordinate.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimordinate"}] |
-| PASS | `dimordinate.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"坐标标注\n0 个点\n指定特征点\n—, —","found":["特征点"]}}] |
+| PASS | `dimordinate.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"坐标标注\n0 个点\n指定特征点\n-910.016, 24.082","found":["特征点"]}}] |
 | PASS | `dimordinate.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `dimordinate.native.4` | [{"id":"points","ok":true,"observed":2}] |
 | PASS | `dimordinate.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
@@ -571,9 +572,19 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `mtext.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.mtext"}] |
-| PASS | `mtext.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多行文字\n0 个点\n指定文字边框的第一个角点（插入点）\n—, —","found":["第一个角点"]}}] |
+| PASS | `mtext.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多行文字\n0 个点\n指定文字边框的第一个角点（插入点）\n-912.602, 218.230","found":["第一个角点"]}}] |
 | PASS | `mtext.native.3` | [{"id":"points","ok":true,"observed":2}] |
 | PASS | `mtext.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## NEWVIEW
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `newview.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusLength:views","ok":true,"observed":1}] |
 
 ## OFFSET
 
@@ -621,7 +632,7 @@ Exit: stopped after read-back · 3/4 pass · 1 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `point.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.point"}] |
-| FAIL | `point.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"点\n0 个点\n—, —","found":[]}}] |
+| FAIL | `point.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"点\n0 个点\n-919.129, 126.082","found":[]}}] |
 | PASS | `point.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `point.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
 
@@ -642,7 +653,7 @@ Exit: stopped after read-back · 3/4 pass · 1 gap(s) · 0 blocked
       "id": "promptContainsAny",
       "ok": false,
       "observed": {
-        "text": "点\n0 个点\n—, —",
+        "text": "点\n0 个点\n-919.129, 126.082",
         "found": []
       }
     }
@@ -697,7 +708,7 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `rectang.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.rectang"}] |
-| PASS | `rectang.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"矩形\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n-0.362, 0.360","found":["指定第一个角点","第一个角点"]}}] |
+| PASS | `rectang.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"矩形\n0 个点\n指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]\n—, —","found":["指定第一个角点","第一个角点"]}}] |
 | PASS | `rectang.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `rectang.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
 
@@ -776,7 +787,7 @@ Exit: stopped after read-back · 4/5 pass · 1 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `spline.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.spline"}] |
-| FAIL | `spline.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"样条曲线\n可继续添加点，按回车结束\n-924.723, 41.848","found":[]}}] |
+| FAIL | `spline.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"样条曲线\n可继续添加点，按回车结束\n—, —","found":[]}}] |
 | PASS | `spline.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `spline.native.4` | [{"id":"points","ok":true,"observed":4}] |
 | PASS | `spline.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
@@ -798,7 +809,7 @@ Exit: stopped after read-back · 4/5 pass · 1 gap(s) · 0 blocked
       "id": "promptContainsAny",
       "ok": false,
       "observed": {
-        "text": "样条曲线\n可继续添加点，按回车结束\n-924.723, 41.848",
+        "text": "样条曲线\n可继续添加点，按回车结束\n—, —",
         "found": []
       }
     }
@@ -869,7 +880,7 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `text.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.text"}] |
-| PASS | `text.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"文字\n0 个点\n指定文字插入点\n-924.203, 27.813","found":["插入点"]}}] |
+| PASS | `text.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"文字\n0 个点\n指定文字插入点\n—, —","found":["插入点"]}}] |
 | PASS | `text.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `text.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
 
