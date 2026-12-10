@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-10T09:01:23.872Z`
-- Commit: `f50861c3ac116534177c0aa9c3f4d55ff6cc2322`
+- Generated: `2026-12-10T09:26:02.649Z`
+- Commit: `eb448781fb0e6f62eb847beb28e588561c83937f`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -93,6 +93,7 @@
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 1 | 0 | 0 | PASS |
 | SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 1 | 0 | 0 | PASS |
+| SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
 | SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 3 | 2 | 0 | PARTIAL |
@@ -1178,6 +1179,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `selectsimilar.apply` SELECTSIMILAR applies its selection/order operation | “查找当前图形中与选定对象特性匹配的所有对象，然后将它们添加到选择集中。” | {"command":"SELECTSIMILAR","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"e... |
 
+## SNAP
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `snap.apply` SNAP toggles the grid-snap state | “将光标移动限制到指定间隔 ... 打开 ... 关闭。” | {"command":"SNAP","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"snapGridEnabled":false},"statusAfter":{"snapGridEnabled":true},"groupCount":0} |
+
 ## SOLID
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm>
@@ -1488,7 +1499,7 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 195,
+      "frameCount": 197,
       "commandLog": [
         {
           "sequence": 4,
@@ -1836,10 +1847,10 @@ Observed:
       "crosshair": false,
       "cursorWorld": null,
       "importCount": 0,
-      "frameCount": 137,
+      "frameCount": 120,
       "commandLog": [
         {
-          "sequence": 3,
+          "sequence": 2,
           "kind": "command",
           "command": "TEXT",
           "code": null,
@@ -1847,7 +1858,7 @@ Observed:
           "point": null
         },
         {
-          "sequence": 4,
+          "sequence": 3,
           "kind": "command",
           "command": "SELECTALL",
           "code": null,

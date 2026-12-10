@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T08:25:49.733Z",
+  "generatedAt": "2026-12-10T09:43:11.052Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -3835,6 +3835,54 @@
           "evidence": {
             "script": "selectsimilar.js",
             "log": "selectsimilar.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SNAP",
+      "displayName": "SNAP",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm",
+        "title": "SNAP（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "snap.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "snapGridEnabled": true
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:snapGridEnabled",
+              "ok": true,
+              "observed": true
+            }
+          ],
+          "evidence": {
+            "script": "snap.js",
+            "log": "snap.log"
           }
         }
       ]

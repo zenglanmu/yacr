@@ -207,6 +207,9 @@ function generateScript(spec) {
     el.dispatchEvent(new PointerEvent('pointerdown', Object.assign({}, base, { button: 0, buttons: 1 })));
     el.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, base, { button: 0, buttons: 0 })));
   }
+  function statusPath(value, path) {
+    return path.split('.').reduce(function (current, key) { return current == null ? undefined : current[key]; }, value);
+  }
   function promptText() {
     var parts = [];
     for (const selector of ['.statusbar__tool', '[data-tool-prompt]', '.statusbar__coords']) {
@@ -241,6 +244,12 @@ function generateScript(spec) {
     }
     if (a.selectionCount !== undefined) add('selectionCount', s.selection && s.selection.count === a.selectionCount, s.selection && s.selection.count);
     if (a.groupCount !== undefined) add('groupCount', Array.isArray(s.groups) && s.groups.length === a.groupCount, s.groups);
+    if (a.statusEquals !== undefined) {
+      Object.keys(a.statusEquals).forEach(function (path) {
+        var actual = statusPath(s, path);
+        add('statusEquals:' + path, JSON.stringify(actual) === JSON.stringify(a.statusEquals[path]), actual);
+      });
+    }
     if (a.selectionRowEquals !== undefined) {
       var row = s.selection && s.selection.rows ? s.selection.rows.find(function (item) { return item.key === a.selectionRowEquals.key; }) : null;
       add('selectionRowEquals', row && String(row.value) === String(a.selectionRowEquals.value), row);

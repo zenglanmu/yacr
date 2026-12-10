@@ -1,0 +1,51 @@
+{
+  "id": "SNAP",
+  "displayName": "SNAP",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm",
+    "title": "SNAP（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "snap.apply",
+      "title": "SNAP toggles the grid-snap state",
+      "doc": "“将光标移动限制到指定间隔 ... 打开 ... 关闭。”",
+      "check": {
+        "kind": "workflow",
+        "command": "SNAP",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectStatusChanged": [
+          "snapGridEnabled"
+        ]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "SNAP",
+        "wait": 600
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "snapGridEnabled": true
+          }
+        }
+      }
+    ]
+  }
+}

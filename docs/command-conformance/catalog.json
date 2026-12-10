@@ -9699,7 +9699,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Restricts cursor movement to specified intervals.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
