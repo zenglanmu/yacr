@@ -1,0 +1,36 @@
+{
+  "id": "MVIEW",
+  "displayName": "MVIEW",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-731B2752-B9E2-443E-816A-9B4851296455.htm",
+    "title": "MVIEW（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "mview.apply",
+      "title": "MVIEW applies its documented operation",
+      "doc": "“创建视口 ... 矩形图纸空间视口”。",
+      "check": {
+        "kind": "workflow",
+        "command": "MVIEW",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "setup": [
+          {
+            "commandLine": "LAYOUT NEW L1"
+          },
+          {
+            "commandLine": "SPACE L1"
+          }
+        ],
+        "commandLine": "MVIEW 0 0 100 100",
+        "expectStatusLength": {
+          "layouts": 1
+        }
+      }
+    }
+  ]
+}

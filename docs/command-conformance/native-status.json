@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T11:34:32.118Z",
+  "generatedAt": "2026-12-10T12:32:00.786Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -2027,6 +2027,54 @@
           "evidence": {
             "script": "hatchedit.js",
             "log": "hatchedit.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYOUT",
+      "displayName": "LAYOUT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm",
+        "title": "LAYOUT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "layout.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusLength": {
+              "layouts": 1
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusLength:layouts",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "layout.js",
+            "log": "layout.log"
           }
         }
       ]
@@ -4139,6 +4187,46 @@
           "evidence": {
             "script": "ssx.js",
             "log": "ssx.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TABLE",
+      "displayName": "TABLE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-367470A6-6E6E-4181-9E53-9B0EC88F50DC.htm",
+        "title": "TABLE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "table.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "table.js",
+            "log": "table.log"
           }
         }
       ]

@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **874 smoke rows, 874 PASS,
-0 FAIL, 0 BLOCKED** (the 107 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 107.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **871 smoke rows, 871 PASS,
+0 FAIL, 0 BLOCKED** (the 110 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 110.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **61 scenarios, 58 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **63 scenarios, 60 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -200,12 +200,12 @@ The three partials are prompt-text gaps only; their creation checks pass:
 | `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
 | `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The full run and PNG evidence are in `native-status.json`. The 46 specs
+The full run and PNG evidence are in `native-status.json`. The 47 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 107 commands.**
+**Deep behaviour specs: 110 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -223,10 +223,10 @@ outside this native set are **web-lane only** for now.
   `TEXTUNMASK`, `SSX`, `FLATTEN`, `GETSEL`, `TORIENT`, `TJUST`, `QSELECT`,
   `FILTER`, `MLEADERCOLLECT`, `JUSTIFYTEXT`, `TEXTALIGN`, `GRID`, `ORTHO`,
   `PAN`, `VIEW`, `ZOOM`, `SNAP`, `ARRAY`, `MINSERT`, `TOLERANCE`, `TCIRCLE`,
-  `TCOUNT`, `TXTEXP`
+  `TCOUNT`, `TXTEXP`, `TABLE`, `LAYOUT`, `MVIEW`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 96 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 99 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |

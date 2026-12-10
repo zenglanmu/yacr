@@ -244,6 +244,12 @@ function generateScript(spec) {
     }
     if (a.selectionCount !== undefined) add('selectionCount', s.selection && s.selection.count === a.selectionCount, s.selection && s.selection.count);
     if (a.groupCount !== undefined) add('groupCount', Array.isArray(s.groups) && s.groups.length === a.groupCount, s.groups);
+    if (a.statusLength !== undefined) {
+      Object.keys(a.statusLength).forEach(function (path) {
+        var actual = statusPath(s, path);
+        add('statusLength:' + path, Array.isArray(actual) && actual.length === a.statusLength[path], actual && actual.length);
+      });
+    }
     if (a.statusEquals !== undefined) {
       Object.keys(a.statusEquals).forEach(function (path) {
         var actual = statusPath(s, path);

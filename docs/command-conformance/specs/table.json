@@ -1,0 +1,46 @@
+{
+  "id": "TABLE",
+  "displayName": "TABLE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-367470A6-6E6E-4181-9E53-9B0EC88F50DC.htm",
+    "title": "TABLE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "table.apply",
+      "title": "TABLE applies its documented operation",
+      "doc": "“创建空表格对象 ... 行数/列数/列宽/行高”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TABLE",
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none",
+        "commandLine": "TABLE 2 2 20 10 0 0"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TABLE 2 2 20 10 0 0",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 1
+        }
+      }
+    ]
+  }
+}

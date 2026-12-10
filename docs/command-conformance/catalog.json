@@ -5847,7 +5847,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates and modifies drawing layouts.",
       "projectNote": "`NEW`/`SET`/`DELETE`/`RENAME` 不变；`COPY <source> <new-name>` 在一个校验批次里复制布局行、其全部视口（clip 含旧 3 点形、`model_to_paper` 比例、`layer_overrides`）、图纸空间实体（新 id）与存储的页面设置（标 Authored）；`AcDbViewport` 边框实体不复制并具名报告；`TEMPLATE` 为解析期具名拒绝（本构建无跨图纸模板导入，绝不映射成 `COPY`）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6975,7 +6975,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates and controls layout viewports.",
       "projectNote": "矩形（2 点）与多边形（≥3 点）视口创建并真实渲染；导入的多边形边界（DXF 组 340 → 边界实体）解析为真多边形；退化/自交/非共面按 `mview.*`/`viewport.polygon_*` 拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10167,7 +10167,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "创建面不变（`TABLE <rows> <cols> <col_width> <row_height> <x> <y>`，Standard、+X/+Z，一条事务/一步撤销），诊断改为指向 `TABLEDIT`/`TABLEDIT MERGE",
       "projectNote": "创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐/旋转**已建模并可写（`TABLEDIT FORMAT`）；**逐格颜色/填充/边框线宽仍按名拒绝** —— DXF 有组且旧写入器还会发中性值，但本构建显示模型是「每实体一色、无填充区域」，存了就会静默消失|创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐（组 170）/文字旋转（组 145）/文字颜色（组 64）/背景填充（组 63+283，填充四边形）**、**逐边边框颜色（65–69）与线宽（275–279，DXF 1/100 mm）**都能存储、绘制、导出并可由 `TABLEDIT FORMAT`/`BORDERCOLOR`/`LINEWEIGHT`/`TABLESTYLE [ROW k]`/`MATCHCELL` 编辑|创建 `TABLE <rows> <cols> <col_",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

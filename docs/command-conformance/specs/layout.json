@@ -1,0 +1,52 @@
+{
+  "id": "LAYOUT",
+  "displayName": "LAYOUT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm",
+    "title": "LAYOUT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "layout.apply",
+      "title": "LAYOUT applies its documented operation",
+      "doc": "“创建和修改图形布局 ... 新建”。",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYOUT",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "commandLine": "LAYOUT NEW L1",
+        "expectStatusLength": {
+          "layouts": 1
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LAYOUT NEW L1",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusLength": {
+            "layouts": 1
+          }
+        }
+      }
+    ]
+  }
+}
