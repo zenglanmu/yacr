@@ -283,6 +283,16 @@ they assert the stable `<name>.requires_points` refusal and an unchanged drawing
 They are **carrier-boundary checks, not creation checks**; creation remains
 covered by the existing Rust/kernel contract tests, not this lane.
 
+### Unobservable commands (explicit boundary)
+
+`DRAWORDER`, `TEXTALIGN` and `JUSTIFYTEXT` were exercised while authoring this
+batch, but the current `cad_status` projection does not expose draw order,
+horizontal/vertical text alignment, or a changed insertion point for those
+operations. Their observed values were unchanged (`draw_order` stayed `0`,
+`TEXTALIGN` reported `flags.unresolved`, `JUSTIFYTEXT` kept `position`), so they
+are **not counted as deep checks**. Adding them requires a new observable status
+field or a renderer-level measurement, not a weaker assertion.
+
 ## Relationship to the coverage document
 
 `docs/autocad-2026-command-coverage.md` remains the single inventory of command
