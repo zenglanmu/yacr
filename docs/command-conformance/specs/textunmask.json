@@ -1,0 +1,101 @@
+{
+  "id": "TEXTUNMASK",
+  "displayName": "TEXTUNMASK",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C59A6D3D-C666-42A2-98A4-F856BB2D4A1F.htm",
+    "title": "TEXTUNMASK (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "textunmask.apply",
+      "title": "TEXTUNMASK removes the mask of the selected text",
+      "doc": "“TEXTUNMASK ... 删除位于估算文字范围内的选中遮罩”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TEXTUNMASK",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "Mask me"
+          },
+          {
+            "selectAll": true
+          },
+          {
+            "command": "TEXTMASK"
+          },
+          {
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": -1,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Mask me"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "command": "TEXTMASK",
+        "wait": 800
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXTUNMASK",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": -1
+        }
+      }
+    ]
+  }
+}

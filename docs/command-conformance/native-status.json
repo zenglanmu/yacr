@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T05:29:04.604Z",
+  "generatedAt": "2026-12-10T06:19:21.862Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -3833,6 +3833,64 @@
       ]
     },
     {
+      "id": "SSX",
+      "displayName": "SSX",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-386ADF5E-C709-4940-8DB4-909C2760A23F.htm",
+        "title": "SSX (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "ssx.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "ssx.js",
+            "log": "ssx.log"
+          }
+        },
+        {
+          "id": "ssx.native.2",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 2,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "ssx.js",
+            "log": "ssx.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "TCASE",
       "displayName": "TCASE",
       "official": {
@@ -3999,6 +4057,86 @@
           "evidence": {
             "script": "text.js",
             "log": "text.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TEXTMASK",
+      "displayName": "TEXTMASK",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C16E8C64-1DB8-4706-A44D-3C5E0655540D.htm",
+        "title": "TEXTMASK (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "textmask.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 2
+              }
+            }
+          ],
+          "evidence": {
+            "script": "textmask.js",
+            "log": "textmask.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TEXTUNMASK",
+      "displayName": "TEXTUNMASK",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C59A6D3D-C666-42A2-98A4-F856BB2D4A1F.htm",
+        "title": "TEXTUNMASK (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "textunmask.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": -1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "textunmask.js",
+            "log": "textunmask.log"
           }
         }
       ]

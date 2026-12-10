@@ -1,0 +1,85 @@
+{
+  "id": "TEXTMASK",
+  "displayName": "TEXTMASK",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C16E8C64-1DB8-4706-A44D-3C5E0655540D.htm",
+    "title": "TEXTMASK (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "textmask.apply",
+      "title": "TEXTMASK adds one wipeout mask for the selected text",
+      "doc": "“TEXTMASK ... 在估算文字范围后插入独立 AcDbWipeout 遮罩”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TEXTMASK",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "Mask me",
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Mask me"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXTMASK",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 1
+        }
+      }
+    ]
+  }
+}

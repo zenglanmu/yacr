@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T05:53:04.658Z",
-  "commit": "6cc94d9258947b3e53152d475170e0b69169f064",
+  "generatedAt": "2026-12-10T06:44:52.207Z",
+  "commit": "e88cf23f7d67a62fb41bbd396b4b75ffe089a59f",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -77,11 +77,14 @@
       "SPHERE",
       "SPLINE",
       "SPLINEDIT",
+      "SSX",
       "STRETCH",
       "TCASE",
       "TEXT",
       "TEXTEDIT",
       "TEXTFIT",
+      "TEXTMASK",
+      "TEXTUNMASK",
       "TORUS",
       "TRIM",
       "TSCALE",
@@ -93,14 +96,14 @@
     ]
   },
   "summary": {
-    "total": 898,
-    "pass": 898,
+    "total": 895,
+    "pass": 895,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 673,
-        "pass": 673,
+        "total": 670,
+        "pass": 670,
         "fail": 0,
         "blocked": 0
       },
@@ -16021,27 +16024,6 @@
       "error": null
     },
     {
-      "id": "SSX",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "SSX",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"ssx.selection_required: select at least one object first\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "STANDARDS",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -16792,27 +16774,6 @@
       "error": null
     },
     {
-      "id": "TEXTMASK",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TEXTMASK",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"textmask.needs_selection: TEXTMASK needs at least one selected Text/MText entity\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "TEXTSCR",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -16849,27 +16810,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"texttofront.selection: TEXTTOFRONT needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "TEXTUNMASK",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "TEXTUNMASK",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"textunmask.needs_selection: TEXTUNMASK needs at least one selected Text/MText or mask entity\")",
         "mode": "named-refusal"
       },
       "error": null

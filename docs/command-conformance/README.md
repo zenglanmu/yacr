@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **898 smoke rows, 898 PASS,
-0 FAIL, 0 BLOCKED** (the 83 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 83.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **895 smoke rows, 895 PASS,
+0 FAIL, 0 BLOCKED** (the 86 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 86.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **50 scenarios, 47 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **53 scenarios, 50 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -200,12 +200,12 @@ The three partials are prompt-text gaps only; their creation checks pass:
 | `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
 | `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The full run and PNG evidence are in `native-status.json`. The 31 specs
+The full run and PNG evidence are in `native-status.json`. The 33 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 83 commands.**
+**Deep behaviour specs: 86 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -219,10 +219,11 @@ outside this native set are **web-lane only** for now.
   `PEDIT`, `MATCHPROP`, `DIMBASELINE`, `DIMCONTINUE`, `LENGTHEN`, `CHPROP`,
   `SCALETEXT`, `TEXTEDIT`, `HATCHEDIT`, `DIMROTATED`, `DIMEDIT`, `DIMTEDIT`,
   `MLEADEREDIT`, `DIMSPACE`, `DIMOVERRIDE`, `GROUP`, `UNGROUP`, `QDIM`, `TSCALE`,
-  `SELECTSIMILAR`, `OVERKILL`, `TXT2MTXT`, `TCASE`, `TEXTFIT`
+  `SELECTSIMILAR`, `OVERKILL`, `TXT2MTXT`, `TCASE`, `TEXTFIT`, `TEXTMASK`,
+  `TEXTUNMASK`, `SSX`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 72 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 75 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |

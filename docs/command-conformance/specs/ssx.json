@@ -1,0 +1,142 @@
+{
+  "id": "SSX",
+  "displayName": "SSX",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-386ADF5E-C709-4940-8DB4-909C2760A23F.htm",
+    "title": "SSX (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "ssx.apply",
+      "title": "SSX selects the objects matching the sample selection",
+      "doc": "“按特性选择（SSX）... 用它的类型、图层、颜色、线型和空间建立筛选”。",
+      "check": {
+        "kind": "workflow",
+        "command": "SSX",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "selectEntities": [
+              1
+            ]
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectSelection": 2
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.5
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.5
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_select_entities",
+          "args": {
+            "entityIds": [
+              1
+            ]
+          }
+        },
+        "wait": 400
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "command": "SSX",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "selectionCount": 2,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}
