@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-09T17:20:02.795Z`
-- Commit: `5fb67d712e29603295b040cd287ca94364aa2b0b`
+- Generated: `2026-12-09T23:16:11.485Z`
+- Commit: `7dde3a74676dd8c75ace0d44fc47ccfb18d68186`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -20,6 +20,7 @@
 | --- | --- | ---: | ---: | ---: | --- |
 | ALIGN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0FA10D5-76EE-4B80-A285-43C7F39916DB.htm> | 2 | 0 | 0 | PASS |
 | ARC | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm> | 5 | 0 | 0 | PASS |
+| ARRAYPATH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm> | 1 | 0 | 0 | PASS |
 | ARRAYPOLAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6E74297-2CB3-4B1C-A07B-69CD08630052.htm> | 2 | 0 | 0 | PASS |
 | ARRAYRECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BB3DA888-0C3A-4C68-A3ED-E0E528781205.htm> | 2 | 0 | 0 | PASS |
 | BLOCK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm> | 3 | 0 | 0 | PASS |
@@ -33,11 +34,14 @@
 | CYLINDER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81157F00-D5A5-4307-AD0C-4332066DE2AE.htm> | 1 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 5 | 0 | 0 | PASS |
 | DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 2 | 1 | 0 | PARTIAL |
+| DIMBASELINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm> | 2 | 0 | 0 | PASS |
 | DIMCENTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm> | 2 | 0 | 0 | PASS |
+| DIMCONTINUE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 2 | 0 | 0 | PASS |
 | DIMDIAMETER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm> | 2 | 0 | 0 | PASS |
 | DIMLINEAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm> | 5 | 0 | 0 | PASS |
 | DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 4 | 0 | 0 | PASS |
 | DIMRADIUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm> | 2 | 0 | 0 | PASS |
+| DIVIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm> | 1 | 0 | 0 | PASS |
 | DONUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-46C0F9F2-6112-415C-AB2C-29EEE5984A6F.htm> | 1 | 0 | 0 | PASS |
 | ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 3 | 2 | 0 | PARTIAL |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 1 | 0 | 0 | PASS |
@@ -48,11 +52,14 @@
 | INSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B840AB4A-91E2-4FEC-900A-33E40D1E1925.htm> | 3 | 0 | 0 | PASS |
 | JOIN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4D2A28C3-3E7F-4830-BE6A-7C9907C95488.htm> | 1 | 0 | 0 | PASS |
 | LINE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F> | 12 | 0 | 0 | PASS |
+| MATCHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm> | 1 | 0 | 0 | PASS |
 | MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 1 | 0 | 0 | PASS |
 | MLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-764DA12B-1280-4D1A-8673-F9F8A136CB83.htm> | 3 | 0 | 0 | PASS |
+| MLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm> | 1 | 0 | 0 | PASS |
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 1 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 1 | 0 | 0 | PASS |
+| PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 1 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
 | POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 3 | 3 | 0 | PARTIAL |
@@ -95,6 +102,16 @@ Retrieved: 2026-12-09 · 5/5 pass · 0 gap(s) · 0 blocked
 | PASS | `arc.prompt.second` After the start point the prompt asks for the second point | “第二点 指定第二个点 (2)，它是圆弧周线上的一个点。” | {"command":"ARC","clicks":[[0.34,0.36]],"promptText":"Arc\n1 points \n Specify second point of arc \n Specify second point of arc\n-204.800, 65.866 \n -204.800, 65.866","matchedPatterns":["second\\s+point\|第二点\|指定第二个点"]} |
 | PASS | `arc.create` Three points create one arc | “端点 指定圆弧上的最后一个点 (3)。” | {"command":"ARC","toolKey":"draw.arc","pointsBeforeConfirm":3,"clicks":[[0.34,0.36],[0.64,0.48],[0.46,0.62]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `arc.preview.visible` The arc preview follows the third point | The reference figure shows the in-progress arc. | {"command":"ARC","firstPick":[0.34,0.36],"secondPick":[0.64,0.48],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":2825,"saturatedPixels":587,"redPixels":489,"redShare":0.833,"mean":{"r":178,"g":75,"b":75},"samples":[[158,65,65],[118,47,47],[207,89,89],[229,99,99],[248,108,108],[231,100,100],[210,90,90],[185,78,78],[155,64,64],[115,46,46],[113,45,45],[154,64,64]],"minChangedPixels":20}} |
+
+## ARRAYPATH
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `arraypath.create` A path and one item create three distributed copies | “沿路径或部分路径均匀分布对象副本。” 本构建的 typed 形式是 `ARRAYPATH <count> [ALIGN]`，第一个选中对象是路径，其余是项目。 | {"command":"ARRAYPATH","commandLine":"ARRAYPATH 3","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":tr... |
 
 ## ARRAYPOLAR
 
@@ -303,6 +320,17 @@ Observed:
   ]
 }
 ```
+## DIMBASELINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimbaseline.command` DIMBASELINE starts after a base dimension | “从上一个或选定标准的第一条界线创建线性、角度或坐标标注。” | {"command":"DIMBASELINE","toolKey":"draw.dimbaseline","points":0,"entityCountBefore":0} |
+| PASS | `dimbaseline.create` A base pick and two origins create two baseline dimensions | “指定第二个尺寸界线原点 ... 选择第二点之后，将绘制基线标注并再次显示 ... 提示。” | {"command":"DIMBASELINE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":3,"total":3,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"err... |
+
 ## DIMCENTER
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm>
@@ -313,6 +341,17 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `dimcenter.command` DIMCENTER starts a center-mark capture | “创建圆和圆弧的非关联中心标记或中心线。” | {"command":"DIMCENTER","toolKey":"draw.dimcenter","points":0,"entityCountBefore":0} |
 | PASS | `dimcenter.prompt.select` The prompt asks for an arc or circle | “选择圆弧或圆” 指定要标记的圆弧或圆。 | {"command":"DIMCENTER","clicks":[],"promptText":"Center mark\n0 points \n Select arc or circle","matchedPatterns":["arc or circle\|圆弧或圆"]} |
+
+## DIMCONTINUE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimcontinue.command` DIMCONTINUE starts after a base dimension | “继续 从选定标注的第二条尺寸界线创建线性、角度或坐标标注（同 DIMCONTINUE 命令）。” | {"command":"DIMCONTINUE","toolKey":"draw.dimcontinue","points":0,"entityCountBefore":0} |
+| PASS | `dimcontinue.create` A base pick and two origins create two continued dimensions | “继续 从选定标注的第二条尺寸界线创建线性、角度或坐标标注（同 DIMCONTINUE 命令）。” | {"command":"DIMCONTINUE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":3,"total":3,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"err... |
 
 ## DIMDIAMETER
 
@@ -362,6 +401,16 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `dimradius.command` DIMRADIUS starts a radius-dimension capture | “为圆或圆弧创建半径标注。” | {"command":"DIMRADIUS","toolKey":"draw.dimradius","points":0,"entityCountBefore":0} |
 | PASS | `dimradius.prompt.select` The prompt asks for an arc or circle | “选择圆弧或圆” 指定要标注的圆弧或圆。 | {"command":"DIMRADIUS","clicks":[],"promptText":"Radius dimension\n0 points \n Select arc or circle","matchedPatterns":["arc or circle\|圆弧或圆"]} |
+
+## DIVIDE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `divide.create` A three-segment DIVIDE creates two point marks | “沿一个对象的长度或周长建立等间距的点对象或块 ... 点对象的数量比指定的段数少一。” | {"command":"DIVIDE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
 
 ## DONUT
 
@@ -585,6 +634,16 @@ Retrieved: 2026-12-09 · 12/12 pass · 0 gap(s) · 0 blocked
 | PASS | `line.preview.visible` A rubber-band preview is drawn while the next point is pending | The official figures show the in-progress segment following the cursor. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3333,"saturatedPixels":604,"redPixels":503,"redShare":0.833,"mean":{"r":178,"g":76,"b":76},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
 | PASS | `line.preview.red` The LINE preview is red | The official LINE reference figure shows the preview segment in red; the user-facing reproduction reports it as magenta today. | {"command":"LINE","firstPick":[0.34,0.36],"secondPick":[0.64,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3333,"saturatedPixels":604,"redPixels":503,"redShare":0.833,"mean":{"r":178,"g":76,"b":76},"samples":[[236,102,102],[200,85,85],[154,64,64],[74,27,27],[110,43,43],[172,72,72],[213,91,91],[246,106,106],[221,95,95],[182,77,77],[127,51,51],[141,58,58]],"minChangedPixels":20}} |
 
+## MATCHPROP
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `matchprop.selection` MATCHPROP consumes the selected source and destinations | “将选定对象的特性应用于其他对象 ... 选择源对象 ... 选择目标对象”。本构建要求至少两个选中对象：第一个是源，其余是目标。 | {"command":"MATCHPROP","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error... |
+
 ## MIRROR
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm>
@@ -606,6 +665,16 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `mleader.command` MLEADER starts an arrow/landing/text capture | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","toolKey":"draw.mleader","points":0,"entityCountBefore":0} |
 | PASS | `mleader.prompt.arrow` The prompt asks for the arrow location | “指定引线箭头的位置”。 | {"command":"MLEADER","clicks":[],"promptText":"Multileader\n0 points \n Specify the arrowhead position","matchedPatterns":["arrow\|箭头\|leader\|引线\|point\|点"]} |
 | PASS | `mleader.create` An arrow, landing and text create one multileader | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"],"rowBefore":null,"rowAfter":null} |
+
+## MLINE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `mline.create` A typed MLINE baseline creates two parallel lines | “创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。 | {"command":"MLINE","commandLine":"MLINE 5 0 0,0 100,0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":2,"entityDelta":2,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null} |
 
 ## MOVE
 
@@ -639,6 +708,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `offset.selection` OFFSET creates a parallel object at the picked side distance | “指定偏移距离 ... 选择要偏移的对象 ... 指定点 ... OFFSET 命令将重复。要退出该命令，请按 Enter 键。” 本构建的捕获是一个侧点（点与线的垂直距离即偏移距离），不是独立数值提示。 | {"command":"OFFSET","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"... |
+
+## PEDIT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `pedit.close` PEDIT CLOSE closes an open polyline in place | “编辑多段线 ... 输入选项 [闭合(C)/合并(J)/宽度(W)/编辑顶点(E)/拟合(F)/样条曲线(S)/非曲线化(D)/线型生成(L)/反转(R)/放弃(U)]”。本构建的 CLOSE 把 polyline 的 closed 置为 true。 | {"command":"PEDIT","commandLine":"PEDIT CLOSE","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"... |
 
 ## PLINE
 

@@ -1,0 +1,115 @@
+{
+  "id": "PEDIT",
+  "displayName": "PEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm",
+    "title": "PEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "pedit.close",
+      "title": "PEDIT CLOSE closes an open polyline in place",
+      "doc": "“编辑多段线 ... 输入选项 [闭合(C)/合并(J)/宽度(W)/编辑顶点(E)/拟合(F)/样条曲线(S)/非曲线化(D)/线型生成(L)/反转(R)/放弃(U)]”。本构建的 CLOSE 把 polyline 的 closed 置为 true。",
+      "check": {
+        "kind": "workflow",
+        "command": "PEDIT",
+        "setup": [
+          {
+            "command": "PLINE",
+            "expectToolKey": "draw.polyline",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.5
+              ],
+              [
+                0.7,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "commandLine": "PEDIT CLOSE",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectEntityRowChanged": "closed"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "PLINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.5,
+          0.5
+        ]
+      },
+      {
+        "click": [
+          0.7,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "rememberSelectionRow": "closed"
+      },
+      {
+        "command": "PEDIT CLOSE",
+        "wait": 800
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "closed"
+        }
+      }
+    ]
+  }
+}

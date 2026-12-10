@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **929 smoke rows, 929 PASS,
-0 FAIL, 0 BLOCKED** (the 52 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 52.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **922 smoke rows, 922 PASS,
+0 FAIL, 0 BLOCKED** (the 59 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 59.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **27 scenarios, 24 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **34 scenarios, 31 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -205,20 +205,21 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 52 commands.**
+**Deep behaviour specs: 59 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
-  `SOLID`, `MLEADER`
+  `SOLID`, `MLEADER`, `MLINE`
 - 3D primitives: `BOX`, `CYLINDER`, `CONE`, `SPHERE`, `TORUS`, `WEDGE`
 - Annotation: `TEXT`, `MTEXT`, `DIMALIGNED`, `DIMLINEAR`, `DIMORDINATE`,
   `DIMANGULAR`, `DIMRADIUS`, `DIMDIAMETER`, `DIMCENTER`
 - Modify/array: `ERASE`, `MOVE`, `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`,
   `ALIGN`, `STRETCH`, `BREAK`, `BREAKATPOINT`, `TRIM`, `EXTEND`, `FILLET`,
-  `CHAMFER`, `JOIN`, `EXPLODE`, `ARRAYRECT`, `ARRAYPOLAR`
+  `CHAMFER`, `JOIN`, `EXPLODE`, `ARRAYRECT`, `ARRAYPOLAR`, `ARRAYPATH`, `DIVIDE`,
+  `PEDIT`, `MATCHPROP`, `DIMBASELINE`, `DIMCONTINUE`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 43 full PASS, 9 PARTIAL, 0 BLOCKED.** The nine partials are
+**Web baseline: 50 full PASS, 9 PARTIAL, 0 BLOCKED.** The nine partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |

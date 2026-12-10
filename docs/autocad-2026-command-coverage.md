@@ -15,9 +15,9 @@
 > **行为级官方文档核验**是另一条通道：`docs/command-conformance/` 用官方命令参考
 > 逐条驱动真实浏览器 chrome 与 native Wayland 宿主（提示、动态输入/坐标输入、选项效果、
 > 预览颜色），并生成 `status.md`（Web 深检查）、`catalog-status.md`（981 条全量 smoke）
-> 与 `native-status.md`（native Wayland 深检查）。当前 **52 条**深检查已运行：Web **43 全 PASS /
-> 9 PARTIAL / 0 BLOCKED**，native（27 条场景）**24 PASS / 3 PARTIAL / 0 BLOCKED**；全量 smoke
-> **929/929 PASS**。剩余 PARTIAL 都是提示词/方法词缺口（`CHAMFER`、`DIMANGULAR`、`ELLIPSE`、
+> 与 `native-status.md`（native Wayland 深检查）。当前 **59 条**深检查已运行：Web **50 全 PASS /
+> 9 PARTIAL / 0 BLOCKED**，native（34 条场景）**31 PASS / 3 PARTIAL / 0 BLOCKED**；全量 smoke
+> **922/922 PASS**。剩余 PARTIAL 都是提示词/方法词缺口（`CHAMFER`、`DIMANGULAR`、`ELLIPSE`、
 > `EXTEND`、`FILLET`、`POLYGON`、`SPLINE`、`TEXT`、`TRIM`）。3D 图元的 chrome 规格是
 > `<name>.requires_points` 载荷边界检查，不是创建检查；创建仍由既有 Rust/kernel 契约测试覆盖。
 > 本文件仍是**命令名覆盖**的唯一清单，两者不可互相替代。

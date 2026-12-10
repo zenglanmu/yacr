@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T17:03:18.410Z",
+  "generatedAt": "2026-12-09T23:47:46.449Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -105,6 +105,37 @@
           "evidence": {
             "script": "arc.js",
             "log": "arc.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ARRAYPATH",
+      "displayName": "ARRAYPATH",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm",
+        "title": "ARRAYPATH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "arraypath.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 2
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "arraypath.js",
+            "log": "arraypath.log"
           }
         }
       ]
@@ -693,6 +724,64 @@
       ]
     },
     {
+      "id": "DIMBASELINE",
+      "displayName": "DIMBASELINE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm",
+        "title": "DIMBASELINE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimbaseline.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.dimbaseline"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.dimbaseline"
+            }
+          ],
+          "evidence": {
+            "script": "dimbaseline.js",
+            "log": "dimbaseline.log"
+          }
+        },
+        {
+          "id": "dimbaseline.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 2
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 3
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimbaseline.js",
+            "log": "dimbaseline.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "DIMCENTER",
       "displayName": "DIMCENTER",
       "official": {
@@ -763,6 +852,64 @@
           "evidence": {
             "script": "dimcenter.js",
             "log": "dimcenter.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DIMCONTINUE",
+      "displayName": "DIMCONTINUE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm",
+        "title": "DIM（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimcontinue.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.dimcontinue"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.dimcontinue"
+            }
+          ],
+          "evidence": {
+            "script": "dimcontinue.js",
+            "log": "dimcontinue.log"
+          }
+        },
+        {
+          "id": "dimcontinue.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 2
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 3
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimcontinue.js",
+            "log": "dimcontinue.log"
           }
         }
       ]
@@ -1148,6 +1295,64 @@
           "evidence": {
             "script": "dimradius.js",
             "log": "dimradius.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DIVIDE",
+      "displayName": "DIVIDE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm",
+        "title": "DIVIDE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "divide.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "divide.js",
+            "log": "divide.log"
+          }
+        },
+        {
+          "id": "divide.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 2
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 3
+              }
+            }
+          ],
+          "evidence": {
+            "script": "divide.js",
+            "log": "divide.log"
           }
         }
       ]
@@ -1556,6 +1761,64 @@
       ]
     },
     {
+      "id": "MATCHPROP",
+      "displayName": "MATCHPROP",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm",
+        "title": "MATCHPROP（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "matchprop.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 2
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "matchprop.js",
+            "log": "matchprop.log"
+          }
+        },
+        {
+          "id": "matchprop.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            }
+          ],
+          "evidence": {
+            "script": "matchprop.js",
+            "log": "matchprop.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "MIRROR",
       "displayName": "MIRROR",
       "official": {
@@ -1627,6 +1890,46 @@
           "evidence": {
             "script": "mirror.js",
             "log": "mirror.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MLINE",
+      "displayName": "MLINE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm",
+        "title": "MLINE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "mline.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 2
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 2
+              }
+            }
+          ],
+          "evidence": {
+            "script": "mline.js",
+            "log": "mline.log"
           }
         }
       ]
@@ -1890,6 +2193,73 @@
           "evidence": {
             "script": "offset.js",
             "log": "offset.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PEDIT",
+      "displayName": "PEDIT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm",
+        "title": "PEDIT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "pedit.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "pedit.js",
+            "log": "pedit.log"
+          }
+        },
+        {
+          "id": "pedit.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "closed"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "false",
+                "after": "true"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "pedit.js",
+            "log": "pedit.log"
           }
         }
       ]

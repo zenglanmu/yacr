@@ -1,0 +1,128 @@
+{
+  "id": "ARRAYPATH",
+  "displayName": "ARRAYPATH",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm",
+    "title": "ARRAYPATH（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "arraypath.create",
+      "title": "A path and one item create three distributed copies",
+      "doc": "“沿路径或部分路径均匀分布对象副本。” 本构建的 typed 形式是 `ARRAYPATH <count> [ALIGN]`，第一个选中对象是路径，其余是项目。",
+      "check": {
+        "kind": "workflow",
+        "command": "ARRAYPATH",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.55
+              ],
+              [
+                0.75,
+                0.55
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.35
+              ],
+              [
+                0.32,
+                0.35
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "commandLine": "ARRAYPATH 3",
+        "confirm": false,
+        "expectedEntityDelta": 3,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.25,
+          0.55
+        ]
+      },
+      {
+        "click": [
+          0.75,
+          0.55
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.35
+        ]
+      },
+      {
+        "click": [
+          0.32,
+          0.35
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 2
+        }
+      },
+      {
+        "command": "ARRAYPATH 3",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 3
+        }
+      }
+    ]
+  }
+}

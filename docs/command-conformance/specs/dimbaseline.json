@@ -1,0 +1,144 @@
+{
+  "id": "DIMBASELINE",
+  "displayName": "DIMBASELINE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm",
+    "title": "DIMBASELINE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimbaseline.command",
+      "title": "DIMBASELINE starts after a base dimension",
+      "doc": "“从上一个或选定标准的第一条界线创建线性、角度或坐标标注。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMBASELINE",
+        "expectToolKey": "draw.dimbaseline"
+      }
+    },
+    {
+      "id": "dimbaseline.create",
+      "title": "A base pick and two origins create two baseline dimensions",
+      "doc": "“指定第二个尺寸界线原点 ... 选择第二点之后，将绘制基线标注并再次显示 ... 提示。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMBASELINE",
+        "setup": [
+          {
+            "command": "DIMLINEAR",
+            "expectToolKey": "draw.dimlinear",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.6,
+                0.4
+              ],
+              [
+                0.45,
+                0.55
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "expectToolKey": "draw.dimbaseline",
+        "clicks": [
+          [
+            0.45,
+            0.55
+          ],
+          [
+            0.66,
+            0.4
+          ],
+          [
+            0.74,
+            0.4
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 2,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMLINEAR",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.45,
+          0.55
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "DIMBASELINE",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimbaseline"
+        }
+      },
+      {
+        "click": [
+          0.45,
+          0.55
+        ]
+      },
+      {
+        "click": [
+          0.66,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.74,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 2
+        }
+      }
+    ]
+  }
+}

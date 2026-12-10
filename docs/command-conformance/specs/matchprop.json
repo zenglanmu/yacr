@@ -1,0 +1,130 @@
+{
+  "id": "MATCHPROP",
+  "displayName": "MATCHPROP",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm",
+    "title": "MATCHPROP（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "matchprop.selection",
+      "title": "MATCHPROP consumes the selected source and destinations",
+      "doc": "“将选定对象的特性应用于其他对象 ... 选择源对象 ... 选择目标对象”。本构建要求至少两个选中对象：第一个是源，其余是目标。",
+      "check": {
+        "kind": "workflow",
+        "command": "MATCHPROP",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.35
+              ],
+              [
+                0.65,
+                0.35
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.52
+              ],
+              [
+                0.65,
+                0.52
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.35
+        ]
+      },
+      {
+        "click": [
+          0.65,
+          0.35
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.52
+        ]
+      },
+      {
+        "click": [
+          0.65,
+          0.52
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 2
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "MATCHPROP",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}

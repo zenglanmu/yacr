@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-09T17:30:21.465Z",
-  "commit": "5fb67d712e29603295b040cd287ca94364aa2b0b",
+  "generatedAt": "2026-12-10T00:04:19.660Z",
+  "commit": "7dde3a74676dd8c75ace0d44fc47ccfb18d68186",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -9,6 +9,7 @@
     "deep": [
       "ALIGN",
       "ARC",
+      "ARRAYPATH",
       "ARRAYPOLAR",
       "ARRAYRECT",
       "BLOCK",
@@ -22,11 +23,14 @@
       "CYLINDER",
       "DIMALIGNED",
       "DIMANGULAR",
+      "DIMBASELINE",
       "DIMCENTER",
+      "DIMCONTINUE",
       "DIMDIAMETER",
       "DIMLINEAR",
       "DIMORDINATE",
       "DIMRADIUS",
+      "DIVIDE",
       "DONUT",
       "ELLIPSE",
       "ERASE",
@@ -37,11 +41,14 @@
       "INSERT",
       "JOIN",
       "LINE",
+      "MATCHPROP",
       "MIRROR",
       "MLEADER",
+      "MLINE",
       "MOVE",
       "MTEXT",
       "OFFSET",
+      "PEDIT",
       "PLINE",
       "POINT",
       "POLYGON",
@@ -62,14 +69,14 @@
     ]
   },
   "summary": {
-    "total": 929,
-    "pass": 929,
+    "total": 922,
+    "pass": 922,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 686,
-        "pass": 686,
+        "total": 683,
+        "pass": 683,
         "fail": 0,
         "blocked": 0
       },
@@ -80,8 +87,8 @@
         "blocked": 0
       },
       "已实现": {
-        "total": 83,
-        "pass": 83,
+        "total": 79,
+        "pass": 79,
         "fail": 0,
         "blocked": 0
       },
@@ -1519,27 +1526,6 @@
         "accepted": false,
         "answer": null,
         "error": "arrayedit.unsupported: this build has no associative-array edit state",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "ARRAYPATH",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ARRAYPATH",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"arraypath.needs_argument: ARRAYPATH needs a typed position count, e.g. `ARRAYPATH 4 [ALIGN]`; nothing was changed\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -5775,26 +5761,6 @@
       "error": null
     },
     {
-      "id": "DIMBASELINE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMBASELINE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "DIMBREAK",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -5833,26 +5799,6 @@
         "answer": null,
         "error": "InvalidInput(\"constraint.selection_required: LENGTH needs at least one selected line\")",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMCONTINUE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIMCONTINUE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -6247,26 +6193,6 @@
         "answer": null,
         "error": "distantlight.unsupported: 3D light objects are not modeled",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "DIVIDE",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "DIVIDE",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },
@@ -10511,27 +10437,6 @@
       "error": null
     },
     {
-      "id": "MATCHPROP",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MATCHPROP",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"matchprop.needs_two: MATCHPROP needs a source (the first selected entity) and at least one destination, got 0 selected\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "MATEDITORCLOSE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -11280,27 +11185,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"mledit.payload: MLEDIT needs an MlEdit { mode, first, second } payload; the current selection is the object input\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "MLINE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MLINE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"mline.payload: MLINE needs a Draw2::Mline { spacing, offset, points } payload\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -12833,27 +12717,6 @@
         "accepted": false,
         "answer": null,
         "error": "pdfshxtext.unsupported: PDF SHX text conversion is not implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "PEDIT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "PEDIT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"pedit.needs_option: PEDIT needs an option: CLOSE, OPEN, JOIN, WIDTH, FIT, SPLINE <0-99>, DECURVE, LTYPE GEN, REVERSE or UNDO (e.g. `PEDIT FIT`). `Edit vertex` has no sub-menu channel and is a named refusal\")",
         "mode": "named-refusal"
       },
       "error": null

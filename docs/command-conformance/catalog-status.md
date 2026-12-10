@@ -9,23 +9,23 @@
 >
 > Native Wayland/Windows/macOS/Android, a real GPU and a real vendor file are **NOT RUN**.
 
-- Generated: `2026-12-09T17:30:21.465Z`
-- Commit: `5fb67d712e29603295b040cd287ca94364aa2b0b`
+- Generated: `2026-12-10T00:04:19.660Z`
+- Commit: `7dde3a74676dd8c75ace0d44fc47ccfb18d68186`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
 
 ## Summary
 
-Official index: **981** · smoke rows: **929** · deep specs excluded: ALIGN, ARC, ARRAYPOLAR, ARRAYRECT, BLOCK, BOX, BREAK, BREAKATPOINT, CHAMFER, CIRCLE, CONE, COPY, CYLINDER, DIMALIGNED, DIMANGULAR, DIMCENTER, DIMDIAMETER, DIMLINEAR, DIMORDINATE, DIMRADIUS, DONUT, ELLIPSE, ERASE, EXPLODE, EXTEND, FILLET, HATCH, INSERT, JOIN, LINE, MIRROR, MLEADER, MOVE, MTEXT, OFFSET, PLINE, POINT, POLYGON, RAY, RECTANG, ROTATE, SCALE, SOLID, SPHERE, SPLINE, STRETCH, TEXT, TORUS, TRIM, WEDGE, WIPEOUT, XLINE
+Official index: **981** · smoke rows: **922** · deep specs excluded: ALIGN, ARC, ARRAYPATH, ARRAYPOLAR, ARRAYRECT, BLOCK, BOX, BREAK, BREAKATPOINT, CHAMFER, CIRCLE, CONE, COPY, CYLINDER, DIMALIGNED, DIMANGULAR, DIMBASELINE, DIMCENTER, DIMCONTINUE, DIMDIAMETER, DIMLINEAR, DIMORDINATE, DIMRADIUS, DIVIDE, DONUT, ELLIPSE, ERASE, EXPLODE, EXTEND, FILLET, HATCH, INSERT, JOIN, LINE, MATCHPROP, MIRROR, MLEADER, MLINE, MOVE, MTEXT, OFFSET, PEDIT, PLINE, POINT, POLYGON, RAY, RECTANG, ROTATE, SCALE, SOLID, SPHERE, SPLINE, STRETCH, TEXT, TORUS, TRIM, WEDGE, WIPEOUT, XLINE
 
-Smoke: PASS **929** · FAIL **0** · BLOCKED **0**
+Smoke: PASS **922** · FAIL **0** · BLOCKED **0**
 
 | Declared status | Commands | PASS | FAIL | BLOCKED |
 | --- | ---: | ---: | ---: | ---: |
-| 部分实现 | 686 | 686 | 0 | 0 |
+| 部分实现 | 683 | 683 | 0 | 0 |
 | 完整实现 | 158 | 158 | 0 | 0 |
-| 已实现 | 83 | 83 | 0 | 0 |
+| 已实现 | 79 | 79 | 0 | 0 |
 | 未实现（同名不同义） | 2 | 2 | 0 | 0 |
 
 ## Failures and blocked measurements

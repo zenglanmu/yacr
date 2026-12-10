@@ -1,0 +1,112 @@
+{
+  "id": "DIVIDE",
+  "displayName": "DIVIDE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm",
+    "title": "DIVIDE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "divide.create",
+      "title": "A three-segment DIVIDE creates two point marks",
+      "doc": "“沿一个对象的长度或周长建立等间距的点对象或块 ... 点对象的数量比指定的段数少一。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DIVIDE",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.7,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "parameters": {
+          "divideSegments": 3
+        },
+        "confirm": true,
+        "expectedEntityDelta": 2,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.7,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_parameter",
+          "args": {
+            "parameter": "divideSegments",
+            "number": 3
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "DIVIDE",
+        "wait": 700
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 2
+        }
+      }
+    ]
+  }
+}

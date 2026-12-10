@@ -1,0 +1,46 @@
+{
+  "id": "MLINE",
+  "displayName": "MLINE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm",
+    "title": "MLINE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "mline.create",
+      "title": "A typed MLINE baseline creates two parallel lines",
+      "doc": "“创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。",
+      "check": {
+        "kind": "workflow",
+        "command": "MLINE",
+        "commandLine": "MLINE 5 0 0,0 100,0",
+        "confirm": false,
+        "expectedEntityDelta": 2,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "MLINE 5 0 0,0 100,0",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 2
+        }
+      }
+    ]
+  }
+}

@@ -903,7 +903,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Evenly distributes object copies along a path or a portion of a path.",
       "projectNote": "真实 v1：当前选择第一个实体为路径、其余为项目，等弧长分布，`ARRAYPATH <count> [ALIGN]`；一条事务/一步撤销；无关联性/持久路径参数。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3459,7 +3459,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a linear, angular, or ordinate dimension from the baseline of the previous or selected dimension.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3507,7 +3507,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a dimension that starts from an extension line of the previous or selected dimension.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3795,7 +3795,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates evenly spaced point objects or blocks along the length or perimeter of an object.",
       "projectNote": "`LINE`/`ARC`/`CIRCLE`/`SPLINE`/`ELLIPSE`（含椭圆弧）/含 bulge 折线，按**等弧长**；开放 `N−1`、闭合 `N`；块对齐 Yes/No",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6327,7 +6327,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Applies the properties of a selected object to other objects.",
       "projectNote": "Basic 六项 + Settings 子集；Text 组复制文字样式与字体、Dimension 组复制标注样式、Hatch 组复制填充样式/图案/渐变；**不**复制字高、标注覆盖值与填充原点（与 AutoCAD 一致）；异类目标跳过该组并报告",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6795,7 +6795,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates multiple parallel lines.",
       "projectNote": "2..=1024 点基线，每段每元素一条 `LINE`，拐点按**斜接（miter）**偏移对齐（默认 MLINE 接头）；180° 反向按 `mline.join_degenerate` 拒绝；无 cap/fill、无 `AcDbMline` 实体",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7695,7 +7695,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Edits polylines, objects to be joined to polylines, and related objects.",
       "projectNote": "`Close`/`Open`/`Join`/`Fit`/`Spline`/`Decurve`/`Reverse`/`Undo` + LINE/ARC/SPLINE 转换；Edit vertex 子菜单（NEXT/PREVIOUS/INSERT/MOVE/STRAIGHTEN）；**`WIDTH <w>` 真实**：对多选多段线写统一宽度（0=细线）；`EDIT WIDTH <seg> <start> <end>` 只写可表示的单段 `start==end`；一条事务/一步撤销；逐段锥形宽度（DXF 40/41）与 `Ltype gen` 未建模，按名拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
