@@ -1,0 +1,125 @@
+{
+  "id": "QDIM",
+  "displayName": "QDIM",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1FB628B7-C2AF-4B6D-B83E-20ADDD70614D.htm",
+    "title": "QDIM（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "qdim.create",
+      "title": "QDIM creates dimensions from the selected lines",
+      "doc": "“从选定对象快速创建一系列标注 ... 选择要标注的几何图形 ... 指定尺寸线的位置。”",
+      "check": {
+        "kind": "workflow",
+        "command": "QDIM",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.6,
+                0.4
+              ],
+              [
+                0.8,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 3,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.6,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.8,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "QDIM",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 3
+        }
+      }
+    ]
+  }
+}
