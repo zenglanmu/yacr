@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-10T03:43:36.938Z`
+- Generated: `2026-12-10T04:41:55.347Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -61,6 +61,7 @@
 | ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 3 | 0 | 0 | PASS |
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 3 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 2 | 0 | 0 | PASS |
+| SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 2 | 0 | 0 | PASS |
 | SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 4 | 1 | 0 | PARTIAL |
 | TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 4 | 0 | 0 | PASS |
 | TSCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm> | 2 | 0 | 0 | PASS |
@@ -632,6 +633,17 @@ Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `scaletext.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `scaletext.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"2.500000","after":"5.000000"}}] |
+
+## SELECTSIMILAR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `selectsimilar.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `selectsimilar.native.2` | [{"id":"entityDeltaExact","ok":true,"observed":{"before":2,"after":2}},{"id":"selectionCount","ok":true,"observed":2}] |
 
 ## SPLINE
 

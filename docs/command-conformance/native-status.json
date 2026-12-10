@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T03:43:36.938Z",
+  "generatedAt": "2026-12-10T04:41:55.347Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -3652,6 +3652,64 @@
           "evidence": {
             "script": "scaletext.js",
             "log": "scaletext.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SELECTSIMILAR",
+      "displayName": "SELECTSIMILAR",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm",
+        "title": "SELECTSIMILAR（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "selectsimilar.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "selectsimilar.js",
+            "log": "selectsimilar.log"
+          }
+        },
+        {
+          "id": "selectsimilar.native.2",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 2,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "selectsimilar.js",
+            "log": "selectsimilar.log"
           }
         }
       ]

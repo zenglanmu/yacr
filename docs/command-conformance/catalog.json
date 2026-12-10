@@ -9447,7 +9447,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Finds all objects within the current drawing that match the properties of selected objects, and then adds them to the selection set.",
       "projectNote": "对象类型强制；默认**图层+类型**；Color/Linetype/Lineweight/Name/Object style 独立开关；透明**不**参与；`Name` 按**根块参照名**匹配展开成员；模型/图纸空间各自匹配；只读",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

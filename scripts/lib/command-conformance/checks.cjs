@@ -430,6 +430,11 @@ async function workflow(page, ctx, check) {
   };
   if (box === null) throw new Error('the CAD partition has no measurable box');
   for (const step of check.setup ?? []) {
+    if (step.selectEntities !== undefined) {
+      const result = await invokeSession(page, 'cad_select_entities', { entityIds: step.selectEntities });
+      if (!result.ok) return fail({ selectionAccepted: true }, { ...observed, error: result.error });
+      await sleep(250);
+    }
     if (step.commandLine !== undefined) {
       await submitRawLine(page, ctx.timeout, step.commandLine);
       await sleep(600);
@@ -468,6 +473,10 @@ async function workflow(page, ctx, check) {
   const rowBefore = rowKey === null
     ? null
     : (before?.selection?.rows ?? []).find(row => row.key === rowKey)?.value ?? null;
+  const selectionRowKey = check.expectSelectionRowChanged ?? null;
+  const selectionRowBefore = selectionRowKey === null
+    ? null
+    : (before?.selection?.rows ?? []).find(row => row.key === selectionRowKey)?.value ?? null;
   if (check.commandLine !== undefined) {
     await submitRawLine(page, ctx.timeout, check.commandLine);
     await sleep(600);
@@ -507,6 +516,11 @@ async function workflow(page, ctx, check) {
   }
   observed.rowBefore = rowBefore;
   observed.rowAfter = rowAfter;
+  const selectionRowAfter = selectionRowKey === null
+    ? null
+    : (after?.selection?.rows ?? []).find(row => row.key === selectionRowKey)?.value ?? null;
+  observed.selectionRowBefore = selectionRowBefore;
+  observed.selectionRowAfter = selectionRowAfter;
   observed.groupCount = Array.isArray(after?.groups) ? after.groups.length : null;
   observed.alerts = await readVisibleAlerts(page);
   const checks = [];
@@ -520,6 +534,10 @@ async function workflow(page, ctx, check) {
   }
   if (check.expectGroupCount !== undefined) {
     checks.push(observed.groupCount === check.expectGroupCount);
+  }
+  if (selectionRowKey !== null) {
+    checks.push(selectionRowBefore !== null && selectionRowAfter !== null
+      && selectionRowBefore !== selectionRowAfter);
   }
   const expected = {
     command: check.command ?? check.commandLine,

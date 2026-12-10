@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **903 smoke rows, 903 PASS,
-0 FAIL, 0 BLOCKED** (the 78 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 78.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **902 smoke rows, 902 PASS,
+0 FAIL, 0 BLOCKED** (the 79 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 79.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **47 scenarios, 44 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **48 scenarios, 45 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -205,7 +205,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 78 commands.**
+**Deep behaviour specs: 79 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -218,10 +218,11 @@ outside this native set are **web-lane only** for now.
   `CHAMFER`, `JOIN`, `EXPLODE`, `ARRAYRECT`, `ARRAYPOLAR`, `ARRAYPATH`, `DIVIDE`,
   `PEDIT`, `MATCHPROP`, `DIMBASELINE`, `DIMCONTINUE`, `LENGTHEN`, `CHPROP`,
   `SCALETEXT`, `TEXTEDIT`, `HATCHEDIT`, `DIMROTATED`, `DIMEDIT`, `DIMTEDIT`,
-  `MLEADEREDIT`, `DIMSPACE`, `DIMOVERRIDE`, `GROUP`, `UNGROUP`, `QDIM`, `TSCALE`
+  `MLEADEREDIT`, `DIMSPACE`, `DIMOVERRIDE`, `GROUP`, `UNGROUP`, `QDIM`, `TSCALE`,
+  `SELECTSIMILAR`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 68 full PASS, 10 PARTIAL, 0 BLOCKED.** The ten partials are
+**Web baseline: 69 full PASS, 10 PARTIAL, 0 BLOCKED.** The ten partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |

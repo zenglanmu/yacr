@@ -1,0 +1,142 @@
+{
+  "id": "SELECTSIMILAR",
+  "displayName": "SELECTSIMILAR",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm",
+    "title": "SELECTSIMILAR（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "selectsimilar.apply",
+      "title": "SELECTSIMILAR applies its selection/order operation",
+      "doc": "“查找当前图形中与选定对象特性匹配的所有对象，然后将它们添加到选择集中。”",
+      "check": {
+        "kind": "workflow",
+        "command": "SELECTSIMILAR",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "selectEntities": [
+              1
+            ]
+          }
+        ],
+        "expectSelection": 2,
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.5
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.5
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_select_entities",
+          "args": {
+            "entityIds": [
+              1
+            ]
+          }
+        },
+        "wait": 400
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "command": "SELECTSIMILAR",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "selectionCount": 2,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}

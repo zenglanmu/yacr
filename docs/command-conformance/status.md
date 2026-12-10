@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-10T03:01:37.698Z`
-- Commit: `d7a38a0bdac2ec6171df6f62a570712aace8bbbe`
+- Generated: `2026-12-10T04:27:51.203Z`
+- Commit: `4b7c9569f7f58c1660bcf67f8496d5f6a71458dc`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -82,6 +82,7 @@
 | ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 1 | 0 | 0 | PASS |
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 1 | 0 | 0 | PASS |
+| SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 1 | 0 | 0 | PASS |
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
 | SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 3 | 2 | 0 | PARTIAL |
@@ -511,7 +512,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `donut.create` The typed DONUT form creates one filled ring | “创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。 | {"command":"DONUT","commandLine":"DONUT 0 0 2 4","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
+| PASS | `donut.create` The typed DONUT form creates one filled ring | “创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。 | {"command":"DONUT","commandLine":"DONUT 0 0 2 4","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
 
 ## ELLIPSE
 
@@ -795,7 +796,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `mleader.command` MLEADER starts an arrow/landing/text capture | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","toolKey":"draw.mleader","points":0,"entityCountBefore":0} |
 | PASS | `mleader.prompt.arrow` The prompt asks for the arrow location | “指定引线箭头的位置”。 | {"command":"MLEADER","clicks":[],"promptText":"Multileader\n0 points \n Specify the arrowhead position","matchedPatterns":["arrow\|箭头\|leader\|引线\|point\|点"]} |
-| PASS | `mleader.create` An arrow, landing and text create one multileader | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"],"rowBefore":null,"rowAfter":null,"groupCount... |
+| PASS | `mleader.create` An arrow, landing and text create one multileader | “多重引线对象通常包含箭头、水平基线、引线或曲线和多行文字对象或块。” | {"command":"MLEADER","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"],"rowBefore":null,"rowAfter":null,"selectionR... |
 
 ## MLEADEREDIT
 
@@ -815,7 +816,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `mline.create` A typed MLINE baseline creates two parallel lines | “创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。 | {"command":"MLINE","commandLine":"MLINE 5 0 0,0 100,0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":2,"entityDelta":2,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
+| PASS | `mline.create` A typed MLINE baseline creates two parallel lines | “创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。 | {"command":"MLINE","commandLine":"MLINE 5 0 0,0 100,0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":2,"entityDelta":2,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
 
 ## MOVE
 
@@ -1046,6 +1047,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `scaletext.factor` A scale factor enlarges the selected text | “放大或缩小选定文字对象而不改变其位置 ... 比例因子”。 | {"command":"SCALETEXT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"err... |
 
+## SELECTSIMILAR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `selectsimilar.apply` SELECTSIMILAR applies its selection/order operation | “查找当前图形中与选定对象特性匹配的所有对象，然后将它们添加到选择集中。” | {"command":"SELECTSIMILAR","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"e... |
+
 ## SOLID
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm>
@@ -1054,7 +1065,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `solid.create` Four typed corners create one solid-filled quad | “创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。 | {"command":"SOLID","commandLine":"SOLID 0,0 10,0 10,10 0,10","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
+| PASS | `solid.create` Four typed corners create one solid-filled quad | “创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。 | {"command":"SOLID","commandLine":"SOLID 0,0 10,0 10,10 0,10","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
 
 ## SPHERE
 
@@ -1326,7 +1337,7 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 197,
+      "frameCount": 196,
       "commandLog": [
         {
           "sequence": 4,
@@ -1491,7 +1502,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `wipeout.command` WIPEOUT starts a polygon-mask capture | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","toolKey":"draw.wipeout","points":0,"entityCountBefore":0} |
 | PASS | `wipeout.prompt.first` The first prompt asks for the first polygon point | “指定第一点 ... 指定下一点或 [放弃(U)]。” | {"command":"WIPEOUT","clicks":[],"promptText":"tool.draw.wipeout\nMore points accepted; press Enter to finish \n Specify the first wipeout boundary point","matchedPatterns":["first point\|第一点\|point\|点"]} |
-| PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"groupCount":0} |
+| PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
 
 ## XLINE
 
