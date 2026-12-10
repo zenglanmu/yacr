@@ -83,6 +83,7 @@ def main() -> int:
         "MLEADEREDIT", "DIMOVERRIDE", "GROUP", "TSCALE", "SELECTSIMILAR",
         "TXT2MTXT", "TCASE", "TEXTMASK", "TEXTUNMASK", "SSX", "FLATTEN", "GETSEL", "TORIENT", "TJUST",
         "QSELECT", "FILTER", "MLEADERCOLLECT", "JUSTIFYTEXT", "TEXTALIGN",
+        "GRID", "ORTHO", "PAN", "VIEW", "ZOOM",
     }
     for required in sorted(required_specs):
         check(required in by_id, f"{required} spec is missing")

@@ -1,0 +1,27 @@
+{
+  "id": "GRID",
+  "displayName": "GRID",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7EC38AD6-FA34-4115-9E1C-6F13E1BA033D.htm",
+    "title": "GRID（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "grid.apply",
+      "title": "GRID applies its documented view/state change",
+      "doc": "“显示栅格图案 ... 打开 ... 关闭。”",
+      "check": {
+        "kind": "workflow",
+        "command": "GRID",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectStatusChanged": [
+          "gridEnabled"
+        ]
+      }
+    }
+  ]
+}

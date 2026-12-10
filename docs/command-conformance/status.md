@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-10T08:09:12.369Z`
-- Commit: `42776e7eac60e274e5d0dacd43a6473cc1980fce`
+- Generated: `2026-12-10T09:01:23.872Z`
+- Commit: `f50861c3ac116534177c0aa9c3f4d55ff6cc2322`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -58,6 +58,7 @@
 | FILTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | FLATTEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm> | 1 | 0 | 0 | PASS |
 | GETSEL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C5227693-40C1-4AB8-A84A-BD53AA6B7963.htm> | 1 | 0 | 0 | PASS |
+| GRID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7EC38AD6-FA34-4115-9E1C-6F13E1BA033D.htm> | 1 | 0 | 0 | PASS |
 | GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | HATCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm> | 3 | 0 | 0 | PASS |
 | HATCHEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm> | 1 | 0 | 0 | PASS |
@@ -76,7 +77,9 @@
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 1 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 1 | 0 | 0 | PASS |
+| ORTHO | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-128AC5D7-72B0-498F-958D-7F619A73EC5F.htm> | 1 | 0 | 0 | PASS |
 | OVERKILL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44B9ECFC-752C-4CC5-9DA3-84DBF3B17CA6.htm> | 1 | 0 | 0 | PASS |
+| PAN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2F05DC89-7065-4655-BA49-AC149B0F5E1A.htm> | 1 | 0 | 0 | PASS |
 | PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 1 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
@@ -110,9 +113,11 @@
 | TSCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm> | 1 | 0 | 0 | PASS |
 | TXT2MTXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm> | 1 | 0 | 0 | PASS |
 | UNGROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
+| VIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm> | 1 | 0 | 0 | PASS |
 | WEDGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm> | 1 | 0 | 0 | PASS |
 | WIPEOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm> | 3 | 0 | 0 | PASS |
 | XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 4 | 0 | 0 | PASS |
+| ZOOM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-66E7DB72-B2A7-4166-9970-9E19CC06F739.htm> | 1 | 0 | 0 | PASS |
 
 ## ALIGN
 
@@ -528,7 +533,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `donut.create` The typed DONUT form creates one filled ring | “创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。 | {"command":"DONUT","commandLine":"DONUT 0 0 2 4","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
+| PASS | `donut.create` The typed DONUT form creates one filled ring | “创建实心圆或较宽的环 ... 内径 ... 外径 ... 圆环的中心点”。本构建的命令行形式是 `DONUT <cx> <cy> <inner> <outer>`（无中心拾取提示）。 | {"command":"DONUT","commandLine":"DONUT 0 0 2 4","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
 
 ## ELLIPSE
 
@@ -717,6 +722,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `getsel.type` GETSEL TYPE LINE replaces the selection with the matching lines | “GETSEL <LAYER\|TYPE\|COLOR\|LINETYPE\|SPACE> <name> ... 替换选择集”。 | {"command":"GETSEL","commandLine":"GETSEL TYPE LINE","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":... |
 
+## GRID
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7EC38AD6-FA34-4115-9E1C-6F13E1BA033D.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `grid.apply` GRID applies its documented view/state change | “显示栅格图案 ... 打开 ... 关闭。” | {"command":"GRID","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"gridEnabled":false},"statusAfter":{"gridEnabled":true},"groupCount":0} |
+
 ## GROUP
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm>
@@ -882,7 +897,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `mline.create` A typed MLINE baseline creates two parallel lines | “创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。 | {"command":"MLINE","commandLine":"MLINE 5 0 0,0 100,0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":2,"entityDelta":2,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
+| PASS | `mline.create` A typed MLINE baseline creates two parallel lines | “创建多条平行线 ... 起点指定多线的下一个顶点 ... 下一点”。本构建的 typed 形式是 `MLINE <spacing> <offset> <x1,y1> <x2,y2> ...`。 | {"command":"MLINE","commandLine":"MLINE 5 0 0,0 100,0","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":2,"entityDelta":2,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
 
 ## MOVE
 
@@ -917,6 +932,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `offset.selection` OFFSET creates a parallel object at the picked side distance | “指定偏移距离 ... 选择要偏移的对象 ... 指定点 ... OFFSET 命令将重复。要退出该命令，请按 Enter 键。” 本构建的捕获是一个侧点（点与线的垂直距离即偏移距离），不是独立数值提示。 | {"command":"OFFSET","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"... |
 
+## ORTHO
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-128AC5D7-72B0-498F-958D-7F619A73EC5F.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `ortho.apply` ORTHO applies its documented view/state change | “将光标移动限制为水平或垂直方向。” | {"command":"ORTHO","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"orthoEnabled":false},"statusAfter":{"orthoEnabled":true},"groupCount":0} |
+
 ## OVERKILL
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44B9ECFC-752C-4CC5-9DA3-84DBF3B17CA6.htm>
@@ -926,6 +951,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `overkill.apply` OVERKILL removes duplicate selected lines | “删除重复或重叠的直线、圆弧和多段线 ... 删除重复的对象副本”。 | {"command":"OVERKILL","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
+
+## PAN
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2F05DC89-7065-4655-BA49-AC149B0F5E1A.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `pan.apply` PAN applies its documented view/state change | “移动视图，而不更改查看方向或比例。” | {"command":"PAN","commandLine":"PAN 10 5","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"camera.center":[0,0]},"statusAfter":{"camera.center":[-10,-5]},"groupCount":0} |
 
 ## PEDIT
 
@@ -1151,7 +1186,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| PASS | `solid.create` Four typed corners create one solid-filled quad | “创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。 | {"command":"SOLID","commandLine":"SOLID 0,0 10,0 10,10 0,10","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
+| PASS | `solid.create` Four typed corners create one solid-filled quad | “创建实心三角形和四边形 ... 指定第一点 ... 第二点 ... 第三点 ... 第四点”。 | {"command":"SOLID","commandLine":"SOLID 0,0 10,0 10,10 0,10","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
 
 ## SPHERE
 
@@ -1453,10 +1488,10 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 215,
+      "frameCount": 195,
       "commandLog": [
         {
-          "sequence": 5,
+          "sequence": 4,
           "kind": "command",
           "command": "TEXT",
           "code": null,
@@ -1801,7 +1836,7 @@ Observed:
       "crosshair": false,
       "cursorWorld": null,
       "importCount": 0,
-      "frameCount": 136,
+      "frameCount": 137,
       "commandLog": [
         {
           "sequence": 3,
@@ -1891,6 +1926,8 @@ Observed:
   "rowAfter": "2.500000",
   "selectionRowBefore": null,
   "selectionRowAfter": null,
+  "statusBefore": {},
+  "statusAfter": {},
   "groupCount": 0
 }
 ```
@@ -2010,6 +2047,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `ungroup.remove` UNGROUP removes the named group but keeps its entities | “创建和管理已保存的对象集（称为编组） ... 分解 ... 删除编组定义”。 | {"command":"UNGROUP","commandLine":"UNGROUP G1","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,... |
 
+## VIEW
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `view.apply` VIEW applies its documented view/state change | “保存和恢复命名模型空间视图、布局视图和预设视图。” | {"command":"VIEW","commandLine":"VIEW SAVE V1","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
+
 ## WEDGE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm>
@@ -2030,7 +2077,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `wipeout.command` WIPEOUT starts a polygon-mask capture | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","toolKey":"draw.wipeout","points":0,"entityCountBefore":0} |
 | PASS | `wipeout.prompt.first` The first prompt asks for the first polygon point | “指定第一点 ... 指定下一点或 [放弃(U)]。” | {"command":"WIPEOUT","clicks":[],"promptText":"tool.draw.wipeout\nMore points accepted; press Enter to finish \n Specify the first wipeout boundary point","matchedPatterns":["first point\|第一点\|point\|点"]} |
-| PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"groupCount":0} |
+| PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
 
 ## XLINE
 
@@ -2044,6 +2091,16 @@ Retrieved: 2026-12-10 · 4/4 pass · 0 gap(s) · 0 blocked
 | PASS | `xline.prompt.point` The first prompt asks for a point on the construction line | “点 用无限长直线所通过的两点定义构造线的位置。” | {"command":"XLINE","clicks":[],"promptText":"Construction line\n0 points \n Specify a point on the construction line","matchedPatterns":["point\|点"]} |
 | PASS | `xline.prompt.second` The second prompt asks for a second direction point | “用无限长直线所通过的两点定义构造线的位置。” | {"command":"XLINE","clicks":[[0.34,0.38]],"promptText":"Construction line\n1 points \n Specify a second point defining its direction \n Specify a second point defining its direction\n-204.800, 55.086 \n -204.800, 55.086","matchedPatterns":["second point\|第二\|direction"]} |
 | PASS | `xline.create` Two points create one construction line | “将创建通过指定点的构造线。” | {"command":"XLINE","toolKey":"draw.xline","pointsBeforeConfirm":2,"clicks":[[0.34,0.38],[0.62,0.52]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
+
+## ZOOM
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-66E7DB72-B2A7-4166-9970-9E19CC06F739.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `zoom.apply` ZOOM applies its documented view/state change | “增大或减小当前视口中视图的比例 ... 范围。” | {"command":"ZOOM","commandLine":"ZOOM EXTENTS","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"... |
 
 ## How to run
 

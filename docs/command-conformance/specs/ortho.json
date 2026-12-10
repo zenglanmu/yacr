@@ -1,0 +1,27 @@
+{
+  "id": "ORTHO",
+  "displayName": "ORTHO",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-128AC5D7-72B0-498F-958D-7F619A73EC5F.htm",
+    "title": "ORTHO（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "ortho.apply",
+      "title": "ORTHO applies its documented view/state change",
+      "doc": "“将光标移动限制为水平或垂直方向。”",
+      "check": {
+        "kind": "workflow",
+        "command": "ORTHO",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectStatusChanged": [
+          "orthoEnabled"
+        ]
+      }
+    }
+  ]
+}

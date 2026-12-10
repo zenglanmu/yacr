@@ -413,6 +413,14 @@ async function invokeSession(page, command, args) {
  * `cad_set_tool_parameter` / `cad_set_tool_text` wire command, which is the
  * production typed-parameter/text channel (never a direct session mutation).
  */
+function statusPath(status, path) {
+  return path.split('.').reduce((value, key) => (value == null ? undefined : value[key]), status);
+}
+
+function sameJson(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 async function workflow(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const box = await partitionBox(page);
@@ -496,6 +504,7 @@ async function workflow(page, ctx, check) {
   const rowBefore = rowKey === null
     ? null
     : (before?.selection?.rows ?? []).find(row => row.key === rowKey)?.value ?? null;
+  const statusPaths = Array.isArray(check.expectStatusChanged) ? check.expectStatusChanged : [];
   const selectionRowKey = check.expectSelectionRowChanged ?? null;
   const selectionRowBefore = selectionRowKey === null
     ? null
@@ -544,6 +553,12 @@ async function workflow(page, ctx, check) {
     : (after?.selection?.rows ?? []).find(row => row.key === selectionRowKey)?.value ?? null;
   observed.selectionRowBefore = selectionRowBefore;
   observed.selectionRowAfter = selectionRowAfter;
+  observed.statusBefore = {};
+  observed.statusAfter = {};
+  for (const path of statusPaths) {
+    observed.statusBefore[path] = statusPath(before, path);
+    observed.statusAfter[path] = statusPath(after, path);
+  }
   observed.groupCount = Array.isArray(after?.groups) ? after.groups.length : null;
   let canvasAnalysis = null;
   if (needsCanvas) {
@@ -573,6 +588,16 @@ async function workflow(page, ctx, check) {
   }
   if (check.expectGroupCount !== undefined) {
     checks.push(observed.groupCount === check.expectGroupCount);
+  }
+  for (const path of statusPaths) {
+    checks.push(!sameJson(observed.statusBefore[path], observed.statusAfter[path]));
+  }
+  for (const [path, value] of Object.entries(check.expectStatus ?? {})) {
+    checks.push(sameJson(statusPath(after, path), value));
+  }
+  for (const [path, length] of Object.entries(check.expectStatusLength ?? {})) {
+    const actual = statusPath(after, path);
+    checks.push(Array.isArray(actual) && actual.length === length);
   }
   if (selectionRowKey !== null) {
     checks.push(selectionRowBefore !== null && selectionRowAfter !== null

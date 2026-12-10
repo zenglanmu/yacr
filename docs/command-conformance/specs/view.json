@@ -1,0 +1,28 @@
+{
+  "id": "VIEW",
+  "displayName": "VIEW",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm",
+    "title": "VIEW（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "view.apply",
+      "title": "VIEW applies its documented view/state change",
+      "doc": "“保存和恢复命名模型空间视图、布局视图和预设视图。”",
+      "check": {
+        "kind": "workflow",
+        "command": "VIEW",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "commandLine": "VIEW SAVE V1",
+        "expectStatusLength": {
+          "views": 1
+        }
+      }
+    }
+  ]
+}

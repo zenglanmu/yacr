@@ -1,0 +1,28 @@
+{
+  "id": "PAN",
+  "displayName": "PAN",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2F05DC89-7065-4655-BA49-AC149B0F5E1A.htm",
+    "title": "PAN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "pan.apply",
+      "title": "PAN applies its documented view/state change",
+      "doc": "“移动视图，而不更改查看方向或比例。”",
+      "check": {
+        "kind": "workflow",
+        "command": "PAN",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "commandLine": "PAN 10 5",
+        "expectStatusChanged": [
+          "camera.center"
+        ]
+      }
+    }
+  ]
+}

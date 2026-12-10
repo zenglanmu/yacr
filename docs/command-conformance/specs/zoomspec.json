@@ -1,0 +1,45 @@
+{
+  "id": "ZOOM",
+  "displayName": "ZOOM",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-66E7DB72-B2A7-4166-9970-9E19CC06F739.htm",
+    "title": "ZOOM（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "zoom.apply",
+      "title": "ZOOM applies its documented view/state change",
+      "doc": "“增大或减小当前视口中视图的比例 ... 范围。”",
+      "check": {
+        "kind": "workflow",
+        "command": "ZOOM",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "commandLine": "ZOOM EXTENTS",
+        "expectStatusChanged": [
+          "camera.scale"
+        ]
+      }
+    }
+  ]
+}

@@ -4959,7 +4959,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Displays a grid pattern in the current viewport.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7311,7 +7311,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Constrains cursor movement to the horizontal or vertical direction.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7395,7 +7395,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Shifts the view without changing the viewing direction or magnification.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -11007,7 +11007,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Saves and restores named model space views, layout views, and preset views.",
       "projectNote": "`SAVE/RESTORE/LIST/DELETE <name>`；持久化 `tables/views.json`（minor 18：相机+模式+保存的 2D 相机+工作平面+空间），上限 32（第 33 个按 `view.cap_exceeded` 拒绝）；SAVE/DELETE 一条事务/一步撤销；DXF/DWG 表达有损且逐行报告",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

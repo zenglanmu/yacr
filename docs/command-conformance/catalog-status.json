@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T08:52:10.060Z",
-  "commit": "42776e7eac60e274e5d0dacd43a6473cc1980fce",
+  "generatedAt": "2026-12-10T09:18:26.167Z",
+  "commit": "f50861c3ac116534177c0aa9c3f4d55ff6cc2322",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -47,6 +47,7 @@
       "FILTER",
       "FLATTEN",
       "GETSEL",
+      "GRID",
       "GROUP",
       "HATCH",
       "HATCHEDIT",
@@ -65,7 +66,9 @@
       "MOVE",
       "MTEXT",
       "OFFSET",
+      "ORTHO",
       "OVERKILL",
+      "PAN",
       "PEDIT",
       "PLINE",
       "POINT",
@@ -99,32 +102,33 @@
       "TSCALE",
       "TXT2MTXT",
       "UNGROUP",
+      "VIEW",
       "WEDGE",
       "WIPEOUT",
       "XLINE"
     ]
   },
   "summary": {
-    "total": 886,
-    "pass": 886,
+    "total": 881,
+    "pass": 881,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 665,
-        "pass": 665,
+        "total": 664,
+        "pass": 664,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 147,
-        "pass": 147,
+        "total": 146,
+        "pass": 146,
         "fail": 0,
         "blocked": 0
       },
       "已实现": {
-        "total": 72,
-        "pass": 72,
+        "total": 69,
+        "pass": 69,
         "fail": 0,
         "blocked": 0
       },
@@ -7928,26 +7932,6 @@
       "error": null
     },
     {
-      "id": "GRID",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "GRID",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "-GROUP",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -11718,26 +11702,6 @@
       "error": null
     },
     {
-      "id": "ORTHO",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "ORTHO",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "OSNAP",
       "projectStatus": "已实现",
       "chromeLocal": false,
@@ -11830,26 +11794,6 @@
         "command": "-PAN",
         "expected": "admitted",
         "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "PAN",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "PAN",
-        "expected": "admitted",
-        "projectStatus": "已实现",
         "resetFreshAccepted": true,
         "accepted": true,
         "answer": "{\"accepted\":true}",
@@ -17649,27 +17593,6 @@
       "error": null
     },
     {
-      "id": "VIEW",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "VIEW",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"VIEW needs SAVE <name>, RESTORE <name>, LIST or DELETE <name>\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "VIEWBACK",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -19026,27 +18949,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "ZOOM",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ZOOM",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"Zoom needs a factor, a { factor, cursor } payload, a ZOOM WINDOW rectangle, ZOOM OBJECT or ZOOM PREVIOUS\")",
-        "mode": "named-refusal"
       },
       "error": null
     }
