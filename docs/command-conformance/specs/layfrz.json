@@ -1,0 +1,158 @@
+{
+  "id": "LAYFRZ",
+  "displayName": "LAYFRZ",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E7DB1E23-EB54-4DB7-B168-7725DFE6F100.htm",
+    "title": "LAYFRZ（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "layfrz.freeze",
+      "title": "LAYFRZ freezes the selected object layer",
+      "doc": "“Freezes the layer of selected objects.”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYFRZ",
+        "confirm": true,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "setup": [
+          {
+            "session": {
+              "command": "cad_create_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "0"
+              }
+            },
+            "selectAll": true
+          }
+        ],
+        "expectLayers": {
+          "A": {
+            "frozen": true,
+            "visible": false
+          }
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_create_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "0"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LAYFRZ",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerEquals": {
+            "A": {
+              "frozen": true,
+              "visible": false
+            }
+          }
+        }
+      }
+    ]
+  }
+}

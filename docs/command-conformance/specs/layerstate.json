@@ -1,0 +1,129 @@
+{
+  "id": "LAYERSTATE",
+  "displayName": "LAYERSTATE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F1453A4F-C184-40D9-9EE1-E1149812501A.htm",
+    "title": "LAYERSTATE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "layerstate.restore",
+      "title": "LAYERSTATE restores a saved layer table state",
+      "doc": "“Saves, restores, and manages sets of layer settings that are called layer states.”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYERSTATE",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "setup": [
+          {
+            "session": {
+              "command": "cad_create_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "session": {
+              "command": "cad_set_layer_property",
+              "args": {
+                "layer": "A",
+                "key": "off",
+                "value": "true"
+              }
+            }
+          },
+          {
+            "sessionCommand": "LAYERSTATE SAVE S1"
+          },
+          {
+            "session": {
+              "command": "cad_set_layer_property",
+              "args": {
+                "layer": "A",
+                "key": "off",
+                "value": "false"
+              }
+            }
+          }
+        ],
+        "sessionCommand": "LAYERSTATE RESTORE S1",
+        "expectLayers": {
+          "A": {
+            "off": true
+          }
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_create_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_set_layer_property",
+          "args": {
+            "layer": "A",
+            "key": "off",
+            "value": "true"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYERSTATE SAVE S1"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "session": {
+          "command": "cad_set_layer_property",
+          "args": {
+            "layer": "A",
+            "key": "off",
+            "value": "false"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "LAYERSTATE RESTORE S1",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerEquals": {
+            "A": {
+              "off": true
+            }
+          }
+        }
+      }
+    ]
+  }
+}

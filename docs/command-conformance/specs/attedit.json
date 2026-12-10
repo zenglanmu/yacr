@@ -1,0 +1,74 @@
+{
+  "id": "ATTEDIT",
+  "displayName": "ATTEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-AB03D5EE-6B27-492A-8147-671D0F536CB5.htm",
+    "title": "ATTEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "attedit.value",
+      "title": "ATTEDIT changes one attribute value on the selected block reference",
+      "doc": "“Changes attribute information in a block.”",
+      "check": {
+        "kind": "workflow",
+        "command": "ATTEDIT",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "text": "B1"
+          },
+          {
+            "sessionCommand": "ATTDEF B1 TAG hello"
+          },
+          {
+            "sessionCommand": "INSERT B1",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "selectEntities": [
+              4
+            ]
+          }
+        ],
+        "sessionCommand": "ATTEDIT B1 TAG WORLD",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectCanvasChanged": true,
+        "minChangedPixels": 20
+      }
+    }
+  ]
+}

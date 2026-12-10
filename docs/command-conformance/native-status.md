@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-10T17:10:02.668Z`
+- Generated: `2026-12-10T18:38:07.125Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -46,7 +46,13 @@
 | GRADIENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm> | 1 | 0 | 0 | PASS |
 | GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | HATCHEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm> | 3 | 0 | 0 | PASS |
+| LAYCUR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EA22341E-62F1-4C7D-9B14-F83526433C64.htm> | 2 | 0 | 0 | PASS |
+| LAYERSTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F1453A4F-C184-40D9-9EE1-E1149812501A.htm> | 1 | 0 | 0 | PASS |
+| LAYFRZ | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E7DB1E23-EB54-4DB7-B168-7725DFE6F100.htm> | 2 | 0 | 0 | PASS |
+| LAYLCK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-20F2558A-E1DE-414F-BED2-692066E8E9DA.htm> | 2 | 0 | 0 | PASS |
+| LAYOFF | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BAE680D0-9AD5-4952-A139-B81732D7B5FB.htm> | 2 | 0 | 0 | PASS |
 | LAYOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm> | 1 | 0 | 0 | PASS |
+| LAYULK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6B23C58C-F9D1-4926-A691-0447EC506E1F.htm> | 2 | 0 | 0 | PASS |
 | LEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BC466DEE-ACD8-419A-B017-AB3065336AD7.htm> | 1 | 0 | 0 | PASS |
 | LENGTHEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76C74C62-DBAA-41E7-8422-F0EE7E769638.htm> | 3 | 0 | 0 | PASS |
 | LINE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F> | 6 | 0 | 0 | PASS |
@@ -440,6 +446,60 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `hatchedit.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.hatch"}] |
 | PASS | `hatchedit.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":2,"after":2}}] |
 
+## LAYCUR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EA22341E-62F1-4C7D-9B14-F83526433C64.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `laycur.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `laycur.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"A (1)","after":"0 (0)"}}] |
+
+## LAYERSTATE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F1453A4F-C184-40D9-9EE1-E1149812501A.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `layerstate.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":false,"databaseVisible":false,"overridden":false,"current":false,"color":{"aci":7,"rgb":"#ffffff"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":false,"frozen":false,"off":true,"plottable":true}}] |
+
+## LAYFRZ
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E7DB1E23-EB54-4DB7-B168-7725DFE6F100.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `layfrz.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `layfrz.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":false,"databaseVisible":false,"overridden":false,"current":false,"color":{"aci":7,"rgb":"#ffffff"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":false,"frozen":true,"off":false,"plottable":true}}] |
+
+## LAYLCK
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-20F2558A-E1DE-414F-BED2-692066E8E9DA.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `laylck.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `laylck.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":true,"databaseVisible":true,"overridden":false,"current":false,"color":{"aci":7,"rgb":"#ffffff"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":true,"frozen":false,"off":false,"plottable":true}}] |
+
+## LAYOFF
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BAE680D0-9AD5-4952-A139-B81732D7B5FB.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `layoff.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `layoff.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"layerEquals:0","ok":true,"observed":{"name":"0","visible":true,"databaseVisible":true,"overridden":false,"current":true,"color":{"aci":7,"rgb":"#ffffff"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":true}},{"id":"layerEqual |
+
 ## LAYOUT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm>
@@ -449,6 +509,17 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `layout.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusLength:layouts","ok":true,"observed":1}] |
+
+## LAYULK
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6B23C58C-F9D1-4926-A691-0447EC506E1F.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `layulk.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
+| PASS | `layulk.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":true,"databaseVisible":true,"overridden":false,"current":false,"color":{"aci":7,"rgb":"#ffffff"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":true}}] |
 
 ## LEADER
 

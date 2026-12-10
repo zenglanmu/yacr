@@ -1,0 +1,172 @@
+{
+  "id": "LAYULK",
+  "displayName": "LAYULK",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6B23C58C-F9D1-4926-A691-0447EC506E1F.htm",
+    "title": "LAYULK（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "layulk.unlock",
+      "title": "LAYULK unlocks the selected object layer",
+      "doc": "“Unlocks the layer of a selected object.”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYULK",
+        "confirm": true,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "setup": [
+          {
+            "session": {
+              "command": "cad_create_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "0"
+              }
+            },
+            "selectAll": true
+          },
+          {
+            "sessionCommand": "LAYLCK"
+          }
+        ],
+        "expectLayers": {
+          "A": {
+            "locked": false
+          }
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_create_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "0"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYLCK"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "command": "LAYULK",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerEquals": {
+            "A": {
+              "locked": false
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -12,6 +12,8 @@
 
 const path = require('node:path');
 
+const { invokeSession, readLayers } = require('./invoke.cjs');
+
 const {
   callShellCommand,
   captureCanvas,
@@ -383,28 +385,6 @@ async function optionEffect(page, ctx, check) {
   return checks.every(Boolean) ? pass(expected, observed) : fail(expected, observed);
 }
 
-async function invokeSession(page, command, args) {
-  return page.evaluate(async ({ command, args }) => {
-    const module = window.__YACR_CANVAS_MODULE__;
-    if (!module || typeof module.invoke !== 'function') {
-      return { ok: false, error: 'the session has no invoke export' };
-    }
-    try {
-      const raw = await module.invoke(command, JSON.stringify(args ?? {}));
-      const answer = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (answer && answer.ok === false) {
-        return { ok: false, error: String(answer.error ?? 'the session refused without a reason') };
-      }
-      return {
-        ok: true,
-        value: answer && Object.prototype.hasOwnProperty.call(answer, 'value') ? answer.value : answer,
-      };
-    } catch (error) {
-      return { ok: false, error: String(error) };
-    }
-  }, { command, args: args ?? {} });
-}
-
 /**
  * Declarative multi-step workflow through the production chrome.
  *
@@ -599,6 +579,18 @@ async function workflow(page, ctx, check) {
     observed.canvas = canvasAnalysis;
   }
   observed.alerts = await readVisibleAlerts(page);
+  const wantsLayers = check.expectLayers !== undefined || check.expectLayerCount !== undefined;
+  let layersAfter = null;
+  if (wantsLayers) {
+    const read = await readLayers(page);
+    if (read.ok) {
+      layersAfter = read.layers;
+      observed.layers = read.layers;
+      observed.activeLayer = read.active;
+    } else {
+      observed.layersError = read.error;
+    }
+  }
   const checks = [];
   if (check.expectedEntityDelta !== undefined) checks.push(delta === check.expectedEntityDelta);
   if (check.minEntityDelta !== undefined) checks.push(delta >= check.minEntityDelta);
@@ -631,6 +623,21 @@ async function workflow(page, ctx, check) {
   if (check.expectErrorPattern !== undefined) {
     checks.push(typeof observed.error === 'string'
       && new RegExp(check.expectErrorPattern, 'i').test(observed.error));
+  }
+  if (check.expectLayerCount !== undefined) {
+    checks.push(Array.isArray(layersAfter) && layersAfter.length === check.expectLayerCount);
+  }
+  for (const [name, expected] of Object.entries(check.expectLayers ?? {})) {
+    const row = Array.isArray(layersAfter)
+      ? layersAfter.find(layer => layer.name === name) ?? null
+      : null;
+    if (row === null) {
+      checks.push(false);
+      continue;
+    }
+    for (const [key, value] of Object.entries(expected ?? {})) {
+      checks.push(sameJson(row[key], value));
+    }
   }
   if (check.expectCanvasChanged === true) {
     checks.push(canvasAnalysis !== null && canvasAnalysis.ok === true

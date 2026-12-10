@@ -40,7 +40,9 @@
         "commandLine": "DIMOVERRIDE DIMTXT 5",
         "confirm": false,
         "expectedEntityDelta": 0,
-        "expectTool": "none"
+        "expectTool": "none",
+        "expectCanvasChanged": true,
+        "minChangedPixels": 20
       }
     }
   ],

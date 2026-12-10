@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T17:56:02.588Z",
-  "commit": "989086c5abb5b5d7500b88e3e56e01f3422036e6",
+  "generatedAt": "2026-12-10T19:54:13.933Z",
+  "commit": "1cda8feaa3498db142237f15b7e86d7699d4c245",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -14,6 +14,7 @@
       "ARRAYPOLAR",
       "ARRAYRECT",
       "ATTDEF",
+      "ATTEDIT",
       "BLOCK",
       "BOUNDARY",
       "BOX",
@@ -60,7 +61,13 @@
       "INSERT",
       "JOIN",
       "JUSTIFYTEXT",
+      "LAYCUR",
+      "LAYERSTATE",
+      "LAYFRZ",
+      "LAYLCK",
+      "LAYOFF",
       "LAYOUT",
+      "LAYULK",
       "LEADER",
       "LENGTHEN",
       "LINE",
@@ -128,26 +135,26 @@
     ]
   },
   "summary": {
-    "total": 862,
-    "pass": 862,
+    "total": 855,
+    "pass": 855,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 660,
-        "pass": 660,
+        "total": 659,
+        "pass": 659,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 135,
-        "pass": 135,
+        "total": 130,
+        "pass": 130,
         "fail": 0,
         "blocked": 0
       },
       "已实现": {
-        "total": 65,
-        "pass": 65,
+        "total": 64,
+        "pass": 64,
         "fail": 0,
         "blocked": 0
       },
@@ -1752,27 +1759,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"attribute.edit_payload: -ATTEDIT needs a typed attribute edit; the payload-free form is refused\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "ATTEDIT",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ATTEDIT",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"attribute.edit_payload: ATTEDIT needs a typed attribute edit; the payload-free form is refused\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -8792,27 +8778,6 @@
       "error": null
     },
     {
-      "id": "LAYCUR",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYCUR",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"laycur.selection: LAYCUR needs at least one selected object\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "-LAYDEL",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -9022,27 +8987,6 @@
       "error": null
     },
     {
-      "id": "LAYERSTATE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYERSTATE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"layerstate.needs_option: LAYERSTATE needs SAVE <name>, RESTORE <name>, LIST or DELETE <name>\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "LAYERSTATESAVE",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -9063,27 +9007,6 @@
       "error": null
     },
     {
-      "id": "LAYFRZ",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYFRZ",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"layfrz.selection: LAYFRZ needs at least one selected object in model space, a paper-space layout or a block definition\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "LAYISO",
       "projectStatus": "已实现",
       "chromeLocal": false,
@@ -9100,27 +9023,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"layers.isolate.needs_selection: select at least one object first\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "LAYLCK",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYLCK",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"laylck.selection: LAYLCK needs at least one selected object in model space, a paper-space layout or a block definition\")",
         "mode": "named-refusal"
       },
       "error": null
@@ -9231,27 +9133,6 @@
       "error": null
     },
     {
-      "id": "LAYOFF",
-      "projectStatus": "已实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYOFF",
-        "expected": "admitted",
-        "projectStatus": "已实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"layers.off.needs_selection: select at least one object first\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "LAYON",
       "projectStatus": "已实现",
       "chromeLocal": false,
@@ -9350,27 +9231,6 @@
         "accepted": false,
         "answer": null,
         "error": "laytrans.unsupported: layer translation standards are not implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "LAYULK",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "LAYULK",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"layulk.selection: LAYULK needs at least one selected object in model space, a paper-space layout or a block definition\")",
         "mode": "named-refusal"
       },
       "error": null

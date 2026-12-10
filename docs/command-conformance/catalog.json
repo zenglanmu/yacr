@@ -1059,7 +1059,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Changes attribute information in a block.",
       "projectNote": "完整实现：单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝；一条事务。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5595,7 +5595,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Changes the layer property of selected objects to the current layer.",
       "projectNote": "预选择输入（不弹 Select objects）；把每个选中顶层对象（模型空间或任一图纸布局，含顶层 INSERT）移到当前层；嵌套块成员/块定义成员/子图元按名拒绝；当前层缺失/目标层锁定显式拒绝；一条事务/一步撤销",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5703,7 +5703,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Saves, restores, and manages sets of layer settings that are called layer states.",
       "projectNote": "`LAYERSTATE SAVE\\|RESTORE\\|LIST\\|DELETE <name>`；会话内最多 32 个命名快照（层属性+当前层+覆盖）；RESTORE 的多行图层属性写入经 `LayerPatch` 一条事务/一步撤销；无 DWG 命名层状态表持久化",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5727,7 +5727,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Freezes the layer of selected objects.",
       "projectNote": "完整实现：跨模型空间/图纸空间/块成员选择；bare 冻结绘图级 `frozen`，`LAYFRZ VP [idx,…]`（或 `VIEWPORTS`）写每视口 `layer_overrides`（Vpfreeze）；当前层在目标视口包含 `CVPORT` 时拒绝；一条事务/一步撤销；交互对话框属 ADR 全局范围。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5751,7 +5751,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Locks the layer of a selected object.",
       "projectNote": "完整实现：跨模型空间/图纸空间/块成员选择（嵌套按有效层解析，含当前层）；只改 `locked`；一条事务/一步撤销；交互对话框属 ADR 全局范围。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5823,7 +5823,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Turns off the layer of a selected object.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5907,7 +5907,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Unlocks the layer of a selected object.",
       "projectNote": "完整实现：跨模型空间/图纸空间/块成员选择（嵌套按有效层解析）；只改 `locked`；一条事务/一步撤销；交互对话框属 ADR 全局范围。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
