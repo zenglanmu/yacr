@@ -1,0 +1,57 @@
+{
+  "id": "TEXTEDIT",
+  "displayName": "TEXTEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm",
+    "title": "TEXTEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "textedit.command",
+      "title": "TEXTEDIT starts a text-edit capture",
+      "doc": "“编辑选定的多行文字或单行文字对象，或标注对象上的文字。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "TEXTEDIT",
+        "expectToolKey": "draw.textedit"
+      }
+    },
+    {
+      "id": "textedit.change",
+      "title": "TEXTEDIT replaces the selected text content",
+      "doc": "“编辑选定的多行文字或单行文字对象 ... 选择注释对象”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TEXTEDIT",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "Old"
+          }
+        ],
+        "expectToolKey": "draw.textedit",
+        "clicks": [
+          [
+            0.4,
+            0.45
+          ]
+        ],
+        "text": "New",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectEntityRowChanged": "text",
+        "submitViaSession": true
+      }
+    }
+  ]
+}

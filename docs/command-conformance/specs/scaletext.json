@@ -1,0 +1,112 @@
+{
+  "id": "SCALETEXT",
+  "displayName": "SCALETEXT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm",
+    "title": "SCALETEXT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "scaletext.factor",
+      "title": "A scale factor enlarges the selected text",
+      "doc": "“放大或缩小选定文字对象而不改变其位置 ... 比例因子”。",
+      "check": {
+        "kind": "workflow",
+        "command": "SCALETEXT",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "Scale me"
+          }
+        ],
+        "parameters": {
+          "scaleTextFactor": 2
+        },
+        "confirm": true,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectEntityRowChanged": "height",
+        "selectAll": true
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Scale me"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "rememberSelectionRow": "height"
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_parameter",
+          "args": {
+            "parameter": "scaleTextFactor",
+            "number": 2
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SCALETEXT",
+        "wait": 700
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "height"
+        }
+      }
+    ]
+  }
+}

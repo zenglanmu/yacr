@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-09T23:16:11.485Z`
-- Commit: `7dde3a74676dd8c75ace0d44fc47ccfb18d68186`
+- Generated: `2026-12-10T00:16:43.843Z`
+- Commit: `ca5412b8c431fdfbcc749b857b7709b9e0fde9c0`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -28,6 +28,7 @@
 | BREAK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-36A1CDE0-3871-4B25-AC98-93235FA83863.htm> | 3 | 0 | 0 | PASS |
 | BREAKATPOINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E0439DE0-B2C3-4233-BB4D-5A574A00694B.htm> | 3 | 0 | 0 | PASS |
 | CHAMFER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm> | 2 | 1 | 0 | PARTIAL |
+| CHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-05074362-FC4B-4582-A7A4-B3F6170BB4A7.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 12 | 0 | 0 | PASS |
 | CONE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm> | 1 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 1 | 0 | 0 | PASS |
@@ -41,6 +42,7 @@
 | DIMLINEAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm> | 5 | 0 | 0 | PASS |
 | DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 4 | 0 | 0 | PASS |
 | DIMRADIUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm> | 2 | 0 | 0 | PASS |
+| DIMROTATED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm> | 2 | 0 | 0 | PASS |
 | DIVIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm> | 1 | 0 | 0 | PASS |
 | DONUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-46C0F9F2-6112-415C-AB2C-29EEE5984A6F.htm> | 1 | 0 | 0 | PASS |
 | ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 3 | 2 | 0 | PARTIAL |
@@ -49,8 +51,10 @@
 | EXTEND | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm> | 2 | 1 | 0 | PARTIAL |
 | FILLET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm> | 2 | 1 | 0 | PARTIAL |
 | HATCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm> | 3 | 0 | 0 | PASS |
+| HATCHEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm> | 1 | 0 | 0 | PASS |
 | INSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B840AB4A-91E2-4FEC-900A-33E40D1E1925.htm> | 3 | 0 | 0 | PASS |
 | JOIN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4D2A28C3-3E7F-4830-BE6A-7C9907C95488.htm> | 1 | 0 | 0 | PASS |
+| LENGTHEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76C74C62-DBAA-41E7-8422-F0EE7E769638.htm> | 1 | 0 | 0 | PASS |
 | LINE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F> | 12 | 0 | 0 | PASS |
 | MATCHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm> | 1 | 0 | 0 | PASS |
 | MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 1 | 0 | 0 | PASS |
@@ -67,11 +71,13 @@
 | RECTANG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm> | 4 | 0 | 0 | PASS |
 | ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 1 | 0 | 0 | PASS |
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
+| SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 1 | 0 | 0 | PASS |
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
 | SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 3 | 2 | 0 | PARTIAL |
 | STRETCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm> | 2 | 0 | 0 | PASS |
 | TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 3 | 1 | 0 | PARTIAL |
+| TEXTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm> | 0 | 2 | 0 | FAIL |
 | TORUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F7F2E0D8-58D2-4068-BBC1-60740D1A024A.htm> | 1 | 0 | 0 | PASS |
 | TRIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm> | 2 | 1 | 0 | PARTIAL |
 | WEDGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm> | 1 | 0 | 0 | PASS |
@@ -217,6 +223,16 @@ Observed:
   "matchedPatterns": []
 }
 ```
+## CHPROP
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-05074362-FC4B-4582-A7A4-B3F6170BB4A7.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `chprop.payload` CHPROP refuses the bare chrome line without a property payload | “修改对象的特性 ... 颜色 ... 图层 ... 线型 ... 线宽”。本构建的 CHPROP 读取结构化属性载荷，命令行走廊没有该载荷通道。 | {"command":"CHPROP","pattern":"chprop\\.no_properties","error":"InvalidInput(\"chprop.no_properties: CHPROP needs at least one typed property write; this build has no interactive property prompt\")","alerts":["InvalidInput(\"chprop.no_properties: CHPROP needs at least one typed property write; this build has no interactive property prompt\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":t... |
+
 ## CIRCLE
 
 Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48>
@@ -401,6 +417,17 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `dimradius.command` DIMRADIUS starts a radius-dimension capture | “为圆或圆弧创建半径标注。” | {"command":"DIMRADIUS","toolKey":"draw.dimradius","points":0,"entityCountBefore":0} |
 | PASS | `dimradius.prompt.select` The prompt asks for an arc or circle | “选择圆弧或圆” 指定要标注的圆弧或圆。 | {"command":"DIMRADIUS","clicks":[],"promptText":"Radius dimension\n0 points \n Select arc or circle","matchedPatterns":["arc or circle\|圆弧或圆"]} |
+
+## DIMROTATED
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm>
+
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimrotated.command` DIMROTATED starts a rotated linear dimension | “创建旋转的线性标注。” | {"command":"DIMROTATED","toolKey":"draw.dimrotated","points":0,"entityCountBefore":0} |
+| PASS | `dimrotated.create` A rotated angle and three picks create one dimension | “指定第一条尺寸界线原点 ... 指定第二条尺寸界线原点 ... 指定尺寸线位置 ... 旋转”。 | {"command":"DIMROTATED","commandLine":null,"setup":[],"parameters":{"dimRotation":{"ok":true,"value":{"accepted":true}}},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unsha... |
 
 ## DIVIDE
 
@@ -591,6 +618,16 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `hatch.prompt.boundary` The prompt asks for boundary objects or an internal point | “添加:拾取点 根据围绕指定点构成封闭区域的现有对象来确定边界。” | {"command":"HATCH","clicks":[],"promptText":"Hatch\n0 points \n Select boundary objects (circle, ellipse, closed polyline, or LINE/ARC edges that join into a closed loop)","matchedPatterns":["boundary\|边界\|select objects\|选择对象"]} |
 | PASS | `hatch.create` A selected closed boundary creates one hatch | “选择封闭区域的边界对象 ... 填充封闭区域或选定对象。” | {"command":"HATCH","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nu... |
 
+## HATCHEDIT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `hatchedit.solid` HATCHEDIT SOLID switches the selected hatch to solid fill | “修改现有的图案填充或填充 ... 特性 ... 图案 ... 比例 ... 角度”。 | {"command":"HATCHEDIT","commandLine":"HATCHEDIT SOLID","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges... |
+
 ## INSERT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B840AB4A-91E2-4FEC-900A-33E40D1E1925.htm>
@@ -612,6 +649,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `join.create` Two lines sharing an endpoint join into one object | “在其公共端点处合并一系列有限的线性和开放的弯曲对象，以创建单个二维或三维对象。” | {"command":"JOIN","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nul... |
+
+## LENGTHEN
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76C74C62-DBAA-41E7-8422-F0EE7E769638.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `lengthen.delta` A positive delta lengthens the selected line | “增量 ... 以指定的增量变更对象的长度 ... 正值延伸物件；而负值修剪物件。” | {"command":"LENGTHEN","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
 
 ## LINE
 
@@ -875,6 +922,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `scale.selection` SCALE scales a pre-selected object about a base point | “指定基点和比例因子。基点将作为缩放操作的中心，并保持静止。” | {"command":"SCALE","entityCountBefore":1,"selectionBefore":{"count":1,"empty":false,"rows":[{"key":"id","value":"1","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"handle","value":"none","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"type","value":"AcDbLine","group":"entity","mixed":false,"editable":false,"kind":"text","options":[]},{"key":"l... |
 
+## SCALETEXT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm>
+
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `scaletext.factor` A scale factor enlarges the selected text | “放大或缩小选定文字对象而不改变其位置 ... 比例因子”。 | {"command":"SCALETEXT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"err... |
+
 ## SOLID
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm>
@@ -1011,6 +1068,217 @@ Observed:
   ],
   "promptText": "Text\n1 points \n Type the text and press Enter to submit \n Type the text and press Enter to submit\n-128.000, 33.526 \n -128.000, 33.526",
   "matchedPatterns": []
+}
+```
+## TEXTEDIT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm>
+
+Retrieved: 2026-12-10 · 0/2 pass · 2 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| FAIL | `textedit.command` TEXTEDIT starts a text-edit capture | “编辑选定的多行文字或单行文字对象，或标注对象上的文字。” | {"command":"TEXTEDIT","mode":"command-line-entry","submitted":false,"completionRows":[],"note":"the command line has no exact completion row for this name; Enter would submit a different command"} |
+| FAIL | `textedit.change` TEXTEDIT replaces the selected text content | “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。 | {"command":"TEXTEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+
+### Gaps and blocked measurements
+
+#### FAIL `textedit.command` — TEXTEDIT starts a text-edit capture
+
+Official-document basis: “编辑选定的多行文字或单行文字对象，或标注对象上的文字。”
+
+Expected:
+```json
+{
+  "commandOffered": true
+}
+```
+Observed:
+```json
+{
+  "command": "TEXTEDIT",
+  "mode": "command-line-entry",
+  "submitted": false,
+  "completionRows": [],
+  "note": "the command line has no exact completion row for this name; Enter would submit a different command"
+}
+```
+#### FAIL `textedit.change` — TEXTEDIT replaces the selected text content
+
+Official-document basis: “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。
+
+Expected:
+```json
+{
+  "textAccepted": true
+}
+```
+Observed:
+```json
+{
+  "command": "TEXTEDIT",
+  "commandLine": null,
+  "setup": [
+    {
+      "documentLabel": "untitled",
+      "entityCount": 1,
+      "loading": false,
+      "importProgress": null,
+      "openProgress": null,
+      "sceneLoad": {
+        "phase": "preparing",
+        "done": 0,
+        "total": 0,
+        "unit": "batches",
+        "complete": false,
+        "paused": false
+      },
+      "documentReady": true,
+      "openSummary": null,
+      "applicationDomain": "cad2d",
+      "visualStyle": "SHADED",
+      "guideStyle": {
+        "color": [
+          51,
+          115,
+          217
+        ],
+        "dashed": true
+      },
+      "bodyEdges": true,
+      "error": "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")",
+      "canNew": true,
+      "canOpen": false,
+      "canSave": true,
+      "canPlot": true,
+      "canFit": true,
+      "backend": "webgl2",
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "camera": {
+        "center": [
+          0,
+          0
+        ],
+        "scale": 1
+      },
+      "selection": {
+        "count": 0,
+        "empty": true,
+        "rows": [],
+        "mixedKeys": [],
+        "text": null,
+        "text_multiline": false
+      },
+      "layouts": [],
+      "activeSpace": {
+        "kind": "model"
+      },
+      "drawingBom": null,
+      "pendingPrompt": null,
+      "references": [],
+      "blocks": [],
+      "groups": [],
+      "views": [],
+      "sourceSurfaces": [],
+      "levels": [],
+      "images": [],
+      "tool": null,
+      "hoverPreview": true,
+      "snapEnabled": true,
+      "gridEnabled": false,
+      "snapGridEnabled": false,
+      "snapSpacing": 10,
+      "orthoEnabled": false,
+      "dynMode": 3,
+      "dynamicPrompt": true,
+      "textScreen": false,
+      "traySettings": true,
+      "iblEnabled": true,
+      "snapKind": null,
+      "crosshair": true,
+      "cursorWorld": [
+        -128,
+        26.95001220703125,
+        0
+      ],
+      "importCount": 0,
+      "frameCount": 216,
+      "commandLog": [
+        {
+          "sequence": 5,
+          "kind": "command",
+          "command": "TEXT",
+          "code": null,
+          "measurement": null,
+          "point": null
+        }
+      ],
+      "popup": null,
+      "gripDrag": false,
+      "performance": null,
+      "theme": "dark",
+      "view": {
+        "mode": "2d",
+        "projection": "orthographic",
+        "eye": [
+          0,
+          0,
+          1000
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "units": {
+        "lengthFormat": "decimal",
+        "lengthPrecision": 3,
+        "angleFormat": "decimal_degrees",
+        "anglePrecision": 0,
+        "angleBaseDegrees": 0,
+        "angleClockwise": false
+      },
+      "navigation": {
+        "navbarVisible": true,
+        "viewCubeDisplay": 3,
+        "viewCubeIn2d": true,
+        "viewCubeIn3d": true,
+        "orbitSensitivityPercent": 100,
+        "pinchPanDeadzonePx": 8,
+        "pinchZoomDeadzonePx": 8,
+        "pinchSwitchChannel": false
+      },
+      "hostProfile": {
+        "surfaceMode": "dom-canvas",
+        "documentOwner": "wasm",
+        "palettesAvailable": true,
+        "standardViews": [
+          "top",
+          "bottom",
+          "front",
+          "back",
+          "left",
+          "right",
+          "isometric"
+        ],
+        "orbit": true
+      }
+    }
+  ],
+  "parameters": {},
+  "entityCountBefore": null,
+  "entityCountAfter": null,
+  "entityDelta": null,
+  "toolAfter": null,
+  "selectionCount": null,
+  "alerts": [],
+  "error": "InvalidInput(\"tool.text_points_incomplete: draw kind 'textedit' needs 1 point(s) before text, has 0\")"
 }
 ```
 ## TORUS

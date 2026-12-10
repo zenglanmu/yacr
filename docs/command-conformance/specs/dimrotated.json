@@ -1,0 +1,110 @@
+{
+  "id": "DIMROTATED",
+  "displayName": "DIMROTATED",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm",
+    "title": "DIMROTATED（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "dimrotated.command",
+      "title": "DIMROTATED starts a rotated linear dimension",
+      "doc": "“创建旋转的线性标注。”",
+      "check": {
+        "kind": "start-tool",
+        "command": "DIMROTATED",
+        "expectToolKey": "draw.dimrotated"
+      }
+    },
+    {
+      "id": "dimrotated.create",
+      "title": "A rotated angle and three picks create one dimension",
+      "doc": "“指定第一条尺寸界线原点 ... 指定第二条尺寸界线原点 ... 指定尺寸线位置 ... 旋转”。",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMROTATED",
+        "parameters": {
+          "dimRotation": 30
+        },
+        "expectToolKey": "draw.dimrotated",
+        "clicks": [
+          [
+            0.3,
+            0.4
+          ],
+          [
+            0.6,
+            0.45
+          ],
+          [
+            0.45,
+            0.58
+          ]
+        ],
+        "confirm": true,
+        "expectedEntityDelta": 1,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_parameter",
+          "args": {
+            "parameter": "dimRotation",
+            "number": 30
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "DIMROTATED",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.dimrotated"
+        }
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.6,
+          0.45
+        ]
+      },
+      {
+        "click": [
+          0.45,
+          0.58
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
+}

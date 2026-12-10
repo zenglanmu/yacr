@@ -2019,7 +2019,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Changes the properties of an object.",
       "projectNote": "typed 属性列表（layer/color/linetype/lineweight/transparency），与 `SETENTITYPROPERTY` 同一语法/应用器；模型与图纸空间直取实体；未建模属性（text/thickness/material/plot style/linetype scale）按名拒绝；一条事务/一步撤销；无交互提示（全局交互范围）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3711,7 +3711,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Creates a rotated linear dimension.",
       "projectNote": "三点拾取或对象选择 + 会话 `dimRotation` 角度 + 可选文字覆盖；非关联；一条事务/一步撤销；交互角度/对象提示属全局范围",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5043,7 +5043,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Modifies an existing hatch or fill.",
       "projectNote": "多目标；`Style`/`PatternType`/`PATTERN <内置图案名>`/`PATTERNFILE <path.pat> [<name>]`（经宿主文件桥读取用户 `.pat`，单图案/文件优先/内置回退，组 76 = 2 Custom；读取失败逐条具名拒绝）/`ORIGIN <x> <y>`（图案相位原点，导入导出按 pattern 行往返）/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate Hatches`/`Add**/**Remove Boundaries`，一条事务/一步撤销。**全局范围**：`Associate`/`Disassociate`/`Annotative`（无关联/反应器模型）、`DRAWORDER BOUNDARY`（无边界实体 id，属于同一反应器模型）、逐 loop 原点、交互对话框",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5967,7 +5967,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Changes the length of objects and the included angle of arcs.",
       "projectNote": "`DE`/`PER`/`TOT`/`DY`；`LINE`/`ARC`/开放多段线/椭圆弧/开放样条；开放样条缩短精确、延长为声明的端点切线直尾（增量精确，接缝 C0/G1，曲率不延续）；闭合/未钳制/退化/非正增量具名拒绝；一条事务/一步撤销。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9303,7 +9303,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Enlarges or reduces selected text objects without changing their locations.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10323,7 +10323,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Edits a selected multiline or single-line text object, or the text in a dimension object.",
       "projectNote": "整串替换；无光标级编辑、不解析 MTEXT 标记",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

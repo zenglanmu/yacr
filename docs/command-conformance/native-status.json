@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T23:47:46.449Z",
+  "generatedAt": "2026-12-10T00:30:51.400Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -1300,6 +1300,64 @@
       ]
     },
     {
+      "id": "DIMROTATED",
+      "displayName": "DIMROTATED",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm",
+        "title": "DIMROTATED（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimrotated.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.dimrotated"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.dimrotated"
+            }
+          ],
+          "evidence": {
+            "script": "dimrotated.js",
+            "log": "dimrotated.log"
+          }
+        },
+        {
+          "id": "dimrotated.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 1
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dimrotated.js",
+            "log": "dimrotated.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "DIVIDE",
       "displayName": "DIVIDE",
       "official": {
@@ -1547,6 +1605,167 @@
           "evidence": {
             "script": "erase.js",
             "log": "erase.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "HATCHEDIT",
+      "displayName": "HATCHEDIT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm",
+        "title": "HATCHEDIT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "hatchedit.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "hatchedit.js",
+            "log": "hatchedit.log"
+          }
+        },
+        {
+          "id": "hatchedit.native.2",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.hatch"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.hatch"
+            }
+          ],
+          "evidence": {
+            "script": "hatchedit.js",
+            "log": "hatchedit.log"
+          }
+        },
+        {
+          "id": "hatchedit.native.3",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            }
+          ],
+          "evidence": {
+            "script": "hatchedit.js",
+            "log": "hatchedit.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LENGTHEN",
+      "displayName": "LENGTHEN",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76C74C62-DBAA-41E7-8422-F0EE7E769638.htm",
+        "title": "LENGTHEN（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "lengthen.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "lengthen.js",
+            "log": "lengthen.log"
+          }
+        },
+        {
+          "id": "lengthen.native.2",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.lengthen"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.lengthen"
+            }
+          ],
+          "evidence": {
+            "script": "lengthen.js",
+            "log": "lengthen.log"
+          }
+        },
+        {
+          "id": "lengthen.native.3",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "length"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "463.250000",
+                "after": "473.250000"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "lengthen.js",
+            "log": "lengthen.log"
           }
         }
       ]
@@ -3007,6 +3226,73 @@
           "evidence": {
             "script": "scale.js",
             "log": "scale.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SCALETEXT",
+      "displayName": "SCALETEXT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm",
+        "title": "SCALETEXT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "scaletext.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "scaletext.js",
+            "log": "scaletext.log"
+          }
+        },
+        {
+          "id": "scaletext.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "height"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "2.500000",
+                "after": "5.000000"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "scaletext.js",
+            "log": "scaletext.log"
           }
         }
       ]

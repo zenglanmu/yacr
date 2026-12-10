@@ -1,0 +1,22 @@
+{
+  "id": "CHPROP",
+  "displayName": "CHPROP",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-05074362-FC4B-4582-A7A4-B3F6170BB4A7.htm",
+    "title": "CHPROP（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "chprop.payload",
+      "title": "CHPROP refuses the bare chrome line without a property payload",
+      "doc": "“修改对象的特性 ... 颜色 ... 图层 ... 线型 ... 线宽”。本构建的 CHPROP 读取结构化属性载荷，命令行走廊没有该载荷通道。",
+      "check": {
+        "kind": "payload-required",
+        "command": "CHPROP",
+        "pattern": "chprop\\.no_properties"
+      }
+    }
+  ]
+}

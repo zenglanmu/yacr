@@ -1,0 +1,114 @@
+{
+  "id": "HATCHEDIT",
+  "displayName": "HATCHEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm",
+    "title": "HATCHEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "hatchedit.solid",
+      "title": "HATCHEDIT SOLID switches the selected hatch to solid fill",
+      "doc": "“修改现有的图案填充或填充 ... 特性 ... 图案 ... 比例 ... 角度”。",
+      "check": {
+        "kind": "workflow",
+        "command": "HATCHEDIT",
+        "setup": [
+          {
+            "command": "CIRCLE",
+            "expectToolKey": "draw.circle",
+            "clicks": [
+              [
+                0.45,
+                0.45
+              ]
+            ],
+            "value": "2",
+            "selectAll": true
+          },
+          {
+            "command": "HATCH",
+            "expectToolKey": "draw.hatch",
+            "confirm": true,
+            "selectAll": true
+          }
+        ],
+        "commandLine": "HATCHEDIT SOLID",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "CIRCLE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_tool_value",
+          "args": {
+            "number": 2
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "command": "HATCH",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.hatch"
+        }
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "HATCHEDIT SOLID",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0
+        }
+      }
+    ]
+  }
+}

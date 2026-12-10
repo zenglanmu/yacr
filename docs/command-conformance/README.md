@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **922 smoke rows, 922 PASS,
-0 FAIL, 0 BLOCKED** (the 59 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 59.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **916 smoke rows, 916 PASS,
+0 FAIL, 0 BLOCKED** (the 65 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 65.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **34 scenarios, 31 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **38 scenarios, 35 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -200,12 +200,12 @@ The three partials are prompt-text gaps only; their creation checks pass:
 | `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
 | `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
 
-The full run and PNG evidence are in `native-status.md/json`. The 25 specs
+The full run and PNG evidence are in `native-status.json`. The 27 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 59 commands.**
+**Deep behaviour specs: 65 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -216,10 +216,11 @@ outside this native set are **web-lane only** for now.
 - Modify/array: `ERASE`, `MOVE`, `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`,
   `ALIGN`, `STRETCH`, `BREAK`, `BREAKATPOINT`, `TRIM`, `EXTEND`, `FILLET`,
   `CHAMFER`, `JOIN`, `EXPLODE`, `ARRAYRECT`, `ARRAYPOLAR`, `ARRAYPATH`, `DIVIDE`,
-  `PEDIT`, `MATCHPROP`, `DIMBASELINE`, `DIMCONTINUE`
+  `PEDIT`, `MATCHPROP`, `DIMBASELINE`, `DIMCONTINUE`, `LENGTHEN`, `CHPROP`,
+  `SCALETEXT`, `TEXTEDIT`, `HATCHEDIT`, `DIMROTATED`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 50 full PASS, 9 PARTIAL, 0 BLOCKED.** The nine partials are
+**Web baseline: 55 full PASS, 10 PARTIAL, 0 BLOCKED.** The ten partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -233,6 +234,7 @@ behaviourally measured prompt/method gaps; their creation checks pass:
 | `SPLINE` | PARTIAL 3/2 | no first/next fit-point prompt |
 | `TEXT` | PARTIAL 3/1 | no height prompt after the insertion point |
 | `TRIM` | PARTIAL 2/1 | prompt is only `Trim` |
+| `TEXTEDIT` | PARTIAL 0/2 | command line has no exact completion row; the router-side edit cannot be measured through the chrome |
 
 The checked-in `status.md` is the authoritative web result and
 `native-status.md` is the native Wayland result.

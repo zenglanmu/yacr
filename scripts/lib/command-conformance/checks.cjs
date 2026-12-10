@@ -468,6 +468,13 @@ async function workflow(page, ctx, check) {
   if (check.commandLine !== undefined) {
     await submitRawLine(page, ctx.timeout, check.commandLine);
     await sleep(600);
+  } else if (check.submitViaSession === true) {
+    const result = await invokeSession(page, 'cad_command', { command: check.command });
+    if (!result.ok || result.value?.accepted !== true) {
+      return fail({ commandAccepted: true }, { ...observed, error: result.error ?? null });
+    }
+    if (check.expectToolKey) await waitForTool(page, ctx.timeout, { key: check.expectToolKey });
+    await sleep(300);
   } else {
     const entry = await typeCommandName(page, ctx.timeout, check.command);
     if (!entry.submitted) return commandEntryFailure(check.command, entry);
