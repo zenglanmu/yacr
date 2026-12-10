@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T10:38:54.672Z",
+  "generatedAt": "2026-12-10T11:34:32.118Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -4206,6 +4206,131 @@
           "evidence": {
             "script": "tcase.js",
             "log": "tcase.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TCIRCLE",
+      "displayName": "TCIRCLE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-DEB79D5D-671A-437E-9C0F-3DE44F9C92A5.htm",
+        "title": "TCIRCLE (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "tcircle.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "tcircle.js",
+            "log": "tcircle.log"
+          }
+        },
+        {
+          "id": "tcircle.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 2
+              }
+            }
+          ],
+          "evidence": {
+            "script": "tcircle.js",
+            "log": "tcircle.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TCOUNT",
+      "displayName": "TCOUNT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm",
+        "title": "TCOUNT (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "tcount.native.1",
+          "status": "pass",
+          "assert": {
+            "selectionCount": 1
+          },
+          "checks": [
+            {
+              "id": "selectionCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "tcount.js",
+            "log": "tcount.log"
+          }
+        },
+        {
+          "id": "tcount.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowChangedFrom": "text"
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowChangedFrom",
+              "ok": true,
+              "observed": {
+                "before": "A",
+                "after": "1"
+              }
+            }
+          ],
+          "evidence": {
+            "script": "tcount.js",
+            "log": "tcount.log"
           }
         }
       ]

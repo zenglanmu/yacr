@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T10:21:31.013Z",
-  "commit": "fd98f8f38a2de514f4e38df095df71854ddba62c",
+  "generatedAt": "2026-12-10T11:16:47.627Z",
+  "commit": "6033b7f648be4401a9edd20cdda3fa04a3b4a67c",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -325,7 +325,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 274,
+                "frameCount": 243,
                 "commandLog": [
                   {
                     "sequence": 6,
@@ -990,10 +990,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 208,
+                "frameCount": 189,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -1001,7 +1001,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -1009,7 +1009,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 5,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -1561,7 +1561,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 268,
+                "frameCount": 269,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -1817,7 +1817,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 481,
+                "frameCount": 486,
                 "commandLog": [
                   {
                     "sequence": 10,
@@ -1976,7 +1976,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 556,
+                "frameCount": 562,
                 "commandLog": [
                   {
                     "sequence": 10,
@@ -2406,10 +2406,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 281,
+                "frameCount": 302,
                 "commandLog": [
                   {
-                    "sequence": 5,
+                    "sequence": 6,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -2417,7 +2417,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 6,
+                    "sequence": 7,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -2425,7 +2425,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 7,
+                    "sequence": 8,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -2837,10 +2837,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 284,
+                "frameCount": 300,
                 "commandLog": [
                   {
-                    "sequence": 5,
+                    "sequence": 6,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -2848,7 +2848,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 6,
+                    "sequence": 7,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -2856,7 +2856,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 7,
+                    "sequence": 8,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -3310,7 +3310,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 374,
+                "frameCount": 377,
                 "commandLog": [
                   {
                     "sequence": 8,
@@ -3885,10 +3885,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 336,
+                "frameCount": 355,
                 "commandLog": [
                   {
-                    "sequence": 8,
+                    "sequence": 9,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -3896,7 +3896,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 9,
+                    "sequence": 10,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -4180,7 +4180,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 345,
+                "frameCount": 349,
                 "commandLog": [
                   {
                     "sequence": 8,
@@ -4492,7 +4492,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 334,
+                "frameCount": 339,
                 "commandLog": [
                   {
                     "sequence": 8,
@@ -4651,7 +4651,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 411,
+                "frameCount": 418,
                 "commandLog": [
                   {
                     "sequence": 8,
@@ -6450,10 +6450,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 271,
+                "frameCount": 250,
                 "commandLog": [
                   {
-                    "sequence": 6,
+                    "sequence": 5,
                     "kind": "command",
                     "command": "DIMLINEAR",
                     "code": null,
@@ -6461,7 +6461,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 7,
+                    "sequence": 6,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -6795,10 +6795,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 266,
+                "frameCount": 253,
                 "commandLog": [
                   {
-                    "sequence": 6,
+                    "sequence": 5,
                     "kind": "command",
                     "command": "DIMLINEAR",
                     "code": null,
@@ -6806,7 +6806,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 7,
+                    "sequence": 6,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -7253,10 +7253,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 222,
+                "frameCount": 199,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "DIMLINEAR",
                     "code": null,
@@ -7264,7 +7264,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -7272,7 +7272,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 5,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -8090,10 +8090,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 204,
+                "frameCount": 219,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "DIMLINEAR",
                     "code": null,
@@ -8101,7 +8101,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -8109,7 +8109,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 5,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -8533,10 +8533,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 155,
+                "frameCount": 175,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "DIMLINEAR",
                     "code": null,
@@ -8544,7 +8544,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -8842,20 +8842,12 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 292,
+                "frameCount": 311,
                 "commandLog": [
-                  {
-                    "sequence": 2,
-                    "kind": "command",
-                    "command": "DIMLINEAR",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
                   {
                     "sequence": 3,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "DIMLINEAR",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -8863,7 +8855,7 @@
                   {
                     "sequence": 4,
                     "kind": "command",
-                    "command": "DIMLINEAR",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -8871,13 +8863,21 @@
                   {
                     "sequence": 5,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "DIMLINEAR",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
                     "sequence": 6,
+                    "kind": "command",
+                    "command": "CONFIRM",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 7,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -9253,7 +9253,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 203,
+                "frameCount": 205,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -9646,10 +9646,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 187,
+                "frameCount": 214,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -9657,7 +9657,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -9665,7 +9665,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 5,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -10574,7 +10574,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 193,
+                "frameCount": 196,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -10890,10 +10890,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 332,
+                "frameCount": 349,
                 "commandLog": [
                   {
-                    "sequence": 8,
+                    "sequence": 9,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -10901,7 +10901,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 9,
+                    "sequence": 10,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -11049,20 +11049,12 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 411,
+                "frameCount": 426,
                 "commandLog": [
-                  {
-                    "sequence": 8,
-                    "kind": "command",
-                    "command": "LINE",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
                   {
                     "sequence": 9,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -11070,13 +11062,21 @@
                   {
                     "sequence": 10,
                     "kind": "command",
-                    "command": "LINE",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
                     "sequence": 11,
+                    "kind": "command",
+                    "command": "LINE",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 12,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -11376,10 +11376,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 348,
+                "frameCount": 333,
                 "commandLog": [
                   {
-                    "sequence": 9,
+                    "sequence": 8,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -11387,7 +11387,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 10,
+                    "sequence": 9,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -11535,10 +11535,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 427,
+                "frameCount": 411,
                 "commandLog": [
                   {
-                    "sequence": 9,
+                    "sequence": 8,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -11546,7 +11546,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 10,
+                    "sequence": 9,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -11554,7 +11554,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 11,
+                    "sequence": 10,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -11562,7 +11562,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 12,
+                    "sequence": 11,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -11820,10 +11820,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 150,
+                "frameCount": 164,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -11831,7 +11831,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -11979,20 +11979,12 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 228,
+                "frameCount": 241,
                 "commandLog": [
-                  {
-                    "sequence": 2,
-                    "kind": "command",
-                    "command": "LINE",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
                   {
                     "sequence": 3,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -12000,13 +11992,21 @@
                   {
                     "sequence": 4,
                     "kind": "command",
-                    "command": "LINE",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
                     "sequence": 5,
+                    "kind": "command",
+                    "command": "LINE",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 6,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -12150,20 +12150,12 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 305,
+                "frameCount": 315,
                 "commandLog": [
-                  {
-                    "sequence": 2,
-                    "kind": "command",
-                    "command": "LINE",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
                   {
                     "sequence": 3,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -12171,7 +12163,7 @@
                   {
                     "sequence": 4,
                     "kind": "command",
-                    "command": "LINE",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -12179,13 +12171,21 @@
                   {
                     "sequence": 5,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
                     "sequence": 6,
+                    "kind": "command",
+                    "command": "CONFIRM",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 7,
                     "kind": "command",
                     "command": "CIRCLE",
                     "code": null,
@@ -12559,10 +12559,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 205,
+                "frameCount": 184,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -12570,7 +12570,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -12578,7 +12578,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 5,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -12829,10 +12829,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 148,
+                "frameCount": 164,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -12840,7 +12840,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -12988,20 +12988,12 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 226,
+                "frameCount": 243,
                 "commandLog": [
-                  {
-                    "sequence": 2,
-                    "kind": "command",
-                    "command": "LINE",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
                   {
                     "sequence": 3,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -13009,13 +13001,21 @@
                   {
                     "sequence": 4,
                     "kind": "command",
-                    "command": "LINE",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
                     "sequence": 5,
+                    "kind": "command",
+                    "command": "LINE",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 6,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -13159,20 +13159,12 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 306,
+                "frameCount": 318,
                 "commandLog": [
-                  {
-                    "sequence": 2,
-                    "kind": "command",
-                    "command": "LINE",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
                   {
                     "sequence": 3,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -13180,7 +13172,7 @@
                   {
                     "sequence": 4,
                     "kind": "command",
-                    "command": "LINE",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -13188,13 +13180,21 @@
                   {
                     "sequence": 5,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
                     "sequence": 6,
+                    "kind": "command",
+                    "command": "CONFIRM",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 7,
                     "kind": "command",
                     "command": "CIRCLE",
                     "code": null,
@@ -13501,7 +13501,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 147,
+                "frameCount": 142,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -13660,7 +13660,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 225,
+                "frameCount": 220,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -13987,7 +13987,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 271,
+                "frameCount": 266,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -14835,7 +14835,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 191,
+                "frameCount": 185,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -15141,7 +15141,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 286,
+                "frameCount": 279,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -15609,10 +15609,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 381,
+                "frameCount": 394,
                 "commandLog": [
                   {
-                    "sequence": 8,
+                    "sequence": 9,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -15620,7 +15620,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 9,
+                    "sequence": 10,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -15628,7 +15628,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 10,
+                    "sequence": 11,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -15786,10 +15786,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 444,
+                "frameCount": 458,
                 "commandLog": [
                   {
-                    "sequence": 8,
+                    "sequence": 9,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -15797,7 +15797,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 9,
+                    "sequence": 10,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -15805,7 +15805,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 10,
+                    "sequence": 11,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -15813,7 +15813,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 11,
+                    "sequence": 12,
                     "kind": "command",
                     "command": "BLOCK",
                     "code": null,
@@ -16052,7 +16052,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 146,
+                "frameCount": 147,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -17311,10 +17311,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 211,
+                "frameCount": 192,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -17322,7 +17322,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -17330,7 +17330,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 5,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -18624,7 +18624,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 163,
+                "frameCount": 166,
                 "commandLog": [
                   {
                     "sequence": 3,
@@ -18935,7 +18935,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 285,
+                "frameCount": 290,
                 "commandLog": [
                   {
                     "sequence": 3,
@@ -19353,7 +19353,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 191,
+                "frameCount": 189,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -19530,7 +19530,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 257,
+                "frameCount": 253,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -20297,7 +20297,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 141,
+                "frameCount": 142,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -20607,7 +20607,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 265,
+                "frameCount": 263,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -20852,10 +20852,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 161,
+                "frameCount": 141,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "MLEADER",
                     "code": null,
@@ -22132,7 +22132,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 148,
+                "frameCount": 144,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -22441,7 +22441,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 268,
+                "frameCount": 267,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -22924,7 +22924,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 203,
+                "frameCount": 207,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -23690,7 +23690,9 @@
       ],
       "bucket": {
         "pageErrors": [],
-        "failedRequests": [],
+        "failedRequests": [
+          "https://yacr.pages.dev/downloads.json: net::ERR_ABORTED"
+        ],
         "consoleLines": [
           "warning: using deprecated parameters for the initialization function; pass a single object instead"
         ]
@@ -23843,10 +23845,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 162,
+                "frameCount": 146,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -23854,7 +23856,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -24155,12 +24157,20 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 286,
+                "frameCount": 272,
                 "commandLog": [
+                  {
+                    "sequence": 2,
+                    "kind": "command",
+                    "command": "LINE",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
                   {
                     "sequence": 3,
                     "kind": "command",
-                    "command": "LINE",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -24168,7 +24178,7 @@
                   {
                     "sequence": 4,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -24176,21 +24186,13 @@
                   {
                     "sequence": 5,
                     "kind": "command",
-                    "command": "LINE",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
-                  {
-                    "sequence": 6,
-                    "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
-                    "sequence": 7,
+                    "sequence": 6,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -24503,7 +24505,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 142,
+                "frameCount": 145,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -24833,7 +24835,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 298,
+                "frameCount": 295,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -26227,7 +26229,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 118,
+                "frameCount": 117,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -26484,7 +26486,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 168,
+                "frameCount": 167,
                 "commandLog": [
                   {
                     "sequence": 3,
@@ -26643,7 +26645,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 250,
+                "frameCount": 245,
                 "commandLog": [
                   {
                     "sequence": 3,
@@ -26969,7 +26971,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 259,
+                "frameCount": 254,
                 "commandLog": [
                   {
                     "sequence": 3,
@@ -27735,7 +27737,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 159,
+                "frameCount": 144,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -27894,7 +27896,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 237,
+                "frameCount": 221,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -28220,7 +28222,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 247,
+                "frameCount": 231,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -28659,7 +28661,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 288,
+                "frameCount": 281,
                 "commandLog": [
                   {
                     "sequence": 5,
@@ -29057,7 +29059,790 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 117,
+                "frameCount": 136,
+                "commandLog": [
+                  {
+                    "sequence": 3,
+                    "kind": "command",
+                    "command": "TEXT",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 4,
+                    "kind": "command",
+                    "command": "SELECTALL",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  }
+                ],
+                "popup": null,
+                "gripDrag": false,
+                "performance": null,
+                "theme": "dark",
+                "view": {
+                  "mode": "2d",
+                  "projection": "orthographic",
+                  "eye": [
+                    0,
+                    0,
+                    1000
+                  ],
+                  "target": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "units": {
+                  "lengthFormat": "decimal",
+                  "lengthPrecision": 3,
+                  "angleFormat": "decimal_degrees",
+                  "anglePrecision": 0,
+                  "angleBaseDegrees": 0,
+                  "angleClockwise": false
+                },
+                "navigation": {
+                  "navbarVisible": true,
+                  "viewCubeDisplay": 3,
+                  "viewCubeIn2d": true,
+                  "viewCubeIn3d": true,
+                  "orbitSensitivityPercent": 100,
+                  "pinchPanDeadzonePx": 8,
+                  "pinchZoomDeadzonePx": 8,
+                  "pinchSwitchChannel": false
+                },
+                "hostProfile": {
+                  "surfaceMode": "dom-canvas",
+                  "documentOwner": "wasm",
+                  "palettesAvailable": true,
+                  "standardViews": [
+                    "top",
+                    "bottom",
+                    "front",
+                    "back",
+                    "left",
+                    "right",
+                    "isometric"
+                  ],
+                  "orbit": true
+                }
+              }
+            ],
+            "parameters": {},
+            "entityCountBefore": 1,
+            "entityCountAfter": 1,
+            "entityDelta": 0,
+            "toolAfter": null,
+            "selectionCount": 1,
+            "alerts": [
+              "flags.unresolved: 1"
+            ],
+            "rowBefore": "hello",
+            "rowAfter": "HELLO",
+            "selectionRowBefore": null,
+            "selectionRowAfter": null,
+            "statusBefore": {},
+            "statusAfter": {},
+            "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead",
+          "error: yacr: unsupported-runtime: upload Invariant(\"render.base_payload_released\")"
+        ]
+      }
+    },
+    {
+      "id": "TCIRCLE",
+      "displayName": "TCIRCLE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-DEB79D5D-671A-437E-9C0F-3DE44F9C92A5.htm",
+        "title": "TCIRCLE (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "requirements": [
+        {
+          "id": "tcircle.apply",
+          "title": "TCIRCLE applies its documented operation",
+          "doc": "“按估算文字范围画闭合边界并保留文字”。",
+          "check": {
+            "kind": "workflow",
+            "command": "TCIRCLE",
+            "confirm": false,
+            "expectedEntityDelta": 1,
+            "expectTool": "none",
+            "setup": [
+              {
+                "command": "TEXT",
+                "expectToolKey": "draw.text",
+                "clicks": [
+                  [
+                    0.4,
+                    0.45
+                  ]
+                ],
+                "text": "A",
+                "selectAll": true
+              }
+            ],
+            "commandLine": "TCIRCLE CIRCLE"
+          },
+          "status": "pass",
+          "expected": {
+            "command": "TCIRCLE",
+            "entityDelta": 1,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "TCIRCLE",
+            "commandLine": "TCIRCLE CIRCLE",
+            "setup": [
+              {
+                "documentLabel": "untitled",
+                "entityCount": 1,
+                "loading": false,
+                "importProgress": null,
+                "openProgress": null,
+                "sceneLoad": {
+                  "phase": "preparing",
+                  "done": 0,
+                  "total": 0,
+                  "unit": "batches",
+                  "complete": false,
+                  "paused": false
+                },
+                "documentReady": true,
+                "openSummary": null,
+                "applicationDomain": "cad2d",
+                "visualStyle": "SHADED",
+                "guideStyle": {
+                  "color": [
+                    51,
+                    115,
+                    217
+                  ],
+                  "dashed": true
+                },
+                "bodyEdges": true,
+                "error": null,
+                "canNew": true,
+                "canOpen": false,
+                "canSave": true,
+                "canPlot": true,
+                "canFit": true,
+                "backend": "webgl2",
+                "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+                "camera": {
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "scale": 1
+                },
+                "selection": {
+                  "count": 1,
+                  "empty": false,
+                  "rows": [
+                    {
+                      "key": "id",
+                      "value": "1",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "handle",
+                      "value": "none",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "type",
+                      "value": "AcDbText",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "layer",
+                      "value": "0 (0)",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "0"
+                      ]
+                    },
+                    {
+                      "key": "space",
+                      "value": "model",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "enum",
+                      "options": []
+                    },
+                    {
+                      "key": "draw_order",
+                      "value": "0",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "number",
+                      "options": []
+                    },
+                    {
+                      "key": "text",
+                      "value": "A",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "position",
+                      "value": "-128.000000, 17.356262, 0.000000",
+                      "group": "geometry",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "height",
+                      "value": "2.500000",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "number",
+                      "options": []
+                    },
+                    {
+                      "key": "font",
+                      "value": "unknown",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "color",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "linetype",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "ByBlock",
+                        "ByLayer"
+                      ]
+                    },
+                    {
+                      "key": "lineweight",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "0.00",
+                        "0.05",
+                        "0.09",
+                        "0.13",
+                        "0.15",
+                        "0.18",
+                        "0.20",
+                        "0.25",
+                        "0.30",
+                        "0.35",
+                        "0.40",
+                        "0.50",
+                        "0.53",
+                        "0.60",
+                        "0.70",
+                        "0.80",
+                        "0.90",
+                        "1.00",
+                        "1.06",
+                        "1.20",
+                        "1.40",
+                        "1.58",
+                        "2.00",
+                        "2.11",
+                        "ByBlock",
+                        "ByLayer",
+                        "Default"
+                      ]
+                    },
+                    {
+                      "key": "transparency",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "number",
+                      "options": []
+                    }
+                  ],
+                  "mixedKeys": [],
+                  "text": "A",
+                  "text_multiline": false
+                },
+                "layouts": [],
+                "activeSpace": {
+                  "kind": "model"
+                },
+                "drawingBom": null,
+                "pendingPrompt": null,
+                "references": [],
+                "blocks": [],
+                "groups": [],
+                "views": [],
+                "sourceSurfaces": [],
+                "levels": [],
+                "images": [],
+                "tool": null,
+                "hoverPreview": true,
+                "snapEnabled": true,
+                "gridEnabled": false,
+                "snapGridEnabled": false,
+                "snapSpacing": 10,
+                "orthoEnabled": false,
+                "dynMode": 3,
+                "dynamicPrompt": true,
+                "textScreen": false,
+                "traySettings": true,
+                "iblEnabled": true,
+                "snapKind": null,
+                "crosshair": false,
+                "cursorWorld": null,
+                "importCount": 0,
+                "frameCount": 118,
+                "commandLog": [
+                  {
+                    "sequence": 2,
+                    "kind": "command",
+                    "command": "TEXT",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 3,
+                    "kind": "command",
+                    "command": "SELECTALL",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  }
+                ],
+                "popup": null,
+                "gripDrag": false,
+                "performance": null,
+                "theme": "dark",
+                "view": {
+                  "mode": "2d",
+                  "projection": "orthographic",
+                  "eye": [
+                    0,
+                    0,
+                    1000
+                  ],
+                  "target": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "units": {
+                  "lengthFormat": "decimal",
+                  "lengthPrecision": 3,
+                  "angleFormat": "decimal_degrees",
+                  "anglePrecision": 0,
+                  "angleBaseDegrees": 0,
+                  "angleClockwise": false
+                },
+                "navigation": {
+                  "navbarVisible": true,
+                  "viewCubeDisplay": 3,
+                  "viewCubeIn2d": true,
+                  "viewCubeIn3d": true,
+                  "orbitSensitivityPercent": 100,
+                  "pinchPanDeadzonePx": 8,
+                  "pinchZoomDeadzonePx": 8,
+                  "pinchSwitchChannel": false
+                },
+                "hostProfile": {
+                  "surfaceMode": "dom-canvas",
+                  "documentOwner": "wasm",
+                  "palettesAvailable": true,
+                  "standardViews": [
+                    "top",
+                    "bottom",
+                    "front",
+                    "back",
+                    "left",
+                    "right",
+                    "isometric"
+                  ],
+                  "orbit": true
+                }
+              }
+            ],
+            "parameters": {},
+            "entityCountBefore": 1,
+            "entityCountAfter": 2,
+            "entityDelta": 1,
+            "toolAfter": null,
+            "selectionCount": 1,
+            "alerts": [
+              "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"
+            ],
+            "rowBefore": null,
+            "rowAfter": null,
+            "selectionRowBefore": null,
+            "selectionRowAfter": null,
+            "statusBefore": {},
+            "statusAfter": {},
+            "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead",
+          "error: yacr: unsupported-runtime: upload Invariant(\"render.base_payload_released\")"
+        ]
+      }
+    },
+    {
+      "id": "TCOUNT",
+      "displayName": "TCOUNT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm",
+        "title": "TCOUNT (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "requirements": [
+        {
+          "id": "tcount.apply",
+          "title": "TCOUNT applies its documented operation",
+          "doc": "“按从上到下、从左到右编号 ... 起始/步长”。",
+          "check": {
+            "kind": "workflow",
+            "command": "TCOUNT",
+            "confirm": false,
+            "expectedEntityDelta": 0,
+            "expectTool": "none",
+            "setup": [
+              {
+                "command": "TEXT",
+                "expectToolKey": "draw.text",
+                "clicks": [
+                  [
+                    0.4,
+                    0.45
+                  ]
+                ],
+                "text": "A",
+                "selectAll": true
+              }
+            ],
+            "commandLine": "TCOUNT 1 1",
+            "expectEntityRowChanged": "text"
+          },
+          "status": "pass",
+          "expected": {
+            "command": "TCOUNT",
+            "entityDelta": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "TCOUNT",
+            "commandLine": "TCOUNT 1 1",
+            "setup": [
+              {
+                "documentLabel": "untitled",
+                "entityCount": 1,
+                "loading": false,
+                "importProgress": null,
+                "openProgress": null,
+                "sceneLoad": {
+                  "phase": "preparing",
+                  "done": 0,
+                  "total": 0,
+                  "unit": "batches",
+                  "complete": false,
+                  "paused": false
+                },
+                "documentReady": true,
+                "openSummary": null,
+                "applicationDomain": "cad2d",
+                "visualStyle": "SHADED",
+                "guideStyle": {
+                  "color": [
+                    51,
+                    115,
+                    217
+                  ],
+                  "dashed": true
+                },
+                "bodyEdges": true,
+                "error": null,
+                "canNew": true,
+                "canOpen": false,
+                "canSave": true,
+                "canPlot": true,
+                "canFit": true,
+                "backend": "webgl2",
+                "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+                "camera": {
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "scale": 1
+                },
+                "selection": {
+                  "count": 1,
+                  "empty": false,
+                  "rows": [
+                    {
+                      "key": "id",
+                      "value": "1",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "handle",
+                      "value": "none",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "type",
+                      "value": "AcDbText",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "layer",
+                      "value": "0 (0)",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "0"
+                      ]
+                    },
+                    {
+                      "key": "space",
+                      "value": "model",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "enum",
+                      "options": []
+                    },
+                    {
+                      "key": "draw_order",
+                      "value": "0",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "number",
+                      "options": []
+                    },
+                    {
+                      "key": "text",
+                      "value": "A",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "position",
+                      "value": "-128.000000, 17.356262, 0.000000",
+                      "group": "geometry",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "height",
+                      "value": "2.500000",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "number",
+                      "options": []
+                    },
+                    {
+                      "key": "font",
+                      "value": "unknown",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "color",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "linetype",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "ByBlock",
+                        "ByLayer"
+                      ]
+                    },
+                    {
+                      "key": "lineweight",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "0.00",
+                        "0.05",
+                        "0.09",
+                        "0.13",
+                        "0.15",
+                        "0.18",
+                        "0.20",
+                        "0.25",
+                        "0.30",
+                        "0.35",
+                        "0.40",
+                        "0.50",
+                        "0.53",
+                        "0.60",
+                        "0.70",
+                        "0.80",
+                        "0.90",
+                        "1.00",
+                        "1.06",
+                        "1.20",
+                        "1.40",
+                        "1.58",
+                        "2.00",
+                        "2.11",
+                        "ByBlock",
+                        "ByLayer",
+                        "Default"
+                      ]
+                    },
+                    {
+                      "key": "transparency",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "number",
+                      "options": []
+                    }
+                  ],
+                  "mixedKeys": [],
+                  "text": "A",
+                  "text_multiline": false
+                },
+                "layouts": [],
+                "activeSpace": {
+                  "kind": "model"
+                },
+                "drawingBom": null,
+                "pendingPrompt": null,
+                "references": [],
+                "blocks": [],
+                "groups": [],
+                "views": [],
+                "sourceSurfaces": [],
+                "levels": [],
+                "images": [],
+                "tool": null,
+                "hoverPreview": true,
+                "snapEnabled": true,
+                "gridEnabled": false,
+                "snapGridEnabled": false,
+                "snapSpacing": 10,
+                "orthoEnabled": false,
+                "dynMode": 3,
+                "dynamicPrompt": true,
+                "textScreen": false,
+                "traySettings": true,
+                "iblEnabled": true,
+                "snapKind": null,
+                "crosshair": false,
+                "cursorWorld": null,
+                "importCount": 0,
+                "frameCount": 123,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -29143,8 +29928,8 @@
             "alerts": [
               "flags.unresolved: 1"
             ],
-            "rowBefore": "hello",
-            "rowAfter": "HELLO",
+            "rowBefore": "A",
+            "rowAfter": "1",
             "selectionRowBefore": null,
             "selectionRowAfter": null,
             "statusBefore": {},
@@ -29459,7 +30244,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 116,
+                "frameCount": 122,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -29771,7 +30556,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 116,
+                "frameCount": 122,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -30119,10 +30904,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 196,
+                "frameCount": 209,
                 "commandLog": [
                   {
-                    "sequence": 4,
+                    "sequence": 5,
                     "kind": "command",
                     "command": "TEXT",
                     "code": null,
@@ -30495,10 +31280,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 123,
+                "frameCount": 137,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "TEXT",
                     "code": null,
@@ -30506,7 +31291,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -30885,7 +31670,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 118,
+                "frameCount": 131,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -31127,7 +31912,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 119,
+                "frameCount": 117,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -31434,7 +32219,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 119,
+                "frameCount": 117,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -31749,7 +32534,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 152,
+                "frameCount": 150,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -32040,7 +32825,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 201,
+                "frameCount": 197,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -32450,10 +33235,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 120,
+                "frameCount": 134,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "TEXT",
                     "code": null,
@@ -32461,7 +33246,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -32981,10 +33766,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 138,
+                "frameCount": 118,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "TEXT",
                     "code": null,
@@ -32992,7 +33777,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -33416,10 +34201,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 325,
+                "frameCount": 345,
                 "commandLog": [
                   {
-                    "sequence": 8,
+                    "sequence": 9,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -33427,7 +34212,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 9,
+                    "sequence": 10,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -33575,20 +34360,12 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 404,
+                "frameCount": 424,
                 "commandLog": [
-                  {
-                    "sequence": 8,
-                    "kind": "command",
-                    "command": "LINE",
-                    "code": null,
-                    "measurement": null,
-                    "point": null
-                  },
                   {
                     "sequence": 9,
                     "kind": "command",
-                    "command": "CONFIRM",
+                    "command": "LINE",
                     "code": null,
                     "measurement": null,
                     "point": null
@@ -33596,13 +34373,21 @@
                   {
                     "sequence": 10,
                     "kind": "command",
-                    "command": "LINE",
+                    "command": "CONFIRM",
                     "code": null,
                     "measurement": null,
                     "point": null
                   },
                   {
                     "sequence": 11,
+                    "kind": "command",
+                    "command": "LINE",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 12,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -33980,10 +34765,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 119,
+                "frameCount": 136,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "TEXT",
                     "code": null,
@@ -33991,7 +34776,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "SELECTALL",
                     "code": null,
@@ -34225,7 +35010,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 116,
+                "frameCount": 118,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -34537,7 +35322,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 116,
+                "frameCount": 118,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -34630,6 +35415,397 @@
             "selectionCount": 0,
             "alerts": [
               "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"
+            ],
+            "rowBefore": null,
+            "rowAfter": null,
+            "selectionRowBefore": null,
+            "selectionRowAfter": null,
+            "statusBefore": {},
+            "statusAfter": {},
+            "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead",
+          "error: yacr: unsupported-runtime: upload Invariant(\"render.base_payload_released\")"
+        ]
+      }
+    },
+    {
+      "id": "TXTEXP",
+      "displayName": "TXTEXP",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80BE94B9-2ECE-438E-AEF8-984F7D27E0F9.htm",
+        "title": "TXTEXP (Express Tool)",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "requirements": [
+        {
+          "id": "txtexp.unsupported",
+          "title": "TXTEXP refuses by name after selecting text",
+          "doc": "“TXTEXP ... 将文字分解为折线”。本构建未实现字体轮廓转几何路径。",
+          "check": {
+            "kind": "workflow",
+            "command": "TXTEXP",
+            "setup": [
+              {
+                "command": "TEXT",
+                "expectToolKey": "draw.text",
+                "clicks": [
+                  [
+                    0.4,
+                    0.45
+                  ]
+                ],
+                "text": "A",
+                "selectAll": true
+              }
+            ],
+            "confirm": false,
+            "expectedEntityDelta": 0,
+            "expectTool": "none",
+            "expectAlertPattern": "txtexp\\.font_unavailable"
+          },
+          "status": "pass",
+          "expected": {
+            "command": "TXTEXP",
+            "entityDelta": 0,
+            "toolEnds": true
+          },
+          "observed": {
+            "command": "TXTEXP",
+            "commandLine": null,
+            "setup": [
+              {
+                "documentLabel": "untitled",
+                "entityCount": 1,
+                "loading": false,
+                "importProgress": null,
+                "openProgress": null,
+                "sceneLoad": {
+                  "phase": "preparing",
+                  "done": 0,
+                  "total": 0,
+                  "unit": "batches",
+                  "complete": false,
+                  "paused": false
+                },
+                "documentReady": true,
+                "openSummary": null,
+                "applicationDomain": "cad2d",
+                "visualStyle": "SHADED",
+                "guideStyle": {
+                  "color": [
+                    51,
+                    115,
+                    217
+                  ],
+                  "dashed": true
+                },
+                "bodyEdges": true,
+                "error": null,
+                "canNew": true,
+                "canOpen": false,
+                "canSave": true,
+                "canPlot": true,
+                "canFit": true,
+                "backend": "webgl2",
+                "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+                "camera": {
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "scale": 1
+                },
+                "selection": {
+                  "count": 1,
+                  "empty": false,
+                  "rows": [
+                    {
+                      "key": "id",
+                      "value": "1",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "handle",
+                      "value": "none",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "type",
+                      "value": "AcDbText",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "layer",
+                      "value": "0 (0)",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "0"
+                      ]
+                    },
+                    {
+                      "key": "space",
+                      "value": "model",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "enum",
+                      "options": []
+                    },
+                    {
+                      "key": "draw_order",
+                      "value": "0",
+                      "group": "entity",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "number",
+                      "options": []
+                    },
+                    {
+                      "key": "text",
+                      "value": "A",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "position",
+                      "value": "-128.000000, 17.356262, 0.000000",
+                      "group": "geometry",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "height",
+                      "value": "2.500000",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "number",
+                      "options": []
+                    },
+                    {
+                      "key": "font",
+                      "value": "unknown",
+                      "group": "text",
+                      "mixed": false,
+                      "editable": false,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "color",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "text",
+                      "options": []
+                    },
+                    {
+                      "key": "linetype",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "ByBlock",
+                        "ByLayer"
+                      ]
+                    },
+                    {
+                      "key": "lineweight",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "enum",
+                      "options": [
+                        "0.00",
+                        "0.05",
+                        "0.09",
+                        "0.13",
+                        "0.15",
+                        "0.18",
+                        "0.20",
+                        "0.25",
+                        "0.30",
+                        "0.35",
+                        "0.40",
+                        "0.50",
+                        "0.53",
+                        "0.60",
+                        "0.70",
+                        "0.80",
+                        "0.90",
+                        "1.00",
+                        "1.06",
+                        "1.20",
+                        "1.40",
+                        "1.58",
+                        "2.00",
+                        "2.11",
+                        "ByBlock",
+                        "ByLayer",
+                        "Default"
+                      ]
+                    },
+                    {
+                      "key": "transparency",
+                      "value": "ByLayer",
+                      "group": "display",
+                      "mixed": false,
+                      "editable": true,
+                      "kind": "number",
+                      "options": []
+                    }
+                  ],
+                  "mixedKeys": [],
+                  "text": "A",
+                  "text_multiline": false
+                },
+                "layouts": [],
+                "activeSpace": {
+                  "kind": "model"
+                },
+                "drawingBom": null,
+                "pendingPrompt": null,
+                "references": [],
+                "blocks": [],
+                "groups": [],
+                "views": [],
+                "sourceSurfaces": [],
+                "levels": [],
+                "images": [],
+                "tool": null,
+                "hoverPreview": true,
+                "snapEnabled": true,
+                "gridEnabled": false,
+                "snapGridEnabled": false,
+                "snapSpacing": 10,
+                "orthoEnabled": false,
+                "dynMode": 3,
+                "dynamicPrompt": true,
+                "textScreen": false,
+                "traySettings": true,
+                "iblEnabled": true,
+                "snapKind": null,
+                "crosshair": false,
+                "cursorWorld": null,
+                "importCount": 0,
+                "frameCount": 118,
+                "commandLog": [
+                  {
+                    "sequence": 2,
+                    "kind": "command",
+                    "command": "TEXT",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  },
+                  {
+                    "sequence": 3,
+                    "kind": "command",
+                    "command": "SELECTALL",
+                    "code": null,
+                    "measurement": null,
+                    "point": null
+                  }
+                ],
+                "popup": null,
+                "gripDrag": false,
+                "performance": null,
+                "theme": "dark",
+                "view": {
+                  "mode": "2d",
+                  "projection": "orthographic",
+                  "eye": [
+                    0,
+                    0,
+                    1000
+                  ],
+                  "target": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                "units": {
+                  "lengthFormat": "decimal",
+                  "lengthPrecision": 3,
+                  "angleFormat": "decimal_degrees",
+                  "anglePrecision": 0,
+                  "angleBaseDegrees": 0,
+                  "angleClockwise": false
+                },
+                "navigation": {
+                  "navbarVisible": true,
+                  "viewCubeDisplay": 3,
+                  "viewCubeIn2d": true,
+                  "viewCubeIn3d": true,
+                  "orbitSensitivityPercent": 100,
+                  "pinchPanDeadzonePx": 8,
+                  "pinchZoomDeadzonePx": 8,
+                  "pinchSwitchChannel": false
+                },
+                "hostProfile": {
+                  "surfaceMode": "dom-canvas",
+                  "documentOwner": "wasm",
+                  "palettesAvailable": true,
+                  "standardViews": [
+                    "top",
+                    "bottom",
+                    "front",
+                    "back",
+                    "left",
+                    "right",
+                    "isometric"
+                  ],
+                  "orbit": true
+                }
+              }
+            ],
+            "parameters": {},
+            "entityCountBefore": 1,
+            "entityCountAfter": 1,
+            "entityDelta": 0,
+            "toolAfter": null,
+            "selectionCount": 1,
+            "alerts": [
+              "txtexp.font_unavailable: no font engine is installed for outline extraction; this build does not bundle font faces (the carrier supplies the same engine the display uses)"
             ],
             "rowBefore": null,
             "rowAfter": null,
@@ -34964,7 +36140,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 222,
+                "frameCount": 223,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -35291,7 +36467,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 268,
+                "frameCount": 269,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -35641,7 +36817,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 333,
+                "frameCount": 332,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -36296,10 +37472,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 163,
+                "frameCount": 146,
                 "commandLog": [
                   {
-                    "sequence": 3,
+                    "sequence": 2,
                     "kind": "command",
                     "command": "LINE",
                     "code": null,
@@ -36307,7 +37483,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 4,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "CONFIRM",
                     "code": null,
@@ -37258,6 +38434,26 @@
       "verdict": "pass"
     },
     {
+      "id": "TCIRCLE",
+      "displayName": "TCIRCLE",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-DEB79D5D-671A-437E-9C0F-3DE44F9C92A5.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "TCOUNT",
+      "displayName": "TCOUNT",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "TEXT",
       "displayName": "TEXT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm",
@@ -37381,6 +38577,16 @@
       "id": "TXT2MTXT",
       "displayName": "TXT2MTXT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "TXTEXP",
+      "displayName": "TXTEXP",
+      "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80BE94B9-2ECE-438E-AEF8-984F7D27E0F9.htm",
       "total": 1,
       "pass": 1,
       "fail": 0,

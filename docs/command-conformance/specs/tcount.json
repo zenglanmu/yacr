@@ -1,0 +1,100 @@
+{
+  "id": "TCOUNT",
+  "displayName": "TCOUNT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm",
+    "title": "TCOUNT (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "tcount.apply",
+      "title": "TCOUNT applies its documented operation",
+      "doc": "“按从上到下、从左到右编号 ... 起始/步长”。",
+      "check": {
+        "kind": "workflow",
+        "command": "TCOUNT",
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "A",
+            "selectAll": true
+          }
+        ],
+        "commandLine": "TCOUNT 1 1",
+        "expectEntityRowChanged": "text"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.45
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "A"
+          }
+        },
+        "wait": 500
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "selectionCount": 1
+        }
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "rememberSelectionRow": "text"
+      },
+      {
+        "command": "TCOUNT 1 1",
+        "wait": 800
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "text"
+        }
+      }
+    ]
+  }
+}

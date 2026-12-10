@@ -1,0 +1,39 @@
+{
+  "id": "TXTEXP",
+  "displayName": "TXTEXP",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80BE94B9-2ECE-438E-AEF8-984F7D27E0F9.htm",
+    "title": "TXTEXP (Express Tool)",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-10"
+  },
+  "requirements": [
+    {
+      "id": "txtexp.unsupported",
+      "title": "TXTEXP refuses by name after selecting text",
+      "doc": "“TXTEXP ... 将文字分解为折线”。本构建未实现字体轮廓转几何路径。",
+      "check": {
+        "kind": "workflow",
+        "command": "TXTEXP",
+        "setup": [
+          {
+            "command": "TEXT",
+            "expectToolKey": "draw.text",
+            "clicks": [
+              [
+                0.4,
+                0.45
+              ]
+            ],
+            "text": "A",
+            "selectAll": true
+          }
+        ],
+        "confirm": false,
+        "expectedEntityDelta": 0,
+        "expectTool": "none",
+        "expectAlertPattern": "txtexp\\.font_unavailable"
+      }
+    }
+  ]
+}

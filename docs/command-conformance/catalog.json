@@ -10275,7 +10275,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Creates a circle, a slot, or a rectangle around each selected text or mtext object.",
       "projectNote": "`TCIRCLE CIRCLE\\|SLOT\\|RECTANGLE [OFFSET <factor>] [VARIABLE\\|CONSTANT [BOTH\\|WIDTH\\|HEIGHT]]`；估算文字外框 + 0.35 默认偏移因子；在文字所在图层建 Circle / 闭合 Polyline（slot 半圆端）；保留文字；无关联性",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10287,7 +10287,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Adds sequential numbering to text and mtext objects as a prefix, suffix, or replacement text.",
       "projectNote": "`TCOUNT <start> <step> [prefix] [suffix]`；按上→下/左→右顺序把每个选中 Text/MText 替换为 `prefix+编号+suffix`；`step` 必须 >0；AutoCAD 的逐项前缀/后缀对话框模式未实现",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10731,7 +10731,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Explodes text or mtext objects into polyline objects.",
       "projectNote": "字体轮廓→每个轮廓一条 `LWPOLYLINE`（闭合 sfnt 环闭合、SHX 笔画开放），删除源 TEXT/MTEXT，一条事务/一步撤销；字体引擎由宿主安装；MTEXT 宽度换行未应用（声明）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

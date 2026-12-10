@@ -609,6 +609,9 @@ async function workflow(page, ctx, check) {
     checks.push(selectionRowBefore !== null && selectionRowAfter !== null
       && selectionRowBefore !== selectionRowAfter);
   }
+  if (check.expectAlertPattern !== undefined) {
+    checks.push(observed.alerts.some(text => new RegExp(check.expectAlertPattern, 'i').test(text)));
+  }
   if (check.expectCanvasChanged === true) {
     checks.push(canvasAnalysis !== null && canvasAnalysis.ok === true
       && canvasAnalysis.changedPixels >= (check.minChangedPixels ?? 20));
