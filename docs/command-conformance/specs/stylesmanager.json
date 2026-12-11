@@ -1,0 +1,22 @@
+{
+  "id": "STYLESMANAGER",
+  "displayName": "STYLESMANAGER",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "STYLESMANAGER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "stylesmanager.unsupported",
+      "title": "STYLESMANAGER refuses by name at its declared boundary",
+      "doc": "“管理打印样式表 ... 本构建没有 CTB/STB 打印样式模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "STYLESMANAGER",
+        "pattern": "stylesmanager\\.unsupported"
+      }
+    }
+  ]
+}

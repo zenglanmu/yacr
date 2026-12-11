@@ -1,0 +1,22 @@
+{
+  "id": "PLOTSTYLE",
+  "displayName": "PLOTSTYLE",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "PLOTSTYLE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "plotstyle.unsupported",
+      "title": "PLOTSTYLE refuses by name at its declared boundary",
+      "doc": "“管理打印样式 ... 本构建未实现命名打印样式（无 CTB/STB 表）。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "PLOTSTYLE",
+        "pattern": "plotstyle\\.unsupported"
+      }
+    }
+  ]
+}

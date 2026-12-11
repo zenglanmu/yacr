@@ -7839,7 +7839,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Controls the named plot styles that are attached to the current layout and can be assigned to objects.",
       "projectNote": "具名拒绝（`plotstyle.unsupported`）：命名打印样式未实现（无 CTB/STB 表）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7851,7 +7851,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Displays the Plotter Manager, where you can add or edit a plotter configuration.",
       "projectNote": "具名拒绝（`plottermanager.unsupported`）：本构建无绘图仪配置模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -9927,7 +9927,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Displays the Plot Style Manager, where you can revise plot style tables.",
       "projectNote": "具名拒绝（`stylesmanager.unsupported`）：本构建无 CTB/STB 打印样式模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

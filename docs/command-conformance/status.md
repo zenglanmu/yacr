@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T10:58:13.348Z`
-- Commit: `73723e48a0429c31a06c867303ae0e367036cfca`
+- Generated: `2026-12-11T11:00:41.562Z`
+- Commit: `a5e91c01b778f37c7127d90570eb35fe9a53914c`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -139,6 +139,8 @@
 | PAN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2F05DC89-7065-4655-BA49-AC149B0F5E1A.htm> | 1 | 0 | 0 | PASS |
 | PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 1 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
+| PLOTSTYLE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| PLOTTERMANAGER | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
 | POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 6 | 0 | 0 | PASS |
 | PSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -163,6 +165,7 @@
 | SPLINEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5530922C-6828-48B1-804C-EDD9053535BD.htm> | 1 | 0 | 0 | PASS |
 | SSX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-386ADF5E-C709-4940-8DB4-909C2760A23F.htm> | 1 | 0 | 0 | PASS |
 | STRETCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm> | 2 | 0 | 0 | PASS |
+| STYLESMANAGER | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | TABLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-367470A6-6E6E-4181-9E53-9B0EC88F50DC.htm> | 1 | 0 | 0 | PASS |
 | TABLEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44D79B63-B21B-4F1D-9E0D-1C3B69970BF3.htm> | 1 | 0 | 0 | PASS |
 | TABLESTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-95111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -1522,6 +1525,26 @@ Retrieved: 2026-12-09 · 5/5 pass · 0 gap(s) · 0 blocked
 | PASS | `pline.create` Three picks and Enter create one connected polyline | “按 Enter 键结束命令，或选择闭合以将多段线闭合到其原始起点。” | {"command":"PLINE","toolKey":"draw.polyline","pointsBeforeConfirm":3,"clicks":[[0.3,0.34],[0.54,0.42],[0.6,0.62]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `pline.preview.visible` The polyline preview follows the next point | The reference figure shows the in-progress connected segments. | {"command":"PLINE","firstPick":[0.3,0.34],"secondPick":[0.54,0.42],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3788,"saturatedPixels":435,"redPixels":363,"redShare":0.834,"mean":{"r":177,"g":75,"b":75},"samples":[[141,58,58],[103,40,40],[216,93,93],[234,101,101],[249,108,108],[233,100,100],[215,92,92],[196,83,83],[173,73,73],[145,60,60],[109,43,43],[106,42,42]],"minChangedPixels":20}} |
 
+## PLOTSTYLE
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `plotstyle.unsupported` PLOTSTYLE refuses by name at its declared boundary | “管理打印样式 ... 本构建未实现命名打印样式（无 CTB/STB 表）。” | {"command":"PLOTSTYLE","pattern":"plotstyle\\.unsupported","error":"plotstyle.unsupported: named plot styles are not implemented (no CTB/STB table)","alerts":["plotstyle.unsupported: named plot styles are not implemented (no CTB/STB table)"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## PLOTTERMANAGER
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `plottermanager.unsupported` PLOTTERMANAGER refuses by name at its declared boundary | “管理绘图仪配置 ... 本构建没有绘图仪配置模型。” | {"command":"PLOTTERMANAGER","pattern":"plottermanager\\.unsupported","error":"plottermanager.unsupported: no plotter configuration model","alerts":["plottermanager.unsupported: no plotter configuration model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## POINT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm>
@@ -1784,6 +1807,16 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `stretch.command` STRETCH starts a selection transform capture | “将拉伸窗交窗口部分包围的对象 ... 通过首先指定一个基点，然后指定位移点可以拉伸对象。” | {"command":"STRETCH","toolKey":"draw.stretch","points":0,"entityCountBefore":0} |
 | PASS | `stretch.create` STRETCH moves a pre-selected line in one transaction | “将拉伸窗交窗口部分包围的对象 ... 通过首先指定一个基点，然后指定位移点可以拉伸对象。” | {"command":"STRETCH","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":... |
+
+## STYLESMANAGER
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `stylesmanager.unsupported` STYLESMANAGER refuses by name at its declared boundary | “管理打印样式表 ... 本构建没有 CTB/STB 打印样式模型。” | {"command":"STYLESMANAGER","pattern":"stylesmanager\\.unsupported","error":"stylesmanager.unsupported: no CTB/STB plot-style model","alerts":["stylesmanager.unsupported: no CTB/STB plot-style model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## TABLE
 

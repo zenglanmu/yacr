@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T10:49:17.133Z",
-  "commit": "efca4a8fb393ca2ec103cc5e1d365f607bc3a00a",
+  "generatedAt": "2026-12-11T11:01:09.621Z",
+  "commit": "a5e91c01b778f37c7127d90570eb35fe9a53914c",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -107,6 +107,8 @@
       "PAN",
       "PEDIT",
       "PLINE",
+      "PLOTSTYLE",
+      "PLOTTERMANAGER",
       "POINT",
       "POLYGON",
       "PSPACE",
@@ -130,6 +132,7 @@
       "SPLINEDIT",
       "SSX",
       "STRETCH",
+      "STYLESMANAGER",
       "TABLE",
       "TABLEDIT",
       "TABLESTYLE",
@@ -161,14 +164,14 @@
     ]
   },
   "summary": {
-    "total": 829,
-    "pass": 829,
+    "total": 826,
+    "pass": 826,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 653,
-        "pass": 653,
+        "total": 650,
+        "pass": 650,
         "fail": 0,
         "blocked": 0
       },
@@ -11859,48 +11862,6 @@
       "error": null
     },
     {
-      "id": "PLOTSTYLE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "PLOTSTYLE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "plotstyle.unsupported: named plot styles are not implemented (no CTB/STB table)",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "PLOTTERMANAGER",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "PLOTTERMANAGER",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "plottermanager.unsupported: no plotter configuration model",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "PLT2DWG",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -15129,27 +15090,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "STYLESMANAGER",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "STYLESMANAGER",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "stylesmanager.unsupported: no CTB/STB plot-style model",
-        "mode": "named-refusal"
       },
       "error": null
     },
