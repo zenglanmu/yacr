@@ -164,9 +164,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **833 smoke rows, 833 PASS,
-0 FAIL, 0 BLOCKED** (the 170 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 170.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **832 smoke rows, 832 PASS,
+0 FAIL, 0 BLOCKED** (the 171 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 171.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -201,7 +201,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **112 scenarios, 109 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **113 scenarios, 110 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -216,7 +216,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 170 commands.**
+**Deep behaviour specs: 171 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -244,10 +244,11 @@ outside this native set are **web-lane only** for now.
   `DATUMPLANE`, `DATUMAXIS`, `MAKEDRAWING`, `DRAWNOTE`, `DRAWTITLE`, `DRAWDIM`,
   `DRAWVIEW`, `DRAWMODELITEMS`, `DETAILVIEW`, `SECTIONVIEW`, `SETVAR`,
   `RENAME`, `PURGE`, `PSPACE`, `MSPACE`, `GROUPEDIT`, `-GROUP`,
-  `LAYOUTMERGE`, `VSCURRENT`, `LAYOUTWIZARD`, `DIMSTYLE`, `-DIMSTYLE`
+  `LAYOUTMERGE`, `VSCURRENT`, `LAYOUTWIZARD`, `DIMSTYLE`, `-DIMSTYLE`,
+  `TABLESTYLE`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 159 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 160 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -355,7 +356,8 @@ asserts a real `visualStyle` change (SHADED→WIREFRAME) on web and native;
 `LAYOUTWIZARD W1` creates a named paper layout (`layouts` length 1).
 `CadStatus` gained an additive `dimStyle` key; `DIMSTYLE NEW/RENAME/SET` and
 `-DIMSTYLE SET` assert the real current-style name (Standard→D1→D2→D1) on web
-and native. The `-LAYER` spec covers NEW, SET,
+and native. `TABLESTYLE T1` is observed through the selected table's existing
+`style_name` row (Standard→T1), so no new wire read was needed. The `-LAYER` spec covers NEW, SET,
 COLOR, LWEIGHT, PLOT and RENAME against `cad_layers`, including the renamed
 layer's preserved colour/lineweight/plot flags. `LAYWALK` shows the named layer
 and hides the rest, `LAYON` clears the `LAYOFF` override, and `NEWSHEET` appends

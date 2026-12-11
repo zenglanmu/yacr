@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T09:21:32.962Z`
-- Commit: `756c698e3fd65e447c2a000486424cdddef58fb1`
+- Generated: `2026-12-11T09:40:22.796Z`
+- Commit: `3ab38513785170c126153f61aceee7007dccd0e5`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -163,6 +163,7 @@
 | STRETCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm> | 2 | 0 | 0 | PASS |
 | TABLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-367470A6-6E6E-4181-9E53-9B0EC88F50DC.htm> | 1 | 0 | 0 | PASS |
 | TABLEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44D79B63-B21B-4F1D-9E0D-1C3B69970BF3.htm> | 1 | 0 | 0 | PASS |
+| TABLESTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-95111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | TCASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-085CF0C0-639C-4A4C-A2FC-CD885A7FDA38.htm> | 1 | 0 | 0 | PASS |
 | TCIRCLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-DEB79D5D-671A-437E-9C0F-3DE44F9C92A5.htm> | 1 | 0 | 0 | PASS |
 | TCOUNT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm> | 1 | 0 | 0 | PASS |
@@ -2023,6 +2024,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `tabledit.cell` TABLEDIT writes one table cell | “Edits text in a table cell.” | {"command":"TABLEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
+
+## TABLESTYLE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-95111111-1111-2222-3333-444444444444.htm>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `tablestyle.name` TABLESTYLE writes the selected table style name | “表格样式：真实的样式记录并支持 DXF 往返。” | {"command":"TABLESTYLE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
 
 ## TCASE
 

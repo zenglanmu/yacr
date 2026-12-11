@@ -10203,7 +10203,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "实体上的真样式记录（名称/说明/边距/**数据行、标题行、表头行三套**文字高与对齐/四条边框/标题与表头开关），经 `ACAD_TABLESTYLE` 字典对象 DXF 往返（三条行记录逐条读写）；单元格按**值相等**继承，样式写入只重解析仍等于旧样式的单元格；`TABLESTYLE [ROW DATA",
       "projectNote": "TITLE|HEADER] …` 可只改一套行样式（无 `ROW` 则三套同改）；裸命令报告三套值；一条事务/一步撤销",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

@@ -1,0 +1,86 @@
+{
+  "id": "TABLESTYLE",
+  "displayName": "TABLESTYLE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-95111111-1111-2222-3333-444444444444.htm",
+    "title": "TABLESTYLE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "tablestyle.name",
+      "title": "TABLESTYLE writes the selected table style name",
+      "doc": "“表格样式：真实的样式记录并支持 DXF 往返。”",
+      "check": {
+        "kind": "workflow",
+        "command": "TABLESTYLE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "TABLE 2 2 20 10 0 0",
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "TABLESTYLE T1",
+        "expectedEntityDelta": 0,
+        "expectEntityRowChanged": "style_name"
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "TABLE 2 2 20 10 0 0"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "rememberSelectionRow": "style_name"
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "TABLESTYLE T1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowChangedFrom": "style_name",
+          "selectionRowEquals": {
+            "key": "style_name",
+            "value": "T1"
+          }
+        }
+      }
+    ]
+  }
+}
