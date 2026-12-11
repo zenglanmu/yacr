@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T08:56:50.909Z",
-  "commit": "f3ad3f96d9a3389a85fa0b756e3a273080c8d206",
+  "generatedAt": "2026-12-11T09:05:58.118Z",
+  "commit": "a0fd72feea7835480f12b49355548e0dabd0a606",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -148,20 +148,21 @@
       "UNGROUP",
       "UNITS",
       "VIEW",
+      "VSCURRENT",
       "WEDGE",
       "WIPEOUT",
       "XLINE"
     ]
   },
   "summary": {
-    "total": 836,
-    "pass": 836,
+    "total": 835,
+    "pass": 835,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 656,
-        "pass": 656,
+        "total": 655,
+        "pass": 655,
         "fail": 0,
         "blocked": 0
       },
@@ -17368,27 +17369,6 @@
         "accepted": false,
         "answer": null,
         "error": "vpsync.paper_space_required: the command needs an active paper layout",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "VSCURRENT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "VSCURRENT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"VSCURRENT needs one style name (WIREFRAME, 2DWIREFRAME, 2D, SHADED or SHADEDWITHEDGES)\")",
         "mode": "named-refusal"
       },
       "error": null
