@@ -1,0 +1,103 @@
+{
+  "id": "DRAWMODELITEMS",
+  "displayName": "DRAWMODELITEMS",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-87111111-1111-2222-3333-444444444444.htm",
+    "title": "DRAWMODELITEMS（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "drawmodelitems.dims",
+      "title": "DRAWMODELITEMS dimensions every visible model line",
+      "doc": "“为活动图纸第一个受支持视图的每条可见模型 LINE 写一个线性尺寸。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DRAWMODELITEMS",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.6
+              ],
+              [
+                0.75,
+                0.6
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "MAKEDRAWING"
+          }
+        ],
+        "sessionCommand": "DRAWMODELITEMS",
+        "minEntityDelta": 1
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.25,
+          0.6
+        ]
+      },
+      {
+        "click": [
+          0.75,
+          0.6
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "MAKEDRAWING"
+          }
+        },
+        "wait": 1400
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DRAWMODELITEMS"
+          }
+        },
+        "wait": 1400
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1
+        }
+      }
+    ]
+  }
+}

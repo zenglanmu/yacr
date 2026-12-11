@@ -247,6 +247,26 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // solver. The dispatch exists; the gate must admit the typed line.
     "GEOMCONSTRAINT",
     "DIMCONSTRAINT",
+    // The drawing-sheet / mechanical / weldment typed forms: the application
+    // owns the payload, but without these rows the gate refuses the lines.
+    "DRAWNOTE",
+    "DRAWTITLE",
+    "DRAWDIM",
+    "DRAWVIEW",
+    "SECTIONVIEW",
+    "DETAILVIEW",
+    "FEATUREEDIT",
+    "FEATURESUPPRESS",
+    "FEATUREUNSUPPRESS",
+    "ROLLBACK",
+    "ROLLFORWARD",
+    "ENDTRIM",
+    "WELDSYMBOL",
+    "STRUCTURALMEMBER",
+    "ENDCAP",
+    "GUSSET",
+    "WELDBEAD",
+    "WELDPROFILE",
     // `PROTRACTOR GUIDE`: the reference tool's guide mode, refused by name (no
     // guide model); the bare selector stays a measurement selector.
     PROTRACTOR_SELECTOR,

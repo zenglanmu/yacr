@@ -91,7 +91,8 @@ def main() -> int:
         "LAYMCH", "LAYMRG", "BOMSET", "BOMDELETE", "BOMCOLUMN", "BOMTEMPLATE",
         "LAYISO", "LAYMCUR", "LAYTHW", "LAYERP", "BOMDERIVED", "BOMTEMPLATESAVE",
         "LEVEL", "LEVELEDIT", "GEOMCONSTRAINT", "DIMCONSTRAINT", "UNITS",
-        "DASH_LAYER", "NEWSHEET",
+        "DASH_LAYER", "NEWSHEET", "DATUMPLANE", "DATUMAXIS", "MAKEDRAWING",
+        "DRAWNOTE", "DRAWTITLE", "DRAWDIM", "DRAWVIEW", "DRAWMODELITEMS",
     }
     for required in sorted(required_specs):
         check(required in by_id, f"{required} spec is missing")
@@ -159,7 +160,9 @@ def main() -> int:
         "CENTERLINE", "NEWVIEW", "LAYOFF", "LAYFRZ", "LAYLCK", "LAYULK",
         "LAYCUR", "LAYERSTATE", "LAYDEL", "LAYMCH", "LAYMRG", "LAYISO",
         "LAYMCUR", "LAYTHW", "LAYERP", "LEVEL", "LEVELEDIT", "GEOMCONSTRAINT",
-        "DIMCONSTRAINT", "UNITS", "DASH_LAYER", "NEWSHEET", "LAYWALK", "LAYON",
+        "DIMCONSTRAINT", "UNITS", "DASH_LAYER", "NEWSHEET", "LAYWALK", "LAYON", "DATUMPLANE",
+        "DATUMAXIS", "MAKEDRAWING", "DRAWNOTE", "DRAWTITLE", "DRAWDIM",
+        "DRAWVIEW", "DRAWMODELITEMS",
     }
     check(required_native_specs <= set(native_specs),
           f"native scenarios missing for: {sorted(required_native_specs - set(native_specs))}")

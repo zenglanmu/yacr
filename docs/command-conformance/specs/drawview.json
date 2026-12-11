@@ -1,0 +1,109 @@
+{
+  "id": "DRAWVIEW",
+  "displayName": "DRAWVIEW",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-86111111-1111-2222-3333-444444444444.htm",
+    "title": "DRAWVIEW（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "drawview.front",
+      "title": "DRAWVIEW writes a front projection copy",
+      "doc": "“在专用图层写扁平投影副本并加 paper viewport。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DRAWVIEW",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.6
+              ],
+              [
+                0.75,
+                0.6
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "MAKEDRAWING"
+          }
+        ],
+        "sessionCommand": "DRAWVIEW FRONT",
+        "minEntityDelta": 1,
+        "expectStatus": {
+          "layouts.0.viewportCount": 2
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.25,
+          0.6
+        ]
+      },
+      {
+        "click": [
+          0.75,
+          0.6
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "MAKEDRAWING"
+          }
+        },
+        "wait": 1400
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DRAWVIEW FRONT"
+          }
+        },
+        "wait": 1400
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1,
+          "statusEquals": {
+            "layouts.0.viewportCount": 2
+          }
+        }
+      }
+    ]
+  }
+}

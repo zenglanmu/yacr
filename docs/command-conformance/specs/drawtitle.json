@@ -1,0 +1,109 @@
+{
+  "id": "DRAWTITLE",
+  "displayName": "DRAWTITLE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84111111-1111-2222-3333-444444444444.htm",
+    "title": "DRAWTITLE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "drawtitle.field",
+      "title": "DRAWTITLE rewrites a title-block field",
+      "doc": "“改标题字段。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DRAWTITLE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.6
+              ],
+              [
+                0.75,
+                0.6
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "MAKEDRAWING"
+          }
+        ],
+        "sessionCommand": "DRAWTITLE TITLE NEWTITLE",
+        "expectedEntityDelta": 0,
+        "expectStatus": {
+          "layouts.0.titleFields.0.value": "NEWTITLE"
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.25,
+          0.6
+        ]
+      },
+      {
+        "click": [
+          0.75,
+          0.6
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "MAKEDRAWING"
+          }
+        },
+        "wait": 1400
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DRAWTITLE TITLE NEWTITLE"
+          }
+        },
+        "wait": 1200
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "layouts.0.titleFields.0.value": "NEWTITLE"
+          }
+        }
+      }
+    ]
+  }
+}

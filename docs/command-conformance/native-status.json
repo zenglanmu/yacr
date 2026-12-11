@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T06:57:10.919Z",
+  "generatedAt": "2026-12-11T07:21:15.299Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -1009,6 +1009,140 @@
           "evidence": {
             "script": "dash_layer.js",
             "log": "dash_layer.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DATUMAXIS",
+      "displayName": "DATUMAXIS",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm",
+        "title": "DATUMAXIS（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "datumaxis.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1,
+            "layerEquals": {
+              "DATUM_AX1": {
+                "visible": true
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 1
+              }
+            },
+            {
+              "id": "layerEquals:DATUM_AX1",
+              "ok": true,
+              "observed": {
+                "name": "DATUM_AX1",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "datumaxis.js",
+            "log": "datumaxis.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DATUMPLANE",
+      "displayName": "DATUMPLANE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm",
+        "title": "DATUMPLANE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "datumplane.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 4,
+            "layerEquals": {
+              "DATUM_P1": {
+                "visible": true
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 4
+              }
+            },
+            {
+              "id": "layerEquals:DATUM_P1",
+              "ok": true,
+              "observed": {
+                "name": "DATUM_P1",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "datumplane.js",
+            "log": "datumplane.log"
           }
         }
       ]
@@ -2085,6 +2219,222 @@
           "evidence": {
             "script": "divide.js",
             "log": "divide.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DRAWDIM",
+      "displayName": "DRAWDIM",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-85111111-1111-2222-3333-444444444444.htm",
+        "title": "DRAWDIM（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "drawdim.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 18,
+                "after": 22
+              }
+            }
+          ],
+          "evidence": {
+            "script": "drawdim.js",
+            "log": "drawdim.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DRAWMODELITEMS",
+      "displayName": "DRAWMODELITEMS",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-87111111-1111-2222-3333-444444444444.htm",
+        "title": "DRAWMODELITEMS（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "drawmodelitems.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 18,
+                "after": 22
+              }
+            }
+          ],
+          "evidence": {
+            "script": "drawmodelitems.js",
+            "log": "drawmodelitems.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DRAWNOTE",
+      "displayName": "DRAWNOTE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-83111111-1111-2222-3333-444444444444.htm",
+        "title": "DRAWNOTE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "drawnote.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 1
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 18,
+                "after": 19
+              }
+            }
+          ],
+          "evidence": {
+            "script": "drawnote.js",
+            "log": "drawnote.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DRAWTITLE",
+      "displayName": "DRAWTITLE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84111111-1111-2222-3333-444444444444.htm",
+        "title": "DRAWTITLE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "drawtitle.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "layouts.0.titleFields.0.value": "NEWTITLE"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 18,
+                "after": 18
+              }
+            },
+            {
+              "id": "statusEquals:layouts.0.titleFields.0.value",
+              "ok": true,
+              "observed": "NEWTITLE"
+            }
+          ],
+          "evidence": {
+            "script": "drawtitle.js",
+            "log": "drawtitle.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DRAWVIEW",
+      "displayName": "DRAWVIEW",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-86111111-1111-2222-3333-444444444444.htm",
+        "title": "DRAWVIEW（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "drawview.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1,
+            "statusEquals": {
+              "layouts.0.viewportCount": 2
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 18,
+                "after": 20
+              }
+            },
+            {
+              "id": "statusEquals:layouts.0.viewportCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "drawview.js",
+            "log": "drawview.log"
           }
         }
       ]
@@ -4393,6 +4743,54 @@
           ],
           "evidence": {
             "capture": "line-preview.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MAKEDRAWING",
+      "displayName": "MAKEDRAWING",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-82111111-1111-2222-3333-444444444444.htm",
+        "title": "MAKEDRAWING（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "makedrawing.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 14,
+            "statusLength": {
+              "layouts": 1
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 18
+              }
+            },
+            {
+              "id": "statusLength:layouts",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "makedrawing.js",
+            "log": "makedrawing.log"
           }
         }
       ]

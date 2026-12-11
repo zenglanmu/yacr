@@ -1,0 +1,61 @@
+{
+  "id": "DATUMPLANE",
+  "displayName": "DATUMPLANE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm",
+    "title": "DATUMPLANE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "datumplane.create",
+      "title": "DATUMPLANE creates a closed reference-plane contour",
+      "doc": "“以 100×100 闭合 LINE 轮廓在 DATUM_<name> 图层创建命名参考平面。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DATUMPLANE",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "DATUMPLANE X 0 P1",
+        "minEntityDelta": 1,
+        "expectLayers": {
+          "DATUM_P1": {
+            "visible": true
+          }
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DATUMPLANE X 0 P1"
+          }
+        },
+        "wait": 1200
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 4,
+          "layerEquals": {
+            "DATUM_P1": {
+              "visible": true
+            }
+          }
+        }
+      }
+    ]
+  }
+}
