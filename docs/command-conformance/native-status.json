@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T10:22:03.566Z",
+  "generatedAt": "2026-12-11T10:32:49.279Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -341,6 +341,63 @@
           "evidence": {
             "script": "centermark.js",
             "log": "centermark.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "CHSPACE",
+      "displayName": "CHSPACE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC626232-DC3A-45E1-B3C8-DF3F79186DE2.htm",
+        "title": "Express Tools 参考（CHSPACE）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "chspace.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowEquals": {
+              "key": "space",
+              "value": "paper(1)"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowEquals",
+              "ok": true,
+              "observed": {
+                "key": "space",
+                "value": "paper(1)",
+                "group": "entity",
+                "mixed": false,
+                "editable": false,
+                "kind": "enum",
+                "options": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "chspace.js",
+            "log": "chspace.log"
           }
         }
       ]

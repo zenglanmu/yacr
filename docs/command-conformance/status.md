@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T10:23:23.908Z`
-- Commit: `1596548f68b028884fd6bf0384a6360c040d29e5`
+- Generated: `2026-12-11T10:31:43.495Z`
+- Commit: `5f39e0df5a6adc297f0ed1e4478dcf4237640402`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -41,6 +41,7 @@
 | CENTERMARK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm> | 1 | 0 | 0 | PASS |
 | CHAMFER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm> | 3 | 0 | 0 | PASS |
 | CHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-05074362-FC4B-4582-A7A4-B3F6170BB4A7.htm> | 1 | 0 | 0 | PASS |
+| CHSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC626232-DC3A-45E1-B3C8-DF3F79186DE2.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 12 | 0 | 0 | PASS |
 | CONE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm> | 1 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 1 | 0 | 0 | PASS |
@@ -435,6 +436,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `chprop.payload` CHPROP refuses the bare chrome line without a property payload | “修改对象的特性 ... 颜色 ... 图层 ... 线型 ... 线宽”。本构建的 CHPROP 读取结构化属性载荷，命令行走廊没有该载荷通道。 | {"command":"CHPROP","pattern":"chprop\\.no_properties","error":"InvalidInput(\"chprop.no_properties: CHPROP needs at least one typed property write; this build has no interactive property prompt\")","alerts":["InvalidInput(\"chprop.no_properties: CHPROP needs at least one typed property write; this build has no interactive property prompt\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":t... |
+
+## CHSPACE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC626232-DC3A-45E1-B3C8-DF3F79186DE2.htm>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `chspace.move` CHSPACE moves a selected model object into paper space | “在模型空间和图纸空间之间移动对象（CHSPACE）。” | {"command":"CHSPACE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":... |
 
 ## CIRCLE
 
@@ -1854,7 +1865,7 @@ Retrieved: 2026-12-10 · 1/2 pass · 1 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `textedit.command` TEXTEDIT starts a text-edit capture | “编辑选定的多行文字或单行文字对象，或标注对象上的文字。” | {"command":"TEXTEDIT","toolKey":"draw.textedit","points":0,"entityCountBefore":0} |
-| FAIL | `textedit.change` TEXTEDIT replaces the selected text content | “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。 | {"command":"TEXTEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+| FAIL | `textedit.change` TEXTEDIT replaces the selected text content | “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。 | {"command":"TEXTEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
 
 ### Gaps and blocked measurements
 
@@ -1874,6 +1885,414 @@ Observed:
   "command": "TEXTEDIT",
   "commandLine": null,
   "setup": [
+    {
+      "documentLabel": "untitled",
+      "entityCount": 0,
+      "loading": false,
+      "importProgress": null,
+      "openProgress": null,
+      "sceneLoad": {
+        "phase": "complete",
+        "done": 0,
+        "total": 0,
+        "unit": "batches",
+        "complete": true,
+        "paused": false
+      },
+      "documentReady": true,
+      "openSummary": null,
+      "applicationDomain": "cad2d",
+      "visualStyle": "SHADED",
+      "guideStyle": {
+        "color": [
+          51,
+          115,
+          217
+        ],
+        "dashed": true
+      },
+      "bodyEdges": true,
+      "error": null,
+      "canNew": true,
+      "canOpen": false,
+      "canSave": true,
+      "canPlot": true,
+      "canFit": true,
+      "backend": "webgl2",
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "camera": {
+        "center": [
+          0,
+          0
+        ],
+        "scale": 1
+      },
+      "selection": {
+        "count": 0,
+        "empty": true,
+        "rows": [],
+        "mixedKeys": [],
+        "text": null,
+        "text_multiline": false
+      },
+      "layouts": [],
+      "activeSpace": {
+        "kind": "model"
+      },
+      "drawingBom": null,
+      "pendingPrompt": null,
+      "references": [],
+      "blocks": [],
+      "groups": [],
+      "views": [],
+      "sourceSurfaces": [],
+      "levels": [],
+      "images": [],
+      "tool": {
+        "key": "draw.text",
+        "points": 0,
+        "ready": false,
+        "openEnded": false,
+        "awaiting_text": false,
+        "text_prefill": null,
+        "params": {
+          "sides": null,
+          "filletRadius": null,
+          "chamferDistanceA": null,
+          "chamferDistanceB": null,
+          "arrayRows": null,
+          "arrayColumns": null,
+          "arrayRowSpacing": null,
+          "arrayColumnSpacing": null,
+          "arrayItems": null,
+          "arrayFillAngle": null,
+          "arrayRotateItems": null,
+          "alignScale": null,
+          "alignPairs": null,
+          "breakFirstPoint": null,
+          "divideUseBlock": null,
+          "divideAlignBlock": null,
+          "hatchPatternType": null,
+          "hatchPattern": null,
+          "hatchSpacing": null,
+          "hatchAngle": null,
+          "hatchDouble": null,
+          "hatchStyle": null,
+          "hatchGradientKind": null,
+          "hatchGradientAngle": null,
+          "hatchGradientColorA": null,
+          "hatchGradientColorB": null,
+          "textHeight": 2.5,
+          "textRotation": 0,
+          "mtextAttachment": null,
+          "divideSegments": null,
+          "lengthenMode": null,
+          "lengthenValue": null,
+          "scaleTextFactor": null,
+          "dimRotation": null,
+          "polylineWidth": null,
+          "stretchWindow": null,
+          "lineLength": null,
+          "lineAngle": null,
+          "rectWidth": null,
+          "rectHeight": null,
+          "circleRadius": null,
+          "rotateAngle": null,
+          "moveDistance": null,
+          "scaleFactor": null,
+          "offsetDistance": null,
+          "pressPullDistance": null,
+          "extrudeDistance": null
+        }
+      },
+      "hoverPreview": true,
+      "snapEnabled": true,
+      "gridEnabled": false,
+      "snapGridEnabled": false,
+      "snapSpacing": 10,
+      "orthoEnabled": false,
+      "dynMode": 3,
+      "dynamicPrompt": true,
+      "textScreen": false,
+      "traySettings": true,
+      "iblEnabled": true,
+      "snapKind": null,
+      "crosshair": false,
+      "cursorWorld": null,
+      "importCount": 0,
+      "frameCount": 113,
+      "commandLog": [
+        {
+          "sequence": 5,
+          "kind": "command",
+          "command": "TEXT",
+          "code": null,
+          "measurement": null,
+          "point": null
+        }
+      ],
+      "popup": null,
+      "gripDrag": false,
+      "performance": null,
+      "theme": "dark",
+      "view": {
+        "mode": "2d",
+        "projection": "orthographic",
+        "eye": [
+          0,
+          0,
+          1000
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "units": {
+        "lengthFormat": "decimal",
+        "lengthPrecision": 3,
+        "angleFormat": "decimal_degrees",
+        "anglePrecision": 0,
+        "angleBaseDegrees": 0,
+        "angleClockwise": false
+      },
+      "dimStyle": "Standard",
+      "navigation": {
+        "navbarVisible": true,
+        "viewCubeDisplay": 3,
+        "viewCubeIn2d": true,
+        "viewCubeIn3d": true,
+        "orbitSensitivityPercent": 100,
+        "pinchPanDeadzonePx": 8,
+        "pinchZoomDeadzonePx": 8,
+        "pinchSwitchChannel": false
+      },
+      "hostProfile": {
+        "surfaceMode": "dom-canvas",
+        "documentOwner": "wasm",
+        "palettesAvailable": true,
+        "standardViews": [
+          "top",
+          "bottom",
+          "front",
+          "back",
+          "left",
+          "right",
+          "isometric"
+        ],
+        "orbit": true
+      }
+    },
+    {
+      "documentLabel": "untitled",
+      "entityCount": 0,
+      "loading": false,
+      "importProgress": null,
+      "openProgress": null,
+      "sceneLoad": {
+        "phase": "complete",
+        "done": 0,
+        "total": 0,
+        "unit": "batches",
+        "complete": true,
+        "paused": false
+      },
+      "documentReady": true,
+      "openSummary": null,
+      "applicationDomain": "cad2d",
+      "visualStyle": "SHADED",
+      "guideStyle": {
+        "color": [
+          51,
+          115,
+          217
+        ],
+        "dashed": true
+      },
+      "bodyEdges": true,
+      "error": null,
+      "canNew": true,
+      "canOpen": false,
+      "canSave": true,
+      "canPlot": true,
+      "canFit": true,
+      "backend": "webgl2",
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "camera": {
+        "center": [
+          0,
+          0
+        ],
+        "scale": 1
+      },
+      "selection": {
+        "count": 0,
+        "empty": true,
+        "rows": [],
+        "mixedKeys": [],
+        "text": null,
+        "text_multiline": false
+      },
+      "layouts": [],
+      "activeSpace": {
+        "kind": "model"
+      },
+      "drawingBom": null,
+      "pendingPrompt": null,
+      "references": [],
+      "blocks": [],
+      "groups": [],
+      "views": [],
+      "sourceSurfaces": [],
+      "levels": [],
+      "images": [],
+      "tool": {
+        "key": "draw.text",
+        "points": 0,
+        "ready": false,
+        "openEnded": false,
+        "awaiting_text": false,
+        "text_prefill": null,
+        "params": {
+          "sides": null,
+          "filletRadius": null,
+          "chamferDistanceA": null,
+          "chamferDistanceB": null,
+          "arrayRows": null,
+          "arrayColumns": null,
+          "arrayRowSpacing": null,
+          "arrayColumnSpacing": null,
+          "arrayItems": null,
+          "arrayFillAngle": null,
+          "arrayRotateItems": null,
+          "alignScale": null,
+          "alignPairs": null,
+          "breakFirstPoint": null,
+          "divideUseBlock": null,
+          "divideAlignBlock": null,
+          "hatchPatternType": null,
+          "hatchPattern": null,
+          "hatchSpacing": null,
+          "hatchAngle": null,
+          "hatchDouble": null,
+          "hatchStyle": null,
+          "hatchGradientKind": null,
+          "hatchGradientAngle": null,
+          "hatchGradientColorA": null,
+          "hatchGradientColorB": null,
+          "textHeight": 20,
+          "textRotation": 0,
+          "mtextAttachment": null,
+          "divideSegments": null,
+          "lengthenMode": null,
+          "lengthenValue": null,
+          "scaleTextFactor": null,
+          "dimRotation": null,
+          "polylineWidth": null,
+          "stretchWindow": null,
+          "lineLength": null,
+          "lineAngle": null,
+          "rectWidth": null,
+          "rectHeight": null,
+          "circleRadius": null,
+          "rotateAngle": null,
+          "moveDistance": null,
+          "scaleFactor": null,
+          "offsetDistance": null,
+          "pressPullDistance": null,
+          "extrudeDistance": null
+        }
+      },
+      "hoverPreview": true,
+      "snapEnabled": true,
+      "gridEnabled": false,
+      "snapGridEnabled": false,
+      "snapSpacing": 10,
+      "orthoEnabled": false,
+      "dynMode": 3,
+      "dynamicPrompt": true,
+      "textScreen": false,
+      "traySettings": true,
+      "iblEnabled": true,
+      "snapKind": null,
+      "crosshair": false,
+      "cursorWorld": null,
+      "importCount": 0,
+      "frameCount": 132,
+      "commandLog": [
+        {
+          "sequence": 5,
+          "kind": "command",
+          "command": "TEXT",
+          "code": null,
+          "measurement": null,
+          "point": null
+        }
+      ],
+      "popup": null,
+      "gripDrag": false,
+      "performance": null,
+      "theme": "dark",
+      "view": {
+        "mode": "2d",
+        "projection": "orthographic",
+        "eye": [
+          0,
+          0,
+          1000
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ]
+      },
+      "units": {
+        "lengthFormat": "decimal",
+        "lengthPrecision": 3,
+        "angleFormat": "decimal_degrees",
+        "anglePrecision": 0,
+        "angleBaseDegrees": 0,
+        "angleClockwise": false
+      },
+      "dimStyle": "Standard",
+      "navigation": {
+        "navbarVisible": true,
+        "viewCubeDisplay": 3,
+        "viewCubeIn2d": true,
+        "viewCubeIn3d": true,
+        "orbitSensitivityPercent": 100,
+        "pinchPanDeadzonePx": 8,
+        "pinchZoomDeadzonePx": 8,
+        "pinchSwitchChannel": false
+      },
+      "hostProfile": {
+        "surfaceMode": "dom-canvas",
+        "documentOwner": "wasm",
+        "palettesAvailable": true,
+        "standardViews": [
+          "top",
+          "bottom",
+          "front",
+          "back",
+          "left",
+          "right",
+          "isometric"
+        ],
+        "orbit": true
+      }
+    },
     {
       "documentLabel": "untitled",
       "entityCount": 1,
@@ -1957,7 +2376,7 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 121,
+      "frameCount": 142,
       "commandLog": [
         {
           "sequence": 5,

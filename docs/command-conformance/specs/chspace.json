@@ -1,0 +1,177 @@
+{
+  "id": "CHSPACE",
+  "displayName": "CHSPACE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC626232-DC3A-45E1-B3C8-DF3F79186DE2.htm",
+    "title": "Express Tools 参考（CHSPACE）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "chspace.move",
+      "title": "CHSPACE moves a selected model object into paper space",
+      "doc": "“在模型空间和图纸空间之间移动对象（CHSPACE）。”",
+      "check": {
+        "kind": "workflow",
+        "command": "CHSPACE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.35,
+                0.45
+              ],
+              [
+                0.55,
+                0.45
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "sessionCommand": "LAYOUT NEW L1"
+          },
+          {
+            "sessionCommand": "PSPACE"
+          },
+          {
+            "sessionCommand": "MVIEW 0 0 100 100"
+          },
+          {
+            "sessionCommand": "PSPACE"
+          },
+          {
+            "selectEntities": [
+              1
+            ]
+          }
+        ],
+        "sessionCommand": "CHSPACE",
+        "expectedEntityDelta": 0,
+        "postSelectEntities": [
+          1
+        ],
+        "expectSelectionRow": {
+          "key": "space",
+          "value": "paper(1)"
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.35,
+          0.45
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.45
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYOUT NEW L1"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "PSPACE"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "MVIEW 0 0 100 100"
+          }
+        },
+        "wait": 1000
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "PSPACE"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "session": {
+          "command": "cad_select_entities",
+          "args": {
+            "entityIds": [
+              1
+            ]
+          }
+        },
+        "wait": 500
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "CHSPACE"
+          }
+        },
+        "wait": 1000
+      },
+      {
+        "session": {
+          "command": "cad_select_entities",
+          "args": {
+            "entityIds": [
+              1
+            ]
+          }
+        },
+        "wait": 500
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowEquals": {
+            "key": "space",
+            "value": "paper(1)"
+          }
+        }
+      }
+    ]
+  }
+}
