@@ -164,9 +164,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **830 smoke rows, 830 PASS,
-0 FAIL, 0 BLOCKED** (the 173 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 173.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **829 smoke rows, 829 PASS,
+0 FAIL, 0 BLOCKED** (the 174 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 174.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -201,7 +201,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **115 scenarios, 115 PASS, 0 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **116 scenarios, 116 PASS, 0 PARTIAL, 0 BLOCKED**.
 
 All native scenarios now pass. The former `ELLIPSE`/`POINT`/`SPLINE`
 prompt-text gaps are fixed by the named step prompts (the same catalog copy the
@@ -212,7 +212,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 173 commands.**
+**Deep behaviour specs: 174 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -241,10 +241,10 @@ outside this native set are **web-lane only** for now.
   `DRAWVIEW`, `DRAWMODELITEMS`, `DETAILVIEW`, `SECTIONVIEW`, `SETVAR`,
   `RENAME`, `PURGE`, `PSPACE`, `MSPACE`, `GROUPEDIT`, `-GROUP`,
   `LAYOUTMERGE`, `VSCURRENT`, `LAYOUTWIZARD`, `DIMSTYLE`, `-DIMSTYLE`,
-  `TABLESTYLE`, `CHSPACE`, `VPORTS`
+  `TABLESTYLE`, `CHSPACE`, `VPORTS`, `MVSETUP`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 171 full PASS, 2 PARTIAL, 0 BLOCKED.** The two partials are
+**Web baseline: 172 full PASS, 2 PARTIAL, 0 BLOCKED.** The two partials are
 behaviourally measured gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -347,7 +347,11 @@ and native. `TABLESTYLE T1` is observed through the selected table's existing
 `style_name` row (Standard→T1), so no new wire read was needed. `CHSPACE` moves a
 selected model line into paper space and asserts the selection `space` row
 becomes `paper(1)` on web and native. `VPORTS 2 2` creates a 2×2 paper viewport
-grid and asserts `layouts.0.viewportCount = 4`. `TEXTFIT` was
+grid and asserts `layouts.0.viewportCount = 4`; `MVSETUP 2 2 1:100` asserts the
+same count with a scaled grid. `APERTURE <n>` is **not** counted: the set form
+is documented as unimplemented, but the run changes neither
+`cad_settings.apertureSize` nor emits a named refusal, so it is a silent no-op
+and remains explicit debt. `TEXTFIT` was
 measured against the wrong field: the command writes the text **width factor**,
 not the height, so the spec now asserts the rendered canvas change instead of a
 height row. `TEXTEDIT` starts through the session (no completion row) but the

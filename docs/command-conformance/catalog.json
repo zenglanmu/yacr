@@ -6987,7 +6987,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Sets up the specifications of a drawing.",
       "projectNote": "`MVSETUP <rows> <cols> <scale>` 在活动图纸布局建等分视口网格并设比例；非 AutoCAD Standard 配置；无 Align/Create/Options/title-block 提示",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

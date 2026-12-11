@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T10:41:00.594Z",
-  "commit": "f7d198bbcc45258385f2134e3b3001cc0e08b04f",
+  "generatedAt": "2026-12-11T10:49:17.133Z",
+  "commit": "efca4a8fb393ca2ec103cc5e1d365f607bc3a00a",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -99,6 +99,7 @@
       "MSPACE",
       "MTEXT",
       "MVIEW",
+      "MVSETUP",
       "NEWVIEW",
       "OFFSET",
       "ORTHO",
@@ -160,14 +161,14 @@
     ]
   },
   "summary": {
-    "total": 830,
-    "pass": 830,
+    "total": 829,
+    "pass": 829,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 654,
-        "pass": 654,
+        "total": 653,
+        "pass": 653,
         "fail": 0,
         "blocked": 0
       },
@@ -10464,27 +10465,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "MVSETUP",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MVSETUP",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"mvsetup.invalid_argument: MVSETUP needs its typed argument tokens, and the request carried a different payload\")",
-        "mode": "named-refusal"
       },
       "error": null
     },

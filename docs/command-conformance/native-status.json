@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T10:40:03.836Z",
+  "generatedAt": "2026-12-11T10:54:09.705Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -5901,6 +5901,54 @@
           "evidence": {
             "script": "mtext.js",
             "log": "mtext.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "MVSETUP",
+      "displayName": "MVSETUP",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99111111-1111-2222-3333-444444444444.htm",
+        "title": "MVSETUP（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "mvsetup.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "layouts.0.viewportCount": 4
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:layouts.0.viewportCount",
+              "ok": true,
+              "observed": 4
+            }
+          ],
+          "evidence": {
+            "script": "mvsetup.js",
+            "log": "mvsetup.log"
           }
         }
       ]
