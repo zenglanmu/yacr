@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T10:32:49.279Z`
+- Generated: `2026-12-11T10:40:03.836Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -130,6 +130,7 @@
 | TXT2MTXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm> | 1 | 0 | 0 | PASS |
 | UNITS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7A111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | VIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm> | 3 | 0 | 0 | PASS |
+| VPORTS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-97111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | VSCURRENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-92111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 5 | 0 | 0 | PASS |
 
@@ -1389,6 +1390,16 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `view.native.1` | [{"id":"statusEquals:camera.scale","ok":true,"observed":0.5}] |
 | PASS | `view.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:camera.scale","ok":true,"observed":1}] |
 | PASS | `view.native.3` | [{"id":"statusLength:views","ok":true,"observed":0}] |
+
+## VPORTS
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-97111111-1111-2222-3333-444444444444.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `vports.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:layouts.0.viewportCount","ok":true,"observed":4}] |
 
 ## VSCURRENT
 

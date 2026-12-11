@@ -11367,7 +11367,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates multiple viewports in model space or in a layout (paper space).",
       "projectNote": "在活动图纸布局创建等分格视口网格：显式 `rows×cols` 或对称标准配置 `SINGLE`/`2`/`3`/`4`（同一网格助手），一条事务/一步撤销；模型空间按 `vports.paper_space_required` 拒绝（无模型空间视口配置模型）；命名配置按 `vports.named_configuration_not_implemented` 拒绝（无持久化命名视口表，新 `.ymodel` table/minor 不在本切片），非对称标准配置按 `vports.asymmetric_configuration_not_implemented` 拒绝且不近似",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

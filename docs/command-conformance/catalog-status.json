@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T10:33:46.234Z",
-  "commit": "5f39e0df5a6adc297f0ed1e4478dcf4237640402",
+  "generatedAt": "2026-12-11T10:41:00.594Z",
+  "commit": "f7d198bbcc45258385f2134e3b3001cc0e08b04f",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -152,6 +152,7 @@
       "UNGROUP",
       "UNITS",
       "VIEW",
+      "VPORTS",
       "VSCURRENT",
       "WEDGE",
       "WIPEOUT",
@@ -159,14 +160,14 @@
     ]
   },
   "summary": {
-    "total": 831,
-    "pass": 831,
+    "total": 830,
+    "pass": 830,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 655,
-        "pass": 655,
+        "total": 654,
+        "pass": 654,
         "fail": 0,
         "blocked": 0
       },
@@ -17220,27 +17221,6 @@
       },
       "observed": {
         "command": "-VPORTS",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"layout.invalid_payload: the command needs a Layout payload\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "VPORTS",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "VPORTS",
         "expected": "admitted",
         "projectStatus": "部分实现",
         "resetFreshAccepted": true,
