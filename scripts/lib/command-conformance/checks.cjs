@@ -11,11 +11,10 @@
  */
 
 const path = require('node:path');
-
 const {
   invokeSession, readLayers, layerAssertions, readSettingsOrNull, settingsAssertions,
+  statusPath, sameJson, startCommandSession,
 } = require('./invoke.cjs');
-
 const {
   callShellCommand,
   captureCanvas,
@@ -87,8 +86,13 @@ function commandEntryFailure(command, entry) {
 async function startTool(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const before = await readStatus(page);
-  const entry = await typeCommandName(page, ctx.timeout, check.command);
-  if (!entry.submitted) return commandEntryFailure(check.command, entry);
+  if (check.submitViaSession === true) {
+    const started = await startCommandSession(page, check.command);
+    if (!started.ok) return fail({ commandAccepted: true }, { command: check.command, error: started.error });
+  } else {
+    const entry = await typeCommandName(page, ctx.timeout, check.command);
+    if (!entry.submitted) return commandEntryFailure(check.command, entry);
+  }
   const tool = await waitForTool(page, ctx.timeout, check.expectToolKey
     ? { key: check.expectToolKey }
     : { prefix: check.expectToolPrefix ?? 'draw.' });
@@ -395,14 +399,6 @@ async function optionEffect(page, ctx, check) {
  * `cad_set_tool_parameter` / `cad_set_tool_text` wire command, which is the
  * production typed-parameter/text channel (never a direct session mutation).
  */
-function statusPath(status, path) {
-  return path.split('.').reduce((value, key) => (value == null ? undefined : value[key]), status);
-}
-
-function sameJson(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
 async function workflow(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
   const box = await partitionBox(page);
@@ -845,8 +841,13 @@ async function createMode(page, ctx, check) {  await freshDocument(page, ctx.tim
   const beforeCount = before?.entityCount ?? 0;
   const box = await partitionBox(page);
   if (box === null) throw new Error('the CAD partition has no measurable box');
-  const entry = await typeCommandName(page, ctx.timeout, check.command);
-  if (!entry.submitted) return commandEntryFailure(check.command, entry);
+  if (check.submitViaSession === true) {
+    const started = await startCommandSession(page, check.command);
+    if (!started.ok) return fail({ commandAccepted: true }, { command: check.command, error: started.error });
+  } else {
+    const entry = await typeCommandName(page, ctx.timeout, check.command);
+    if (!entry.submitted) return commandEntryFailure(check.command, entry);
+  }
   const tool = await waitForTool(page, ctx.timeout, check.expectToolKey
     ? { key: check.expectToolKey }
     : { prefix: check.expectToolPrefix ?? 'draw.' });

@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T09:40:22.796Z`
-- Commit: `3ab38513785170c126153f61aceee7007dccd0e5`
+- Generated: `2026-12-11T09:51:20.827Z`
+- Commit: `3da9920a8027c63ea194b697cbc4bce237dfd8c9`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -169,8 +169,8 @@
 | TCOUNT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm> | 1 | 0 | 0 | PASS |
 | TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 3 | 1 | 0 | PARTIAL |
 | TEXTALIGN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC1BE498-4908-434E-8FDA-0DE87E05EA15.htm> | 1 | 0 | 0 | PASS |
-| TEXTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm> | 0 | 2 | 0 | FAIL |
-| TEXTFIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm> | 0 | 1 | 0 | FAIL |
+| TEXTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm> | 1 | 1 | 0 | PARTIAL |
+| TEXTFIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm> | 1 | 0 | 0 | PASS |
 | TEXTMASK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C16E8C64-1DB8-4706-A44D-3C5E0655540D.htm> | 1 | 0 | 0 | PASS |
 | TEXTUNMASK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C59A6D3D-C666-42A2-98A4-F856BB2D4A1F.htm> | 1 | 0 | 0 | PASS |
 | TJUST | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-41833749-A62B-4696-BF9C-80538DC25485.htm> | 1 | 0 | 0 | PASS |
@@ -2121,35 +2121,15 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm>
 
-Retrieved: 2026-12-10 · 0/2 pass · 2 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 1/2 pass · 1 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| FAIL | `textedit.command` TEXTEDIT starts a text-edit capture | “编辑选定的多行文字或单行文字对象，或标注对象上的文字。” | {"command":"TEXTEDIT","mode":"command-line-entry","submitted":false,"completionRows":[],"note":"the command line has no exact completion row for this name; Enter would submit a different command"} |
+| PASS | `textedit.command` TEXTEDIT starts a text-edit capture | “编辑选定的多行文字或单行文字对象，或标注对象上的文字。” | {"command":"TEXTEDIT","toolKey":"draw.textedit","points":0,"entityCountBefore":0} |
 | FAIL | `textedit.change` TEXTEDIT replaces the selected text content | “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。 | {"command":"TEXTEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
 
 ### Gaps and blocked measurements
 
-#### FAIL `textedit.command` — TEXTEDIT starts a text-edit capture
-
-Official-document basis: “编辑选定的多行文字或单行文字对象，或标注对象上的文字。”
-
-Expected:
-```json
-{
-  "commandOffered": true
-}
-```
-Observed:
-```json
-{
-  "command": "TEXTEDIT",
-  "mode": "command-line-entry",
-  "submitted": false,
-  "completionRows": [],
-  "note": "the command line has no exact completion row for this name; Enter would submit a different command"
-}
-```
 #### FAIL `textedit.change` — TEXTEDIT replaces the selected text content
 
 Official-document basis: “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。
@@ -2249,10 +2229,10 @@ Observed:
         0
       ],
       "importCount": 0,
-      "frameCount": 196,
+      "frameCount": 121,
       "commandLog": [
         {
-          "sequence": 4,
+          "sequence": 5,
           "kind": "command",
           "command": "TEXT",
           "code": null,
@@ -2291,6 +2271,7 @@ Observed:
         "angleBaseDegrees": 0,
         "angleClockwise": false
       },
+      "dimStyle": "Standard",
       "navigation": {
         "navbarVisible": true,
         "viewCubeDisplay": 3,
@@ -2332,366 +2313,12 @@ Observed:
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm>
 
-Retrieved: 2026-12-10 · 0/1 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
-| FAIL | `textfit.apply` TEXTFIT changes the selected text height for a target width | “TEXTFIT <目标宽度> 只按估算宽度（字高 x 字符数）调整字高”。 | {"command":"TEXTFIT","commandLine":"TEXTFIT 20","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":tru... |
+| PASS | `textfit.apply` TEXTFIT changes the selected text width factor for a target width | “TEXTFIT <目标宽度> 按估算宽度调整字宽（width factor）。” | {"command":"TEXTFIT","commandLine":"TEXTFIT 20","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":tru... |
 
-### Gaps and blocked measurements
-
-#### FAIL `textfit.apply` — TEXTFIT changes the selected text height for a target width
-
-Official-document basis: “TEXTFIT <目标宽度> 只按估算宽度（字高 x 字符数）调整字高”。
-
-Expected:
-```json
-{
-  "command": "TEXTFIT",
-  "entityDelta": 0,
-  "toolEnds": true
-}
-```
-Observed:
-```json
-{
-  "command": "TEXTFIT",
-  "commandLine": "TEXTFIT 20",
-  "setup": [
-    {
-      "documentLabel": "untitled",
-      "entityCount": 1,
-      "loading": false,
-      "importProgress": null,
-      "openProgress": null,
-      "sceneLoad": {
-        "phase": "preparing",
-        "done": 0,
-        "total": 0,
-        "unit": "batches",
-        "complete": false,
-        "paused": false
-      },
-      "documentReady": true,
-      "openSummary": null,
-      "applicationDomain": "cad2d",
-      "visualStyle": "SHADED",
-      "guideStyle": {
-        "color": [
-          51,
-          115,
-          217
-        ],
-        "dashed": true
-      },
-      "bodyEdges": true,
-      "error": null,
-      "canNew": true,
-      "canOpen": false,
-      "canSave": true,
-      "canPlot": true,
-      "canFit": true,
-      "backend": "webgl2",
-      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-      "camera": {
-        "center": [
-          0,
-          0
-        ],
-        "scale": 1
-      },
-      "selection": {
-        "count": 1,
-        "empty": false,
-        "rows": [
-          {
-            "key": "id",
-            "value": "1",
-            "group": "entity",
-            "mixed": false,
-            "editable": false,
-            "kind": "text",
-            "options": []
-          },
-          {
-            "key": "handle",
-            "value": "none",
-            "group": "entity",
-            "mixed": false,
-            "editable": false,
-            "kind": "text",
-            "options": []
-          },
-          {
-            "key": "type",
-            "value": "AcDbText",
-            "group": "entity",
-            "mixed": false,
-            "editable": false,
-            "kind": "text",
-            "options": []
-          },
-          {
-            "key": "layer",
-            "value": "0 (0)",
-            "group": "entity",
-            "mixed": false,
-            "editable": true,
-            "kind": "enum",
-            "options": [
-              "0"
-            ]
-          },
-          {
-            "key": "space",
-            "value": "model",
-            "group": "entity",
-            "mixed": false,
-            "editable": false,
-            "kind": "enum",
-            "options": []
-          },
-          {
-            "key": "draw_order",
-            "value": "0",
-            "group": "entity",
-            "mixed": false,
-            "editable": false,
-            "kind": "number",
-            "options": []
-          },
-          {
-            "key": "text",
-            "value": "hello",
-            "group": "text",
-            "mixed": false,
-            "editable": false,
-            "kind": "text",
-            "options": []
-          },
-          {
-            "key": "position",
-            "value": "-128.000000, 17.356262, 0.000000",
-            "group": "geometry",
-            "mixed": false,
-            "editable": false,
-            "kind": "text",
-            "options": []
-          },
-          {
-            "key": "height",
-            "value": "2.500000",
-            "group": "text",
-            "mixed": false,
-            "editable": false,
-            "kind": "number",
-            "options": []
-          },
-          {
-            "key": "font",
-            "value": "unknown",
-            "group": "text",
-            "mixed": false,
-            "editable": false,
-            "kind": "text",
-            "options": []
-          },
-          {
-            "key": "color",
-            "value": "ByLayer",
-            "group": "display",
-            "mixed": false,
-            "editable": true,
-            "kind": "text",
-            "options": []
-          },
-          {
-            "key": "linetype",
-            "value": "ByLayer",
-            "group": "display",
-            "mixed": false,
-            "editable": true,
-            "kind": "enum",
-            "options": [
-              "ByBlock",
-              "ByLayer"
-            ]
-          },
-          {
-            "key": "lineweight",
-            "value": "ByLayer",
-            "group": "display",
-            "mixed": false,
-            "editable": true,
-            "kind": "enum",
-            "options": [
-              "0.00",
-              "0.05",
-              "0.09",
-              "0.13",
-              "0.15",
-              "0.18",
-              "0.20",
-              "0.25",
-              "0.30",
-              "0.35",
-              "0.40",
-              "0.50",
-              "0.53",
-              "0.60",
-              "0.70",
-              "0.80",
-              "0.90",
-              "1.00",
-              "1.06",
-              "1.20",
-              "1.40",
-              "1.58",
-              "2.00",
-              "2.11",
-              "ByBlock",
-              "ByLayer",
-              "Default"
-            ]
-          },
-          {
-            "key": "transparency",
-            "value": "ByLayer",
-            "group": "display",
-            "mixed": false,
-            "editable": true,
-            "kind": "number",
-            "options": []
-          }
-        ],
-        "mixedKeys": [],
-        "text": "hello",
-        "text_multiline": false
-      },
-      "layouts": [],
-      "activeSpace": {
-        "kind": "model"
-      },
-      "drawingBom": null,
-      "pendingPrompt": null,
-      "references": [],
-      "blocks": [],
-      "groups": [],
-      "views": [],
-      "sourceSurfaces": [],
-      "levels": [],
-      "images": [],
-      "tool": null,
-      "hoverPreview": true,
-      "snapEnabled": true,
-      "gridEnabled": false,
-      "snapGridEnabled": false,
-      "snapSpacing": 10,
-      "orthoEnabled": false,
-      "dynMode": 3,
-      "dynamicPrompt": true,
-      "textScreen": false,
-      "traySettings": true,
-      "iblEnabled": true,
-      "snapKind": null,
-      "crosshair": false,
-      "cursorWorld": null,
-      "importCount": 0,
-      "frameCount": 115,
-      "commandLog": [
-        {
-          "sequence": 2,
-          "kind": "command",
-          "command": "TEXT",
-          "code": null,
-          "measurement": null,
-          "point": null
-        },
-        {
-          "sequence": 3,
-          "kind": "command",
-          "command": "SELECTALL",
-          "code": null,
-          "measurement": null,
-          "point": null
-        }
-      ],
-      "popup": null,
-      "gripDrag": false,
-      "performance": null,
-      "theme": "dark",
-      "view": {
-        "mode": "2d",
-        "projection": "orthographic",
-        "eye": [
-          0,
-          0,
-          1000
-        ],
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "up": [
-          0,
-          1,
-          0
-        ]
-      },
-      "units": {
-        "lengthFormat": "decimal",
-        "lengthPrecision": 3,
-        "angleFormat": "decimal_degrees",
-        "anglePrecision": 0,
-        "angleBaseDegrees": 0,
-        "angleClockwise": false
-      },
-      "navigation": {
-        "navbarVisible": true,
-        "viewCubeDisplay": 3,
-        "viewCubeIn2d": true,
-        "viewCubeIn3d": true,
-        "orbitSensitivityPercent": 100,
-        "pinchPanDeadzonePx": 8,
-        "pinchZoomDeadzonePx": 8,
-        "pinchSwitchChannel": false
-      },
-      "hostProfile": {
-        "surfaceMode": "dom-canvas",
-        "documentOwner": "wasm",
-        "palettesAvailable": true,
-        "standardViews": [
-          "top",
-          "bottom",
-          "front",
-          "back",
-          "left",
-          "right",
-          "isometric"
-        ],
-        "orbit": true
-      }
-    }
-  ],
-  "parameters": {},
-  "entityCountBefore": 1,
-  "entityCountAfter": 1,
-  "entityDelta": 0,
-  "toolAfter": null,
-  "selectionCount": 1,
-  "alerts": [
-    "flags.unresolved: 1"
-  ],
-  "rowBefore": "2.500000",
-  "rowAfter": "2.500000",
-  "selectionRowBefore": null,
-  "selectionRowAfter": null,
-  "statusBefore": {},
-  "statusAfter": {},
-  "groupCount": 0
-}
-```
 ## TEXTMASK
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C16E8C64-1DB8-4706-A44D-3C5E0655540D.htm>

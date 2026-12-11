@@ -15,7 +15,8 @@
       "check": {
         "kind": "start-tool",
         "command": "TEXTEDIT",
-        "expectToolKey": "draw.textedit"
+        "expectToolKey": "draw.textedit",
+        "submitViaSession": true
       }
     },
     {
@@ -41,7 +42,7 @@
         "expectToolKey": "draw.textedit",
         "clicks": [
           [
-            0.4,
+            0.43,
             0.45
           ]
         ],

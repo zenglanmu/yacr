@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T09:40:22.796Z",
-  "commit": "3ab38513785170c126153f61aceee7007dccd0e5",
+  "generatedAt": "2026-12-11T09:51:20.827Z",
+  "commit": "3da9920a8027c63ea194b697cbc4bce237dfd8c9",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -84509,18 +84509,18 @@
           "check": {
             "kind": "start-tool",
             "command": "TEXTEDIT",
-            "expectToolKey": "draw.textedit"
+            "expectToolKey": "draw.textedit",
+            "submitViaSession": true
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
-            "commandOffered": true
+            "toolKey": "draw.textedit"
           },
           "observed": {
             "command": "TEXTEDIT",
-            "mode": "command-line-entry",
-            "submitted": false,
-            "completionRows": [],
-            "note": "the command line has no exact completion row for this name; Enter would submit a different command"
+            "toolKey": "draw.textedit",
+            "points": 0,
+            "entityCountBefore": 0
           },
           "evidence": null
         },
@@ -84547,7 +84547,7 @@
             "expectToolKey": "draw.textedit",
             "clicks": [
               [
-                0.4,
+                0.43,
                 0.45
               ]
             ],
@@ -84649,10 +84649,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 196,
+                "frameCount": 121,
                 "commandLog": [
                   {
-                    "sequence": 4,
+                    "sequence": 5,
                     "kind": "command",
                     "command": "TEXT",
                     "code": null,
@@ -84691,6 +84691,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -84751,8 +84752,8 @@
       "requirements": [
         {
           "id": "textfit.apply",
-          "title": "TEXTFIT changes the selected text height for a target width",
-          "doc": "“TEXTFIT <目标宽度> 只按估算宽度（字高 x 字符数）调整字高”。",
+          "title": "TEXTFIT changes the selected text width factor for a target width",
+          "doc": "“TEXTFIT <目标宽度> 按估算宽度调整字宽（width factor）。”",
           "check": {
             "kind": "workflow",
             "command": "TEXTFIT",
@@ -84774,9 +84775,10 @@
             "expectedEntityDelta": 0,
             "expectTool": "none",
             "commandLine": "TEXTFIT 20",
-            "expectEntityRowChanged": "height"
+            "expectCanvasChanged": true,
+            "minChangedPixels": 20
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "command": "TEXTFIT",
             "entityDelta": 0,
@@ -85025,7 +85027,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 115,
+                "frameCount": 130,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -85075,6 +85077,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -85109,15 +85112,92 @@
             "toolAfter": null,
             "selectionCount": 1,
             "alerts": [
-              "flags.unresolved: 1"
+              "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"
             ],
-            "rowBefore": "2.500000",
-            "rowAfter": "2.500000",
+            "rowBefore": null,
+            "rowAfter": null,
             "selectionRowBefore": null,
             "selectionRowAfter": null,
             "statusBefore": {},
             "statusAfter": {},
-            "groupCount": 0
+            "groupCount": 0,
+            "canvas": {
+              "ok": true,
+              "width": 1280,
+              "height": 539,
+              "changedPixels": 390,
+              "saturatedPixels": 44,
+              "redPixels": 0,
+              "redShare": 0,
+              "mean": {
+                "r": 72,
+                "g": 145,
+                "b": 176
+              },
+              "samples": [
+                [
+                  34,
+                  74,
+                  92
+                ],
+                [
+                  24,
+                  57,
+                  71
+                ],
+                [
+                  24,
+                  57,
+                  71
+                ],
+                [
+                  24,
+                  57,
+                  71
+                ],
+                [
+                  24,
+                  57,
+                  71
+                ],
+                [
+                  34,
+                  75,
+                  92
+                ],
+                [
+                  64,
+                  129,
+                  158
+                ],
+                [
+                  107,
+                  210,
+                  254
+                ],
+                [
+                  105,
+                  205,
+                  248
+                ],
+                [
+                  105,
+                  205,
+                  248
+                ],
+                [
+                  105,
+                  205,
+                  248
+                ],
+                [
+                  105,
+                  205,
+                  248
+                ]
+              ],
+              "minChangedPixels": 20
+            }
           },
           "evidence": null
         }
@@ -93655,20 +93735,20 @@
       "displayName": "TEXTEDIT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm",
       "total": 2,
-      "pass": 0,
-      "fail": 2,
+      "pass": 1,
+      "fail": 1,
       "blocked": 0,
-      "verdict": "fail"
+      "verdict": "partial"
     },
     {
       "id": "TEXTFIT",
       "displayName": "TEXTFIT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm",
       "total": 1,
-      "pass": 0,
-      "fail": 1,
+      "pass": 1,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "fail"
+      "verdict": "pass"
     },
     {
       "id": "TEXTMASK",

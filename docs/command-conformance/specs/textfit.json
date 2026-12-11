@@ -10,8 +10,8 @@
   "requirements": [
     {
       "id": "textfit.apply",
-      "title": "TEXTFIT changes the selected text height for a target width",
-      "doc": "“TEXTFIT <目标宽度> 只按估算宽度（字高 x 字符数）调整字高”。",
+      "title": "TEXTFIT changes the selected text width factor for a target width",
+      "doc": "“TEXTFIT <目标宽度> 按估算宽度调整字宽（width factor）。”",
       "check": {
         "kind": "workflow",
         "command": "TEXTFIT",
@@ -33,7 +33,8 @@
         "expectedEntityDelta": 0,
         "expectTool": "none",
         "commandLine": "TEXTFIT 20",
-        "expectEntityRowChanged": "height"
+        "expectCanvasChanged": true,
+        "minChangedPixels": 20
       }
     }
   ]

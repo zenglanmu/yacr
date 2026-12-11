@@ -94,6 +94,23 @@ const settingsOrNull = async (page, observed) => {
   return null;
 };
 
+/// Resolve a dotted path on a status-shaped object.
+function statusPath(status, path) {
+  return path.split('.').reduce((value, key) => (value == null ? undefined : value[key]), status);
+}
+
+/// Structural JSON equality for status values.
+function sameJson(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/// Start one named command through the session (used when the command line
+/// has no exact completion row) and report whether it was admitted.
+async function startCommandSession(page, command) {
+  const result = await invokeSession(page, 'cad_command', { command });
+  return { ok: result.ok && result.value?.accepted === true, error: result.error ?? null };
+}
+
 module.exports = {
   invokeSession,
   readLayers,
@@ -101,4 +118,7 @@ module.exports = {
   readSettings,
   readSettingsOrNull: settingsOrNull,
   settingsAssertions,
+  statusPath,
+  sameJson,
+  startCommandSession,
 };

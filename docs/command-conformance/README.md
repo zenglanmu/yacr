@@ -248,7 +248,7 @@ outside this native set are **web-lane only** for now.
   `TABLESTYLE`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 160 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 161 full PASS, 10 PARTIAL, 0 BLOCKED.** The ten partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -262,8 +262,7 @@ behaviourally measured prompt/method gaps; their creation checks pass:
 | `SPLINE` | PARTIAL 3/2 | no first/next fit-point prompt |
 | `TEXT` | PARTIAL 3/1 | no height prompt after the insertion point |
 | `TRIM` | PARTIAL 2/1 | prompt is only `Trim` |
-| `TEXTEDIT` | PARTIAL 0/2 | command line has no exact completion row; the router-side edit cannot be measured through the chrome |
-| `TEXTFIT` | PARTIAL 0/1 | selected text reports `flags.unresolved: 1`; the height does not change |
+| `TEXTEDIT` | PARTIAL 1/2 | the tool starts through the session, but the change pick still reports `tool.text_points_incomplete` |
 
 `ATTDEF` now passes on a blank document: `New` installs the documented
 `STANDARD` text style (`StyleId(0)`) in the blank STYLE table, so the write-path
@@ -357,7 +356,11 @@ asserts a real `visualStyle` change (SHADED→WIREFRAME) on web and native;
 `CadStatus` gained an additive `dimStyle` key; `DIMSTYLE NEW/RENAME/SET` and
 `-DIMSTYLE SET` assert the real current-style name (Standard→D1→D2→D1) on web
 and native. `TABLESTYLE T1` is observed through the selected table's existing
-`style_name` row (Standard→T1), so no new wire read was needed. The `-LAYER` spec covers NEW, SET,
+`style_name` row (Standard→T1), so no new wire read was needed. `TEXTFIT` was
+measured against the wrong field: the command writes the text **width factor**,
+not the height, so the spec now asserts the rendered canvas change instead of a
+height row. `TEXTEDIT` starts through the session (no completion row) but the
+change pick still fails, so it stays PARTIAL 1/2. The `-LAYER` spec covers NEW, SET,
 COLOR, LWEIGHT, PLOT and RENAME against `cad_layers`, including the renamed
 layer's preserved colour/lineweight/plot flags. `LAYWALK` shows the named layer
 and hides the rest, `LAYON` clears the `LAYOFF` override, and `NEWSHEET` appends
