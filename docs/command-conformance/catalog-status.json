@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T08:07:41.912Z",
-  "commit": "0955cec85017ed928e8718cf321e6970b15561de",
+  "generatedAt": "2026-12-11T08:22:01.970Z",
+  "commit": "f62c9d2ab584d0f7d19b3ee27470ac891205e41d",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -91,6 +91,7 @@
       "MLEADEREDIT",
       "MLINE",
       "MOVE",
+      "MSPACE",
       "MTEXT",
       "MVIEW",
       "NEWVIEW",
@@ -102,6 +103,7 @@
       "PLINE",
       "POINT",
       "POLYGON",
+      "PSPACE",
       "PURGE",
       "QDIM",
       "QLEADER",
@@ -150,20 +152,20 @@
     ]
   },
   "summary": {
-    "total": 840,
-    "pass": 840,
+    "total": 838,
+    "pass": 838,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 657,
-        "pass": 657,
+        "total": 656,
+        "pass": 656,
         "fail": 0,
         "blocked": 0
       },
       "完整实现": {
-        "total": 119,
-        "pass": 119,
+        "total": 118,
+        "pass": 118,
         "fail": 0,
         "blocked": 0
       },
@@ -10482,26 +10484,6 @@
       "error": null
     },
     {
-      "id": "MSPACE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "MSPACE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
-      },
-      "error": null
-    },
-    {
       "id": "MSTRETCH",
       "projectStatus": "完整实现",
       "chromeLocal": false,
@@ -12593,26 +12575,6 @@
         "answer": null,
         "error": "psout.unsupported: PostScript output is not implemented; use PLOT for SVG/PDF",
         "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "PSPACE",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true
-      },
-      "observed": {
-        "command": "PSPACE",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": true,
-        "answer": "{\"accepted\":true}",
-        "error": null,
-        "mode": "accepted"
       },
       "error": null
     },

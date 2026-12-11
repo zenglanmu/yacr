@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T08:15:42.554Z`
+- Generated: `2026-12-11T08:20:31.552Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -86,6 +86,7 @@
 | MLEADEREDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9B157447-A952-42A2-AF68-98CC7B6F12FD.htm> | 1 | 0 | 0 | PASS |
 | MLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm> | 1 | 0 | 0 | PASS |
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 3 | 0 | 0 | PASS |
+| MSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-90111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
 | NEWSHEET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F222222-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 1 | 0 | 0 | PASS |
@@ -94,6 +95,7 @@
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 1 | 0 | PARTIAL |
 | POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 5 | 0 | 0 | PASS |
+| PSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | PURGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | QLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5FEC133A-5EBD-4EFA-9E44-771E85480DAD.htm> | 1 | 0 | 0 | PASS |
 | RAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm> | 5 | 0 | 0 | PASS |
@@ -904,6 +906,17 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `move.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.move"}] |
 | PASS | `move.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-370.599976, 116.960007, 0.000000","after":"55.999571, 29.555373, 0.000000"}}] |
 
+## MSPACE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-90111111-1111-2222-3333-444444444444.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `mspace.native.1` | [{"id":"statusEquals:activeSpace.kind","ok":true,"observed":"paper"}] |
+| PASS | `mspace.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:activeSpace.kind","ok":true,"observed":"model"}] |
+
 ## MTEXT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm>
@@ -1025,6 +1038,17 @@ Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
 | PASS | `polygon.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `polygon.native.4` | [{"id":"points","ok":true,"observed":2}] |
 | PASS | `polygon.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## PSPACE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `pspace.native.1` | [{"id":"statusEquals:activeSpace.kind","ok":true,"observed":"model"}] |
+| PASS | `pspace.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:activeSpace.kind","ok":true,"observed":"paper"}] |
 
 ## PURGE
 

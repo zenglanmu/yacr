@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T08:15:42.554Z",
+  "generatedAt": "2026-12-11T08:20:31.552Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -5241,6 +5241,74 @@
       ]
     },
     {
+      "id": "MSPACE",
+      "displayName": "MSPACE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-90111111-1111-2222-3333-444444444444.htm",
+        "title": "MSPACE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "mspace.native.1",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "activeSpace.kind": "paper"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:activeSpace.kind",
+              "ok": true,
+              "observed": "paper"
+            }
+          ],
+          "evidence": {
+            "script": "mspace.js",
+            "log": "mspace.log"
+          }
+        },
+        {
+          "id": "mspace.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "activeSpace.kind": "model"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:activeSpace.kind",
+              "ok": true,
+              "observed": "model"
+            }
+          ],
+          "evidence": {
+            "script": "mspace.js",
+            "log": "mspace.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "MTEXT",
       "displayName": "MTEXT",
       "official": {
@@ -5938,6 +6006,74 @@
           "evidence": {
             "script": "polygon.js",
             "log": "polygon.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PSPACE",
+      "displayName": "PSPACE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm",
+        "title": "PSPACE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "pspace.native.1",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "activeSpace.kind": "model"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:activeSpace.kind",
+              "ok": true,
+              "observed": "model"
+            }
+          ],
+          "evidence": {
+            "script": "pspace.js",
+            "log": "pspace.log"
+          }
+        },
+        {
+          "id": "pspace.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "activeSpace.kind": "paper"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:activeSpace.kind",
+              "ok": true,
+              "observed": "paper"
+            }
+          ],
+          "evidence": {
+            "script": "pspace.js",
+            "log": "pspace.log"
           }
         }
       ]

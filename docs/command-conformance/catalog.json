@@ -6903,7 +6903,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "In a layout, switches from paper space to model space in a layout viewport.",
       "projectNote": "复用 `MODEL`/`SPACE` 会话路径切到模型空间；仅会话状态，已在该空间为 `mspace.noop`，不写库。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8187,7 +8187,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "In a layout, switches from model space in a layout viewport to paper space.",
       "projectNote": "复用同一 `switch_space_command` 路径，不写库/不升修订/不入历史、不动 `CVPORT` 标记；无图纸布局 `pspace.no_layout`；**已在图纸空间时是 `pspace.noop`**（保留活动布局与相机，位级不变）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

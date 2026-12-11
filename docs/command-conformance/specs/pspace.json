@@ -1,0 +1,93 @@
+{
+  "id": "PSPACE",
+  "displayName": "PSPACE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm",
+    "title": "PSPACE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "pspace.paper",
+      "title": "“从模型空间切换到图纸空间。”",
+      "doc": "“从模型空间切换到图纸空间。”",
+      "check": {
+        "kind": "workflow",
+        "command": "PSPACE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "LAYOUT NEW L1"
+          },
+          {
+            "sessionCommand": "MSPACE"
+          }
+        ],
+        "sessionCommand": "PSPACE",
+        "expectedEntityDelta": 0,
+        "expectStatus": {
+          "activeSpace.kind": "paper"
+        },
+        "expectStatusChanged": [
+          "activeSpace"
+        ]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYOUT NEW L1"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "MSPACE"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "activeSpace.kind": "model"
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "PSPACE"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "activeSpace.kind": "paper"
+          }
+        }
+      }
+    ]
+  }
+}
