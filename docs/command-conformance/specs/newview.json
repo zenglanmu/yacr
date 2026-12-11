@@ -23,6 +23,25 @@
           "views": 1
         }
       }
+    },
+    {
+      "id": "newview.window",
+      "title": "NEWVIEW WINDOW saves a named view from a rectangle",
+      "doc": "“从矩形窗口保存（NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>）。”",
+      "check": {
+        "kind": "workflow",
+        "command": "NEWVIEW",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "NEWVIEW WINDOW V2 0 0 100 100",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "views"
+        ],
+        "expectStatusLength": {
+          "views": 1
+        }
+      }
     }
   ],
   "native": {
@@ -35,7 +54,37 @@
         "resetBase": true
       },
       {
-        "command": "NEWVIEW V1",
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "NEWVIEW V1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusLength": {
+            "views": 1
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "NEWVIEW WINDOW V2 0 0 100 100"
+          }
+        },
         "wait": 900
       },
       {

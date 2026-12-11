@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T08:41:08.860Z`
+- Generated: `2026-12-11T08:46:05.654Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -26,6 +26,7 @@
 | CENTERMARK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 9 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 3 | 0 | 0 | PASS |
+| -GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | -LAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm> | 6 | 0 | 0 | PASS |
 | DATUMAXIS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DATUMPLANE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -90,7 +91,7 @@
 | MSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-90111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
 | NEWSHEET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F222222-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 1 | 0 | 0 | PASS |
+| NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 2 | 0 | 0 | PASS |
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 3 | 0 | 0 | PASS |
 | PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 2 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
@@ -122,6 +123,7 @@
 | TSCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm> | 2 | 0 | 0 | PASS |
 | TXT2MTXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm> | 1 | 0 | 0 | PASS |
 | UNITS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7A111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
+| VIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm> | 3 | 0 | 0 | PASS |
 | XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 5 | 0 | 0 | PASS |
 
 ## ARC
@@ -218,6 +220,16 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `copy.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `copy.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.copy"}] |
 | PASS | `copy.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":2}}] |
+
+## -GROUP
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dash_group.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":2,"after":2}},{"id":"groupCount","ok":true,"observed":[{"name":"G1","memberCount":2,"members":[{"entityId":"1","instancePath":[]},{"entityId":"2","instancePath":[]}]}]},{"id":"statusLength:groups","ok":true,"observed":1}] |
 
 ## -LAYER
 
@@ -956,11 +968,12 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm>
 
-Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `newview.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusLength:views","ok":true,"observed":1}] |
+| PASS | `newview.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusLength:views","ok":true,"observed":1}] |
 
 ## OFFSET
 
@@ -1367,6 +1380,18 @@ Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `units.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:units.lengthFormat","ok":true,"observed":"scientific"}] |
 | PASS | `units.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:units.angleFormat","ok":true,"observed":"radians"},{"id":"statusEquals:units.anglePrecision","ok":true,"observed":2}] |
+
+## VIEW
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm>
+
+Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `view.native.1` | [{"id":"statusEquals:camera.scale","ok":true,"observed":0.5}] |
+| PASS | `view.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:camera.scale","ok":true,"observed":1}] |
+| PASS | `view.native.3` | [{"id":"statusLength:views","ok":true,"observed":0}] |
 
 ## XLINE
 

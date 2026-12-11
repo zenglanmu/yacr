@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T08:29:28.709Z`
-- Commit: `9e601e2d06f4c437dba8442c96b6dea04f4d73e5`
+- Generated: `2026-12-11T08:45:40.675Z`
+- Commit: `b4b951dcb9ce82a2419f84682cb112fb8f56d70f`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -45,6 +45,7 @@
 | CONE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm> | 1 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 1 | 0 | 0 | PASS |
 | CYLINDER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81157F00-D5A5-4307-AD0C-4332066DE2AE.htm> | 1 | 0 | 0 | PASS |
+| -GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | -LAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm> | 6 | 0 | 0 | PASS |
 | DATUMAXIS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DATUMPLANE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -125,7 +126,7 @@
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
 | MVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-731B2752-B9E2-443E-816A-9B4851296455.htm> | 1 | 0 | 0 | PASS |
 | NEWSHEET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F222222-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 1 | 0 | 0 | PASS |
+| NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 2 | 0 | 0 | PASS |
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 1 | 0 | 0 | PASS |
 | ORTHO | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-128AC5D7-72B0-498F-958D-7F619A73EC5F.htm> | 1 | 0 | 0 | PASS |
 | OVERKILL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44B9ECFC-752C-4CC5-9DA3-84DBF3B17CA6.htm> | 1 | 0 | 0 | PASS |
@@ -177,7 +178,7 @@
 | TXTEXP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80BE94B9-2ECE-438E-AEF8-984F7D27E0F9.htm> | 1 | 0 | 0 | PASS |
 | UNGROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | UNITS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7A111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
-| VIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm> | 2 | 0 | 0 | PASS |
+| VIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm> | 3 | 0 | 0 | PASS |
 | WEDGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm> | 1 | 0 | 0 | PASS |
 | WIPEOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm> | 3 | 0 | 0 | PASS |
 | XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 4 | 0 | 0 | PASS |
@@ -503,6 +504,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `cylinder.payload` CYLINDER refuses the bare chrome line without a payload | “创建三维实体圆柱体 ... 使用圆心、半径上的一点和表示高度的一点”。本构建的圆柱体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"CYLINDER","pattern":"cylinder\\.requires_points","error":"InvalidInput(\"cylinder.requires_points: CYLINDER takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"cylinder.requires_points: CYLINDER takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"too... |
+
+## -GROUP
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dashgroup.create` -GROUP CREATE stores the selection as a group | “创建和管理已保存的对象集（称为编组）。” | {"command":"-GROUP","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
 
 ## -LAYER
 
@@ -1491,11 +1502,12 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm>
 
-Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `newview.save` NEWVIEW saves a named view from the current display | “Saves a new, named view from the display in the current viewport, or by defining a rectangular window.” | {"command":"NEWVIEW","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
+| PASS | `newview.window` NEWVIEW WINDOW saves a named view from a rectangle | “从矩形窗口保存（NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>）。” | {"command":"NEWVIEW","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"views":[]},"statusAfter":{"views":[{"name":"V2","is3d":false,"space":"model"}]},"groupCount":0} |
 
 ## OFFSET
 
@@ -2772,12 +2784,13 @@ Retrieved: 2026-12-11 · 2/2 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm>
 
-Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `view.apply` VIEW applies its documented view/state change | “保存和恢复命名模型空间视图、布局视图和预设视图。” | {"command":"VIEW","commandLine":"VIEW SAVE V1","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
 | PASS | `view.delete` VIEW DELETE removes a saved named view | “保存、恢复、列出或删除仅存在于会话的命名视图。” | {"command":"VIEW","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nul... |
+| PASS | `view.restore` VIEW RESTORE restores the saved camera | “保存和恢复命名模型空间视图。” | {"command":"VIEW","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nul... |
 
 ## WEDGE
 

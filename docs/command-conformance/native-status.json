@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T08:41:08.860Z",
+  "generatedAt": "2026-12-11T08:46:05.654Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -708,6 +708,75 @@
           "evidence": {
             "script": "copy.js",
             "log": "copy.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DASH_GROUP",
+      "displayName": "-GROUP",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm",
+        "title": "-GROUP（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dash_group.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "groupCount": 1,
+            "statusLength": {
+              "groups": 1
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "groupCount",
+              "ok": true,
+              "observed": [
+                {
+                  "name": "G1",
+                  "memberCount": 2,
+                  "members": [
+                    {
+                      "entityId": "1",
+                      "instancePath": []
+                    },
+                    {
+                      "entityId": "2",
+                      "instancePath": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "statusLength:groups",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "dash_group.js",
+            "log": "dash_group.log"
           }
         }
       ]
@@ -5564,6 +5633,41 @@
             "script": "newview.js",
             "log": "newview.log"
           }
+        },
+        {
+          "id": "newview.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusLength": {
+              "views": 1
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusLength:views",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "newview.js",
+            "log": "newview.log"
+          }
         }
       ]
     },
@@ -7917,6 +8021,94 @@
           "evidence": {
             "script": "units.js",
             "log": "units.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "VIEW",
+      "displayName": "VIEW",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm",
+        "title": "VIEW（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "view.native.1",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "camera.scale": 0.5
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:camera.scale",
+              "ok": true,
+              "observed": 0.5
+            }
+          ],
+          "evidence": {
+            "script": "view.js",
+            "log": "view.log"
+          }
+        },
+        {
+          "id": "view.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "camera.scale": 1
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:camera.scale",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "view.js",
+            "log": "view.log"
+          }
+        },
+        {
+          "id": "view.native.3",
+          "status": "pass",
+          "assert": {
+            "statusLength": {
+              "views": 0
+            }
+          },
+          "checks": [
+            {
+              "id": "statusLength:views",
+              "ok": true,
+              "observed": 0
+            }
+          ],
+          "evidence": {
+            "script": "view.js",
+            "log": "view.log"
           }
         }
       ]

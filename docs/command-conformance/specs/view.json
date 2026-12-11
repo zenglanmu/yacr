@@ -47,6 +47,103 @@
           "views": 0
         }
       }
+    },
+    {
+      "id": "view.restore",
+      "title": "VIEW RESTORE restores the saved camera",
+      "doc": "“保存和恢复命名模型空间视图。”",
+      "check": {
+        "kind": "workflow",
+        "command": "VIEW",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "VIEW SAVE V1"
+          },
+          {
+            "sessionCommand": "ZOOM 2"
+          }
+        ],
+        "sessionCommand": "VIEW RESTORE V1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "camera"
+        ],
+        "expectStatus": {
+          "camera.scale": 1
+        }
+      }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "VIEW SAVE V1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "ZOOM 2"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "camera.scale": 0.5
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "VIEW RESTORE V1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "camera.scale": 1
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "VIEW DELETE V1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusLength": {
+            "views": 0
+          }
+        }
+      }
+    ]
+  }
 }
