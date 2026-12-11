@@ -9,8 +9,8 @@
 >
 > Native Wayland/Windows/macOS/Android, a real GPU and a real vendor file are **NOT RUN**.
 
-- Generated: `2026-12-11T02:29:25.282Z`
-- Commit: `2cadce14763d8b4e2a5e2ba346c95b5344bd6001`
+- Generated: `2026-12-11T04:02:58.705Z`
+- Commit: `a9ac5cc69d9f0001f95490e3feefe8af8399b993`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool

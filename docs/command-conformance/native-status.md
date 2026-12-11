@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T01:31:16.434Z`
+- Generated: `2026-12-11T03:04:06.484Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -26,6 +26,7 @@
 | CENTERMARK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 9 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 3 | 0 | 0 | PASS |
+| -LAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm> | 6 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 6 | 0 | 0 | PASS |
 | DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 3 | 0 | 0 | PASS |
 | DIMBASELINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm> | 2 | 0 | 0 | PASS |
@@ -186,7 +187,7 @@ Exit: stopped after read-back · 9/9 pass · 0 gap(s) · 0 blocked
 | PASS | `circle.native.6` | [{"id":"toolKey","ok":true,"observed":"draw.circle3p"}] |
 | PASS | `circle.native.7` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
 | PASS | `circle.native.8` | [{"id":"entityDeltaMin","ok":true,"observed":{"before":5,"after":6}}] |
-| PASS | `circle.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1920,"height":1011,"colored":2100,"red":1745,"magenta":0,"preview":1745,"redShare":1,"mean":{"r":216,"g":140,"b":146},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
+| PASS | `circle.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1853,"height":1011,"colored":2075,"red":1720,"magenta":0,"preview":1720,"redShare":1,"mean":{"r":216,"g":140,"b":146},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
 
 ## COPY
 
@@ -199,6 +200,21 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `copy.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `copy.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.copy"}] |
 | PASS | `copy.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":2}}] |
+
+## -LAYER
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm>
+
+Exit: stopped after read-back · 6/6 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dash_layer.native.1` | [{"id":"layerCount","ok":true,"observed":2},{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":true,"databaseVisible":true,"overridden":false,"current":false,"color":{"aci":7,"rgb":"#ffffff"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":true}}] |
+| PASS | `dash_layer.native.2` | [{"id":"layerEquals:0","ok":true,"observed":{"name":"0","visible":true,"databaseVisible":true,"overridden":false,"current":false,"color":{"aci":7,"rgb":"#ffffff"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":true}},{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":true,"databaseVisible":true,"overridden":false,"current":true,"co |
+| PASS | `dash_layer.native.3` | [{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":true,"databaseVisible":true,"overridden":false,"current":true,"color":{"aci":3,"rgb":"#00ff00"},"linetype":"Continuous","lineweight":"ByLayer","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":true}}] |
+| PASS | `dash_layer.native.4` | [{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":true,"databaseVisible":true,"overridden":false,"current":true,"color":{"aci":3,"rgb":"#00ff00"},"linetype":"Continuous","lineweight":"35","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":true}}] |
+| PASS | `dash_layer.native.5` | [{"id":"layerEquals:A","ok":true,"observed":{"name":"A","visible":true,"databaseVisible":true,"overridden":false,"current":true,"color":{"aci":3,"rgb":"#00ff00"},"linetype":"Continuous","lineweight":"35","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":false}}] |
+| PASS | `dash_layer.native.6` | [{"id":"layerCount","ok":true,"observed":2},{"id":"layerAbsent:A","ok":true,"observed":"A"},{"id":"layerEquals:B","ok":true,"observed":{"name":"B","visible":true,"databaseVisible":true,"overridden":false,"current":true,"color":{"aci":3,"rgb":"#00ff00"},"linetype":"Continuous","lineweight":"35","transparency":"0","locked":false,"frozen":false,"off":false,"plottable":false}}] |
 
 ## DIMALIGNED
 
@@ -303,7 +319,7 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `dimlinear.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimlinear"}] |
 | PASS | `dimlinear.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"线性标注\n0 个点\n指定第一条尺寸界线原点\n—, —","found":["第一条尺寸界线","指定第一条"]}}] |
-| PASS | `dimlinear.native.3` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"线性标注\n2 个点\n指定尺寸线位置（水平或垂直）\n1.799, 0.642","found":["尺寸线位置","指定尺寸线位置"]}}] |
+| PASS | `dimlinear.native.3` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"线性标注\n2 个点\n指定尺寸线位置（水平或垂直）\n1.801, 0.648","found":["尺寸线位置","指定尺寸线位置"]}}] |
 | PASS | `dimlinear.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
 
 ## DIMORDINATE
@@ -646,7 +662,7 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `lengthen.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `lengthen.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.lengthen"}] |
-| PASS | `lengthen.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"480.000000","after":"490.000000"}}] |
+| PASS | `lengthen.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"463.250000","after":"473.250000"}}] |
 
 ## LEVEL
 
@@ -680,8 +696,8 @@ Exit: stopped after read-back · 6/6 pass · 0 gap(s) · 0 blocked
 | PASS | `line.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"直线\n可继续添加点，按回车结束\n指定第一个点\n—, —","found":["指定第一个点","第一个点"]}}] |
 | PASS | `line.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `line.native.4` | [{"id":"points","ok":true,"observed":2}] |
-| PASS | `line.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1920,"height":1011,"colored":907,"red":514,"magenta":0,"preview":514,"redShare":1,"mean":{"r":171,"g":126,"b":137},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
-| PASS | `line.native.preview.red` | [{"id":"redShare","ok":true,"observed":{"redShare":1,"red":514,"magenta":0,"mean":{"r":171,"g":126,"b":137}}}] |
+| PASS | `line.native.preview` | [{"id":"previewPixels","ok":true,"observed":{"width":1853,"height":1011,"colored":848,"red":493,"magenta":0,"preview":493,"redShare":1,"mean":{"r":166,"g":121,"b":136},"samples":[[51,63,78],[51,63,78],[42,51,62],[49,58,67],[51,63,78],[51,63,78],[39,47,58],[46,55,65],[48,57,66],[33,41,52],[60,72,86],[60,72,86]]}}] |
+| PASS | `line.native.preview.red` | [{"id":"redShare","ok":true,"observed":{"redShare":1,"red":493,"magenta":0,"mean":{"r":166,"g":121,"b":136}}}] |
 
 ## MATCHPROP
 
@@ -757,7 +773,7 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `move.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `move.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.move"}] |
-| PASS | `move.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-384.000000, 116.960007, 0.000000","after":"57.995889, 29.559710, 0.000000"}}] |
+| PASS | `move.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-370.599976, 116.960007, 0.000000","after":"55.999571, 29.555373, 0.000000"}}] |
 
 ## MTEXT
 
@@ -816,7 +832,7 @@ Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
 | PASS | `pline.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.polyline"}] |
 | PASS | `pline.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多段线\n可继续添加点，按回车结束\n指定起点\n—, —","found":["指定起点","起点"]}}] |
 | PASS | `pline.native.3` | [{"id":"points","ok":true,"observed":1}] |
-| PASS | `pline.native.4` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多段线\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.753, 0.727","found":["指定下一点","下一点"]}}] |
+| PASS | `pline.native.4` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"多段线\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.748, 0.737","found":["指定下一点","下一点"]}}] |
 | PASS | `pline.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":4,"after":5}}] |
 
 ## POINT
@@ -918,7 +934,7 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `rotate.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `rotate.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.rotate"}] |
-| PASS | `rotate.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-384.000000, 116.960007, 0.000000","after":"-386.047724, 107.923457, 0.000000"}}] |
+| PASS | `rotate.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"-370.599976, 116.960007, 0.000000","after":"-372.721627, 107.920770, 0.000000"}}] |
 
 ## SCALE
 
@@ -930,7 +946,7 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `scale.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `scale.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.scale"}] |
-| PASS | `scale.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"485.534358","after":"273.381336"}}] |
+| PASS | `scale.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":1}},{"id":"selectionRowChangedFrom","ok":true,"observed":{"before":"468.982063","after":"266.056657"}}] |
 
 ## SCALETEXT
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T01:31:16.434Z",
+  "generatedAt": "2026-12-11T03:04:06.484Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -551,12 +551,12 @@
               "id": "previewPixels",
               "ok": true,
               "observed": {
-                "width": 1920,
+                "width": 1853,
                 "height": 1011,
-                "colored": 2100,
-                "red": 1745,
+                "colored": 2075,
+                "red": 1720,
                 "magenta": 0,
-                "preview": 1745,
+                "preview": 1720,
                 "redShare": 1,
                 "mean": {
                   "r": 216,
@@ -708,6 +708,307 @@
           "evidence": {
             "script": "copy.js",
             "log": "copy.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DASH_LAYER",
+      "displayName": "-LAYER",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm",
+        "title": "-LAYER（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dash_layer.native.1",
+          "status": "pass",
+          "assert": {
+            "layerCount": 2,
+            "layerEquals": {
+              "A": {
+                "current": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "layerCount",
+              "ok": true,
+              "observed": 2
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dash_layer.js",
+            "log": "dash_layer.log"
+          }
+        },
+        {
+          "id": "dash_layer.native.2",
+          "status": "pass",
+          "assert": {
+            "layerEquals": {
+              "0": {
+                "current": false
+              },
+              "A": {
+                "current": true
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "layerEquals:0",
+              "ok": true,
+              "observed": {
+                "name": "0",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": true,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dash_layer.js",
+            "log": "dash_layer.log"
+          }
+        },
+        {
+          "id": "dash_layer.native.3",
+          "status": "pass",
+          "assert": {
+            "layerEquals": {
+              "A": {
+                "color": {
+                  "aci": 3,
+                  "rgb": "#00ff00"
+                }
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": true,
+                "color": {
+                  "aci": 3,
+                  "rgb": "#00ff00"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dash_layer.js",
+            "log": "dash_layer.log"
+          }
+        },
+        {
+          "id": "dash_layer.native.4",
+          "status": "pass",
+          "assert": {
+            "layerEquals": {
+              "A": {
+                "lineweight": "35"
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": true,
+                "color": {
+                  "aci": 3,
+                  "rgb": "#00ff00"
+                },
+                "linetype": "Continuous",
+                "lineweight": "35",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dash_layer.js",
+            "log": "dash_layer.log"
+          }
+        },
+        {
+          "id": "dash_layer.native.5",
+          "status": "pass",
+          "assert": {
+            "layerEquals": {
+              "A": {
+                "plottable": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": true,
+                "color": {
+                  "aci": 3,
+                  "rgb": "#00ff00"
+                },
+                "linetype": "Continuous",
+                "lineweight": "35",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": false
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dash_layer.js",
+            "log": "dash_layer.log"
+          }
+        },
+        {
+          "id": "dash_layer.native.6",
+          "status": "pass",
+          "assert": {
+            "layerCount": 2,
+            "layerAbsent": [
+              "A"
+            ],
+            "layerEquals": {
+              "B": {
+                "current": true,
+                "color": {
+                  "aci": 3,
+                  "rgb": "#00ff00"
+                },
+                "lineweight": "35",
+                "plottable": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "layerCount",
+              "ok": true,
+              "observed": 2
+            },
+            {
+              "id": "layerAbsent:A",
+              "ok": true,
+              "observed": "A"
+            },
+            {
+              "id": "layerEquals:B",
+              "ok": true,
+              "observed": {
+                "name": "B",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": true,
+                "color": {
+                  "aci": 3,
+                  "rgb": "#00ff00"
+                },
+                "linetype": "Continuous",
+                "lineweight": "35",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": false
+              }
+            }
+          ],
+          "evidence": {
+            "script": "dash_layer.js",
+            "log": "dash_layer.log"
           }
         }
       ]
@@ -1354,7 +1655,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "线性标注\n2 个点\n指定尺寸线位置（水平或垂直）\n1.799, 0.642",
+                "text": "线性标注\n2 个点\n指定尺寸线位置（水平或垂直）\n1.801, 0.648",
                 "found": [
                   "尺寸线位置",
                   "指定尺寸线位置"
@@ -3505,8 +3806,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "480.000000",
-                "after": "490.000000"
+                "before": "463.250000",
+                "after": "473.250000"
               }
             }
           ],
@@ -3720,17 +4021,17 @@
               "id": "previewPixels",
               "ok": true,
               "observed": {
-                "width": 1920,
+                "width": 1853,
                 "height": 1011,
-                "colored": 907,
-                "red": 514,
+                "colored": 848,
+                "red": 493,
                 "magenta": 0,
-                "preview": 514,
+                "preview": 493,
                 "redShare": 1,
                 "mean": {
-                  "r": 171,
-                  "g": 126,
-                  "b": 137
+                  "r": 166,
+                  "g": 121,
+                  "b": 136
                 },
                 "samples": [
                   [
@@ -3812,12 +4113,12 @@
               "ok": true,
               "observed": {
                 "redShare": 1,
-                "red": 514,
+                "red": 493,
                 "magenta": 0,
                 "mean": {
-                  "r": 171,
-                  "g": 126,
-                  "b": 137
+                  "r": 166,
+                  "g": 121,
+                  "b": 136
                 }
               }
             }
@@ -4213,8 +4514,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "-384.000000, 116.960007, 0.000000",
-                "after": "57.995889, 29.559710, 0.000000"
+                "before": "-370.599976, 116.960007, 0.000000",
+                "after": "55.999571, 29.555373, 0.000000"
               }
             }
           ],
@@ -4608,7 +4909,7 @@
               "id": "promptContainsAny",
               "ok": true,
               "observed": {
-                "text": "多段线\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.753, 0.727",
+                "text": "多段线\n可继续添加点，按回车结束\n指定下一点（按回车结束）\n0.748, 0.737",
                 "found": [
                   "指定下一点",
                   "下一点"
@@ -5208,8 +5509,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "-384.000000, 116.960007, 0.000000",
-                "after": "-386.047724, 107.923457, 0.000000"
+                "before": "-370.599976, 116.960007, 0.000000",
+                "after": "-372.721627, 107.920770, 0.000000"
               }
             }
           ],
@@ -5293,8 +5594,8 @@
               "id": "selectionRowChangedFrom",
               "ok": true,
               "observed": {
-                "before": "485.534358",
-                "after": "273.381336"
+                "before": "468.982063",
+                "after": "266.056657"
               }
             }
           ],

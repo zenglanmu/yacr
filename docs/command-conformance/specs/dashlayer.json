@@ -1,0 +1,293 @@
+{
+  "id": "DASH_LAYER",
+  "displayName": "-LAYER",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm",
+    "title": "-LAYER（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "dashlayer.new",
+      "title": "-LAYER NEW creates a layer",
+      "doc": "“NEW 创建图层。”",
+      "check": {
+        "kind": "workflow",
+        "command": "-LAYER",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [],
+        "sessionCommand": "-LAYER NEW A",
+        "expectedEntityDelta": 0,
+        "expectLayers": {
+          "A": {
+            "current": false
+          }
+        },
+        "expectLayerCount": 2
+      }
+    },
+    {
+      "id": "dashlayer.set",
+      "title": "-LAYER SET makes a layer current",
+      "doc": "“SET 设置当前图层。”",
+      "check": {
+        "kind": "workflow",
+        "command": "-LAYER",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "-LAYER NEW A"
+          }
+        ],
+        "sessionCommand": "-LAYER SET A",
+        "expectedEntityDelta": 0,
+        "expectLayers": {
+          "A": {
+            "current": true
+          },
+          "0": {
+            "current": false
+          }
+        }
+      }
+    },
+    {
+      "id": "dashlayer.color",
+      "title": "-LAYER COLOR writes a layer colour",
+      "doc": "“COLOR 设置图层颜色。”",
+      "check": {
+        "kind": "workflow",
+        "command": "-LAYER",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "-LAYER NEW A"
+          }
+        ],
+        "sessionCommand": "-LAYER COLOR 3 A",
+        "expectedEntityDelta": 0,
+        "expectLayers": {
+          "A": {
+            "color": {
+              "aci": 3,
+              "rgb": "#00ff00"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dashlayer.lweight",
+      "title": "-LAYER LWEIGHT writes a layer lineweight",
+      "doc": "“LWEIGHT 设置图层线宽。”",
+      "check": {
+        "kind": "workflow",
+        "command": "-LAYER",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "-LAYER NEW A"
+          }
+        ],
+        "sessionCommand": "-LAYER LWEIGHT 35 A",
+        "expectedEntityDelta": 0,
+        "expectLayers": {
+          "A": {
+            "lineweight": "35"
+          }
+        }
+      }
+    },
+    {
+      "id": "dashlayer.plot",
+      "title": "-LAYER PLOT switches a layer plottable flag",
+      "doc": "“PLOT 设置图层是否打印。”",
+      "check": {
+        "kind": "workflow",
+        "command": "-LAYER",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "-LAYER NEW A"
+          }
+        ],
+        "sessionCommand": "-LAYER PLOT N A",
+        "expectedEntityDelta": 0,
+        "expectLayers": {
+          "A": {
+            "plottable": false
+          }
+        }
+      }
+    },
+    {
+      "id": "dashlayer.rename",
+      "title": "-LAYER RENAME renames a layer",
+      "doc": "“RENAME 重命名图层。”",
+      "check": {
+        "kind": "workflow",
+        "command": "-LAYER",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "-LAYER NEW A"
+          }
+        ],
+        "sessionCommand": "-LAYER RENAME A B",
+        "expectedEntityDelta": 0,
+        "expectLayerCount": 2,
+        "expectLayerAbsent": [
+          "A"
+        ],
+        "expectLayers": {
+          "B": {
+            "current": false
+          }
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER NEW A"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "layerCount": 2,
+          "layerEquals": {
+            "A": {
+              "current": false
+            }
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER SET A"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "layerEquals": {
+            "A": {
+              "current": true
+            },
+            "0": {
+              "current": false
+            }
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER COLOR 3 A"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "layerEquals": {
+            "A": {
+              "color": {
+                "aci": 3,
+                "rgb": "#00ff00"
+              }
+            }
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER LWEIGHT 35 A"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "layerEquals": {
+            "A": {
+              "lineweight": "35"
+            }
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER PLOT N A"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "layerEquals": {
+            "A": {
+              "plottable": false
+            }
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER RENAME A B"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "layerCount": 2,
+          "layerAbsent": [
+            "A"
+          ],
+          "layerEquals": {
+            "B": {
+              "current": true,
+              "color": {
+                "aci": 3,
+                "rgb": "#00ff00"
+              },
+              "lineweight": "35",
+              "plottable": false
+            }
+          }
+        }
+      }
+    ]
+  }
+}

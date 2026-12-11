@@ -48,6 +48,9 @@ function layerAssertions(check, layersAfter) {
   if (check.expectLayerCount !== undefined) {
     checks.push(Array.isArray(layersAfter) && layersAfter.length === check.expectLayerCount);
   }
+  for (const name of check.expectLayerAbsent ?? []) {
+    checks.push(Array.isArray(layersAfter) && !layersAfter.some(layer => layer.name === name));
+  }
   for (const [name, expected] of Object.entries(check.expectLayers ?? {})) {
     const row = Array.isArray(layersAfter)
       ? layersAfter.find(layer => layer.name === name) ?? null
