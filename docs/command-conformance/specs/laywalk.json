@@ -1,0 +1,227 @@
+{
+  "id": "LAYWALK",
+  "displayName": "LAYWALK",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D111111-1111-2222-3333-444444444444.htm",
+    "title": "LAYWALK（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "laywalk.show",
+      "title": "LAYWALK shows the named layer and hides the rest",
+      "doc": "“显示选定图层上的对象并隐藏所有其他图层上的对象。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYWALK",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "session": {
+              "command": "cad_create_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "session": {
+              "command": "cad_create_layer",
+              "args": {
+                "name": "B"
+              }
+            }
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "A"
+              }
+            }
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.35
+              ],
+              [
+                0.55,
+                0.35
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "B"
+              }
+            }
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "session": {
+              "command": "cad_set_active_layer",
+              "args": {
+                "name": "0"
+              }
+            }
+          }
+        ],
+        "sessionCommand": "LAYWALK A",
+        "expectedEntityDelta": 0,
+        "expectLayers": {
+          "A": {
+            "visible": true
+          },
+          "B": {
+            "visible": false
+          }
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_create_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_create_layer",
+          "args": {
+            "name": "B"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "A"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.35
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.35
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "B"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.5
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.5
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_set_active_layer",
+          "args": {
+            "name": "0"
+          }
+        },
+        "wait": 400
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYWALK A"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerEquals": {
+            "A": {
+              "visible": true
+            },
+            "B": {
+              "visible": false
+            }
+          }
+        }
+      }
+    ]
+  }
+}

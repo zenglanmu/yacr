@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **845 smoke rows, 845 PASS,
-0 FAIL, 0 BLOCKED** (the 145 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 145.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **843 smoke rows, 843 PASS,
+0 FAIL, 0 BLOCKED** (the 148 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 148.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **87 scenarios, 84 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **90 scenarios, 87 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -205,7 +205,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 145 commands.**
+**Deep behaviour specs: 148 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -229,10 +229,10 @@ outside this native set are **web-lane only** for now.
   `LAYERSTATE`, `LAYDEL`, `LAYMCH`, `LAYMRG`, `BOMSET`, `BOMDELETE`,
   `BOMCOLUMN`, `BOMTEMPLATE`, `LAYISO`, `LAYMCUR`, `LAYTHW`, `LAYERP`,
   `BOMDERIVED`, `BOMTEMPLATESAVE`, `LEVEL`, `LEVELEDIT`, `GEOMCONSTRAINT`,
-  `DIMCONSTRAINT`, `UNITS`, `-LAYER`
+  `DIMCONSTRAINT`, `UNITS`, `-LAYER`, `LAYWALK`, `LAYON`, `NEWSHEET`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 134 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 137 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -333,7 +333,9 @@ the `cad_status.levels` row (name/elevation); `GEOMCONSTRAINT HORIZONTAL` and
 `UNITS ANGLE RADIANS 2` assert the `cad_status.units` block, and the `VIEW`
 spec now also covers `VIEW DELETE` (views length back to 0). The `-LAYER` spec covers NEW, SET,
 COLOR, LWEIGHT, PLOT and RENAME against `cad_layers`, including the renamed
-layer's preserved colour/lineweight/plot flags. The typed constraint selectors were
+layer's preserved colour/lineweight/plot flags. `LAYWALK` shows the named layer
+and hides the rest, `LAYON` clears the `LAYOFF` override, and `NEWSHEET` appends
+one A4 sheet. The `LAYOUT` spec now also covers RENAME, COPY, DELETE and SET. The typed constraint selectors were
 missing from `ARGUMENT_SELECTORS` (the same admission gap as the BOM edits); the
 gate now admits them. The wire gate did not
 admit the typed BOM selectors, so the BOM panel's own command strings were

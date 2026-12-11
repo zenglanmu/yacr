@@ -5835,7 +5835,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Turns on all layers in the drawing.",
       "projectNote": "—",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5943,7 +5943,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Displays objects on selected layers and hides objects on all other layers.",
       "projectNote": "逗号分隔层名或层名通配过滤（`*`/`?`，与 `-LAYER ?` 同一规则、大小写不敏感）；保持命名/匹配层 + 当前层（会话覆盖，同 LAYISO 原子路径）；未知名/空/零匹配拒绝；对话框与逐对象 walk 属交互 chrome",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

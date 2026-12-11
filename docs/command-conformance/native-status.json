@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T03:04:06.484Z",
+  "generatedAt": "2026-12-11T04:43:09.767Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -3493,6 +3493,74 @@
       ]
     },
     {
+      "id": "LAYON",
+      "displayName": "LAYON",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7E111111-1111-2222-3333-444444444444.htm",
+        "title": "LAYON（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "layon.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerEquals": {
+              "A": {
+                "visible": true,
+                "overridden": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "layon.js",
+            "log": "layon.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "LAYOUT",
       "displayName": "LAYOUT",
       "official": {
@@ -3531,6 +3599,86 @@
               "id": "statusLength:layouts",
               "ok": true,
               "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "layout.js",
+            "log": "layout.log"
+          }
+        },
+        {
+          "id": "layout.native.2",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "layouts.0.name": "L2"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:layouts.0.name",
+              "ok": true,
+              "observed": "L2"
+            }
+          ],
+          "evidence": {
+            "script": "layout.js",
+            "log": "layout.log"
+          }
+        },
+        {
+          "id": "layout.native.3",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "activeSpace.kind": "paper",
+              "activeSpace.id": 1,
+              "layouts.0.name": "L1"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:activeSpace.kind",
+              "ok": true,
+              "observed": "paper"
+            },
+            {
+              "id": "statusEquals:activeSpace.id",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "statusEquals:layouts.0.name",
+              "ok": true,
+              "observed": "L1"
+            }
+          ],
+          "evidence": {
+            "script": "layout.js",
+            "log": "layout.log"
+          }
+        },
+        {
+          "id": "layout.native.4",
+          "status": "pass",
+          "assert": {
+            "statusLength": {
+              "layouts": 2
+            },
+            "statusEquals": {
+              "layouts.1.name": "L2"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusLength:layouts",
+              "ok": true,
+              "observed": 2
+            },
+            {
+              "id": "statusEquals:layouts.1.name",
+              "ok": true,
+              "observed": "L2"
             }
           ],
           "evidence": {
@@ -3689,6 +3837,98 @@
           "evidence": {
             "script": "layulk.js",
             "log": "layulk.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYWALK",
+      "displayName": "LAYWALK",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D111111-1111-2222-3333-444444444444.htm",
+        "title": "LAYWALK（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "laywalk.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerEquals": {
+              "A": {
+                "visible": true
+              },
+              "B": {
+                "visible": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "layerEquals:A",
+              "ok": true,
+              "observed": {
+                "name": "A",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            },
+            {
+              "id": "layerEquals:B",
+              "ok": true,
+              "observed": {
+                "name": "B",
+                "visible": false,
+                "databaseVisible": true,
+                "overridden": true,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "laywalk.js",
+            "log": "laywalk.log"
           }
         }
       ]
@@ -4624,6 +4864,62 @@
           "evidence": {
             "script": "mtext.js",
             "log": "mtext.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "NEWSHEET",
+      "displayName": "NEWSHEET",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F222222-1111-2222-3333-444444444444.htm",
+        "title": "NEWSHEET（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "newsheet.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1,
+            "statusLength": {
+              "layouts": 1
+            },
+            "statusEquals": {
+              "layouts.0.name": "Sheet1"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 18
+              }
+            },
+            {
+              "id": "statusLength:layouts",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "statusEquals:layouts.0.name",
+              "ok": true,
+              "observed": "Sheet1"
+            }
+          ],
+          "evidence": {
+            "script": "newsheet.js",
+            "log": "newsheet.log"
           }
         }
       ]

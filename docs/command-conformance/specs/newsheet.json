@@ -1,0 +1,102 @@
+{
+  "id": "NEWSHEET",
+  "displayName": "NEWSHEET",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F222222-1111-2222-3333-444444444444.htm",
+    "title": "NEWSHEET（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "newsheet.append",
+      "title": "NEWSHEET appends one A4 sheet",
+      "doc": "“追加 A4 图纸并切换。”",
+      "check": {
+        "kind": "workflow",
+        "command": "NEWSHEET",
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.25,
+                0.6
+              ],
+              [
+                0.75,
+                0.6
+              ]
+            ],
+            "enter": true
+          }
+        ],
+        "expectStatusChanged": [
+          "layouts"
+        ],
+        "expectStatusLength": {
+          "layouts": 1
+        },
+        "expectStatus": {
+          "layouts.0.name": "Sheet1"
+        },
+        "sessionCommand": "NEWSHEET",
+        "minEntityDelta": 1
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.25,
+          0.6
+        ]
+      },
+      {
+        "click": [
+          0.75,
+          0.6
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "NEWSHEET"
+          }
+        },
+        "wait": 1500
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1,
+          "statusLength": {
+            "layouts": 1
+          },
+          "statusEquals": {
+            "layouts.0.name": "Sheet1"
+          }
+        }
+      }
+    ]
+  }
+}

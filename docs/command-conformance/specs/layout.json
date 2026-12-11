@@ -23,6 +23,104 @@
           "layouts": 1
         }
       }
+    },
+    {
+      "id": "layout.rename",
+      "title": "LAYOUT RENAME renames a layout",
+      "doc": "“RENAME 重命名布局。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYOUT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "LAYOUT NEW L1"
+          }
+        ],
+        "sessionCommand": "LAYOUT RENAME L1 L2",
+        "expectedEntityDelta": 0,
+        "expectStatus": {
+          "layouts.0.name": "L2"
+        }
+      }
+    },
+    {
+      "id": "layout.copy",
+      "title": "LAYOUT COPY duplicates a layout",
+      "doc": "“COPY 复制布局。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYOUT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "LAYOUT NEW L1"
+          }
+        ],
+        "sessionCommand": "LAYOUT COPY L1 L2",
+        "expectedEntityDelta": 0,
+        "expectStatusLength": {
+          "layouts": 2
+        },
+        "expectStatus": {
+          "layouts.1.name": "L2"
+        }
+      }
+    },
+    {
+      "id": "layout.delete",
+      "title": "LAYOUT DELETE removes a layout",
+      "doc": "“DELETE 删除布局。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYOUT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "LAYOUT NEW L1"
+          },
+          {
+            "sessionCommand": "LAYOUT NEW L2"
+          }
+        ],
+        "sessionCommand": "LAYOUT DELETE L1",
+        "expectedEntityDelta": 0,
+        "expectStatusLength": {
+          "layouts": 1
+        },
+        "expectStatus": {
+          "layouts.0.name": "L2"
+        }
+      }
+    },
+    {
+      "id": "layout.set",
+      "title": "LAYOUT SET switches the active paper layout",
+      "doc": "“SET 设置当前布局。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYOUT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "LAYOUT NEW L1"
+          },
+          {
+            "sessionCommand": "LAYOUT NEW L2"
+          }
+        ],
+        "sessionCommand": "LAYOUT SET L1",
+        "expectedEntityDelta": 0,
+        "expectStatus": {
+          "activeSpace.kind": "paper",
+          "activeSpace.id": 1,
+          "layouts.0.name": "L1"
+        }
+      }
     }
   ],
   "native": {
@@ -44,6 +142,99 @@
           "entityDeltaExact": 0,
           "statusLength": {
             "layouts": 1
+          }
+        }
+      },
+      {
+        "command": "LAYOUT RENAME L1 L2",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "layouts.0.name": "L2"
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LAYOUT NEW L1",
+        "wait": 800
+      },
+      {
+        "command": "LAYOUT NEW L2",
+        "wait": 800
+      },
+      {
+        "command": "LAYOUT SET L1",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "activeSpace.kind": "paper",
+            "activeSpace.id": 1,
+            "layouts.0.name": "L1"
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LAYOUT NEW L1",
+        "wait": 800
+      },
+      {
+        "command": "LAYOUT COPY L1 L2",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "statusLength": {
+            "layouts": 2
+          },
+          "statusEquals": {
+            "layouts.1.name": "L2"
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LAYOUT NEW L1",
+        "wait": 800
+      },
+      {
+        "command": "LAYOUT NEW L2",
+        "wait": 800
+      },
+      {
+        "command": "LAYOUT DELETE L1",
+        "wait": 800
+      },
+      {
+        "assert": {
+          "statusLength": {
+            "layouts": 1
+          },
+          "statusEquals": {
+            "layouts.0.name": "L2"
           }
         }
       }
