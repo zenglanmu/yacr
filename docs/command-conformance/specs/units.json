@@ -1,0 +1,106 @@
+{
+  "id": "UNITS",
+  "displayName": "UNITS",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7A111111-1111-2222-3333-444444444444.htm",
+    "title": "UNITS（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "units.length",
+      "title": "UNITS sets the linear display format",
+      "doc": "“控制坐标和角度的显示格式和精度 ... LENGTH <format>。”",
+      "check": {
+        "kind": "workflow",
+        "command": "UNITS",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "UNITS LENGTH SCIENTIFIC",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "units"
+        ],
+        "expectStatus": {
+          "units.lengthFormat": "scientific"
+        }
+      }
+    },
+    {
+      "id": "units.angle",
+      "title": "UNITS sets the angular format and precision",
+      "doc": "“ANGLE <format> <precision>。”",
+      "check": {
+        "kind": "workflow",
+        "command": "UNITS",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "UNITS ANGLE RADIANS 2",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "units"
+        ],
+        "expectStatus": {
+          "units.angleFormat": "radians",
+          "units.anglePrecision": 2
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "UNITS LENGTH SCIENTIFIC"
+          }
+        },
+        "wait": 2000
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "units.lengthFormat": "scientific"
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "UNITS ANGLE RADIANS 2"
+          }
+        },
+        "wait": 2000
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "units.angleFormat": "radians",
+            "units.anglePrecision": 2
+          }
+        }
+      }
+    ]
+  }
+}

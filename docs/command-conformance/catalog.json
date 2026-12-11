@@ -10875,7 +10875,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Controls the precision and display formats for coordinates, distances, and angles.",
       "projectNote": "裸命令读取实时 `Document.units` 与 `units_display`；`<unit> <precision>` 写声明单位与线性小数位，`LENGTH <format>`/`ANGLE <format> <precision>`/`ANGLE DIRECTION ...` 写长度/角度格式与基准方向（`variables.units_display`，仅非默认值；同一命令仍一条 header revision、无 undo patch）；存储设置驱动坐标/命令日志/测量诊断排版；全局范围：`$INSUNITS` 插入缩放与 UNITS 对话框。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

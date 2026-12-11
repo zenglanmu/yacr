@@ -23,6 +23,30 @@
           "views": 1
         }
       }
+    },
+    {
+      "id": "view.delete",
+      "title": "VIEW DELETE removes a saved named view",
+      "doc": "“保存、恢复、列出或删除仅存在于会话的命名视图。”",
+      "check": {
+        "kind": "workflow",
+        "command": "VIEW",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "VIEW SAVE V1"
+          }
+        ],
+        "sessionCommand": "VIEW DELETE V1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "views"
+        ],
+        "expectStatusLength": {
+          "views": 0
+        }
+      }
     }
   ]
 }
