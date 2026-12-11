@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T09:04:51.863Z`
+- Generated: `2026-12-11T09:13:00.562Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -73,6 +73,7 @@
 | LAYON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7E111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | LAYOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm> | 5 | 0 | 0 | PASS |
 | LAYOUTMERGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-91111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| LAYOUTWIZARD | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-93111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | LAYTHW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8590F14F-49DE-40B1-AC90-44EB49ECC9AE.htm> | 1 | 0 | 0 | PASS |
 | LAYULK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6B23C58C-F9D1-4926-A691-0447EC506E1F.htm> | 2 | 0 | 0 | PASS |
 | LAYWALK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -768,6 +769,16 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `layoutmerge.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusLength:layouts","ok":true,"observed":1},{"id":"statusEquals:layouts.0.name","ok":true,"observed":"L2"}] |
+
+## LAYOUTWIZARD
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-93111111-1111-2222-3333-444444444444.htm>
+
+Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `layoutwizard.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusLength:layouts","ok":true,"observed":1},{"id":"statusEquals:layouts.0.name","ok":true,"observed":"W1"}] |
 
 ## LAYTHW
 

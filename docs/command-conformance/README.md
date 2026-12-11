@@ -164,9 +164,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **835 smoke rows, 835 PASS,
-0 FAIL, 0 BLOCKED** (the 167 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 167.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **834 smoke rows, 834 PASS,
+0 FAIL, 0 BLOCKED** (the 168 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 168.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -201,7 +201,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **109 scenarios, 106 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **110 scenarios, 107 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -216,7 +216,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 167 commands.**
+**Deep behaviour specs: 168 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -244,10 +244,10 @@ outside this native set are **web-lane only** for now.
   `DATUMPLANE`, `DATUMAXIS`, `MAKEDRAWING`, `DRAWNOTE`, `DRAWTITLE`, `DRAWDIM`,
   `DRAWVIEW`, `DRAWMODELITEMS`, `DETAILVIEW`, `SECTIONVIEW`, `SETVAR`,
   `RENAME`, `PURGE`, `PSPACE`, `MSPACE`, `GROUPEDIT`, `-GROUP`,
-  `LAYOUTMERGE`, `VSCURRENT`
+  `LAYOUTMERGE`, `VSCURRENT`, `LAYOUTWIZARD`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 156 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 157 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -351,7 +351,8 @@ the saved value after `ZOOM 2`); `NEWVIEW` covers both the name and `WINDOW`
 forms. `-GROUP CREATE` is measured through `cad_status.groups` on web and native,
 and `GROUP DELETE` drops the named group; `LAYOUTMERGE L1 L2` folds the source
 layout into the target and leaves one `layouts` row. `VSCURRENT WIREFRAME`
-asserts a real `visualStyle` change (SHADED→WIREFRAME) on web and native. The `-LAYER` spec covers NEW, SET,
+asserts a real `visualStyle` change (SHADED→WIREFRAME) on web and native;
+`LAYOUTWIZARD W1` creates a named paper layout (`layouts` length 1). The `-LAYER` spec covers NEW, SET,
 COLOR, LWEIGHT, PLOT and RENAME against `cad_layers`, including the renamed
 layer's preserved colour/lineweight/plot flags. `LAYWALK` shows the named layer
 and hides the rest, `LAYON` clears the `LAYOFF` override, and `NEWSHEET` appends
