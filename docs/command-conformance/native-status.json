@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T07:36:10.027Z",
+  "generatedAt": "2026-12-11T07:58:37.145Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -6546,6 +6546,114 @@
           "evidence": {
             "script": "setbylayer.js",
             "log": "setbylayer.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SETVAR",
+      "displayName": "SETVAR",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8C111111-1111-2222-3333-444444444444.htm",
+        "title": "SETVAR（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "setvar.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "snapSpacing": 7
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:snapSpacing",
+              "ok": true,
+              "observed": 7
+            }
+          ],
+          "evidence": {
+            "script": "setvar.js",
+            "log": "setvar.log"
+          }
+        },
+        {
+          "id": "setvar.native.2",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "snapGridEnabled": true
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:snapGridEnabled",
+              "ok": true,
+              "observed": true
+            }
+          ],
+          "evidence": {
+            "script": "setvar.js",
+            "log": "setvar.log"
+          }
+        },
+        {
+          "id": "setvar.native.3",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "orthoEnabled": true
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:orthoEnabled",
+              "ok": true,
+              "observed": true
+            }
+          ],
+          "evidence": {
+            "script": "setvar.js",
+            "log": "setvar.log"
+          }
+        },
+        {
+          "id": "setvar.native.4",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "gridEnabled": true
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:gridEnabled",
+              "ok": true,
+              "observed": true
+            }
+          ],
+          "evidence": {
+            "script": "setvar.js",
+            "log": "setvar.log"
           }
         }
       ]

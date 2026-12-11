@@ -270,6 +270,13 @@ function generateScript(spec) {
       add('cameraScaleChanged', a.cameraScaleChanged ? scale !== baseScale : true, { before: baseScale, after: scale });
     }
     if (a.noError !== undefined) add('noError', a.noError ? s.error == null : true, s.error);
+    if (a.settingsEquals !== undefined) {
+      var settingsAnswer = await invoke('cad_settings');
+      var settings = settingsAnswer && typeof settingsAnswer === 'object' ? settingsAnswer : null;
+      Object.keys(a.settingsEquals).forEach(function (key) {
+        add('settingsEquals:' + key, settings !== null && JSON.stringify(settings[key]) === JSON.stringify(a.settingsEquals[key]), settings ? settings[key] : null);
+      });
+    }
     if (a.layerEquals !== undefined || a.layerCount !== undefined || a.layerAbsent !== undefined) {
       var layersAnswer = await invoke('cad_layers');
       var layers = layersAnswer && layersAnswer.layers ? layersAnswer.layers : null;

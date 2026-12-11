@@ -1,0 +1,186 @@
+{
+  "id": "SETVAR",
+  "displayName": "SETVAR",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8C111111-1111-2222-3333-444444444444.htm",
+    "title": "SETVAR（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "setvar.snapunit",
+      "title": "SETVAR writes SNAPUNIT",
+      "doc": "“SETVAR <name> <value> 通过既有变量处理器写入。”",
+      "check": {
+        "kind": "workflow",
+        "command": "SETVAR",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "SETVAR SNAPUNIT 7",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "snapSpacing"
+        ],
+        "expectStatus": {
+          "snapSpacing": 7
+        }
+      }
+    },
+    {
+      "id": "setvar.snap",
+      "title": "SETVAR writes SNAP",
+      "doc": "“SETVAR <name> <value>。”",
+      "check": {
+        "kind": "workflow",
+        "command": "SETVAR",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "SETVAR SNAP 1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "snapGridEnabled"
+        ],
+        "expectStatus": {
+          "snapGridEnabled": true
+        }
+      }
+    },
+    {
+      "id": "setvar.ortho",
+      "title": "SETVAR writes ORTHO",
+      "doc": "“SETVAR <name> <value>。”",
+      "check": {
+        "kind": "workflow",
+        "command": "SETVAR",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "SETVAR ORTHO 1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "orthoEnabled"
+        ],
+        "expectStatus": {
+          "orthoEnabled": true
+        }
+      }
+    },
+    {
+      "id": "setvar.grid",
+      "title": "SETVAR writes GRID",
+      "doc": "“SETVAR <name> <value>。”",
+      "check": {
+        "kind": "workflow",
+        "command": "SETVAR",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "SETVAR GRID 1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "gridEnabled"
+        ],
+        "expectStatus": {
+          "gridEnabled": true
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "SETVAR SNAPUNIT 7"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "snapSpacing": 7
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "SETVAR SNAP 1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "snapGridEnabled": true
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "SETVAR ORTHO 1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "orthoEnabled": true
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "SETVAR GRID 1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "gridEnabled": true
+          }
+        }
+      }
+    ]
+  }
+}

@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T07:42:53.334Z`
-- Commit: `3e7e6408eae6df419fc396095ddc9f0f375a1752`
+- Generated: `2026-12-11T07:58:24.483Z`
+- Commit: `f855db1dce5d260cc9f2b23960e90f8fde8d63fa`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -143,6 +143,7 @@
 | SECTIONVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 1 | 0 | 0 | PASS |
 | SETBYLAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm> | 1 | 0 | 0 | PASS |
+| SETVAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8C111111-1111-2222-3333-444444444444.htm> | 4 | 0 | 0 | PASS |
 | SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
@@ -1744,6 +1745,19 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `setbylayer.apply` SETBYLAYER resets an entity property override to ByLayer | “Changes the property overrides of selected objects to ByLayer ... color, linetype, lineweight.” | {"command":"SETBYLAYER","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+
+## SETVAR
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8C111111-1111-2222-3333-444444444444.htm>
+
+Retrieved: 2026-12-11 · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `setvar.snapunit` SETVAR writes SNAPUNIT | “SETVAR <name> <value> 通过既有变量处理器写入。” | {"command":"SETVAR","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"snapSpacing":10},"statusAfter":{"snapSpacing":7},"groupCount":0} |
+| PASS | `setvar.snap` SETVAR writes SNAP | “SETVAR <name> <value>。” | {"command":"SETVAR","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"snapGridEnabled":false},"statusAfter":{"snapGridEnabled":true},"groupCount":0} |
+| PASS | `setvar.ortho` SETVAR writes ORTHO | “SETVAR <name> <value>。” | {"command":"SETVAR","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"orthoEnabled":false},"statusAfter":{"orthoEnabled":true},"groupCount":0} |
+| PASS | `setvar.grid` SETVAR writes GRID | “SETVAR <name> <value>。” | {"command":"SETVAR","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"gridEnabled":false},"statusAfter":{"gridEnabled":true},"groupCount":0} |
 
 ## SNAP
 

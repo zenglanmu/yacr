@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T07:37:12.787Z",
-  "commit": "dd8fed81b826534c117a542dcd53b449c365ad27",
+  "generatedAt": "2026-12-11T07:53:02.050Z",
+  "commit": "f855db1dce5d260cc9f2b23960e90f8fde8d63fa",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -112,6 +112,7 @@
       "SCALETEXT",
       "SELECTSIMILAR",
       "SETBYLAYER",
+      "SETVAR",
       "SNAP",
       "SOLID",
       "SPHERE",
@@ -147,8 +148,8 @@
     ]
   },
   "summary": {
-    "total": 843,
-    "pass": 843,
+    "total": 842,
+    "pass": 842,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
@@ -159,8 +160,8 @@
         "blocked": 0
       },
       "完整实现": {
-        "total": 122,
-        "pass": 122,
+        "total": 121,
+        "pass": 121,
         "fail": 0,
         "blocked": 0
       },
@@ -14688,27 +14689,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"selectcount.selection_required: select at least one object first\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "SETVAR",
-      "projectStatus": "完整实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "SETVAR",
-        "expected": "admitted",
-        "projectStatus": "完整实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "InvalidInput(\"setvar.needs_name: SETVAR needs a variable name, e.g. `SETVAR PDMODE`\")",
         "mode": "named-refusal"
       },
       "error": null

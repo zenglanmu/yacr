@@ -9471,7 +9471,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Lists or changes the values of system variables.",
       "projectNote": "读/写闭集扩到 **13 个**：`PDMODE/PDSIZE/SNAPUNIT/LTSCALE/GRID/SNAP/ORTHO/TEXTSIZE/WIPEOUTFRAME/CVPORT/INSBASE/LIMMIN/LIMMAX`；写全部复用各自命令（`CVPORT` 纯会话、不写库），另有三个只写主机外观设置；未知名 `setvar.unknown_variable`，**已建模但无值** `setvar.not_stored`（不编造默认值）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

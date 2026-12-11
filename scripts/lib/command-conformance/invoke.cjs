@@ -66,4 +66,39 @@ function layerAssertions(check, layersAfter) {
   return checks;
 }
 
-module.exports = { invokeSession, readLayers, layerAssertions };
+/// Read the session settings projection (`cad_settings`).
+async function readSettings(page) {
+  const result = await invokeSession(page, 'cad_settings', {});
+  if (!result.ok) return { ok: false, error: result.error ?? null };
+  const value = result.value;
+  return { ok: true, settings: value && typeof value === 'object' ? value : null };
+}
+
+/// The `expectSettings` assertions over one `cad_settings` read.
+function settingsAssertions(check, settingsAfter) {
+  const checks = [];
+  for (const [key, value] of Object.entries(check.expectSettings ?? {})) {
+    checks.push(settingsAfter !== null
+      && JSON.stringify(settingsAfter[key]) === JSON.stringify(value));
+  }
+  return checks;
+}
+
+const settingsOrNull = async (page, observed) => {
+  const read = await readSettings(page);
+  if (read.ok) {
+    observed.settings = read.settings;
+    return read.settings;
+  }
+  observed.settingsError = read.error;
+  return null;
+};
+
+module.exports = {
+  invokeSession,
+  readLayers,
+  layerAssertions,
+  readSettings,
+  readSettingsOrNull: settingsOrNull,
+  settingsAssertions,
+};

@@ -12,7 +12,9 @@
 
 const path = require('node:path');
 
-const { invokeSession, readLayers, layerAssertions } = require('./invoke.cjs');
+const {
+  invokeSession, readLayers, layerAssertions, readSettingsOrNull, settingsAssertions,
+} = require('./invoke.cjs');
 
 const {
   callShellCommand,
@@ -587,6 +589,9 @@ async function workflow(page, ctx, check) {
     observed.canvas = canvasAnalysis;
   }
   observed.alerts = await readVisibleAlerts(page);
+  const settingsAfter = check.expectSettings === undefined
+    ? null
+    : await readSettingsOrNull(page, observed);
   const wantsLayers = check.expectLayers !== undefined || check.expectLayerCount !== undefined;
   let layersAfter = null;
   if (wantsLayers) {
@@ -639,6 +644,7 @@ async function workflow(page, ctx, check) {
       && new RegExp(check.expectErrorPattern, 'i').test(observed.error));
   }
   checks.push(...layerAssertions(check, layersAfter));
+  checks.push(...settingsAssertions(check, settingsAfter));
   if (check.expectCanvasChanged === true) {
     checks.push(canvasAnalysis !== null && canvasAnalysis.ok === true
       && canvasAnalysis.changedPixels >= (check.minChangedPixels ?? 20));
