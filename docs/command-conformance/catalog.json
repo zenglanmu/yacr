@@ -4995,7 +4995,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Adds and removes objects from the selected group, or renames a selected group.",
       "projectNote": "`ADD`/`REMOVE` 从选择集或键入实体 id 增删、`RENAME`（允许仅改大小写）；持久编组表一条事务/一步撤销；不写实体几何",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

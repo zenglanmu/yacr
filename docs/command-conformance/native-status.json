@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T08:20:31.552Z",
+  "generatedAt": "2026-12-11T08:41:08.860Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -2893,6 +2893,59 @@
           "evidence": {
             "script": "group.js",
             "log": "group.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GROUPEDIT",
+      "displayName": "GROUPEDIT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm",
+        "title": "GROUP（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "groupedit.native.1",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "groups.0.memberCount": 2
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:groups.0.memberCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "groupedit.js",
+            "log": "groupedit.log"
+          }
+        },
+        {
+          "id": "groupedit.native.2",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "groups.0.memberCount": 1
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:groups.0.memberCount",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "groupedit.js",
+            "log": "groupedit.log"
           }
         }
       ]

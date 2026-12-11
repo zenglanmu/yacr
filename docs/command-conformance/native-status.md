@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T08:20:31.552Z`
+- Generated: `2026-12-11T08:41:08.860Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -56,6 +56,7 @@
 | GEOMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-77111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | GRADIENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm> | 1 | 0 | 0 | PASS |
 | GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
+| GROUPEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 2 | 0 | 0 | PASS |
 | HATCHEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm> | 3 | 0 | 0 | PASS |
 | LAYCUR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EA22341E-62F1-4C7D-9B14-F83526433C64.htm> | 2 | 0 | 0 | PASS |
 | LAYDEL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A24D1310-E176-4A1E-943C-47211C07F94A.htm> | 2 | 0 | 0 | PASS |
@@ -578,6 +579,17 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `group.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":2,"after":2}},{"id":"groupCount","ok":true,"observed":[{"name":"G1","memberCount":2,"members":[{"entityId":"1","instancePath":[]},{"entityId":"2","instancePath":[]}]}]}] |
+
+## GROUPEDIT
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `groupedit.native.1` | [{"id":"statusEquals:groups.0.memberCount","ok":true,"observed":2}] |
+| PASS | `groupedit.native.2` | [{"id":"statusEquals:groups.0.memberCount","ok":true,"observed":1}] |
 
 ## HATCHEDIT
 

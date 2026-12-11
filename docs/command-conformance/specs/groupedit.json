@@ -1,0 +1,311 @@
+{
+  "id": "GROUPEDIT",
+  "displayName": "GROUPEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm",
+    "title": "GROUP（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "groupedit.remove",
+      "title": "GROUPEDIT REMOVE drops one member from a group",
+      "doc": "“GROUPEDIT <名称> ADD|REMOVE|RENAME <参数> 修改仅存在于会话的成员列表；不写入任何实体或数据库。”",
+      "check": {
+        "kind": "workflow",
+        "command": "GROUPEDIT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "SELECTALL",
+            "selectAll": true
+          },
+          {
+            "sessionCommand": "GROUP CREATE G1"
+          },
+          {
+            "selectEntities": [
+              2
+            ]
+          }
+        ],
+        "sessionCommand": "GROUPEDIT G1 REMOVE 2",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "groups"
+        ],
+        "expectStatus": {
+          "groups.0.memberCount": 1
+        }
+      }
+    },
+    {
+      "id": "groupedit.rename",
+      "title": "GROUPEDIT RENAME renames a group",
+      "doc": "“GROUPEDIT <名称> ADD|REMOVE|RENAME <参数> 修改仅存在于会话的成员列表；不写入任何实体或数据库。”",
+      "check": {
+        "kind": "workflow",
+        "command": "GROUPEDIT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "SELECTALL",
+            "selectAll": true
+          },
+          {
+            "sessionCommand": "GROUP CREATE G1"
+          }
+        ],
+        "sessionCommand": "GROUPEDIT G1 RENAME G2",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "groups"
+        ],
+        "expectStatus": {
+          "groups.0.name": "G2"
+        }
+      }
+    },
+    {
+      "id": "groupedit.add",
+      "title": "GROUPEDIT ADD adds a member to a group",
+      "doc": "“GROUPEDIT <名称> ADD|REMOVE|RENAME <参数> 修改仅存在于会话的成员列表；不写入任何实体或数据库。”",
+      "check": {
+        "kind": "workflow",
+        "command": "GROUPEDIT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.5
+              ],
+              [
+                0.55,
+                0.5
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "selectEntities": [
+              1
+            ]
+          },
+          {
+            "sessionCommand": "GROUP CREATE G1"
+          },
+          {
+            "selectEntities": [
+              2
+            ]
+          }
+        ],
+        "sessionCommand": "GROUPEDIT G1 ADD 2",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "groups"
+        ],
+        "expectStatus": {
+          "groups.0.memberCount": 2
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.5
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.5
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_select_entities",
+          "args": {
+            "entityIds": [
+              1
+            ]
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "GROUP CREATE G1"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "session": {
+          "command": "cad_select_entities",
+          "args": {
+            "entityIds": [
+              2
+            ]
+          }
+        },
+        "wait": 400
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "GROUPEDIT G1 ADD 2"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "groups.0.memberCount": 2
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "GROUPEDIT G1 REMOVE 2"
+          }
+        },
+        "wait": 800
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "groups.0.memberCount": 1
+          }
+        }
+      }
+    ]
+  }
+}
