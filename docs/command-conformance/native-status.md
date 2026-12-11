@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T09:13:00.562Z`
+- Generated: `2026-12-11T09:30:59.117Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -26,6 +26,7 @@
 | CENTERMARK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 9 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 3 | 0 | 0 | PASS |
+| -DIMSTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | -GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | -LAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm> | 6 | 0 | 0 | PASS |
 | DATUMAXIS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -44,6 +45,7 @@
 | DIMOVERRIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
 | DIMRADIUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99EED401-D7DF-4CF3-95ED-BBD107A13855.htm> | 3 | 0 | 0 | PASS |
 | DIMROTATED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm> | 2 | 0 | 0 | PASS |
+| DIMSTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm> | 4 | 0 | 0 | PASS |
 | DIMTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B70E17BC-E284-4FD3-9F3D-A9F18C022BDE.htm> | 1 | 0 | 0 | PASS |
 | DIVIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm> | 2 | 0 | 0 | PASS |
 | DRAWDIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-85111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -223,6 +225,17 @@ Exit: stopped after read-back · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `copy.native.1` | [{"id":"selectionCount","ok":true,"observed":1}] |
 | PASS | `copy.native.2` | [{"id":"toolKey","ok":true,"observed":"draw.copy"}] |
 | PASS | `copy.native.3` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":1,"after":2}}] |
+
+## -DIMSTYLE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm>
+
+Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dash_dimstyle.native.1` | [{"id":"statusEquals:dimStyle","ok":true,"observed":"D2"}] |
+| PASS | `dash_dimstyle.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:dimStyle","ok":true,"observed":"D1"}] |
 
 ## -GROUP
 
@@ -431,6 +444,19 @@ Exit: stopped after read-back · 2/2 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- |
 | PASS | `dimrotated.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.dimrotated"}] |
 | PASS | `dimrotated.native.2` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
+
+## DIMSTYLE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm>
+
+Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
+
+| Status | Check | Assertions |
+| --- | --- | --- |
+| PASS | `dimstyle.native.1` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaExact","ok":true,"observed":{"before":0,"after":0}},{"id":"statusEquals:dimStyle","ok":true,"observed":"D1"}] |
+| PASS | `dimstyle.native.2` | [{"id":"statusEquals:dimStyle","ok":true,"observed":"D2"}] |
+| PASS | `dimstyle.native.3` | [{"id":"statusEquals:dimStyle","ok":true,"observed":"D1"}] |
+| PASS | `dimstyle.native.4` | [{"id":"statusEquals:dimStyle","ok":true,"observed":"D3"}] |
 
 ## DIMTEDIT
 

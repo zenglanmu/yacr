@@ -1,0 +1,160 @@
+{
+  "id": "DIMSTYLE",
+  "displayName": "DIMSTYLE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm",
+    "title": "DIMSTYLE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "dimstyle.new",
+      "title": "DIMSTYLE NEW creates and current-sets a style",
+      "doc": "“创建、修改和设置标注样式。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMSTYLE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [],
+        "sessionCommand": "DIMSTYLE NEW D1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "dimStyle"
+        ],
+        "expectStatus": {
+          "dimStyle": "D1"
+        }
+      }
+    },
+    {
+      "id": "dimstyle.rename",
+      "title": "DIMSTYLE RENAME renames the current style",
+      "doc": "“创建、修改和设置标注样式。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMSTYLE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "DIMSTYLE NEW D1"
+          }
+        ],
+        "sessionCommand": "DIMSTYLE RENAME D1 D2",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "dimStyle"
+        ],
+        "expectStatus": {
+          "dimStyle": "D2"
+        }
+      }
+    },
+    {
+      "id": "dimstyle.set",
+      "title": "DIMSTYLE SET switches the current style",
+      "doc": "“创建、修改和设置标注样式。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMSTYLE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "DIMSTYLE NEW D1"
+          },
+          {
+            "sessionCommand": "DIMSTYLE NEW D2"
+          }
+        ],
+        "sessionCommand": "DIMSTYLE SET D1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "dimStyle"
+        ],
+        "expectStatus": {
+          "dimStyle": "D1"
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DIMSTYLE NEW D1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "dimStyle": "D1"
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DIMSTYLE NEW D2"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "dimStyle": "D2"
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DIMSTYLE SET D1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "dimStyle": "D1"
+          }
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "DIMSTYLE RENAME D1 D3"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "statusEquals": {
+            "dimStyle": "D3"
+          }
+        }
+      }
+    ]
+  }
+}

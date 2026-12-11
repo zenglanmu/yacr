@@ -449,6 +449,17 @@ impl CadSession {
             .borrow()
             .document_units()
             .map(|(units, display)| CadUnits::from_parts(&units, &display));
+        // The session's current DIMSTYLE, or absent without a document.
+        if drawing.is_some() {
+            status.dim_style = Some(
+                self.core
+                    .controller
+                    .borrow()
+                    .session
+                    .current_dim_style_name()
+                    .to_string(),
+            );
+        }
         // The authoritative xref rows projected above: always carried, never
         // omitted, and empty for a document that declares none.
         status.references = references;

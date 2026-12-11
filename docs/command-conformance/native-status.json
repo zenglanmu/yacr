@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T09:13:00.562Z",
+  "generatedAt": "2026-12-11T09:30:59.117Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -708,6 +708,74 @@
           "evidence": {
             "script": "copy.js",
             "log": "copy.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DASH_DIMSTYLE",
+      "displayName": "-DIMSTYLE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm",
+        "title": "-DIMSTYLE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dash_dimstyle.native.1",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "dimStyle": "D2"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:dimStyle",
+              "ok": true,
+              "observed": "D2"
+            }
+          ],
+          "evidence": {
+            "script": "dash_dimstyle.js",
+            "log": "dash_dimstyle.log"
+          }
+        },
+        {
+          "id": "dash_dimstyle.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "dimStyle": "D1"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:dimStyle",
+              "ok": true,
+              "observed": "D1"
+            }
+          ],
+          "evidence": {
+            "script": "dash_dimstyle.js",
+            "log": "dash_dimstyle.log"
           }
         }
       ]
@@ -2238,6 +2306,114 @@
           "evidence": {
             "script": "dimrotated.js",
             "log": "dimrotated.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DIMSTYLE",
+      "displayName": "DIMSTYLE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm",
+        "title": "DIMSTYLE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "dimstyle.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusEquals": {
+              "dimStyle": "D1"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusEquals:dimStyle",
+              "ok": true,
+              "observed": "D1"
+            }
+          ],
+          "evidence": {
+            "script": "dimstyle.js",
+            "log": "dimstyle.log"
+          }
+        },
+        {
+          "id": "dimstyle.native.2",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "dimStyle": "D2"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:dimStyle",
+              "ok": true,
+              "observed": "D2"
+            }
+          ],
+          "evidence": {
+            "script": "dimstyle.js",
+            "log": "dimstyle.log"
+          }
+        },
+        {
+          "id": "dimstyle.native.3",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "dimStyle": "D1"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:dimStyle",
+              "ok": true,
+              "observed": "D1"
+            }
+          ],
+          "evidence": {
+            "script": "dimstyle.js",
+            "log": "dimstyle.log"
+          }
+        },
+        {
+          "id": "dimstyle.native.4",
+          "status": "pass",
+          "assert": {
+            "statusEquals": {
+              "dimStyle": "D3"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusEquals:dimStyle",
+              "ok": true,
+              "observed": "D3"
+            }
+          ],
+          "evidence": {
+            "script": "dimstyle.js",
+            "log": "dimstyle.log"
           }
         }
       ]

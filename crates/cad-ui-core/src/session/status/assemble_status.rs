@@ -135,6 +135,7 @@ pub(crate) fn assemble_status(
         // trustworthy camera basis.
         view,
         units: None,
+        dim_style: None,
         navigation,
         pending_prompt,
         // The host owns no Make 2D job here: `CadSession::snapshot` projects the

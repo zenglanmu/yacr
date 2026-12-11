@@ -342,6 +342,13 @@ pub struct CadStatus {
     /// angle format/precision/base/direction), never a UI-side default.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub units: Option<CadUnits>,
+    /// The current `DIMSTYLE` name, or **absent** without a document.
+    ///
+    /// Additive optional key: `DIMSTYLE SET`/`NEW`/`RENAME` write the session's
+    /// current dimension style, and the dimension creation path resolves through
+    /// it. Older hosts omit it, which the chrome treats as "unchanged".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dim_style: Option<String>,
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
     /// always present, never `null`.
     pub navigation: CadNavigation,

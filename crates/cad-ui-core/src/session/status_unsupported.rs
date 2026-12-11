@@ -105,6 +105,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // …and no session camera exists, so there is no orientation to report.
         view: None,
         units: None,
+        dim_style: None,
         navigation: CadNavigation::default(),
         make2d_progress: None,
         recovery_progress: None,
