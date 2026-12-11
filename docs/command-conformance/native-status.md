@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T04:43:09.767Z`
+- Generated: `2026-12-11T06:57:10.919Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -61,7 +61,7 @@
 | LAYMRG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D66940F-EC67-4DEC-89BC-82B887EABD6E.htm> | 2 | 0 | 0 | PASS |
 | LAYOFF | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BAE680D0-9AD5-4952-A139-B81732D7B5FB.htm> | 2 | 0 | 0 | PASS |
 | LAYON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7E111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| LAYOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm> | 4 | 0 | 0 | PASS |
+| LAYOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm> | 5 | 0 | 0 | PASS |
 | LAYTHW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8590F14F-49DE-40B1-AC90-44EB49ECC9AE.htm> | 1 | 0 | 0 | PASS |
 | LAYULK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6B23C58C-F9D1-4926-A691-0447EC506E1F.htm> | 2 | 0 | 0 | PASS |
 | LAYWALK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -628,7 +628,7 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm>
 
-Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
+Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
 
 | Status | Check | Assertions |
 | --- | --- | --- |
@@ -636,6 +636,7 @@ Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 | PASS | `layout.native.2` | [{"id":"statusEquals:layouts.0.name","ok":true,"observed":"L2"}] |
 | PASS | `layout.native.3` | [{"id":"statusEquals:activeSpace.kind","ok":true,"observed":"paper"},{"id":"statusEquals:activeSpace.id","ok":true,"observed":1},{"id":"statusEquals:layouts.0.name","ok":true,"observed":"L1"}] |
 | PASS | `layout.native.4` | [{"id":"statusLength:layouts","ok":true,"observed":2},{"id":"statusEquals:layouts.1.name","ok":true,"observed":"L2"}] |
+| PASS | `layout.native.5` | [{"id":"statusLength:layouts","ok":true,"observed":1},{"id":"statusEquals:layouts.0.name","ok":true,"observed":"L2"}] |
 
 ## LAYTHW
 

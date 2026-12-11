@@ -423,7 +423,21 @@ async function main() {
 
   if (options.updateStatus) {
     if (report.specs.length > 0) {
-      writeReport(report, path.join(REPO_ROOT, 'docs/command-conformance/status.json'), STATUS_PATH);
+      const statusJson = path.join(REPO_ROOT, 'docs/command-conformance/status.json');
+      // A subset run (`--specs`) updates only those specs; the other rows and
+      // their last evidence stay in place. A full run rewrites the whole file.
+      let outgoing = report;
+      if (options.specs.length > 0 && fs.existsSync(statusJson)) {
+        const previous = JSON.parse(fs.readFileSync(statusJson, 'utf8'));
+        const byId = new Map((previous.specs ?? []).map(spec => [spec.id, spec]));
+        for (const spec of report.specs) byId.set(spec.id, spec);
+        outgoing = {
+          ...report,
+          specs: [...byId.values()].sort((left, right) => String(left.id).localeCompare(String(right.id))),
+          catalog: report.catalog.length > 0 ? report.catalog : (previous.catalog ?? []),
+        };
+      }
+      writeReport(outgoing, statusJson, STATUS_PATH);
     }
     if (report.catalog.length > 0) {
       writeCatalogReport(

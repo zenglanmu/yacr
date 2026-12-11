@@ -558,8 +558,20 @@ async function main() {
 
   if (options.updateStatus) {
     fs.mkdirSync(path.dirname(NATIVE_STATUS_PATH), { recursive: true });
-    fs.writeFileSync(NATIVE_STATUS_PATH, renderNativeMarkdown(report));
-    fs.writeFileSync(NATIVE_STATUS_PATH.replace(/\.md$/, '.json'), `${JSON.stringify(report, null, 2)}\n`);
+    const nativeJson = NATIVE_STATUS_PATH.replace(/\.md$/, '.json');
+    // A subset run updates only those scenarios; the other rows stay in place.
+    let outgoing = report;
+    if (options.specs.length > 0 && fs.existsSync(nativeJson)) {
+      const previous = JSON.parse(fs.readFileSync(nativeJson, 'utf8'));
+      const byId = new Map((previous.specs ?? []).map(spec => [spec.id, spec]));
+      for (const spec of report.specs) byId.set(spec.id, spec);
+      outgoing = {
+        ...report,
+        specs: [...byId.values()].sort((left, right) => String(left.id).localeCompare(String(right.id))),
+      };
+    }
+    fs.writeFileSync(NATIVE_STATUS_PATH, renderNativeMarkdown(outgoing));
+    fs.writeFileSync(nativeJson, `${JSON.stringify(outgoing, null, 2)}\n`);
   }
   const jsonPath = options.evidence ? path.join(evidence, 'native-conformance.json') : null;
   if (jsonPath) fs.writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`);

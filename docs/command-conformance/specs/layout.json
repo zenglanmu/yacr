@@ -210,21 +210,6 @@
         }
       },
       {
-        "command": "NEW",
-        "wait": 600
-      },
-      {
-        "resetBase": true
-      },
-      {
-        "command": "LAYOUT NEW L1",
-        "wait": 800
-      },
-      {
-        "command": "LAYOUT NEW L2",
-        "wait": 800
-      },
-      {
         "command": "LAYOUT DELETE L1",
         "wait": 800
       },

@@ -80,6 +80,11 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
 NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --update-status
 
+# A `--specs` run with `--update-status` merges just those rows; a full run
+# (no `--specs`) rewrites the whole status file and prunes removed specs.
+NODE_PATH=/tmp/opencode/pw/node_modules \
+  node scripts/command-conformance.cjs --specs LAYOUT --update-status
+
 # Full 981-name smoke catalog (router + chrome-local; ~5-8 min)
 NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
@@ -174,6 +179,12 @@ the real Tauri/WebKitGTK `native-below` host:
 ```bash
 WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
   node scripts/command-conformance-native.cjs --update-status
+
+# `--specs` + `--update-status` merges just those scenarios; no `--specs`
+# rewrites (and prunes) the whole native status file.
+WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
+  node scripts/command-conformance-native.cjs --specs LAYOUT --update-status \
+  --evidence /tmp/opencode/yacr-native-layout --at 10 --readback 10 --timeout 40
 ```
 
 - It launches `target/release/yacr --open fixtures/dwg/synthetic-four-lines.dwg`

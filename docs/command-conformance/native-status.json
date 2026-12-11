@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T04:43:09.767Z",
+  "generatedAt": "2026-12-11T06:57:10.919Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -3677,6 +3677,34 @@
             },
             {
               "id": "statusEquals:layouts.1.name",
+              "ok": true,
+              "observed": "L2"
+            }
+          ],
+          "evidence": {
+            "script": "layout.js",
+            "log": "layout.log"
+          }
+        },
+        {
+          "id": "layout.native.5",
+          "status": "pass",
+          "assert": {
+            "statusLength": {
+              "layouts": 1
+            },
+            "statusEquals": {
+              "layouts.0.name": "L2"
+            }
+          },
+          "checks": [
+            {
+              "id": "statusLength:layouts",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "statusEquals:layouts.0.name",
               "ok": true,
               "observed": "L2"
             }
