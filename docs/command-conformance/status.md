@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T07:06:54.870Z`
-- Commit: `5faf6b151ae7e7e3f66e4a2e8b9344fddacdec12`
+- Generated: `2026-12-11T07:42:53.334Z`
+- Commit: `3e7e6408eae6df419fc396095ddc9f0f375a1752`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -48,6 +48,7 @@
 | -LAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm> | 6 | 0 | 0 | PASS |
 | DATUMAXIS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DATUMPLANE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| DETAILVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 5 | 0 | 0 | PASS |
 | DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 2 | 1 | 0 | PARTIAL |
 | DIMBASELINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm> | 2 | 0 | 0 | PASS |
@@ -139,6 +140,7 @@
 | ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 1 | 0 | 0 | PASS |
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 1 | 0 | 0 | PASS |
+| SECTIONVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 1 | 0 | 0 | PASS |
 | SETBYLAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm> | 1 | 0 | 0 | PASS |
 | SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
@@ -530,6 +532,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `datumplane.create` DATUMPLANE creates a closed reference-plane contour | “以 100×100 闭合 LINE 轮廓在 DATUM_<name> 图层创建命名参考平面。” | {"command":"DATUMPLANE","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":4,"entityDelta":4,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0,"layers":[{"name":"0","visible":true,"databaseVisible":true,"overridden":false,"current":true,"color":{"ac... |
+
+## DETAILVIEW
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `detailview.create` DETAILVIEW clips a detail boundary and adds a viewport | “用模型坐标圆裁剪顶部模型线副本，写 DETAIL_<id> 图层并加 paper viewport。” | {"command":"DETAILVIEW","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
 
 ## DIMALIGNED
 
@@ -1702,6 +1714,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `scaletext.factor` A scale factor enlarges the selected text | “放大或缩小选定文字对象而不改变其位置 ... 比例因子”。 | {"command":"SCALETEXT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"err... |
+
+## SECTIONVIEW
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89111111-1111-2222-3333-444444444444.htm>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `sectionview.body_required` SECTIONVIEW refuses without exactly one solid body | “对单个实体体的显示包围盒取轴对齐直剖”；没有体时按名拒绝。 | {"command":"SECTIONVIEW","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"err... |
 
 ## SELECTSIMILAR
 

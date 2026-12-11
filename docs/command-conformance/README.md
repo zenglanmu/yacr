@@ -80,8 +80,8 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
 NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --update-status
 
-# A `--specs` run with `--update-status` merges just those rows; a full run
-# (no `--specs`) rewrites the whole status file and prunes removed specs.
+# A `--specs` run with `--update-status` merges just those rows and drops rows
+# whose spec file was deleted; a full run (no `--specs`) rewrites the whole file.
 NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --specs LAYOUT --update-status
 
@@ -165,8 +165,8 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
 ```
 
 Baseline on the `dom-canvas` web carrier (2026-12-10): **843 smoke rows, 843 PASS,
-0 FAIL, 0 BLOCKED** (the 156 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 156.
+0 FAIL, 0 BLOCKED** (the 158 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 158.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -201,7 +201,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **98 scenarios, 95 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **99 scenarios, 96 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -216,7 +216,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 156 commands.**
+**Deep behaviour specs: 158 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -242,10 +242,10 @@ outside this native set are **web-lane only** for now.
   `BOMDERIVED`, `BOMTEMPLATESAVE`, `LEVEL`, `LEVELEDIT`, `GEOMCONSTRAINT`,
   `DIMCONSTRAINT`, `UNITS`, `-LAYER`, `LAYWALK`, `LAYON`, `NEWSHEET`,
   `DATUMPLANE`, `DATUMAXIS`, `MAKEDRAWING`, `DRAWNOTE`, `DRAWTITLE`, `DRAWDIM`,
-  `DRAWVIEW`, `DRAWMODELITEMS`
+  `DRAWVIEW`, `DRAWMODELITEMS`, `DETAILVIEW`, `SECTIONVIEW`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 145 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 147 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -352,7 +352,9 @@ one A4 sheet. The `LAYOUT` spec now also covers RENAME, COPY, DELETE and SET.
 `DATUMPLANE`/`DATUMAXIS` assert the created reference layer and entity count;
 `MAKEDRAWING` asserts the sheet layout; `DRAWNOTE`/`DRAWTITLE`/`DRAWDIM`/
 `DRAWVIEW`/`DRAWMODELITEMS` assert the new paper entities and title/viewport
-status. The drawing-sheet/mechanical/weldment typed selectors were missing from
+status. `DETAILVIEW` adds a detail layer and a second viewport; `SECTIONVIEW` is a
+named boundary check (`drawing.section_body`) because a chrome-run document has
+no solid body to section. The drawing-sheet/mechanical/weldment typed selectors were missing from
 `ARGUMENT_SELECTORS` (same gate gap as the BOM/constraint forms); the gate now
 admits them. The typed constraint selectors were
 missing from `ARGUMENT_SELECTORS` (the same admission gap as the BOM edits); the

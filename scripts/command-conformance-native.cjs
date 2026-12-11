@@ -565,9 +565,12 @@ async function main() {
       const previous = JSON.parse(fs.readFileSync(nativeJson, 'utf8'));
       const byId = new Map((previous.specs ?? []).map(spec => [spec.id, spec]));
       for (const spec of report.specs) byId.set(spec.id, spec);
+      const onDisk = new Set(nativeSpecs([]).map(spec => spec.id));
       outgoing = {
         ...report,
-        specs: [...byId.values()].sort((left, right) => String(left.id).localeCompare(String(right.id))),
+        specs: [...byId.values()]
+          .filter(spec => onDisk.has(spec.id))
+          .sort((left, right) => String(left.id).localeCompare(String(right.id))),
       };
     }
     fs.writeFileSync(NATIVE_STATUS_PATH, renderNativeMarkdown(outgoing));

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T07:21:15.299Z",
+  "generatedAt": "2026-12-11T07:36:10.027Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -1143,6 +1143,54 @@
           "evidence": {
             "script": "datumplane.js",
             "log": "datumplane.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DETAILVIEW",
+      "displayName": "DETAILVIEW",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm",
+        "title": "DETAILVIEW（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "detailview.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaMin": 1,
+            "statusEquals": {
+              "layouts.0.viewportCount": 2
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaMin",
+              "ok": true,
+              "observed": {
+                "before": 18,
+                "after": 21
+              }
+            },
+            {
+              "id": "statusEquals:layouts.0.viewportCount",
+              "ok": true,
+              "observed": 2
+            }
+          ],
+          "evidence": {
+            "script": "detailview.js",
+            "log": "detailview.log"
           }
         }
       ]

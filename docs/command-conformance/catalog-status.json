@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T07:28:02.645Z",
-  "commit": "5faf6b151ae7e7e3f66e4a2e8b9344fddacdec12",
+  "generatedAt": "2026-12-11T07:37:12.787Z",
+  "commit": "dd8fed81b826534c117a542dcd53b449c365ad27",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
