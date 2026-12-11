@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T09:41:29.972Z",
+  "generatedAt": "2026-12-11T10:22:03.566Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -2763,7 +2763,7 @@
         },
         {
           "id": "ellipse.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "轴端点",
@@ -2773,10 +2773,12 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "椭圆\n0 个点\n—, —",
-                "found": []
+                "text": "椭圆\n0 个点\n指定轴端点（第一条轴）\n—, —",
+                "found": [
+                  "轴端点"
+                ]
               }
             }
           ],
@@ -6291,7 +6293,7 @@
         },
         {
           "id": "point.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "指定点",
@@ -6301,10 +6303,12 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "点\n0 个点\n—, —",
-                "found": []
+                "text": "点\n0 个点\n指定点\n—, —",
+                "found": [
+                  "指定点"
+                ]
               }
             }
           ],
@@ -7542,7 +7546,7 @@
         },
         {
           "id": "spline.native.2",
-          "status": "fail",
+          "status": "pass",
           "assert": {
             "promptContainsAny": [
               "第一点",
@@ -7552,10 +7556,12 @@
           "checks": [
             {
               "id": "promptContainsAny",
-              "ok": false,
+              "ok": true,
               "observed": {
-                "text": "样条曲线\n可继续添加点，按回车结束\n—, —",
-                "found": []
+                "text": "样条曲线\n可继续添加点，按回车结束\n指定第一点\n—, —",
+                "found": [
+                  "第一点"
+                ]
               }
             }
           ],

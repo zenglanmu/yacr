@@ -8,7 +8,7 @@
 >
 > Only Linux Wayland is covered. Windows, macOS and Android are **NOT RUN**.
 
-- Generated: `2026-12-11T09:41:29.972Z`
+- Generated: `2026-12-11T10:22:03.566Z`
 - Carrier: native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)
 - Input: synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)
 - Binary: `target/release/yacr`
@@ -53,7 +53,7 @@
 | DRAWNOTE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-83111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DRAWTITLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DRAWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-86111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 5 | 1 | 0 | PARTIAL |
+| ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 6 | 0 | 0 | PASS |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 2 | 0 | 0 | PASS |
 | FLATTEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm> | 2 | 0 | 0 | PASS |
 | GEOMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-77111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -99,7 +99,7 @@
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 3 | 0 | 0 | PASS |
 | PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 2 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
-| POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 1 | 0 | PARTIAL |
+| POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 4 | 0 | 0 | PASS |
 | POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 5 | 0 | 0 | PASS |
 | PSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | PURGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
@@ -114,7 +114,7 @@
 | SETBYLAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm> | 1 | 0 | 0 | PASS |
 | SETVAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8C111111-1111-2222-3333-444444444444.htm> | 4 | 0 | 0 | PASS |
 | SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
-| SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 4 | 1 | 0 | PARTIAL |
+| SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 5 | 0 | 0 | PASS |
 | SSX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-386ADF5E-C709-4940-8DB4-909C2760A23F.htm> | 2 | 0 | 0 | PASS |
 | TABLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-367470A6-6E6E-4181-9E53-9B0EC88F50DC.htm> | 1 | 0 | 0 | PASS |
 | TABLESTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-95111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -534,41 +534,16 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm>
 
-Exit: stopped after read-back · 5/6 pass · 1 gap(s) · 0 blocked
+Exit: stopped after read-back · 6/6 pass · 0 gap(s) · 0 blocked
 
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `ellipse.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.ellipse"}] |
-| FAIL | `ellipse.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"椭圆\n0 个点\n—, —","found":[]}}] |
+| PASS | `ellipse.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"椭圆\n0 个点\n指定轴端点（第一条轴）\n—, —","found":["轴端点"]}}] |
 | PASS | `ellipse.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `ellipse.native.4` | [{"id":"points","ok":true,"observed":2}] |
 | PASS | `ellipse.native.5` | [{"id":"points","ok":true,"observed":3}] |
 | PASS | `ellipse.native.6` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
-
-### Gaps
-
-#### FAIL `ellipse.native.2`
-
-```json
-{
-  "assert": {
-    "promptContainsAny": [
-      "轴端点",
-      "axis"
-    ]
-  },
-  "checks": [
-    {
-      "id": "promptContainsAny",
-      "ok": false,
-      "observed": {
-        "text": "椭圆\n0 个点\n—, —",
-        "found": []
-      }
-    }
-  ]
-}
-```
 
 ## ERASE
 
@@ -1067,39 +1042,14 @@ Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm>
 
-Exit: stopped after read-back · 3/4 pass · 1 gap(s) · 0 blocked
+Exit: stopped after read-back · 4/4 pass · 0 gap(s) · 0 blocked
 
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `point.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.point"}] |
-| FAIL | `point.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"点\n0 个点\n—, —","found":[]}}] |
+| PASS | `point.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"点\n0 个点\n指定点\n—, —","found":["指定点"]}}] |
 | PASS | `point.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `point.native.4` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
-
-### Gaps
-
-#### FAIL `point.native.2`
-
-```json
-{
-  "assert": {
-    "promptContainsAny": [
-      "指定点",
-      "point"
-    ]
-  },
-  "checks": [
-    {
-      "id": "promptContainsAny",
-      "ok": false,
-      "observed": {
-        "text": "点\n0 个点\n—, —",
-        "found": []
-      }
-    }
-  ]
-}
-```
 
 ## POLYGON
 
@@ -1268,40 +1218,15 @@ Exit: stopped after read-back · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm>
 
-Exit: stopped after read-back · 4/5 pass · 1 gap(s) · 0 blocked
+Exit: stopped after read-back · 5/5 pass · 0 gap(s) · 0 blocked
 
 | Status | Check | Assertions |
 | --- | --- | --- |
 | PASS | `spline.native.1` | [{"id":"toolKey","ok":true,"observed":"draw.spline"}] |
-| FAIL | `spline.native.2` | [{"id":"promptContainsAny","ok":false,"observed":{"text":"样条曲线\n可继续添加点，按回车结束\n—, —","found":[]}}] |
+| PASS | `spline.native.2` | [{"id":"promptContainsAny","ok":true,"observed":{"text":"样条曲线\n可继续添加点，按回车结束\n指定第一点\n—, —","found":["第一点"]}}] |
 | PASS | `spline.native.3` | [{"id":"points","ok":true,"observed":1}] |
 | PASS | `spline.native.4` | [{"id":"points","ok":true,"observed":4}] |
 | PASS | `spline.native.5` | [{"id":"toolNull","ok":true,"observed":null},{"id":"entityDeltaMin","ok":true,"observed":{"before":0,"after":1}}] |
-
-### Gaps
-
-#### FAIL `spline.native.2`
-
-```json
-{
-  "assert": {
-    "promptContainsAny": [
-      "第一点",
-      "first point"
-    ]
-  },
-  "checks": [
-    {
-      "id": "promptContainsAny",
-      "ok": false,
-      "observed": {
-        "text": "样条曲线\n可继续添加点，按回车结束\n—, —",
-        "found": []
-      }
-    }
-  ]
-}
-```
 
 ## SSX
 

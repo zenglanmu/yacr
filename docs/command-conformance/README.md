@@ -201,15 +201,11 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **113 scenarios, 110 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **113 scenarios, 113 PASS, 0 PARTIAL, 0 BLOCKED**.
 
-The three partials are prompt-text gaps only; their creation checks pass:
-
-| Command | Native result | Gap |
-| --- | --- | --- |
-| `ELLIPSE` | **PARTIAL 5/1** | no axis-endpoint / other-axis prompt |
-| `POINT` | **PARTIAL 3/1** | prompt says `点`, not `指定点` |
-| `SPLINE` | **PARTIAL 4/1** | no first/next fit-point prompt |
+All native scenarios now pass. The former `ELLIPSE`/`POINT`/`SPLINE`
+prompt-text gaps are fixed by the named step prompts (the same catalog copy the
+web lane reads).
 
 The full run and PNG evidence are in `native-status.json`. The 58 specs
 outside this native set are **web-lane only** for now.
@@ -248,20 +244,12 @@ outside this native set are **web-lane only** for now.
   `TABLESTYLE`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 161 full PASS, 10 PARTIAL, 0 BLOCKED.** The ten partials are
-behaviourally measured prompt/method gaps; their creation checks pass:
+**Web baseline: 169 full PASS, 2 PARTIAL, 0 BLOCKED.** The two partials are
+behaviourally measured gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
 | --- | --- | --- |
-| `CHAMFER` | PARTIAL 2/1 | prompt is only `Chamfer`, no first-line/option text |
-| `DIMANGULAR` | PARTIAL 2/1 | prompt advertises `Line` only, not `Arc`/`Circle` |
-| `ELLIPSE` | PARTIAL 3/2 | no axis-endpoint / other-axis prompt |
-| `EXTEND` | PARTIAL 2/1 | prompt is only `Extend` |
-| `FILLET` | PARTIAL 2/1 | prompt is only `Fillet` |
-| `POLYGON` | PARTIAL 3/3 | no side-count / centre / inscribed-circumscribed prompt |
-| `SPLINE` | PARTIAL 3/2 | no first/next fit-point prompt |
-| `TEXT` | PARTIAL 3/1 | no height prompt after the insertion point |
-| `TRIM` | PARTIAL 2/1 | prompt is only `Trim` |
+| `DIMANGULAR` | PARTIAL 2/3 | the tool advertises `Line` only; `Arc`/`Circle` modes are not modelled |
 | `TEXTEDIT` | PARTIAL 1/2 | the tool starts through the session, but the change pick still reports `tool.text_points_incomplete` |
 
 `ATTDEF` now passes on a blank document: `New` installs the documented

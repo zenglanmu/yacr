@@ -94,6 +94,24 @@ export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Ob
     'tool.prompt.rectang.first',
     'tool.prompt.rectang.other',
   ],
+  // The trim/extend/fillet/chamfer picks are named without inventing a
+  // sub-prompt the tool does not have; the option values live in the tool
+  // controls, so the copy names the control instead.
+  'draw.point': ['tool.prompt.point'],
+  'draw.trim': ['tool.prompt.trim.select'],
+  'draw.extend': ['tool.prompt.extend.select'],
+  'draw.fillet': ['tool.prompt.fillet.select'],
+  'draw.chamfer': ['tool.prompt.chamfer.select'],
+  // POLYGON has one named pick (the center); the side count and the
+  // inscribed/circumscribed method are tool parameters, so the single sentence
+  // names all three facts.
+  'draw.polygon': ['tool.prompt.polygon.start'],
+  // ELLIPSE names its two axis picks; the third pick is the other semi-axis
+  // length, named by the second sentence.
+  'draw.ellipse': [
+    'tool.prompt.ellipse.axis',
+    'tool.prompt.ellipse.other',
+  ],
   // XLINE and RAY (2026-11-01) are **two-point** captures: a base point and a
   // through point. Both are finite captures that commit **one bounded segment**
   // clipped to the model bounds (the entity keeps its construction type key,

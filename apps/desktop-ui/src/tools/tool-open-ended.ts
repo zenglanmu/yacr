@@ -37,6 +37,12 @@ export const OPEN_ENDED_PROMPTS: Readonly<Record<string, OpenEndedPrompts>> = Ob
     select: 'tool.prompt.polyline.first',
     point: 'tool.prompt.polyline.next',
   }),
+  // SPLINE is open-ended: the first fit point starts the curve, every further
+  // point extends it, and Enter finishes. The point count is the host's own.
+  'draw.spline': Object.freeze({
+    select: 'tool.prompt.spline.first',
+    point: 'tool.prompt.spline.next',
+  }),
   'draw.dimbaseline': Object.freeze({
     select: 'tool.prompt.dim.select_base',
     point: 'tool.prompt.dim.baseline_point',

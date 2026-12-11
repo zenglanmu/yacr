@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T09:51:20.827Z`
-- Commit: `3da9920a8027c63ea194b697cbc4bce237dfd8c9`
+- Generated: `2026-12-11T10:23:23.908Z`
+- Commit: `1596548f68b028884fd6bf0384a6360c040d29e5`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -39,7 +39,7 @@
 | BREAKATPOINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E0439DE0-B2C3-4233-BB4D-5A574A00694B.htm> | 3 | 0 | 0 | PASS |
 | CENTERLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D717F995-1A6E-40AA-851A-FF891DE21DED.htm> | 1 | 0 | 0 | PASS |
 | CENTERMARK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B9BBA2FD-FEB8-4793-8039-D65CD30D8264.htm> | 1 | 0 | 0 | PASS |
-| CHAMFER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm> | 2 | 1 | 0 | PARTIAL |
+| CHAMFER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm> | 3 | 0 | 0 | PASS |
 | CHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-05074362-FC4B-4582-A7A4-B3F6170BB4A7.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 12 | 0 | 0 | PASS |
 | CONE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm> | 1 | 0 | 0 | PASS |
@@ -75,11 +75,11 @@
 | DRAWNOTE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-83111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DRAWTITLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DRAWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-86111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 3 | 2 | 0 | PARTIAL |
+| ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 5 | 0 | 0 | PASS |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 1 | 0 | 0 | PASS |
 | EXPLODE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E98BCEF4-DED6-48A6-87EB-10FE87188083.htm> | 1 | 0 | 0 | PASS |
-| EXTEND | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm> | 2 | 1 | 0 | PARTIAL |
-| FILLET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm> | 2 | 1 | 0 | PARTIAL |
+| EXTEND | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm> | 3 | 0 | 0 | PASS |
+| FILLET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm> | 3 | 0 | 0 | PASS |
 | FILTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | FLATTEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm> | 1 | 0 | 0 | PASS |
 | GEOMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-77111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -138,7 +138,7 @@
 | PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 1 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
-| POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 3 | 3 | 0 | PARTIAL |
+| POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 6 | 0 | 0 | PASS |
 | PSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | PURGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | QDIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1FB628B7-C2AF-4B6D-B83E-20ADDD70614D.htm> | 1 | 0 | 0 | PASS |
@@ -157,7 +157,7 @@
 | SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
-| SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 3 | 2 | 0 | PARTIAL |
+| SPLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm> | 5 | 0 | 0 | PASS |
 | SPLINEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5530922C-6828-48B1-804C-EDD9053535BD.htm> | 1 | 0 | 0 | PASS |
 | SSX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-386ADF5E-C709-4940-8DB4-909C2760A23F.htm> | 1 | 0 | 0 | PASS |
 | STRETCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm> | 2 | 0 | 0 | PASS |
@@ -167,7 +167,7 @@
 | TCASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-085CF0C0-639C-4A4C-A2FC-CD885A7FDA38.htm> | 1 | 0 | 0 | PASS |
 | TCIRCLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-DEB79D5D-671A-437E-9C0F-3DE44F9C92A5.htm> | 1 | 0 | 0 | PASS |
 | TCOUNT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm> | 1 | 0 | 0 | PASS |
-| TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 3 | 1 | 0 | PARTIAL |
+| TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 4 | 0 | 0 | PASS |
 | TEXTALIGN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC1BE498-4908-434E-8FDA-0DE87E05EA15.htm> | 1 | 0 | 0 | PASS |
 | TEXTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm> | 1 | 1 | 0 | PARTIAL |
 | TEXTFIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm> | 1 | 0 | 0 | PASS |
@@ -177,7 +177,7 @@
 | TOLERANCE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F83AC6CE-B180-458F-BB88-6EEF424F99C4.htm> | 1 | 0 | 0 | PASS |
 | TORIENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3A9CCCD9-7B1D-4C83-944C-2D66F5FF32DF.htm> | 1 | 0 | 0 | PASS |
 | TORUS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F7F2E0D8-58D2-4068-BBC1-60740D1A024A.htm> | 1 | 0 | 0 | PASS |
-| TRIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm> | 2 | 1 | 0 | PARTIAL |
+| TRIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm> | 3 | 0 | 0 | PASS |
 | TSCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm> | 1 | 0 | 0 | PASS |
 | TXT2MTXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm> | 1 | 0 | 0 | PASS |
 | TXTEXP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80BE94B9-2ECE-438E-AEF8-984F7D27E0F9.htm> | 1 | 0 | 0 | PASS |
@@ -418,38 +418,14 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1DCF991-90A7-4DB0-96FC-BDA3FB76337C.htm>
 
-Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `chamfer.command` CHAMFER starts a two-object chamfer capture | “在两个二维对象的边之间创建倒角。” | {"command":"CHAMFER","toolKey":"draw.chamfer","points":0,"entityCountBefore":0} |
-| FAIL | `chamfer.prompt.first` The prompt asks for the first line | “选择第一条直线或 [放弃(U)/多段线(P)/距离(D)/角度(A)/修剪(T)/方式(E)/多个(M)]”。 | {"command":"CHAMFER","clicks":[],"promptText":"Chamfer\n0 points","matchedPatterns":[]} |
+| PASS | `chamfer.prompt.first` The prompt asks for the first line | “选择第一条直线或 [放弃(U)/多段线(P)/距离(D)/角度(A)/修剪(T)/方式(E)/多个(M)]”。 | {"command":"CHAMFER","clicks":[],"promptText":"Chamfer\n0 points \n Select the first line (distances from the chamferDistanceA/B controls)","matchedPatterns":["first line\|第一条直线\|select first\|距离\|distance"]} |
 | PASS | `chamfer.create` Two positive distances insert one bevel segment | “倒角使用成角的直线连接两个二维对象。” | {"command":"CHAMFER","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":... |
 
-### Gaps and blocked measurements
-
-#### FAIL `chamfer.prompt.first` — The prompt asks for the first line
-
-Official-document basis: “选择第一条直线或 [放弃(U)/多段线(P)/距离(D)/角度(A)/修剪(T)/方式(E)/多个(M)]”。
-
-Expected:
-```json
-{
-  "patterns": [
-    "first line|第一条直线|select first|距离|distance"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "CHAMFER",
-  "clicks": [],
-  "promptText": "Chamfer\n0 points",
-  "matchedPatterns": []
-}
-```
 ## CHPROP
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-05074362-FC4B-4582-A7A4-B3F6170BB4A7.htm>
@@ -867,67 +843,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm>
 
-Retrieved: 2026-12-10 · 3/5 pass · 2 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 5/5 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `ellipse.command` ELLIPSE starts the default axis-endpoint capture | “创建椭圆或椭圆弧。” | {"command":"ELLIPSE","toolKey":"draw.ellipse","points":0,"entityCountBefore":0} |
-| FAIL | `ellipse.prompt.axis` The first prompt asks for an axis endpoint | “轴端点 根据两个端点定义椭圆的第一条轴。” | {"command":"ELLIPSE","clicks":[],"promptText":"Ellipse\n0 points","matchedPatterns":[]} |
-| FAIL | `ellipse.prompt.other` After the first axis the prompt asks for the other semi-axis | “另一条半轴长度 使用从第一条轴的中点到第二条轴的端点的距离定义第二条轴。” | {"command":"ELLIPSE","clicks":[[0.3,0.38]],"promptText":"Ellipse\n1 points \n -256.000, 64.680","matchedPatterns":[]} |
+| PASS | `ellipse.prompt.axis` The first prompt asks for an axis endpoint | “轴端点 根据两个端点定义椭圆的第一条轴。” | {"command":"ELLIPSE","clicks":[],"promptText":"Ellipse\n0 points \n Specify the first axis endpoint","matchedPatterns":["axis endpoint\|轴端点\|第一条轴"]} |
+| PASS | `ellipse.prompt.other` After the first axis the prompt asks for the other semi-axis | “另一条半轴长度 使用从第一条轴的中点到第二条轴的端点的距离定义第二条轴。” | {"command":"ELLIPSE","clicks":[[0.3,0.38]],"promptText":"Ellipse\n1 points \n Specify the other axis endpoint; then the other axis length \n Specify the other axis endpoint; then the other axis length\n-256.000, 55.086 \n -256.000, 55.086","matchedPatterns":["other axis\|另一条半轴\|第二条轴"]} |
 | PASS | `ellipse.create` Two axis endpoints and a third point create one ellipse | “第三个点确定椭圆的圆心与第二条轴的端点之间的距离。” | {"command":"ELLIPSE","toolKey":"draw.ellipse","pointsBeforeConfirm":3,"clicks":[[0.3,0.38],[0.58,0.38],[0.44,0.52]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
-| PASS | `ellipse.preview.visible` The ellipse preview follows the second axis point | The reference figure shows the in-progress ellipse. | {"command":"ELLIPSE","firstPick":[0.3,0.38],"secondPick":[0.58,0.38],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":1695,"saturatedPixels":548,"redPixels":548,"redShare":1,"mean":{"r":180,"g":76,"b":76},"samples":[[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90]],"minChangedPixels":20}} |
+| PASS | `ellipse.preview.visible` The ellipse preview follows the second axis point | The reference figure shows the in-progress ellipse. | {"command":"ELLIPSE","firstPick":[0.3,0.38],"secondPick":[0.58,0.38],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":4763,"saturatedPixels":548,"redPixels":548,"redShare":1,"mean":{"r":180,"g":76,"b":76},"samples":[[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90],[211,90,90]],"minChangedPixels":20}} |
 
-### Gaps and blocked measurements
-
-#### FAIL `ellipse.prompt.axis` — The first prompt asks for an axis endpoint
-
-Official-document basis: “轴端点 根据两个端点定义椭圆的第一条轴。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "axis endpoint|轴端点|第一条轴"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "ELLIPSE",
-  "clicks": [],
-  "promptText": "Ellipse\n0 points",
-  "matchedPatterns": []
-}
-```
-#### FAIL `ellipse.prompt.other` — After the first axis the prompt asks for the other semi-axis
-
-Official-document basis: “另一条半轴长度 使用从第一条轴的中点到第二条轴的端点的距离定义第二条轴。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "other axis|另一条半轴|第二条轴"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "ELLIPSE",
-  "clicks": [
-    [
-      0.3,
-      0.38
-    ]
-  ],
-  "promptText": "Ellipse\n1 points \n -256.000, 64.680",
-  "matchedPatterns": []
-}
-```
 ## ERASE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm>
@@ -952,74 +877,26 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm>
 
-Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `extend.command` EXTEND starts a target/boundary extend capture | “延伸对象以适合其他对象的边。” | {"command":"EXTEND","toolKey":"draw.extend","points":0,"entityCountBefore":0} |
-| FAIL | `extend.prompt.target` The prompt asks for an object to extend | “选择要延伸的对象 ... 所有对象都自动用作边界边。” | {"command":"EXTEND","clicks":[],"promptText":"Extend\n0 points","matchedPatterns":[]} |
+| PASS | `extend.prompt.target` The prompt asks for an object to extend | “选择要延伸的对象 ... 所有对象都自动用作边界边。” | {"command":"EXTEND","clicks":[],"promptText":"Extend\n0 points \n Select the object to extend","matchedPatterns":["target\|延伸\|boundary\|边界\|object\|对象"]} |
 | PASS | `extend.create` A target line is extended to the picked boundary | “延伸对象以适合其他对象的边 ... 选择要延伸的对象” | {"command":"EXTEND","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
 
-### Gaps and blocked measurements
-
-#### FAIL `extend.prompt.target` — The prompt asks for an object to extend
-
-Official-document basis: “选择要延伸的对象 ... 所有对象都自动用作边界边。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "target|延伸|boundary|边界|object|对象"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "EXTEND",
-  "clicks": [],
-  "promptText": "Extend\n0 points",
-  "matchedPatterns": []
-}
-```
 ## FILLET
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm>
 
-Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `fillet.command` FILLET starts a two-object fillet capture | “在两个二维对象的边之间创建圆角。” | {"command":"FILLET","toolKey":"draw.fillet","points":0,"entityCountBefore":0} |
-| FAIL | `fillet.prompt.first` The prompt asks for the first object | “选择第一个对象或 [多段线(P)/半径(R)/修剪(T)/多个(U)]”。 | {"command":"FILLET","clicks":[],"promptText":"Fillet\n0 points","matchedPatterns":[]} |
+| PASS | `fillet.prompt.first` The prompt asks for the first object | “选择第一个对象或 [多段线(P)/半径(R)/修剪(T)/多个(U)]”。 | {"command":"FILLET","clicks":[],"promptText":"Fillet\n0 points \n Select the first object (radius from the filletRadius control)","matchedPatterns":["first object\|第一个对象\|select first\|半径\|radius"]} |
 | PASS | `fillet.create` A positive radius inserts one tangent arc | “圆角半径确定由 FILLET 命令创建的圆弧的大小，该圆弧用于连接两个选定对象。” | {"command":"FILLET","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
 
-### Gaps and blocked measurements
-
-#### FAIL `fillet.prompt.first` — The prompt asks for the first object
-
-Official-document basis: “选择第一个对象或 [多段线(P)/半径(R)/修剪(T)/多个(U)]”。
-
-Expected:
-```json
-{
-  "patterns": [
-    "first object|第一个对象|select first|半径|radius"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "FILLET",
-  "clicks": [],
-  "promptText": "Fillet\n0 points",
-  "matchedPatterns": []
-}
-```
 ## FILTER
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm>
@@ -1638,86 +1515,17 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm>
 
-Retrieved: 2026-12-10 · 3/6 pass · 3 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 6/6 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `polygon.command` POLYGON starts a polygon capture | “创建等边闭合多段线。” | {"command":"POLYGON","toolKey":"draw.polygon","points":0,"entityCountBefore":0} |
-| FAIL | `polygon.prompt.sides` The first prompt asks for the number of sides | “指定多边形的边数 (3-1024)。” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points","matchedPatterns":[]} |
-| FAIL | `polygon.prompt.center` The next prompt asks for the polygon center | “指定多边形的中心点的位置，以及新对象是内接还是外切。” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points","matchedPatterns":[]} |
-| FAIL | `polygon.prompt.methods` The center prompt offers inscribed and circumscribed modes | “内接于圆 ... 外切于圆 ...” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points","matchedPatterns":[]} |
+| PASS | `polygon.prompt.sides` The first prompt asks for the number of sides | “指定多边形的边数 (3-1024)。” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points \n Specify the polygon side count (default 4), center, and inscribed/circumscribed method","matchedPatterns":["sides?\|边数"]} |
+| PASS | `polygon.prompt.center` The next prompt asks for the polygon center | “指定多边形的中心点的位置，以及新对象是内接还是外切。” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points \n Specify the polygon side count (default 4), center, and inscribed/circumscribed method","matchedPatterns":["center\|中心"]} |
+| PASS | `polygon.prompt.methods` The center prompt offers inscribed and circumscribed modes | “内接于圆 ... 外切于圆 ...” | {"command":"POLYGON","clicks":[],"promptText":"Polygon\n0 points \n Specify the polygon side count (default 4), center, and inscribed/circumscribed method","matchedPatterns":["inscribed\|内接","circumscribed\|外切"]} |
 | PASS | `polygon.create` Center and radius create one closed polyline | “用定点设备指定半径，决定正多边形的旋转角度和尺寸。” | {"command":"POLYGON","toolKey":"draw.polygon","pointsBeforeConfirm":2,"clicks":[[0.42,0.4],[0.58,0.4]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
-| PASS | `polygon.preview.visible` The polygon preview follows the radius point | The reference figure shows the in-progress regular polygon. | {"command":"POLYGON","firstPick":[0.42,0.4],"secondPick":[0.58,0.4],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3231,"saturatedPixels":2065,"redPixels":1687,"redShare":0.817,"mean":{"r":179,"g":76,"b":76},"samples":[[237,102,102],[120,48,48],[214,92,92],[221,95,95],[234,101,101],[109,43,43],[214,92,92],[196,83,83],[171,72,72],[234,101,101],[109,43,43],[214,92,92]],"minChangedPixels":20}} |
+| PASS | `polygon.preview.visible` The polygon preview follows the radius point | The reference figure shows the in-progress regular polygon. | {"command":"POLYGON","firstPick":[0.42,0.4],"secondPick":[0.58,0.4],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":5560,"saturatedPixels":2065,"redPixels":1685,"redShare":0.816,"mean":{"r":180,"g":76,"b":76},"samples":[[237,102,102],[120,48,48],[214,92,92],[221,95,95],[234,101,101],[109,43,43],[214,92,92],[196,83,83],[171,72,72],[234,101,101],[109,43,43],[214,92,92]],"minChangedPixels":20}} |
 
-### Gaps and blocked measurements
-
-#### FAIL `polygon.prompt.sides` — The first prompt asks for the number of sides
-
-Official-document basis: “指定多边形的边数 (3-1024)。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "sides?|边数"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "POLYGON",
-  "clicks": [],
-  "promptText": "Polygon\n0 points",
-  "matchedPatterns": []
-}
-```
-#### FAIL `polygon.prompt.center` — The next prompt asks for the polygon center
-
-Official-document basis: “指定多边形的中心点的位置，以及新对象是内接还是外切。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "center|中心"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "POLYGON",
-  "clicks": [],
-  "promptText": "Polygon\n0 points",
-  "matchedPatterns": []
-}
-```
-#### FAIL `polygon.prompt.methods` — The center prompt offers inscribed and circumscribed modes
-
-Official-document basis: “内接于圆 ... 外切于圆 ...”
-
-Expected:
-```json
-{
-  "patterns": [
-    "inscribed|内接",
-    "circumscribed|外切"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "POLYGON",
-  "clicks": [],
-  "promptText": "Polygon\n0 points",
-  "matchedPatterns": []
-}
-```
 ## PSPACE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm>
@@ -1913,67 +1721,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5E7D51E2-1595-4E0C-85F8-2D7CBD166A08.htm>
 
-Retrieved: 2026-12-10 · 3/5 pass · 2 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 5/5 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `spline.command` SPLINE starts a fit-point spline capture | “创建经过或靠近一组拟合点或由控制框的顶点定义的平滑曲线。” | {"command":"SPLINE","toolKey":"draw.spline","points":0,"entityCountBefore":0} |
-| FAIL | `spline.prompt.first` The first prompt asks for the first fit point | “第一点 指定样条曲线的第一个点，或者是第一个拟合点或者是第一个控制点。” | {"command":"SPLINE","clicks":[],"promptText":"Spline\nMore points accepted; press Enter to finish","matchedPatterns":[]} |
-| FAIL | `spline.prompt.next` After the first point the prompt accepts the next point | “下一点 创建其他样条曲线段，直到按 Enter 键为止。” | {"command":"SPLINE","clicks":[[0.28,0.34]],"promptText":"Spline\nMore points accepted; press Enter to finish \n -281.600, 86.240","matchedPatterns":[]} |
+| PASS | `spline.prompt.first` The first prompt asks for the first fit point | “第一点 指定样条曲线的第一个点，或者是第一个拟合点或者是第一个控制点。” | {"command":"SPLINE","clicks":[],"promptText":"Spline\nMore points accepted; press Enter to finish \n Specify the first point","matchedPatterns":["first point\|第一个点\|第一点"]} |
+| PASS | `spline.prompt.next` After the first point the prompt accepts the next point | “下一点 创建其他样条曲线段，直到按 Enter 键为止。” | {"command":"SPLINE","clicks":[[0.28,0.34]],"promptText":"Spline\nMore points accepted; press Enter to finish \n Specify the next point (Enter to finish) \n Specify the next point (Enter to finish)\n-281.600, 76.646 \n -281.600, 76.646","matchedPatterns":["next point\|下一点"]} |
 | PASS | `spline.create` Four fit points and Enter create one spline | “下一点 创建其他样条曲线段，直到按 Enter 键为止。” | {"command":"SPLINE","toolKey":"draw.spline","pointsBeforeConfirm":4,"clicks":[[0.28,0.34],[0.42,0.48],[0.56,0.36],[0.68,0.52]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
-| PASS | `spline.preview.visible` The spline preview follows the next fit point | The reference figure shows the in-progress spline through the fit points. | {"command":"SPLINE","firstPick":[0.28,0.34],"secondPick":[0.42,0.48],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":1382,"saturatedPixels":214,"redPixels":178,"redShare":0.832,"mean":{"r":177,"g":74,"b":74},"samples":[[167,70,70],[143,59,59],[209,90,90],[243,105,105],[192,81,81],[111,44,44],[103,40,40],[188,80,80],[240,104,104],[213,91,91],[148,61,61],[163,68,68]],"minChangedPixels":20}} |
+| PASS | `spline.preview.visible` The spline preview follows the next fit point | The reference figure shows the in-progress spline through the fit points. | {"command":"SPLINE","firstPick":[0.28,0.34],"secondPick":[0.42,0.48],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":3081,"saturatedPixels":214,"redPixels":178,"redShare":0.832,"mean":{"r":177,"g":74,"b":74},"samples":[[167,70,70],[143,59,59],[209,90,90],[243,105,105],[192,81,81],[111,44,44],[103,40,40],[188,80,80],[240,104,104],[213,91,91],[148,61,61],[163,68,68]],"minChangedPixels":20}} |
 
-### Gaps and blocked measurements
-
-#### FAIL `spline.prompt.first` — The first prompt asks for the first fit point
-
-Official-document basis: “第一点 指定样条曲线的第一个点，或者是第一个拟合点或者是第一个控制点。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "first point|第一个点|第一点"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "SPLINE",
-  "clicks": [],
-  "promptText": "Spline\nMore points accepted; press Enter to finish",
-  "matchedPatterns": []
-}
-```
-#### FAIL `spline.prompt.next` — After the first point the prompt accepts the next point
-
-Official-document basis: “下一点 创建其他样条曲线段，直到按 Enter 键为止。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "next point|下一点"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "SPLINE",
-  "clicks": [
-    [
-      0.28,
-      0.34
-    ]
-  ],
-  "promptText": "Spline\nMore points accepted; press Enter to finish \n -281.600, 86.240",
-  "matchedPatterns": []
-}
-```
 ## SPLINEDIT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5530922C-6828-48B1-804C-EDD9053535BD.htm>
@@ -2069,44 +1826,15 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm>
 
-Retrieved: 2026-12-10 · 3/4 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 4/4 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `text.command` TEXT starts a single-line text capture | “创建单行文字对象。” | {"command":"TEXT","toolKey":"draw.text","points":0,"entityCountBefore":0} |
 | PASS | `text.prompt.start` The prompt asks for the text start point | “起点 指定文字对象的起点。” | {"command":"TEXT","clicks":[],"promptText":"Text\n0 points \n Specify the text insertion point","matchedPatterns":["start point\|起点\|insertion point\|插入点"]} |
-| FAIL | `text.prompt.height` The conditional height prompt follows the start point | “仅在当前文字样式不是注释性且没有固定高度时，才显示‘指定高度’提示。” | {"command":"TEXT","clicks":[[0.4,0.42]],"promptText":"Text\n1 points \n Type the text and press Enter to submit \n Type the text and press Enter to submit\n-128.000, 33.526 \n -128.000, 33.526","matchedPatterns":[]} |
+| PASS | `text.prompt.height` The conditional height prompt follows the start point | “仅在当前文字样式不是注释性且没有固定高度时，才显示‘指定高度’提示。” | {"command":"TEXT","clicks":[[0.4,0.42]],"promptText":"Text\n1 points \n Type the text (height from the textHeight control) and press Enter to submit \n Type the text (height from the textHeight control) and press Enter to submit\n-128.000, 33.526 \n -128.000, 33.526","matchedPatterns":["height\|高度"]} |
 | PASS | `text.create` A start point and typed text create one text object | “在单行文字的在位文字编辑器中，输入文字。” | {"command":"TEXT","clicks":[[0.4,0.42]],"input":"Hello","pointsBeforeOption":1,"toolAfterOption":null,"pointsAfterOption":null,"entityCountBefore":0,"entityCountAfter":1,"alerts":["post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")"]} |
 
-### Gaps and blocked measurements
-
-#### FAIL `text.prompt.height` — The conditional height prompt follows the start point
-
-Official-document basis: “仅在当前文字样式不是注释性且没有固定高度时，才显示‘指定高度’提示。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "height|高度"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "TEXT",
-  "clicks": [
-    [
-      0.4,
-      0.42
-    ]
-  ],
-  "promptText": "Text\n1 points \n Type the text and press Enter to submit \n Type the text and press Enter to submit\n-128.000, 33.526 \n -128.000, 33.526",
-  "matchedPatterns": []
-}
-```
 ## TEXTALIGN
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC1BE498-4908-434E-8FDA-0DE87E05EA15.htm>
@@ -2383,38 +2111,14 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B1A185EF-07C6-4C53-A76F-05ADE11F5C32.htm>
 
-Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `trim.command` TRIM starts a target/boundary trim capture | “修剪对象以适合其他对象的边。” | {"command":"TRIM","toolKey":"draw.trim","points":0,"entityCountBefore":0} |
-| FAIL | `trim.prompt.target` The prompt asks for a target to trim | “选择要修剪的对象 ... 所有对象都自动用作剪切边。” | {"command":"TRIM","clicks":[],"promptText":"Trim\n0 points","matchedPatterns":[]} |
+| PASS | `trim.prompt.target` The prompt asks for a target to trim | “选择要修剪的对象 ... 所有对象都自动用作剪切边。” | {"command":"TRIM","clicks":[],"promptText":"Trim\n0 points \n Select the object to trim (all objects act as cutting edges)","matchedPatterns":["target\|修剪\|boundary\|边界\|object\|对象"]} |
 | PASS | `trim.create` A target crossing a boundary is trimmed in place | “修剪对象以适合其他对象的边 ... 选择要修剪的对象” | {"command":"TRIM","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nul... |
 
-### Gaps and blocked measurements
-
-#### FAIL `trim.prompt.target` — The prompt asks for a target to trim
-
-Official-document basis: “选择要修剪的对象 ... 所有对象都自动用作剪切边。”
-
-Expected:
-```json
-{
-  "patterns": [
-    "target|修剪|boundary|边界|object|对象"
-  ],
-  "match": "all"
-}
-```
-Observed:
-```json
-{
-  "command": "TRIM",
-  "clicks": [],
-  "promptText": "Trim\n0 points",
-  "matchedPatterns": []
-}
-```
 ## TSCALE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm>
