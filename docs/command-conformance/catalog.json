@@ -2463,7 +2463,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Converts the current drawing to either named or color-dependent plot styles.",
       "projectNote": "具名拒绝（`convertpstyles.unsupported`）：打印样式转换未实现（无 CTB/STB 模型）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3447,7 +3447,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates an arc length dimension.",
       "projectNote": "具名拒绝（`dimarc.unsupported`）：标注域无弧长类型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3591,7 +3591,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Adds or removes inspection information for a selected dimension.",
       "projectNote": "具名拒绝（`diminspect.unsupported`）：标注域无检验数据。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4395,7 +4395,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a multiline text object with a field that can be updated automatically as the field value changes.",
       "projectNote": "具名拒绝（`field.unsupported`）：字段未实现（无字段模型）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5895,7 +5895,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Translates the layers in the current drawing to specified layer standards.",
       "projectNote": "具名拒绝（`laytrans.unsupported`）：图层转换标准未实现。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8079,7 +8079,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Displays the drawing as it will be plotted.",
       "projectNote": "具名拒绝（`preview.unsupported`）：本构建无打印预览窗口。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8235,7 +8235,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Publishes drawings to DWF, DWFx, and PDF files, or to printers or plotters.",
       "projectNote": "具名拒绝（`publish.unsupported`）：本构建无批量发布模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8763,7 +8763,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Converts objects that enclose an area into a 2D region object.",
       "projectNote": "具名拒绝（`region.unsupported`）：无面域几何模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10755,7 +10755,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Sets the origin and orientation of the current user coordinate system (UCS).",
       "projectNote": "具名拒绝（`ucs.unsupported`）：本构建无 UCS 模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -10779,7 +10779,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Manages UCS definitions.",
       "projectNote": "具名拒绝（`ucsman.unsupported`）：本构建无 UCS 模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -11475,7 +11475,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Saves selected objects or converts a block to a specified drawing file.",
       "projectNote": "具名拒绝（`wblock.unsupported`）：将块定义写入独立图形文件未实现。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -11619,7 +11619,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Attaches selected DWG files as external references (xrefs).",
       "projectNote": "具名拒绝（`xattach.unsupported`）：本构建不把外部图纸作为外部参照附着。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -11643,7 +11643,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Binds one or more definitions of named objects in an xref to the current drawing.",
       "projectNote": "具名拒绝（`xbind.unsupported`）：本构建无外部参照绑定/插入模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

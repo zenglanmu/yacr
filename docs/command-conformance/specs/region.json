@@ -1,0 +1,22 @@
+{
+  "id": "REGION",
+  "displayName": "REGION",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "REGION（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "region.unsupported",
+      "title": "REGION refuses by name at its declared boundary",
+      "doc": "“创建面域 ... 本构建没有面域几何模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "REGION",
+        "pattern": "region\\.unsupported"
+      }
+    }
+  ]
+}

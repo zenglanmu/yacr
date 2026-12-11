@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T11:00:41.562Z`
-- Commit: `a5e91c01b778f37c7127d90570eb35fe9a53914c`
+- Generated: `2026-12-11T11:09:06.752Z`
+- Commit: `8d3047faba8f849bceb033eef5e455ca76108e7d`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -44,6 +44,7 @@
 | CHSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC626232-DC3A-45E1-B3C8-DF3F79186DE2.htm> | 1 | 0 | 0 | PASS |
 | CIRCLE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-C60B6D5D-AAEB-420F-917F-6E6B47E92F48> | 12 | 0 | 0 | PASS |
 | CONE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-EF480870-AE25-4D6E-9E54-4708D711C127.htm> | 1 | 0 | 0 | PASS |
+| CONVERTPSTYLES | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 1 | 0 | 0 | PASS |
 | CYLINDER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81157F00-D5A5-4307-AD0C-4332066DE2AE.htm> | 1 | 0 | 0 | PASS |
 | -DIMSTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -54,12 +55,14 @@
 | DETAILVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 5 | 0 | 0 | PASS |
 | DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 2 | 1 | 0 | PARTIAL |
+| DIMARC | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMBASELINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm> | 2 | 0 | 0 | PASS |
 | DIMCENTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm> | 2 | 0 | 0 | PASS |
 | DIMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-78111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DIMCONTINUE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 2 | 0 | 0 | PASS |
 | DIMDIAMETER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm> | 2 | 0 | 0 | PASS |
 | DIMEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4C422870-32A1-457B-8D1E-BD4AF7967FF1.htm> | 1 | 0 | 0 | PASS |
+| DIMINSPECT | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMLINEAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm> | 5 | 0 | 0 | PASS |
 | DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 4 | 0 | 0 | PASS |
 | DIMOVERRIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
@@ -80,6 +83,7 @@
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 1 | 0 | 0 | PASS |
 | EXPLODE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E98BCEF4-DED6-48A6-87EB-10FE87188083.htm> | 1 | 0 | 0 | PASS |
 | EXTEND | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm> | 3 | 0 | 0 | PASS |
+| FIELD | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | FILLET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm> | 3 | 0 | 0 | PASS |
 | FILTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | FLATTEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm> | 1 | 0 | 0 | PASS |
@@ -110,6 +114,7 @@
 | LAYOUTMERGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-91111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | LAYOUTWIZARD | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-93111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | LAYTHW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8590F14F-49DE-40B1-AC90-44EB49ECC9AE.htm> | 1 | 0 | 0 | PASS |
+| LAYTRANS | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | LAYULK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6B23C58C-F9D1-4926-A691-0447EC506E1F.htm> | 1 | 0 | 0 | PASS |
 | LAYWALK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | LEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BC466DEE-ACD8-419A-B017-AB3065336AD7.htm> | 1 | 0 | 0 | PASS |
@@ -143,13 +148,16 @@
 | PLOTTERMANAGER | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
 | POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 6 | 0 | 0 | PASS |
+| PREVIEW | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | PSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| PUBLISH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | PURGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | QDIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1FB628B7-C2AF-4B6D-B83E-20ADDD70614D.htm> | 1 | 0 | 0 | PASS |
 | QLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5FEC133A-5EBD-4EFA-9E44-771E85480DAD.htm> | 1 | 0 | 0 | PASS |
 | QSELECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | RAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm> | 4 | 0 | 0 | PASS |
 | RECTANG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm> | 4 | 0 | 0 | PASS |
+| REGION | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | RENAME | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8D111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 1 | 0 | 0 | PASS |
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
@@ -186,13 +194,18 @@
 | TSCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0836C0C-FC99-4521-8220-06D42D9F46FE.htm> | 1 | 0 | 0 | PASS |
 | TXT2MTXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1E68C8B2-520F-4084-BD20-51DC4A32A7E5.htm> | 1 | 0 | 0 | PASS |
 | TXTEXP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80BE94B9-2ECE-438E-AEF8-984F7D27E0F9.htm> | 1 | 0 | 0 | PASS |
+| UCS | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| UCSMAN | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | UNGROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
 | UNITS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7A111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | VIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm> | 3 | 0 | 0 | PASS |
 | VPORTS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-97111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | VSCURRENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-92111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| WBLOCK | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | WEDGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm> | 1 | 0 | 0 | PASS |
 | WIPEOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm> | 3 | 0 | 0 | PASS |
+| XATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| XBIND | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 4 | 0 | 0 | PASS |
 | ZOOM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-66E7DB72-B2A7-4166-9970-9E19CC06F739.htm> | 1 | 0 | 0 | PASS |
 
@@ -483,6 +496,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `cone.payload` CONE refuses the bare chrome line without a payload | “创建三维实体圆锥体 ... 指定底面圆心、半径或直径和高度”。本构建的圆锥体创建读取结构化 `Points`/`Solid` 载荷，命令行走廊没有该载荷通道。 | {"command":"CONE","pattern":"cone\\.requires_points","error":"InvalidInput(\"cone.requires_points: CONE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")","alerts":["InvalidInput(\"cone.requires_points: CONE takes an explicit Points([..]) or Solid(..) payload (no interactive prompt in this build)\")"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":t... |
 
+## CONVERTPSTYLES
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `convertpstyles.unsupported` CONVERTPSTYLES refuses by name at its declared boundary | “转换打印样式 ... 本构建没有 CTB/STB 模型。” | {"command":"CONVERTPSTYLES","pattern":"convertpstyles\\.unsupported","error":"convertpstyles.unsupported: plot-style conversion is not implemented (no CTB/STB model)","alerts":["convertpstyles.unsupported: plot-style conversion is not implemented (no CTB/STB model)"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## COPY
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm>
@@ -620,6 +643,16 @@ Observed:
   ]
 }
 ```
+## DIMARC
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimarc.unsupported` DIMARC refuses by name at its declared boundary | “创建弧长标注 ... 标注域没有弧长类型。” | {"command":"DIMARC","pattern":"dimarc\\.unsupported","error":"dimarc.unsupported: the dimension domain has no arc-length kind","alerts":["dimarc.unsupported: the dimension domain has no arc-length kind"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## DIMBASELINE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm>
@@ -683,6 +716,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `dimedit.text` DIMEDIT TEXT applies a text override to the selected dimension | “编辑标注文字和尺寸界线 ... 新建 ... 使用在位文字编辑器更改标注文字”。 | {"command":"DIMEDIT","commandLine":"DIMEDIT TEXT 99","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":3,"total":3,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":... |
+
+## DIMINSPECT
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `diminspect.unsupported` DIMINSPECT refuses by name at its declared boundary | “创建检验标注 ... 标注域不存储检验数据。” | {"command":"DIMINSPECT","pattern":"diminspect\\.unsupported","error":"diminspect.unsupported: the dimension domain stores no inspection data","alerts":["diminspect.unsupported: the dimension domain stores no inspection data"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## DIMLINEAR
 
@@ -900,6 +943,16 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `extend.command` EXTEND starts a target/boundary extend capture | “延伸对象以适合其他对象的边。” | {"command":"EXTEND","toolKey":"draw.extend","points":0,"entityCountBefore":0} |
 | PASS | `extend.prompt.target` The prompt asks for an object to extend | “选择要延伸的对象 ... 所有对象都自动用作边界边。” | {"command":"EXTEND","clicks":[],"promptText":"Extend\n0 points \n Select the object to extend","matchedPatterns":["target\|延伸\|boundary\|边界\|object\|对象"]} |
 | PASS | `extend.create` A target line is extended to the picked boundary | “延伸对象以适合其他对象的边 ... 选择要延伸的对象” | {"command":"EXTEND","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
+
+## FIELD
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `field.unsupported` FIELD refuses by name at its declared boundary | “插入字段 ... 本构建没有字段模型。” | {"command":"FIELD","pattern":"field\\.unsupported","error":"field.unsupported: fields are not implemented (no field model)","alerts":["field.unsupported: fields are not implemented (no field model)"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## FILLET
 
@@ -1213,6 +1266,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `laythw.thaw` LAYTHW thaws the frozen layer | “解冻图形中的所有图层。” | {"command":"LAYTHW","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
+
+## LAYTRANS
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `laytrans.unsupported` LAYTRANS refuses by name at its declared boundary | “图层转换 ... 本构建没有图层转换标准。” | {"command":"LAYTRANS","pattern":"laytrans\\.unsupported","error":"laytrans.unsupported: layer translation standards are not implemented","alerts":["laytrans.unsupported: layer translation standards are not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## LAYULK
 
@@ -1572,6 +1635,16 @@ Retrieved: 2026-12-10 · 6/6 pass · 0 gap(s) · 0 blocked
 | PASS | `polygon.create` Center and radius create one closed polyline | “用定点设备指定半径，决定正多边形的旋转角度和尺寸。” | {"command":"POLYGON","toolKey":"draw.polygon","pointsBeforeConfirm":2,"clicks":[[0.42,0.4],[0.58,0.4]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `polygon.preview.visible` The polygon preview follows the radius point | The reference figure shows the in-progress regular polygon. | {"command":"POLYGON","firstPick":[0.42,0.4],"secondPick":[0.58,0.4],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":5560,"saturatedPixels":2065,"redPixels":1685,"redShare":0.816,"mean":{"r":180,"g":76,"b":76},"samples":[[237,102,102],[120,48,48],[214,92,92],[221,95,95],[234,101,101],[109,43,43],[214,92,92],[196,83,83],[171,72,72],[234,101,101],[109,43,43],[214,92,92]],"minChangedPixels":20}} |
 
+## PREVIEW
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `preview.unsupported` PREVIEW refuses by name at its declared boundary | “打印预览 ... 本构建没有打印预览窗口。” | {"command":"PREVIEW","pattern":"preview\\.unsupported","error":"preview.unsupported: no plot-preview window","alerts":["preview.unsupported: no plot-preview window"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## PSPACE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm>
@@ -1581,6 +1654,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `pspace.paper` “从模型空间切换到图纸空间。” | “从模型空间切换到图纸空间。” | {"command":"PSPACE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
+
+## PUBLISH
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `publish.unsupported` PUBLISH refuses by name at its declared boundary | “批量发布 ... 本构建没有批量发布模型。” | {"command":"PUBLISH","pattern":"publish\\.unsupported","error":"publish.unsupported: no batch publish model","alerts":["publish.unsupported: no batch publish model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## PURGE
 
@@ -1648,6 +1731,16 @@ Retrieved: 2026-12-09 · 4/4 pass · 0 gap(s) · 0 blocked
 | PASS | `rectang.prompt.first` The first prompt asks for the first corner | “指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]”. | {"command":"RECTANG","clicks":[],"promptText":"Rectangle\n0 points \n Specify first corner point or [Chamfer/Elevation/Fillet/Thickness/Width]","matchedPatterns":["first\\s+corner\|指定第一个角点\|第一个角点"]} |
 | PASS | `rectang.create` Two diagonal corners create one rectangular polyline | “另一个角点 使用指定的点作为对角点创建矩形。” | {"command":"RECTANG","toolKey":"draw.rectang","pointsBeforeConfirm":2,"clicks":[[0.3,0.34],[0.62,0.56]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `rectang.preview.visible` The rectangle preview follows the second corner | The reference figure shows the in-progress rectangle between the two corners. | {"command":"RECTANG","firstPick":[0.3,0.34],"secondPick":[0.62,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":4043,"saturatedPixels":1772,"redPixels":1695,"redShare":0.957,"mean":{"r":178,"g":75,"b":75},"samples":[[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54]],"minChangedPixels":20}} |
+
+## REGION
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `region.unsupported` REGION refuses by name at its declared boundary | “创建面域 ... 本构建没有面域几何模型。” | {"command":"REGION","pattern":"region\\.unsupported","error":"region.unsupported: this build has no Region geometry model","alerts":["region.unsupported: this build has no Region geometry model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## RENAME
 
@@ -2205,6 +2298,26 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `txtexp.unsupported` TXTEXP refuses by name after selecting text | “TXTEXP ... 将文字分解为折线”。本构建未实现字体轮廓转几何路径。 | {"command":"TXTEXP","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
 
+## UCS
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `ucs.unsupported` UCS refuses by name at its declared boundary | “设置用户坐标系 ... 本构建没有 UCS 模型。” | {"command":"UCS","pattern":"ucs\\.unsupported","error":"ucs.unsupported: this build has no UCS model","alerts":["ucs.unsupported: this build has no UCS model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## UCSMAN
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `ucsman.unsupported` UCSMAN refuses by name at its declared boundary | “管理已定义的用户坐标系 ... 本构建没有 UCS 模型。” | {"command":"UCSMAN","pattern":"ucsman\\.unsupported","error":"ucsman.unsupported: this build has no UCS model","alerts":["ucsman.unsupported: this build has no UCS model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## UNGROUP
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm>
@@ -2258,6 +2371,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `vscurrent.wireframe` VSCURRENT changes the visual style | “设置当前视口的视觉样式。” | {"command":"VSCURRENT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"visualStyle":"SHADED"},"statusAfter":{"visualStyle":"WIREFRAME"},"groupCount":0} |
 
+## WBLOCK
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `wblock.unsupported` WBLOCK refuses by name at its declared boundary | “写块 ... 本构建未实现写块到独立图形文件。” | {"command":"WBLOCK","pattern":"wblock\\.unsupported","error":"wblock.unsupported: writing a block definition to a separate drawing file is not implemented","alerts":["wblock.unsupported: writing a block definition to a separate drawing file is not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## WEDGE
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm>
@@ -2279,6 +2402,26 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | PASS | `wipeout.command` WIPEOUT starts a polygon-mask capture | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","toolKey":"draw.wipeout","points":0,"entityCountBefore":0} |
 | PASS | `wipeout.prompt.first` The first prompt asks for the first polygon point | “指定第一点 ... 指定下一点或 [放弃(U)]。” | {"command":"WIPEOUT","clicks":[],"promptText":"tool.draw.wipeout\nMore points accepted; press Enter to finish \n Specify the first wipeout boundary point","matchedPatterns":["first point\|第一点\|point\|点"]} |
 | PASS | `wipeout.create` Three picks and Enter create one wipeout | “创建多边形区域，用当前背景色遮罩下面的对象。” | {"command":"WIPEOUT","commandLine":null,"setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":1,"entityDelta":1,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{},"statusAfter":{},"groupCount":0} |
+
+## XATTACH
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `xattach.unsupported` XATTACH refuses by name at its declared boundary | “附着外部参照 ... 本构建不把外部图纸作为外部参照附着。” | {"command":"XATTACH","pattern":"xattach\\.unsupported","error":"xattach.unsupported: this build does not attach external drawings as xrefs","alerts":["xattach.unsupported: this build does not attach external drawings as xrefs"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## XBIND
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `xbind.unsupported` XBIND refuses by name at its declared boundary | “绑定外部参照 ... 本构建没有外部参照绑定/插入模型。” | {"command":"XBIND","pattern":"xbind\\.unsupported","error":"xbind.unsupported: this build has no xref bind/insert model","alerts":["xbind.unsupported: this build has no xref bind/insert model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## XLINE
 

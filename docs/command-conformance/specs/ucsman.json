@@ -1,0 +1,22 @@
+{
+  "id": "UCSMAN",
+  "displayName": "UCSMAN",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "UCSMAN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "ucsman.unsupported",
+      "title": "UCSMAN refuses by name at its declared boundary",
+      "doc": "“管理已定义的用户坐标系 ... 本构建没有 UCS 模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "UCSMAN",
+        "pattern": "ucsman\\.unsupported"
+      }
+    }
+  ]
+}

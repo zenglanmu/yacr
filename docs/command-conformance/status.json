@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T11:00:41.562Z",
-  "commit": "a5e91c01b778f37c7127d90570eb35fe9a53914c",
+  "generatedAt": "2026-12-11T11:09:06.752Z",
+  "commit": "8d3047faba8f849bceb033eef5e455ca76108e7d",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -21990,6 +21990,53 @@
       }
     },
     {
+      "id": "CONVERTPSTYLES",
+      "displayName": "CONVERTPSTYLES",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "CONVERTPSTYLES（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "convertpstyles.unsupported",
+          "title": "CONVERTPSTYLES refuses by name at its declared boundary",
+          "doc": "“转换打印样式 ... 本构建没有 CTB/STB 模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "CONVERTPSTYLES",
+            "pattern": "convertpstyles\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "convertpstyles\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "CONVERTPSTYLES",
+            "pattern": "convertpstyles\\.unsupported",
+            "error": "convertpstyles.unsupported: plot-style conversion is not implemented (no CTB/STB model)",
+            "alerts": [
+              "convertpstyles.unsupported: plot-style conversion is not implemented (no CTB/STB model)"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "COPY",
       "displayName": "COPY",
       "official": {
@@ -25836,6 +25883,53 @@
       }
     },
     {
+      "id": "DIMARC",
+      "displayName": "DIMARC",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "DIMARC（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "dimarc.unsupported",
+          "title": "DIMARC refuses by name at its declared boundary",
+          "doc": "“创建弧长标注 ... 标注域没有弧长类型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "DIMARC",
+            "pattern": "dimarc\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "dimarc\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "DIMARC",
+            "pattern": "dimarc\\.unsupported",
+            "error": "dimarc.unsupported: the dimension domain has no arc-length kind",
+            "alerts": [
+              "dimarc.unsupported: the dimension domain has no arc-length kind"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "DIMBASELINE",
       "displayName": "DIMBASELINE",
       "official": {
@@ -27309,6 +27403,53 @@
             "statusBefore": {},
             "statusAfter": {},
             "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "DIMINSPECT",
+      "displayName": "DIMINSPECT",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "DIMINSPECT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "diminspect.unsupported",
+          "title": "DIMINSPECT refuses by name at its declared boundary",
+          "doc": "“创建检验标注 ... 标注域不存储检验数据。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "DIMINSPECT",
+            "pattern": "diminspect\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "diminspect\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "DIMINSPECT",
+            "pattern": "diminspect\\.unsupported",
+            "error": "diminspect.unsupported: the dimension domain stores no inspection data",
+            "alerts": [
+              "diminspect.unsupported: the dimension domain stores no inspection data"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
           },
           "evidence": null
         }
@@ -34393,6 +34534,53 @@
         "consoleLines": [
           "warning: using deprecated parameters for the initialization function; pass a single object instead",
           "error: yacr: unsupported-runtime: upload Invariant(\"render.base_payload_released\")"
+        ]
+      }
+    },
+    {
+      "id": "FIELD",
+      "displayName": "FIELD",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "FIELD（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "field.unsupported",
+          "title": "FIELD refuses by name at its declared boundary",
+          "doc": "“插入字段 ... 本构建没有字段模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "FIELD",
+            "pattern": "field\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "field\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "FIELD",
+            "pattern": "field\\.unsupported",
+            "error": "field.unsupported: fields are not implemented (no field model)",
+            "alerts": [
+              "field.unsupported: fields are not implemented (no field model)"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
         ]
       }
     },
@@ -62579,6 +62767,53 @@
       }
     },
     {
+      "id": "LAYTRANS",
+      "displayName": "LAYTRANS",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "LAYTRANS（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "laytrans.unsupported",
+          "title": "LAYTRANS refuses by name at its declared boundary",
+          "doc": "“图层转换 ... 本构建没有图层转换标准。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "LAYTRANS",
+            "pattern": "laytrans\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "laytrans\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "LAYTRANS",
+            "pattern": "laytrans\\.unsupported",
+            "error": "laytrans.unsupported: layer translation standards are not implemented",
+            "alerts": [
+              "laytrans.unsupported: layer translation standards are not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "LAYULK",
       "displayName": "LAYULK",
       "official": {
@@ -74499,6 +74734,53 @@
       }
     },
     {
+      "id": "PREVIEW",
+      "displayName": "PREVIEW",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "PREVIEW（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "preview.unsupported",
+          "title": "PREVIEW refuses by name at its declared boundary",
+          "doc": "“打印预览 ... 本构建没有打印预览窗口。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "PREVIEW",
+            "pattern": "preview\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "preview\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "PREVIEW",
+            "pattern": "preview\\.unsupported",
+            "error": "preview.unsupported: no plot-preview window",
+            "alerts": [
+              "preview.unsupported: no plot-preview window"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "PSPACE",
       "displayName": "PSPACE",
       "official": {
@@ -74888,6 +75170,53 @@
               }
             },
             "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "PUBLISH",
+      "displayName": "PUBLISH",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "PUBLISH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "publish.unsupported",
+          "title": "PUBLISH refuses by name at its declared boundary",
+          "doc": "“批量发布 ... 本构建没有批量发布模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "PUBLISH",
+            "pattern": "publish\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "publish\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "PUBLISH",
+            "pattern": "publish\\.unsupported",
+            "error": "publish.unsupported: no batch publish model",
+            "alerts": [
+              "publish.unsupported: no batch publish model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
           },
           "evidence": null
         }
@@ -77882,6 +78211,56 @@
         "failedRequests": [],
         "consoleLines": [
           "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "REGION",
+      "displayName": "REGION",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "REGION（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "region.unsupported",
+          "title": "REGION refuses by name at its declared boundary",
+          "doc": "“创建面域 ... 本构建没有面域几何模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "REGION",
+            "pattern": "region\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "region\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "REGION",
+            "pattern": "region\\.unsupported",
+            "error": "region.unsupported: this build has no Region geometry model",
+            "alerts": [
+              "region.unsupported: this build has no Region geometry model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [
+          "https://yacr.pages.dev/downloads.json: net::ERR_CONNECTION_RESET"
+        ],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead",
+          "error: Failed to load resource: net::ERR_CONNECTION_RESET"
         ]
       }
     },
@@ -91621,6 +92000,100 @@
       }
     },
     {
+      "id": "UCS",
+      "displayName": "UCS",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "UCS（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "ucs.unsupported",
+          "title": "UCS refuses by name at its declared boundary",
+          "doc": "“设置用户坐标系 ... 本构建没有 UCS 模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "UCS",
+            "pattern": "ucs\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "ucs\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "UCS",
+            "pattern": "ucs\\.unsupported",
+            "error": "ucs.unsupported: this build has no UCS model",
+            "alerts": [
+              "ucs.unsupported: this build has no UCS model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "UCSMAN",
+      "displayName": "UCSMAN",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "UCSMAN（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "ucsman.unsupported",
+          "title": "UCSMAN refuses by name at its declared boundary",
+          "doc": "“管理已定义的用户坐标系 ... 本构建没有 UCS 模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "UCSMAN",
+            "pattern": "ucsman\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "ucsman\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "UCSMAN",
+            "pattern": "ucsman\\.unsupported",
+            "error": "ucsman.unsupported: this build has no UCS model",
+            "alerts": [
+              "ucsman.unsupported: this build has no UCS model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "UNGROUP",
       "displayName": "UNGROUP",
       "official": {
@@ -94037,6 +94510,53 @@
       }
     },
     {
+      "id": "WBLOCK",
+      "displayName": "WBLOCK",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "WBLOCK（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "wblock.unsupported",
+          "title": "WBLOCK refuses by name at its declared boundary",
+          "doc": "“写块 ... 本构建未实现写块到独立图形文件。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "WBLOCK",
+            "pattern": "wblock\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "wblock\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "WBLOCK",
+            "pattern": "wblock\\.unsupported",
+            "error": "wblock.unsupported: writing a block definition to a separate drawing file is not implemented",
+            "alerts": [
+              "wblock.unsupported: writing a block definition to a separate drawing file is not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "WEDGE",
       "displayName": "WEDGE",
       "official": {
@@ -94193,6 +94713,100 @@
             "statusBefore": {},
             "statusAfter": {},
             "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "XATTACH",
+      "displayName": "XATTACH",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "XATTACH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "xattach.unsupported",
+          "title": "XATTACH refuses by name at its declared boundary",
+          "doc": "“附着外部参照 ... 本构建不把外部图纸作为外部参照附着。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "XATTACH",
+            "pattern": "xattach\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "xattach\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "XATTACH",
+            "pattern": "xattach\\.unsupported",
+            "error": "xattach.unsupported: this build does not attach external drawings as xrefs",
+            "alerts": [
+              "xattach.unsupported: this build does not attach external drawings as xrefs"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "XBIND",
+      "displayName": "XBIND",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "XBIND（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "xbind.unsupported",
+          "title": "XBIND refuses by name at its declared boundary",
+          "doc": "“绑定外部参照 ... 本构建没有外部参照绑定/插入模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "XBIND",
+            "pattern": "xbind\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "xbind\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "XBIND",
+            "pattern": "xbind\\.unsupported",
+            "error": "xbind.unsupported: this build has no xref bind/insert model",
+            "alerts": [
+              "xbind.unsupported: this build has no xref bind/insert model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
           },
           "evidence": null
         }
@@ -94867,6 +95481,16 @@
       "verdict": "pass"
     },
     {
+      "id": "CONVERTPSTYLES",
+      "displayName": "CONVERTPSTYLES",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "COPY",
       "displayName": "COPY",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm",
@@ -94967,6 +95591,16 @@
       "verdict": "partial"
     },
     {
+      "id": "DIMARC",
+      "displayName": "DIMARC",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "DIMBASELINE",
       "displayName": "DIMBASELINE",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm",
@@ -95020,6 +95654,16 @@
       "id": "DIMEDIT",
       "displayName": "DIMEDIT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4C422870-32A1-457B-8D1E-BD4AF7967FF1.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "DIMINSPECT",
+      "displayName": "DIMINSPECT",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
       "total": 1,
       "pass": 1,
       "fail": 0,
@@ -95222,6 +95866,16 @@
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89DD7B0F-F4F1-410D-9A3A-5847CA5F8744.htm",
       "total": 3,
       "pass": 3,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "FIELD",
+      "displayName": "FIELD",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
       "fail": 0,
       "blocked": 0,
       "verdict": "pass"
@@ -95520,6 +96174,16 @@
       "id": "LAYTHW",
       "displayName": "LAYTHW",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8590F14F-49DE-40B1-AC90-44EB49ECC9AE.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "LAYTRANS",
+      "displayName": "LAYTRANS",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
       "total": 1,
       "pass": 1,
       "fail": 0,
@@ -95857,9 +96521,29 @@
       "verdict": "pass"
     },
     {
+      "id": "PREVIEW",
+      "displayName": "PREVIEW",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "PSPACE",
       "displayName": "PSPACE",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "PUBLISH",
+      "displayName": "PUBLISH",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
       "total": 1,
       "pass": 1,
       "fail": 0,
@@ -95922,6 +96606,16 @@
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm",
       "total": 4,
       "pass": 4,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "REGION",
+      "displayName": "REGION",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
       "fail": 0,
       "blocked": 0,
       "verdict": "pass"
@@ -96287,6 +96981,26 @@
       "verdict": "pass"
     },
     {
+      "id": "UCS",
+      "displayName": "UCS",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "UCSMAN",
+      "displayName": "UCSMAN",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "UNGROUP",
       "displayName": "UNGROUP",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm",
@@ -96337,6 +97051,16 @@
       "verdict": "pass"
     },
     {
+      "id": "WBLOCK",
+      "displayName": "WBLOCK",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "WEDGE",
       "displayName": "WEDGE",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm",
@@ -96352,6 +97076,26 @@
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm",
       "total": 3,
       "pass": 3,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "XATTACH",
+      "displayName": "XATTACH",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "XBIND",
+      "displayName": "XBIND",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
       "fail": 0,
       "blocked": 0,
       "verdict": "pass"

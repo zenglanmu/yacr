@@ -1,0 +1,22 @@
+{
+  "id": "LAYTRANS",
+  "displayName": "LAYTRANS",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "LAYTRANS（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "laytrans.unsupported",
+      "title": "LAYTRANS refuses by name at its declared boundary",
+      "doc": "“图层转换 ... 本构建没有图层转换标准。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "LAYTRANS",
+        "pattern": "laytrans\\.unsupported"
+      }
+    }
+  ]
+}

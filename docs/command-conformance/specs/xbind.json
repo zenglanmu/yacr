@@ -1,0 +1,22 @@
+{
+  "id": "XBIND",
+  "displayName": "XBIND",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "XBIND（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "xbind.unsupported",
+      "title": "XBIND refuses by name at its declared boundary",
+      "doc": "“绑定外部参照 ... 本构建没有外部参照绑定/插入模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "XBIND",
+        "pattern": "xbind\\.unsupported"
+      }
+    }
+  ]
+}

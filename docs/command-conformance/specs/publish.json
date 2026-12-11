@@ -1,0 +1,22 @@
+{
+  "id": "PUBLISH",
+  "displayName": "PUBLISH",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "PUBLISH（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "publish.unsupported",
+      "title": "PUBLISH refuses by name at its declared boundary",
+      "doc": "“批量发布 ... 本构建没有批量发布模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "PUBLISH",
+        "pattern": "publish\\.unsupported"
+      }
+    }
+  ]
+}

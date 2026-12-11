@@ -164,9 +164,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **826 smoke rows, 826 PASS,
-0 FAIL, 0 BLOCKED** (the 177 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 177.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **813 smoke rows, 813 PASS,
+0 FAIL, 0 BLOCKED** (the 190 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 190.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -207,12 +207,12 @@ All native scenarios now pass. The former `ELLIPSE`/`POINT`/`SPLINE`
 prompt-text gaps are fixed by the named step prompts (the same catalog copy the
 web lane reads).
 
-The full run and PNG evidence are in `native-status.json`. The 60 specs
+The full run and PNG evidence are in `native-status.json`. The 73 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 177 commands.**
+**Deep behaviour specs: 190 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -242,10 +242,12 @@ outside this native set are **web-lane only** for now.
   `RENAME`, `PURGE`, `PSPACE`, `MSPACE`, `GROUPEDIT`, `-GROUP`,
   `LAYOUTMERGE`, `VSCURRENT`, `LAYOUTWIZARD`, `DIMSTYLE`, `-DIMSTYLE`,
   `TABLESTYLE`, `CHSPACE`, `VPORTS`, `MVSETUP`, `PLOTSTYLE`,
-  `PLOTTERMANAGER`, `STYLESMANAGER`
+  `PLOTTERMANAGER`, `STYLESMANAGER`, `UCS`, `UCSMAN`, `FIELD`, `REGION`,
+  `PREVIEW`, `PUBLISH`, `WBLOCK`, `XATTACH`, `XBIND`, `LAYTRANS`,
+  `CONVERTPSTYLES`, `DIMARC`, `DIMINSPECT`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 175 full PASS, 2 PARTIAL, 0 BLOCKED.** The two partials are
+**Web baseline: 188 full PASS, 2 PARTIAL, 0 BLOCKED.** The two partials are
 behaviourally measured gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -352,9 +354,10 @@ grid and asserts `layouts.0.viewportCount = 4`; `MVSETUP 2 2 1:100` asserts the
 same count with a scaled grid. `APERTURE <n>` is **not** counted: the set form
 is documented as unimplemented, but the run changes neither
 `cad_settings.apertureSize` nor emits a named refusal, so it is a silent no-op
-and remains explicit debt. `PLOTSTYLE`, `PLOTTERMANAGER` and `STYLESMANAGER`
-are **named-boundary** checks: each run must refuse with its stable
-`*.unsupported` code, not fabricate a plot-style manager. `TEXTFIT` was
+and remains explicit debt. `PLOTSTYLE`, `PLOTTERMANAGER`, `STYLESMANAGER`, `UCS`, `UCSMAN`, `FIELD`,
+`REGION`, `PREVIEW`, `PUBLISH`, `WBLOCK`, `XATTACH`, `XBIND`, `LAYTRANS`,
+`CONVERTPSTYLES`, `DIMARC` and `DIMINSPECT` are **named-boundary** checks: each
+run must refuse with its stable `*.unsupported` code, not fabricate the model. `TEXTFIT` was
 measured against the wrong field: the command writes the text **width factor**,
 not the height, so the spec now asserts the rendered canvas change instead of a
 height row. `TEXTEDIT` starts through the session (no completion row); the native lane

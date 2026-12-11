@@ -1,0 +1,22 @@
+{
+  "id": "XATTACH",
+  "displayName": "XATTACH",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "XATTACH（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "xattach.unsupported",
+      "title": "XATTACH refuses by name at its declared boundary",
+      "doc": "“附着外部参照 ... 本构建不把外部图纸作为外部参照附着。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "XATTACH",
+        "pattern": "xattach\\.unsupported"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "WBLOCK",
+  "displayName": "WBLOCK",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "WBLOCK（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "wblock.unsupported",
+      "title": "WBLOCK refuses by name at its declared boundary",
+      "doc": "“写块 ... 本构建未实现写块到独立图形文件。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "WBLOCK",
+        "pattern": "wblock\\.unsupported"
+      }
+    }
+  ]
+}

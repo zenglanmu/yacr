@@ -1,0 +1,22 @@
+{
+  "id": "PREVIEW",
+  "displayName": "PREVIEW",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "PREVIEW（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "preview.unsupported",
+      "title": "PREVIEW refuses by name at its declared boundary",
+      "doc": "“打印预览 ... 本构建没有打印预览窗口。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "PREVIEW",
+        "pattern": "preview\\.unsupported"
+      }
+    }
+  ]
+}
