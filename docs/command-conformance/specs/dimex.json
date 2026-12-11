@@ -1,0 +1,22 @@
+{
+  "id": "DIMEX",
+  "displayName": "DIMEX",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "DIMEX（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "dimex.unsupported",
+      "title": "DIMEX refuses by name at its declared boundary",
+      "doc": "“导出标注样式 ... 本构建未建模标注样式导出文件。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "DIMEX",
+        "pattern": "dimex\\.unsupported"
+      }
+    }
+  ]
+}

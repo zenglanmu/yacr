@@ -1,0 +1,22 @@
+{
+  "id": "3DARRAY",
+  "displayName": "3DARRAY",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "3DARRAY（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "3darray.unsupported",
+      "title": "3DARRAY refuses by name at its declared boundary",
+      "doc": "“三维阵列 ... 本构建未建模 3D 阵列。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "3DARRAY",
+        "pattern": "3darray\\.unsupported"
+      }
+    }
+  ]
+}

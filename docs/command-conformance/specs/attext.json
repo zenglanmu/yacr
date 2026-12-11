@@ -1,0 +1,22 @@
+{
+  "id": "ATTEXT",
+  "displayName": "ATTEXT",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "ATTEXT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "attext.unsupported",
+      "title": "ATTEXT refuses by name at its declared boundary",
+      "doc": "“提取块属性 ... 本构建未实现属性提取到模板/文件。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "ATTEXT",
+        "pattern": "attext\\.unsupported"
+      }
+    }
+  ]
+}

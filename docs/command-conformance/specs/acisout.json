@@ -1,0 +1,22 @@
+{
+  "id": "ACISOUT",
+  "displayName": "ACISOUT",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "ACISOUT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "acisout.unsupported",
+      "title": "ACISOUT refuses by name at its declared boundary",
+      "doc": "“输出 ACIS 文件 ... 本构建未实现 ACIS 导出。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "ACISOUT",
+        "pattern": "acisout\\.unsupported"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "ATTACH",
+  "displayName": "ATTACH",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "ATTACH（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "attach.unsupported",
+      "title": "ATTACH refuses by name at its declared boundary",
+      "doc": "“附着外部参照或底图 ... 本构建不附着外部参照或底图。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "ATTACH",
+        "pattern": "attach\\.unsupported"
+      }
+    }
+  ]
+}

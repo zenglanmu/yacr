@@ -1,0 +1,22 @@
+{
+  "id": "DWFATTACH",
+  "displayName": "DWFATTACH",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "DWFATTACH（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "dwfattach.unsupported",
+      "title": "DWFATTACH refuses by name at its declared boundary",
+      "doc": "“附着 DWF 底图 ... 本构建没有 DWF/DWFx 底图或导出模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "DWFATTACH",
+        "pattern": "dwfattach\\.unsupported"
+      }
+    }
+  ]
+}

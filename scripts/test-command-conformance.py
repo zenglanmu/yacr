@@ -96,7 +96,10 @@ def main() -> int:
         "DETAILVIEW", "SECTIONVIEW", "SETVAR", "RENAME", "PURGE", "PSPACE", "MSPACE", "GROUPEDIT", "DASH_GROUP", "LAYOUTMERGE", "VSCURRENT", "LAYOUTWIZARD", "DIMSTYLE", "DASH_DIMSTYLE", "TABLESTYLE", "CHSPACE", "VPORTS", "MVSETUP", "PLOTSTYLE",
         "PLOTTERMANAGER", "STYLESMANAGER", "UCS", "UCSMAN", "FIELD",
         "REGION", "PREVIEW", "PUBLISH", "WBLOCK", "XATTACH", "XBIND",
-        "LAYTRANS", "CONVERTPSTYLES", "DIMARC", "DIMINSPECT",
+        "LAYTRANS", "CONVERTPSTYLES", "DIMARC", "DIMINSPECT", "3DALIGN",
+        "3DARRAY", "3DFACE", "3DPOLY", "ACISIN", "ACISOUT", "ATTACH", "ATTEXT",
+        "DGNATTACH", "DIMEX", "DIMIM", "DIMJOGGED", "DWFATTACH", "HYPERLINK",
+        "MESH", "PDFATTACH", "PDFIMPORT",
     }
     for required in sorted(required_specs):
         check(required in by_id, f"{required} spec is missing")

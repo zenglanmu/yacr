@@ -1,0 +1,22 @@
+{
+  "id": "3DALIGN",
+  "displayName": "3DALIGN",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "3DALIGN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "3dalign.unsupported",
+      "title": "3DALIGN refuses by name at its declared boundary",
+      "doc": "“三维对齐 ... 本构建未建模 3D 对齐。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "3DALIGN",
+        "pattern": "3dalign\\.unsupported"
+      }
+    }
+  ]
+}

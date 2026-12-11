@@ -1,0 +1,22 @@
+{
+  "id": "3DFACE",
+  "displayName": "3DFACE",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "3DFACE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "3dface.unsupported",
+      "title": "3DFACE refuses by name at its declared boundary",
+      "doc": "“创建三维面 ... 本构建没有 3DFACE 实体模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "3DFACE",
+        "pattern": "3dface\\.unsupported"
+      }
+    }
+  ]
+}

@@ -1,10 +1,292 @@
 {
-  "generatedAt": "2026-12-11T11:09:06.752Z",
-  "commit": "8d3047faba8f849bceb033eef5e455ca76108e7d",
+  "generatedAt": "2026-12-11T11:45:06.993Z",
+  "commit": "ec33275b35b88b75f6311cff336342a3cc40d5db",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
   "specs": [
+    {
+      "id": "3DALIGN",
+      "displayName": "3DALIGN",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "3DALIGN（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "3dalign.unsupported",
+          "title": "3DALIGN refuses by name at its declared boundary",
+          "doc": "“三维对齐 ... 本构建未建模 3D 对齐。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "3DALIGN",
+            "pattern": "3dalign\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "3dalign\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "3DALIGN",
+            "pattern": "3dalign\\.unsupported",
+            "error": "3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path",
+            "alerts": [
+              "3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "3DARRAY",
+      "displayName": "3DARRAY",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "3DARRAY（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "3darray.unsupported",
+          "title": "3DARRAY refuses by name at its declared boundary",
+          "doc": "“三维阵列 ... 本构建未建模 3D 阵列。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "3DARRAY",
+            "pattern": "3darray\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "3darray\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "3DARRAY",
+            "pattern": "3darray\\.unsupported",
+            "error": "3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR",
+            "alerts": [
+              "3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "3DFACE",
+      "displayName": "3DFACE",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "3DFACE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "3dface.unsupported",
+          "title": "3DFACE refuses by name at its declared boundary",
+          "doc": "“创建三维面 ... 本构建没有 3DFACE 实体模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "3DFACE",
+            "pattern": "3dface\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "3dface\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "3DFACE",
+            "pattern": "3dface\\.unsupported",
+            "error": "3dface.unsupported: no 3DFACE entity model",
+            "alerts": [
+              "3dface.unsupported: no 3DFACE entity model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "3DPOLY",
+      "displayName": "3DPOLY",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "3DPOLY（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "3dpoly.unsupported",
+          "title": "3DPOLY refuses by name at its declared boundary",
+          "doc": "“创建三维多段线 ... 本构建没有 3D 折线实体模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "3DPOLY",
+            "pattern": "3dpoly\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "3dpoly\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "3DPOLY",
+            "pattern": "3dpoly\\.unsupported",
+            "error": "3dpoly.unsupported: no 3D polyline entity model",
+            "alerts": [
+              "3dpoly.unsupported: no 3D polyline entity model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "ACISIN",
+      "displayName": "ACISIN",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "ACISIN（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "acisin.unsupported",
+          "title": "ACISIN refuses by name at its declared boundary",
+          "doc": "“输入 ACIS 文件 ... 本构建未实现 ACIS 导入。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "ACISIN",
+            "pattern": "acisin\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "acisin\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "ACISIN",
+            "pattern": "acisin\\.unsupported",
+            "error": "acisin.unsupported: ACIS (SAT) import is not implemented",
+            "alerts": [
+              "acisin.unsupported: ACIS (SAT) import is not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "ACISOUT",
+      "displayName": "ACISOUT",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "ACISOUT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "acisout.unsupported",
+          "title": "ACISOUT refuses by name at its declared boundary",
+          "doc": "“输出 ACIS 文件 ... 本构建未实现 ACIS 导出。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "ACISOUT",
+            "pattern": "acisout\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "acisout\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "ACISOUT",
+            "pattern": "acisout\\.unsupported",
+            "error": "acisout.unsupported: ACIS (SAT) export is not implemented",
+            "alerts": [
+              "acisout.unsupported: ACIS (SAT) export is not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
     {
       "id": "ALIGN",
       "displayName": "ALIGN",
@@ -2974,6 +3256,53 @@
       }
     },
     {
+      "id": "ATTACH",
+      "displayName": "ATTACH",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "ATTACH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "attach.unsupported",
+          "title": "ATTACH refuses by name at its declared boundary",
+          "doc": "“附着外部参照或底图 ... 本构建不附着外部参照或底图。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "ATTACH",
+            "pattern": "attach\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "attach\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "ATTACH",
+            "pattern": "attach\\.unsupported",
+            "error": "attach.unsupported: this build does not attach external references or underlays",
+            "alerts": [
+              "attach.unsupported: this build does not attach external references or underlays"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "ATTDEF",
       "displayName": "ATTDEF",
       "official": {
@@ -5131,6 +5460,53 @@
               ],
               "minChangedPixels": 20
             }
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "ATTEXT",
+      "displayName": "ATTEXT",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "ATTEXT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "attext.unsupported",
+          "title": "ATTEXT refuses by name at its declared boundary",
+          "doc": "“提取块属性 ... 本构建未实现属性提取到模板/文件。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "ATTEXT",
+            "pattern": "attext\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "attext\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "ATTEXT",
+            "pattern": "attext\\.unsupported",
+            "error": "attext.unsupported: attribute extraction to a template/file is not implemented",
+            "alerts": [
+              "attext.unsupported: attribute extraction to a template/file is not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
           },
           "evidence": null
         }
@@ -25571,6 +25947,53 @@
       }
     },
     {
+      "id": "DGNATTACH",
+      "displayName": "DGNATTACH",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "DGNATTACH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "dgnattach.unsupported",
+          "title": "DGNATTACH refuses by name at its declared boundary",
+          "doc": "“附着 DGN 底图 ... 本构建未实现 DGN 底图。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "DGNATTACH",
+            "pattern": "dgnattach\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "dgnattach\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "DGNATTACH",
+            "pattern": "dgnattach\\.unsupported",
+            "error": "dgnattach.unsupported: DGN underlays are not implemented",
+            "alerts": [
+              "dgnattach.unsupported: DGN underlays are not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "DIMALIGNED",
       "displayName": "DIMALIGNED",
       "official": {
@@ -27416,6 +27839,100 @@
       }
     },
     {
+      "id": "DIMEX",
+      "displayName": "DIMEX",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "DIMEX（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "dimex.unsupported",
+          "title": "DIMEX refuses by name at its declared boundary",
+          "doc": "“导出标注样式 ... 本构建未建模标注样式导出文件。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "DIMEX",
+            "pattern": "dimex\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "dimex\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "DIMEX",
+            "pattern": "dimex\\.unsupported",
+            "error": "dimex.unsupported: dimension-style export files are not modeled",
+            "alerts": [
+              "dimex.unsupported: dimension-style export files are not modeled"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "DIMIM",
+      "displayName": "DIMIM",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "DIMIM（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "dimim.unsupported",
+          "title": "DIMIM refuses by name at its declared boundary",
+          "doc": "“导入标注样式 ... 本构建未建模标注样式导入文件。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "DIMIM",
+            "pattern": "dimim\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "dimim\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "DIMIM",
+            "pattern": "dimim\\.unsupported",
+            "error": "dimim.unsupported: dimension-style import files are not modeled",
+            "alerts": [
+              "dimim.unsupported: dimension-style import files are not modeled"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "DIMINSPECT",
       "displayName": "DIMINSPECT",
       "official": {
@@ -27445,6 +27962,53 @@
             "error": "diminspect.unsupported: the dimension domain stores no inspection data",
             "alerts": [
               "diminspect.unsupported: the dimension domain stores no inspection data"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "DIMJOGGED",
+      "displayName": "DIMJOGGED",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "DIMJOGGED（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "dimjogged.unsupported",
+          "title": "DIMJOGGED refuses by name at its declared boundary",
+          "doc": "“创建折弯标注 ... 标注域不存储折弯字段。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "DIMJOGGED",
+            "pattern": "dimjogged\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "dimjogged\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "DIMJOGGED",
+            "pattern": "dimjogged\\.unsupported",
+            "error": "dimjogged.unsupported: the dimension domain stores no jog field",
+            "alerts": [
+              "dimjogged.unsupported: the dimension domain stores no jog field"
             ],
             "entityCountBefore": 0,
             "entityCountAfter": 0,
@@ -33170,6 +33734,53 @@
             "statusBefore": {},
             "statusAfter": {},
             "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "DWFATTACH",
+      "displayName": "DWFATTACH",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "DWFATTACH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "dwfattach.unsupported",
+          "title": "DWFATTACH refuses by name at its declared boundary",
+          "doc": "“附着 DWF 底图 ... 本构建没有 DWF/DWFx 底图或导出模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "DWFATTACH",
+            "pattern": "dwfattach\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "dwfattach\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "DWFATTACH",
+            "pattern": "dwfattach\\.unsupported",
+            "error": "dwfattach.unsupported: this build has no DWF/DWFx underlay or export model",
+            "alerts": [
+              "dwfattach.unsupported: this build has no DWF/DWFx underlay or export model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
           },
           "evidence": null
         }
@@ -44528,6 +45139,53 @@
             "statusBefore": {},
             "statusAfter": {},
             "groupCount": 0
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "HYPERLINK",
+      "displayName": "HYPERLINK",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "HYPERLINK（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "hyperlink.unsupported",
+          "title": "HYPERLINK refuses by name at its declared boundary",
+          "doc": "“附着超链接 ... 本构建没有超链接存储模型。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "HYPERLINK",
+            "pattern": "hyperlink\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "hyperlink\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "HYPERLINK",
+            "pattern": "hyperlink\\.unsupported",
+            "error": "hyperlink.unsupported: this build has no hyperlink storage model",
+            "alerts": [
+              "hyperlink.unsupported: this build has no hyperlink storage model"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
           },
           "evidence": null
         }
@@ -68400,6 +69058,53 @@
       }
     },
     {
+      "id": "MESH",
+      "displayName": "MESH",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "MESH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "mesh.unsupported",
+          "title": "MESH refuses by name at its declared boundary",
+          "doc": "“创建自由网格 ... 本构建未实现自由网格创建。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "MESH",
+            "pattern": "mesh\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "mesh\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "MESH",
+            "pattern": "mesh\\.unsupported",
+            "error": "mesh.unsupported: free-form mesh creation is not implemented",
+            "alerts": [
+              "mesh.unsupported: free-form mesh creation is not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "MINSERT",
       "displayName": "MINSERT",
       "official": {
@@ -73576,6 +74281,100 @@
       }
     },
     {
+      "id": "PDFATTACH",
+      "displayName": "PDFATTACH",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "PDFATTACH（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "pdfattach.unsupported",
+          "title": "PDFATTACH refuses by name at its declared boundary",
+          "doc": "“附着 PDF 底图 ... 本构建未实现 PDF 底图。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "PDFATTACH",
+            "pattern": "pdfattach\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "pdfattach\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "PDFATTACH",
+            "pattern": "pdfattach\\.unsupported",
+            "error": "pdfattach.unsupported: PDF underlays are not implemented",
+            "alerts": [
+              "pdfattach.unsupported: PDF underlays are not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
+      "id": "PDFIMPORT",
+      "displayName": "PDFIMPORT",
+      "official": {
+        "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+        "title": "PDFIMPORT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "requirements": [
+        {
+          "id": "pdfimport.unsupported",
+          "title": "PDFIMPORT refuses by name at its declared boundary",
+          "doc": "“导入 PDF 几何 ... 本构建未实现 PDF 几何导入。”",
+          "check": {
+            "kind": "payload-required",
+            "command": "PDFIMPORT",
+            "pattern": "pdfimport\\.unsupported"
+          },
+          "status": "pass",
+          "expected": {
+            "namedRefusal": "pdfimport\\.unsupported",
+            "entityCountUnchanged": true
+          },
+          "observed": {
+            "command": "PDFIMPORT",
+            "pattern": "pdfimport\\.unsupported",
+            "error": "pdfimport.unsupported: PDF geometry import is not implemented",
+            "alerts": [
+              "pdfimport.unsupported: PDF geometry import is not implemented"
+            ],
+            "entityCountBefore": 0,
+            "entityCountAfter": 0,
+            "toolAfter": null,
+            "matched": true
+          },
+          "evidence": null
+        }
+      ],
+      "bucket": {
+        "pageErrors": [],
+        "failedRequests": [],
+        "consoleLines": [
+          "warning: using deprecated parameters for the initialization function; pass a single object instead"
+        ]
+      }
+    },
+    {
       "id": "PEDIT",
       "displayName": "PEDIT",
       "official": {
@@ -73860,7 +74659,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 205,
+                "frameCount": 192,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -73918,6 +74717,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -74391,7 +75191,7 @@
           "observed": {
             "command": "POINT",
             "clicks": [],
-            "promptText": "Point\n0 points",
+            "promptText": "Point\n0 points \n Specify point",
             "matchedPatterns": [
               "point|指定点"
             ]
@@ -74914,10 +75714,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 89,
+                "frameCount": 111,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "LAYOUT",
                     "code": null,
@@ -74956,6 +75756,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -75070,10 +75871,10 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 116,
+                "frameCount": 137,
                 "commandLog": [
                   {
-                    "sequence": 2,
+                    "sequence": 3,
                     "kind": "command",
                     "command": "LAYOUT",
                     "code": null,
@@ -75081,7 +75882,7 @@
                     "point": null
                   },
                   {
-                    "sequence": 3,
+                    "sequence": 4,
                     "kind": "command",
                     "command": "MSPACE",
                     "code": null,
@@ -75120,6 +75921,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -75349,7 +76151,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 56,
+                "frameCount": 91,
                 "commandLog": [
                   {
                     "sequence": 2,
@@ -75391,6 +76193,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -75752,7 +76555,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 266,
+                "frameCount": 314,
                 "commandLog": [
                   {
                     "sequence": 6,
@@ -75810,6 +76613,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -75929,7 +76733,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 329,
+                "frameCount": 376,
                 "commandLog": [
                   {
                     "sequence": 6,
@@ -75995,6 +76799,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -76247,7 +77052,7 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 338,
+                "frameCount": 386,
                 "commandLog": [
                   {
                     "sequence": 6,
@@ -76313,6 +77118,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -76428,7 +77234,7 @@
                 "crosshair": false,
                 "cursorWorld": null,
                 "importCount": 0,
-                "frameCount": 396,
+                "frameCount": 444,
                 "commandLog": [
                   {
                     "sequence": 6,
@@ -76502,6 +77308,7 @@
                   "angleBaseDegrees": 0,
                   "angleClockwise": false
                 },
+                "dimStyle": "Standard",
                 "navigation": {
                   "navbarVisible": true,
                   "viewCubeDisplay": 3,
@@ -95221,6 +96028,66 @@
   "catalogMeta": null,
   "summary": [
     {
+      "id": "3DALIGN",
+      "displayName": "3DALIGN",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "3DARRAY",
+      "displayName": "3DARRAY",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "3DFACE",
+      "displayName": "3DFACE",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "3DPOLY",
+      "displayName": "3DPOLY",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "ACISIN",
+      "displayName": "ACISIN",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "ACISOUT",
+      "displayName": "ACISOUT",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "ALIGN",
       "displayName": "ALIGN",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0FA10D5-76EE-4B80-A285-43C7F39916DB.htm",
@@ -95281,6 +96148,16 @@
       "verdict": "pass"
     },
     {
+      "id": "ATTACH",
+      "displayName": "ATTACH",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "ATTDEF",
       "displayName": "ATTDEF",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19B6B720-B40B-42B6-A521-888C1A383F34.htm",
@@ -95294,6 +96171,16 @@
       "id": "ATTEDIT",
       "displayName": "ATTEDIT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-AB03D5EE-6B27-492A-8147-671D0F536CB5.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "ATTEXT",
+      "displayName": "ATTEXT",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
       "total": 1,
       "pass": 1,
       "fail": 0,
@@ -95571,6 +96458,16 @@
       "verdict": "pass"
     },
     {
+      "id": "DGNATTACH",
+      "displayName": "DGNATTACH",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "DIMALIGNED",
       "displayName": "DIMALIGNED",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm",
@@ -95661,8 +96558,38 @@
       "verdict": "pass"
     },
     {
+      "id": "DIMEX",
+      "displayName": "DIMEX",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "DIMIM",
+      "displayName": "DIMIM",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "DIMINSPECT",
       "displayName": "DIMINSPECT",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "DIMJOGGED",
+      "displayName": "DIMJOGGED",
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
       "total": 1,
       "pass": 1,
@@ -95831,6 +96758,16 @@
       "verdict": "pass"
     },
     {
+      "id": "DWFATTACH",
+      "displayName": "DWFATTACH",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "ELLIPSE",
       "displayName": "ELLIPSE",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm",
@@ -95984,6 +96921,16 @@
       "id": "HATCHEDIT",
       "displayName": "HATCHEDIT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "HYPERLINK",
+      "displayName": "HYPERLINK",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
       "total": 1,
       "pass": 1,
       "fail": 0,
@@ -96291,6 +97238,16 @@
       "verdict": "pass"
     },
     {
+      "id": "MESH",
+      "displayName": "MESH",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
       "id": "MINSERT",
       "displayName": "MINSERT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A780A2FA-4A2E-4574-950F-E788AB71F527.htm",
@@ -96454,6 +97411,26 @@
       "id": "PAN",
       "displayName": "PAN",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2F05DC89-7065-4655-BA49-AC149B0F5E1A.htm",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "PDFATTACH",
+      "displayName": "PDFATTACH",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "verdict": "pass"
+    },
+    {
+      "id": "PDFIMPORT",
+      "displayName": "PDFIMPORT",
+      "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
       "total": 1,
       "pass": 1,
       "fail": 0,

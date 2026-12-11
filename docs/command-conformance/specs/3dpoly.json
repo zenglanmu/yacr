@@ -1,0 +1,22 @@
+{
+  "id": "3DPOLY",
+  "displayName": "3DPOLY",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "3DPOLY（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "3dpoly.unsupported",
+      "title": "3DPOLY refuses by name at its declared boundary",
+      "doc": "“创建三维多段线 ... 本构建没有 3D 折线实体模型。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "3DPOLY",
+        "pattern": "3dpoly\\.unsupported"
+      }
+    }
+  ]
+}

@@ -63,7 +63,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Aligns objects with other objects in 2D and 3D.",
       "projectNote": "具名拒绝（`3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -75,7 +75,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates nonassociative, 3D rectangular or polar arrays.",
       "projectNote": "具名拒绝（`3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -147,7 +147,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a three-sided or four-sided surface in 3D space.",
       "projectNote": "具名拒绝（`3dface.unsupported: no 3DFACE entity model`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -267,7 +267,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a 3D polyline.",
       "projectNote": "具名拒绝（`3dpoly.unsupported: no 3D polyline entity model`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -399,7 +399,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Imports an ACIS (SAT) file and creates 3D solid, body, or region objects.",
       "projectNote": "具名拒绝（`acisin.unsupported: ACIS (SAT) import is not implemented`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -411,7 +411,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Exports 3D solid, region, or body objects to an ACIS file.",
       "projectNote": "具名拒绝（`acisout.unsupported: ACIS (SAT) export is not implemented`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -987,7 +987,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Inserts references to external files such as other drawings, raster images, point clouds, coordination models, and underlays.",
       "projectNote": "具名拒绝（`attach.unsupported`）：不附着外部参照或底图。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -1083,7 +1083,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Extracts attribute data, informational text associated with a block, into a file.",
       "projectNote": "具名拒绝（`attext.unsupported`）：本构建无块属性模型。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3303,7 +3303,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Inserts a DGN file as an underlay into the current drawing.",
       "projectNote": "具名拒绝（`dgnattach.unsupported: DGN underlays are not implemented`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3555,7 +3555,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Exports named dimension styles and their settings to an external file.",
       "projectNote": "具名拒绝（`dimex.unsupported`）：未建模标注样式导出文件。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3567,7 +3567,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Imports named dimension styles and their settings from an external file.",
       "projectNote": "具名拒绝（`dimim.unsupported`）：未建模标注样式导入文件。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3603,7 +3603,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates jogged dimensions for circles and arcs.",
       "projectNote": "具名拒绝（`dimjogged.unsupported`）：标注域无折弯字段。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -3927,7 +3927,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Inserts a DWF or DWFx file as an underlay into the current drawing.",
       "projectNote": "具名拒绝（`dwfattach.unsupported: this build has no DWF/DWFx underlay or export model`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -5199,7 +5199,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Attaches a hyperlink to an object or modifies an existing hyperlink.",
       "projectNote": "具名拒绝（`hyperlink.unsupported: this build has no hyperlink storage model`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -6459,7 +6459,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Creates a 3D mesh primitive object such as a box, cone, cylinder, pyramid, sphere, wedge, or torus.",
       "projectNote": "具名拒绝（`mesh.unsupported: free-form mesh creation is not implemented`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7611,7 +7611,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Inserts a PDF file as an underlay into the current drawing.",
       "projectNote": "具名拒绝（`pdfattach.unsupported: PDF underlays are not implemented`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -7647,7 +7647,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Imports the geometry, fills, raster images, and TrueType text objects from a specified PDF file.",
       "projectNote": "具名拒绝（`pdfimport.unsupported: PDF geometry import is not implemented`）。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

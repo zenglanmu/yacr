@@ -1,0 +1,22 @@
+{
+  "id": "DIMJOGGED",
+  "displayName": "DIMJOGGED",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "DIMJOGGED（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "dimjogged.unsupported",
+      "title": "DIMJOGGED refuses by name at its declared boundary",
+      "doc": "“创建折弯标注 ... 标注域不存储折弯字段。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "DIMJOGGED",
+        "pattern": "dimjogged\\.unsupported"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "ACISIN",
+  "displayName": "ACISIN",
+  "official": {
+    "url": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands",
+    "title": "ACISIN（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "acisin.unsupported",
+      "title": "ACISIN refuses by name at its declared boundary",
+      "doc": "“输入 ACIS 文件 ... 本构建未实现 ACIS 导入。”",
+      "check": {
+        "kind": "payload-required",
+        "command": "ACISIN",
+        "pattern": "acisin\\.unsupported"
+      }
+    }
+  ]
+}

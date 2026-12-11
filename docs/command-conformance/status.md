@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T11:09:06.752Z`
-- Commit: `8d3047faba8f849bceb033eef5e455ca76108e7d`
+- Generated: `2026-12-11T11:45:06.993Z`
+- Commit: `ec33275b35b88b75f6311cff336342a3cc40d5db`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -18,14 +18,22 @@
 
 | Command | Official reference | Pass | Fail | Blocked | Verdict |
 | --- | --- | ---: | ---: | ---: | --- |
+| 3DALIGN | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| 3DARRAY | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| 3DFACE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| 3DPOLY | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| ACISIN | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| ACISOUT | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | ALIGN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D0FA10D5-76EE-4B80-A285-43C7F39916DB.htm> | 2 | 0 | 0 | PASS |
 | ARC | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772.htm> | 5 | 0 | 0 | PASS |
 | ARRAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E23F6125-E5E9-4645-9615-23717902C33B.htm> | 1 | 0 | 0 | PASS |
 | ARRAYPATH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D36C46CD-4E17-4A16-A387-C0B158EA5A9E.htm> | 2 | 0 | 0 | PASS |
 | ARRAYPOLAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6E74297-2CB3-4B1C-A07B-69CD08630052.htm> | 2 | 0 | 0 | PASS |
 | ARRAYRECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BB3DA888-0C3A-4C68-A3ED-E0E528781205.htm> | 2 | 0 | 0 | PASS |
+| ATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | ATTDEF | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19B6B720-B40B-42B6-A521-888C1A383F34.htm> | 1 | 0 | 0 | PASS |
 | ATTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-AB03D5EE-6B27-492A-8147-671D0F536CB5.htm> | 1 | 0 | 0 | PASS |
+| ATTEXT | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | BLOCK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm> | 3 | 0 | 0 | PASS |
 | BOMCOLUMN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-71111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | BOMDELETE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-70111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
@@ -53,6 +61,7 @@
 | DATUMAXIS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DATUMPLANE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DETAILVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| DGNATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 5 | 0 | 0 | PASS |
 | DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 2 | 1 | 0 | PARTIAL |
 | DIMARC | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
@@ -62,7 +71,10 @@
 | DIMCONTINUE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 2 | 0 | 0 | PASS |
 | DIMDIAMETER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm> | 2 | 0 | 0 | PASS |
 | DIMEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4C422870-32A1-457B-8D1E-BD4AF7967FF1.htm> | 1 | 0 | 0 | PASS |
+| DIMEX | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DIMIM | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMINSPECT | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DIMJOGGED | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMLINEAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E908848F-4621-43D2-B377-FD3FBC2B8848.htm> | 5 | 0 | 0 | PASS |
 | DIMORDINATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F5C4A2C-117A-486B-A26E-6F8AC2BD9D8A.htm> | 4 | 0 | 0 | PASS |
 | DIMOVERRIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
@@ -79,6 +91,7 @@
 | DRAWNOTE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-83111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DRAWTITLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DRAWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-86111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| DWFATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 5 | 0 | 0 | PASS |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 1 | 0 | 0 | PASS |
 | EXPLODE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E98BCEF4-DED6-48A6-87EB-10FE87188083.htm> | 1 | 0 | 0 | PASS |
@@ -95,6 +108,7 @@
 | GROUPEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 3 | 0 | 0 | PASS |
 | HATCH | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-27C104F2-B687-4025-B50B-A58E37329832.htm> | 3 | 0 | 0 | PASS |
 | HATCHEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2424838A-4B9D-4577-84E7-AE7949DA31AF.htm> | 1 | 0 | 0 | PASS |
+| HYPERLINK | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | INSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B840AB4A-91E2-4FEC-900A-33E40D1E1925.htm> | 3 | 0 | 0 | PASS |
 | JOIN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4D2A28C3-3E7F-4830-BE6A-7C9907C95488.htm> | 1 | 0 | 0 | PASS |
 | JUSTIFYTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-72F7D0C0-20B3-4F70-998A-794ABEAE431C.htm> | 1 | 0 | 0 | PASS |
@@ -125,6 +139,7 @@
 | MAKEDRAWING | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-82111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | MATCHCELL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CE2CC84F-944A-4EE6-B824-9B81692F5B7B.htm> | 1 | 0 | 0 | PASS |
 | MATCHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm> | 1 | 0 | 0 | PASS |
+| MESH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | MINSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A780A2FA-4A2E-4574-950F-E788AB71F527.htm> | 1 | 0 | 0 | PASS |
 | MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 1 | 0 | 0 | PASS |
 | MLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-764DA12B-1280-4D1A-8673-F9F8A136CB83.htm> | 3 | 0 | 0 | PASS |
@@ -142,6 +157,8 @@
 | ORTHO | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-128AC5D7-72B0-498F-958D-7F619A73EC5F.htm> | 1 | 0 | 0 | PASS |
 | OVERKILL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44B9ECFC-752C-4CC5-9DA3-84DBF3B17CA6.htm> | 1 | 0 | 0 | PASS |
 | PAN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2F05DC89-7065-4655-BA49-AC149B0F5E1A.htm> | 1 | 0 | 0 | PASS |
+| PDFATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| PDFIMPORT | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | PEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm> | 1 | 0 | 0 | PASS |
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
 | PLOTSTYLE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
@@ -208,6 +225,66 @@
 | XBIND | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | XLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40650DCE-E8CA-483C-8E25-7FA9AB6992C1.htm> | 4 | 0 | 0 | PASS |
 | ZOOM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-66E7DB72-B2A7-4166-9970-9E19CC06F739.htm> | 1 | 0 | 0 | PASS |
+
+## 3DALIGN
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `3dalign.unsupported` 3DALIGN refuses by name at its declared boundary | “三维对齐 ... 本构建未建模 3D 对齐。” | {"command":"3DALIGN","pattern":"3dalign\\.unsupported","error":"3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path","alerts":["3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## 3DARRAY
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `3darray.unsupported` 3DARRAY refuses by name at its declared boundary | “三维阵列 ... 本构建未建模 3D 阵列。” | {"command":"3DARRAY","pattern":"3darray\\.unsupported","error":"3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR","alerts":["3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## 3DFACE
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `3dface.unsupported` 3DFACE refuses by name at its declared boundary | “创建三维面 ... 本构建没有 3DFACE 实体模型。” | {"command":"3DFACE","pattern":"3dface\\.unsupported","error":"3dface.unsupported: no 3DFACE entity model","alerts":["3dface.unsupported: no 3DFACE entity model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## 3DPOLY
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `3dpoly.unsupported` 3DPOLY refuses by name at its declared boundary | “创建三维多段线 ... 本构建没有 3D 折线实体模型。” | {"command":"3DPOLY","pattern":"3dpoly\\.unsupported","error":"3dpoly.unsupported: no 3D polyline entity model","alerts":["3dpoly.unsupported: no 3D polyline entity model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## ACISIN
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `acisin.unsupported` ACISIN refuses by name at its declared boundary | “输入 ACIS 文件 ... 本构建未实现 ACIS 导入。” | {"command":"ACISIN","pattern":"acisin\\.unsupported","error":"acisin.unsupported: ACIS (SAT) import is not implemented","alerts":["acisin.unsupported: ACIS (SAT) import is not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## ACISOUT
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `acisout.unsupported` ACISOUT refuses by name at its declared boundary | “输出 ACIS 文件 ... 本构建未实现 ACIS 导出。” | {"command":"ACISOUT","pattern":"acisout\\.unsupported","error":"acisout.unsupported: ACIS (SAT) export is not implemented","alerts":["acisout.unsupported: ACIS (SAT) export is not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## ALIGN
 
@@ -277,6 +354,16 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 | PASS | `arrayrect.command` ARRAYRECT starts a row/column array capture | “将对象副本分配到任意行、列和层级的组合。” | {"command":"ARRAYRECT","toolKey":"draw.arrayrect","points":0,"entityCountBefore":0} |
 | PASS | `arrayrect.create` A 2x2 array creates three copies of the selection | “将对象副本分配到任意行、列和层级的组合。” | {"command":"ARRAYRECT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error... |
 
+## ATTACH
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `attach.unsupported` ATTACH refuses by name at its declared boundary | “附着外部参照或底图 ... 本构建不附着外部参照或底图。” | {"command":"ATTACH","pattern":"attach\\.unsupported","error":"attach.unsupported: this build does not attach external references or underlays","alerts":["attach.unsupported: this build does not attach external references or underlays"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## ATTDEF
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19B6B720-B40B-42B6-A521-888C1A383F34.htm>
@@ -296,6 +383,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `attedit.value` ATTEDIT changes one attribute value on the selected block reference | “Changes attribute information in a block.” | {"command":"ATTEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":... |
+
+## ATTEXT
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `attext.unsupported` ATTEXT refuses by name at its declared boundary | “提取块属性 ... 本构建未实现属性提取到模板/文件。” | {"command":"ATTEXT","pattern":"attext\\.unsupported","error":"attext.unsupported: attribute extraction to a template/file is not implemented","alerts":["attext.unsupported: attribute extraction to a template/file is not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## BLOCK
 
@@ -591,6 +688,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `detailview.create` DETAILVIEW clips a detail boundary and adds a viewport | “用模型坐标圆裁剪顶部模型线副本，写 DETAIL_<id> 图层并加 paper viewport。” | {"command":"DETAILVIEW","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
 
+## DGNATTACH
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dgnattach.unsupported` DGNATTACH refuses by name at its declared boundary | “附着 DGN 底图 ... 本构建未实现 DGN 底图。” | {"command":"DGNATTACH","pattern":"dgnattach\\.unsupported","error":"dgnattach.unsupported: DGN underlays are not implemented","alerts":["dgnattach.unsupported: DGN underlays are not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## DIMALIGNED
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm>
@@ -717,6 +824,26 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `dimedit.text` DIMEDIT TEXT applies a text override to the selected dimension | “编辑标注文字和尺寸界线 ... 新建 ... 使用在位文字编辑器更改标注文字”。 | {"command":"DIMEDIT","commandLine":"DIMEDIT TEXT 99","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":3,"total":3,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":... |
 
+## DIMEX
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimex.unsupported` DIMEX refuses by name at its declared boundary | “导出标注样式 ... 本构建未建模标注样式导出文件。” | {"command":"DIMEX","pattern":"dimex\\.unsupported","error":"dimex.unsupported: dimension-style export files are not modeled","alerts":["dimex.unsupported: dimension-style export files are not modeled"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## DIMIM
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimim.unsupported` DIMIM refuses by name at its declared boundary | “导入标注样式 ... 本构建未建模标注样式导入文件。” | {"command":"DIMIM","pattern":"dimim\\.unsupported","error":"dimim.unsupported: dimension-style import files are not modeled","alerts":["dimim.unsupported: dimension-style import files are not modeled"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## DIMINSPECT
 
 Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
@@ -726,6 +853,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `diminspect.unsupported` DIMINSPECT refuses by name at its declared boundary | “创建检验标注 ... 标注域不存储检验数据。” | {"command":"DIMINSPECT","pattern":"diminspect\\.unsupported","error":"diminspect.unsupported: the dimension domain stores no inspection data","alerts":["diminspect.unsupported: the dimension domain stores no inspection data"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## DIMJOGGED
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dimjogged.unsupported` DIMJOGGED refuses by name at its declared boundary | “创建折弯标注 ... 标注域不存储折弯字段。” | {"command":"DIMJOGGED","pattern":"dimjogged\\.unsupported","error":"dimjogged.unsupported: the dimension domain stores no jog field","alerts":["dimjogged.unsupported: the dimension domain stores no jog field"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## DIMLINEAR
 
@@ -897,6 +1034,16 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `drawview.front` DRAWVIEW writes a front projection copy | “在专用图层写扁平投影副本并加 paper viewport。” | {"command":"DRAWVIEW","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error"... |
+
+## DWFATTACH
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `dwfattach.unsupported` DWFATTACH refuses by name at its declared boundary | “附着 DWF 底图 ... 本构建没有 DWF/DWFx 底图或导出模型。” | {"command":"DWFATTACH","pattern":"dwfattach\\.unsupported","error":"dwfattach.unsupported: this build has no DWF/DWFx underlay or export model","alerts":["dwfattach.unsupported: this build has no DWF/DWFx underlay or export model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## ELLIPSE
 
@@ -1070,6 +1217,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `hatchedit.solid` HATCHEDIT SOLID switches the selected hatch to solid fill | “修改现有的图案填充或填充 ... 特性 ... 图案 ... 比例 ... 角度”。 | {"command":"HATCHEDIT","commandLine":"HATCHEDIT SOLID","setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges... |
+
+## HYPERLINK
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `hyperlink.unsupported` HYPERLINK refuses by name at its declared boundary | “附着超链接 ... 本构建没有超链接存储模型。” | {"command":"HYPERLINK","pattern":"hyperlink\\.unsupported","error":"hyperlink.unsupported: this build has no hyperlink storage model","alerts":["hyperlink.unsupported: this build has no hyperlink storage model"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
 
 ## INSERT
 
@@ -1388,6 +1545,16 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `matchprop.selection` MATCHPROP consumes the selected source and destinations | “将选定对象的特性应用于其他对象 ... 选择源对象 ... 选择目标对象”。本构建要求至少两个选中对象：第一个是源，其余是目标。 | {"command":"MATCHPROP","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error... |
 
+## MESH
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `mesh.unsupported` MESH refuses by name at its declared boundary | “创建自由网格 ... 本构建未实现自由网格创建。” | {"command":"MESH","pattern":"mesh\\.unsupported","error":"mesh.unsupported: free-form mesh creation is not implemented","alerts":["mesh.unsupported: free-form mesh creation is not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## MINSERT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A780A2FA-4A2E-4574-950F-E788AB71F527.htm>
@@ -1564,6 +1731,26 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 | --- | --- | --- | --- |
 | PASS | `pan.apply` PAN applies its documented view/state change | “移动视图，而不更改查看方向或比例。” | {"command":"PAN","commandLine":"PAN 10 5","setup":[],"parameters":{},"entityCountBefore":0,"entityCountAfter":0,"entityDelta":0,"toolAfter":null,"selectionCount":0,"alerts":[],"rowBefore":null,"rowAfter":null,"selectionRowBefore":null,"selectionRowAfter":null,"statusBefore":{"camera.center":[0,0]},"statusAfter":{"camera.center":[-10,-5]},"groupCount":0} |
 
+## PDFATTACH
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `pdfattach.unsupported` PDFATTACH refuses by name at its declared boundary | “附着 PDF 底图 ... 本构建未实现 PDF 底图。” | {"command":"PDFATTACH","pattern":"pdfattach\\.unsupported","error":"pdfattach.unsupported: PDF underlays are not implemented","alerts":["pdfattach.unsupported: PDF underlays are not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
+## PDFIMPORT
+
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `pdfimport.unsupported` PDFIMPORT refuses by name at its declared boundary | “导入 PDF 几何 ... 本构建未实现 PDF 几何导入。” | {"command":"PDFIMPORT","pattern":"pdfimport\\.unsupported","error":"pdfimport.unsupported: PDF geometry import is not implemented","alerts":["pdfimport.unsupported: PDF geometry import is not implemented"],"entityCountBefore":0,"entityCountAfter":0,"toolAfter":null,"matched":true} |
+
 ## PEDIT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0C422AA9-23DD-4650-AD66-68E9D7989E3F.htm>
@@ -1617,7 +1804,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `point.command` POINT starts a point-placement capture | “创建点对象。” | {"command":"POINT","toolKey":"draw.point","points":0,"entityCountBefore":0} |
-| PASS | `point.prompt.location` The prompt asks for the point location | “指定点 指定点对象的位置。” | {"command":"POINT","clicks":[],"promptText":"Point\n0 points","matchedPatterns":["point\|指定点"]} |
+| PASS | `point.prompt.location` The prompt asks for the point location | “指定点 指定点对象的位置。” | {"command":"POINT","clicks":[],"promptText":"Point\n0 points \n Specify point","matchedPatterns":["point\|指定点"]} |
 | PASS | `point.create` One pick creates one point object | “指定点 指定点对象的位置。” | {"command":"POINT","toolKey":"draw.point","pointsBeforeConfirm":1,"clicks":[[0.4,0.4]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 
 ## POLYGON

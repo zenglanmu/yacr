@@ -1,20 +1,28 @@
 {
-  "generatedAt": "2026-12-11T11:10:15.779Z",
-  "commit": "8d3047faba8f849bceb033eef5e455ca76108e7d",
+  "generatedAt": "2026-12-11T11:46:55.187Z",
+  "commit": "ec33275b35b88b75f6311cff336342a3cc40d5db",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
   "catalogMeta": {
     "officialCount": 981,
     "deep": [
+      "3DALIGN",
+      "3DARRAY",
+      "3DFACE",
+      "3DPOLY",
+      "ACISIN",
+      "ACISOUT",
       "ALIGN",
       "ARC",
       "ARRAY",
       "ARRAYPATH",
       "ARRAYPOLAR",
       "ARRAYRECT",
+      "ATTACH",
       "ATTDEF",
       "ATTEDIT",
+      "ATTEXT",
       "BLOCK",
       "BOUNDARY",
       "BOX",
@@ -30,6 +38,7 @@
       "CONVERTPSTYLES",
       "COPY",
       "CYLINDER",
+      "DGNATTACH",
       "DIMALIGNED",
       "DIMANGULAR",
       "DIMARC",
@@ -39,7 +48,10 @@
       "DIMCONTINUE",
       "DIMDIAMETER",
       "DIMEDIT",
+      "DIMEX",
+      "DIMIM",
       "DIMINSPECT",
+      "DIMJOGGED",
       "DIMLINEAR",
       "DIMORDINATE",
       "DIMOVERRIDE",
@@ -51,6 +63,7 @@
       "DIMTEDIT",
       "DIVIDE",
       "DONUT",
+      "DWFATTACH",
       "ELLIPSE",
       "ERASE",
       "EXPLODE",
@@ -67,6 +80,7 @@
       "GROUPEDIT",
       "HATCH",
       "HATCHEDIT",
+      "HYPERLINK",
       "INSERT",
       "JOIN",
       "JUSTIFYTEXT",
@@ -94,6 +108,7 @@
       "LINE",
       "MATCHCELL",
       "MATCHPROP",
+      "MESH",
       "MINSERT",
       "MIRROR",
       "MLEADER",
@@ -110,6 +125,8 @@
       "ORTHO",
       "OVERKILL",
       "PAN",
+      "PDFATTACH",
+      "PDFIMPORT",
       "PEDIT",
       "PLINE",
       "PLOTSTYLE",
@@ -177,14 +194,14 @@
     ]
   },
   "summary": {
-    "total": 813,
-    "pass": 813,
+    "total": 796,
+    "pass": 796,
     "fail": 0,
     "blocked": 0,
     "byStatus": {
       "部分实现": {
-        "total": 637,
-        "pass": 637,
+        "total": 620,
+        "pass": 620,
         "fail": 0,
         "blocked": 0
       },
@@ -209,48 +226,6 @@
     }
   },
   "catalog": [
-    {
-      "id": "3DALIGN",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "3DALIGN",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "3DARRAY",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "3DARRAY",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
     {
       "id": "3DCLIP",
       "projectStatus": "部分实现",
@@ -352,27 +327,6 @@
         "accepted": false,
         "answer": null,
         "error": "3deditbar.unsupported: no NURBS/spline edit bar",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "3DFACE",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "3DFACE",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "3dface.unsupported: no 3DFACE entity model",
         "mode": "named-refusal"
       },
       "error": null
@@ -562,27 +516,6 @@
         "accepted": false,
         "answer": null,
         "error": "InvalidInput(\"Pan needs a world-space delta point\")",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "3DPOLY",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "3DPOLY",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "3dpoly.unsupported: no 3D polyline entity model",
         "mode": "named-refusal"
       },
       "error": null
@@ -801,48 +734,6 @@
         "answer": "{\"accepted\":true}",
         "error": null,
         "mode": "accepted"
-      },
-      "error": null
-    },
-    {
-      "id": "ACISIN",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ACISIN",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "acisin.unsupported: ACIS (SAT) import is not implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "ACISOUT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ACISOUT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "acisout.unsupported: ACIS (SAT) export is not implemented",
-        "mode": "named-refusal"
       },
       "error": null
     },
@@ -1703,27 +1594,6 @@
       "error": null
     },
     {
-      "id": "ATTACH",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ATTACH",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "attach.unsupported: this build does not attach external references or underlays",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "ATTACHURL",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -1822,27 +1692,6 @@
         "accepted": false,
         "answer": null,
         "error": "-attext.unsupported: attribute extraction to a template/file is not implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "ATTEXT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "ATTEXT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "attext.unsupported: attribute extraction to a template/file is not implemented",
         "mode": "named-refusal"
       },
       "error": null
@@ -5453,27 +5302,6 @@
       "error": null
     },
     {
-      "id": "DGNATTACH",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DGNATTACH",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "dgnattach.unsupported: DGN underlays are not implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "DGNCLIP",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -5703,48 +5531,6 @@
       "error": null
     },
     {
-      "id": "DIMEX",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMEX",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "dimex.unsupported: dimension-style export files are not modeled",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMIM",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMIM",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "dimim.unsupported: dimension-style import files are not modeled",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "-DIMINSPECT",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -5761,27 +5547,6 @@
         "accepted": false,
         "answer": null,
         "error": "-diminspect.unsupported: the dimension domain stores no inspection data",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "DIMJOGGED",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DIMJOGGED",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "dimjogged.unsupported: the dimension domain stores no jog field",
         "mode": "named-refusal"
       },
       "error": null
@@ -6101,27 +5866,6 @@
         "accepted": false,
         "answer": null,
         "error": "-dwfattach.unsupported: this build has no DWF/DWFx underlay or export model",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "DWFATTACH",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "DWFATTACH",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "dwfattach.unsupported: this build has no DWF/DWFx underlay or export model",
         "mode": "named-refusal"
       },
       "error": null
@@ -8007,27 +7751,6 @@
       "error": null
     },
     {
-      "id": "HYPERLINK",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "HYPERLINK",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "hyperlink.unsupported: this build has no hyperlink storage model",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "HYPERLINKOPTIONS",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -9666,27 +9389,6 @@
         "accepted": false,
         "answer": null,
         "error": "menu.unsupported: no menu-file model; the UI is fixed",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "MESH",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "MESH",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "mesh.unsupported: free-form mesh creation is not implemented",
         "mode": "named-refusal"
       },
       "error": null
@@ -11395,27 +11097,6 @@
       "error": null
     },
     {
-      "id": "PDFATTACH",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "PDFATTACH",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "pdfattach.unsupported: PDF underlays are not implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
       "id": "PDFCLIP",
       "projectStatus": "部分实现",
       "chromeLocal": false,
@@ -11453,27 +11134,6 @@
         "accepted": false,
         "answer": null,
         "error": "-pdfimport.unsupported: PDF geometry import is not implemented",
-        "mode": "named-refusal"
-      },
-      "error": null
-    },
-    {
-      "id": "PDFIMPORT",
-      "projectStatus": "部分实现",
-      "chromeLocal": false,
-      "status": "pass",
-      "expected": {
-        "routed": true,
-        "namedRefusalAllowed": true
-      },
-      "observed": {
-        "command": "PDFIMPORT",
-        "expected": "admitted",
-        "projectStatus": "部分实现",
-        "resetFreshAccepted": true,
-        "accepted": false,
-        "answer": null,
-        "error": "pdfimport.unsupported: PDF geometry import is not implemented",
         "mode": "named-refusal"
       },
       "error": null
