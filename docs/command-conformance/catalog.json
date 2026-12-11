@@ -5859,7 +5859,7 @@
       "projectStatus": "已实现",
       "officialDescription": "Combines specified layouts into a single layout.",
       "projectNote": "把源布局的图纸空间实体移入目标并删除源布局（plot settings 级联），同一事务/一步撤销；同一布局拒绝",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

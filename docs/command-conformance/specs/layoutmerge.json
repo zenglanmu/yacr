@@ -1,0 +1,89 @@
+{
+  "id": "LAYOUTMERGE",
+  "displayName": "LAYOUTMERGE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-91111111-1111-2222-3333-444444444444.htm",
+    "title": "LAYOUTMERGE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "layoutmerge.merge",
+      "title": "LAYOUTMERGE folds the source layout into the target",
+      "doc": "“将选定图层合并为一个目标图层，并从图形中将它们删除。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LAYOUTMERGE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "LAYOUT NEW L1"
+          },
+          {
+            "sessionCommand": "LAYOUT NEW L2"
+          }
+        ],
+        "sessionCommand": "LAYOUTMERGE L1 L2",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "layouts"
+        ],
+        "expectStatusLength": {
+          "layouts": 1
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYOUT NEW L1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYOUT NEW L2"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LAYOUTMERGE L1 L2"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusLength": {
+            "layouts": 1
+          },
+          "statusEquals": {
+            "layouts.0.name": "L2"
+          }
+        }
+      }
+    ]
+  }
+}

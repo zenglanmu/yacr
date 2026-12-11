@@ -56,6 +56,47 @@
         "expectTool": "none",
         "expectGroupCount": 1
       }
+    },
+    {
+      "id": "group.delete",
+      "title": "GROUP DELETE drops the named group",
+      "doc": "“创建和管理已保存的对象集（称为编组） ... 删除。”",
+      "check": {
+        "kind": "workflow",
+        "command": "GROUP",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true
+          },
+          {
+            "command": "SELECTALL",
+            "selectAll": true
+          },
+          {
+            "sessionCommand": "GROUP CREATE G1"
+          }
+        ],
+        "sessionCommand": "GROUP DELETE G1",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "groups"
+        ],
+        "expectGroupCount": 0
+      }
     }
   ],
   "native": {
@@ -128,6 +169,23 @@
           "toolNull": true,
           "entityDeltaExact": 0,
           "groupCount": 1
+        }
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "GROUP DELETE G1"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "groupCount": 0,
+          "statusLength": {
+            "groups": 0
+          }
         }
       }
     ]

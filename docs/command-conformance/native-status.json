@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T08:46:05.654Z",
+  "generatedAt": "2026-12-11T08:54:56.805Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -2963,6 +2963,32 @@
             "script": "group.js",
             "log": "group.log"
           }
+        },
+        {
+          "id": "group.native.2",
+          "status": "pass",
+          "assert": {
+            "groupCount": 0,
+            "statusLength": {
+              "groups": 0
+            }
+          },
+          "checks": [
+            {
+              "id": "groupCount",
+              "ok": true,
+              "observed": []
+            },
+            {
+              "id": "statusLength:groups",
+              "ok": true,
+              "observed": 0
+            }
+          ],
+          "evidence": {
+            "script": "group.js",
+            "log": "group.log"
+          }
         }
       ]
     },
@@ -4232,6 +4258,62 @@
           "evidence": {
             "script": "layout.js",
             "log": "layout.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "LAYOUTMERGE",
+      "displayName": "LAYOUTMERGE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-91111111-1111-2222-3333-444444444444.htm",
+        "title": "LAYOUTMERGE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "layoutmerge.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "statusLength": {
+              "layouts": 1
+            },
+            "statusEquals": {
+              "layouts.0.name": "L2"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "statusLength:layouts",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "statusEquals:layouts.0.name",
+              "ok": true,
+              "observed": "L2"
+            }
+          ],
+          "evidence": {
+            "script": "layoutmerge.js",
+            "log": "layoutmerge.log"
           }
         }
       ]
