@@ -358,9 +358,10 @@ named boundary check (`drawing.section_body`) because a chrome-run document has
 no solid body to section. `SETVAR` writes `SNAPUNIT`/`SNAP`/`ORTHO`/`GRID` and
 asserts the `cad_status` fields (`snapSpacing`, `snapGridEnabled`, `orthoEnabled`,
 `gridEnabled`). `RENAME` asserts a layer rename via `cad_layers` and a block
-rename via `cad_status.blocks`; `PURGE LAYER` removes an unused layer. The
-`PURGE BLOCK` case is **not** counted: the block row survived the run even after
-the insert was erased, so the lane does not claim it. The drawing-sheet/mechanical/weldment typed selectors were missing from
+rename via `cad_status.blocks`; `PURGE LAYER` removes an unused layer and
+`PURGE BLOCK` removes an unused definition after its INSERT reference is erased
+(select the INSERT entity, not the block member; the earlier residual row was
+the un-erased reference, not a purge defect). The drawing-sheet/mechanical/weldment typed selectors were missing from
 `ARGUMENT_SELECTORS` (same gate gap as the BOM/constraint forms); the gate now
 admits them. The typed constraint selectors were
 missing from `ARGUMENT_SELECTORS` (the same admission gap as the BOM edits); the

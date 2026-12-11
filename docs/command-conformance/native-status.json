@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T08:06:55.243Z",
+  "generatedAt": "2026-12-11T08:15:42.554Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -5987,6 +5987,32 @@
               "id": "layerAbsent:A",
               "ok": true,
               "observed": "A"
+            }
+          ],
+          "evidence": {
+            "script": "purge.js",
+            "log": "purge.log"
+          }
+        },
+        {
+          "id": "purge.native.2",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "statusLength": {
+              "blocks": 0
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "statusLength:blocks",
+              "ok": true,
+              "observed": 0
             }
           ],
           "evidence": {

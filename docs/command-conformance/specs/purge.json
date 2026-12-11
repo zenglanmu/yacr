@@ -29,6 +29,63 @@
           "A"
         ]
       }
+    },
+    {
+      "id": "purge.block",
+      "title": "PURGE removes an unused block definition",
+      "doc": "“清理未使用的块。”",
+      "check": {
+        "kind": "workflow",
+        "command": "PURGE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "text": "B1"
+          },
+          {
+            "selectEntities": [
+              2
+            ]
+          },
+          {
+            "command": "ERASE",
+            "enter": true
+          }
+        ],
+        "sessionCommand": "PURGE BLOCK",
+        "expectStatusChanged": [
+          "blocks"
+        ],
+        "expectStatusLength": {
+          "blocks": 0
+        },
+        "maxEntityDelta": -1
+      }
     }
   ],
   "native": {
@@ -66,6 +123,95 @@
           "layerAbsent": [
             "A"
           ]
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.5,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "command": "BLOCK",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.4
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "B1"
+          }
+        },
+        "wait": 600
+      },
+      {
+        "session": {
+          "command": "cad_select_entities",
+          "args": {
+            "entityIds": [
+              2
+            ]
+          }
+        },
+        "wait": 400
+      },
+      {
+        "command": "ERASE",
+        "wait": 700
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "PURGE BLOCK"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "statusLength": {
+            "blocks": 0
+          }
         }
       }
     ]
