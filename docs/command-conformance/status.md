@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T07:58:24.483Z`
-- Commit: `f855db1dce5d260cc9f2b23960e90f8fde8d63fa`
+- Generated: `2026-12-11T08:05:55.085Z`
+- Commit: `0955cec85017ed928e8718cf321e6970b15561de`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -132,11 +132,13 @@
 | PLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm> | 5 | 0 | 0 | PASS |
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
 | POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 3 | 3 | 0 | PARTIAL |
+| PURGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | QDIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1FB628B7-C2AF-4B6D-B83E-20ADDD70614D.htm> | 1 | 0 | 0 | PASS |
 | QLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5FEC133A-5EBD-4EFA-9E44-771E85480DAD.htm> | 1 | 0 | 0 | PASS |
 | QSELECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | RAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm> | 4 | 0 | 0 | PASS |
 | RECTANG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm> | 4 | 0 | 0 | PASS |
+| RENAME | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8D111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
 | ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 1 | 0 | 0 | PASS |
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 1 | 0 | 0 | PASS |
@@ -1630,6 +1632,16 @@ Observed:
   "matchedPatterns": []
 }
 ```
+## PURGE
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm>
+
+Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `purge.layer` PURGE removes an unused layer | “清理未使用的图层。” | {"command":"PURGE","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":nu... |
+
 ## QDIM
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1FB628B7-C2AF-4B6D-B83E-20ADDD70614D.htm>
@@ -1685,6 +1697,17 @@ Retrieved: 2026-12-09 · 4/4 pass · 0 gap(s) · 0 blocked
 | PASS | `rectang.prompt.first` The first prompt asks for the first corner | “指定第一个角点或 [倒角(C)/标高(E)/圆角(F)/厚度(T)/宽度(W)]”. | {"command":"RECTANG","clicks":[],"promptText":"Rectangle\n0 points \n Specify first corner point or [Chamfer/Elevation/Fillet/Thickness/Width]","matchedPatterns":["first\\s+corner\|指定第一个角点\|第一个角点"]} |
 | PASS | `rectang.create` Two diagonal corners create one rectangular polyline | “另一个角点 使用指定的点作为对角点创建矩形。” | {"command":"RECTANG","toolKey":"draw.rectang","pointsBeforeConfirm":2,"clicks":[[0.3,0.34],[0.62,0.56]],"confirmEndedTool":true,"entityCountBefore":0,"entityCountAfter":1,"toolAfterConfirm":null,"alerts":[]} |
 | PASS | `rectang.preview.visible` The rectangle preview follows the second corner | The reference figure shows the in-progress rectangle between the two corners. | {"command":"RECTANG","firstPick":[0.3,0.34],"secondPick":[0.62,0.56],"analysis":{"ok":true,"width":1280,"height":539,"changedPixels":4043,"saturatedPixels":1772,"redPixels":1695,"redShare":0.957,"mean":{"r":178,"g":75,"b":75},"samples":[[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54],[134,54,54]],"minChangedPixels":20}} |
+
+## RENAME
+
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8D111111-1111-2222-3333-444444444444.htm>
+
+Retrieved: 2026-12-11 · 2/2 pass · 0 gap(s) · 0 blocked
+
+| Status | Requirement | Official-document basis | Observed |
+| --- | --- | --- | --- |
+| PASS | `rename.layer` RENAME renames a layer | “重命名图层。” | {"command":"RENAME","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":0,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":0,"total":0,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
+| PASS | `rename.block` RENAME renames a block definition | “重命名块。” | {"command":"RENAME","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"complete","done":1,"total":1,"unit":"batches","complete":true,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"error":n... |
 
 ## ROTATE
 

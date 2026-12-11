@@ -1,0 +1,202 @@
+{
+  "id": "RENAME",
+  "displayName": "RENAME",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8D111111-1111-2222-3333-444444444444.htm",
+    "title": "RENAME（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "rename.layer",
+      "title": "RENAME renames a layer",
+      "doc": "“重命名图层。”",
+      "check": {
+        "kind": "workflow",
+        "command": "RENAME",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "-LAYER NEW A"
+          }
+        ],
+        "sessionCommand": "RENAME LAYER A B",
+        "expectedEntityDelta": 0,
+        "expectLayerCount": 2,
+        "expectLayerAbsent": [
+          "A"
+        ],
+        "expectLayers": {
+          "B": {}
+        }
+      }
+    },
+    {
+      "id": "rename.block",
+      "title": "RENAME renames a block definition",
+      "doc": "“重命名块。”",
+      "check": {
+        "kind": "workflow",
+        "command": "RENAME",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.5,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          },
+          {
+            "command": "BLOCK",
+            "expectToolKey": "draw.blockdefine",
+            "clicks": [
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "text": "B1"
+          }
+        ],
+        "sessionCommand": "RENAME BLOCK B1 B2",
+        "expectedEntityDelta": 0,
+        "expectStatusLength": {
+          "blocks": 1
+        },
+        "expectStatus": {
+          "blocks.0.name": "B2"
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER NEW A"
+          }
+        },
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "RENAME LAYER A B"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerCount": 2,
+          "layerAbsent": [
+            "A"
+          ],
+          "layerEquals": {
+            "B": {
+              "current": false
+            }
+          }
+        }
+      },
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.5,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "command": "BLOCK",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.4
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "B1"
+          }
+        },
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "RENAME BLOCK B1 B2"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "entityDeltaExact": 0,
+          "statusLength": {
+            "blocks": 1
+          },
+          "statusEquals": {
+            "blocks.0.name": "B2"
+          }
+        }
+      }
+    ]
+  }
+}

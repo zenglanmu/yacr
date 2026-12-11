@@ -8259,7 +8259,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Removes unused items, such as block definitions and layers, from the drawing.",
       "projectNote": "图层 + 块 + 文字样式 + 线型；各表在用引用按名拒绝；块/样式/线型一条事务/一步撤销|图层删除不记历史（刻意保留的既有行为）",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -8799,7 +8799,7 @@
       "projectStatus": "完整实现",
       "officialDescription": "Changes the names assigned to items such as layers and dimension styles.",
       "projectNote": "`RENAME <kind> <old> <new>`：`LAYER`/`STYLE`/`DIMSTYLE`/`MLEADERSTYLE`/`BLOCK`/`LINETYPE` 真实写；一条表补丁/一步撤销；`LINETYPE` 改名与引用级联在同一 `cad-db` 校验写入内完成（一次 revision、一次 `ChangeSet`），撤销/重做对称。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

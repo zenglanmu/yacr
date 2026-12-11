@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T07:58:37.145Z",
+  "generatedAt": "2026-12-11T08:06:55.243Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -5943,6 +5943,60 @@
       ]
     },
     {
+      "id": "PURGE",
+      "displayName": "PURGE",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm",
+        "title": "PURGE（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "purge.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerCount": 1,
+            "layerAbsent": [
+              "A"
+            ]
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "layerCount",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "layerAbsent:A",
+              "ok": true,
+              "observed": "A"
+            }
+          ],
+          "evidence": {
+            "script": "purge.js",
+            "log": "purge.log"
+          }
+        }
+      ]
+    },
+    {
       "id": "QLEADER",
       "displayName": "QLEADER",
       "official": {
@@ -6202,6 +6256,124 @@
           "evidence": {
             "script": "rectang.js",
             "log": "rectang.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "RENAME",
+      "displayName": "RENAME",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8D111111-1111-2222-3333-444444444444.htm",
+        "title": "RENAME（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-11"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "rename.native.1",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "layerCount": 2,
+            "layerAbsent": [
+              "A"
+            ],
+            "layerEquals": {
+              "B": {
+                "current": false
+              }
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            {
+              "id": "layerCount",
+              "ok": true,
+              "observed": 2
+            },
+            {
+              "id": "layerAbsent:A",
+              "ok": true,
+              "observed": "A"
+            },
+            {
+              "id": "layerEquals:B",
+              "ok": true,
+              "observed": {
+                "name": "B",
+                "visible": true,
+                "databaseVisible": true,
+                "overridden": false,
+                "current": false,
+                "color": {
+                  "aci": 7,
+                  "rgb": "#ffffff"
+                },
+                "linetype": "Continuous",
+                "lineweight": "ByLayer",
+                "transparency": "0",
+                "locked": false,
+                "frozen": false,
+                "off": false,
+                "plottable": true
+              }
+            }
+          ],
+          "evidence": {
+            "script": "rename.js",
+            "log": "rename.log"
+          }
+        },
+        {
+          "id": "rename.native.2",
+          "status": "pass",
+          "assert": {
+            "entityDeltaExact": 0,
+            "statusLength": {
+              "blocks": 1
+            },
+            "statusEquals": {
+              "blocks.0.name": "B2"
+            }
+          },
+          "checks": [
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 2,
+                "after": 2
+              }
+            },
+            {
+              "id": "statusLength:blocks",
+              "ok": true,
+              "observed": 1
+            },
+            {
+              "id": "statusEquals:blocks.0.name",
+              "ok": true,
+              "observed": "B2"
+            }
+          ],
+          "evidence": {
+            "script": "rename.js",
+            "log": "rename.log"
           }
         }
       ]

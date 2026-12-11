@@ -1,0 +1,73 @@
+{
+  "id": "PURGE",
+  "displayName": "PURGE",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm",
+    "title": "PURGE（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "purge.layer",
+      "title": "PURGE removes an unused layer",
+      "doc": "“清理未使用的图层。”",
+      "check": {
+        "kind": "workflow",
+        "command": "PURGE",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "-LAYER NEW A"
+          }
+        ],
+        "sessionCommand": "PURGE LAYER",
+        "expectedEntityDelta": 0,
+        "expectLayerCount": 1,
+        "expectLayerAbsent": [
+          "A"
+        ]
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "-LAYER NEW A"
+          }
+        },
+        "wait": 700
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "PURGE LAYER"
+          }
+        },
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "layerCount": 1,
+          "layerAbsent": [
+            "A"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -164,9 +164,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **842 smoke rows, 842 PASS,
-0 FAIL, 0 BLOCKED** (the 159 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 159.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **840 smoke rows, 840 PASS,
+0 FAIL, 0 BLOCKED** (the 161 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 161.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -201,7 +201,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **100 scenarios, 97 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **102 scenarios, 99 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -216,7 +216,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 159 commands.**
+**Deep behaviour specs: 161 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -242,10 +242,11 @@ outside this native set are **web-lane only** for now.
   `BOMDERIVED`, `BOMTEMPLATESAVE`, `LEVEL`, `LEVELEDIT`, `GEOMCONSTRAINT`,
   `DIMCONSTRAINT`, `UNITS`, `-LAYER`, `LAYWALK`, `LAYON`, `NEWSHEET`,
   `DATUMPLANE`, `DATUMAXIS`, `MAKEDRAWING`, `DRAWNOTE`, `DRAWTITLE`, `DRAWDIM`,
-  `DRAWVIEW`, `DRAWMODELITEMS`, `DETAILVIEW`, `SECTIONVIEW`, `SETVAR`
+  `DRAWVIEW`, `DRAWMODELITEMS`, `DETAILVIEW`, `SECTIONVIEW`, `SETVAR`,
+  `RENAME`, `PURGE`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 148 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 150 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -356,7 +357,10 @@ status. `DETAILVIEW` adds a detail layer and a second viewport; `SECTIONVIEW` is
 named boundary check (`drawing.section_body`) because a chrome-run document has
 no solid body to section. `SETVAR` writes `SNAPUNIT`/`SNAP`/`ORTHO`/`GRID` and
 asserts the `cad_status` fields (`snapSpacing`, `snapGridEnabled`, `orthoEnabled`,
-`gridEnabled`). The drawing-sheet/mechanical/weldment typed selectors were missing from
+`gridEnabled`). `RENAME` asserts a layer rename via `cad_layers` and a block
+rename via `cad_status.blocks`; `PURGE LAYER` removes an unused layer. The
+`PURGE BLOCK` case is **not** counted: the block row survived the run even after
+the insert was erased, so the lane does not claim it. The drawing-sheet/mechanical/weldment typed selectors were missing from
 `ARGUMENT_SELECTORS` (same gate gap as the BOM/constraint forms); the gate now
 admits them. The typed constraint selectors were
 missing from `ARGUMENT_SELECTORS` (the same admission gap as the BOM edits); the
