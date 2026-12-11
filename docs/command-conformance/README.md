@@ -201,13 +201,13 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **116 scenarios, 116 PASS, 0 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **117 scenarios, 117 PASS, 0 PARTIAL, 0 BLOCKED**.
 
 All native scenarios now pass. The former `ELLIPSE`/`POINT`/`SPLINE`
 prompt-text gaps are fixed by the named step prompts (the same catalog copy the
 web lane reads).
 
-The full run and PNG evidence are in `native-status.json`. The 58 specs
+The full run and PNG evidence are in `native-status.json`. The 57 specs
 outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
@@ -250,7 +250,7 @@ behaviourally measured gaps; their creation checks pass:
 | Command | Web result | Measured gap |
 | --- | --- | --- |
 | `DIMANGULAR` | PARTIAL 2/3 | the tool advertises `Line` only; `Arc`/`Circle` modes are not modelled |
-| `TEXTEDIT` | PARTIAL 1/2 | the tool starts through the session, but the change pick still reports `tool.text_points_incomplete` |
+| `TEXTEDIT` | PARTIAL 1/2 | the web pointer pick never registers (`tool.text_points_incomplete`); the same change pick and text edit pass on native |
 
 `ATTDEF` now passes on a blank document: `New` installs the documented
 `STANDARD` text style (`StyleId(0)`) in the blank STYLE table, so the write-path
@@ -354,8 +354,9 @@ is documented as unimplemented, but the run changes neither
 and remains explicit debt. `TEXTFIT` was
 measured against the wrong field: the command writes the text **width factor**,
 not the height, so the spec now asserts the rendered canvas change instead of a
-height row. `TEXTEDIT` starts through the session (no completion row) but the
-change pick still fails, so it stays PARTIAL 1/2. The `-LAYER` spec covers NEW, SET,
+height row. `TEXTEDIT` starts through the session (no completion row); the native lane
+picks the text and edits it to `New` end-to-end, while the web pointer pick never
+registers, so the web lane stays PARTIAL 1/2 with that explicit carrier gap. The `-LAYER` spec covers NEW, SET,
 COLOR, LWEIGHT, PLOT and RENAME against `cad_layers`, including the renamed
 layer's preserved colour/lineweight/plot flags. `LAYWALK` shows the named layer
 and hides the rest, `LAYON` clears the `LAYOFF` override, and `NEWSHEET` appends

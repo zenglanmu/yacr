@@ -54,5 +54,81 @@
         "submitViaSession": true
       }
     }
-  ]
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXT",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.4,
+          0.42
+        ]
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "Old"
+          }
+        },
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "TEXTEDIT",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolKey": "draw.textedit"
+        }
+      },
+      {
+        "click": [
+          0.4,
+          0.42
+        ]
+      },
+      {
+        "assert": {
+          "points": 1
+        }
+      },
+      {
+        "session": {
+          "command": "cad_set_tool_text",
+          "args": {
+            "text": "New"
+          }
+        },
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "selectionRowEquals": {
+            "key": "text",
+            "value": "New"
+          }
+        }
+      }
+    ]
+  }
 }

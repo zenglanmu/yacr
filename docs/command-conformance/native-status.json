@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T10:54:09.705Z",
+  "generatedAt": "2026-12-11T10:56:31.220Z",
   "carrier": "native-below (Linux Wayland, real Tauri/WebKitGTK + native CAD session)",
   "input": "synthetic IPC/DOM pointer events through YACR_PROBE_CAD_SCRIPT_FILE (not a real mouse)",
   "binary": "target/release/yacr",
@@ -8196,6 +8196,99 @@
           "evidence": {
             "script": "text.js",
             "log": "text.log"
+          }
+        }
+      ]
+    },
+    {
+      "id": "TEXTEDIT",
+      "displayName": "TEXTEDIT",
+      "official": {
+        "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm",
+        "title": "TEXTEDIT（命令）",
+        "version": "AutoCAD 2024 (CHS)",
+        "retrieved": "2026-12-10"
+      },
+      "exitCode": null,
+      "requirements": [
+        {
+          "id": "textedit.native.1",
+          "status": "pass",
+          "assert": {
+            "toolKey": "draw.textedit"
+          },
+          "checks": [
+            {
+              "id": "toolKey",
+              "ok": true,
+              "observed": "draw.textedit"
+            }
+          ],
+          "evidence": {
+            "script": "textedit.js",
+            "log": "textedit.log"
+          }
+        },
+        {
+          "id": "textedit.native.2",
+          "status": "pass",
+          "assert": {
+            "points": 1
+          },
+          "checks": [
+            {
+              "id": "points",
+              "ok": true,
+              "observed": 1
+            }
+          ],
+          "evidence": {
+            "script": "textedit.js",
+            "log": "textedit.log"
+          }
+        },
+        {
+          "id": "textedit.native.3",
+          "status": "pass",
+          "assert": {
+            "toolNull": true,
+            "entityDeltaExact": 0,
+            "selectionRowEquals": {
+              "key": "text",
+              "value": "New"
+            }
+          },
+          "checks": [
+            {
+              "id": "toolNull",
+              "ok": true,
+              "observed": null
+            },
+            {
+              "id": "entityDeltaExact",
+              "ok": true,
+              "observed": {
+                "before": 1,
+                "after": 1
+              }
+            },
+            {
+              "id": "selectionRowEquals",
+              "ok": true,
+              "observed": {
+                "key": "text",
+                "value": "New",
+                "group": "text",
+                "mixed": false,
+                "editable": false,
+                "kind": "text",
+                "options": []
+              }
+            }
+          ],
+          "evidence": {
+            "script": "textedit.js",
+            "log": "textedit.log"
           }
         }
       ]
