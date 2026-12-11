@@ -1,0 +1,77 @@
+{
+  "id": "LEVELEDIT",
+  "displayName": "LEVELEDIT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76111111-1111-2222-3333-444444444444.htm",
+    "title": "LEVELEDIT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "leveledit.elevation",
+      "title": "LEVELEDIT changes a native level elevation",
+      "doc": "“编辑/删除标高基准。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LEVELEDIT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "sessionCommand": "LEVEL 1 L1"
+          }
+        ],
+        "sessionCommand": "LEVELEDIT L1 ELEVATION 4.5",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "levels"
+        ],
+        "expectStatus": {
+          "levels.0.elevation": 4.5
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LEVEL 1 L1"
+          }
+        },
+        "wait": 1200
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LEVELEDIT L1 ELEVATION 4.5"
+          }
+        },
+        "wait": 1200
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "levels.0.elevation": 4.5
+          }
+        }
+      }
+    ]
+  }
+}

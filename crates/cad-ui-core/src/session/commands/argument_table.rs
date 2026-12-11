@@ -243,6 +243,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "BOMTEMPLATESAVE",
     "BOMTEMPLATEAPPLY",
     "BOMTEMPLATEDELETE",
+    // `GEOMCONSTRAINT <kind>` / `DIMCONSTRAINT <value>`: the shared 2D sketch
+    // solver. The dispatch exists; the gate must admit the typed line.
+    "GEOMCONSTRAINT",
+    "DIMCONSTRAINT",
     // `PROTRACTOR GUIDE`: the reference tool's guide mode, refused by name (no
     // guide model); the bare selector stays a measurement selector.
     PROTRACTOR_SELECTOR,

@@ -1,0 +1,100 @@
+{
+  "id": "DIMCONSTRAINT",
+  "displayName": "DIMCONSTRAINT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-78111111-1111-2222-3333-444444444444.htm",
+    "title": "DIMCONSTRAINT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "dimconstraint.length",
+      "title": "DIMCONSTRAINT drives the selected line length",
+      "doc": "“DIMCONSTRAINT [<length>] 是驱动长度。”",
+      "check": {
+        "kind": "workflow",
+        "command": "DIMCONSTRAINT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "DIMCONSTRAINT 100",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "constraintCount"
+        ],
+        "expectStatus": {
+          "constraintCount": 1
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "DIMCONSTRAINT 100",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "constraintCount": 1
+          }
+        }
+      }
+    ]
+  }
+}

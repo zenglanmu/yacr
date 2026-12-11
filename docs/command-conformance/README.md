@@ -159,9 +159,9 @@ NODE_PATH=/tmp/opencode/pw/node_modules \
   node scripts/command-conformance.cjs --catalog-only --update-status
 ```
 
-Baseline on the `dom-canvas` web carrier (2026-12-10): **848 smoke rows, 848 PASS,
-0 FAIL, 0 BLOCKED** (the 139 deep specs below are excluded from the smoke). The
-earlier 973-row baseline was superseded when the deep set grew from 8 to 139.
+Baseline on the `dom-canvas` web carrier (2026-12-10): **846 smoke rows, 846 PASS,
+0 FAIL, 0 BLOCKED** (the 143 deep specs below are excluded from the smoke). The
+earlier 973-row baseline was superseded when the deep set grew from 8 to 143.
 
 A catalog PASS is a route check, never a behavioural acceptance. The deep specs
 are the only place where prompts/coordinates/previews/options are asserted.
@@ -190,7 +190,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 \
 - A crashed/absent session is `BLOCKED`; the page/app is restarted per scenario.
 
 Native baseline (2026-12-10, Wayland, Quadro P620 Vulkan, fixture
-`synthetic-four-lines.dwg`): **81 scenarios, 78 PASS, 3 PARTIAL, 0 BLOCKED**.
+`synthetic-four-lines.dwg`): **85 scenarios, 82 PASS, 3 PARTIAL, 0 BLOCKED**.
 
 The three partials are prompt-text gaps only; their creation checks pass:
 
@@ -205,7 +205,7 @@ outside this native set are **web-lane only** for now.
 
 ## Current coverage and baseline (2026-12-10)
 
-**Deep behaviour specs: 139 commands.**
+**Deep behaviour specs: 143 commands.**
 
 - Draw/create: `LINE`, `CIRCLE`, `ARC`, `RECTANG`, `PLINE`, `POLYGON`,
   `ELLIPSE`, `POINT`, `SPLINE`, `XLINE`, `RAY`, `HATCH`, `DONUT`, `WIPEOUT`,
@@ -228,10 +228,11 @@ outside this native set are **web-lane only** for now.
   `ATTDEF`, `ATTEDIT`, `LAYOFF`, `LAYFRZ`, `LAYLCK`, `LAYULK`, `LAYCUR`,
   `LAYERSTATE`, `LAYDEL`, `LAYMCH`, `LAYMRG`, `BOMSET`, `BOMDELETE`,
   `BOMCOLUMN`, `BOMTEMPLATE`, `LAYISO`, `LAYMCUR`, `LAYTHW`, `LAYERP`,
-  `BOMDERIVED`, `BOMTEMPLATESAVE`
+  `BOMDERIVED`, `BOMTEMPLATESAVE`, `LEVEL`, `LEVELEDIT`, `GEOMCONSTRAINT`,
+  `DIMCONSTRAINT`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 128 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
+**Web baseline: 132 full PASS, 11 PARTIAL, 0 BLOCKED.** The eleven partials are
 behaviourally measured prompt/method gaps; their creation checks pass:
 
 | Command | Web result | Measured gap |
@@ -326,7 +327,11 @@ The drawing-BOM edits are measured through `cad_status.drawingBom`:
 `BOMSET 1 QTY 5` changes a row quantity, `BOMDELETE 1` removes a row and
 renumbers the rest, `BOMCOLUMN ADD` adds a document column, `BOMDERIVED ADD` adds a
 QTY-derived column, `BOMTEMPLATESAVE` stores a named template, and
-`BOMTEMPLATE HEADER ITEM NUMBER` rewrites the header. The wire gate did not
+`BOMTEMPLATE HEADER ITEM NUMBER` rewrites the header. `LEVEL`/`LEVELEDIT` assert
+the `cad_status.levels` row (name/elevation); `GEOMCONSTRAINT HORIZONTAL` and
+`DIMCONSTRAINT 100` assert `constraintCount`. The typed constraint selectors were
+missing from `ARGUMENT_SELECTORS` (the same admission gap as the BOM edits); the
+gate now admits them. The wire gate did not
 admit the typed BOM selectors, so the BOM panel's own command strings were
 refused with `unsupported CAD command`; the selectors are now in
 `ARGUMENT_SELECTORS`. The BOM specs stay **web-lane only** until the native

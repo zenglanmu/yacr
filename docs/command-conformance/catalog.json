@@ -3495,7 +3495,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Applies dimensional constraints to selected objects or points on objects, or converts associative dimensions to dimensional constraints.",
       "projectNote": "`[<length>]`/`ANGULAR`/`RADIUS|DIAMETER`/`HDIST|VDIST`/`COORDX|COORDY` 驱动对应尺寸；轴/坐标行持久化于 `tables/constraints.json`（minor 34），机械视图显示标签；其它尺寸类型具名拒绝。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"
@@ -4839,7 +4839,7 @@
       "projectStatus": "部分实现",
       "officialDescription": "Applies or persists geometric relationships between objects or points on objects.",
       "projectNote": "`GEOMCONSTRAINT <kind>` 支持 LINE 上的重合/水平/竖直/平行/垂直/等长与锁定长度；关系集写入 `tables/constraints.json`（minor 33），打开时重解并装回会话，机械视图渲染徽标。",
-      "profile": "router",
+      "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,
       "officialUrl": "https://help.autodesk.com/view/ACD/2024/CHS/?page=commands"

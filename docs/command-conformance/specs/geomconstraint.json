@@ -1,0 +1,100 @@
+{
+  "id": "GEOMCONSTRAINT",
+  "displayName": "GEOMCONSTRAINT",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-77111111-1111-2222-3333-444444444444.htm",
+    "title": "GEOMCONSTRAINT（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "geomconstraint.horizontal",
+      "title": "GEOMCONSTRAINT applies one geometric relation to the selected line",
+      "doc": "“放开有界二维几何约束求解器 ... LINE 上的 coincident/horizontal/vertical/parallel/perpendicular/equal/length。”",
+      "check": {
+        "kind": "workflow",
+        "command": "GEOMCONSTRAINT",
+        "confirm": false,
+        "expectTool": "none",
+        "setup": [
+          {
+            "command": "LINE",
+            "expectToolKey": "draw.line",
+            "clicks": [
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.55,
+                0.4
+              ]
+            ],
+            "enter": true,
+            "selectAll": true
+          }
+        ],
+        "sessionCommand": "GEOMCONSTRAINT HORIZONTAL",
+        "expectedEntityDelta": 0,
+        "expectStatusChanged": [
+          "constraintCount"
+        ],
+        "expectStatus": {
+          "constraintCount": 1
+        }
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "LINE",
+        "wait": 700
+      },
+      {
+        "click": [
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "click": [
+          0.55,
+          0.4
+        ]
+      },
+      {
+        "key": "Enter",
+        "wait": 700
+      },
+      {
+        "command": "SELECTALL",
+        "wait": 700
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "command": "GEOMCONSTRAINT HORIZONTAL",
+        "wait": 900
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaExact": 0,
+          "statusEquals": {
+            "constraintCount": 1
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "id": "LEVEL",
+  "displayName": "LEVEL",
+  "official": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-75111111-1111-2222-3333-444444444444.htm",
+    "title": "LEVEL（命令）",
+    "version": "AutoCAD 2024 (CHS)",
+    "retrieved": "2026-12-11"
+  },
+  "requirements": [
+    {
+      "id": "level.create",
+      "title": "LEVEL creates one native level datum",
+      "doc": "“原生标高 ... 可编辑，关联的原生墙/板/柱/梁/门窗会随标高移动。”",
+      "check": {
+        "kind": "workflow",
+        "command": "LEVEL",
+        "confirm": false,
+        "expectTool": "none",
+        "sessionCommand": "LEVEL 3.5 L1",
+        "expectStatusChanged": [
+          "levels"
+        ],
+        "expectStatusLength": {
+          "levels": 1
+        },
+        "expectStatus": {
+          "levels.0.name": "L1",
+          "levels.0.elevation": 3.5
+        },
+        "minEntityDelta": 1
+      }
+    }
+  ],
+  "native": {
+    "steps": [
+      {
+        "command": "NEW",
+        "wait": 600
+      },
+      {
+        "resetBase": true
+      },
+      {
+        "session": {
+          "command": "cad_command",
+          "args": {
+            "command": "LEVEL 3.5 L1"
+          }
+        },
+        "wait": 1200
+      },
+      {
+        "assert": {
+          "toolNull": true,
+          "entityDeltaMin": 1,
+          "statusEquals": {
+            "levels.0.name": "L1",
+            "levels.0.elevation": 3.5
+          }
+        }
+      }
+    ]
+  }
+}
