@@ -46,9 +46,24 @@ use cad_domain::{
 };
 use cad_resources::{ResourceLimits, XrefFileSource};
 
+/// Default cap on one untrusted source file: 8 GiB.
+///
+/// A 32-bit target (the wasm `dom-canvas` edge) cannot address a file that
+/// large, so it keeps the address-space maximum instead of overflowing the
+/// `usize` constant; the cap is never smaller than the format's practical
+/// input on any target.
+#[cfg(target_pointer_width = "64")]
+pub const DEFAULT_MAX_FILE_BYTES: usize = 8 * 1024 * 1024 * 1024;
+#[cfg(not(target_pointer_width = "64"))]
+pub const DEFAULT_MAX_FILE_BYTES: usize = u32::MAX as usize;
+
 /// Bounds applied to an untrusted drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ImportLimits {
+    /// Largest source file any reader may accept.
+    ///
+    /// Defaults to [`DEFAULT_MAX_FILE_BYTES`]; a host may set a tighter or
+    /// looser value per open.
     pub max_file_bytes: usize,
     pub max_entities: usize,
     pub max_block_depth: usize,
@@ -90,7 +105,7 @@ pub struct ImportLimits {
 impl Default for ImportLimits {
     fn default() -> Self {
         ImportLimits {
-            max_file_bytes: 512 * 1024 * 1024,
+            max_file_bytes: DEFAULT_MAX_FILE_BYTES,
             max_entities: 2_000_000,
             max_block_depth: 32,
             max_mesh_faces: None,
@@ -461,4 +476,24 @@ pub fn compute_identity(bytes: &[u8]) -> DocumentIdentity {
     let mut out = [0u8; 32];
     out.copy_from_slice(&hasher.finalize());
     DocumentIdentity::Sha256(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_file_limit_is_eight_gibibytes_on_64_bit_targets() {
+        #[cfg(target_pointer_width = "64")]
+        assert_eq!(
+            ImportLimits::default().max_file_bytes,
+            8 * 1024 * 1024 * 1024
+        );
+        #[cfg(not(target_pointer_width = "64"))]
+        assert_eq!(ImportLimits::default().max_file_bytes, u32::MAX as usize);
+        assert_eq!(
+            ImportLimits::default().max_file_bytes,
+            DEFAULT_MAX_FILE_BYTES
+        );
+    }
 }

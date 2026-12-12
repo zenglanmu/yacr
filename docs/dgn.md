@@ -64,7 +64,8 @@
   GBK/Big5 的 V7 可能乱码，这是显式边界。
 - **解压预算**：`ImportLimits.max_decompressed_bytes = None` 时保留 cadkit 自己的默认（4 GiB）；
   `Some(n)` 逐字透传。`max_file_bytes` 在 dispatcher 的 `Ole` 分支调用 `sniff` **之前**检查，
-  避免对超大 CFB 先走目录解析。
+  避免对超大 CFB 先走目录解析。共享默认值是 **8 GiB**（`DEFAULT_MAX_FILE_BYTES`，64 位目标；
+  32 位/wasm 取 `u32::MAX` 作为地址空间上限），宿主仍可按次收紧或放宽。
 - **多模型**：只导入 `Document::model_space()`；其它模型跳过并记诊断 + Partial。仓库没有
   多模型/图纸切换，把 sheet 模型叠进模型空间会是假内容。
 - **隐藏元素**：`Entity.visible=false` 写入 `builder.set_hidden_entities`，不删除；0.5.4 起
