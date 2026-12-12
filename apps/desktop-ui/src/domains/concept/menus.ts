@@ -12,6 +12,7 @@ import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { CIRCLE_ITEM, POLYGON_ITEM } from '../../ribbon/variants.ts';
 import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
+import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
@@ -32,21 +33,12 @@ export function standardViewItems(): readonly RibbonItem[] {
   return STANDARD_VIEWS.map(entry => ({ ...entry }));
 }
 
-const FILE = panel('concept.file', 'concept.menu.file', [
-  { id: 'NEW', labelKey: 'qat.new', icon: 'new', command: 'NEW' },
-  { id: 'OPEN', labelKey: 'file.open', icon: 'open', command: 'OPEN' },
-  { id: 'SAVE', labelKey: 'qat.save', icon: 'save', command: 'SAVE' },
-  { id: 'EXPORT', labelKey: 'file.export', icon: 'export', command: 'EXPORT' },
-  { id: 'PLOT', labelKey: 'file.plot', icon: 'printer', command: 'PLOT' },
-  { id: 'CLOSE', labelKey: 'doctabs.close', icon: 'close', command: 'CLOSE' },
-]);
-
 const EDIT_BASIC = panel('concept.edit.basic', 'concept.section.basic', [
   { id: 'UNDO', labelKey: 'menu.edit.undo', icon: 'undo', command: 'UNDO' },
   { id: 'REDO', labelKey: 'menu.edit.redo', icon: 'redo', command: 'REDO' },
-  { id: 'CUT', labelKey: 'menu.clipboard.cut', icon: 'close', command: 'CUTCLIP' },
+  { id: 'CUT', labelKey: 'menu.clipboard.cut', icon: 'cut', command: 'CUTCLIP' },
   { id: 'COPY', labelKey: 'menu.clipboard.copy', icon: 'copy', command: 'COPYCLIP' },
-  { id: 'PASTE', labelKey: 'menu.clipboard.paste', icon: 'copy', command: 'PASTECLIP' },
+  { id: 'PASTE', labelKey: 'menu.clipboard.paste', icon: 'paste', command: 'PASTECLIP' },
   { id: 'ERASE', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
 ]);
 
@@ -55,7 +47,7 @@ const EDIT_SELECTION = panel('concept.edit.selection', 'concept.section.selectio
 ]);
 
 const EDIT_GROUPS = panel('concept.edit.groups', 'concept.section.group', [
-  { id: 'GROUP', labelKey: 'draw.kind.group', icon: 'copy', command: 'GROUP' },
+  { id: 'GROUP', labelKey: 'draw.kind.group', icon: 'group', command: 'GROUP' },
   { id: 'UNGROUP', labelKey: 'draw.kind.ungroup', icon: 'explode', command: 'UNGROUP' },
   { id: 'EXPLODE', labelKey: 'draw.kind.explode', icon: 'explode', command: 'EXPLODE' },
 ]);
@@ -148,18 +140,12 @@ const TOOLS_OTHER = panel('concept.tools.other', 'concept.section.other', [
   { id: 'LAYER', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
 ]);
 
-const WINDOW_INFO = panel('concept.window.info', 'concept.section.info', [
-  { id: 'FILEINFO', labelKey: 'fileinfo.title', icon: 'info', action: SHELL_ACTIONS.fileinfo },
-  { id: 'DIAGNOSTICS', labelKey: 'diagnostics.title', icon: 'diagnostics', action: SHELL_ACTIONS.diagnostics },
-]);
-
 const WINDOW_PREFERENCES = panel('concept.window.preferences', 'concept.section.preferences', [
   // SketchUp's Window > Default Tray owns the tray's visibility. This chrome has
   // one tray slot for every profile, so the row toggles it (the tray's own
-  // header runs the same `SHELL_ACTIONS.domainTray`).
+  // header runs the same `SHELL_ACTIONS.domainTray`). Options, Plugins and the
+  // diagnostics reports have one home in the shared File menu.
   { id: 'DEFAULTTRAY', labelKey: 'concept.tool.default_tray', icon: 'palette', action: SHELL_ACTIONS.domainTray },
-  { id: 'OPTIONS', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options },
-  { id: 'PLUGINS', labelKey: 'file.plugins', icon: 'settings', action: SHELL_ACTIONS.plugins },
 ]);
 
 const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [
@@ -168,25 +154,25 @@ const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [
 ]);
 
 const EXTENSIONS = panel('concept.extensions.manage', 'concept.section.extensions', [
-  { id: 'PLUGINS2', labelKey: 'concept.tool.customize', icon: 'settings', action: SHELL_ACTIONS.plugins },
   pending('EXTENSIONWAREHOUSE', 'concept.tool.extension_warehouse', 'open'),
 ]);
 
 const HELP = panel('concept.help.about', 'concept.section.about', [
   { id: 'ABOUT', labelKey: 'file.about', icon: 'app', action: SHELL_ACTIONS.about },
-  { id: 'DIAGNOSTICS2', labelKey: 'diagnostics.title', icon: 'diagnostics', action: SHELL_ACTIONS.diagnostics },
   pending('SHORTCUTS', 'concept.tool.shortcuts', 'terminal'),
 ]);
 
 /** The nine official top-level menus, in the documented order. */
 export const CONCEPT_MENUS: readonly RibbonTab[] = Object.freeze([
-  tab('file', 'concept.menu.file', [FILE, DOMAIN_PANEL]),
+  // The shared File panel is titled `ribbon.file`; using the same key here keeps
+  // the menu from printing a redundant caption above its own rows.
+  tab('file', 'ribbon.file', [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL]),
   tab('edit', 'concept.menu.edit', [EDIT_BASIC, EDIT_SELECTION, EDIT_GROUPS]),
   tab('view', 'concept.menu.view', [VIEW_INTERFACE, VIEW_STANDARD, VIEW_DISPLAY]),
   tab('camera', 'concept.menu.camera', [CAMERA_NAVIGATE, VIEW_STANDARD, CAMERA_MORE]),
   tab('draw', 'concept.menu.draw', [DRAW_LINES, DRAW_SHAPES, DRAW_ARCS]),
   tab('tools', 'concept.menu.tools', [TOOLS_SELECT, TOOLS_MEASURE, TOOLS_MODIFY, TOOLS_ANNOTATE, TOOLS_SOLID, TOOLS_OTHER]),
-  tab('window', 'concept.menu.window', [WINDOW_INFO, WINDOW_PREFERENCES, WINDOW_PANELS]),
+  tab('window', 'concept.menu.window', [WINDOW_PREFERENCES, WINDOW_PANELS]),
   tab('extensions', 'concept.menu.extensions', [EXTENSIONS]),
   tab('help', 'concept.menu.help', [HELP]),
 ]);

@@ -109,7 +109,7 @@ export const VIEW_LAYOUT_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Objec
   // glyph (the icon set has no draw-order mark); the dedicated `text`/`mtext`
   // marks stay owned by the text commands. Paper/block draw order and the
   // all-objects form are NOT IMPLEMENTED.
-  { id: 'TEXTTOFRONT', labelKey: 'draw.kind.texttofront', icon: 'properties', group: 'modify' },
+  { id: 'TEXTTOFRONT', labelKey: 'draw.kind.texttofront', icon: 'draworder', group: 'modify' },
   // GRADIENT (AutoCAD 2026) fills the **current selection** with the session
   // gradient parameters (two-colour linear default). It is a router command with
   // no payload and no capture, so its enablement is the one-object selection
@@ -136,7 +136,7 @@ export const VIEW_LAYOUT_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Objec
   { id: 'FILTER', labelKey: 'draw.kind.filter', icon: 'selectAll', group: 'modify' },
   { id: 'GETSEL', labelKey: 'draw.kind.getsel', icon: 'selectAll', group: 'modify' },
   { id: 'SSX', labelKey: 'draw.kind.ssx', icon: 'selectAll', group: 'modify' },
-  { id: 'SELECTCOUNT', labelKey: 'draw.kind.selectcount', icon: 'properties', group: 'modify' },
+  { id: 'SELECTCOUNT', labelKey: 'draw.kind.selectcount', icon: 'count', group: 'modify' },
   { id: '-FIND', labelKey: 'draw.kind.findreport', icon: 'search', group: 'annotate' },
   { id: 'FIND', labelKey: 'draw.kind.find', icon: 'search', group: 'annotate' },
   { id: 'HIDEOBJECTS', labelKey: 'draw.kind.hideobjects', icon: 'clearSelection', group: 'modify' },
@@ -171,7 +171,7 @@ export const VIEW_LAYOUT_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Objec
   { id: 'TREX', labelKey: 'draw.kind.trex', icon: 'trim', group: 'modify' },
   { id: 'EXTRIM', labelKey: 'draw.kind.extrim', icon: 'trim', group: 'modify' },
   { id: 'MPEDIT', labelKey: 'draw.kind.mpedit', icon: 'polyline', group: 'modify' },
-  { id: 'DRAWORDER', labelKey: 'draw.kind.draworder', icon: 'properties', group: 'modify' },
+  { id: 'DRAWORDER', labelKey: 'draw.kind.draworder', icon: 'draworder', group: 'modify' },
   // The 2026-11-07 layout/viewport batch. `LAYOUT` takes a typed option
   // (LIST/NEW/RENAME/DELETE/SET); `VPORTS`/`VPCLIP`/`VPSCALE` take their typed
   // argument on the command line. `VPMAX`/`VPMIN` are payload-free session

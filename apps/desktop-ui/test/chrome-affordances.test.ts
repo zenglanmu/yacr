@@ -300,7 +300,7 @@ test('the File tab Plugins entry stays a chrome-local action, never a launcher t
   assert.ok(plugins, 'the File utilities panel carries the direct Plugins entry');
   assert.equal(plugins.labelKey, 'file.plugins');
   assert.equal(plugins.action, 'plugins');
-  assert.equal(plugins.icon, 'settings');
+  assert.equal(plugins.icon, 'plugins');
   // No router token and no view payload: the Options dialog and its selected
   // page are chrome-local, so nothing here can leak into `cad_command`.
   assert.equal(plugins.command, undefined);

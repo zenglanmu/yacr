@@ -12,7 +12,6 @@
 import type { RibbonTab } from './ribbon-model.ts';
 import { DOMAIN_PANEL } from './domain-entry.ts';
 import {
-  ADDINS_PLUGINS_PANEL,
   ADDINS_VENDOR_PANEL,
   ANNOTATE_DIMENSION_PANEL,
   ANNOTATE_LEADER_PANEL,
@@ -40,12 +39,9 @@ import {
   INSERT_LINKING_PANEL,
   INSERT_REFERENCE_PANEL,
   INTERFACE_PANEL,
-  MANAGE_APPLICATIONS_PANEL,
   MANAGE_CLEANUP_PANEL,
   MANAGE_CUSTOMIZATION_PANEL,
-  MANAGE_DIAGNOSTICS_PANEL,
   MANAGE_RECORDER_PANEL,
-  MANAGE_SQL_PANEL,
   MANAGE_STANDARDS_PANEL,
   OUTPUT_EXPORT_PANEL,
   OUTPUT_PLOT_PANEL,
@@ -137,11 +133,8 @@ export const RIBBON_TABS: readonly RibbonTab[] = Object.freeze<RibbonTab[]>([
     panels: [
       MANAGE_STANDARDS_PANEL,
       MANAGE_RECORDER_PANEL,
-      MANAGE_SQL_PANEL,
       MANAGE_CUSTOMIZATION_PANEL,
-      MANAGE_APPLICATIONS_PANEL,
       MANAGE_CLEANUP_PANEL,
-      MANAGE_DIAGNOSTICS_PANEL,
     ],
   },
   {
@@ -152,7 +145,7 @@ export const RIBBON_TABS: readonly RibbonTab[] = Object.freeze<RibbonTab[]>([
   {
     id: 'addins',
     labelKey: 'ribbon.addins',
-    panels: [ADDINS_PLUGINS_PANEL, ADDINS_VENDOR_PANEL],
+    panels: [ADDINS_VENDOR_PANEL],
   },
 ]);
 

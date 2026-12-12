@@ -15,6 +15,8 @@
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
+import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
+import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
@@ -39,23 +41,12 @@ function standardViewItems(): readonly RibbonItem[] {
   return STANDARD_VIEWS.map(entry => ({ ...entry }));
 }
 
-const FILE = panel('mechanical.menu.file', 'mechanical.section.file', [
-  { id: 'mechanical.menu.new', labelKey: 'qat.new', icon: 'new', command: 'NEW' },
-  { id: 'mechanical.menu.open', labelKey: 'file.open', icon: 'open', command: 'OPEN' },
-  { id: 'mechanical.menu.save', labelKey: 'qat.save', icon: 'save', command: 'SAVE' },
-  { id: 'mechanical.menu.export', labelKey: 'file.export', icon: 'export', command: 'EXPORT' },
-  { id: 'mechanical.menu.plot', labelKey: 'file.plot', icon: 'printer', command: 'PLOT' },
-  { id: 'mechanical.menu.close', labelKey: 'doctabs.close', icon: 'close', command: 'CLOSE' },
-  { id: 'mechanical.menu.options', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options },
-  { id: 'mechanical.menu.domain', labelKey: 'domain.switcher_label', icon: 'menu', action: SHELL_ACTIONS.domainSwitcher },
-]);
-
 const EDIT_CLIPBOARD = panel('mechanical.menu.edit_clipboard', 'mechanical.section.clipboard', [
   { id: 'mechanical.menu.undo', labelKey: 'menu.edit.undo', icon: 'undo', command: 'UNDO' },
   { id: 'mechanical.menu.redo', labelKey: 'menu.edit.redo', icon: 'redo', command: 'REDO' },
-  { id: 'mechanical.menu.cut', labelKey: 'menu.clipboard.cut', icon: 'close', command: 'CUTCLIP' },
+  { id: 'mechanical.menu.cut', labelKey: 'menu.clipboard.cut', icon: 'cut', command: 'CUTCLIP' },
   { id: 'mechanical.menu.copy', labelKey: 'menu.clipboard.copy', icon: 'copy', command: 'COPYCLIP' },
-  { id: 'mechanical.menu.paste', labelKey: 'menu.clipboard.paste', icon: 'copy', command: 'PASTECLIP' },
+  { id: 'mechanical.menu.paste', labelKey: 'menu.clipboard.paste', icon: 'paste', command: 'PASTECLIP' },
 ]);
 
 const EDIT_SELECTION = panel('mechanical.menu.edit_selection', 'mechanical.section.selection', [
@@ -136,34 +127,29 @@ const TOOLS_MANAGE = panel('mechanical.menu.tools_manage', 'mechanical.section.m
   { id: 'mechanical.menu.properties', labelKey: 'properties.panel', icon: 'properties', action: SHELL_ACTIONS.properties },
   { id: 'mechanical.menu.layer', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
   { id: 'mechanical.menu.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'dimlinear', command: 'DIMSTYLE' },
-  { id: 'mechanical.menu.options', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options },
   { id: 'mechanical.menu.material', labelKey: 'mechanical.item.material', icon: 'palette', command: 'MATERIALS' },
   { id: 'mechanical.menu.appearance', labelKey: 'mechanical.item.appearance', icon: 'palette', command: 'MATERIALS' },
 ]);
 
 const TOOLS_INQUIRY = panel('mechanical.menu.tools_inquiry', 'mechanical.panel.options_inquiry', [
-  { id: 'mechanical.menu.status', labelKey: 'draw.kind.status', icon: 'info', command: 'STATUS' },
-  { id: 'mechanical.menu.audit', labelKey: 'audit.title', icon: 'diagnostics', command: 'AUDIT' },
-  { id: 'mechanical.menu.purge', labelKey: 'draw.kind.purge', icon: 'erase', command: 'PURGE' },
+  { id: 'mechanical.menu.status', labelKey: 'draw.kind.status', icon: 'report', command: 'STATUS' },
+  { id: 'mechanical.menu.purge', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE' },
   { id: 'mechanical.menu.interference', labelKey: 'mechanical.item.interference', icon: 'check', command: 'INTERFERENCECHECK', hintKey: 'mechanical.item.interference.hint' },
 ]);
 
 const WINDOW_DOCUMENT = panel('mechanical.menu.window_document', 'mechanical.section.window', [
   { id: 'mechanical.menu.window_close', labelKey: 'doctabs.close', icon: 'close', command: 'CLOSE' },
-  { id: 'mechanical.menu.window_fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: SHELL_ACTIONS.fileinfo },
   { id: 'mechanical.menu.window_properties', labelKey: 'properties.panel', icon: 'properties', action: SHELL_ACTIONS.properties },
   { id: 'mechanical.menu.window_tray', labelKey: 'domain.tray_toggle', icon: 'menu', action: SHELL_ACTIONS.domainTray },
 ]);
 
 const HELP_APP = panel('mechanical.menu.help_app', 'mechanical.section.help', [
-  { id: 'mechanical.menu.fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: SHELL_ACTIONS.fileinfo },
-  { id: 'mechanical.menu.diagnostics', labelKey: 'diagnostics.open', icon: 'diagnostics', action: SHELL_ACTIONS.diagnostics },
-  { id: 'mechanical.menu.about', labelKey: 'file.about', icon: 'info', action: SHELL_ACTIONS.about },
+  { id: 'mechanical.menu.about', labelKey: 'file.about', icon: 'app', action: SHELL_ACTIONS.about },
 ]);
 
 /** The seven top-level menus, in the reference order. */
 export const MECHANICAL_MENU: readonly RibbonTab[] = Object.freeze([
-  tab('mechanical.menu.file', 'mechanical.menu.file', [FILE]),
+  tab('mechanical.menu.file', 'ribbon.file', [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL]),
   tab('mechanical.menu.edit', 'mechanical.menu.edit', [EDIT_CLIPBOARD, EDIT_SELECTION]),
   tab('mechanical.menu.view', 'mechanical.menu.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_ZOOM]),
   tab('mechanical.menu.insert', 'mechanical.menu.insert', [INSERT_SKETCH, INSERT_FEATURE, INSERT_REFERENCE, INSERT_ANNOTATE]),

@@ -56,9 +56,9 @@ export function bimContextualTab(selection: ContextSelection | null | undefined)
     { id: 'bim.context.slice', labelKey: 'draw.kind.slice', icon: 'trim', command: 'SLICE' },
   ]);
   const clipboard = panel('bim.context.clipboard', 'bim.panel.clipboard', [
-    { id: 'bim.context.cut', labelKey: 'bim.item.cut', icon: 'erase', command: 'CUTCLIP' },
+    { id: 'bim.context.cut', labelKey: 'bim.item.cut', icon: 'cut', command: 'CUTCLIP' },
     { id: 'bim.context.copyclip', labelKey: 'bim.item.copyclip', icon: 'copy', command: 'COPYCLIP' },
-    { id: 'bim.context.paste', labelKey: 'bim.item.pasteclip', icon: 'clipboard', command: 'PASTECLIP' },
+    { id: 'bim.context.paste', labelKey: 'bim.item.pasteclip', icon: 'paste', command: 'PASTECLIP' },
   ]);
   return Object.freeze({
     id: BIM_CONTEXTUAL_TAB_ID,

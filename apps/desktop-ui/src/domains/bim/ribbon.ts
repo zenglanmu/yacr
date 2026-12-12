@@ -27,6 +27,7 @@ import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-mod
 import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
+import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
@@ -53,23 +54,6 @@ function pending(
     ...(large ? { large: true } : {}),
   };
 }
-
-// --- File -----------------------------------------------------------------
-//
-// Revit's first ribbon tab is **File** (the application menu): New, Open, Save,
-// Save As, Export, Print, Close, Options. `SAVE` always writes `.ymodel` and
-// other formats go through `EXPORT` (ADR-0041/0052), so there is no separate
-// Save As row. Every row is the same payload-free command the drafting File tab
-// and the TitleBar QAT dispatch; the tab adds reachability, not a second path.
-const FILE = panel('bim.file.actions', 'bim.panel.file', [
-  { id: 'bim.new', labelKey: 'qat.new', icon: 'new', command: 'NEW', large: true },
-  { id: 'bim.open', labelKey: 'file.open', icon: 'open', command: 'OPEN', large: true },
-  { id: 'bim.save', labelKey: 'qat.save', icon: 'save', command: 'SAVE', large: true },
-  { id: 'bim.export', labelKey: 'file.export', icon: 'export', command: 'EXPORT', large: true },
-  { id: 'bim.plot', labelKey: 'file.plot', icon: 'printer', command: 'PLOT' },
-  { id: 'bim.close', labelKey: 'doctabs.close', icon: 'close', command: 'CLOSE' },
-  { id: 'bim.file_options', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options },
-]);
 
 // --- Architecture ---------------------------------------------------------
 
@@ -447,15 +431,13 @@ const PARAMETERS = panel('bim.parameters', 'bim.panel.parameters', [
 ]);
 
 const PROJECT = panel('bim.project', 'bim.panel.project', [
-  { id: 'bim.fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: SHELL_ACTIONS.fileinfo },
-  { id: 'bim.purge', labelKey: 'draw.kind.purge', icon: 'erase', command: 'PURGE' },
-  { id: 'bim.audit', labelKey: 'audit.title', icon: 'diagnostics', command: 'AUDIT' },
-  { id: 'bim.status', labelKey: 'draw.kind.status', icon: 'info', command: 'STATUS' },
+  { id: 'bim.purge', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE' },
 ]);
 
+// File info, audit, status and options have one home in the shared File menu;
+// this panel keeps the document-format settings that are BIM-specific.
 const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
-  { id: 'bim.options', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options, large: true },
-  { id: 'bim.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'dimlinear', command: 'DIMSTYLE' },
+  { id: 'bim.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'dimlinear', command: 'DIMSTYLE', large: true },
   { id: 'bim.sysvdlg', labelKey: 'draw.kind.sysvdlg', icon: 'terminal', command: 'SYSVDLG' },
 ]);
 
@@ -472,21 +454,23 @@ const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [
 // --- Add-Ins --------------------------------------------------------------
 //
 // The reference application's last tab lists loaded third-party add-ins. This
-// build's extension surface is the plugin page of the Options dialog, which is a
-// real entry; a Revit add-in manifest is not modelled, so that row names the
-// missing manifest kernel instead of pretending to load one.
+// build's extension surface (the plugin page of the Options dialog) is the
+// shared File > Plugins entry every domain offers, so this tab keeps only the
+// Revit add-in manifest row: it names the missing manifest kernel instead of
+// pretending to load one.
 const EXTERNAL = panel('bim.external', 'bim.panel.external', [
-  { id: 'bim.addin_manager', labelKey: 'bim.item.addin_manager', icon: 'settings', action: SHELL_ACTIONS.plugins, large: true },
-  pending('bim.addin_manifest', 'bim.item.addin_manifest', 'reference', false, 'bim.pending.addins'),
+  pending('bim.addin_manifest', 'bim.item.addin_manifest', 'reference', true, 'bim.pending.addins'),
 ]);
 
 /** The fourteen tabs, in the reference order: File first, then the thirteen Revit tabs. */
 export const BIM_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   // The reference application's File tab is the first tab and is accented; the
   // band opens on the first non-accented tab (`DomainRibbonBand`), like the
-  // drafting ribbon opens on `home` rather than `file`. The shared `DOMAIN_PANEL`
-  // is the one application-domain entry every profile puts under File.
-  { id: 'bim.file', labelKey: 'bim.tab.file', accent: true, panels: [FILE, DOMAIN_PANEL] },
+  // drafting ribbon opens on `home` rather than `file`. Its contents are the
+  // **shared** application panels every profile puts under File, so File,
+  // Diagnostics, Options, the domain switcher and the SQL console read the same
+  // here as in the drafting, concept and mechanical profiles.
+  { id: 'bim.file', labelKey: 'bim.tab.file', accent: true, panels: [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL] },
   tab('bim.architecture', 'bim.tab.architecture', [SELECT, BUILD, CIRCULATION, MODEL, ROOMS, DATUM, modifyPanel()]),
   tab('bim.structure', 'bim.tab.structure', [FRAMING, FOUNDATION, REINFORCEMENT, CONNECTIONS, modifyPanel()]),
   tab('bim.steel', 'bim.tab.steel', [STEEL_CONNECTIONS, FABRICATION, MODIFIERS, PARAMETRIC_CUTS, WORK_PLANE]),

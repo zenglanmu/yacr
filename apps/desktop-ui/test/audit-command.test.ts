@@ -68,12 +68,12 @@ test('the File tab utilities panel puts AUDIT directly after Diagnostics', () =>
   // The existing rows keep their order; nothing was reordered to make room. The
   // 2026-11-12 recovery report joins directly after AUDIT (the same read-only
   // report family); RECOVERALL/PURGEAECDATA stay catalog/command-line only.
-  assert.deepEqual(ids, ['fileinfo', 'diagnostics', 'audit', 'recover', 'clean', 'cmdline', 'about', 'options', 'plugins']);
+  assert.deepEqual(ids, ['fileinfo', 'diagnostics', 'audit', 'recover', 'clean', 'cmdline', 'about', 'options', 'plugins', 'sql']);
   // It is a real router command, not a shell action like the diagnostics panel.
   const audit = panel.items.find(item => item.id === 'audit');
   assert.deepEqual(
     { ...audit },
-    { id: 'audit', labelKey: 'audit.title', icon: 'diagnostics', command: 'AUDIT' },
+    { id: 'audit', labelKey: 'audit.title', icon: 'audit', command: 'AUDIT' },
   );
   assert.equal(audit.action, undefined, 'AUDIT reaches the CAD router');
 });

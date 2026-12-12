@@ -30,7 +30,7 @@ const withSelection = count => ({ ...loaded, selection: { count } });
 const TEXTTOFRONT = {
   id: 'TEXTTOFRONT',
   labelKey: 'draw.kind.texttofront',
-  icon: 'properties',
+  icon: 'draworder',
   hint: 'draw.kind.texttofront.hint',
 };
 

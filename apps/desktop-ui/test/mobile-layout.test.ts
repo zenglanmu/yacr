@@ -245,7 +245,7 @@ test('the drawer offers the real ribbon model minus the two chrome-collapse swit
   assert.deepEqual(mobileRibbonSections('file').map(section => section.id), ['file', 'utilities', 'domain']);
   assert.deepEqual(
     mobileRibbonSections('file').at(-2).items.map(item => item.id),
-    ['audit', 'recover', 'about', 'options', 'plugins'],
+    ['audit', 'recover', 'about', 'options', 'plugins', 'sql'],
   );
   assert.deepEqual(mobileRibbonSections('file').at(-1).items.map(item => item.id), ['DOMAIN']);
   // The View tab keeps its `palettes` panel only because STATUS is a router

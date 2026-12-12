@@ -99,7 +99,13 @@ test('the File tab leads the band and reaches every file command', () => {
   const items = file.panels.flatMap(panel => [...panel.items]);
   assert.deepEqual(
     items.map(item => item.command ?? item.action ?? null),
-    ['NEW', 'OPEN', 'SAVE', 'EXPORT', 'PLOT', 'CLOSE', SHELL_ACTIONS.options, SHELL_ACTIONS.domainSwitcher],
+    [
+      'OPEN', 'NEW', 'SAVE', 'EXPORT', 'PLOT', 'CLOSE',
+      SHELL_ACTIONS.fileinfo, SHELL_ACTIONS.diagnostics, 'AUDIT', 'RECOVER',
+      SHELL_ACTIONS.cleanScreen, SHELL_ACTIONS.commandLine, SHELL_ACTIONS.about,
+      SHELL_ACTIONS.options, SHELL_ACTIONS.plugins, SHELL_ACTIONS.sqlConsole,
+      SHELL_ACTIONS.domainSwitcher,
+    ],
   );
 });
 

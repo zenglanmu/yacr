@@ -227,7 +227,7 @@ test('the File tab exposes Plugins as a shell action with catalog copy', async (
   const plugins = file.items.find(item => item.id === 'plugins');
   assert.ok(plugins, 'File > utilities must carry the Plugins entry');
   assert.equal(plugins.labelKey, 'file.plugins');
-  assert.equal(plugins.icon, 'settings');
+  assert.equal(plugins.icon, 'plugins');
   // A shell action, never a file/router command: the entry opens a dialog page
   // and must not appear in the command vocabulary the ribbon offers.
   assert.equal(plugins.action, 'plugins');

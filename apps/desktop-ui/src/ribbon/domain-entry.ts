@@ -22,7 +22,7 @@ export const DOMAIN_PANEL: RibbonPanel = Object.freeze({
     {
       id: 'DOMAIN',
       labelKey: 'domain.switcher_label',
-      icon: 'app',
+      icon: 'swap',
       action: SHELL_ACTIONS.domainSwitcher,
     },
   ]),

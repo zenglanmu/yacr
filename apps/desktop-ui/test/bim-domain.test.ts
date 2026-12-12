@@ -62,7 +62,13 @@ test('the File tab leads the band and reaches every file command', () => {
   const items = file.panels.flatMap(panel => [...panel.items]);
   assert.deepEqual(
     items.map(item => item.command ?? item.action ?? null),
-    ['NEW', 'OPEN', 'SAVE', 'EXPORT', 'PLOT', 'CLOSE', SHELL_ACTIONS.options, SHELL_ACTIONS.domainSwitcher],
+    [
+      'OPEN', 'NEW', 'SAVE', 'EXPORT', 'PLOT', 'CLOSE',
+      SHELL_ACTIONS.fileinfo, SHELL_ACTIONS.diagnostics, 'AUDIT', 'RECOVER',
+      SHELL_ACTIONS.cleanScreen, SHELL_ACTIONS.commandLine, SHELL_ACTIONS.about,
+      SHELL_ACTIONS.options, SHELL_ACTIONS.plugins, SHELL_ACTIONS.sqlConsole,
+      SHELL_ACTIONS.domainSwitcher,
+    ],
   );
 });
 
@@ -107,8 +113,12 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
   }
   const addins = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.addins');
   const addinItems = addins?.panels.flatMap(panel => [...panel.items]) ?? [];
-  assert.equal(addinItems.find(item => item.id === 'bim.addin_manager')?.action, SHELL_ACTIONS.plugins);
+  // The plugin page is one of the shared File utilities, not a second manager
+  // row on the Add-Ins tab; the reference add-in manifest stays an explicit
+  // pending sentence.
   assert.equal(addinItems.find(item => item.id === 'bim.addin_manifest')?.pendingKey, 'bim.pending.addins');
+  const file = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.file');
+  assert.ok(file?.panels.flatMap(panel => [...panel.items]).some(item => item.action === SHELL_ACTIONS.plugins));
 });
 
 test('the contextual Modify tab appears only with a selection and appends last', async () => {

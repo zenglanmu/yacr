@@ -24,6 +24,7 @@ import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-mod
 import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
+import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
@@ -64,21 +65,6 @@ const NO_DRAWING = 'mechanical.pending.drawing';
 function standardViewItems(): readonly RibbonItem[] {
   return STANDARD_VIEWS.map(entry => ({ ...entry }));
 }
-
-// --- File -----------------------------------------------------------------
-//
-// The same payload-free file commands the drafting File tab, the BIM File tab
-// and the TitleBar QAT dispatch. `SAVE` always writes `.ymodel` and other
-// formats go through `EXPORT` (ADR-0041/0052), so there is no Save As row.
-const FILE = panel('mechanical.file.actions', 'mechanical.panel.file', [
-  { id: 'mechanical.new', labelKey: 'qat.new', icon: 'new', command: 'NEW', large: true },
-  { id: 'mechanical.open', labelKey: 'file.open', icon: 'open', command: 'OPEN', large: true },
-  { id: 'mechanical.save', labelKey: 'qat.save', icon: 'save', command: 'SAVE', large: true },
-  { id: 'mechanical.export', labelKey: 'file.export', icon: 'export', command: 'EXPORT', large: true },
-  { id: 'mechanical.plot', labelKey: 'file.plot', icon: 'printer', command: 'PLOT' },
-  { id: 'mechanical.close', labelKey: 'doctabs.close', icon: 'close', command: 'CLOSE' },
-  { id: 'mechanical.file_options', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options },
-]);
 
 // --- Sketch ---------------------------------------------------------------
 
@@ -197,8 +183,8 @@ const ASSEMBLY_MOVE = panel('mechanical.assembly.move', 'mechanical.panel.assemb
 // --- Drawing --------------------------------------------------------------
 
 const DRAWING_VIEWS = panel('mechanical.drawing.views', 'mechanical.panel.drawing_views', [
-  { id: 'mechanical.make_drawing', labelKey: 'drawing.item.make', icon: 'file', command: 'MAKEDRAWING', large: true },
-  { id: 'mechanical.new_sheet', labelKey: 'drawing.item.new_sheet', icon: 'file', command: 'NEWSHEET' },
+  { id: 'mechanical.make_drawing', labelKey: 'drawing.item.make', icon: 'drawing', command: 'MAKEDRAWING', large: true },
+  { id: 'mechanical.new_sheet', labelKey: 'drawing.item.new_sheet', icon: 'plus', command: 'NEWSHEET' },
   { id: 'mechanical.projected_view', labelKey: 'drawing.item.projected_view', icon: 'viewFront', command: 'DRAWVIEW FRONT' },
   { id: 'mechanical.projected_right', labelKey: 'drawing.item.view_right', icon: 'viewRight', command: 'DRAWVIEW RIGHT' },
   { id: 'mechanical.projected_left', labelKey: 'drawing.item.view_left', icon: 'viewLeft', command: 'DRAWVIEW LEFT' },
@@ -215,8 +201,8 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   { id: 'mechanical.text', labelKey: 'draw.kind.text', icon: 'text', command: 'TEXT' },
   { id: 'mechanical.mtext', labelKey: 'draw.kind.mtext', icon: 'mtext', command: 'MTEXT' },
   { id: 'mechanical.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
-  { id: 'mechanical.drawing_smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimension', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint' },
-  { id: 'mechanical.model_items', labelKey: 'drawing.item.model_items', icon: 'insert', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
+  { id: 'mechanical.drawing_smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimlinear', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint' },
+  { id: 'mechanical.model_items', labelKey: 'drawing.item.model_items', icon: 'list', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
 ]);
 
 const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
@@ -271,10 +257,8 @@ const VIEW_WINDOW = panel('mechanical.view.window', 'mechanical.panel.view_windo
 // --- Options --------------------------------------------------------------
 
 const OPTIONS_APP = panel('mechanical.options.app', 'mechanical.panel.options_app', [
-  { id: 'mechanical.options', labelKey: 'file.options', icon: 'settings', action: SHELL_ACTIONS.options, large: true },
   { id: 'mechanical.parameters', labelKey: 'parameters.open', icon: 'properties', action: SHELL_ACTIONS.parameters, large: true },
   { id: 'mechanical.properties', labelKey: 'properties.panel', icon: 'properties', action: SHELL_ACTIONS.properties },
-  { id: 'mechanical.fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: SHELL_ACTIONS.fileinfo },
 ]);
 
 const OPTIONS_REFERENCES = panel('mechanical.options.references', 'mechanical.panel.options_references', [
@@ -284,14 +268,13 @@ const OPTIONS_REFERENCES = panel('mechanical.options.references', 'mechanical.pa
 ]);
 
 const OPTIONS_INQUIRY = panel('mechanical.options.inquiry', 'mechanical.panel.options_inquiry', [
-  { id: 'mechanical.status', labelKey: 'draw.kind.status', icon: 'info', command: 'STATUS' },
-  { id: 'mechanical.audit', labelKey: 'audit.title', icon: 'diagnostics', command: 'AUDIT' },
-  { id: 'mechanical.purge', labelKey: 'draw.kind.purge', icon: 'erase', command: 'PURGE' },
+  { id: 'mechanical.status', labelKey: 'draw.kind.status', icon: 'report', command: 'STATUS' },
+  { id: 'mechanical.purge', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE' },
 ]);
 
 /** The eight fixed tabs, in workflow order (File first, accent). */
 export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
-  { id: 'mechanical.file', labelKey: 'mechanical.tab.file', accent: true, icon: 'new', panels: [FILE, DOMAIN_PANEL] },
+  { id: 'mechanical.file', labelKey: 'mechanical.tab.file', accent: true, icon: 'new', panels: [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL] },
   // A part opens on Features, not Sketch: the first working tab is the feature
   // history. The rest follows the part → assembly → drawing workflow.
   tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull'),

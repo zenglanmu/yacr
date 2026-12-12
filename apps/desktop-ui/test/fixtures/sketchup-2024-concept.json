@@ -1,12 +1,12 @@
 {
   "menus": {
-    "file": ["concept.file", "domain"],
+    "file": ["file", "utilities", "domain"],
     "edit": ["concept.edit.basic", "concept.edit.selection", "concept.edit.groups"],
     "view": ["concept.view.interface", "concept.view.standard", "concept.view.display"],
     "camera": ["concept.camera.navigate", "concept.view.standard", "concept.camera.more"],
     "draw": ["concept.draw.lines", "concept.draw.shapes", "concept.draw.arcs"],
     "tools": ["concept.tools.select", "concept.tools.measure", "concept.tools.modify", "concept.tools.annotate", "concept.tools.solid", "concept.tools.other"],
-    "window": ["concept.window.info", "concept.window.preferences", "concept.window.panels"],
+    "window": ["concept.window.preferences", "concept.window.panels"],
     "extensions": ["concept.extensions.manage"],
     "help": ["concept.help.about"]
   },

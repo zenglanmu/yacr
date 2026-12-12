@@ -12,7 +12,8 @@
   ],
   "tabs": {
     "mechanical.file": [
-      "mechanical.file.actions",
+      "file",
+      "utilities",
       "domain"
     ],
     "mechanical.sketch": [
@@ -64,7 +65,9 @@
   ],
   "menus": {
     "mechanical.menu.file": [
-      "mechanical.menu.file"
+      "file",
+      "utilities",
+      "domain"
     ],
     "mechanical.menu.edit": [
       "mechanical.menu.edit_clipboard",

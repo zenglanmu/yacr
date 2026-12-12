@@ -222,10 +222,50 @@ const P = {
   selectAll: <><path d="M4 4h6M14 4h6M4 20h6M14 20h6M4 4v6M4 14v6M20 4v6M20 14v6" /><path d="M9 12.5l2.4 2.4L16 10" /></>,
   clearSelection: <><circle cx="12" cy="12" r="8" strokeDasharray="3 2" /><path d="M9 9l6 6M15 9l-6 6" /></>,
   diagnostics: <><path d="M3 12h3.5l2-5.5L12 18l2-7 1.5 1H21" /></>,
+  // Audit: a document checked against the database's validity rules. The page
+  // silhouette keeps it in the file family while the check distinguishes it
+  // from the live `diagnostics` trace and the recovery report.
+  audit: <><path d="M5 3h9l5 5v13H5z" /><path d="M14 3v5h5" /><path d="M8.5 14.5l2 2 4-4" /></>,
+  // Recover: the same document with a restoring arrow. It is the report that
+  // reads what can still be salvaged, never the correction itself.
+  recover: <><path d="M5 3h9l5 5v13H5z" /><path d="M14 3v5h5" /><path d="M9 17a3 3 0 1 1 2.6-4.5" /><path d="M9 12.8v2.4h2.4" /></>,
+  // Drawing status: a report sheet with a waveform, distinct from the live
+  // diagnostics trace and from the checked audit page.
+  report: <><rect x="5" y="4" width="14" height="16" rx="1" /><path d="M8 3h5v2H8z" /><path d="M8 12h2.5l1.2-3 2 6 1.1-2H16" /></>,
+  // Plugins: a plug, the conventional "this extends the application" mark.
+  // Options keeps the gear, so the two dialog entries no longer share a glyph.
+  plugins: <><path d="M9 3v5M15 3v5" /><path d="M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0z" /><path d="M12 17v4" /></>,
+  // Action recorder: the conventional record disc, distinct from Options' gear.
+  record: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" fill="currentColor" /></>,
+  // SQL console: a database cylinder. The console reads and writes through the
+  // plugin submit lane, so it is not a properties-list glyph.
+  sql: <><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" /></>,
+  // Application-domain switch: two arrows exchanging positions. It names the
+  // profile switch, not the generic application cube.
+  swap: <><path d="M4 8h13l-3-3M20 16H7l3 3" /></>,
   // File information: a circled "i", the conventional "details about this
   // document" mark. It reads at the 15px palette header as well as the rail's
   // 18px, and it is the glyph every File info entry point shares.
   info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v6M12 7.6h.01" /></>,
+  // Bulleted list: the read-only LIST report, distinct from the properties
+  // inspector it sits beside.
+  list: <><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" /><circle cx="4.5" cy="6.5" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="17.5" r="1" /></>,
+  // Draw order: two sheets with the front one marked, plus the raise arrow.
+  draworder: <><rect x="3.5" y="11" width="9" height="7" rx="1" /><rect x="11" y="8" width="9" height="7" rx="1" /><path d="M12 5.5V2M9.5 4.5 12 2l2.5 2.5" /></>,
+  // Selection count: the hash/tally mark, not the properties inspector.
+  count: <><path d="M6 3.5v17M18 3.5v17M3.5 9h17M3.5 15h17" /></>,
+  // Mass properties: the solid cube with a measurement bracket, so MASSPROP
+  // does not read as the properties palette.
+  massprop: <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" /><path d="M2.5 19v-3M2.5 19H5M21.5 5V8M21.5 5H19" /></>,
+  // Group: one outlined object inside a dashed selection box — a named
+  // collection, distinct from the two solid sheets of `copy`.
+  group: <><rect x="3.5" y="6" width="10" height="8" rx="1" /><rect x="10.5" y="10" width="10" height="8" rx="1" strokeDasharray="2 2" /></>,
+  // Table: a ruled grid, the annotation table's own shape.
+  table: <><rect x="3.5" y="5" width="17" height="14" rx="1" /><path d="M3.5 10h17M9.5 5v14M15 5v14" /></>,
+  // Clipboard cut/paste: scissors and a pasted sheet, so the clipboard family
+  // no longer borrows `close` and `copy`.
+  cut: <><circle cx="6" cy="6" r="2" /><circle cx="6" cy="18" r="2" /><path d="M8 7.5 20 18M8 16.5 20 6" /></>,
+  paste: <><rect x="6" y="5" width="12" height="16" rx="1.5" /><path d="M9.5 5V3.5h5V5" /><path d="M12 9v6M9.5 12.5 12 15l2.5-2.5" /></>,
   reference: <><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" /><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></>,
   search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.4-4.4" /></>,

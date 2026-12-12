@@ -70,11 +70,8 @@
       "panels": [
         "cad_standards",
         "action_recorder",
-        "sql_console",
         "customization",
-        "applications",
-        "cleanup",
-        "diagnostics"
+        "cleanup"
       ]
     },
     {
@@ -88,7 +85,6 @@
     {
       "id": "addins",
       "panels": [
-        "addins",
         "vendor"
       ]
     }
@@ -98,7 +94,6 @@
     "viewstate",
     "display",
     "palettes",
-    "diagnostics",
     "bim"
   ],
   "pendingPanels": [

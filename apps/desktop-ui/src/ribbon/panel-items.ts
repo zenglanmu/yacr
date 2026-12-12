@@ -46,11 +46,11 @@ function pending(id: string, titleKey: string): RibbonPanel {
 const PLOT_ITEM: RibbonItem = Object.freeze({
   id: 'PLOT',
   labelKey: 'file.plot',
-  icon: 'save',
+  icon: 'printer',
   command: 'PLOT',
   large: true,
   variants: Object.freeze([
-    { id: 'PLOT', labelKey: 'file.plot', icon: 'save', command: 'PLOT' },
+    { id: 'PLOT', labelKey: 'file.plot', icon: 'printer', command: 'PLOT' },
     { id: 'CAPTURE', labelKey: 'file.capture', icon: 'image', command: 'CAPTURE' },
   ]),
 });
@@ -64,11 +64,16 @@ export const FILE_PANEL = panel('file', 'ribbon.file', [
   { id: 'CLOSE', labelKey: 'doctabs.close', icon: 'close', command: 'CLOSE' },
 ]);
 
+// The application-wide utilities panel. Every application domain puts this same
+// panel (and `FILE_PANEL`) under its File menu, so File, Diagnostics, Options,
+// the domain switcher and the SQL console have exactly one home in the chrome
+// instead of a copy per profile. The domain-specific commands stay in the
+// profile's own tabs/menus; only these cross-domain entries live here.
 export const FILE_UTILITIES_PANEL = panel('utilities', 'ribbon.panel.utilities', [
   { id: 'fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: 'fileinfo' },
   { id: 'diagnostics', labelKey: 'diagnostics.title', icon: 'diagnostics', action: 'diagnostics' },
-  { id: 'audit', labelKey: 'audit.title', icon: 'diagnostics', command: 'AUDIT' },
-  { id: 'recover', labelKey: 'draw.kind.recover', icon: 'diagnostics', command: 'RECOVER' },
+  { id: 'audit', labelKey: 'audit.title', icon: 'audit', command: 'AUDIT' },
+  { id: 'recover', labelKey: 'draw.kind.recover', icon: 'recover', command: 'RECOVER' },
   {
     id: 'clean',
     labelKey: 'status.clean_screen',
@@ -82,7 +87,8 @@ export const FILE_UTILITIES_PANEL = panel('utilities', 'ribbon.panel.utilities',
   { id: 'cmdline', labelKey: 'status.command_line', icon: 'terminal', action: 'commandLine' },
   { id: 'about', labelKey: POPUP_KEYS.ribbonEntry, icon: 'app', action: 'about' },
   { id: 'options', labelKey: OPTIONS_KEYS.ribbonEntry, icon: 'settings', action: 'options' },
-  { id: 'plugins', labelKey: 'file.plugins', icon: 'settings', action: SHELL_ACTIONS.plugins },
+  { id: 'plugins', labelKey: 'file.plugins', icon: 'plugins', action: SHELL_ACTIONS.plugins },
+  { id: 'sql', labelKey: 'sql.title', icon: 'sql', action: SHELL_ACTIONS.sqlConsole },
 ]);
 
 // --- Home: Draw | Modify | Annotation | Layers | Block | Properties | Groups
@@ -121,7 +127,7 @@ export const HOME_ANNOTATION_PANEL = panel('annotation', 'ribbon.panel.annotatio
   { id: 'SCALETEXT', labelKey: 'draw.kind.scaletext', icon: 'scale', command: 'SCALETEXT' },
   { id: 'DIMLINEAR', labelKey: 'draw.kind.dimlinear', icon: 'dimlinear', command: 'DIMLINEAR', large: true },
   { id: 'MLEADER', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER' },
-  { id: 'TABLE', labelKey: 'draw.kind.table', icon: 'properties', command: 'TABLE' },
+  { id: 'TABLE', labelKey: 'draw.kind.table', icon: 'table', command: 'TABLE' },
 ]);
 
 export const HOME_LAYERS_PANEL = panel('layers', 'layers.panel', LAYER_PANEL_ITEMS, {
@@ -136,12 +142,12 @@ export const HOME_BLOCK_PANEL = panel('block', 'ribbon.panel.block', [
 
 export const HOME_PROPERTIES_PANEL = panel('properties', 'properties.panel', [
   { id: 'PROPERTIES', labelKey: 'properties.panel', icon: 'properties', action: 'properties', large: true },
-  { id: 'LIST', labelKey: 'draw.kind.list', icon: 'properties', command: 'LIST', hintKey: 'draw.kind.list.hint' },
-  { id: 'MASSPROP', labelKey: 'draw.kind.massprop', icon: 'properties', command: 'MASSPROP', hintKey: 'draw.kind.massprop.hint' },
+  { id: 'LIST', labelKey: 'draw.kind.list', icon: 'list', command: 'LIST', hintKey: 'draw.kind.list.hint' },
+  { id: 'MASSPROP', labelKey: 'draw.kind.massprop', icon: 'massprop', command: 'MASSPROP', hintKey: 'draw.kind.massprop.hint' },
 ], { launcher: true, launcherCommand: 'PROPERTIES' });
 
 export const HOME_GROUPS_PANEL = panel('groups', 'ribbon.panel.groups', [
-  { id: 'GROUP', labelKey: 'draw.kind.group', icon: 'properties', command: 'GROUP', large: true },
+  { id: 'GROUP', labelKey: 'draw.kind.group', icon: 'group', command: 'GROUP', large: true },
   { id: 'UNGROUP', labelKey: 'draw.kind.ungroup', icon: 'explode', command: 'UNGROUP' },
   { id: 'GROUPEDIT', labelKey: 'draw.kind.groupedit', icon: 'pencil', command: 'GROUPEDIT' },
 ]);
@@ -163,7 +169,7 @@ export const HOME_UTILITIES_PANEL = panel('utilities', 'ribbon.panel.utilities',
   },
   { id: 'ID', labelKey: 'measure.kind.id', icon: 'point', command: 'ID', large: true },
   MEASUREGEOM_ITEM,
-  { id: 'STATUS', labelKey: 'draw.kind.status', icon: 'diagnostics', command: 'STATUS', hintKey: 'draw.kind.status.hint' },
+  { id: 'STATUS', labelKey: 'draw.kind.status', icon: 'report', command: 'STATUS', hintKey: 'draw.kind.status.hint' },
 ]);
 
 export const HOME_CLIPBOARD_PANEL = panel('clipboard', 'ribbon.panel.clipboard', [
@@ -232,7 +238,7 @@ export const ANNOTATE_LEADER_PANEL = panel('leader', 'ribbon.panel.leader', [
 ]);
 
 export const ANNOTATE_TABLE_PANEL = panel('table', 'ribbon.panel.table', [
-  { id: 'TABLE', labelKey: 'draw.kind.table', icon: 'properties', command: 'TABLE', large: true },
+  { id: 'TABLE', labelKey: 'draw.kind.table', icon: 'table', command: 'TABLE', large: true },
 ]);
 
 export const ANNOTATE_MARKUP_PANEL = panel('markup', 'ribbon.panel.markup', [
@@ -294,39 +300,26 @@ export const VIEW_DISPLAY_PANEL = panel('display', 'ribbon.panel.display', [
   { id: 'ATTDISP', labelKey: 'draw.kind.attdisp', icon: 'eye', command: 'ATTDISP', hintKey: 'draw.kind.attdisp.hint' },
 ]);
 
-export const VIEW_PALETTES_PANEL = panel('palettes', 'ribbon.panel.palettes', [
-  { id: 'fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: 'fileinfo', large: true },
-  { id: 'diagnostics', labelKey: 'diagnostics.title', icon: 'diagnostics', action: 'diagnostics', large: true },
-  { id: 'STATUS', labelKey: 'draw.kind.status', icon: 'diagnostics', command: 'STATUS', hintKey: 'draw.kind.status.hint' },
-  { id: 'clean', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: 'cleanScreen' },
+// View keeps the one drawing-status report; the application-wide entries
+// (file info, diagnostics, clean screen) live once under File.
+export const VIEW_PALETTES_PANEL = panel('palettes', 'ribbon.panel.inquiry', [
+  { id: 'STATUS', labelKey: 'draw.kind.status', icon: 'report', command: 'STATUS', hintKey: 'draw.kind.status.hint', large: true },
 ]);
 
-// --- Manage: CAD Standards | Action Recorder | Customization | Applications
-//     (+ Cleanup / Diagnostics extensions) ------------------------------------
+// --- Manage: CAD Standards | Action Recorder | Customization | Cleanup -------
+//     (Options/Plugins/SQL/Diagnostics live once under the shared File menu.) --
 
-export const MANAGE_APPLICATIONS_PANEL = panel('applications', 'ribbon.panel.applications', [
-  { id: 'options', labelKey: OPTIONS_KEYS.ribbonEntry, icon: 'settings', action: 'options', large: true },
-  { id: 'plugins', labelKey: 'file.plugins', icon: 'settings', action: SHELL_ACTIONS.plugins },
-  { id: 'about', labelKey: POPUP_KEYS.ribbonEntry, icon: 'app', action: 'about' },
-]);
-
+// Cleanup keeps the two removals that have no other home; AUDIT and RECOVER are
+// part of the shared application utilities under File.
 export const MANAGE_CLEANUP_PANEL = panel('cleanup', 'ribbon.panel.cleanup', [
-  { id: 'AUDIT', labelKey: 'audit.title', icon: 'diagnostics', command: 'AUDIT', large: true },
-  { id: 'RECOVER', labelKey: 'draw.kind.recover', icon: 'diagnostics', command: 'RECOVER' },
-  { id: 'PURGE', labelKey: 'draw.kind.purge', icon: 'erase', command: 'PURGE' },
+  { id: 'PURGE', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE', large: true },
   { id: 'OVERKILL', labelKey: 'draw.kind.overkill', icon: 'erase', command: 'OVERKILL' },
-]);
-
-export const MANAGE_DIAGNOSTICS_PANEL = panel('diagnostics', 'diagnostics.title', [
-  { id: 'fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: 'fileinfo' },
-  { id: 'diagnostics', labelKey: 'diagnostics.title', icon: 'diagnostics', action: 'diagnostics' },
-  { id: 'STATUS', labelKey: 'draw.kind.status', icon: 'diagnostics', command: 'STATUS', hintKey: 'draw.kind.status.hint' },
 ]);
 
 // --- Output: Plot | Export | Send -------------------------------------------
 
 export const OUTPUT_PLOT_PANEL = panel('plot', 'ribbon.panel.plot', [
-  { id: 'PLOT', labelKey: 'file.plot', icon: 'save', command: 'PLOT', large: true },
+  { id: 'PLOT', labelKey: 'file.plot', icon: 'printer', command: 'PLOT', large: true },
   { id: 'CAPTURE', labelKey: 'file.capture', icon: 'image', command: 'CAPTURE' },
 ]);
 
@@ -334,13 +327,10 @@ export const OUTPUT_EXPORT_PANEL = panel('export', 'ribbon.panel.export', [
   EXPORT_ITEM,
 ]);
 
-// --- Add-ins ----------------------------------------------------------------
-
-export const ADDINS_PLUGINS_PANEL = panel('addins', 'ribbon.panel.addins', [
-  { id: 'plugins', labelKey: 'file.plugins', icon: 'settings', action: SHELL_ACTIONS.plugins, large: true },
-]);
-
 // --- Pending reference panels ------------------------------------------------
+//
+// The reference Add-Ins tab's plugin manager is the shared File > Plugins entry,
+// so the tab keeps only the vendor/loader placeholder this build cannot service.
 
 export const PARAMETRIC_GEOMETRIC_PANEL = pending('geometric', 'ribbon.panel.geometric');
 export const PARAMETRIC_DIMENSIONAL_PANEL = pending('dimensional', 'ribbon.panel.dimensional');
@@ -386,12 +376,7 @@ export const MANAGE_RECORDER_PANEL = panel('action_recorder', 'ribbon.panel.acti
   // The panel is chrome-local (the same shape as Parameters): it reads
   // `cad_action_recorder` and writes through the typed ACT* command lines. No
   // dialog is offered because none exists; the typed path is the file surface.
-  { id: 'ACTIONRECORDER', labelKey: 'recorder.title', icon: 'settings', action: SHELL_ACTIONS.actionRecorder, large: true },
-]);
-export const MANAGE_SQL_PANEL = panel('sql_console', 'ribbon.panel.sql_console', [
-  // The SQL console is chrome-local: the console sends statements through the
-  // plugin-API submit lane, never through `cad_command`.
-  { id: 'SQL_CONSOLE', labelKey: 'sql.title', icon: 'properties', action: SHELL_ACTIONS.sqlConsole, large: true },
+  { id: 'ACTIONRECORDER', labelKey: 'recorder.title', icon: 'record', action: SHELL_ACTIONS.actionRecorder, large: true },
 ]);
 export const MANAGE_CUSTOMIZATION_PANEL = pending('customization', 'ribbon.panel.customization');
 export const OUTPUT_SEND_PANEL = pending('send', 'ribbon.panel.send');

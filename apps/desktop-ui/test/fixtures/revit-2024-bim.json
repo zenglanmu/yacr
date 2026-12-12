@@ -17,7 +17,8 @@
   ],
   "tabs": {
     "bim.file": [
-      "bim.file.actions",
+      "file",
+      "utilities",
       "domain"
     ],
     "bim.architecture": [

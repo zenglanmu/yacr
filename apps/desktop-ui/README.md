@@ -23,7 +23,7 @@ npm run dev     # http://127.0.0.1:1420
 | `src/cad/cad.ts` | 绘图辅助开关、快捷键映射、工具步骤 / 就绪 / 预选提示与捕捉标签；不再转导出其他模块的符号 |
 | `src/tools/` | 工具参数、开放步骤、文字输入与文字编辑 |
 | `src/commands/` | 命令目录与准入、命令历史（`command-history.ts` 纯规则：命令/拒绝两类条目的有界日志 + `use-command-history.ts` 状态）、命令窗口合流（`command-window.ts`：把宿主 `commandLog` 的输出挂到对应输入行上，弹窗是唯一记录）、消息行文案（`command-message.ts`，行与历史共用同一句）、右键菜单模型、命令行控制器（`command-line-model.ts` 纯规则 + `use-command-line.ts` 状态）、插件提示路由（`plugin-prompt.ts`：`pendingPrompt` 挂起时这一行是答复数据，走 `cad_set_tool_text`，空行 = `CONFIRM`、Esc = `CANCEL`，不经命令准入）、插件消息回声（`plugin-message-echo.ts` 纯模型 + `use-plugin-echo.ts`：读 `src/plugin-api/messages.ts` 的有界缓冲，命令行只显示最新 3 行，不伪造消息）、应用域命令归属（`command-domains.ts`：BIM/concept/mechanical 专属命令表；未列入的名称是共享基座，跨域按 `command.domain` 拒绝） |
-| `src/ribbon/` | 功能区模型与溢出计算 |
+| `src/ribbon/` | 功能区模型与溢出计算。四个应用域的 File 菜单共用 `panel-items.ts` 的 `FILE_PANEL` / `FILE_UTILITIES_PANEL` / `DOMAIN_PANEL`：文件、文件信息、诊断、选项、插件、SQL 控制台与切换应用域只有这一处定义；域专属命令留在各自 tab/menu |
 | `src/layout/` | 宽度布局开关（`matchMedia`，断点 1024 CSS px）、移动端抽屉状态与功能区折叠、移动端命令栏开关与“必须显示”规则（`mobile-commandbar.ts`）、共享拒绝句（按原因键折叠）、浮动窗口几何（`floating-window.ts`，纯函数：拖动/单轴或双轴缩放/层级）、左侧面板预设几何（`palette-window.ts`，纯函数）、QuickCalc 浮窗几何（`quick-calc-window.ts`，纯函数，视口坐标）、SQL 控制台浮窗几何（`sql-console-window.ts`，纯函数，视口坐标） |
 | `src/layers/` | 图层投影、属性与标签 |
 | `src/properties/` | 实体属性投影、显示模型与标签 |
