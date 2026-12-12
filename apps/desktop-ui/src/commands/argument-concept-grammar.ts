@@ -35,7 +35,11 @@ function isChannel(token: string): boolean {
  */
 export function isSceneArgument(argument: string): boolean {
   const text = argument.trim();
-  const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(text);
+  // The host parser splits the keyword from the name on **space or tab only**
+  // (a scene name may contain spaces), so a newline is part of the keyword
+  // there. Mirroring that exactly keeps the local gate from admitting
+  // `SCENE SAVE\nA`, which the host would refuse as an invalid option.
+  const match = /^([^ \t]+)(?:[ \t]+([\s\S]*))?$/.exec(text);
   if (match === null) return false;
   const keyword = match[1].toUpperCase();
   const rest = (match[2] ?? '').trim();

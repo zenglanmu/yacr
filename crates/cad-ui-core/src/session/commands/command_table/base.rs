@@ -95,6 +95,7 @@ pub(super) const ROWS: &[Row] = &[
     // two-LINE pair is implemented; other pairs are refused by name at commit.
     ("CIRCLE TTR", CommandId::CreateCircleTtr),
     ("ARC", CommandId::CreateArc),
+    ("ARC2POINT", CommandId::CreateArc2Point),
     ("PLINE", CommandId::CreatePolyline),
     // WIPEOUT is its own open-ended polygon capture: first point, then every further boundary point, Enter finishes. It stores one closed `SemanticGeometry::Mask` (`AcDbWipeout`, `inverted: false`); AutoCAD's `Frames`/`Polyline`/`Erase Polyline` surface is NOT IMPLEMENTED, so no argument form is admitted here.
     ("WIPEOUT", CommandId::Wipeout),
@@ -216,6 +217,7 @@ pub(super) const ROWS: &[Row] = &[
     // HATCHEDIT edits one selected model-space hatch with a typed option (`ANGLE|SCALE|SOLID|GRADIENT`); the bare name is a named refusal.
     ("HATCHEDIT", CommandId::HatchEdit),
     ("MOVE", CommandId::MoveEntities),
+    ("MOVEARRAY", CommandId::MoveArray),
     ("TRIM", CommandId::TrimEntity),
     ("EXTEND", CommandId::ExtendEntity),
     // BREAK starts its interactive capture; the bare selector fabricates no payload.
@@ -266,6 +268,7 @@ pub(super) const ROWS: &[Row] = &[
     ("COPY", CommandId::CopyEntities),
     ("ROTATE", CommandId::RotateEntities),
     ("SCALE", CommandId::ScaleEntities),
+    ("SCALEAXES", CommandId::ScaleAxes),
     ("MIRROR", CommandId::MirrorEntities),
     ("FLIP", CommandId::Flip),
     ("GUIDE", CommandId::Guide),

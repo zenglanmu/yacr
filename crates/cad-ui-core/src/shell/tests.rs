@@ -66,6 +66,7 @@ fn input(kind: InputKind) -> ProbeInput {
         dpr: None,
         button: None,
         shift: None,
+        control: None,
         device: None,
     }
 }

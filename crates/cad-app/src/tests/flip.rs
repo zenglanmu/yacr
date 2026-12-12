@@ -117,6 +117,82 @@ fn flip_y_and_z_use_the_selection_centre_on_their_own_axis() {
 }
 
 #[test]
+fn flip_reflects_a_text_run_to_its_true_mirror_image_and_a_second_flip_restores_it() {
+    // Official Flip Along reflects the letters too (the glyph frame is a true
+    // reflection, not a readable re-layout). FLIP passes `mirrortext = true`, so
+    // the stored `mirrored` bit toggles and the baseline turns half a turn; a
+    // second FLIP on the mirrored copy toggles it back.
+    let (mut app, mut session) = application_with_document();
+    app.execute(
+        &mut session,
+        command(
+            CommandId::CreateText,
+            CommandPayload::Text {
+                position: point(1.0, 2.0),
+                text: "AB".into(),
+                height: 2.5,
+            },
+        ),
+    )
+    .expect("the text");
+    let id = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .model_space()
+        .last()
+        .expect("the text row")
+        .id;
+    app.execute(
+        &mut session,
+        command(
+            CommandId::Select,
+            CommandPayload::Selection(vec![SelectionRef {
+                document: DocumentId(1),
+                entity: id,
+                instance: InstancePath::default(),
+                sub_element: None,
+            }]),
+        ),
+    )
+    .expect("select");
+
+    let mirrored_texts = |app: &Application| -> Vec<(EntityId, bool)> {
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .model_space()
+            .iter()
+            .filter_map(|entity| match &entity.geometry {
+                SemanticGeometry::Text { mirrored, .. } => Some((entity.id, *mirrored)),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(mirrored_texts(&app), vec![(id, false)]);
+
+    flip(&mut app, &mut session, FlipAxis::Red).expect("flip the text");
+    let rows = mirrored_texts(&app);
+    assert_eq!(
+        rows.len(),
+        1,
+        "the source is erased in the same transaction"
+    );
+    assert!(rows[0].1, "the reflected run stores the glyph-mirror bit");
+    assert_ne!(rows[0].0, id, "the copy is a fresh row, not the source");
+    assert_eq!(
+        session.selection.refs()[0].entity,
+        rows[0].0,
+        "the selection follows the new row"
+    );
+
+    flip(&mut app, &mut session, FlipAxis::Red).expect("flip back");
+    let rows = mirrored_texts(&app);
+    assert_eq!(rows.len(), 1);
+    assert!(
+        !rows[0].1,
+        "a second Flip Along restores the readable glyph frame"
+    );
+}
+
+#[test]
 fn flip_refuses_an_empty_selection_and_viewer_mode() {
     let (mut app, mut session) = application_with_document();
     let error = flip(&mut app, &mut session, FlipAxis::Red).expect_err("empty");

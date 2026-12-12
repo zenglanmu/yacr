@@ -20,6 +20,15 @@ impl HostController {
                     delta,
                 },
             ),
+            DrawIntent::MoveArray { delta, count, mode } => (
+                crate::CommandId::MoveArray,
+                crate::CommandPayload::MoveArray {
+                    refs: selection.to_vec(),
+                    delta,
+                    count,
+                    mode,
+                },
+            ),
             DrawIntent::Copy { delta } => (
                 crate::CommandId::CopyEntities,
                 crate::CommandPayload::Copy {
@@ -237,10 +246,16 @@ impl HostController {
             ),
             // PRESSPULL: the same body+seed payload; the signed distance is the
             // session typed channel read by the command layer.
-            DrawIntent::PressPull { body, seed } => (
-                crate::CommandId::Extended(crate::ExtendedCommandId::PressPull),
-                crate::CommandPayload::PressPullFace { body, seed },
-            ),
+            DrawIntent::PressPull { body, seed } => {
+                // Ctrl on the pick marks the capture as a face copy; the flag is
+                // session state set by `capture_solid_face_pick`, so the intent
+                // stays a pure description of the click.
+                let copy = self.session.press_pull_copy;
+                (
+                    crate::CommandId::Extended(crate::ExtendedCommandId::PressPull),
+                    crate::CommandPayload::PressPullFace { body, seed, copy },
+                )
+            }
             // ALIGN: one pair is a pure move and three pairs a rigid planar transform;
             // both use the existing typed `Points` shape the command already
             // accepts (2 and 6 points). The command reads the selection from the

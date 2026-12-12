@@ -26,6 +26,7 @@ mod refedit_options;
 pub use refedit_options::{RefCloseOption, RefSetOption};
 mod xplode;
 pub use xplode::XPlodeSettings;
+#[rustfmt::skip]
 pub enum CommandPayload {
     None,
     Points(Vec<Point3>),
@@ -78,6 +79,8 @@ pub enum CommandPayload {
         refs: Vec<SelectionRef>,
         delta: Point3,
     },
+    /// MOVE array (`3x`/`3*`/`3/`): leave the original and add `count` copies.
+    MoveArray { refs: Vec<SelectionRef>, delta: Point3, count: u32, mode: u8 },
     /// Clone a set of selected refs with fresh ids, translating each copy by a world delta (COPY, spec F-EDIT). Same interaction shape as `Move`.
     Copy {
         refs: Vec<SelectionRef>,
@@ -95,6 +98,7 @@ pub enum CommandPayload {
         base: Point3,
         factor: f64,
     },
+    ScaleAxes { refs: Vec<SelectionRef>, factors: [f64; 3] },
     /// Mirror a set of selected refs across the line through `axis_start` and `axis_end`, keeping the originals and adding mirrored copies (MIRROR, spec F-EDIT). Same interaction shape as `Copy`. `Arc`/`Ellipse` (including elliptical arcs) are reflected explicitly — the plane normal is negated and
     /// the arc's start angle is re-derived from its mirrored start point (`app_drawing::mirror_curves`); kinds with no honest reflection (`Text`,
     /// `Shape`, `Opaque`, `MultiLeader`) still refuse the whole command.
@@ -103,13 +107,8 @@ pub enum CommandPayload {
         axis_start: Point3,
         axis_end: Point3,
     },
-    /// The full MIRROR option set: `MIRRTEXT` and `Erase source objects` (`crate::app_drawing::drawing_edit::mirror_entities_with_options`).
-    ///
-    /// The typed `MIRROR TEXT 0|1` / `MIRROR ERASE YES|NO` lines store these
-    /// session defaults, and a capture that runs with a non-default set travels
-    /// through this variant instead of the legacy [`Self::Mirror`] payload. A
-    /// bare `Mirror` payload keeps the documented defaults (readable text, no
-    /// erase) and delegates to the same option entry point.
+    /// The full MIRROR option set (`MIRRTEXT` + erase source); the typed
+    /// `MIRROR TEXT`/`ERASE` lines store these session defaults.
     MirrorOptions(Box<MirrorOptions>),
     /// Offset a single selected LINE, CIRCLE, ARC or LWPOLYLINE (straight or
     /// bulged) by the distance and side defined by `side_point` (OFFSET, spec
@@ -983,10 +982,8 @@ pub enum CommandPayload {
         seed: Point3,
     },
     /// `PRESSPULL`: selected exact body + the pixel pick's face hit point.
-    PressPullFace {
-        body: SelectionRef,
-        seed: Point3,
-    },
+    /// Press/pull one face; `copy` is Ctrl face-copy (exact planar faces only).
+    PressPullFace { body: SelectionRef, seed: Point3, copy: bool },
     /// `EXTRUDE`: the selected closed profile rows (the distance is the channel).
     ProfileRefs(Vec<SelectionRef>),
     /// `FOLLOWME`: profile and path rows.

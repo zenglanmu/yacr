@@ -230,9 +230,9 @@ test('one touch contact behaves as before: down, coalesced move, up', () => {
   assert.equal(frames.size, 1);
   element.emit('pointerup', { pointerId: 4, clientX: 120, clientY: 100, button: 0, pointerType: 'touch' });
   assert.deepEqual(inputs.slice(before), [
-    { kind: 'pointer_down', x: 100, y: 100, button: 0, shift: false, device: 'touch' },
+    { kind: 'pointer_down', x: 100, y: 100, button: 0, shift: false, control: false, device: 'touch' },
     { kind: 'pointer_move', x: 120, y: 100, device: 'touch' },
-    { kind: 'pointer_up', x: 120, y: 100, button: 0, shift: false, device: 'touch' },
+    { kind: 'pointer_up', x: 120, y: 100, button: 0, shift: false, control: false, device: 'touch' },
   ]);
   binding.dispose();
 });
@@ -386,7 +386,7 @@ test('mouse and pen keep their single-contact semantics; a second mouse contact 
   const inputs = [];
   const binding = bindProbeInput(element, { canStart: () => true, push: input => { inputs.push(input); return true; } }, env);
   element.emit('pointerdown', { pointerId: 1, clientX: 1, clientY: 2, button: 0, pointerType: 'mouse', shiftKey: true });
-  assert.deepEqual(inputs.at(-1), { kind: 'pointer_down', x: 1, y: 2, button: 0, shift: true, device: 'mouse' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pointer_down', x: 1, y: 2, button: 0, shift: true, control: false, device: 'mouse' });
   element.emit('pointermove', { pointerId: 1, clientX: 2, clientY: 2, button: -1, pointerType: 'mouse' });
   env.tick();
   assert.deepEqual(inputs.at(-1), { kind: 'pointer_move', x: 2, y: 2, device: 'mouse' });
@@ -395,12 +395,12 @@ test('mouse and pen keep their single-contact semantics; a second mouse contact 
   assert.equal(inputs.at(-1).kind, 'pointer_move');
   assert.equal(inputs.filter(input => input.kind === 'pointer_cancel').length, 0);
   element.emit('pointerup', { pointerId: 1, clientX: 2, clientY: 2, button: 0, pointerType: 'mouse' });
-  assert.deepEqual(inputs.at(-1), { kind: 'pointer_up', x: 2, y: 2, button: 0, shift: false, device: 'mouse' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pointer_up', x: 2, y: 2, button: 0, shift: false, control: false, device: 'mouse' });
   // Pen is a mouse with its own device tag: middle press stays middle.
   element.emit('pointerdown', { pointerId: 3, clientX: 3, clientY: 3, button: 1, pointerType: 'pen' });
-  assert.deepEqual(inputs.at(-1), { kind: 'pointer_down', x: 3, y: 3, button: 1, shift: false, device: 'pen' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pointer_down', x: 3, y: 3, button: 1, shift: false, control: false, device: 'pen' });
   element.emit('pointerup', { pointerId: 3, clientX: 3, clientY: 3, button: 1, pointerType: 'pen' });
-  assert.deepEqual(inputs.at(-1), { kind: 'pointer_up', x: 3, y: 3, button: 1, shift: false, device: 'pen' });
+  assert.deepEqual(inputs.at(-1), { kind: 'pointer_up', x: 3, y: 3, button: 1, shift: false, control: false, device: 'pen' });
   binding.dispose();
 });
 

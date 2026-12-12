@@ -44,6 +44,7 @@ pub(crate) fn interaction_request_for(
         }
         CommandId::CreateCircleTtr => Some(InteractionRequest::BeginDraw(DrawToolKind::CircleTtr)),
         CommandId::CreateArc => Some(InteractionRequest::BeginDraw(DrawToolKind::Arc)),
+        CommandId::CreateArc2Point => Some(InteractionRequest::BeginDraw(DrawToolKind::Arc2Point)),
         CommandId::CreatePolyline => Some(InteractionRequest::BeginDraw(DrawToolKind::Polyline)),
         // SKETCH is the freehand capture: the press starts the stroke, the
         // release commits it through the same command with the sampled points.

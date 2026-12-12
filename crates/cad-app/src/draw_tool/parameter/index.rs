@@ -3,7 +3,7 @@ use super::*;
 
 impl ToolParameter {
     /// Every member, in a fixed order (the key round-trip uses it).
-    pub const ALL: [ToolParameter; 62] = [
+    pub const ALL: [ToolParameter; 65] = [
         ToolParameter::PolygonSides,
         ToolParameter::FilletRadius,
         ToolParameter::ChamferDistanceA,
@@ -84,10 +84,17 @@ impl ToolParameter {
         // the same index-stability reason.
         ToolParameter::SweepTwist,
         ToolParameter::SweepTwistLaw,
+        // CIRCLE's side count is appended after every pre-existing member for the
+        // same index-stability reason; `0` keeps the analytic circle.
+        ToolParameter::CircleSides,
+        // The MOVE array suffix (`3x`/`3*`/`3/`) rides these two session
+        // parameters; appended last for index stability.
+        ToolParameter::MoveArrayCount,
+        ToolParameter::MoveArrayMode,
     ];
 
     /// Number of members (the store's fixed width).
-    pub const COUNT: usize = 62;
+    pub const COUNT: usize = 65;
 
     /// The dense index of this member in [`Self::ALL`] (the store's slot).
     pub fn index(self) -> usize {
@@ -156,6 +163,9 @@ impl ToolParameter {
             Self::ThickenDistance => 59,
             Self::SweepTwist => 60,
             Self::SweepTwistLaw => 61,
+            Self::CircleSides => 62,
+            Self::MoveArrayCount => 63,
+            Self::MoveArrayMode => 64,
         }
     }
 
@@ -228,6 +238,9 @@ impl ToolParameter {
             Self::ThickenDistance => "thickenDistance",
             Self::SweepTwist => "sweepTwist",
             Self::SweepTwistLaw => "sweepTwistLaw",
+            Self::CircleSides => "circleSides",
+            Self::MoveArrayCount => "moveArrayCount",
+            Self::MoveArrayMode => "moveArrayMode",
         }
     }
 
@@ -387,6 +400,14 @@ impl ToolParameter {
             // initial orientation exactly as before this parameter existed.
             Self::SweepTwist => ToolValue::Number(0.0),
             Self::SweepTwistLaw => ToolValue::Number(SWEEP_TWIST_LAW_LINEAR),
+            // Zero is the documented "analytic circle" sentinel: the command
+            // stores the same `Circle` it always did; a positive side count
+            // switches the commit to a segmented closed polyline.
+            Self::CircleSides => ToolValue::Number(0.0),
+            // `0` = no array; the ordinary in-place MOVE.
+            Self::MoveArrayCount => ToolValue::Number(0.0),
+            // `0` = external (`x`/`*`); `1` = internal (`/`).
+            Self::MoveArrayMode => ToolValue::Number(0.0),
         }
     }
 }

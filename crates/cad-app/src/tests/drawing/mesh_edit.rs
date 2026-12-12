@@ -255,6 +255,7 @@ fn presspull_on_a_mesh_face_uses_the_region_normal() {
         CommandPayload::PressPullFace {
             body: face_ref(id),
             seed: p3(1.0, 1.0, 2.0),
+            copy: false,
         },
     )
     .expect("PRESSPULL on a mesh face");

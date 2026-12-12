@@ -347,7 +347,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | 键 | 动作 |
 |---|---|
 | `Space` | Select 状态：有活动工具时发 `CANCEL`（与 Esc 同义），无工具时已是空闲指针 |
-| `E` / `L` / `R` / `C` / `A` | `ERASE` / `LINE` / `RECTANG` / `CIRCLE` / `ARC` |
+| `E` / `L` / `R` / `C` / `A` | `ERASE` / `LINE` / `RECTANG` / `CIRCLE` / `ARC2POINT`（官方 A = 2 点弧；3 点仍是 `ARC`/`ARC3POINT`） |
 | `M` / `Q` / `S` / `F` | `MOVE` / `ROTATE` / `SCALE` / `OFFSET`（官方表把 Offset 放在 F，O 是 Orbit） |
 | `P` / `B` / `G` | `PRESSPULL` / `MATERIALS` / `BLOCK`（前两者当前是稳定的宿主拒绝） |
 | `T` / `O` / `H` / `Z` | `DIST` / `ORBIT` / `PAN` / `ZOOMIN`（宿主没有连续的 `ZOOM` 工具） |

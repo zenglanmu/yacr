@@ -45,42 +45,37 @@ impl SessionState {
     /// The second RECTANG corner a typed width/height selects, or `None` when
     /// neither extent is set (the capture keeps the cursor's corner).
     ///
-    /// A typed extent keeps the cursor's **sign** on that axis, so dragging left
-    /// or up still builds the rectangle in that quadrant; the other axis keeps the
-    /// cursor's value verbatim.
+    /// A positive typed extent keeps the cursor's **sign** on that axis, so
+    /// dragging left or up still builds the rectangle in that quadrant; a
+    /// negative extent is SketchUp's documented "opposite to the indicated
+    /// direction" form and flips that sign. The other axis keeps the cursor's
+    /// value verbatim. `0` is the unset sentinel.
     pub(super) fn typed_rect_corner(&self, corner1: Point3, cursor: Point3) -> Option<Point3> {
-        let width = self
+        let width_raw = self
             .tool_parameter(ToolParameter::RectWidth)
             .number()
             .unwrap_or(0.0);
-        let height = self
+        let height_raw = self
             .tool_parameter(ToolParameter::RectHeight)
             .number()
             .unwrap_or(0.0);
-        let width = width.is_finite() && width > 0.0;
-        let height = height.is_finite() && height > 0.0;
-        if !width && !height {
+        let width_set = width_raw.is_finite() && width_raw != 0.0;
+        let height_set = height_raw.is_finite() && height_raw != 0.0;
+        if !width_set && !height_set {
             return None;
         }
-        let x = if width {
-            let sign = if cursor.x < corner1.x { -1.0 } else { 1.0 };
-            corner1.x
-                + sign
-                    * self
-                        .tool_parameter(ToolParameter::RectWidth)
-                        .number()
-                        .unwrap_or(0.0)
+        let signed_extent = |raw: f64, corner: f64, cursor: f64| {
+            let cursor_sign = if cursor < corner { -1.0 } else { 1.0 };
+            let typed_sign = if raw < 0.0 { -1.0 } else { 1.0 };
+            corner + cursor_sign * typed_sign * raw.abs()
+        };
+        let x = if width_set {
+            signed_extent(width_raw, corner1.x, cursor.x)
         } else {
             cursor.x
         };
-        let y = if height {
-            let sign = if cursor.y < corner1.y { -1.0 } else { 1.0 };
-            corner1.y
-                + sign
-                    * self
-                        .tool_parameter(ToolParameter::RectHeight)
-                        .number()
-                        .unwrap_or(0.0)
+        let y = if height_set {
+            signed_extent(height_raw, corner1.y, cursor.y)
         } else {
             cursor.y
         };
@@ -319,10 +314,26 @@ impl SessionState {
                 })
             }
             DrawIntent::Move { delta } => {
-                let Some(typed) = self.typed_move_delta(delta) else {
-                    return Ok(DrawIntent::Move { delta });
-                };
-                Ok(DrawIntent::Move { delta: typed })
+                let typed = self.typed_move_delta(delta).unwrap_or(delta);
+                // The MOVE array suffix (`3x`/`3*`/`3/`) rides the two session
+                // parameters; `0` keeps the ordinary in-place move.
+                let count = self
+                    .tool_parameter(ToolParameter::MoveArrayCount)
+                    .number()
+                    .unwrap_or(0.0);
+                if count.is_finite() && count >= 1.0 {
+                    let mode = self
+                        .tool_parameter(ToolParameter::MoveArrayMode)
+                        .number()
+                        .unwrap_or(0.0);
+                    Ok(DrawIntent::MoveArray {
+                        delta: typed,
+                        count: count.round() as u32,
+                        mode: u8::from(mode >= 0.5),
+                    })
+                } else {
+                    Ok(DrawIntent::Move { delta: typed })
+                }
             }
             DrawIntent::Rotate { base, angle } => {
                 let degrees = self
@@ -380,5 +391,62 @@ impl SessionState {
             y: base.y + dy * factor,
             z: base.z + dz * factor,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect_session(width: f64, height: f64) -> SessionState {
+        let mut session = SessionState::new(DocumentId(1), AppMode::Work);
+        session.force_tool_parameter(ToolParameter::RectWidth, ToolValue::Number(width));
+        session.force_tool_parameter(ToolParameter::RectHeight, ToolValue::Number(height));
+        session
+    }
+
+    #[test]
+    fn a_negative_rect_extent_applies_the_opposite_direction() {
+        let corner = Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let cursor = Point3 {
+            x: 5.0,
+            y: 5.0,
+            z: 0.0,
+        };
+        let typed = |width, height| {
+            rect_session(width, height)
+                .typed_rect_corner(corner, cursor)
+                .expect("a set extent composes")
+        };
+        // Positive extents follow the cursor; negative ones flip that axis.
+        let positive = typed(2.0, 1.0);
+        assert_eq!((positive.x, positive.y), (2.0, 1.0));
+        let negative_width = typed(-2.0, 1.0);
+        assert_eq!((negative_width.x, negative_width.y), (-2.0, 1.0));
+        let negative_height = typed(2.0, -1.0);
+        assert_eq!((negative_height.x, negative_height.y), (2.0, -1.0));
+        // A negative typed value flips the **cursor's** sign too: dragging left
+        // with a positive width builds right, and a negative width builds left.
+        let left = Point3 {
+            x: -5.0,
+            y: 5.0,
+            z: 0.0,
+        };
+        let left_positive = rect_session(2.0, 1.0)
+            .typed_rect_corner(corner, left)
+            .expect("composes");
+        assert_eq!((left_positive.x, left_positive.y), (-2.0, 1.0));
+        let left_negative = rect_session(-2.0, 1.0)
+            .typed_rect_corner(corner, left)
+            .expect("composes");
+        assert_eq!((left_negative.x, left_negative.y), (2.0, 1.0));
+        // Both extents unset leaves the capture to the cursor.
+        assert!(rect_session(0.0, 0.0)
+            .typed_rect_corner(corner, cursor)
+            .is_none());
     }
 }

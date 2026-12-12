@@ -122,9 +122,45 @@ impl ToolParameter {
             (Self::LineAngle, ToolValue::Number(number)) => finite(self, number),
             // RECTANG's typed extents are real distances: `0` is the unset
             // sentinel and a negative value is refused by name.
+            // RECTANG's typed extents are **signed** magnitudes: a negative value
+            // is the documented SketchUp "apply opposite to the indicated
+            // direction" form, so both signs are accepted and `0` stays the unset
+            // sentinel. The composition step folds the sign with the cursor's own
+            // direction.
             (Self::RectWidth, ToolValue::Number(number))
-            | (Self::RectHeight, ToolValue::Number(number))
-            | (Self::CircleRadius, ToolValue::Number(number)) => finite_at_least(self, number, 0.0),
+            | (Self::RectHeight, ToolValue::Number(number)) => finite(self, number),
+            (Self::CircleRadius, ToolValue::Number(number)) => finite_at_least(self, number, 0.0),
+            // CIRCLE's side count: `0` keeps the analytic circle, otherwise an
+            // integer `3..=1024`. `1`/`2`/fractions/NaN are refused by name.
+            (Self::CircleSides, ToolValue::Number(number))
+                if number.is_finite()
+                    && number.fract() == 0.0
+                    && (number == 0.0 || (3.0..=1024.0).contains(&number)) =>
+            {
+                Ok(())
+            }
+            (Self::CircleSides, ToolValue::Number(number)) => Err(CadError::InvalidInput(format!(
+                "tool parameter '{}' must be 0 (analytic circle) or an integer between 3 and 1024, got {number}",
+                self.key()
+            ))),
+            // MOVE array count: `0` off, otherwise an integer 1..=1024.
+            (Self::MoveArrayCount, ToolValue::Number(number))
+                if number.is_finite()
+                    && number.fract() == 0.0
+                    && (number == 0.0 || (1.0..=1024.0).contains(&number)) =>
+            {
+                Ok(())
+            }
+            (Self::MoveArrayCount, ToolValue::Number(number)) => Err(CadError::InvalidInput(
+                format!(
+                    "tool parameter '{}' must be 0 (no array) or an integer between 1 and 1024, got {number}",
+                    self.key()
+                ),
+            )),
+            // MOVE array spacing: 0 external, 1 internal.
+            (Self::MoveArrayMode, ToolValue::Number(number)) => {
+                closed_choice(self, number, &[0.0, 1.0], "0 (external x/*) or 1 (internal /)")
+            }
             // ROTATE's absolute angle: any finite degrees value, no implicit
             // wrap; `0` is the unset sentinel.
             (Self::RotateAngle, ToolValue::Number(number)) => finite(self, number),

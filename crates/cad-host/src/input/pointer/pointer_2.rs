@@ -96,6 +96,7 @@ impl HostCore {
             self.navigation.button.set(button);
             self.navigation.contact_kind.set(Some(kind));
             self.navigation.press_modifiers.set(Some(modifiers));
+            self.navigation.press_control.set(modifiers.control);
             *self.navigation.box_gesture.borrow_mut() = None;
             // A pending click-suppression latch belongs to the previous gesture:
             // its click never arrived (a drag emits no `SelectAt`), so it must

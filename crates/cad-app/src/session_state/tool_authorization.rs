@@ -23,12 +23,16 @@ pub(crate) fn authorizing_commands(parameter: ToolParameter) -> &'static [Comman
         ToolParameter::LineLength | ToolParameter::LineAngle => &[CommandId::CreateLine],
         // RECTANG's typed extents are read by the rectangle create command.
         ToolParameter::RectWidth | ToolParameter::RectHeight => &[CommandId::CreateRectangle],
-        // CIRCLE's typed radius is read by the centre/edge create command.
-        ToolParameter::CircleRadius => &[CommandId::CreateCircle],
+        // CIRCLE's typed radius and side count are read by the centre/edge
+        // create command.
+        ToolParameter::CircleRadius | ToolParameter::CircleSides => &[CommandId::CreateCircle],
         // ROTATE's typed angle is read by the rotate edit command.
         ToolParameter::RotateAngle => &[CommandId::RotateEntities],
-        // MOVE's typed distance is read by the move edit command.
-        ToolParameter::MoveDistance => &[CommandId::MoveEntities],
+        // MOVE's typed distance and its array suffix are read by the move edit
+        // command.
+        ToolParameter::MoveDistance
+        | ToolParameter::MoveArrayCount
+        | ToolParameter::MoveArrayMode => &[CommandId::MoveEntities],
         // SCALE's typed factor is read by the scale edit command.
         ToolParameter::ScaleFactor => &[CommandId::ScaleEntities],
         // OFFSET's typed distance is read by the offset edit command.

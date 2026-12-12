@@ -285,6 +285,11 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // `MAKE2D [view] [CUT <coordinate>] [VISIBLE|HIDDEN|BOTH]`: the
             // hidden-line 2D projection argument form.
             "MAKE2D",
+            // `RECTANG <width>,<height>` (or space-separated): the typed
+            // rectangle extents.
+            "RECTANG",
+            // `SCALE AXES <x> <y> <z>`: per-axis scale of the selection.
+            "SCALE",
             // The 2026-11-12 in-place block-edit option lines.
             "REFSET",
             "REFCLOSE",

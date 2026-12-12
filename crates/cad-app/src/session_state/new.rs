@@ -37,6 +37,8 @@ impl SessionState {
             view_extras: ViewExtras::default(),
             drafting_extras: DraftingExtras::default(),
             modify_options: ModifyOptions::default(),
+            press_pull_copy: false,
+            last_press_pull_distance: None,
 
             tool: ToolState::Idle,
             pending_tool_text: None,
@@ -192,6 +194,17 @@ impl SessionState {
         // captured points still fit; every other parameter is untouched here.
         self.refresh_draw_capture_plan();
         Ok(())
+    }
+
+    /// Record whether the current PressPull pick asked for a face copy (Ctrl).
+    pub fn set_press_pull_copy(&mut self, copy: bool) {
+        self.press_pull_copy = copy;
+    }
+
+    /// Remember the last successful PressPull distance for the double-click
+    /// repeat. The distance is the signed one the command actually applied.
+    pub fn record_press_pull_distance(&mut self, distance: f64) {
+        self.last_press_pull_distance = Some(distance);
     }
 
     /// The last ERASE snapshot, if any (`OOPS`'s whole input).

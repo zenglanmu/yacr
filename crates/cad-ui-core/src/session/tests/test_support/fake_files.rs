@@ -339,6 +339,7 @@ pub(crate) fn probe(kind: InputKind) -> ProbeInput {
         dpr: None,
         button: None,
         shift: None,
+        control: None,
         device: None,
     }
 }

@@ -80,6 +80,12 @@ export function ParameterStepper({ view, onStep }: { readonly view: ToolParamete
     if (result.kind === 'idle') return;
     setDraft(result.draft);
     if (result.kind === 'write') onStep(view.key, result.number);
+    if (result.kind === 'array') {
+      // `3x`/`3*`/`3/` writes the two array parameters; the distance keeps the
+      // cursor-defined value.
+      onStep('moveArrayCount', result.count);
+      onStep('moveArrayMode', result.mode);
+    }
   };
   const onKeyDown = (event: ComposingKeyEvent<HTMLInputElement>): void => {
     // An IME owns its Enter (including the legacy keyCode 229): never commit a

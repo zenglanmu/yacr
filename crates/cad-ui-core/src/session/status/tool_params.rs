@@ -130,12 +130,22 @@ pub struct CadToolParams {
     /// CIRCLE's typed radius in world units, projected only while a CIRCLE
     /// capture is active; `0` keeps the cursor-defined radius (`null` otherwise).
     pub circle_radius: Option<f64>,
+    /// CIRCLE's side count, projected only while a CIRCLE capture is active; `0`
+    /// keeps the analytic circle, `3..=1024` commits a segmented closed polyline
+    /// (`null` otherwise).
+    pub circle_sides: Option<f64>,
     /// ROTATE's typed absolute angle in degrees, projected only while a ROTATE
     /// capture is active; `0` keeps the cursor-defined angle (`null` otherwise).
     pub rotate_angle: Option<f64>,
     /// MOVE's typed distance in world units, projected only while a MOVE capture
     /// is active; `0` keeps the cursor-defined displacement (`null` otherwise).
     pub move_distance: Option<f64>,
+    /// MOVE's array copy count, projected only while a MOVE capture is active;
+    /// `0` is the ordinary in-place move (`null` otherwise).
+    pub move_array_count: Option<f64>,
+    /// MOVE's array spacing mode (`0` external `x`/`*`, `1` internal `/`),
+    /// projected only while a MOVE capture is active (`null` otherwise).
+    pub move_array_mode: Option<f64>,
     /// SCALE's typed factor, projected only while a SCALE capture is active; `0`
     /// keeps the cursor-defined factor (`null` otherwise).
     pub scale_factor: Option<f64>,

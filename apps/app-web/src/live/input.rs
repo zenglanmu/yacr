@@ -148,6 +148,7 @@ impl InputState {
             dpr: None,
             button: None,
             shift: None,
+            control: None,
             device: None,
         })
     }
@@ -173,6 +174,7 @@ pub fn pointer(
         dpr: None,
         button,
         shift: None,
+        control: None,
         device: None,
     }
 }

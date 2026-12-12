@@ -44,6 +44,9 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   // language as `line` so the three read as one family.
   { id: 'XLINE', labelKey: 'draw.kind.xline', icon: 'xline', group: 'draw' },
   { id: 'RAY', labelKey: 'draw.kind.ray', icon: 'ray', group: 'draw' },
+  // ARC2POINT (SketchUp 2 Point Arc) follows the construction pair so the
+  // pre-existing XLINE/RAY "directly after ARC" order stays intact.
+  { id: 'ARC2POINT', labelKey: 'concept.tool.arc_2point', icon: 'arc', group: 'draw' },
   { id: 'PLINE', labelKey: 'draw.kind.polyline', icon: 'polyline', group: 'draw' },
   { id: 'RECTANG', labelKey: 'draw.kind.rectang', icon: 'rectang', group: 'draw' },
   { id: 'RECTANGROTATED', labelKey: 'draw.kind.rectangrotated', icon: 'rectang', group: 'draw' },

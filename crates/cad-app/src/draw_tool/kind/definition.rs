@@ -3,7 +3,6 @@
 //! Split out of `kind.rs` to keep that module inside the code-size limit. The kind
 //! is re-exported by the parent under its original name, so
 //! `crate::draw_tool::DrawToolKind` and the crate-root re-export are unchanged.
-
 /// The drawing/editing operation a tool captures for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DrawToolKind {
@@ -13,6 +12,7 @@ pub enum DrawToolKind {
     Circle,
     /// ARC: three points (start, a point on the arc, end).
     Arc,
+    Arc2Point, // SketchUp 2 Point Arc: start, end, bulge point
     /// PLINE: an open-ended polyline (at least two points, then Enter).
     ///
     /// Deliberate subset (NOT IMPLEMENTED for now, so the honest union of

@@ -70,7 +70,10 @@ test('RECTANG projects its typed width and height in order, with 0 as the unset 
   assert.equal(views[0].typed, true);
   assert.equal(views[1].typed, true);
   assert.deepEqual(view(rect(0, 0)).map(entry => entry.value), [0, 0]);
-  assert.deepEqual(view(rect(-1, 0)).map(entry => entry.key), ['rectHeight']);
+  // A negative extent is SketchUp's "opposite direction" form, so it is a real
+  // offered value (the host accepts any finite signed extent).
+  assert.deepEqual(view(rect(-1, 0)).map(entry => entry.key), ['rectWidth', 'rectHeight']);
+  assert.equal(view(rect(-1, 0))[0].value, -1);
 });
 
 test('CIRCLE projects its typed radius with 0 as the unset sentinel', () => {
@@ -81,6 +84,25 @@ test('CIRCLE projects its typed radius with 0 as the unset sentinel', () => {
   assert.equal(row.typed, true);
   assert.equal(first(circle(0)).value, 0);
   assert.deepEqual(view(circle(-1)), []);
+});
+
+test('CIRCLE projects its side count, where 0 keeps the analytic circle', () => {
+  const circle = (radius, sides) => ({
+    tool: {
+      key: 'draw.circle', points: 1, ready: false,
+      params: { circleRadius: radius, circleSides: sides },
+    },
+  });
+  const views = view(circle(5, 24));
+  assert.deepEqual(views.map(entry => entry.key), ['circleRadius', 'circleSides']);
+  assert.equal(views[1].value, 24);
+  assert.equal(views[1].typed, true);
+  assert.equal(first(circle(5, 0)).key, 'circleRadius');
+  // 1/2 and values past 1024 are outside the host's documented domain, so the
+  // row is not rendered rather than offering a value the host would refuse.
+  for (const sides of [1, 2, 1025, 3.5]) {
+    assert.deepEqual(view(circle(5, sides)).map(entry => entry.key), ['circleRadius'], String(sides));
+  }
 });
 
 test('ROTATE projects its typed absolute angle with 0 as the unset sentinel', () => {
@@ -101,6 +123,39 @@ test('MOVE projects its typed distance with 0 as the unset sentinel', () => {
   assert.equal(row.typed, true);
   assert.equal(first(move(0)).value, 0);
   assert.deepEqual(view(move(-1)), []);
+});
+
+test('MOVE projects the array count/mode, with 0 as the no-array sentinel', () => {
+  const move = (distance, count, mode) => ({
+    tool: {
+      key: 'draw.move', points: 1, ready: false,
+      params: { moveDistance: distance, moveArrayCount: count, moveArrayMode: mode },
+    },
+  });
+  const views = view(move(12.5, 3, 0));
+  assert.deepEqual(views.map(entry => entry.key), ['moveDistance', 'moveArrayCount', 'moveArrayMode']);
+  assert.equal(views[1].value, 3);
+  assert.equal(views[2].value, 0);
+  // Count 0 is the ordinary in-place move; 1.5/1025 are outside the domain.
+  assert.deepEqual(view(move(0, 0, 0)).map(entry => entry.key), ['moveDistance', 'moveArrayCount', 'moveArrayMode']);
+  for (const count of [1.5, 1025, -1]) {
+    assert.deepEqual(view(move(0, count, 0)).map(entry => entry.key), ['moveDistance', 'moveArrayMode']);
+  }
+  assert.deepEqual(view(move(0, 3, 2)).map(entry => entry.key), ['moveDistance', 'moveArrayCount']);
+});
+
+test('a MOVE array suffix writes the count and mode, not the distance', () => {
+  const commit = raw =>
+    commitToolParameterDraft('moveDistance', typeToolParameterDraft(NO_TOOL_PARAMETER_DRAFT, raw));
+  assert.deepEqual(commit('3x'), {
+    kind: 'array', count: 3, mode: 0, draft: NO_TOOL_PARAMETER_DRAFT,
+  });
+  assert.equal(commit('3*').mode, 0);
+  assert.equal(commit('3/').mode, 1);
+  assert.equal(commit('3/').count, 3);
+  for (const raw of ['0x', '1025x', '3y', 'x']) {
+    assert.notEqual(commit(raw).kind, 'array', raw);
+  }
 });
 
 test('SCALE projects its typed factor with 0 as the unset sentinel', () => {
@@ -262,13 +317,14 @@ test('the per-tool map and the spec table stay consistent', () => {
   assert.deepEqual(Object.keys(TOOL_PARAMETER_SPECS).sort(), [
     'alignPairs', 'alignScale', 'arrayColumnSpacing', 'arrayColumns', 'arrayFillAngle', 'arrayItems',
     'arrayRotateItems', 'arrayRowSpacing', 'arrayRows', 'breakFirstPoint', 'chamferDistanceA',
-    'chamferDistanceB', 'circleRadius', 'datumAxisAxis', 'datumAxisOffset', 'datumPlaneAxis',
+    'chamferDistanceB', 'circleRadius', 'circleSides', 'datumAxisAxis', 'datumAxisOffset', 'datumPlaneAxis',
     'datumPlaneOffset', 'dimRotation', 'divideAlignBlock', 'divideSegments',
     'divideUseBlock', 'draftCheckAxis', 'draftCheckMinAngle', 'explodeDistance', 'extrudeDistance',
     'filletRadius', 'hatchAngle',
     'hatchDouble', 'hatchGradientAngle', 'hatchGradientColorA', 'hatchGradientColorB',
     'hatchGradientKind', 'hatchPattern', 'hatchPatternType', 'hatchSpacing', 'hatchStyle',
-    'lengthenMode', 'lengthenValue', 'lineAngle', 'lineLength', 'moveDistance', 'mtextAttachment',
+    'lengthenMode', 'lengthenValue', 'lineAngle', 'lineLength', 'moveArrayCount',
+    'moveArrayMode', 'moveDistance', 'mtextAttachment',
     'offsetDistance', 'polygonSides', 'polylineWidth', 'pressPullDistance', 'rectHeight', 'rectWidth',
     'revolveAngle', 'revolveAxis', 'rotateAngle', 'scaleFactor', 'scaleTextFactor',
     'stretchWindow', 'sweepTwist', 'sweepTwistLaw', 'textHeight', 'textRotation', 'thickenDistance',

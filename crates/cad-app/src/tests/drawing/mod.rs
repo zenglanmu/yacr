@@ -291,12 +291,16 @@ fn line_and_opaque_app() -> Application {
 
 mod align;
 mod annot_batch;
+mod arc_2point;
 mod arc_extend;
 mod array;
 mod array_router;
 mod arraypath;
 mod arraypath_positions;
+mod circle_sides;
 mod groups;
+mod move_array;
+mod scale_axes;
 // The dynamic PSet property write path (`bim.pset.{set}.{prop}`).
 mod bim_properties;
 mod block_define;

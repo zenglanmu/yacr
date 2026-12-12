@@ -17,7 +17,7 @@ export const CONCEPT_SHORTCUTS: Readonly<Record<string, string>> = Object.freeze
   l: 'LINE',
   r: 'RECTANG',
   c: 'CIRCLE',
-  a: 'ARC',
+  a: 'ARC2POINT',
   m: 'MOVE',
   p: 'PRESSPULL',
   q: 'ROTATE',

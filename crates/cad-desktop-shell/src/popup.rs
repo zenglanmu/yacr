@@ -195,6 +195,7 @@ mod tests {
             dpr: None,
             button: None,
             shift: None,
+            control: None,
             device: None,
         }
     }

@@ -28,6 +28,7 @@ impl CommandId {
                 | Self::CreateCircleDiameter
                 | Self::CreateCircleTtr
                 | Self::CreateArc
+                | Self::CreateArc2Point
                 | Self::CreatePolyline
                 | Self::Wipeout
                 | Self::CreateRectangle
@@ -81,6 +82,7 @@ impl CommandId {
                 | Self::Gradient
                 | Self::HatchEdit
                 | Self::MoveEntities
+                | Self::MoveArray
                 | Self::TrimEntity
                 | Self::ExtendEntity
                 | Self::Break
@@ -103,6 +105,7 @@ impl CommandId {
                 | Self::CopyEntities
                 | Self::RotateEntities
                 | Self::ScaleEntities
+                | Self::ScaleAxes
                 | Self::MirrorEntities
                 | Self::CutToClipboard
                 // `COPYBASE` is deliberately **absent**: it is a read-only capture

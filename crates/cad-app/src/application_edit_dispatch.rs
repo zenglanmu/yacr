@@ -23,6 +23,7 @@ impl Application {
             | CommandId::CreateCircleDiameter
             | CommandId::CreateCircleTtr
             | CommandId::CreateArc
+            | CommandId::CreateArc2Point
             | CommandId::CreateXLine
             | CommandId::CreateRay
             | CommandId::CreatePolyline
@@ -58,6 +59,7 @@ impl Application {
             | CommandId::Gradient
             | CommandId::HatchEdit
             | CommandId::MoveEntities
+            | CommandId::MoveArray
             | CommandId::TrimEntity
             | CommandId::ExtendEntity
             | CommandId::Break
@@ -91,6 +93,7 @@ impl Application {
             | CommandId::CopyEntities
             | CommandId::RotateEntities
             | CommandId::ScaleEntities
+            | CommandId::ScaleAxes
             | CommandId::MirrorEntities
             | CommandId::CopyToClipboard
             | CommandId::CutToClipboard

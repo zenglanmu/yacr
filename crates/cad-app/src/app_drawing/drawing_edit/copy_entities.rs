@@ -151,6 +151,156 @@ impl Application {
         })
     }
 
+    /// `MOVE` array (`3x`/`3*`/`3/`): leave the original and create `count`
+    /// translated copies in one transaction / one undo step.
+    ///
+    /// * `mode == 0` (external, `x`/`*`): copy `i` is at `delta * i` for
+    ///   `i = 1..=count`.
+    /// * `mode == 1` (internal, `/`): copy `i` is at `delta * i / count`, so the
+    ///   last copy lands on the moved position and the others divide the span.
+    ///
+    /// The original selection is not moved. Every copy goes through the same
+    /// `transform_geometry`/`resolve_selection` funnel as COPY, so an
+    /// untransformable kind refuses the whole command.
+    pub(crate) fn move_array(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::MoveArray {
+            refs,
+            delta,
+            count,
+            mode,
+        } = &command.payload
+        else {
+            return Err(CadError::InvalidInput(
+                "MoveArray needs a MoveArray { refs, delta, count, mode } payload".into(),
+            ));
+        };
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(
+                "MOVE array needs at least one selected reference".into(),
+            ));
+        }
+        if !is_finite_point(*delta) {
+            return Err(CadError::InvalidInput(
+                "MOVE array delta must be finite".into(),
+            ));
+        }
+        if *count == 0 || *count > 1024 {
+            return Err(CadError::InvalidInput(format!(
+                "MOVE array count must be 1..=1024, got {count}"
+            )));
+        }
+        if *mode > 1 {
+            return Err(CadError::InvalidInput(format!(
+                "MOVE array mode must be 0 (external) or 1 (internal), got {mode}"
+            )));
+        }
+        let document_id = command.document;
+        let document = self
+            .workspace
+            .documents
+            .get_mut(&document_id)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        let mut candidate = document.drawing.as_ref().clone();
+        let drawing = &mut candidate;
+        let (sources, mut diagnostics) = Self::resolve_selection(
+            drawing,
+            document_id,
+            refs,
+            "copy",
+            "CopyEntities",
+            "复制",
+            false,
+        )?;
+        let base_order = drawing
+            .model_space()
+            .iter()
+            .map(|entity| entity.draw_order)
+            .max()
+            .map(|order| order.saturating_add(1))
+            .unwrap_or(0);
+        let mut copies: Vec<(EntityId, DbEntity)> = Vec::new();
+        for index in 1..=*count {
+            let factor = if *mode == 1 {
+                index as f64 / *count as f64
+            } else {
+                index as f64
+            };
+            let translation = Transform3::translation(Point3 {
+                x: delta.x * factor,
+                y: delta.y * factor,
+                z: delta.z * factor,
+            });
+            for source in &sources {
+                let geometry =
+                    transform_geometry(&source.geometry, &translation).map_err(|error| {
+                        CadError::Unsupported(format!(
+                            "MOVE array cannot transform {}: {error}",
+                            geometry_kind(&source.geometry)
+                        ))
+                    })?;
+                let new_id = drawing.allocate_entity_id();
+                let copy = DbEntity {
+                    object: cad_db::DbObject {
+                        id: ObjectId(new_id.0),
+                        type_key: source.object.type_key.clone(),
+                        revision: Revision(0),
+                        source_handle: None,
+                    },
+                    id: new_id,
+                    layer: source.layer,
+                    space: source.space.clone(),
+                    geometry,
+                    draw_order: base_order.saturating_add(copies.len() as i64),
+                };
+                copies.push((new_id, copy));
+            }
+        }
+        let transaction = next_transaction_id();
+        let change_set = {
+            let mut staged = drawing.begin_drawing_transaction("move array", transaction)?;
+            for (_, copy) in &copies {
+                staged.insert_entity(copy.clone())?;
+            }
+            staged.commit()?
+        };
+        let patches: Vec<DrawingPatch> = copies
+            .iter()
+            .map(|(id, copy)| drawing_patch(*id, None, Some(copy.clone())))
+            .collect();
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord::entity_only(change_set.transaction, "move array", patches),
+        )?;
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "drawing.move_array".into(),
+            message: format!(
+                "MOVE array: created {count} cop{} ({}) from the selection; the original is \
+                 unchanged",
+                if *count == 1 { "y" } else { "ies" },
+                if *mode == 1 {
+                    "internal /"
+                } else {
+                    "external x/*"
+                }
+            ),
+        });
+        // The suffix is one-shot: the next MOVE is the ordinary in-place move.
+        let _ = session.set_tool_parameter(ToolParameter::MoveArrayCount, ToolValue::Number(0.0));
+        Ok(CommandOutcome {
+            objects: copies.iter().map(|(id, _)| ObjectId(id.0)).collect(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics,
+            measurement: None,
+            point_report: None,
+        })
+    }
+
     /// Rotate the current selection about `base` by `angle` radians (XY, +Z).
     ///
     /// The transform is a proper rotation (positive determinant), so circles,
@@ -211,6 +361,62 @@ impl Application {
             "scale entities",
             "scale",
             "ScaleEntities",
+            "SCALE",
+            "缩放",
+        )
+    }
+
+    /// `SCALE AXES <x> <y> <z>`: per-axis scale about the selection bounds centre.
+    ///
+    /// The three factors are positive and finite. The affine transform is exact
+    /// for the kinds the geometry layer can carry (lines, straight polylines,
+    /// points, meshes and body display caches); a circle/arc/ellipse (or a
+    /// bulged polyline) is refused by name because a similarity-only stored
+    /// representation has no honest non-uniform image here. An exact B-rep keeps
+    /// its display mapped and its exact claim is downgraded to `Unavailable` with
+    /// `body.nonuniform_scale`, never silently baked.
+    pub(crate) fn scale_axes(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::ScaleAxes { refs, factors } = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "ScaleAxes needs a ScaleAxes { refs, factors } payload".into(),
+            ));
+        };
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(
+                "SCALE AXES needs at least one selected entity".into(),
+            ));
+        }
+        for factor in factors {
+            if !factor.is_finite() || *factor <= 0.0 {
+                return Err(CadError::InvalidInput(format!(
+                    "SCALE AXES factors must be positive and finite, got {factor}"
+                )));
+            }
+        }
+        let (min, max) = self.selected_object_bounds(session, command)?;
+        let base = Point3 {
+            x: (min.x + max.x) / 2.0,
+            y: (min.y + max.y) / 2.0,
+            z: (min.z + max.z) / 2.0,
+        };
+        let components = [base.x, base.y, base.z];
+        let mut matrix = Transform3::identity().matrix;
+        for (axis, factor) in factors.iter().enumerate() {
+            matrix[axis][axis] = *factor;
+            matrix[axis][3] = components[axis] * (1.0 - *factor);
+        }
+        let transform = Transform3 { matrix };
+        self.transform_selection(
+            command,
+            refs,
+            &transform,
+            "scale axes",
+            "scale",
+            "ScaleAxes",
             "SCALE",
             "缩放",
         )

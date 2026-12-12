@@ -97,6 +97,90 @@ impl Application {
         self.commit_new_entity(session, command, geometry, "create arc")
     }
 
+    /// `ARC2POINT`: SketchUp's 2 Point Arc.
+    ///
+    /// Payload is `Points([start, end, bulge])`. The first two picks are the
+    /// chord; the third sets the bulge as its **perpendicular distance** from the
+    /// chord (the work-plane left normal, `+Z × chord`). The on-arc midpoint is
+    /// `chord_midpoint + left_normal * sagitta`, then the same circumcircle
+    /// construction [`Self::create_arc`] uses builds the stored `Arc`. A
+    /// non-finite triple, a zero chord, a zero sagitta (the third pick on the
+    /// chord) or a degenerate circumcircle is refused by name before any write.
+    pub(crate) fn create_arc_2point(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Points(points) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "ARC2POINT needs a Points([start, end, bulge]) payload".into(),
+            ));
+        };
+        if points.len() != 3 {
+            return Err(CadError::InvalidInput(format!(
+                "arc2point.degenerate: ARC2POINT takes exactly three picks (start, end, bulge), \
+                 got {}",
+                points.len()
+            )));
+        }
+        let start = points[0];
+        let end = points[1];
+        let bulge = points[2];
+        if !is_finite_point(start) || !is_finite_point(end) || !is_finite_point(bulge) {
+            return Err(CadError::InvalidInput(
+                "arc2point.degenerate: the three picks must be finite".into(),
+            ));
+        }
+        let chord_x = end.x - start.x;
+        let chord_y = end.y - start.y;
+        let chord_z = end.z - start.z;
+        let chord = (chord_x * chord_x + chord_y * chord_y + chord_z * chord_z).sqrt();
+        if !chord.is_finite() || chord <= 1e-9 {
+            return Err(CadError::InvalidInput(
+                "arc2point.degenerate: the two endpoints must be distinct".into(),
+            ));
+        }
+        // Work-plane left normal: +Z × chord direction, so a bulge above the
+        // chord bows the arc that way.
+        let unit_x = chord_x / chord;
+        let unit_y = chord_y / chord;
+        let perp_x = -unit_y;
+        let perp_y = unit_x;
+        let mid = Point3 {
+            x: (start.x + end.x) / 2.0,
+            y: (start.y + end.y) / 2.0,
+            z: (start.z + end.z) / 2.0,
+        };
+        let sagitta = (bulge.x - mid.x) * perp_x + (bulge.y - mid.y) * perp_y;
+        if !sagitta.is_finite() || sagitta.abs() <= 1e-9 {
+            return Err(CadError::InvalidInput(
+                "arc2point.degenerate: the third pick lies on the chord, so the arc has no bulge"
+                    .into(),
+            ));
+        }
+        let through = Point3 {
+            x: mid.x + perp_x * sagitta,
+            y: mid.y + perp_y * sagitta,
+            z: mid.z,
+        };
+        // The same circumcircle source ARC uses, so the two tools cannot disagree
+        // about the arc through the same start, midpoint and end.
+        let parameters = crate::draw_tool::arc_parameters(start, through, end)
+            .map_err(|error| CadError::InvalidInput(format!("arc2point.degenerate: {error}")))?;
+        let geometry = SemanticGeometry::Arc {
+            center: parameters.center,
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius: parameters.radius,
+            start: parameters.start,
+            sweep: parameters.sweep,
+        };
+        self.commit_new_entity(session, command, geometry, "create 2 point arc")
+    }
+
     /// Insert an LWPOLYLINE through the payload points into model space.
     ///
     /// The click-capture payload `Points(points)` authors an **open, straight-segment**

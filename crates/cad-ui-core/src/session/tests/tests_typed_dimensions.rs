@@ -324,3 +324,95 @@ fn extrude_distance_is_projected_only_while_extrude_is_active() {
     let json = serde_json::to_value(&tool).expect("CadTool serializes");
     assert_eq!(json["params"]["extrudeDistance"], serde_json::Value::Null);
 }
+
+#[test]
+fn the_typed_rectang_line_sets_both_extents_and_starts_the_tool() {
+    // The comma form is the official SketchUp Measurements spelling; the
+    // space-separated form is the same two-value grammar.
+    for line in ["RECTANG 20,40", "RECTANG 20 40"] {
+        let session = fresh_session();
+        session.command(line).expect("the typed line is admitted");
+        let tool = session
+            .snapshot(None, None, 0)
+            .tool
+            .expect("the rectangle capture starts");
+        assert_eq!(tool.key, "draw.rectang", "{line}");
+        assert_eq!(tool.params.rect_width, Some(20.0), "{line}");
+        assert_eq!(tool.params.rect_height, Some(40.0), "{line}");
+    }
+    // A negative extent is the documented opposite-direction form.
+    let session = fresh_session();
+    session
+        .command("RECTANG -20,40")
+        .expect("a negative extent is admitted");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("the rectangle capture starts");
+    assert_eq!(tool.params.rect_width, Some(-20.0));
+    assert_eq!(tool.params.rect_height, Some(40.0));
+    // A malformed pair is refused and arms no tool.
+    for line in ["RECTANG 20", "RECTANG a,40", "RECTANG 20,40,60"] {
+        let session = fresh_session();
+        assert!(session.command(line).is_err(), "{line}");
+        assert!(session.snapshot(None, None, 0).tool.is_none(), "{line}");
+    }
+}
+
+#[test]
+fn the_typed_scale_axes_line_is_admitted_and_refuses_an_empty_selection() {
+    let session = fresh_session();
+    let error = session.command("SCALE AXES 2 1 1").unwrap_err();
+    assert!(error.contains("scale.selection"), "{error}");
+    // The `AXES` keyword is required; a malformed or non-positive factor is
+    // refused before the command path.
+    for line in [
+        "SCALE AXES 2 1",
+        "SCALE AXES 0 1 1",
+        "SCALE AXES a 1 1",
+        "SCALE 2 1 1",
+    ] {
+        assert!(session.command(line).is_err(), "{line}");
+    }
+}
+
+#[test]
+fn circle_sides_are_projected_only_while_circle_is_active() {
+    let session = fresh_session();
+    session.command("CIRCLE").expect("CIRCLE is admitted");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("CIRCLE is active");
+    assert_eq!(tool.key, "draw.circle");
+    assert_eq!(tool.params.circle_sides, Some(0.0));
+
+    session
+        .set_tool_parameter(ToolParameter::CircleSides, ToolValue::Number(24.0))
+        .expect("24 sides is a legal count");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("CIRCLE is still active");
+    assert_eq!(tool.params.circle_sides, Some(24.0));
+    let json = serde_json::to_value(&tool).expect("CadTool serializes");
+    assert_eq!(json["params"]["circleSides"], serde_json::json!(24.0));
+
+    // 1/2 are not a closed ring; 3 is the documented minimum.
+    assert!(session
+        .set_tool_parameter(ToolParameter::CircleSides, ToolValue::Number(1.0))
+        .is_err());
+    assert!(session
+        .set_tool_parameter(ToolParameter::CircleSides, ToolValue::Number(2.0))
+        .is_err());
+    assert!(session
+        .set_tool_parameter(ToolParameter::CircleSides, ToolValue::Number(3.0))
+        .is_ok());
+
+    let line = fresh_session();
+    line.command("LINE").expect("LINE is admitted");
+    let tool = line.snapshot(None, None, 0).tool.expect("LINE is active");
+    assert_eq!(tool.params.circle_sides, None);
+    let json = serde_json::to_value(&tool).expect("CadTool serializes");
+    assert_eq!(json["params"]["circleSides"], serde_json::Value::Null);
+}

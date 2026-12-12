@@ -66,6 +66,35 @@ test('the domain tables name the reference-profile additions, and DATUMPLANE ove
   assert.ok(Object.isFrozen(DOMAIN_COMMANDS));
 });
 
+test('every concept-owned selector is concept-only (WALK also belongs to BIM)', () => {
+  // The table itself is the list; iterating it means a newly appended concept
+  // command cannot ship without the domain gate noticing. `WALK` is the one
+  // documented overlap (BIM's walkthrough and SketchUp's Walk are the same
+  // selector), so it is the only row allowed to resolve into another profile.
+  const concept = DOMAIN_COMMANDS.concept;
+  assert.ok(concept.size >= 20, `the concept table lost rows: ${concept.size}`);
+  for (const command of concept) {
+    assert.ok(commandOwnerDomains(command).includes('concept'), command);
+    assert.equal(commandAllowedInDomain(command, 'concept'), true, command);
+    assert.equal(commandAllowedInDomain(command, 'cad2d'), false, `${command} must not run in cad2d`);
+    if (command !== 'WALK') {
+      assert.equal(commandAllowedInDomain(command, 'bim'), false, `${command} must not run in bim`);
+      assert.equal(commandAllowedInDomain(command, 'mechanical'), false, `${command} must not run in mechanical`);
+      assert.deepEqual(commandOwnerDomains(command), ['concept'], command);
+    }
+  }
+  assert.deepEqual(commandOwnerDomains('WALK'), ['bim', 'concept']);
+  // The multi-word concept selectors keep their exact key rather than being
+  // split into a shared base (`CAMERA` stays shared; only `CAMERA TWO-POINT`
+  // is concept-owned).
+  for (const command of ['CAMERA TWO-POINT', 'CAMERA WALK', 'DIST GUIDE', 'PROTRACTOR GUIDE']) {
+    assert.deepEqual(commandOwnerDomains(command), ['concept'], command);
+  }
+  assert.deepEqual(commandOwnerDomains('CAMERA'), []);
+  assert.deepEqual(commandOwnerDomains('DIST'), []);
+  assert.deepEqual(commandOwnerDomains('PROTRACTOR'), ['concept']);
+});
+
 test('an alias inherits its target domain', () => {
   setCommandAliases([{ alias: 'ZZWALL', command: 'WALL' }]);
   assert.deepEqual(commandOwnerDomains('ZZWALL'), ['bim']);

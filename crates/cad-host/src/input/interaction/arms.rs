@@ -133,6 +133,11 @@ impl HostCore {
                 }
                 InteractionOutcome::CursorCleared
             }
+            InteractionRequest::RepeatPressPull { point } => {
+                self.repeat_press_pull(point)?;
+                *scope = DirtyScope::Full;
+                InteractionOutcome::Confirmed
+            }
             InteractionRequest::CapturePoint(point) => {
                 // CHAMFEREDGE's one step is a **pixel** pick: the seed is the
                 // hit point the pick funnel resolved, never a work-plane

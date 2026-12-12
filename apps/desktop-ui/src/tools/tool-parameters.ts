@@ -132,7 +132,17 @@ export type ToolParameterDraftCommit =
   /** Refused before dispatch: the draft keeps the text and names the message. */
   | { readonly kind: 'refused'; readonly draft: ToolParameterDraft }
   /** Accepted by the parameter's own guard: the caller dispatches `number`. */
-  | { readonly kind: 'write'; readonly number: number; readonly draft: ToolParameterDraft };
+  | { readonly kind: 'write'; readonly number: number; readonly draft: ToolParameterDraft }
+  /**
+   * The MOVE array suffix (`3x`/`3*`/`3/`): the caller writes the two array
+   * parameters (`moveArrayCount`/`moveArrayMode`), not the distance itself.
+   */
+  | {
+    readonly kind: 'array';
+    readonly count: number;
+    readonly mode: number;
+    readonly draft: ToolParameterDraft;
+  };
 
 // A plain decimal (optionally signed, optionally with an exponent) and nothing
 // else. This is the field's **syntax**, not its range: `1.75` and `2` parse, an
@@ -156,6 +166,22 @@ export function commitToolParameterDraft(
 ): ToolParameterDraftCommit {
   const raw = typeof draft?.text === 'string' ? draft.text.trim() : null;
   if (raw === null) return { kind: 'idle' };
+  // MOVE's official `3x` / `3*` / `3/` array suffix is a composite input: it
+  // writes the copy count and the spacing mode, never the distance itself.
+  if (key === 'moveDistance') {
+    const array = /^(\d+)([x*/])$/.exec(raw);
+    if (array !== null) {
+      const count = Number(array[1]);
+      if (Number.isSafeInteger(count) && count >= 1 && count <= 1024) {
+        return {
+          kind: 'array',
+          count,
+          mode: array[2] === '/' ? 1 : 0,
+          draft: NO_TOOL_PARAMETER_DRAFT,
+        };
+      }
+    }
+  }
   const spec = TOOL_PARAMETER_SPECS[key];
   const number = DECIMAL_TEXT.test(raw) ? Number(raw) : Number.NaN;
   if (!spec || spec.kind !== 'number' || !spec.offered(number)) {

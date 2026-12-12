@@ -387,4 +387,15 @@ pub enum ToolParameter {
     /// SWEEP twist distribution: a closed set — `0` linear (constant per unit
     /// length), `1` equal twist per path segment, `2` eased smoothstep.
     SweepTwistLaw,
+    /// CIRCLE's side count. `0` keeps the analytic circle (the renderer's own
+    /// tessellation); `3..=1024` stores a **segmented** closed polyline instead,
+    /// matching SketchUp's segmented circle. `1`/`2` are refused (a side count
+    /// below three is not a closed ring).
+    CircleSides,
+    /// MOVE array copy count (`3x`/`3*`/`3/`). `0` keeps the ordinary in-place
+    /// move; `1..=1024` creates that many copies and leaves the original.
+    MoveArrayCount,
+    /// MOVE array spacing: `0` external (`x`/`*`, spacing = the move delta) or
+    /// `1` internal (`/`, copies evenly between the original and the first copy).
+    MoveArrayMode,
 }

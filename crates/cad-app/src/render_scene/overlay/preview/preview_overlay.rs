@@ -70,6 +70,15 @@ pub fn draw_preview_overlay(
             let chain = preview_chain(&preview.points, preview.cursor);
             (chain.len() >= 2).then_some(chain)
         }),
+        // ARC2POINT: the first two picks are the chord and the live cursor is the
+        // bulge point; the preview synthesises the same on-arc midpoint the
+        // commit uses, then draws the shared arc tessellation.
+        DrawToolKind::Arc2Point => {
+            arc_two_point_points(&preview.points, preview.cursor).or_else(|| {
+                let chain = preview_chain(&preview.points, preview.cursor);
+                (chain.len() >= 2).then_some(chain)
+            })
+        }
         // RECTANG: the live rectangle outline between the captured first corner
         // and the cursor (the second corner). Uses the same `DrawPreview` points +
         // cursor plumbing as the chain and circle previews, so no new overlay
@@ -303,6 +312,45 @@ pub fn draw_preview_overlay(
 ///
 /// Returns `None` (so the caller falls back to the rubber-band chain) while fewer
 /// than three points are known or when the three are collinear.
+/// The `ARC2POINT` preview: start, end and the bulge cursor.
+///
+/// The first two picks are the chord; the cursor's perpendicular distance from
+/// the chord is the sagitta, so the on-arc midpoint is the chord midpoint offset
+/// by that distance along the work-plane left normal. The shared [`arc_points`]
+/// tessellation then draws it. `None` while the pair/cursor is missing, the chord
+/// is degenerate or the bulge is on the chord, so the caller falls back to the
+/// rubber-band chain.
+pub(crate) fn arc_two_point_points(
+    points: &[Point3],
+    cursor: Option<Point3>,
+) -> Option<Vec<Point3>> {
+    let start = *points.first()?;
+    let end = *points.get(1)?;
+    let bulge = cursor?;
+    let chord_x = end.x - start.x;
+    let chord_y = end.y - start.y;
+    let chord = chord_x.hypot(chord_y);
+    if !chord.is_finite() || chord <= 1e-9 {
+        return None;
+    }
+    let unit_x = chord_x / chord;
+    let unit_y = chord_y / chord;
+    let perp_x = -unit_y;
+    let perp_y = unit_x;
+    let mid_x = (start.x + end.x) / 2.0;
+    let mid_y = (start.y + end.y) / 2.0;
+    let sagitta = (bulge.x - mid_x) * perp_x + (bulge.y - mid_y) * perp_y;
+    if !sagitta.is_finite() || sagitta.abs() <= 1e-9 {
+        return None;
+    }
+    let through = Point3 {
+        x: mid_x + perp_x * sagitta,
+        y: mid_y + perp_y * sagitta,
+        z: (start.z + end.z) / 2.0,
+    };
+    arc_points(&[start, through, end], None)
+}
+
 pub(crate) fn arc_points(points: &[Point3], cursor: Option<Point3>) -> Option<Vec<Point3>> {
     let (start, through, end) = match points {
         [a, b, c, ..] => (*a, *b, *c),

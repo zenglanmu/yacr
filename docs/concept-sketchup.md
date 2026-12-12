@@ -30,7 +30,7 @@
 | `pending` | 0 | 0.0% |
 | 合计 | 69 | 100% |
 
-- 69 个 toolbar 单元里已无 `pending`；**菜单仍有 7 个 pending 行**（HIDDENGEOMETRY、ARC2POINT、ARC3POINT、MATCHPHOTO、OUTLINER、EXTENSIONWAREHOUSE、SHORTCUTS），它们不计入这个分母。其中 MATCHPHOTO 与 OUTLINER 已有真实面板/命令，菜单行仍是 pending，属于**待收敛的入口不一致**，不是已完成的功能。
+- 69 个 toolbar 单元里已无 `pending`；**菜单仍有 5 个 pending 行**（HIDDENGEOMETRY、MATCHPHOTO、OUTLINER、EXTENSIONWAREHOUSE、SHORTCUTS），它们不计入这个分母。其中 MATCHPHOTO 与 OUTLINER 已有真实面板/命令，菜单行仍是 pending，属于**待收敛的入口不一致**，不是已完成的功能。`ARC2POINT`/`ARC3POINT` 已接线（2026-12-12），官方 `A` 现在映射到 2 点弧。
 - **50% 线已满足**（53/69 = 76.8%）；`full` + `partial` = 69/69 = 100% 有真实命令（其中 `full` 仍只有 53/69 = 76.8%；`partial` 不是验收，见各行的边界）；工具层不再有 `pending`。
 - `full` 的主体仍是二维制图/编辑/导航/文件命令；SketchUp 特有的网格核心已完成布尔/修复：
   `UNION`/`SUBTRACT`/`INTERSECT` 现在同时接受精确 `Body3d{Solid,Exact}` 与闭合网格
@@ -222,12 +222,12 @@
 | Select | `SELECT` | full | 选择/框选；子元素选择受各命令模型限制 |
 | Eraser | `ERASE` | partial | 删除整实体；选中网格面（`Mesh.face_sources` key）时删除该面的全部三角形，网格行与其余面保留；选中 `mesh:edge:` 边时：边界边带走其一个面，两个共面面共享边则合并成一个 key（三角形全保留，保留较大区域的身份），非共面/面内部对角线/非流形/未知边按名拒绝。一次命令只改一条边（`mesh.erase_edge_one_at_a_time`），边/面混选 `mesh.erase_mixed_sub_elements`；一次事务/一步撤销，提交后清空选择；擦掉最后一个面按 `mesh.erase_last_face` 拒绝（本层无独立边几何）；面选择与整实体选择混合按 `mesh.erase_mixed_selection` 拒绝（ADR-0106） |
 | Line | `LINE` | full | CAD 线；**概念域**绘制点会推断所在网格面平面（sticky on-face）并吸附网格顶点/特征边中点；新线穿过已有共面 `LINE` 时把被穿过的线在交点分成两段（`sticky.line_split`），穿过闭合网格特征边时在该边插入顶点并扇开相邻三角形（`mesh.edge_split`，闭合类别不变）；在闭合网格的平行平面面上画线时把该面切成两个源面（新增边界顶点与相邻三角形一致化，派生 key，网格仍闭合；切分是第二个事务，线实体不并入网格；每条线只切一个面，其它域与精确实体不切）；**闭合共面 LINE 环**在最后一条线提交后自动建一个开放面行（稳定 `loop:face:<hash>` key，可选中/涂刷，Entity Info 显示 1 个面；第二个事务，环线保持独立，开放面仍不能推拉） |
-| Arc | `ARC` | full | 三点/起点-圆心-端点等既有 ARC 形式 |
-| Rectangle | `RECTANG` | full | |
+| Arc | `ARC` / `ARC2POINT` | full | 官方 `A` = 2 点弧：起点、终点、bulge 点（弦垂距即拱高），经同一 `arc_parameters` 写 `AcDbArc`；3 点形式仍是 `ARC`/`ARC3POINT` |
+| Rectangle | `RECTANG` | full | 两角捕获；Measurements 的 `rectWidth`/`rectHeight` 为有符号值（负值按相反方向），命令线 `RECTANG W,H`/`RECTANG W H` 写同两个参数 |
 | Offset | `OFFSET` | full | 二维偏移；网格面偏移未实现 |
-| Move | `MOVE` | full | 实体移动；面/边级跟随推拉未实现 |
+| Move | `MOVE` | full | 实体移动；距离框的 `3x`/`3*`/`3/` 生成外部/内部数组（原对象保留，一次撤销）；面/边级跟随推拉未实现 |
 | Rotate | `ROTATE` | full | |
-| Scale | `SCALE` | full | |
+| Scale | `SCALE` | full | `SCALE AXES <x> <y> <z>` 绕选择包围盒中心逐轴缩放；圆/弧/椭圆按名拒绝非均匀像，精确 B-rep 的 exact 声明降级为 `body.nonuniform_scale` |
 | Mirror | `MIRROR` | partial | 是 CAD 镜像，不是 SketchUp 的 Flip 语义 |
 | Tape Measure | `DIST` | partial | 距离 + `DIST GUIDE`（完成两点后写一条持久构造参考线，`tables/guides.json`）；`GUIDE POINT <x> <y> <z>` 创建点标记，`GUIDE DELETE <n>` 单条删除，`GUIDE LIST`/`CLEAR` 管理；无偏移/延伸/多次复制模式 |
 | Paint Bucket | `MATERIALS` | partial | `MATERIALS` 是只读材质报告（文档材质 + 内置调色板），托盘的 Materials 面板是真实色块调色板，点击 dispatch `PAINT <名称>` 涂**当前选择**；没有“点一个面涂一个面”的拾取，材质行可引用已导入纹理（`MATERIAL <name> TEXTURE <key\|NONE>`，ADR-0112）但**没有独立纹理文件导入/UV 投影工具**，也没有 INSERT 级联（ADR-0062） |
@@ -241,22 +241,22 @@
 |---|---|---|---|
 | Line | `LINE` | full | 同上（概念域的面上画线切分面，见 ADR-0107；闭合共面 LINE 环建开放面，见 ADR-0108） |
 | Freehand | `SKETCH` | partial | 真实拖拽工具（概念域工具栏/菜单不再 pending）+ `SKETCH` 命令：按下开始采样、移动追加（2 px 步长、1024 上限）、松开提交**一条开放 LWPOLYLINE**（一次事务/一步撤销，不闭合/不拟合）；点击未拖动 `sketch.too_few_points`、3D 视图 `sketch.requires_plan_view`；无压感/曲线拟合/自动切面 |
-| Rectangle | `RECTANG` | full | |
+| Rectangle | `RECTANG` | full | 两角捕获；有符号 `rectWidth`/`rectHeight`（负值按相反方向），命令线 `RECTANG W,H` |
 | Rotated Rectangle | `RECTANGROTATED` | full | 三次点击：角点、第一边端点、宽度点；在三点确定的平面上生成一个闭合四顶点 `LWPOLYLINE`（可直接推拉/跟随） |
-| Circle | `CIRCLE` | full | |
+| Circle | `CIRCLE` | full | `circleSides`：`0` 保持解析圆，`3..=1024` 生成分段闭合 `LWPOLYLINE`（SketchUp 的分段圆） |
 | Polygon | `POLYGON` | full | |
-| Arc | `ARC` | full | |
+| Arc | `ARC` / `ARC2POINT` | full | `ARC2POINT`：起点、终点、bulge 点；`ARC`/`ARC3POINT` 仍是三点形式 |
 | Pie | `PIE` | partial | 三次点击：圆心、圆周点（半径）、终点角；弧按 24 段/圈采样成**闭合直线** `LWPOLYLINE`。三点捕获只能确定 ≤180° 的转向，更大的扇形需 `ARC`+`LINE` |
 
 ### Edit（7；full 6 / partial 1）
 
 | 工具 | token | 状态 | 边界 |
 |---|---|---|---|
-| Move | `MOVE` | full | |
-| Push/Pull | `PRESSPULL` | full | 精确面或带 `face_sources` 的网格面；**所选为闭合平面轮廓时把轮廓拉成新精确实体**（矩形/圆的第一次推拉，走 `EXTRUDE` 的同一命令与事务，轮廓保持原位）；无面身份且非轮廓时拒绝；边移动由 `MOVE` 处理 |
+| Move | `MOVE` | full | `3x`/`3*`/`3/` 数组：`MOVEARRAY` 一次事务创建副本、原对象保留（外部 `i×delta`，内部 `i×delta/count`） |
+| Push/Pull | `PRESSPULL` | full | 精确面或带 `face_sources` 的网格面；**所选为闭合平面轮廓时把轮廓拉成新精确实体**（矩形/圆的第一次推拉，走 `EXTRUDE` 的同一命令与事务，轮廓保持原位）；Ctrl 对面做复制：精确单平面环用 `ExtrudeProfile` 生成新体、原体不动（网格面/带孔/放置体按名拒绝）；双击重复上次距离（第一次点击选中面/体）；无面身份且非轮廓时拒绝；边移动由 `MOVE` 处理 |
 | Rotate | `ROTATE` | full | |
 | Follow Me | `FOLLOWME` | full | 把所选闭合直线轮廓沿所选开放直线路径扫掠成闭合网格体（拐角按角平分面剪切、两端封盖，一面一个 `face_sources` 身份，可继续 `PRESSPULL`）；`CIRCLE` 轮廓按 48 边形采样；弧线/bulge 轮廓（投影会变椭圆）、闭合路径、通过点选路径面驱动 |
-| Scale | `SCALE` | full | |
+| Scale | `SCALE` | full | `SCALE AXES <x> <y> <z>` 绕选择包围盒中心逐轴缩放；圆/弧/椭圆按名拒绝非均匀像，精确 B-rep 的 exact 声明降级为 `body.nonuniform_scale` |
 | Mirror/Flip | `MIRROR` / `FLIP` | partial | `MIRROR` 是 CAD 镜像（保留原件、新增副本）；`FLIP X\|Y\|Z`（`RED/GREEN/BLUE`）是 SketchUp Flip Along：绕**选择包围盒中心**、垂直于该轴的平面**原地**反射（源删除 + 镜像副本，一次事务/一步撤销，文字字形真反射）。**边界**：副本获得新 entity id（不是同一 group/component 对象身份）；块定义成员/子图元按名拒绝；`MIRROR` 与 `FLIP` 的选区/显示属性继承差异沿用既有规则 |
 | Offset | `OFFSET` | full | 二维 |
 
@@ -373,3 +373,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   从这个只编了 DWG/DXF 的 Web 包打开。sweep 只验证入口，不证明 30 个 `tool-started` 单元的
   完整语义；该 Web 用例不覆盖 native 宿主或 `.skp`。详见
   `docs/validation-concept-ui-2026-11-30.md`。
+- **官方行为深测第一轮（2026-12-12）**：新增概念域 typed-argument 谓词直测
+  （`apps/desktop-ui/test/concept-argument-grammar.test.ts`）、Measurements box 官方对照
+  （`concept-measurements-official.test.ts`）、概念命令所有权全表（`command-domains.test.ts`
+  遍历 `DOMAIN_COMMANDS.concept`）、`FLIP` 文字真反射与 `TEXT3D` 退化尺寸契约；并修正本地
+  `SCENE` 网关只按空格/制表符切分关键字（与宿主 `scene_grammar.rs` 逐字一致）。本轮只有
+  Rust/Node 契约与 fmt/clippy 证据，无 GUI/GPU/像素/真机。详见
+  `docs/validation-concept-parity-2026-12-12.md`。

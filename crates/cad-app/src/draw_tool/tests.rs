@@ -28,6 +28,7 @@ fn required_points_and_selection_are_explicit_per_kind() {
     for kind in DrawToolKind::ALL {
         let expected = match kind {
             DrawToolKind::Arc
+            | DrawToolKind::Arc2Point
             | DrawToolKind::Ellipse
             | DrawToolKind::Scale
             | DrawToolKind::DimLinear

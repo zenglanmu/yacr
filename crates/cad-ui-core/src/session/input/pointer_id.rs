@@ -75,6 +75,7 @@ pub(crate) fn logical_distance(a: [f64; 2], b: [f64; 2]) -> f64 {
 pub(crate) fn modifiers(input: &ProbeInput) -> Modifiers {
     Modifiers {
         shift: input.shift.unwrap_or(false),
+        control: input.control.unwrap_or(false),
         ..Modifiers::default()
     }
 }
@@ -169,6 +170,14 @@ pub(crate) fn plan_input(
     capturing: bool,
 ) -> Result<(Vec<InteractionRequest>, Option<PointerPress>), String> {
     match input.kind {
+        // A DOM double-click is a standalone repeat request: the two clicks
+        // already ran selection, so it carries no press state.
+        InputKind::PointerDouble => Ok((
+            vec![InteractionRequest::RepeatPressPull {
+                point: canvas_point(input, revision, true)?,
+            }],
+            None,
+        )),
         InputKind::PointerDown => {
             let button = pointer_button(input.button)?;
             let down = pointer_logical(input)?;
@@ -397,6 +406,7 @@ pub fn native_pinch_input(
         dpr: None,
         button: None,
         shift: None,
+        control: None,
         device: None,
     })
 }

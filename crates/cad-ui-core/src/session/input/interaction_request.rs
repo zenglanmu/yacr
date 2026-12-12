@@ -11,6 +11,11 @@ pub(crate) fn interaction_request(
     revision: u64,
 ) -> Result<InteractionRequest, String> {
     match input.kind {
+        // A DOM dblclick: the first click already selected the face/body, so the
+        // repeat uses the current selection and the click position as the seed.
+        InputKind::PointerDouble => Ok(InteractionRequest::RepeatPressPull {
+            point: canvas_point(input, revision, true)?,
+        }),
         InputKind::PointerDown | InputKind::PointerMove | InputKind::PointerUp => {
             let phase = match input.kind {
                 InputKind::PointerDown => PointerPhase::Down,

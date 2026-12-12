@@ -309,7 +309,7 @@ test('CAD rect reports ribbon offset, dynamic footer height and local pointer CS
   assert.equal(env.observedTarget, element);
   assert.deepEqual(inputs[0], { kind: 'resize', x: 8, y: 101, width: 784, height: 439, dpr: 1 });
   element.emit('pointerdown', { pointerId: 1, clientX: 28, clientY: 131, button: 0 });
-  assert.deepEqual(inputs.at(-1), { kind: 'pointer_down', x: 20, y: 30, button: 0, shift: false });
+  assert.deepEqual(inputs.at(-1), { kind: 'pointer_down', x: 20, y: 30, button: 0, shift: false, control: false });
   element.emit('pointermove', { pointerId: 1, clientX: 38, clientY: 141, button: 0 });
   element.rect = { left: 8, top: 101, width: 784, height: 409 };
   for (let i = 0; i < 1000; i++) env.observerNotify();
@@ -329,7 +329,7 @@ test('CAD rect reports ribbon offset, dynamic footer height and local pointer CS
   element.emit('pointerup', { pointerId: 1, clientX: 48, clientY: 251, button: 0 });
   assert.deepEqual(inputs.slice(-2), [
     { kind: 'resize', x: 8, y: 201, width: 784, height: 309, dpr: 1.5 },
-    { kind: 'pointer_up', x: 40, y: 50, button: 0, shift: false },
+    { kind: 'pointer_up', x: 40, y: 50, button: 0, shift: false, control: false },
   ]);
   binding.dispose();
 });
@@ -479,7 +479,7 @@ test('pointerleave during an active press pushes nothing and the drag still ends
   assert.equal(captured(), null);
   assert.deepEqual(inputs.slice(before), [
     { kind: 'pointer_move', x: 9, y: 4 },
-    { kind: 'pointer_up', x: 9, y: 4, button: 0, shift: false },
+    { kind: 'pointer_up', x: 9, y: 4, button: 0, shift: false, control: false },
   ]);
   // With the press released the guard is gone again: leaving now reports.
   element.emit('pointerleave', { pointerId: 7, clientX: 9, clientY: 4, button: -1, buttons: 0 });

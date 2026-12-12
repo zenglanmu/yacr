@@ -5,7 +5,7 @@ import { isReportableRect, metricsKey, pointerPosition, rectFromElement } from '
 import type { PartitionRect, PointerPositionEvent } from './metrics.ts';
 import { GesturePinch, wheelPinchScale } from './dom-pinch.ts';
 import type { WebKitGestureEvent } from './dom-pinch.ts';
-import { deviceField, pinchPair, shiftField } from './input-fields.ts';
+import { deviceField, modifierFields, pinchPair } from './input-fields.ts';
 import type { InputDevice } from './input-fields.ts';
 import { PinchArbiter } from './pinch-intent.ts';
 import type { PinchGeometry, PinchOptions } from './pinch-intent.ts';
@@ -228,7 +228,7 @@ export function bindProbeInput(
       flush();
       contacts.set(pointer.pointerId, { ...at, device });
       element.setPointerCapture(pointer.pointerId);
-      lane.push({ kind: 'pointer_down', ...at, ...buttonField(pointer), ...shiftField(pointer), ...deviceField(pointer) });
+      lane.push({ kind: 'pointer_down', ...at, ...buttonField(pointer), ...modifierFields(pointer), ...deviceField(pointer) });
       return;
     }
     const first = contacts.values().next();
@@ -292,7 +292,7 @@ export function bindProbeInput(
     if (!contacts.has(id)) return;
     resize();
     flush();
-    lane.push({ kind: 'pointer_up', ...position(pointer), ...buttonField(pointer), ...shiftField(pointer), ...deviceField(pointer) });
+    lane.push({ kind: 'pointer_up', ...position(pointer), ...buttonField(pointer), ...modifierFields(pointer), ...deviceField(pointer) });
     contacts.delete(id);
     release(id);
   };
@@ -489,6 +489,16 @@ export function bindProbeInput(
   // Every handler is registered for one DOM event type; the concrete event class
   // (`PointerEvent`, `WheelEvent`) is the one that slot delivers, and the cast is
   // the only place that mapping is stated.
+  // A DOM double-click is a distinct, non-terminal event: the two clicks already
+  // ran selection, and the host re-applies the last PressPull distance to the
+  // now-selected face/body (SketchUp's double-click repeat).
+  const doubleClick = (event: Event): void => {
+    if (!accepting) return;
+    const { at, rect } = positionAndRect(event as MouseEvent);
+    reportRect(rect);
+    flush();
+    lane.push({ kind: 'pointer_double', ...at, ...deviceField(event as PointerEvent) });
+  };
   const handlers: Record<string, (event: Event) => void> = {
     pointerdown: down,
     pointermove: moving,
@@ -496,6 +506,7 @@ export function bindProbeInput(
     pointercancel: cancelled,
     lostpointercapture: cancelled,
     pointerleave: leave,
+    dblclick: doubleClick,
     wheel,
     gesturestart: gestureStart,
     gesturechange: gestureChange,

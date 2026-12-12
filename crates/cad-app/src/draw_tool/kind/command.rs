@@ -31,6 +31,7 @@ impl DrawToolKind {
             Self::CircleDiameter => CommandId::CreateCircleDiameter,
             Self::CircleTtr => CommandId::CreateCircleTtr,
             Self::Arc => CommandId::CreateArc,
+            Self::Arc2Point => CommandId::CreateArc2Point,
             Self::Polyline => CommandId::CreatePolyline,
             // FREEHAND commits through the existing `SKETCH` write: one open
             // polyline from the sampled hand path.

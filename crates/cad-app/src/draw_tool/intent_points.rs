@@ -77,6 +77,11 @@ impl DrawTool {
             DrawToolKind::Arc => DrawIntent::Arc {
                 points: [a, b, self.points[2]],
             },
+            DrawToolKind::Arc2Point => DrawIntent::Arc2Point {
+                start: a,
+                end: b,
+                bulge: self.points[2],
+            },
             // PLINE: every captured vertex, in order. The open-ended capture is
             // refused above while below the minimum, so `points` has at least
             // the two vertices the command layer requires.

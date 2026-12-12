@@ -55,6 +55,7 @@ mod panels;
 mod param_list;
 mod point_style;
 mod position_camera;
+mod press_pull_repeat;
 mod properties;
 mod protractor;
 mod queue;

@@ -39,11 +39,13 @@ export const TOOL_PARAMETERS: ToolParameterMap = Object.freeze({
   'draw.rectang': { command: 'RECTANG', keys: ['rectWidth', 'rectHeight'] },
   // CIRCLE owns the one typed radius; the command's other forms (2P/3P/D) do
   // not consume it, so they have no row.
-  'draw.circle': { command: 'CIRCLE', keys: ['circleRadius'] },
+  // CIRCLE owns the radius and the SketchUp side count; `0` sides keeps the
+  // analytic circle, a positive count commits a segmented closed polyline.
+  'draw.circle': { command: 'CIRCLE', keys: ['circleRadius', 'circleSides'] },
   // ROTATE owns the one typed absolute angle.
   'draw.rotate': { command: 'ROTATE', keys: ['rotateAngle'] },
-  // MOVE owns the one typed distance.
-  'draw.move': { command: 'MOVE', keys: ['moveDistance'] },
+  // MOVE owns the typed distance plus the `3x`/`3*`/`3/` array suffix rows.
+  'draw.move': { command: 'MOVE', keys: ['moveDistance', 'moveArrayCount', 'moveArrayMode'] },
   // SCALE owns the one typed factor.
   'draw.scale': { command: 'SCALE', keys: ['scaleFactor'] },
   // OFFSET owns the one typed distance (the side point still picks the side).

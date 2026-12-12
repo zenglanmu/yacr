@@ -190,13 +190,15 @@ export const TOOL_PARAMETER_SPECS_GEOMETRY: ToolParameterSpecMap = Object.freeze
   // owns its axis and keeps the cursor's sign; the other axis stays cursor-led.
   rectWidth: {
     kind: 'number', statusKey: 'rectWidth', step: 0.5,
-    offered: finiteAtLeast(0), typed: true,
+    // Signed: a negative value is SketchUp's "opposite to the indicated
+    // direction"; `0` is the unset sentinel.
+    offered: finiteAny(), typed: true,
     labelKey: 'status.tool_parameter.rect_width',
     hintKey: 'status.tool_parameter.rect_width.hint',
   },
   rectHeight: {
     kind: 'number', statusKey: 'rectHeight', step: 0.5,
-    offered: finiteAtLeast(0), typed: true,
+    offered: finiteAny(), typed: true,
     labelKey: 'status.tool_parameter.rect_height',
     hintKey: 'status.tool_parameter.rect_height.hint',
   },
@@ -207,6 +209,17 @@ export const TOOL_PARAMETER_SPECS_GEOMETRY: ToolParameterSpecMap = Object.freeze
     offered: finiteAtLeast(0), typed: true,
     labelKey: 'status.tool_parameter.circle_radius',
     hintKey: 'status.tool_parameter.circle_radius.hint',
+  },
+  // CIRCLE's SketchUp side count: `0` keeps the analytic circle, otherwise an
+  // integer `3..=1024`. `1`/`2`/fractions are refused by the host's own channel,
+  // so the control never offers them.
+  circleSides: {
+    kind: 'number', statusKey: 'circleSides', step: 1,
+    offered: (value: number): boolean =>
+      value === 0 || (Number.isInteger(value) && value >= 3 && value <= 1024),
+    typed: true,
+    labelKey: 'status.tool_parameter.circle_sides',
+    hintKey: 'status.tool_parameter.circle_sides.hint',
   },
   // ROTATE's typed absolute angle (2026-11-25): `0` is the unset sentinel; any
   // finite degrees value is offered and typed, and the radius stays the cursor's.
@@ -223,6 +236,23 @@ export const TOOL_PARAMETER_SPECS_GEOMETRY: ToolParameterSpecMap = Object.freeze
     offered: finiteAtLeast(0), typed: true,
     labelKey: 'status.tool_parameter.move_distance',
     hintKey: 'status.tool_parameter.move_distance.hint',
+  },
+  // MOVE array suffix (`3x`/`3*`/`3/`): the copy count and spacing mode the
+  // distance field's suffix writes. `0` count is the ordinary in-place move.
+  moveArrayCount: {
+    kind: 'number', statusKey: 'moveArrayCount', step: 1,
+    offered: (value: number): boolean =>
+      value === 0 || (Number.isInteger(value) && value >= 1 && value <= 1024),
+    typed: true,
+    labelKey: 'status.tool_parameter.move_array_count',
+    hintKey: 'status.tool_parameter.move_array_count.hint',
+  },
+  moveArrayMode: {
+    kind: 'number', statusKey: 'moveArrayMode', step: 1,
+    offered: (value: number): boolean => value === 0 || value === 1,
+    typed: true,
+    labelKey: 'status.tool_parameter.move_array_mode',
+    hintKey: 'status.tool_parameter.move_array_mode.hint',
   },
   // SCALE's typed factor (2026-11-25): `0` is the unset sentinel; the reference
   // direction comes from the capture's second point.

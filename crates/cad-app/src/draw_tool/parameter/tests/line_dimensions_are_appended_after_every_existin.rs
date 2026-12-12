@@ -59,11 +59,9 @@ pub(crate) fn line_dimensions_are_appended_after_every_existing_member() {
             "lineAngle",
         );
     }
-    // RECTANG extents and CIRCLE radius: same non-negative rule as the LINE
-    // length.
+    // CIRCLE radius and the move/scale/offset magnitudes keep the non-negative
+    // rule.
     for parameter in [
-        ToolParameter::RectWidth,
-        ToolParameter::RectHeight,
         ToolParameter::CircleRadius,
         ToolParameter::MoveDistance,
         ToolParameter::ScaleFactor,
@@ -77,5 +75,36 @@ pub(crate) fn line_dimensions_are_appended_after_every_existing_member() {
                 parameter.key(),
             );
         }
+    }
+    // RECTANG extents are signed: a negative value is the documented
+    // opposite-direction form, while NaN/infinity are still refused.
+    for parameter in [ToolParameter::RectWidth, ToolParameter::RectHeight] {
+        for accepted in [0.0, 4.5, -4.5] {
+            assert!(
+                parameter.validate(ToolValue::Number(accepted)).is_ok(),
+                "{} must accept {accepted}",
+                parameter.key()
+            );
+        }
+        for refused in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_refusal_names_parameter(
+                parameter.validate(ToolValue::Number(refused)).unwrap_err(),
+                parameter.key(),
+            );
+        }
+    }
+    // CIRCLE's side count: 0 (analytic) or an integer 3..=1024.
+    for accepted in [0.0, 3.0, 24.0, 1024.0] {
+        assert!(ToolParameter::CircleSides
+            .validate(ToolValue::Number(accepted))
+            .is_ok());
+    }
+    for refused in [-1.0, 1.0, 2.0, 1025.0, 3.5, f64::NAN] {
+        assert_refusal_names_parameter(
+            ToolParameter::CircleSides
+                .validate(ToolValue::Number(refused))
+                .unwrap_err(),
+            ToolParameter::CircleSides.key(),
+        );
     }
 }

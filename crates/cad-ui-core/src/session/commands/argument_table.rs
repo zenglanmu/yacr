@@ -43,6 +43,10 @@ pub const COLUMN_SELECTOR: &str = "COLUMN";
 pub const THICKEN_SELECTOR: &str = "THICKEN";
 /// `MAKE2D ...`: the typed 2D projection with hidden-line removal.
 pub const MAKE2D_SELECTOR: &str = "MAKE2D";
+/// `RECTANG <width>,<height>` (or space-separated): the typed rectangle extents.
+pub const RECTANG_SELECTOR: &str = "RECTANG";
+/// `SCALE AXES <x> <y> <z>`: the per-axis scale of the current selection.
+pub const SCALE_SELECTOR: &str = "SCALE";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -417,6 +421,8 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // [VISIBLE|HIDDEN|BOTH]`: the domain-neutral 2D projection with hidden-line
     // removal. A bare `MAKE2D` keeps the `TOP`, no-cut, visible-only default.
     MAKE2D_SELECTOR,
+    RECTANG_SELECTOR,
+    SCALE_SELECTOR,
     // The 2026-11-12 in-place block-edit option lines: `REFSET ADD|REMOVE` and
     // `REFCLOSE SAVE|DISCARD`. A bare `REFSET` keeps the application's `ADD`
     // default; a bare `REFCLOSE` is `refclose.needs_option`.

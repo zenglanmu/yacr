@@ -195,6 +195,14 @@ impl CadSession {
             super::super::commands::PAINT_SELECTOR => self.paint_argument(argument, text),
             // `SCENE <option>`: persisted scenes (SketchUp pages).
             super::super::commands::SCENE_SELECTOR => self.scene_argument(argument, text),
+            // `RECTANG <width>,<height>` (or space-separated): the typed extents
+            // fill the same two session parameters the Measurements box uses,
+            // then the ordinary two-corner capture starts. Negative values are
+            // the documented "opposite direction" form.
+            super::super::commands::RECTANG_SELECTOR => self.rectang_argument(argument, text),
+            // `SCALE AXES <x> <y> <z>`: the per-axis scale of the current
+            // selection (the bare SCALE stays the interactive tool).
+            super::super::commands::SCALE_SELECTOR => self.scale_axes_argument(argument, text),
             // `SOFTENEDGES [<angle>]`: the SketchUp soften-edges display write.
             super::super::commands::SOFTENEDGES_SELECTOR => {
                 self.softenedges_argument(argument, text)

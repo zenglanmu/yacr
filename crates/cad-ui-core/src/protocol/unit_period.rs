@@ -71,6 +71,13 @@ pub enum InputKind {
     /// `active === null`), so it never arrives mid-drag; the session nonetheless
     /// leaves any in-flight press untouched (`session::plan_input`).
     PointerLeave,
+    /// A DOM `dblclick` on the CAD surface: SketchUp's PressPull repeat.
+    ///
+    /// The first click of the pair already ran the ordinary selection, so this
+    /// event carries only the position and re-applies the last PressPull distance
+    /// to the now-selected face/body. It is not a terminal pointer event (the
+    /// clicks themselves were `pointer_down`/`pointer_up`).
+    PointerDouble,
     /// Two-finger pinch: midpoint pan plus incremental zoom.
     ///
     /// **Continuous**, like [`InputKind::Wheel`]: there is no terminal pinch
@@ -144,6 +151,7 @@ impl InputKind {
             Self::Resize => "resize",
             Self::Blur => "blur",
             Self::PointerLeave => "pointer_leave",
+            Self::PointerDouble => "pointer_double",
             Self::Pinch => "pinch",
         }
     }
@@ -217,6 +225,13 @@ pub struct ProbeInput {
     /// general modifier bundle.
     #[serde(default)]
     pub shift: Option<bool>,
+    /// Whether Ctrl was held on a pointer event (PressPull face copy).
+    ///
+    /// Optional and additive, exactly like [`ProbeInput::shift`]: an omitted
+    /// value means "not held". The React host sends it on `pointer_down` so the
+    /// face pick can mark the capture as a copy; it is never guessed.
+    #[serde(default)]
+    pub control: Option<bool>,
     /// The physical device of a pointer event (see [`ProbeDevice`]).
     ///
     /// Optional and additive: an omitted `device` (or an explicit `null`) means

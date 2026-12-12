@@ -115,7 +115,12 @@ fn text3d_refuses_bad_sizes_and_text_before_writing() {
     let before = revision(&app);
     for (input, marker) in [
         (input("A", 0.0, 2.0), "text3d.invalid_size"),
+        (input("A", f64::NEG_INFINITY, 2.0), "text3d.invalid_size"),
         (input("A", 10.0, -1.0), "text3d.invalid_size"),
+        // A zero extrusion would be a flat sheet, not the 3D solid TEXT3D
+        // promises; the host refuses it rather than writing a degenerate mesh.
+        (input("A", 10.0, 0.0), "text3d.invalid_size"),
+        (input("A", 10.0, f64::INFINITY), "text3d.invalid_size"),
         (input("A", f64::NAN, 2.0), "text3d.invalid_size"),
         (input("   ", 10.0, 2.0), "text3d.invalid_text"),
         (input("A\nB", 10.0, 2.0), "text3d.invalid_text"),

@@ -17,6 +17,7 @@ impl Application {
             CommandId::CreateCircle3P => self.create_circle_3p(session, command),
             CommandId::CreateCircleDiameter => self.create_circle_diameter(session, command),
             CommandId::CreateArc => self.create_arc(session, command),
+            CommandId::CreateArc2Point => self.create_arc_2point(session, command),
             CommandId::CreatePolyline => self.create_polyline(session, command),
             CommandId::Wipeout => self.create_wipeout(session, command),
             CommandId::CreateRectangle => self.create_rectangle(session, command),
@@ -119,6 +120,7 @@ impl Application {
             CommandId::Gradient => self.create_gradient(session, command),
             CommandId::HatchEdit => self.hatch_edit(session, command),
             CommandId::MoveEntities => self.move_entities(command),
+            CommandId::MoveArray => self.move_array(session, command),
             CommandId::TrimEntity => self.trim_entity(command),
             CommandId::ExtendEntity => self.extend_entity(command),
             CommandId::Break => self.break_curve(command),
@@ -158,6 +160,7 @@ impl Application {
             CommandId::CopyEntities => self.copy_entities(command),
             CommandId::RotateEntities => self.rotate_entities(command),
             CommandId::ScaleEntities => self.scale_entities(command),
+            CommandId::ScaleAxes => self.scale_axes(session, command),
             CommandId::MirrorEntities => self.mirror_entities(command),
             CommandId::CopyToClipboard => self.copy_to_clipboard(session, command),
             CommandId::CutToClipboard => self.cut_to_clipboard(session, command),
@@ -514,6 +517,25 @@ impl Application {
             return Err(CadError::InvalidInput(
                 "CreateCircle radius must be a positive finite distance".into(),
             ));
+        }
+        // SketchUp's circle has a side count. `0` keeps the analytic circle (the
+        // renderer tessellates it); `3..=1024` stores a segmented closed polyline,
+        // which is the representation SketchUp itself uses for a circle. The
+        // channel is validated before it reaches here, so a positive value is
+        // always a legal side count.
+        let sides = session
+            .tool_parameter(crate::ToolParameter::CircleSides)
+            .number()
+            .unwrap_or(0.0);
+        if sides.is_finite() && sides >= 3.0 {
+            let vertices = crate::draw_tool::polygon_vertices(center, edge, sides.round() as u32)?;
+            let geometry = SemanticGeometry::Polyline {
+                bulges: vec![0.0; vertices.len()],
+                points: vertices,
+                closed: true,
+                width: 0.0,
+            };
+            return self.commit_new_entity(session, command, geometry, "create segmented circle");
         }
         let geometry = SemanticGeometry::Circle {
             center,

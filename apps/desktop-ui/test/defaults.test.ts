@@ -242,7 +242,7 @@ test('a right-click still forwards pointer_down as button 2 and a drag as button
 
   const downs = inputs.filter(input => input.kind === 'pointer_down');
   assert.deepEqual(downs.map(input => input.button), [2, 1]);
-  assert.deepEqual(downs[0], { kind: 'pointer_down', x: 5, y: 6, button: 2, shift: false });
+  assert.deepEqual(downs[0], { kind: 'pointer_down', x: 5, y: 6, button: 2, shift: false, control: false });
 
   // The context-menu guard never touches the input lane.
   const before = inputs.length;

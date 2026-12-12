@@ -164,6 +164,10 @@ pub enum CommandId {
     /// Draw an ARC through three points (start, a point on the arc, end) on the work plane. The three points must be non-collinear and finite; a
     /// degenerate input is an explicit refusal that changes nothing. Work-only.
     CreateArc,
+    /// `ARC2POINT`: SketchUp's 2 Point Arc. Payload is `Points([start, end, bulge])`; the third pick's perpendicular distance from the chord is
+    /// the sagitta, from which the on-arc midpoint is derived and handed to the same circumcircle construction ARC uses. A non-finite triple, a
+    /// zero chord or a zero bulge is `arc2point.degenerate` and changes nothing. Work-only.
+    CreateArc2Point,
     /// Draw an open LWPOLYLINE through at least two finite, not-all-identical payload points on the active layer: `Points` authors straight segments
     /// (`closed == false`) with the **uniform width** from the `polylineWidth` tool parameter (default `0`, hairline); `Geometry(Polyline)` preserves
     /// bulges, closed and `width`; per-vertex taper is not modeled. Work-only.
@@ -309,6 +313,9 @@ pub enum CommandId {
     HatchEdit,
     /// Translate one or more selected entities by a world delta. Exactly one transaction and one undo step for the whole selection. Work-only.
     MoveEntities,
+    /// MOVE array: create `count` copies at the current move delta, leaving the
+    /// original (the `3x`/`3*`/`3/` suffix). One transaction and one undo step.
+    MoveArray,
     /// Trim one LINE/ARC/CIRCLE/ELLIPSE/SPLINE/LWPOLYLINE against LINE/ARC/CIRCLE/ELLIPSE/LWPOLYLINE/SPLINE boundaries (the honest subset of §3 of
     /// `docs/drawing-edit.md`); sampled SPLINE boundaries are reported as approximate, every other kind is a named refusal. Work-only.
     TrimEntity,
@@ -393,6 +400,9 @@ pub enum CommandId {
     RotateEntities,
     /// Scale the current selection uniformly about a base point by a positive factor. One transaction and one undo step. Work-only.
     ScaleEntities,
+    /// Scale the current selection **per axis** about its bounds centre by three
+    /// positive factors. One transaction and one undo step. Work-only.
+    ScaleAxes,
     /// Mirror the current selection across the line through two points, keeping the originals and adding mirrored copies in one transaction. Work-only.
     MirrorEntities,
     /// `FLIP X|Y|Z`: mirror the selection **in place** about the plane through its bounds centre perpendicular to the chosen axis (SketchUp's Flip Along). One transaction and one undo step. Work-only.

@@ -95,8 +95,9 @@ const DRAW_SHAPES = panel('concept.draw.shapes', 'concept.section.shapes', [
 
 const DRAW_ARCS = panel('concept.draw.arcs', 'concept.section.arcs', [
   { id: 'ARC', labelKey: 'draw.kind.arc', icon: 'arc', command: 'ARC' },
-  pending('ARC2POINT', 'concept.tool.arc_2point', 'arc'),
-  pending('ARC3POINT', 'concept.tool.arc_3point', 'arc'),
+  // Official A = 2 Point Arc; the 3-point form is the existing ARC capture.
+  { id: 'ARC2POINT', labelKey: 'concept.tool.arc_2point', icon: 'arc', command: 'ARC2POINT' },
+  { id: 'ARC3POINT', labelKey: 'concept.tool.arc_3point', icon: 'arc', command: 'ARC' },
   { id: 'PIE', labelKey: 'concept.tool.pie', icon: 'circle', command: 'PIE', hintKey: 'draw.kind.pie.hint' },
 ]);
 

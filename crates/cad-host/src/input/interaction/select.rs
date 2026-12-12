@@ -52,6 +52,48 @@ impl HostCore {
         Ok(self.pick_hit_at(point)?.map(|hit| hit.source))
     }
 
+    /// SketchUp's PressPull double-click repeat: apply the last successful
+    /// distance to the currently selected face/body at the click position.
+    ///
+    /// The first click of the double-click already ran the ordinary selection,
+    /// so this only needs the last distance and a seed point. A missing
+    /// selection or no previous PressPull is a named no-op (a status sentence),
+    /// never a fabricated command.
+    pub(super) fn repeat_press_pull(&self, point: PointInput) -> CadResult<()> {
+        let (last, body) = {
+            let c = self.controller.borrow();
+            let refs = c.session.selection.refs();
+            let last = c.session.last_press_pull_distance;
+            let body = (refs.len() == 1).then(|| refs[0].clone());
+            (last, body)
+        };
+        let (Some(distance), Some(body)) = (last, body) else {
+            let sentence = if last.is_none() {
+                "presspull.repeat_no_distance: there is no previous PressPull distance to repeat"
+            } else {
+                "presspull.repeat_no_selection: select one face or body before repeating PressPull"
+            };
+            let _ = self.set_external_status(sentence);
+            return Ok(());
+        };
+        let seed = self.world_point(point)?;
+        {
+            let mut c = self.controller.borrow_mut();
+            c.session.set_tool_parameter(
+                cad_app::ToolParameter::PressPullDistance,
+                cad_app::ToolValue::Number(distance),
+            )?;
+        }
+        self.immediate_command(
+            CommandId::Extended(cad_app::ExtendedCommandId::PressPull),
+            CommandPayload::PressPullFace {
+                body,
+                seed,
+                copy: false,
+            },
+        )
+    }
+
     /// Capture a solid face edit's one step: the pixel pick hit point on the
     /// selected body.
     ///
@@ -68,6 +110,14 @@ impl HostCore {
         kind: cad_app::DrawToolKind,
     ) -> CadResult<()> {
         let pick = solid_face_tool(kind)?;
+        // Ctrl on the press marks a PressPull copy. Read the one-shot flag here
+        // (it survives `pointer_up`) and clear it so it cannot leak.
+        let copy = kind == cad_app::DrawToolKind::PressPull && self.navigation.press_control.get();
+        self.navigation.press_control.set(false);
+        self.controller
+            .borrow_mut()
+            .session
+            .set_press_pull_copy(copy);
         let logical = self.select_logical(point)?;
         let hit = self.pick_hit_at(logical)?.ok_or_else(|| {
             CadError::InvalidInput(format!(

@@ -83,6 +83,9 @@ impl InputTracker {
                 self.set_marker_from_pointer(input);
                 self.active = false;
             }
+            // A double-click is a transient repeat request; it changes no marker
+            // or press state.
+            InputKind::PointerDouble => {}
             InputKind::PointerCancel | InputKind::Blur => {
                 self.active = false;
             }

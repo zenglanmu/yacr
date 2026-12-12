@@ -9,6 +9,7 @@ impl DrawToolKind {
             Self::Line => "直线",
             Self::Circle => "圆",
             Self::Arc => "圆弧",
+            Self::Arc2Point => "ARC2POINT",
             Self::Polyline => "多段线",
             // FREEHAND uses the ASCII fallback like POINT/SPLINE (no new CJK).
             Self::Freehand => "FREEHAND",
@@ -187,6 +188,8 @@ impl DrawToolKind {
             // other-axis distance; base, reference, target; or the two dimension
             // origins plus the dimension-line location.
             Self::Arc
+            // ARC2POINT: start, end, bulge point — three picks like ARC.
+            | Self::Arc2Point
             | Self::Ellipse
             | Self::Scale
             | Self::DimLinear

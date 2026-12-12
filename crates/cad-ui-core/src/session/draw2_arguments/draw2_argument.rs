@@ -38,6 +38,109 @@ impl CadSession {
         }
     }
 
+    /// Apply one typed `RECTANG <width>,<height>` (or `<width> <height>`) line.
+    ///
+    /// The two extents fill the same session parameters the Measurements box
+    /// uses (`rectWidth`/`rectHeight`), then the ordinary two-corner capture
+    /// starts. A negative extent is SketchUp's "opposite to the indicated
+    /// direction" form; `0` is the unset sentinel. A malformed or non-finite pair
+    /// is refused before any channel write, so a bad line never arms the tool with
+    /// half a value.
+    pub(crate) fn rectang_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument
+            .split(|character: char| character == ',' || character.is_whitespace())
+            .filter(|part| !part.is_empty())
+            .collect();
+        if parts.len() != 2 {
+            return self.refuse_argument(format!(
+                "rectang.argument: RECTANG needs <width>,<height> (or <width> <height>); got {text}"
+            ));
+        }
+        let mut values = [0.0_f64; 2];
+        for (index, part) in parts.iter().enumerate() {
+            let Ok(value) = part.parse::<f64>() else {
+                return self.refuse_argument(format!(
+                    "rectang.argument: '{part}' is not a finite number; got {text}"
+                ));
+            };
+            if !value.is_finite() {
+                return self.refuse_argument(format!(
+                    "rectang.argument: both extents must be finite; got {text}"
+                ));
+            }
+            values[index] = value;
+        }
+        self.submit_interactions(vec![
+            InteractionRequest::SetToolParameter {
+                parameter: ToolParameter::RectWidth,
+                value: ToolValue::Number(values[0]),
+            },
+            InteractionRequest::SetToolParameter {
+                parameter: ToolParameter::RectHeight,
+                value: ToolValue::Number(values[1]),
+            },
+            InteractionRequest::BeginDraw(cad_app::DrawToolKind::Rectang),
+        ])
+    }
+
+    /// Apply one typed `SCALE AXES <x> <y> <z>` line.
+    ///
+    /// The three positive finite factors scale the current selection about its
+    /// bounds centre. The bare `SCALE` selector stays the interactive tool; only
+    /// the `AXES` form is a typed argument. A malformed line, a non-positive
+    /// factor or an empty selection is refused before any document write.
+    pub(crate) fn scale_axes_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        if parts.first().map(|word| word.eq_ignore_ascii_case("AXES")) != Some(true)
+            || parts.len() != 4
+        {
+            return self.refuse_argument(format!(
+                "scale.argument: SCALE AXES needs <x> <y> <z>; got {text}"
+            ));
+        }
+        let mut factors = [0.0_f64; 3];
+        for (index, part) in parts[1..].iter().enumerate() {
+            let Ok(value) = part.parse::<f64>() else {
+                return self.refuse_argument(format!(
+                    "scale.argument: '{part}' is not a finite factor; got {text}"
+                ));
+            };
+            if !value.is_finite() || value <= 0.0 {
+                return self.refuse_argument(format!(
+                    "scale.argument: each axis factor must be positive and finite; got {text}"
+                ));
+            }
+            factors[index] = value;
+        }
+        let refs = {
+            let controller = self.core.controller.borrow();
+            controller.session.selection.refs().to_vec()
+        };
+        if refs.is_empty() {
+            return self.refuse_argument(
+                "scale.selection: SCALE AXES needs at least one selected entity; nothing was \
+                 written"
+                    .to_string(),
+            );
+        }
+        self.core
+            .record_command(crate::session::commands::SCALE_SELECTOR);
+        match self.core.command(
+            CommandId::ScaleAxes,
+            CommandPayload::ScaleAxes { refs, factors },
+        ) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
+
     /// Apply one typed `ARRAY RECT …` / `ARRAY POLAR …` line (also the `-ARRAY`
     /// and `ARRAYCLASSIC` spellings, which route to the same planner).
     ///

@@ -36,7 +36,7 @@ export const HOST_NAMES_HEAD: string[] = [
   // `-VPORTS` alias, which `isSupportedCommand` sees only through this mirror).
   'LAYOUT', 'LAYOUTMERGE', 'LAYOUTWIZARD', 'VPORTS', '-VPORTS', 'VPMAX', 'VPMIN', 'VPCLIP',
   'VPSCALE', 'LAYVPI',
-  'STANDARDVIEW', 'ORBIT', 'PROJECTION', 'MODE', 'LINE', 'CIRCLE', 'ARC', 'PLINE', 'RECTANG', 'ELLIPSE', 'POLYGON', 'POINT', 'SPLINE', 'DIMLINEAR', 'DIMALIGNED', 'DIMRADIUS', 'DIMDIAMETER', 'DIMCENTER', 'DIMANGULAR', 'DIMORDINATE', 'DIMBASELINE', 'DIMCONTINUE',
+  'STANDARDVIEW', 'ORBIT', 'PROJECTION', 'MODE', 'LINE', 'CIRCLE', 'ARC', 'ARC2POINT', 'PLINE', 'RECTANG', 'ELLIPSE', 'POLYGON', 'POINT', 'SPLINE', 'DIMLINEAR', 'DIMALIGNED', 'DIMRADIUS', 'DIMDIAMETER', 'DIMCENTER', 'DIMANGULAR', 'DIMORDINATE', 'DIMBASELINE', 'DIMCONTINUE',
   // DIMROTATED (AutoCAD 2026) is a canonical selector of its own (a linear
   // dimension at the session `dimRotation` angle); the Rust lane adds the same
   // name. This mirror stands in for the loaded `cad_commands` vocabulary and

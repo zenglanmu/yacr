@@ -71,7 +71,7 @@ impl DrawToolKind {
     /// Every kind, in the order the UI selector presents them. This is the one
     /// authoritative ordering; the UI shell mirrors it instead of keeping a
     /// second hand-written list that can drift.
-    pub const ALL: [DrawToolKind; 78] = [
+    pub const ALL: [DrawToolKind; 79] = [
         DrawToolKind::Line,
         DrawToolKind::Circle,
         DrawToolKind::Arc,
@@ -207,6 +207,9 @@ impl DrawToolKind {
         DrawToolKind::Loft,
         // CIRCLE TTR is appended for index stability.
         DrawToolKind::CircleTtr,
+        // ARC2POINT is appended for index stability (the shell mirrors `ALL` by
+        // index); it is a real three-point capture started by its selector.
+        DrawToolKind::Arc2Point,
     ];
 
     /// Stable, locale-independent machine key (never translated).
@@ -215,6 +218,7 @@ impl DrawToolKind {
             Self::Line => "line",
             Self::Circle => "circle",
             Self::Arc => "arc",
+            Self::Arc2Point => "arc2point",
             Self::Polyline => "polyline",
             Self::Freehand => "freehand",
             Self::PositionCamera => "positioncamera",
@@ -300,6 +304,7 @@ impl DrawToolKind {
             "line" => Some(Self::Line),
             "circle" => Some(Self::Circle),
             "arc" => Some(Self::Arc),
+            "arc2point" => Some(Self::Arc2Point),
             "polyline" => Some(Self::Polyline),
             "freehand" => Some(Self::Freehand),
             "positioncamera" => Some(Self::PositionCamera),

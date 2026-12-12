@@ -202,12 +202,13 @@ pub(crate) fn text_rotation_and_mtext_attachment_are_appended_after_the_gradient
             .validate(parameter.default_value())
             .unwrap_or_else(|error| panic!("{key} default refused: {error}"));
     }
-    // 62 once the typed dimensions, REVOLVE's axis/angle, EXPLODEASSEMBLY's
+    // 63 once the typed dimensions, REVOLVE's axis/angle, EXPLODEASSEMBLY's
     // distance, WELDSYMBOL's kind/length/angle, DATUMPLANE/DATUMAXIS's
     // axis/offset pairs, DRAFTCHECK's axis/minimum, THICKEN's distance,
-    // SWEEP's total twist and SWEEP's twist law were appended.
-    assert_eq!(ToolParameter::COUNT, 62);
-    assert_eq!(ToolParameter::ALL.len(), 62);
+    // SWEEP's total twist, SWEEP's twist law and CIRCLE's side count were
+    // appended.
+    assert_eq!(ToolParameter::COUNT, 65);
+    assert_eq!(ToolParameter::ALL.len(), 65);
     assert_eq!(
         ToolParameter::TextRotation.default_value(),
         ToolValue::Number(TEXT_DEFAULT_ROTATION_DEGREES)

@@ -144,6 +144,7 @@ pub(crate) fn probe_pointer_move(sequence: u64) -> ProbeInput {
         dpr: None,
         button: None,
         shift: None,
+        control: None,
         device: None,
     }
 }

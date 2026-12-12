@@ -142,9 +142,19 @@ enum Answer {
     Unsupported(&'static str),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ProfileCall {
+    distance: f64,
+    direction: Point3,
+}
+
+type OffsetCallLog = Arc<Mutex<Vec<OffsetCall>>>;
+type ProfileCallLog = Arc<Mutex<Vec<ProfileCall>>>;
+
 struct FakeOffsetModeler {
     answer: Answer,
-    calls: Arc<Mutex<Vec<OffsetCall>>>,
+    calls: OffsetCallLog,
+    profile_calls: ProfileCallLog,
 }
 
 impl SolidModeler for FakeOffsetModeler {
@@ -165,7 +175,7 @@ impl SolidModeler for FakeOffsetModeler {
             mass_properties: false,
             chamfer: false,
             offset_face: true,
-            extrude_profile: false,
+            extrude_profile: true,
             revolve_profile: false,
             fillet: false,
             shell: false,
@@ -178,18 +188,45 @@ impl SolidModeler for FakeOffsetModeler {
         request: &SolidRequest<'_>,
         _cancelled: &(dyn Fn() -> bool + Sync),
     ) -> CadResult<SolidResult> {
-        let SolidOperation::OffsetFace {
-            selector, distance, ..
-        } = request.operation
-        else {
-            panic!("PRESSPULL must send an OffsetFace operation");
+        let outcome = match &request.operation {
+            SolidOperation::OffsetFace {
+                selector, distance, ..
+            } => {
+                let SolidFaceSelector::NearestToPoint(point) = selector;
+                self.calls.lock().expect("call log").push(OffsetCall {
+                    selector: *point,
+                    distance: *distance,
+                });
+                self.answer_outcome(request)
+            }
+            SolidOperation::ExtrudeProfile {
+                distance,
+                direction,
+                ..
+            } => {
+                self.profile_calls
+                    .lock()
+                    .expect("profile call log")
+                    .push(ProfileCall {
+                        distance: *distance,
+                        direction: *direction,
+                    });
+                self.answer_outcome(request)
+            }
+            other => panic!(
+                "PRESSPULL must send an OffsetFace or ExtrudeProfile operation, got {other:?}"
+            ),
         };
-        let SolidFaceSelector::NearestToPoint(point) = selector;
-        self.calls.lock().expect("call log").push(OffsetCall {
-            selector: point,
-            distance,
-        });
-        let outcome = match self.answer {
+        Ok(SolidResult {
+            stamp: request.stamp.clone(),
+            outcome,
+        })
+    }
+}
+
+impl FakeOffsetModeler {
+    fn answer_outcome(&self, request: &SolidRequest<'_>) -> SolidOutcome {
+        match self.answer {
             Answer::Moved => SolidOutcome::Success(SolidProduct::Body {
                 brep: unit_box(),
                 diagnostics: Vec::new(),
@@ -201,27 +238,44 @@ impl SolidModeler for FakeOffsetModeler {
                     detail: "the fake kernel declines".into(),
                 },
             },
-        };
-        Ok(SolidResult {
-            stamp: request.stamp.clone(),
-            outcome,
-        })
+        }
     }
 }
 
-fn with_modeler(app: &mut Application, answer: Answer) -> Arc<Mutex<Vec<OffsetCall>>> {
+fn with_modeler(app: &mut Application, answer: Answer) -> OffsetCallLog {
+    with_modeler_profile(app, answer).0
+}
+
+fn with_modeler_profile(app: &mut Application, answer: Answer) -> (OffsetCallLog, ProfileCallLog) {
     let calls = Arc::new(Mutex::new(Vec::new()));
+    let profile_calls = Arc::new(Mutex::new(Vec::new()));
     app.set_solid_modeler(Some(Arc::new(FakeOffsetModeler {
         answer,
         calls: calls.clone(),
+        profile_calls: profile_calls.clone(),
     })));
-    calls
+    (calls, profile_calls)
 }
 
 fn press_pull_command(body: SelectionRef, seed: Point3) -> (CommandId, CommandPayload) {
     (
         CommandId::Extended(ExtendedCommandId::PressPull),
-        CommandPayload::PressPullFace { body, seed },
+        CommandPayload::PressPullFace {
+            body,
+            seed,
+            copy: false,
+        },
+    )
+}
+
+fn press_pull_copy_command(body: SelectionRef, seed: Point3) -> (CommandId, CommandPayload) {
+    (
+        CommandId::Extended(ExtendedCommandId::PressPull),
+        CommandPayload::PressPullFace {
+            body,
+            seed,
+            copy: true,
+        },
     )
 }
 
@@ -315,6 +369,43 @@ fn a_face_ref_collapses_to_its_owning_body() {
     let outcome = execute(&mut app, &mut session, id, payload).expect("the face moves");
     assert_eq!(outcome.objects, vec![ObjectId(BODY)]);
     assert_eq!(calls.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn ctrl_copy_extrudes_a_new_body_and_keeps_the_original() {
+    let (mut app, mut session) = app_with_entities(vec![exact_box(BODY)]);
+    let (offset_calls, profile_calls) = with_modeler_profile(&mut app, Answer::Moved);
+    set_distance(&mut session, 2.5);
+    let before_revision = revision(&app);
+    let (id, payload) = press_pull_copy_command(face_ref(BODY), p(0.5, 0.5, 1.0));
+    let outcome = execute(&mut app, &mut session, id, payload)
+        .unwrap_or_else(|error| panic!("the face copy failed: {error:?}"));
+
+    assert_eq!(outcome.objects.len(), 1);
+    let copy = outcome.objects[0];
+    assert_ne!(copy, ObjectId(BODY), "the copy is a new entity");
+    let model = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .model_space();
+    assert_eq!(model.len(), 2, "the original is kept and one body is added");
+    assert!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity(EntityId(BODY))
+            .is_some(),
+        "the original body is untouched"
+    );
+    assert_eq!(revision(&app), Revision(before_revision.0 + 1));
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1);
+    assert!(
+        offset_calls.lock().unwrap().is_empty(),
+        "copy is not an in-place move"
+    );
+
+    let calls = profile_calls.lock().unwrap();
+    assert_eq!(calls.len(), 1, "one ExtrudeProfile request");
+    assert!((calls[0].distance - 2.5).abs() < 1e-9);
+    assert!(calls[0].direction.z > 0.9, "{:?}", calls[0].direction);
 }
 
 // ---- refusals -------------------------------------------------------------

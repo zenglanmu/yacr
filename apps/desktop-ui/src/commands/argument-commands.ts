@@ -421,6 +421,25 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // parsers already existed; the tray buttons were refused locally without these
   // rows, exactly like `PAINT`/`MATERIAL` before them.
   ...CONCEPT_ARGUMENT_COMMANDS,
+  // `RECTANG <width>,<height>` (or space-separated): the typed rectangle
+  // extents, folded by the host into the same two measurement parameters the
+  // Measurements box uses. Negative values are SketchUp's opposite-direction
+  // form; a bare RECTANG keeps the ordinary two-corner capture.
+  RECTANG: Object.freeze({
+    parse: (argument: string) => {
+      const parts = argument.split(/[,\s]+/).filter(part => part.length > 0);
+      return parts.length === 2 && parts.every(part => Number.isFinite(Number(part)));
+    },
+  }),
+  // `SCALE AXES <x> <y> <z>`: the per-axis scale of the current selection. The
+  // bare SCALE stays the interactive tool; only the `AXES` form is typed.
+  SCALE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = argument.trim().split(/\s+/).filter(part => part.length > 0);
+      if (parts.length !== 4 || parts[0].toUpperCase() !== 'AXES') return false;
+      return parts.slice(1).every(part => Number.isFinite(Number(part)) && Number(part) > 0);
+    },
+  }),
   // `DYNPROMPT [0|OFF|1|ON]`: the chrome-local near-cursor prompt switch. The
   // bare word toggles on the name-only funnel; the explicit system-variable
   // values are admitted here and answered by the local selector, never the router.

@@ -221,6 +221,11 @@ pub enum InteractionRequest {
         mode: SelectionMode,
     },
     CapturePoint(PointInput),
+    /// A double-click on the CAD surface: re-apply the last PressPull distance to
+    /// the current selection (the first click already selected the face/body).
+    RepeatPressPull {
+        point: PointInput,
+    },
     MoveCursor(PointInput),
     Confirm,
     Cancel,
@@ -259,6 +264,7 @@ impl InteractionRequest {
     pub fn validate(&self) -> CadResult<()> {
         match self {
             Self::CapturePoint(point) | Self::MoveCursor(point) => point.validate().map(|_| ()),
+            Self::RepeatPressPull { point } => point.validate().map(|_| ()),
             Self::SelectAt { point, .. } => point.validate().map(|_| ()),
             Self::Pointer { position, .. } => position.validate().map(|_| ()),
             Self::Scroll {

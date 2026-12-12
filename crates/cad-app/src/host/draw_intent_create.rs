@@ -117,6 +117,10 @@ impl HostController {
                 crate::CommandId::CreateArc,
                 crate::CommandPayload::Points(points.to_vec()),
             ),
+            DrawIntent::Arc2Point { start, end, bulge } => (
+                crate::CommandId::CreateArc2Point,
+                crate::CommandPayload::Points(vec![start, end, bulge]),
+            ),
             // PLINE: the captured vertices travel as `Points` (the payload the
             // create path already reads), so the handler builds the
             // `SemanticGeometry::Polyline` from exactly the points the user saw.

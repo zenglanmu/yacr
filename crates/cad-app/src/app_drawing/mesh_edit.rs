@@ -403,7 +403,7 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<Option<CommandOutcome>> {
-        let CommandPayload::PressPullFace { body, .. } = &command.payload else {
+        let CommandPayload::PressPullFace { body, copy, .. } = &command.payload else {
             return Ok(None);
         };
         let Some(key) = body.sub_element.as_ref().map(|sub| sub.source_key.clone()) else {
@@ -426,6 +426,13 @@ impl Application {
         let Some(mesh) = mesh_geometry(&entity) else {
             return Ok(None);
         };
+        if *copy {
+            return Err(invalid(
+                "presspull.copy_mesh_not_supported",
+                "Ctrl copy of a mesh face is not implemented; the exact planar-face copy is the \
+                 supported path",
+            ));
+        }
         let distance = crate::app_press_pull::validate_press_pull_distance(
             session
                 .tool_parameter(ToolParameter::PressPullDistance)

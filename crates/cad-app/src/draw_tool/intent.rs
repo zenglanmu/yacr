@@ -134,6 +134,15 @@ pub enum DrawIntent {
     },
     /// Insert an ARC through three points (start, on-arc, end).
     Arc { points: [Point3; 3] },
+    /// `ARC2POINT`: SketchUp's 2 Point Arc. `start`/`end` are the chord and
+    /// `bulge` is the third pick whose perpendicular distance from the chord is
+    /// the sagitta. The command derives the on-arc midpoint and reuses the same
+    /// circumcircle construction as [`DrawIntent::Arc`].
+    Arc2Point {
+        start: Point3,
+        end: Point3,
+        bulge: Point3,
+    },
     /// Insert an open polyline through `points` (at least two), on the active
     /// layer. Always `closed == false`, one zero bulge per vertex (straight
     /// segments only); the uniform width comes from the `polylineWidth` tool
@@ -224,6 +233,9 @@ pub enum DrawIntent {
     Spline { fit_points: Vec<Point3> },
     /// Translate the current selection by `delta`.
     Move { delta: Point3 },
+    /// MOVE array (`3x`/`3*`/`3/`): leave the original and create `count` copies
+    /// spaced by `delta`. `mode` 0 is external (`x`/`*`), 1 internal (`/`).
+    MoveArray { delta: Point3, count: u32, mode: u8 },
     /// Duplicate the current selection translated by `delta`.
     Copy { delta: Point3 },
     /// Trim `target` against `boundary`; `pick_point` selects the kept side.

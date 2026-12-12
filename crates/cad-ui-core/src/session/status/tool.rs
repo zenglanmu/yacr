@@ -261,12 +261,24 @@ pub(in crate::session) fn cad_tool(
                     ToolParameter::CircleRadius,
                     preview.kind == DrawToolKind::Circle,
                 ),
+                circle_sides: number(
+                    ToolParameter::CircleSides,
+                    preview.kind == DrawToolKind::Circle,
+                ),
                 rotate_angle: number(
                     ToolParameter::RotateAngle,
                     preview.kind == DrawToolKind::Rotate,
                 ),
                 move_distance: number(
                     ToolParameter::MoveDistance,
+                    preview.kind == DrawToolKind::Move,
+                ),
+                move_array_count: number(
+                    ToolParameter::MoveArrayCount,
+                    preview.kind == DrawToolKind::Move,
+                ),
+                move_array_mode: number(
+                    ToolParameter::MoveArrayMode,
                     preview.kind == DrawToolKind::Move,
                 ),
                 scale_factor: number(
@@ -340,8 +352,11 @@ pub(in crate::session) fn cad_tool(
                 rect_width: None,
                 rect_height: None,
                 circle_radius: None,
+                circle_sides: None,
                 rotate_angle: None,
                 move_distance: None,
+                move_array_count: None,
+                move_array_mode: None,
                 scale_factor: None,
                 offset_distance: None,
                 press_pull_distance: None,

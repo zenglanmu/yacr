@@ -56,6 +56,8 @@ const DRAWING = group('concept.drawing', 'concept.toolbar.drawing', [
   CIRCLE_ITEM,
   POLYGON_ITEM,
   { id: 'ARC', labelKey: 'draw.kind.arc', icon: 'arc', command: 'ARC' },
+  { id: 'ARC2POINT', labelKey: 'concept.tool.arc_2point', icon: 'arc', command: 'ARC2POINT' },
+  { id: 'ARC3POINT', labelKey: 'concept.tool.arc_3point', icon: 'arc', command: 'ARC' },
   { id: 'PIE', labelKey: 'concept.tool.pie', icon: 'circle', command: 'PIE', hintKey: 'draw.kind.pie.hint' },
 ]);
 

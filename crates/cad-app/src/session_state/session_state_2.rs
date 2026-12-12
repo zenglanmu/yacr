@@ -62,6 +62,11 @@ pub struct SessionState {
     pub drafting_extras: DraftingExtras,
     /// Session-only stored MIRROR/OFFSET capture options (`MIRRTEXT`, erase, OFFSET distance/layer). Defaults keep the legacy payloads exactly.
     pub modify_options: ModifyOptions,
+    /// Whether the last PressPull face pick was made with Ctrl (copy the face).
+    /// Set at the pick, consumed by the command, and reset on the next pick.
+    pub press_pull_copy: bool,
+    /// The distance of the last successful PressPull (double-click repeat).
+    pub last_press_pull_distance: Option<f64>,
 
     pub tool: ToolState,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.

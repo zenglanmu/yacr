@@ -17,6 +17,23 @@ export function shiftField(event: { readonly shiftKey?: boolean } | null | undef
   return { shift: event?.shiftKey === true };
 }
 
+/** The Shift + Ctrl modifier payload of a press/release. */
+export interface ModifierFields {
+  readonly shift: boolean;
+  readonly control: boolean;
+}
+
+/**
+ * The press/release modifier bundle. Shift keeps the selection-mode rule; Ctrl
+ * is the PressPull face-copy modifier. Both are forwarded verbatim; a missing
+ * key is "not held", never a guess.
+ */
+export function modifierFields(
+  event: { readonly shiftKey?: boolean; readonly ctrlKey?: boolean } | null | undefined,
+): ModifierFields {
+  return { shift: event?.shiftKey === true, control: event?.ctrlKey === true };
+}
+
 /** The pointer device a wire input reports (the DOM `pointerType`). */
 export type InputDevice = 'mouse' | 'touch' | 'pen';
 
