@@ -177,12 +177,15 @@ impl DrawPreview {
             );
         }
         if self.kind.has_mixed_first_step() {
-            // DIMANGULAR's first prompt is a real choice ("select a line **or**
-            // specify a vertex"), so the line names the pending step instead of
-            // counting points. Locale-neutral ASCII, like the other post-ADR-0015
-            // fallback lines: the catalog carries the chrome copy.
+            // DIMANGULAR's first prompt is a real choice ("select arc, circle,
+            // line, or <specify vertex>"), so the line names the pending step
+            // instead of counting points. Locale-neutral ASCII, like the other
+            // post-ADR-0015 fallback lines: the catalog carries the chrome copy.
             return if self.points.is_empty() {
-                format!("{}: pick a line, or specify the vertex", self.kind.key())
+                format!(
+                    "{}: pick an arc, circle, line, or specify the vertex",
+                    self.kind.key()
+                )
             } else if self.picks.is_empty() {
                 format!(
                     "{}: three-point form, {} point(s) captured, {} more needed",

@@ -228,6 +228,59 @@ impl DrawTool {
         Ok(())
     }
 
+    /// Capture an angular construction derived from a picked **arc** or **circle**
+    /// (AutoCAD 2024 DIMANGULAR: "select arc, circle, line, or <specify vertex>").
+    ///
+    /// The host resolves the curve, derives the world points and hands them here in
+    /// one call, so a refusal can never leave half a capture behind:
+    ///
+    /// * **2 points** — a circle: the centre followed by the world point on the
+    ///   circle nearest the click (the first angle endpoint). The next click is the
+    ///   second endpoint, then the dimension-arc location.
+    /// * **3 points** — an arc: the centre, the arc start and the arc end. The next
+    ///   click is the dimension-arc location.
+    ///
+    /// Both feed the existing three-point form (`vertex, first, second, location`),
+    /// so no intent/payload variant is added: [`Self::capture_plan`] stays in
+    /// [`AngularForm::ThreePoint`] afterwards (four slots). Only an **empty**
+    /// DIMANGULAR capture may start this way and only exactly 2 or 3 finite points
+    /// are accepted; every point is validated before any is stored.
+    pub fn push_angular_curve_points(&mut self, points: &[Point3]) -> CadResult<()> {
+        if self.kind != DrawToolKind::DimAngular {
+            return Err(CadError::InvalidInput(format!(
+                "draw kind '{}' has no curve-derived angular capture",
+                self.kind.key()
+            )));
+        }
+        if self.angular_form() != AngularForm::Undecided
+            || !self.points.is_empty()
+            || !self.picks.is_empty()
+        {
+            return Err(CadError::InvalidInput(
+                "dimangular.capture.mixed: a curve selection only starts an empty DIMANGULAR \
+                 capture and is never mixed with an existing pick or point"
+                    .into(),
+            ));
+        }
+        match points.len() {
+            2 | 3 => {}
+            count => {
+                return Err(CadError::InvalidInput(format!(
+                    "dimangular.capture.curve: expected 2 points (circle) or 3 points (arc), \
+                     got {count}"
+                )))
+            }
+        }
+        if points
+            .iter()
+            .any(|point| !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite())
+        {
+            return Err(CadError::InvalidInput("draw point must be finite".into()));
+        }
+        self.points.extend(points.iter().copied());
+        Ok(())
+    }
+
     /// Finite/overflow-checked point push shared by both capture paths.
     ///
     /// The **live plan** decides the bound, so DIMANGULAR's three-point form gets

@@ -23,6 +23,7 @@
       "id": "textedit.change",
       "title": "TEXTEDIT replaces the selected text content",
       "doc": "“编辑选定的多行文字或单行文字对象 ... 选择注释对象”。",
+      "note": "The pick is derived from the entity's production selection `position` (plus half its `height`) and converted with the live camera at click time, so the real pointer targets the actual TEXT rather than a guessed canvas fraction.",
       "check": {
         "kind": "workflow",
         "command": "TEXTEDIT",
@@ -40,12 +41,8 @@
           }
         ],
         "expectToolKey": "draw.textedit",
-        "clicks": [
-          [
-            0.43,
-            0.45
-          ]
-        ],
+        "clickEntityRow": "position",
+        "clickEntityHeightRow": "height",
         "text": "New",
         "confirm": false,
         "expectedEntityDelta": 0,

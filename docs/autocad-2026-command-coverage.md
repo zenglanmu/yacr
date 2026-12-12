@@ -15,9 +15,10 @@
 > **行为级官方文档核验**是另一条通道：`docs/command-conformance/` 用官方命令参考
 > 逐条驱动真实浏览器 chrome 与 native Wayland 宿主（提示、动态输入/坐标输入、选项效果、
 > 预览颜色），并生成 `status.md`（Web 深检查）、`catalog-status.md`（981 条全量 smoke）
-> 与 `native-status.md`（native Wayland 深检查）。当前 **207 条**深检查已运行：Web **205 全 PASS /
-> 2 PARTIAL / 0 BLOCKED**，native（117 条场景）**117 PASS / 0 PARTIAL / 0 BLOCKED**；全量 smoke
-> **796/796 PASS**。`ATTDEF` 已在空白文档通过：`New` 会安装文档化的 `STANDARD` 文字样式（`StyleId(0)`），空白 STYLE 表不再为空；修复由 `attdef_writes_on_a_blank_document_that_carries_the_standard_style` 回归测试固定。剩余 PARTIAL 只有 `DIMANGULAR`（未建模 Arc/Circle 模式）与 `TEXTEDIT`（web 指针拾取未注册；native 已端到端通过）。3D 图元的 chrome 规格是
+> 与 `native-status.md`（native Wayland 深检查）。当前 **207 条**深检查已运行：Web **207 全 PASS /
+> 0 PARTIAL / 0 BLOCKED**；全量 smoke **796/796 PASS**。native（117 条场景）上一次运行为
+> **117 PASS**，但本轮 `DIMANGULAR`/`TEXTEDIT` 的 native 深检查 **NOT RUN**（spec 断言已同步，
+> 不把 Web 结果当作 native 证据）。`ATTDEF` 已在空白文档通过：`New` 会安装文档化的 `STANDARD` 文字样式（`StyleId(0)`），空白 STYLE 表不再为空；修复由 `attdef_writes_on_a_blank_document_that_carries_the_standard_style` 回归测试固定。`DIMANGULAR` 的首步已建模 `Arc`/`Circle` 方法（+Z 平面曲线派生三点形式；折线与离面曲线按名拒绝）；`TEXTEDIT` 的 Web 深检查改为按实体生产 `position` 做真实指针命中后替换文本（此前的 FAIL 是测量点击了陈旧的画布比例，不是产品拾取缺口）。3D 图元的 chrome 规格是
 > `<name>.requires_points` 载荷边界检查，不是创建检查；创建仍由既有 Rust/kernel 契约测试覆盖。
 > 本文件仍是**命令名覆盖**的唯一清单，两者不可互相替代。
 
@@ -721,7 +722,7 @@
 | `DIGITALSIGN` | 部分实现 | 具名拒绝（`digitalsign.unsupported: this build has no digital-signature model`）。 |
 | `DIM` | 部分实现 | 只读路由报告（`dim.available`/`dim.router_only`）：列出已实现的 `DIM*` 创建选择子；不创建标注，无交互式类型提示。 |
 | `DIMALIGNED` | 已实现 | — |
-| `DIMANGULAR` | 完整实现 | 两线形式（2 次拾线 + 弧位置）与**三点形式（顶点 + 两侧点 + 弧位置）都从同一次交互捕获可达**：首步 `CaptureStep::PickOrPoint`「选线或给顶点」，首次捕获决定形式，另一类捕获是具名 `dimangular.capture.mixed` 拒绝，绝不静默改写；拾取范围仅 `Line`，退化/共线/离面/弧位置落在顶点/缺当前层按名拒绝；一条事务/一步撤销 |
+| `DIMANGULAR` | 完整实现 | 两线形式（2 次拾线 + 弧位置）与**三点形式（顶点 + 两侧点 + 弧位置）都从同一次交互捕获可达**：首步 `CaptureStep::PickOrPoint`「选弧/圆/线或给顶点」，首次捕获决定形式，另一类捕获是具名 `dimangular.capture.mixed` 拒绝，绝不静默改写。首步还接受 **+Z 平面的 `Arc`/`Circle`**：主机从曲线派生三点形式的点（Arc 给圆心/起点/终点，只需弧位置；Circle 给圆心/首端点，再要第二端点与弧位置）。拾取范围 `Line`/`Arc`/`Circle`；折线、离面弧/圆（`dimangular.arc.off_plane`/`dimangular.circle.off_plane`）、退化/共线/弧位置落在顶点/缺当前层按名拒绝；一条事务/一步撤销 |
 | `DIMARC` | 部分实现 | 具名拒绝（`dimarc.unsupported`）：标注域无弧长类型。 |
 | `DIMBASELINE` | 已实现 | — |
 | `DIMBREAK` | 部分实现 | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
@@ -1645,7 +1646,7 @@
 | 279 | `DIGITALSIGN` | 部分实现 | Attaches a digital signature to a drawing, which is removed if an unauthorized change is made. | 具名拒绝（`digitalsign.unsupported: this build has no digital-signature model`）。 |
 | 280 | `DIM` | 部分实现 | Creates multiple dimensions and types of dimensions with a single command. | 只读路由报告（`dim.available`/`dim.router_only`）：列出已实现的 `DIM*` 创建选择子；不创建标注，无交互式类型提示。 |
 | 281 | `DIMALIGNED` | 已实现 | Creates an aligned linear dimension. | — |
-| 282 | `DIMANGULAR` | 完整实现 | Creates an angular dimension. | 两线形式与三点形式都由同一交互工具捕获：首步为混合步（拾线**或**给顶点），首次捕获决定形式，另一种捕获按 `dimangular.capture.mixed` 拒绝；弧位置拾取选择被测扇区；退化/共线/离面/顶点位置/缺当前层按名拒绝；一条事务/一步撤销 |
+| 282 | `DIMANGULAR` | 完整实现 | Creates an angular dimension. | 两线形式、三点形式与 **+Z 平面 Arc/Circle** 方法都由同一交互工具捕获：首步为混合步（拾弧/圆/线**或**给顶点），首次捕获决定形式，另一种捕获按 `dimangular.capture.mixed` 拒绝；Arc/Circle 由主机派生三点形式的点（Arc 圆心/起/终，Circle 圆心/首端点）；弧位置拾取选择被测扇区；折线、离面弧/圆、退化/共线/顶点位置/缺当前层按名拒绝；一条事务/一步撤销 |
 | 283 | `DIMARC` | 部分实现 | Creates an arc length dimension. | 具名拒绝（`dimarc.unsupported`）：标注域无弧长类型。 |
 | 284 | `DIMBASELINE` | 已实现 | Creates a linear, angular, or ordinate dimension from the baseline of the previous or selected dimension. | — |
 | 285 | `DIMBREAK` | 部分实现 | Breaks or restores dimension and extension lines where they cross other objects. | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
@@ -2439,7 +2440,7 @@
 |---|---|---|
 | `DIMLINEAR` / `DIMALIGNED` | 实现 | **三点流程**（两原点 + 尺寸线位置）；**非关联**；无文字覆盖；当前样式恒为 `Standard` |
 | `DIMRADIUS` / `DIMDIAMETER` | 实现 | **实体拾取圆弧/圆** + 位置；组 40 写 `0.0`（引线延长未建模）；弧的引线点落在**整圆**上、不钳到扫掠范围 |
-| `DIMANGULAR` | 完整实现 | 两线形式与**三点形式**都由同一交互工具捕获（首步「选线或给顶点」的混合步决定形式；另一种捕获按 `dimangular.capture.mixed` 拒绝）；拾取范围**仅 `Line`**；退化/共线/离面/弧位置在顶点按名拒绝；一条事务/一步撤销 |
+| `DIMANGULAR` | 完整实现 | 两线形式、**三点形式**与 **+Z `Arc`/`Circle` 方法**都由同一交互工具捕获（首步「选弧/圆/线或给顶点」的混合步决定形式；另一种捕获按 `dimangular.capture.mixed` 拒绝）；Arc/Circle 从曲线派生三点形式的点；拾取范围 `Line`/`Arc`/`Circle`，折线与离面弧/圆按名拒绝；退化/共线/弧位置在顶点按名拒绝；一条事务/一步撤销 |
 | `DIMORDINATE` | 实现 | 特征点 + 引线端点；自动 X/Y 规则为**我们的规则**（`\|Δy\| > \|Δx\|` ⇒ X） |
 | `DIMCENTER` | 实现 | 产出**普通 `LINE` 几何**，**不是** DIMENSION 实体；`DIMCEN = 0` ⇒ 0 实体 + 具名诊断 |
 | `DIMBASELINE` / `DIMCONTINUE` | 实现 | **显式拾取基准线性标注**（零跨命令状态）、N 点 + Enter、**一条事务/一步撤销**、`DIMDLI` 行距；**仅线性基准**、**不写 `DIMCONTINUEMODE`**、非关联、无文字覆盖 |

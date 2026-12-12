@@ -123,6 +123,15 @@ test is `python3 scripts/test-command-conformance.py`.
 measurement; a requirement that cannot be measured is `BLOCKED`, never silently
 omitted. `--list` validates the same object without launching a browser.
 
+A `workflow` measurement aims its pointer either at the documented `clicks`
+fractions or, when the target is too small to hit reliably, at the entity's own
+production selection rows (`clickEntityRow: "position"`, optional
+`clickEntityHeightRow: "height"`). The row-derived form runs a production
+`SELECTALL`, converts the entity's **world** position with the click-time
+`#cad-canvas` rect and the live `cad_status.camera`, and then issues a real
+Playwright pointer click. It never calls a selection API to perform the edit, and
+it still asserts the creation/edit effect the requirement names.
+
 ## Add a command
 
 1. Copy an existing spec in `specs/` and set `id`, `displayName`, `official` and
@@ -250,13 +259,13 @@ outside this native set are **web-lane only** for now.
   `PDFIMPORT`
 - Blocks: `BLOCK`, `INSERT`
 
-**Web baseline: 205 full PASS, 2 PARTIAL, 0 BLOCKED.** The two partials are
-behaviourally measured gaps; their creation checks pass:
+**Web baseline: 207 full PASS, 0 PARTIAL, 0 BLOCKED.** The two former partials are
+now measured end-to-end:
 
-| Command | Web result | Measured gap |
+| Command | Web result | What changed |
 | --- | --- | --- |
-| `DIMANGULAR` | PARTIAL 2/3 | the tool advertises `Line` only; `Arc`/`Circle` modes are not modelled |
-| `TEXTEDIT` | PARTIAL 1/2 | the web pointer pick never registers (`tool.text_points_incomplete`); the same change pick and text edit pass on native |
+| `DIMANGULAR` | PASS 3/3 | the first prompt advertises `Arc`/`Circle`/`Line`/vertex, and the host derives the three-point form from a +Z arc/circle pick (arc: centre/start/end, then the location; circle: centre/first endpoint, then the second endpoint and the location). Folded polylines and off-plane curves are named refusals. |
+| `TEXTEDIT` | PASS 2/2 | the workflow no longer guesses a canvas fraction: it reads the TEXT entity's production selection `position`/`height`, converts that world point with the click-time canvas rect/camera, and issues the real pointer click there before submitting `New`. This was a measurement-aim bug, not a product pick gap. |
 
 `ATTDEF` now passes on a blank document: `New` installs the documented
 `STANDARD` text style (`StyleId(0)`) in the blank STYLE table, so the write-path

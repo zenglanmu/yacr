@@ -40,12 +40,15 @@ const ID_POINT_PROMPT_KEY = 'tool.prompt.point';
  * and the synthesis derives the text placement itself. Its prompt asks only for
  * the "dimension location" so it never claims the user places the text.
  *
- * DIMANGULAR is the **mixed** capture: its first step accepts either a
- * straight-line entity pick (the two-line form — a second line pick, then the arc
- * location) or a vertex point (the three-point form — the two side points, then
- * the same arc location). `cad_app::DrawTool::pending_step` is `PickOrPoint`
- * there, and a capture of the wrong kind is refused by name
- * (`dimangular.capture.mixed`) rather than reinterpreted as the other form.
+ * DIMANGULAR is the **mixed** capture: its first step accepts a line pick (the
+ * two-line form — a second line pick, then the arc location), an arc or circle
+ * pick (the host derives the three-point form's points from the curve: an arc
+ * supplies centre/start/end and needs only the location, a circle supplies
+ * centre/first endpoint and needs the second endpoint, then the location), or a
+ * vertex point (the three-point form — the two side points, then the same arc
+ * location). `cad_app::DrawTool::pending_step` is `PickOrPoint` there, and a
+ * capture of the wrong kind is refused by name (`dimangular.capture.mixed`)
+ * rather than reinterpreted as the other form.
  *
  * The wire projects only `tool.points`/`tool.ready`, and a line pick counts as a
  * point too, so the captured count cannot say which form is in force: 1 is
@@ -196,11 +199,12 @@ export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Ob
     'tool.prompt.dim.select_arc',
   ],
   // DIMANGULAR (ADR 0017 P5e) is the **mixed** capture: the first step takes a
-  // line pick (two-line form) or a vertex point (three-point form), and the host
-  // refuses a capture of the wrong kind by name. The step list is chosen by the
-  // captured point count, which cannot tell the two forms apart (a line pick
-  // counts as a point), so entries 1 and 2 name both branches. See the block
-  // comment above.
+  // line pick (two-line form), an arc/circle pick (curve-derived three-point
+  // form), or a vertex point (three-point form), and the host refuses a capture
+  // of the wrong kind by name. The step list is chosen by the captured point
+  // count, which cannot tell the forms apart (a line pick and a circle's two
+  // derived points all count), so entries 1 and 2 name both branches. See the
+  // block comment above.
   'draw.dimangular': [
     'tool.prompt.dim.select_line_or_vertex',
     'tool.prompt.dim.select_second_line_or_first_endpoint',

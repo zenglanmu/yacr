@@ -1,10 +1,11 @@
 // Angular / ordinate dimension surface contract (ADR 0017 decision C, P5e):
 // DIMANGULAR is the **mixed** capture — its first step takes a straight-line
 // entity pick (two-line form: a second line, then the arc location that selects
-// which of the four angles is measured) or a vertex point (three-point form: the
-// two side points, then the same arc location) — and DIMORDINATE is a two-point
-// capture (a feature point, then the leader endpoint) whose axis the backend
-// derives on its own.
+// which of the four angles is measured), an arc or circle pick (the host derives
+// the three-point form's centre/endpoint(s) from the curve), or a vertex point
+// (three-point form: the two side points, then the same arc location) — and
+// DIMORDINATE is a two-point capture (a feature point, then the leader endpoint)
+// whose axis the backend derives on its own.
 //
 // The ribbon entry, the command catalog, the router selector and the per-step
 // status-bar prompt must all exist, and the step must stay derived from the
@@ -198,6 +199,12 @@ test('the angular prompts name the mixed first step and cover both capture forms
   assert.match(en[first], /or/i);
   assert.match(zh[first], /直线/);
   assert.match(zh[first], /顶点/);
+  // Arc and circle are the other official first-step methods: the host derives
+  // the three-point form's points from the picked curve.
+  assert.match(en[first], /arc/i);
+  assert.match(en[first], /circle/i);
+  assert.match(zh[first], /圆弧/);
+  assert.match(zh[first], /、圆、/);
   // A line pick counts as a captured point, so the wire's count cannot tell the
   // two forms apart: at one capture the pending step is the two-line form's
   // second line *or* the three-point form's first side point, and at two it is

@@ -10,11 +10,11 @@
  * a silent pass.
  */
 
-const path = require('node:path');
 const {
   invokeSession, readLayers, layerAssertions, readSettingsOrNull, settingsAssertions,
   statusPath, sameJson, startCommandSession,
 } = require('./invoke.cjs');
+const { commandEntryFailure, evidencePath, fail, pass } = require('./results.cjs');
 const {
   callShellCommand,
   captureCanvas,
@@ -41,47 +41,7 @@ const {
   sleep,
 } = require('./session.cjs');
 const { analyzePreviewDiff, MIN_CHANGED_PIXELS } = require('./pixels.cjs');
-
-const DEFAULT_CLICK_FRACTIONS = Object.freeze([
-  Object.freeze([0.32, 0.34]),
-  Object.freeze([0.58, 0.46]),
-  Object.freeze([0.44, 0.62]),
-  Object.freeze([0.70, 0.58]),
-]);
-
-function fractions(list) {
-  if (!Array.isArray(list)) return [];
-  return list.map((entry, index) => {
-    if (Array.isArray(entry) && entry.length === 2 && entry.every(Number.isFinite)) return entry;
-    return DEFAULT_CLICK_FRACTIONS[index] ?? DEFAULT_CLICK_FRACTIONS[DEFAULT_CLICK_FRACTIONS.length - 1];
-  });
-}
-
-function evidencePath(ctx, name) {
-  if (!ctx.evidenceDir) return null;
-  return path.join(ctx.evidenceDir, `${ctx.commandId}-${name}.png`);
-}
-
-function pass(expected, observed, evidence = null) {
-  return { status: 'pass', expected, observed, evidence };
-}
-
-function fail(expected, observed, evidence = null) {
-  return { status: 'fail', expected, observed, evidence };
-}
-
-function commandEntryFailure(command, entry) {
-  return fail(
-    { commandOffered: true },
-    {
-      command,
-      mode: 'command-line-entry',
-      submitted: false,
-      completionRows: entry.rows,
-      note: 'the command line has no exact completion row for this name; Enter would submit a different command',
-    },
-  );
-}
+const { clickEntityPick, fractions, prepareEntityPick } = require('./picking.cjs');
 
 async function startTool(page, ctx, check) {
   await freshDocument(page, ctx.timeout);
@@ -489,6 +449,12 @@ async function workflow(page, ctx, check) {
     await sleep(250);
     canvasBefore = await captureCanvas(page, canvasRectBox);
   }
+  // Row-derived pick: read the entity's production selection rows before the
+  // measured command, then click its world position instead of a stale canvas
+  // fraction (see `picking.cjs`). The SELECTALL selection is left in place.
+  const pick = await prepareEntityPick(page, ctx, check, observed);
+  if (pick.error) return fail(pick.error.expected, pick.observed);
+  const clickWorld = pick.clickWorld;
   const before = await readStatus(page);
   const beforeCount = before?.entityCount ?? 0;
   const rowKey = check.expectEntityRowChanged ?? null;
@@ -525,7 +491,8 @@ async function workflow(page, ctx, check) {
     if (check.expectToolKey) await waitForTool(page, ctx.timeout, { key: check.expectToolKey });
     await sleep(300);
   }
-  for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
+  if (clickWorld !== null) await clickEntityPick(page, clickWorld, observed);
+  else for (const [fx, fy] of fractions(check.clicks)) await clickFraction(page, box, fx, fy);
   if (check.distance !== undefined) await submitRawLine(page, ctx.timeout, String(check.distance));
   if (check.text !== undefined) {
     const result = await invokeSession(page, 'cad_set_tool_text', { text: String(check.text) });

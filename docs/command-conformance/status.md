@@ -8,8 +8,8 @@
 > Android are **NOT RUN** by this harness. The full 981-name route smoke is in
 > `catalog-status.md`; the deep specs here are the behaviour-level checks.
 
-- Generated: `2026-12-11T11:45:06.993Z`
-- Commit: `ec33275b35b88b75f6311cff336342a3cc40d5db`
+- Generated: `2026-12-12T02:04:48.658Z`
+- Commit: `89ad967946cac830eacd3f32d3a3227aa32973cb`
 - Carrier: web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)
 - Renderer: software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))
 - Screenshot contract: Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool
@@ -63,7 +63,7 @@
 | DETAILVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
 | DGNATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 5 | 0 | 0 | PASS |
-| DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 2 | 1 | 0 | PARTIAL |
+| DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 3 | 0 | 0 | PASS |
 | DIMARC | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMBASELINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm> | 2 | 0 | 0 | PASS |
 | DIMCENTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm> | 2 | 0 | 0 | PASS |
@@ -199,7 +199,7 @@
 | TCOUNT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm> | 1 | 0 | 0 | PASS |
 | TEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D1C664DD-63D9-467E-8EC1-2F5A1777A924.htm> | 4 | 0 | 0 | PASS |
 | TEXTALIGN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CC1BE498-4908-434E-8FDA-0DE87E05EA15.htm> | 1 | 0 | 0 | PASS |
-| TEXTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm> | 1 | 1 | 0 | PARTIAL |
+| TEXTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm> | 2 | 0 | 0 | PASS |
 | TEXTFIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm> | 1 | 0 | 0 | PASS |
 | TEXTMASK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C16E8C64-1DB8-4706-A44D-3C5E0655540D.htm> | 1 | 0 | 0 | PASS |
 | TEXTUNMASK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C59A6D3D-C666-42A2-98A4-F856BB2D4A1F.htm> | 1 | 0 | 0 | PASS |
@@ -716,40 +716,14 @@ Retrieved: 2026-12-10 · 5/5 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm>
 
-Retrieved: 2026-12-10 · 2/3 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `dimangular.command` DIMANGULAR starts an angular-dimension capture | “创建角度标注。” | {"command":"DIMANGULAR","toolKey":"draw.dimangular","points":0,"entityCountBefore":0} |
-| PASS | `dimangular.prompt.select` The prompt accepts a line, arc, circle or vertex | “测量选定的几何对象或 3 个点之间的角度。” | {"command":"DIMANGULAR","clicks":[],"promptText":"Angular dimension\n0 points \n Select a line, or specify the vertex of the angle","matchedPatterns":["select a line\|选择直线\|选择圆弧\|选择圆\|顶点"]} |
-| FAIL | `dimangular.methods` The command advertises arc, circle and line selection | “选择圆弧 ... 选择圆 ... 选择直线 ... 指定三点 ...” | {"command":"DIMANGULAR","promptText":"Angular dimension\n0 points \n Select a line, or specify the vertex of the angle","foundTokens":["Line"]} |
+| PASS | `dimangular.prompt.select` The prompt accepts a line, arc, circle or vertex | “测量选定的几何对象或 3 个点之间的角度。” | {"command":"DIMANGULAR","clicks":[],"promptText":"Angular dimension\n0 points \n Select an arc, circle, line, or specify the vertex of the angle","matchedPatterns":["arc, circle, line\|选择圆弧\|选择圆\|选择直线\|顶点\|vertex"]} |
+| PASS | `dimangular.methods` The command advertises arc, circle and line selection | “选择圆弧 ... 选择圆 ... 选择直线 ... 指定三点 ...” | {"command":"DIMANGULAR","promptText":"Angular dimension\n0 points \n Select an arc, circle, line, or specify the vertex of the angle","foundTokens":["Arc","Circle","Line"]} |
 
-### Gaps and blocked measurements
-
-#### FAIL `dimangular.methods` — The command advertises arc, circle and line selection
-
-Official-document basis: “选择圆弧 ... 选择圆 ... 选择直线 ... 指定三点 ...”
-
-Expected:
-```json
-{
-  "tokens": [
-    "Arc",
-    "Circle",
-    "Line"
-  ]
-}
-```
-Observed:
-```json
-{
-  "command": "DIMANGULAR",
-  "promptText": "Angular dimension\n0 points \n Select a line, or specify the vertex of the angle",
-  "foundTokens": [
-    "Line"
-  ]
-}
-```
 ## DIMARC
 
 Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
@@ -2185,194 +2159,13 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm>
 
-Retrieved: 2026-12-10 · 1/2 pass · 1 gap(s) · 0 blocked
+Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 
 | Status | Requirement | Official-document basis | Observed |
 | --- | --- | --- | --- |
 | PASS | `textedit.command` TEXTEDIT starts a text-edit capture | “编辑选定的多行文字或单行文字对象，或标注对象上的文字。” | {"command":"TEXTEDIT","toolKey":"draw.textedit","points":0,"entityCountBefore":0} |
-| FAIL | `textedit.change` TEXTEDIT replaces the selected text content | “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。 | {"command":"TEXTEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
+| PASS | `textedit.change` TEXTEDIT replaces the selected text content | “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。 | {"command":"TEXTEDIT","commandLine":null,"setup":[{"documentLabel":"untitled","entityCount":1,"loading":false,"importProgress":null,"openProgress":null,"sceneLoad":{"phase":"preparing","done":0,"total":0,"unit":"batches","complete":false,"paused":false},"documentReady":true,"openSummary":null,"applicationDomain":"cad2d","visualStyle":"SHADED","guideStyle":{"color":[51,115,217],"dashed":true},"bodyEdges":true,"erro... |
 
-### Gaps and blocked measurements
-
-#### FAIL `textedit.change` — TEXTEDIT replaces the selected text content
-
-Official-document basis: “编辑选定的多行文字或单行文字对象 ... 选择注释对象”。
-
-Expected:
-```json
-{
-  "textAccepted": true
-}
-```
-Observed:
-```json
-{
-  "command": "TEXTEDIT",
-  "commandLine": null,
-  "setup": [
-    {
-      "documentLabel": "untitled",
-      "entityCount": 1,
-      "loading": false,
-      "importProgress": null,
-      "openProgress": null,
-      "sceneLoad": {
-        "phase": "preparing",
-        "done": 0,
-        "total": 0,
-        "unit": "batches",
-        "complete": false,
-        "paused": false
-      },
-      "documentReady": true,
-      "openSummary": null,
-      "applicationDomain": "cad2d",
-      "visualStyle": "SHADED",
-      "guideStyle": {
-        "color": [
-          51,
-          115,
-          217
-        ],
-        "dashed": true
-      },
-      "bodyEdges": true,
-      "error": "post-commit state sync failed: Unsupported(\"unsupported-resources: fonts: 0 requested face(s), text_shaping=true; no font package was staged before this session started (text is drawn unshaped)\")",
-      "canNew": true,
-      "canOpen": false,
-      "canSave": true,
-      "canPlot": true,
-      "canFit": true,
-      "backend": "webgl2",
-      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-      "camera": {
-        "center": [
-          0,
-          0
-        ],
-        "scale": 1
-      },
-      "selection": {
-        "count": 0,
-        "empty": true,
-        "rows": [],
-        "mixedKeys": [],
-        "text": null,
-        "text_multiline": false
-      },
-      "layouts": [],
-      "activeSpace": {
-        "kind": "model"
-      },
-      "drawingBom": null,
-      "pendingPrompt": null,
-      "references": [],
-      "blocks": [],
-      "groups": [],
-      "views": [],
-      "sourceSurfaces": [],
-      "levels": [],
-      "images": [],
-      "tool": null,
-      "hoverPreview": true,
-      "snapEnabled": true,
-      "gridEnabled": false,
-      "snapGridEnabled": false,
-      "snapSpacing": 10,
-      "orthoEnabled": false,
-      "dynMode": 3,
-      "dynamicPrompt": true,
-      "textScreen": false,
-      "traySettings": true,
-      "iblEnabled": true,
-      "snapKind": null,
-      "crosshair": true,
-      "cursorWorld": [
-        -128,
-        26.95001220703125,
-        0
-      ],
-      "importCount": 0,
-      "frameCount": 158,
-      "commandLog": [
-        {
-          "sequence": 6,
-          "kind": "command",
-          "command": "TEXT",
-          "code": null,
-          "measurement": null,
-          "point": null
-        }
-      ],
-      "popup": null,
-      "gripDrag": false,
-      "performance": null,
-      "theme": "dark",
-      "view": {
-        "mode": "2d",
-        "projection": "orthographic",
-        "eye": [
-          0,
-          0,
-          1000
-        ],
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "up": [
-          0,
-          1,
-          0
-        ]
-      },
-      "units": {
-        "lengthFormat": "decimal",
-        "lengthPrecision": 3,
-        "angleFormat": "decimal_degrees",
-        "anglePrecision": 0,
-        "angleBaseDegrees": 0,
-        "angleClockwise": false
-      },
-      "dimStyle": "Standard",
-      "navigation": {
-        "navbarVisible": true,
-        "viewCubeDisplay": 3,
-        "viewCubeIn2d": true,
-        "viewCubeIn3d": true,
-        "orbitSensitivityPercent": 100,
-        "pinchPanDeadzonePx": 8,
-        "pinchZoomDeadzonePx": 8,
-        "pinchSwitchChannel": false
-      },
-      "hostProfile": {
-        "surfaceMode": "dom-canvas",
-        "documentOwner": "wasm",
-        "palettesAvailable": true,
-        "standardViews": [
-          "top",
-          "bottom",
-          "front",
-          "back",
-          "left",
-          "right",
-          "isometric"
-        ],
-        "orbit": true
-      }
-    }
-  ],
-  "parameters": {},
-  "entityCountBefore": null,
-  "entityCountAfter": null,
-  "entityDelta": null,
-  "toolAfter": null,
-  "selectionCount": null,
-  "alerts": [],
-  "error": "InvalidInput(\"tool.text_points_incomplete: draw kind 'textedit' needs 1 point(s) before text, has 0\")"
-}
-```
 ## TEXTFIT
 
 Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9F512EAB-FB32-471F-84F2-5A402FEEE3A5.htm>

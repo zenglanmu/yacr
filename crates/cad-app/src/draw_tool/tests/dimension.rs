@@ -188,6 +188,111 @@ fn dimangular_three_free_points_produce_the_three_point_form() {
     assert!(partial.intent().is_err());
 }
 
+/// A circle pick derives the three-point form's centre and first endpoint; the
+/// next two clicks are the second endpoint and the arc location. The intent stays
+/// `AngularPicks::ThreePoint`, so no command-layer variant is added.
+#[test]
+fn dimangular_circle_curve_points_start_the_three_point_form() {
+    let kind = DrawToolKind::DimAngular;
+    let mut tool = DrawTool::new(kind, 0);
+    tool.push_angular_curve_points(&[p(0.0, 0.0), p(10.0, 0.0)])
+        .expect("2-point circle capture");
+    assert_eq!(tool.points(), &[p(0.0, 0.0), p(10.0, 0.0)]);
+    assert!(tool.picks().is_empty(), "a circle is not a line ref");
+    assert_eq!(tool.pending_step(), CaptureStep::Point);
+    assert_eq!(
+        tool.remaining(),
+        Some(2),
+        "the second endpoint and the location are still pending"
+    );
+    tool.push_point(p(0.0, 10.0)).expect("second endpoint");
+    assert_eq!(tool.remaining(), Some(1));
+    tool.push_point(p(1.0, 1.0)).expect("arc location");
+    assert!(tool.is_ready());
+    assert_eq!(
+        tool.intent().unwrap(),
+        DrawIntent::DimAngular(AngularPicks::ThreePoint {
+            vertex: p(0.0, 0.0),
+            first: p(10.0, 0.0),
+            second: p(0.0, 10.0),
+            location: p(1.0, 1.0),
+        })
+    );
+}
+
+/// An arc pick derives all three curve points (centre, start, end); only the arc
+/// location is still pending afterwards.
+#[test]
+fn dimangular_arc_curve_points_need_only_the_location() {
+    let kind = DrawToolKind::DimAngular;
+    let mut tool = DrawTool::new(kind, 0);
+    tool.push_angular_curve_points(&[p(0.0, 0.0), p(10.0, 0.0), p(0.0, 10.0)])
+        .expect("3-point arc capture");
+    assert_eq!(tool.points(), &[p(0.0, 0.0), p(10.0, 0.0), p(0.0, 10.0)]);
+    assert!(tool.picks().is_empty(), "an arc is not a line ref");
+    assert_eq!(tool.pending_step(), CaptureStep::Point);
+    assert_eq!(tool.remaining(), Some(1), "the location is still pending");
+    tool.push_point(p(1.0, 1.0)).expect("arc location");
+    assert!(tool.is_ready());
+    assert_eq!(
+        tool.intent().unwrap(),
+        DrawIntent::DimAngular(AngularPicks::ThreePoint {
+            vertex: p(0.0, 0.0),
+            first: p(10.0, 0.0),
+            second: p(0.0, 10.0),
+            location: p(1.0, 1.0),
+        })
+    );
+}
+
+/// The curve entry point is DIMANGULAR-only, needs exactly 2/3 finite points, and
+/// refuses **before** storing anything: a refusal never leaves a partial capture.
+#[test]
+fn dimangular_curve_capture_is_kind_checked_and_atomic() {
+    // A wrong kind refuses by name and captures nothing.
+    let mut linear = DrawTool::new(DrawToolKind::DimLinear, 0);
+    let wrong = linear
+        .push_angular_curve_points(&[p(0.0, 0.0), p(1.0, 0.0)])
+        .unwrap_err();
+    assert!(
+        format!("{wrong:?}").contains("no curve-derived angular capture"),
+        "{wrong:?}"
+    );
+    assert!(linear.points().is_empty());
+
+    let kind = DrawToolKind::DimAngular;
+    // A wrong arity is refused atomically.
+    let mut tool = DrawTool::new(kind, 0);
+    let arity = tool.push_angular_curve_points(&[p(0.0, 0.0)]).unwrap_err();
+    assert!(
+        format!("{arity:?}").contains("expected 2 points (circle) or 3 points (arc)"),
+        "{arity:?}"
+    );
+    assert!(tool.points().is_empty());
+
+    // One non-finite point poisons the whole set: none of the three is stored.
+    let non_finite = tool
+        .push_angular_curve_points(&[p(0.0, 0.0), p(1.0, 0.0), p(f64::NAN, 0.0)])
+        .unwrap_err();
+    assert!(
+        format!("{non_finite:?}").contains("must be finite"),
+        "{non_finite:?}"
+    );
+    assert!(tool.points().is_empty());
+    assert!(tool.picks().is_empty());
+
+    // Once any capture exists, a curve cannot start (or be mixed into) the form.
+    tool.push_point(p(5.0, 5.0)).expect("vertex");
+    let mixed = tool
+        .push_angular_curve_points(&[p(0.0, 0.0), p(1.0, 0.0)])
+        .unwrap_err();
+    assert!(
+        format!("{mixed:?}").contains("dimangular.capture.mixed"),
+        "{mixed:?}"
+    );
+    assert_eq!(tool.points().len(), 1, "the existing capture is intact");
+}
+
 #[test]
 fn dimordinate_captures_the_feature_point_and_leader_endpoint() {
     let kind = DrawToolKind::DimOrdinate;

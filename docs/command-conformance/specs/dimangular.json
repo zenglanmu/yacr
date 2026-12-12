@@ -26,7 +26,7 @@
         "kind": "prompt-text",
         "command": "DIMANGULAR",
         "patterns": [
-          "select a line|选择直线|选择圆弧|选择圆|顶点"
+          "arc, circle, line|选择圆弧|选择圆|选择直线|顶点|vertex"
         ],
         "match": "all"
       }
@@ -67,10 +67,12 @@
       {
         "assert": {
           "promptContainsAny": [
+            "选择圆弧",
+            "选择圆",
             "选择直线",
-            "选择一条直线",
-            "select a line",
-            "顶点"
+            "arc, circle, line",
+            "顶点",
+            "vertex"
           ]
         }
       },

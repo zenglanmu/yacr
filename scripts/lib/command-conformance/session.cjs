@@ -323,6 +323,60 @@ async function canvasRect(page) {
   });
 }
 
+/**
+ * Convert a world point to viewport CSS pixels for the *current* canvas.
+ *
+ * The session's `cad_status.camera` is the authoritative view (`center` is the
+ * world point at the canvas centre, `scale` is world units per logical pixel).
+ * The rect is re-read on every call: the command line and tool chrome re-lay out
+ * after a command starts, so a box captured earlier would map the same world
+ * point to the wrong pixels. `deviceScaleFactor` is 1 in this harness, so CSS px
+ * and logical px are the same.
+ *
+ * `world` may be `{x, y}` or `[x, y, z?]`; the world z is ignored.
+ */
+async function worldToScreen(page, world) {
+  const point = Array.isArray(world)
+    ? { x: Number(world[0]), y: Number(world[1]) }
+    : { x: Number(world?.x), y: Number(world?.y) };
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+    throw new Error(`worldToScreen needs a finite world point, got ${JSON.stringify(world)}`);
+  }
+  const rect = await canvasRect(page);
+  if (rect === null) throw new Error('the CAD canvas has no measurable box');
+  // The `dom-canvas` session learns its input surface size from the page's
+  // resize report. A tool-prompt/chrome re-layout can shrink `#cad-canvas`
+  // without that report reaching the session, and then the session maps pointer
+  // coordinates at the previous size — the DOM rect and the live mapping would
+  // disagree. Apply the *current* rect through the production `resize` export
+  // (presenter + `set_canvas_metrics`) before converting, so the rect and the
+  // session's mapping describe the same surface. This touches no document state
+  // and does not move the camera (center/scale are unchanged).
+  await page.evaluate(([width, height]) => {
+    const module = window.__YACR_CANVAS_MODULE__;
+    if (!module || typeof module.resize !== 'function') return;
+    const dpr = typeof window.devicePixelRatio === 'number' && window.devicePixelRatio > 0
+      ? window.devicePixelRatio
+      : 1;
+    try {
+      module.resize(width, height, dpr);
+    } catch (error) {
+      // No live session to size: the camera read below still reports whether a
+      // conversion is possible, and it fails loudly if not.
+    }
+  }, [rect.width, rect.height]);
+  await sleep(120);
+  const camera = (await readStatus(page))?.camera;
+  if (!camera || !Array.isArray(camera.center) || !Number.isFinite(camera.scale)) {
+    throw new Error('the live session reports no camera to convert a world point');
+  }
+  const [cx, cy] = camera.center;
+  return {
+    x: rect.x + rect.width / 2 + (point.x - cx) * camera.scale,
+    y: rect.y + rect.height / 2 - (point.y - cy) * camera.scale,
+  };
+}
+
 async function captureCanvas(page, rect, file) {
   const bytes = await page.screenshot({ clip: rect });
   if (file) {
@@ -481,6 +535,7 @@ module.exports = {
   moveFraction,
   clickFraction,
   canvasRect,
+  worldToScreen,
   captureCanvas,
   readPromptText,
   readStatusbarCoords,

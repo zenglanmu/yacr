@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T11:45:06.993Z",
-  "commit": "ec33275b35b88b75f6311cff336342a3cc40d5db",
+  "generatedAt": "2026-12-12T02:04:48.658Z",
+  "commit": "89ad967946cac830eacd3f32d3a3227aa32973cb",
   "carrier": "web:dom-canvas (apps/app-web/dist-ui, Chromium + WebGL2)",
   "screenshotContract": "Playwright page.screenshot clipped to #cad-canvas (the same contract as web-ui-smoke/canvas-pixels); no system screenshot tool",
   "rendering": "software (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver))",
@@ -26245,23 +26245,23 @@
             "kind": "prompt-text",
             "command": "DIMANGULAR",
             "patterns": [
-              "select a line|选择直线|选择圆弧|选择圆|顶点"
+              "arc, circle, line|选择圆弧|选择圆|选择直线|顶点|vertex"
             ],
             "match": "all"
           },
           "status": "pass",
           "expected": {
             "patterns": [
-              "select a line|选择直线|选择圆弧|选择圆|顶点"
+              "arc, circle, line|选择圆弧|选择圆|选择直线|顶点|vertex"
             ],
             "match": "all"
           },
           "observed": {
             "command": "DIMANGULAR",
             "clicks": [],
-            "promptText": "Angular dimension\n0 points \n Select a line, or specify the vertex of the angle",
+            "promptText": "Angular dimension\n0 points \n Select an arc, circle, line, or specify the vertex of the angle",
             "matchedPatterns": [
-              "select a line|选择直线|选择圆弧|选择圆|顶点"
+              "arc, circle, line|选择圆弧|选择圆|选择直线|顶点|vertex"
             ]
           },
           "evidence": null
@@ -26279,7 +26279,7 @@
               "Line"
             ]
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
             "tokens": [
               "Arc",
@@ -26289,8 +26289,10 @@
           },
           "observed": {
             "command": "DIMANGULAR",
-            "promptText": "Angular dimension\n0 points \n Select a line, or specify the vertex of the angle",
+            "promptText": "Angular dimension\n0 points \n Select an arc, circle, line, or specify the vertex of the angle",
             "foundTokens": [
+              "Arc",
+              "Circle",
               "Line"
             ]
           },
@@ -87694,12 +87696,8 @@
               }
             ],
             "expectToolKey": "draw.textedit",
-            "clicks": [
-              [
-                0.43,
-                0.45
-              ]
-            ],
+            "clickEntityRow": "position",
+            "clickEntityHeightRow": "height",
             "text": "New",
             "confirm": false,
             "expectedEntityDelta": 0,
@@ -87707,9 +87705,11 @@
             "expectEntityRowChanged": "text",
             "submitViaSession": true
           },
-          "status": "fail",
+          "status": "pass",
           "expected": {
-            "textAccepted": true
+            "command": "TEXTEDIT",
+            "entityDelta": 0,
+            "toolEnds": true
           },
           "observed": {
             "command": "TEXTEDIT",
@@ -87798,10 +87798,10 @@
                   0
                 ],
                 "importCount": 0,
-                "frameCount": 158,
+                "frameCount": 186,
                 "commandLog": [
                   {
-                    "sequence": 6,
+                    "sequence": 5,
                     "kind": "command",
                     "command": "TEXT",
                     "code": null,
@@ -87869,13 +87869,39 @@
               }
             ],
             "parameters": {},
-            "entityCountBefore": null,
-            "entityCountAfter": null,
-            "entityDelta": null,
+            "entityCountBefore": 1,
+            "entityCountAfter": 1,
+            "entityDelta": 0,
             "toolAfter": null,
-            "selectionCount": null,
-            "alerts": [],
-            "error": "InvalidInput(\"tool.text_points_incomplete: draw kind 'textedit' needs 1 point(s) before text, has 0\")"
+            "selectionCount": 1,
+            "alerts": [
+              "flags.unresolved: 1"
+            ],
+            "entityPick": {
+              "key": "position",
+              "heightRow": "height",
+              "position": [
+                -128,
+                17.356262,
+                0
+              ],
+              "height": 2.5,
+              "world": {
+                "x": -128,
+                "y": 18.606262
+              }
+            },
+            "clickScreen": {
+              "x": 512,
+              "y": 416.393738
+            },
+            "rowBefore": "Old",
+            "rowAfter": "New",
+            "selectionRowBefore": null,
+            "selectionRowAfter": null,
+            "statusBefore": {},
+            "statusAfter": {},
+            "groupCount": 0
           },
           "evidence": null
         }
@@ -96482,10 +96508,10 @@
       "displayName": "DIMANGULAR",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm",
       "total": 3,
-      "pass": 2,
-      "fail": 1,
+      "pass": 3,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "partial"
+      "verdict": "pass"
     },
     {
       "id": "DIMARC",
@@ -97842,10 +97868,10 @@
       "displayName": "TEXTEDIT",
       "officialUrl": "https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B184DB8A-7566-4756-A78E-3721960D86DE.htm",
       "total": 2,
-      "pass": 1,
-      "fail": 1,
+      "pass": 2,
+      "fail": 0,
       "blocked": 0,
-      "verdict": "partial"
+      "verdict": "pass"
     },
     {
       "id": "TEXTFIT",

@@ -8,12 +8,30 @@
 //! ([`crate::picking::pick_at_screen_with_visibility`], the default
 //! [`TolerancePolicy`] pickbox aperture, layer-override visibility).
 
-use cad_domain::{CadError, CadResult, Point3, SelectionRef};
+use cad_domain::{CadError, CadResult, Point3, SelectionRef, SemanticGeometry};
 
 use crate::picking::pick_at_screen_with_visibility;
-use crate::{BackFacePolicy, DrawToolKind};
+use crate::{BackFacePolicy, DrawToolKind, ToolState};
 
 use super::HostController;
+
+/// XY magnitude below which a circle click is treated as coincident with the
+/// centre (the projected endpoint then falls back to `+X`).
+const CIRCLE_PROJECT_MIN: f64 = 1e-12;
+
+/// Whether a curve normal points at `+Z` (the only plane these angular
+/// dimensions can measure). The check is on the **unit** normal with a tight
+/// tolerance, so an imported/OCS normal with tiny numerical noise still passes
+/// while a genuinely tilted or mirrored plane is refused.
+fn is_plus_z_normal(normal: Point3) -> bool {
+    const TOL: f64 = 1e-9;
+    let length = normal.x.hypot(normal.y).hypot(normal.z);
+    if !length.is_finite() || length <= 0.0 {
+        return false;
+    }
+    let (nx, ny, nz) = (normal.x / length, normal.y / length, normal.z / length);
+    nx.abs() <= TOL && ny.abs() <= TOL && nz > 0.0 && (nz - 1.0).abs() <= TOL
+}
 
 impl HostController {
     /// The entity under `world`, or `None` when nothing is there.
@@ -110,6 +128,15 @@ impl HostController {
         let Some(reference) = self.capture_draw_reference(point)? else {
             return Ok(false);
         };
+        // DIMANGULAR's first prompt is "select arc, circle, line, or <specify
+        // vertex>": an arc/circle pick derives the angular points instead of
+        // becoming a line ref. A line (or any other entity) keeps the existing
+        // behavior, and a curve is never reinterpreted once a capture has begun.
+        if self.session.draw_kind() == Some(DrawToolKind::DimAngular)
+            && self.capture_angular_curve(point, &reference)?
+        {
+            return Ok(true);
+        }
         // TEXTEDIT's pick must resolve to a single, directly addressable `Text`
         // **before** the step is consumed: a wrong object is refused by name at
         // capture time (never captured and refused later), and a valid one carries
@@ -132,6 +159,121 @@ impl HostController {
             self.session.capture_draw_pick(point, reference)?;
         }
         Ok(true)
+    }
+
+    /// Consume a DIMANGULAR first-step click that resolved to an **arc** or a
+    /// **circle**, deriving the three-point form's points from the curve.
+    ///
+    /// * an `Arc` with a `+Z` plane -> `[centre, start, end]` (3 points);
+    /// * a `Circle` with a `+Z` plane -> `[centre, click projected onto the
+    ///   circle]` (2 points), leaving the second endpoint and then the location;
+    /// * any other entity, or a click that did not start a curve form -> `false`,
+    ///   so the ordinary two-line pick path is untouched.
+    ///
+    /// A curve on a non-+Z plane is refused **by name** (`dimangular.arc.off_plane`
+    /// / `dimangular.circle.off_plane`) before anything is captured: the dimension
+    /// is defined on the `+Z` plane and an off-plane reinterpretation would measure
+    /// a different angle than the entity shows. `false` here means "not a curve",
+    /// never a silent drop.
+    fn capture_angular_curve(
+        &mut self,
+        point: Point3,
+        reference: &SelectionRef,
+    ) -> CadResult<bool> {
+        // Only the mixed first step can start a curve form. Any capture already in
+        // progress keeps its form, so a later curve click is not reinterpreted.
+        let undecided = self
+            .session
+            .draw_preview()
+            .map(|preview| preview.points.is_empty() && preview.picks.is_empty())
+            .unwrap_or(false);
+        if !undecided {
+            return Ok(false);
+        }
+        // Derive the points while the document is borrowed, then release it before
+        // touching the session's capture buffer.
+        let points = {
+            let document = self
+                .application
+                .workspace
+                .documents
+                .get(&self.document_id)
+                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+            let Some(entity) = document.drawing.entity(reference.entity) else {
+                return Ok(false);
+            };
+            match &entity.geometry {
+                SemanticGeometry::Arc {
+                    center,
+                    normal,
+                    radius,
+                    start,
+                    sweep,
+                } => {
+                    if !is_plus_z_normal(*normal) {
+                        return Err(CadError::Unsupported(format!(
+                            "dimangular.arc.off_plane: DIMANGULAR measures on the +Z plane, but \
+                             the picked arc's normal is ({}, {}, {})",
+                            normal.x, normal.y, normal.z
+                        )));
+                    }
+                    let end = start + sweep;
+                    Some(vec![
+                        *center,
+                        Point3 {
+                            x: center.x + radius * start.cos(),
+                            y: center.y + radius * start.sin(),
+                            z: center.z,
+                        },
+                        Point3 {
+                            x: center.x + radius * end.cos(),
+                            y: center.y + radius * end.sin(),
+                            z: center.z,
+                        },
+                    ])
+                }
+                SemanticGeometry::Circle {
+                    center,
+                    normal,
+                    radius,
+                } => {
+                    if !is_plus_z_normal(*normal) {
+                        return Err(CadError::Unsupported(format!(
+                            "dimangular.circle.off_plane: DIMANGULAR measures on the +Z plane, but \
+                             the picked circle's normal is ({}, {}, {})",
+                            normal.x, normal.y, normal.z
+                        )));
+                    }
+                    let dx = point.x - center.x;
+                    let dy = point.y - center.y;
+                    let length = dx.hypot(dy);
+                    let (ux, uy) = if length <= CIRCLE_PROJECT_MIN {
+                        (1.0, 0.0)
+                    } else {
+                        (dx / length, dy / length)
+                    };
+                    Some(vec![
+                        *center,
+                        Point3 {
+                            x: center.x + radius * ux,
+                            y: center.y + radius * uy,
+                            z: center.z,
+                        },
+                    ])
+                }
+                _ => None,
+            }
+        };
+        let Some(points) = points else {
+            return Ok(false);
+        };
+        match &mut self.session.tool {
+            ToolState::Drawing(capture) => {
+                capture.tool.push_angular_curve_points(&points)?;
+                Ok(true)
+            }
+            _ => Err(CadError::InvalidInput("no drawing tool is active".into())),
+        }
     }
 
     /// Strict capture-time validation for a DIMBASELINE/DIMCONTINUE base pick.

@@ -223,6 +223,230 @@ pub(crate) fn crossing_lines_fixture() -> HostController {
     controller.set_snap_enabled(false);
     controller
 }
+/// Compare two derived points with the trig tolerance of an arc endpoint
+/// (`cos(π/2)` is not exactly `0`).
+fn assert_point3_near(actual: cad_domain::Point3, expected: cad_domain::Point3) {
+    assert!(
+        (actual.x - expected.x).abs() < 1e-9
+            && (actual.y - expected.y).abs() < 1e-9
+            && (actual.z - expected.z).abs() < 1e-9,
+        "expected {expected:?}, got {actual:?}"
+    );
+}
+
+/// Replace the controller's drawing with one quarter arc (r 100 at the origin,
+/// sweeping 90° counter-clockwise on the +Z plane) and a `Standard` DIMSTYLE, for
+/// the arc-derived angular capture.
+pub(crate) fn arc_fixture() -> HostController {
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_entity(host_entity(
+            501,
+            SemanticGeometry::Arc {
+                center: p(0.0, 0.0),
+                normal: z_up(),
+                radius: 100.0,
+                start: 0.0,
+                sweep: std::f64::consts::FRAC_PI_2,
+            },
+            0,
+        ))
+        .unwrap();
+    builder
+        .insert_dim_style(cad_db::DimStyle::standard_metric(cad_domain::DimStyleId(0)))
+        .unwrap();
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&controller.document_id)
+        .unwrap()
+        .drawing = Arc::new(builder.finish().unwrap());
+    controller.set_snap_enabled(false);
+    controller
+}
+
+/// A circle pick is official DIMANGULAR's "select a circle" method: it derives the
+/// centre and the first angle endpoint, asks for the second endpoint, then the
+/// dimension-arc location, and commits the existing three-point payload.
+#[test]
+pub(crate) fn dimangular_circle_pick_starts_the_three_point_form() {
+    let mut controller = circle_fixture(0.0);
+    let count = controller.drawing().unwrap().entity_count();
+
+    controller
+        .begin_draw_tool(DrawToolKind::DimAngular)
+        .unwrap();
+    controller
+        .capture_tool_point(p(100.0, 0.0))
+        .expect("the circle pick");
+    let preview = controller.session.draw_preview().unwrap();
+    assert_eq!(
+        preview.points,
+        vec![p(0.0, 0.0), p(100.0, 0.0)],
+        "centre, then the click projected onto the circle"
+    );
+    assert!(
+        preview.picks.is_empty(),
+        "the circle is not stored as a line ref"
+    );
+    assert_eq!(
+        preview.remaining_points(),
+        Some(2),
+        "the second endpoint and the location are still pending"
+    );
+    assert!(!preview.can_confirm());
+
+    controller
+        .capture_tool_point(p(0.0, 100.0))
+        .expect("the second angle endpoint");
+    assert!(
+        !controller.session.draw_preview().unwrap().can_confirm(),
+        "the arc location is still needed"
+    );
+    let location = p(50.0, 50.0);
+    controller
+        .capture_tool_point(location)
+        .expect("the arc location");
+
+    let intent = controller.session.draw_intent().unwrap();
+    assert_eq!(
+        intent,
+        crate::DrawIntent::DimAngular(crate::draw_tool::AngularPicks::ThreePoint {
+            vertex: p(0.0, 0.0),
+            first: p(100.0, 0.0),
+            second: p(0.0, 100.0),
+            location,
+        })
+    );
+    let command = controller.command_for_draw_intent(intent, &[]).unwrap();
+    assert_eq!(command.id, crate::CommandId::DimAngular);
+    match command.payload {
+        crate::CommandPayload::DimAngular(input) => match input.as_ref() {
+            crate::AngularDimensionInput::ThreePoint {
+                vertex: v,
+                first: f,
+                second: s,
+                location: l,
+            } => assert_eq!(
+                (*v, *f, *s, *l),
+                (p(0.0, 0.0), p(100.0, 0.0), p(0.0, 100.0), location)
+            ),
+            other => panic!("expected the three-point input, got {other:?}"),
+        },
+        _ => panic!("expected a DimAngular payload"),
+    }
+
+    let outcome = controller.confirm_draw().unwrap();
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(controller.drawing().unwrap().entity_count(), count + 1);
+    let entity = controller
+        .drawing()
+        .unwrap()
+        .entity(cad_domain::EntityId(outcome.objects[0].0))
+        .cloned()
+        .expect("the created dimension");
+    assert_eq!(entity.object.type_key, "AcDbDimension");
+    match &entity.geometry {
+        SemanticGeometry::Dimension(dimension) => {
+            assert_eq!(dimension.kind(), cad_domain::DimensionKind::Angular3Pt);
+            assert!(
+                (dimension.measurement() - 90.0).abs() < 1e-9,
+                "the quarter sector measures 90 degrees: {}",
+                dimension.measurement()
+            );
+        }
+        other => panic!("expected a dimension, got {other:?}"),
+    }
+}
+
+/// An arc pick is official DIMANGULAR's "select an arc" method: the arc's own
+/// centre/start/end define the angle, so only the dimension-arc location remains.
+#[test]
+pub(crate) fn dimangular_arc_pick_needs_only_the_location() {
+    let mut controller = arc_fixture();
+    let count = controller.drawing().unwrap().entity_count();
+
+    controller
+        .begin_draw_tool(DrawToolKind::DimAngular)
+        .unwrap();
+    controller
+        .capture_tool_point(p(100.0, 0.0))
+        .expect("the arc pick");
+    let preview = controller.session.draw_preview().unwrap();
+    assert_eq!(preview.points.len(), 3, "centre, arc start, arc end");
+    for (actual, expected) in preview
+        .points
+        .iter()
+        .zip([p(0.0, 0.0), p(100.0, 0.0), p(0.0, 100.0)])
+    {
+        assert_point3_near(*actual, expected);
+    }
+    assert!(
+        preview.picks.is_empty(),
+        "the arc is not stored as a line ref"
+    );
+    assert_eq!(
+        preview.remaining_points(),
+        Some(1),
+        "only the dimension-arc location is pending"
+    );
+    assert!(!preview.can_confirm());
+
+    let location = p(50.0, 50.0);
+    controller
+        .capture_tool_point(location)
+        .expect("the arc location");
+
+    let intent = controller.session.draw_intent().unwrap();
+    match &intent {
+        crate::DrawIntent::DimAngular(crate::draw_tool::AngularPicks::ThreePoint {
+            vertex,
+            first,
+            second,
+            location: actual_location,
+        }) => {
+            assert_point3_near(*vertex, p(0.0, 0.0));
+            assert_point3_near(*first, p(100.0, 0.0));
+            assert_point3_near(*second, p(0.0, 100.0));
+            assert_point3_near(*actual_location, location);
+        }
+        other => panic!("expected the three-point intent, got {other:?}"),
+    }
+    let command = controller.command_for_draw_intent(intent, &[]).unwrap();
+    assert_eq!(command.id, crate::CommandId::DimAngular);
+
+    let outcome = controller.confirm_draw().unwrap();
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(controller.drawing().unwrap().entity_count(), count + 1);
+    let entity = controller
+        .drawing()
+        .unwrap()
+        .entity(cad_domain::EntityId(outcome.objects[0].0))
+        .cloned()
+        .expect("the created dimension");
+    assert_eq!(entity.object.type_key, "AcDbDimension");
+    match &entity.geometry {
+        SemanticGeometry::Dimension(dimension) => {
+            assert_eq!(dimension.kind(), cad_domain::DimensionKind::Angular3Pt);
+            assert!(
+                (dimension.measurement() - 90.0).abs() < 1e-9,
+                "the quarter sector measures 90 degrees: {}",
+                dimension.measurement()
+            );
+        }
+        other => panic!("expected a dimension, got {other:?}"),
+    }
+}
+
 #[test]
 pub(crate) fn dimangular_capture_picks_both_lines_then_the_arc_location() {
     let mut controller = crossing_lines_fixture();
