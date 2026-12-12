@@ -91,6 +91,7 @@ fn scene_row() -> Value {
                 },
             },
             space: SpaceId::Model,
+            view_range: None,
         },
         style: SceneVisualStyle::Shaded,
         tags: None,

@@ -201,7 +201,7 @@ pub const FORMAT_WRITE: u32 = 2;
 /// The camera is derived from the source view's own plane and crop, not a
 /// Revit-authored camera; a pre-59 reader refuses the unknown field instead of
 /// silently dropping the restorable view.
-pub const FORMAT_MINOR: u32 = 59;
+pub const FORMAT_MINOR: u32 = 60;
 
 /// Stable failure markers.
 ///

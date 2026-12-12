@@ -27,6 +27,8 @@ use cad_scene::{
 mod append_vendor_fragments;
 mod build_scene;
 mod line_merge_extent_ok;
+mod plan_cut;
+mod plan_poche;
 pub(crate) use append_vendor_fragments::{
     append_block_vendor_fragments, append_vendor_fragments, same_render_style, text_align,
     BlockVendorContext, InstancePlacement,
@@ -44,3 +46,8 @@ pub use line_merge_extent_ok::layout_descriptors;
 pub(crate) use line_merge_extent_ok::{
     line_merge_extent_ok, section_clip, tally_adjacent_merge_candidates,
 };
+pub use plan_cut::MAX_PLAN_CUT;
+pub(crate) use plan_cut::{
+    append_cut_batches, collect_cut_segments, plan_cut_clip, plan_symbol_batch,
+};
+pub(crate) use plan_poche::poche_batches;

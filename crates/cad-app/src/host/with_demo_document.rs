@@ -162,6 +162,7 @@ impl HostController {
     /// `Esc`/`CANCEL`, a failed re-start or the repetition guard.
     pub fn confirm_draw(&mut self) -> CadResult<CommandOutcome> {
         let kind = self.session.draw_kind();
+        let capture_command = self.session.draw_command();
         self.session.complete_typed_circle()?;
         let intent = self.session.draw_intent()?;
         let selection = self
@@ -172,8 +173,8 @@ impl HostController {
         let command = self.command_for_draw_intent(intent, &selection)?;
         let mut outcome = self.execute(command)?;
         self.session.complete_tool();
-        if let Some(kind) = kind {
-            if let Some(diagnostic) = self.continue_multiple(kind) {
+        if let (Some(kind), Some(command)) = (kind, capture_command) {
+            if let Some(diagnostic) = self.continue_multiple(kind, command) {
                 outcome.diagnostics.push(diagnostic);
             }
         }
@@ -185,6 +186,7 @@ impl HostController {
     /// is retained in the returned trace and leaves the capture untouched.
     pub fn confirm_draw_traced(&mut self) -> CadResult<crate::TracedCommandOutcome> {
         let kind = self.session.draw_kind();
+        let capture_command = self.session.draw_command();
         self.session.complete_typed_circle()?;
         let intent = self.session.draw_intent()?;
         let selection = self
@@ -196,8 +198,8 @@ impl HostController {
         let traced = self.execute_traced(command)?;
         if traced.result.is_ok() {
             self.session.complete_tool();
-            if let Some(kind) = kind {
-                if let Some(diagnostic) = self.continue_multiple(kind) {
+            if let (Some(kind), Some(command)) = (kind, capture_command) {
+                if let Some(diagnostic) = self.continue_multiple(kind, command) {
                     // The traced outcome is an immutable `Arc`; the named repeat
                     // boundary surfaces through the host's status line instead.
                     self.last_status = diagnostic.message;

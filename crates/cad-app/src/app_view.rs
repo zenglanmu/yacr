@@ -24,6 +24,7 @@ use crate::{CommandPayload, VPointInput, ViewCommand, ViewSnapshot};
 
 mod elevation;
 mod redraw;
+mod view_range;
 mod vpoint;
 mod walk;
 pub(crate) use vpoint::{

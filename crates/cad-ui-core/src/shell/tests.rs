@@ -132,6 +132,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         performance: None,
         theme: "dark".into(),
         view: None,
+        view_range: None,
         units: None,
         dim_style: None,
         navigation: crate::session::CadNavigation::default(),

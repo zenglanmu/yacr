@@ -6,6 +6,39 @@ pub(crate) fn fresh_session() -> CadSession {
         events: RefCell::new(Vec::new()),
     }))
 }
+
+#[test]
+fn view_range_projects_the_active_2d_viewport_plan_cut() {
+    let session = fresh_session();
+    assert_eq!(session.snapshot(None, None, 0).view_range, None);
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let viewport_id = controller.viewport_id;
+        let viewport = controller
+            .application
+            .workspace
+            .viewports
+            .get_mut(&viewport_id)
+            .expect("the viewport");
+        viewport.view_range = Some(cad_domain::ViewRange {
+            top: 3.0,
+            cut: 1.5,
+            bottom: 0.0,
+            depth: -1.5,
+            crop: None,
+        });
+    }
+    assert_eq!(
+        session.snapshot(None, None, 0).view_range,
+        Some(CadViewRange {
+            top: 3.0,
+            cut: 1.5,
+            bottom: 0.0,
+            depth: -1.5,
+            crop: None,
+        })
+    );
+}
 /// Click at a canvas-logical pixel (a press + its release), the shape a real DOM
 /// click produces.
 pub(crate) fn click(session: &CadSession, pixel: [f64; 2], sequence: u64) {

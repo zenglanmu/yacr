@@ -416,7 +416,7 @@ pub use command_payload::{
     TextAlignCommand, TextAlignEdge, TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape,
     TextCaseMode, TextFitCommand, TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand,
     ToleranceCommand, TwoLineCommand, Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput,
-    ViewCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
+    ViewCommand, ViewRangeCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
 };
 
 pub use app_audit::AuditRequest;

@@ -413,3 +413,48 @@ fn a_derived_source_view_camera_writes_minor_59() {
         document.tables.get(TableKind::SourceSurfaces)
     );
 }
+
+#[test]
+fn a_named_view_range_writes_minor_60() {
+    let mut document = snapshot();
+    document.tables.set(
+        TableKind::Views,
+        vec![serde_json::json!({
+            "name": "Plan A",
+            "camera": {
+                "eye": { "x": 0.0, "y": 0.0, "z": 10.0 },
+                "target": { "x": 0.0, "y": 0.0, "z": 0.0 },
+                "up": { "x": 0.0, "y": 1.0, "z": 0.0 },
+                "projection": { "kind": "orthographic", "scale": 0.01 }
+            },
+            "mode": "2d",
+            "saved_2d_camera": {
+                "eye": { "x": 0.0, "y": 0.0, "z": 10.0 },
+                "target": { "x": 0.0, "y": 0.0, "z": 0.0 },
+                "up": { "x": 0.0, "y": 1.0, "z": 0.0 },
+                "projection": { "kind": "orthographic", "scale": 0.01 }
+            },
+            "work_plane": {
+                "origin": { "x": 0.0, "y": 0.0, "z": 0.0 },
+                "u": { "x": 1.0, "y": 0.0, "z": 0.0 },
+                "v": { "x": 0.0, "y": 1.0, "z": 0.0 }
+            },
+            "space": "model",
+            "view_range": {
+                "top": 3.0,
+                "cut": 1.2,
+                "bottom": 0.0,
+                "depth": -1.2,
+                "crop": { "min_x": 0.0, "min_y": 0.0, "max_x": 10.0, "max_y": 10.0 }
+            }
+        })],
+    );
+    let bytes = write_bytes(&document);
+    assert_eq!(minor_of(&bytes), 60);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_view_range());
+    assert_eq!(
+        loaded.snapshot.tables.get(TableKind::Views),
+        document.tables.get(TableKind::Views)
+    );
+}

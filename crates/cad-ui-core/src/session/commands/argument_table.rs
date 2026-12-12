@@ -211,6 +211,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     VIEW_SELECTOR,
     VIEWGO_SELECTOR,
     VIEWSOURCE_SELECTOR,
+    VIEWRANGE_SELECTOR,
     // `PAINT <name>`: the SketchUp paint bucket over the current selection.
     PAINT_SELECTOR,
     // `SCENE SAVE/RESTORE/DELETE/LIST`: persisted SketchUp pages.

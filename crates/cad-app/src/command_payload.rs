@@ -37,6 +37,10 @@ pub enum CommandPayload {
     StandardView(StandardView),
     /// Absolute or host-fitted camera placement (`cad_set_view`; view state).
     SetView(ViewPlacement),
+    /// One `VIEWRANGE` field edit (`TOP`/`CUT`/`BOTTOM`/`DEPTH`/`CROP`/`OFF`) on
+    /// the active 2D viewport's plan range. View state only, never a document
+    /// write.
+    ViewRange(ViewRangeCommand),
     Backend(BackendChoice),
     /// Start (or restart) a measurement tool with an explicit algorithm.
     MeasureTool(MeasurementToolKind),

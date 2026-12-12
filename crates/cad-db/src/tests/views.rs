@@ -59,6 +59,7 @@ fn view(name: &str) -> NamedView {
             },
         },
         space: SpaceId::Model,
+        view_range: None,
     }
 }
 

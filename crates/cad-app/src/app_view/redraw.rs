@@ -260,10 +260,16 @@ impl Application {
         code: &str,
         label: &str,
     ) -> CadResult<CommandOutcome> {
+        let view_range = self
+            .workspace
+            .viewports
+            .get(&command.viewport)
+            .and_then(|viewport| viewport.view_range);
         let named = crate::view_persist::named_view_from_snapshot(
             name.to_string(),
             &view,
             session.active_space.clone(),
+            view_range,
         );
         let planning = self
             .workspace

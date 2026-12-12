@@ -368,6 +368,26 @@ impl SessionState {
         Ok(())
     }
 
+    /// Begin the interactive bare-`WALL` capture.
+    ///
+    /// A wall baseline is a LINE, so this reuses the LINE capture instead of
+    /// introducing a second two-point shape. The capture is fixed at exactly two
+    /// points and its recorded command is `WALL`, which is what makes the normal
+    /// two-point `DrawIntent::Line` confirm as a wall (see
+    /// [`Self::draw_intent`]) and what the host maps to the ordinary `WALL`
+    /// payload. The selected-baseline path never reaches this method.
+    pub fn begin_wall_capture(&mut self) -> CadResult<()> {
+        self.begin_draw(DrawToolKind::Line)?;
+        let ToolState::Drawing(capture) = &mut self.tool else {
+            return Err(CadError::InvalidInput(
+                "wall.tool: the capture did not start".into(),
+            ));
+        };
+        capture.command = CommandId::Wall;
+        capture.tool.set_point_target(Some(2));
+        Ok(())
+    }
+
     /// Enter selection mode, replacing any active drawing or measurement tool.
     pub fn begin_selecting(&mut self) {
         self.tool = ToolState::Selecting;

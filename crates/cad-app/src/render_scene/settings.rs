@@ -72,6 +72,19 @@ pub struct DisplaySettings {
     /// Session 3D body edge-overlay colour (`EDGECOLOR`); `None` uses the body's
     /// own colour. Part of `SceneVersion`; session-only.
     pub edge_color: Option<[u8; 3]>,
+    /// The active 2D viewport's plan cut elevation, quantised to micrometres, or
+    /// `None` for no cut.
+    ///
+    /// This is **view state** carried into the scene build, not a drawing write.
+    /// A change rebuilds the base and clips everything above the cut; the cut
+    /// contour is appended as one line batch. Quantising keeps
+    /// [`SceneVersion`](super::prepared::SceneVersion) `Eq`; a sub-micrometre
+    /// change is intentionally not a rebuild.
+    pub plan_cut_micrometres: Option<i64>,
+    /// The plan range's lower projection limit (view depth), quantised.
+    pub plan_depth_micrometres: Option<i64>,
+    /// The plan view's crop rectangle in world XY, quantised.
+    pub plan_crop_micrometres: Option<[i64; 4]>,
 }
 
 impl Default for DisplaySettings {
@@ -96,6 +109,9 @@ impl Default for DisplaySettings {
             body_wireframe: false,
             body_edges: true,
             edge_color: None,
+            plan_cut_micrometres: None,
+            plan_depth_micrometres: None,
+            plan_crop_micrometres: None,
         }
     }
 }

@@ -567,6 +567,7 @@ pub fn named_views(
             saved_2d_camera: plan,
             work_plane,
             space: cad_domain::SpaceId::Model,
+            view_range: None,
         };
         if view.validate().is_err() {
             skipped.push(camera.id);

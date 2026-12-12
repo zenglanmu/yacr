@@ -219,7 +219,110 @@ pub(crate) fn build_scene_stats_with_vendor_indexed(
     };
     let mut stats = SceneAssemblyStats::default();
     let mut entity_batches: BTreeMap<EntityId, Range<usize>> = BTreeMap::new();
-    let section = section_clip(database);
+    let plan_cut = display
+        .plan_cut_micrometres
+        .map(|micrometres| micrometres as f64 / 1_000_000.0);
+    let plan_depth = display
+        .plan_depth_micrometres
+        .map(|micrometres| micrometres as f64 / 1_000_000.0);
+    let plan_crop = display.plan_crop_micrometres.map(|crop| {
+        [
+            crop[0] as f64 / 1_000_000.0,
+            crop[1] as f64 / 1_000_000.0,
+            crop[2] as f64 / 1_000_000.0,
+            crop[3] as f64 / 1_000_000.0,
+        ]
+    });
+    // A view-local plan range takes precedence over the document section plane:
+    // both clip the same way, and stacking a view range with the document plane
+    // would need a second independent clip list.
+    let mut clips: Vec<ClipPlane> = Vec::new();
+    let mut crop_clips: Vec<ClipPlane> = Vec::new();
+    if let Some(cut) = plan_cut {
+        if let Some(clip) = plan_cut_clip(cut) {
+            clips.push(clip);
+        }
+    }
+    if let Some(depth) = plan_depth {
+        if let Some(lower) = ClipPlane::new(
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: depth,
+            },
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: -1.0,
+            },
+        ) {
+            clips.push(lower);
+        }
+    }
+    if let Some([min_x, min_y, max_x, max_y]) = plan_crop {
+        for (origin, normal) in [
+            (
+                Point3 {
+                    x: min_x,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                Point3 {
+                    x: -1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            ),
+            (
+                Point3 {
+                    x: max_x,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                Point3 {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            ),
+            (
+                Point3 {
+                    x: 0.0,
+                    y: min_y,
+                    z: 0.0,
+                },
+                Point3 {
+                    x: 0.0,
+                    y: -1.0,
+                    z: 0.0,
+                },
+            ),
+            (
+                Point3 {
+                    x: 0.0,
+                    y: max_y,
+                    z: 0.0,
+                },
+                Point3 {
+                    x: 0.0,
+                    y: 1.0,
+                    z: 0.0,
+                },
+            ),
+        ] {
+            if let Some(clip) = ClipPlane::new(origin, normal) {
+                clips.push(clip);
+                crop_clips.push(clip);
+            }
+        }
+    }
+    if plan_cut.is_none() && plan_depth.is_none() && plan_crop.is_none() {
+        if let Some(section) = section_clip(database) {
+            clips.push(section);
+        }
+    }
+    let mut cut_segments: Vec<(Point3, Point3)> = Vec::new();
+    let mut plan_symbols: Vec<RenderBatch> = Vec::new();
     match space {
         SpaceSelection::Model => {
             for entity in crate::layers::visible_model_entities(database, overrides) {
@@ -234,7 +337,16 @@ pub(crate) fn build_scene_stats_with_vendor_indexed(
                 )?;
                 stats.fragments_in += representation.fragments.len();
                 let mut delta = cache.build_compact(&representation, stamp.clone())?;
-                if let Some(clip) = section.as_ref() {
+                // The cut contour is collected from the unclipped triangles: the
+                // clip keeps only the below-plane halves, whose boundary is the
+                // plane intersection we need.
+                if let Some(cut) = plan_cut {
+                    collect_cut_segments(&delta, cut, &mut cut_segments);
+                    if let Some(symbol) = plan_symbol_batch(database, entity, cut, &stamp) {
+                        plan_symbols.push(symbol);
+                    }
+                }
+                for clip in &clips {
                     clip_delta(&mut delta, clip);
                 }
                 stats.batches_out += delta.added.len() + delta.images.len() + delta.masks.len();
@@ -262,6 +374,28 @@ pub(crate) fn build_scene_stats_with_vendor_indexed(
             combined.images.extend(delta.images);
             combined.masks.extend(delta.masks);
         }
+    }
+    if !cut_segments.is_empty() {
+        let mut derived = SceneDelta {
+            stamp: stamp.clone(),
+            added: Vec::new(),
+            images: Vec::new(),
+            masks: Vec::new(),
+        };
+        append_cut_batches(&mut derived, &cut_segments, &stamp);
+        derived.added.extend(poche_batches(&cut_segments, &stamp));
+        // The crop is a view boundary for the derived cut too; clipping after
+        // building the loops keeps the outline/poche inside the same rectangle
+        // as the model.
+        for clip in &crop_clips {
+            clip_delta(&mut derived, clip);
+        }
+        stats.batches_out += derived.added.len();
+        combined.added.extend(derived.added);
+    }
+    if !plan_symbols.is_empty() {
+        stats.batches_out += plan_symbols.len();
+        combined.added.extend(plan_symbols);
     }
     tally_adjacent_merge_candidates(&combined.added, &mut stats);
     Ok((combined, stats, entity_batches))

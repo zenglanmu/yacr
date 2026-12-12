@@ -35,6 +35,16 @@ impl DocumentSnapshot {
                 .any(|element| element.payload.get("bim").is_some())
     }
 
+    /// Whether any named view or scene carries a plan view range
+    /// (`view_range`, minor 60).
+    pub fn has_view_range(&self) -> bool {
+        [TableKind::Views, TableKind::Scenes].iter().any(|kind| {
+            self.tables
+                .get(*kind)
+                .is_some_and(|rows| rows.iter().any(|row| row.get("view_range").is_some()))
+        })
+    }
+
     /// Whether this document carries imported source views/sheets/viewports
     /// (`tables/source-views.json`, minor 58).
     pub fn has_source_surfaces(&self) -> bool {

@@ -135,3 +135,23 @@ pub struct WeldSymbolInput {
     pub length: f64,
     pub angle: f64,
 }
+
+/// One typed `VIEWRANGE` edit.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ViewRangeCommand {
+    Top(f64),
+    Cut(f64),
+    Bottom(f64),
+    Depth(f64),
+    /// `SET <top> <cut> <bottom> <depth>` (the crop is preserved).
+    Set {
+        top: f64,
+        cut: f64,
+        bottom: f64,
+        depth: f64,
+    },
+    /// `CROP x1 y1 x2 y2` or `CROP OFF`.
+    Crop(Option<cad_domain::ViewCrop>),
+    /// `VIEWRANGE OFF`: clear the whole plan range.
+    Clear,
+}

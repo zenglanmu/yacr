@@ -134,6 +134,8 @@ pub(crate) fn assemble_status(
         // The authoritative viewport orientation, or `null` when there is no
         // trustworthy camera basis.
         view,
+        // Projected by `CadSession::snapshot` from the authoritative viewport.
+        view_range: None,
         units: None,
         dim_style: None,
         navigation,

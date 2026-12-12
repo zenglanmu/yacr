@@ -47,9 +47,19 @@ export function ViewControlBar() {
   const documentLabel = shell.status?.documentLabel ?? null;
   const entityCount = shell.status?.entityCount ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
+  const cut = shell.status?.viewRange?.cut ?? null;
+  const planMode = shell.status?.view?.mode === '2d';
+  const cutEnabled = planMode && shell.canCommand('VIEWRANGE');
   const active = rendered === 'bim' && !shell.mobile && shell.documentVisible;
   const [nonce, setNonce] = useState(0);
   const [shadows, setShadows] = useState<ShadowsState>(INITIAL_SHADOWS);
+  const [cutText, setCutText] = useState('');
+
+  // Mirror the host's cut into the field on document/view changes; the field is
+  // only an editor, the status remains the single authority.
+  useEffect(() => {
+    setCutText(cut === null ? '' : String(cut));
+  }, [cut, documentLabel]);
 
   // The shadow flag lives in the host's display record (`tables/display.json`).
   // Re-read on document/tick/save changes and after this bar dispatches a
@@ -90,6 +100,17 @@ export function ViewControlBar() {
     item.pendingKey === null ? t(item.labelKey) : t(item.pendingKey)
   );
 
+  const commitCut = () => {
+    if (!cutEnabled) return;
+    const text = cutText.trim();
+    if (text === '') {
+      if (cut !== null) shell.runCommand('VIEWRANGE OFF');
+      return;
+    }
+    const value = Number(text);
+    if (Number.isFinite(value)) shell.runCommand(`VIEWRANGE CUT ${value}`);
+  };
+
   const renderButton = (item: ViewBarItem) => {
     const pending = item.pendingKey !== null;
     const label = pendingLabel(item);
@@ -118,6 +139,42 @@ export function ViewControlBar() {
       {items
         .filter(item => item.id === 'scale' || item.id === 'detail')
         .map(renderButton)}
+
+      {/* Plan cut: the first floor-plan view-range control. It is a view-local
+          section plane, so the field only dispatches `VIEWRANGE`; the host's
+          status remains the readout. */}
+      <div
+        className="bim-viewbar__group"
+        title={cutEnabled ? t('bim.viewbar.cut.hint') : t('bim.viewbar.cut.pending')}
+      >
+        <span className="bim-viewbar__readout">{t('bim.viewbar.cut')}</span>
+        <input
+          className="bim-viewbar__cut"
+          type="text"
+          inputMode="decimal"
+          aria-label={t('bim.viewbar.cut')}
+          value={cutText}
+          disabled={!cutEnabled}
+          onChange={event => setCutText(event.target.value)}
+          onBlur={commitCut}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="bim-viewbar__button"
+          title={cutEnabled ? t('bim.viewbar.cut.off') : t('bim.viewbar.cut.pending')}
+          aria-label={t('bim.viewbar.cut.off')}
+          disabled={!cutEnabled || cut === null}
+          onClick={() => shell.runCommand('VIEWRANGE OFF')}
+        >
+          <Icon name="clearSelection" size={16} />
+        </button>
+      </div>
 
       {/* Visual style: the readout is the host's token; the button cycles to the
           other admitted token. An unknown token leaves the readout verbatim and

@@ -147,7 +147,7 @@ test('an unreadable shadow record has no toggle and names the state', () => {
 test('the three missing capabilities name their own pending key', () => {
   assert.equal(byId('scale').pendingKey, 'bim.viewbar.scale.pending');
   assert.equal(byId('detail').pendingKey, 'bim.viewbar.detail.pending');
-  assert.equal(byId('crop').pendingKey, 'bim.viewbar.crop.pending');
+  assert.equal(byId('crop').pendingKey, 'bim.viewbar.crop.panel');
   for (const id of ['scale', 'detail', 'crop']) {
     assert.equal(byId(id).command, null);
     assert.ok(byId(id).pendingKey?.startsWith('bim.viewbar.'));

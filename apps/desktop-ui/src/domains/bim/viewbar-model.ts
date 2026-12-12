@@ -167,7 +167,7 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       labelKey: 'bim.viewbar.crop',
       icon: 'selectAll',
       command: null,
-      pendingKey: 'bim.viewbar.crop.pending',
+      pendingKey: 'bim.viewbar.crop.panel',
     },
     {
       id: 'hide',

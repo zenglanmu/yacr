@@ -110,6 +110,7 @@
     "bim.visibility",
     "bim.browse",
     "bim.schedule_view",
+    "bim.view_range",
     "bim.levels",
     "bim.instructor"
   ],

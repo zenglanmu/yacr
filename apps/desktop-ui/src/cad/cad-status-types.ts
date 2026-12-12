@@ -31,6 +31,27 @@ export interface CadViewOrientation {
   readonly up: WorldPoint;
 }
 
+/**
+ * The active 2D plan view's cut plane (`cad_status.viewRange`), or absent when
+ * no cut is set. `cut` is the host's world elevation; this is view state, never
+ * document geometry.
+ */
+export interface CadViewRange {
+  readonly top: number;
+  readonly cut: number;
+  readonly bottom: number;
+  readonly depth: number;
+  readonly crop?: CadViewCrop | null;
+}
+
+/** The plan view's rectangular crop in world XY. */
+export interface CadViewCrop {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
 /** The closed set of editing-control machine keys a selection row may carry. */
 export type CadSelectionRowKind = 'text' | 'number' | 'enum' | 'bool';
 

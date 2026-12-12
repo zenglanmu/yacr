@@ -379,6 +379,30 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
   VIEWSOURCE: Object.freeze({
     parse: (argument: string) => /^[0-9]+$/.test(argument.trim()),
   }),
+  // `VIEWRANGE CUT <height>` / `VIEWRANGE OFF`: the active 2D plan view's cut
+  // plane. A bare `VIEWRANGE` reports the current value and is admitted by the
+  // selector itself.
+  VIEWRANGE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = argument.trim().split(/\s+/).filter(part => part.length > 0);
+      const keyword = (parts[0] ?? '').toUpperCase();
+      const one = (value: unknown) => typeof value === 'string'
+        && isSignedDecimal(value)
+        && Number.isFinite(Number(value));
+      if (keyword === 'OFF') return parts.length === 1;
+      if (['TOP', 'CUT', 'BOTTOM', 'DEPTH'].includes(keyword)) {
+        return parts.length === 2 && one(parts[1]);
+      }
+      if (keyword === 'SET') {
+        return parts.length === 5 && parts.slice(1).every(one);
+      }
+      if (keyword === 'CROP') {
+        if (parts.length === 2) return parts[1].toUpperCase() === 'OFF';
+        return parts.length === 5 && parts.slice(1).every(one);
+      }
+      return false;
+    },
+  }),
   VPOINT: Object.freeze({
     parse: (argument: string) => {
       const parts = argument.trim().split(/\s+/).filter(part => part.length > 0);

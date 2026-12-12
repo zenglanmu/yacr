@@ -35,7 +35,7 @@ pub(in crate::session) use self::tool::cad_tool;
 pub use self::tool_params::CadToolParams;
 pub use self::units::CadUnits;
 
-pub use super::status_view::{CadNavigation, CadViewOrientation};
+pub use super::status_view::{CadNavigation, CadViewCrop, CadViewOrientation, CadViewRange};
 
 #[path = "status_glyph.rs"]
 mod status_glyph;

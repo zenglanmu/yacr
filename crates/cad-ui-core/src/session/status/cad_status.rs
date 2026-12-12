@@ -334,6 +334,12 @@ pub struct CadStatus {
     /// authoritative camera or a non-finite basis" (no document, or a camera the
     /// host would not render) — never a fabricated orientation.
     pub view: Option<CadViewOrientation>,
+    /// The active 2D plan view's cut plane, or **absent** when no cut is set.
+    ///
+    /// Additive optional block (view state, never document geometry). The BIM
+    /// View Control Bar reads it and sends `VIEWRANGE CUT <height>` / `OFF`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view_range: Option<CadViewRange>,
     /// The document's stored `UNITS` readout settings, or **absent**.
     ///
     /// Additive optional block: no document and older hosts omit it, and the

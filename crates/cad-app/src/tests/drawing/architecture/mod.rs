@@ -178,6 +178,100 @@ fn wall_creates_one_solid_with_bim_identity_in_one_undo() {
 }
 
 #[test]
+fn bare_wall_without_a_selection_starts_the_two_point_capture_and_commits_a_wall() {
+    use crate::host::HostController;
+
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).unwrap();
+    controller
+        .application
+        .set_solid_modeler(Some(std::sync::Arc::new(FakeOpeningModeler)));
+    let before = controller.drawing().unwrap().entity_count();
+
+    controller
+        .execute(Command {
+            schema_version: 1,
+            id: CommandId::Wall,
+            document: controller.document_id,
+            viewport: controller.viewport_id,
+            payload: CommandPayload::None,
+        })
+        .expect("WALL starts the interactive capture");
+
+    assert_eq!(controller.session.draw_command(), Some(CommandId::Wall));
+    assert_eq!(controller.session.draw_kind(), Some(DrawToolKind::Line));
+    assert!(matches!(
+        controller.session.tool,
+        crate::ToolState::Drawing(_)
+    ));
+
+    controller.capture_tool_point(p(0.0, 0.0, 0.0)).unwrap();
+    controller.capture_tool_point(p(4.0, 0.0, 0.0)).unwrap();
+    let outcome = controller
+        .confirm_draw()
+        .expect("the captured wall commits");
+
+    assert_eq!(outcome.objects.len(), 1, "one wall body");
+    let after = controller.drawing().unwrap();
+    assert_eq!(after.entity_count(), before + 1);
+    let body = EntityId(outcome.objects[0].0);
+    assert_eq!(
+        after
+            .bim_elements()
+            .get(&body)
+            .and_then(|element| element.category.as_deref()),
+        Some("wall"),
+        "the captured wall carries its BIM identity"
+    );
+}
+
+#[test]
+fn multiple_wall_reopens_the_wall_capture_not_the_line_capture() {
+    use crate::host::HostController;
+
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).unwrap();
+    controller
+        .application
+        .set_solid_modeler(Some(std::sync::Arc::new(FakeOpeningModeler)));
+    controller
+        .execute(Command {
+            schema_version: 1,
+            id: CommandId::Multiple,
+            document: controller.document_id,
+            viewport: controller.viewport_id,
+            payload: CommandPayload::None,
+        })
+        .expect("MULTIPLE arms the next capture");
+
+    controller
+        .execute(Command {
+            schema_version: 1,
+            id: CommandId::Wall,
+            document: controller.document_id,
+            viewport: controller.viewport_id,
+            payload: CommandPayload::None,
+        })
+        .expect("WALL starts the interactive capture");
+
+    controller.capture_tool_point(p(0.0, 0.0, 0.0)).unwrap();
+    controller.capture_tool_point(p(3.0, 0.0, 0.0)).unwrap();
+    let outcome = controller.confirm_draw().expect("the wall commits");
+
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "multiple.repeated"),
+        "the repeat is reported: {:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(controller.session.draw_command(), Some(CommandId::Wall));
+    assert!(matches!(
+        controller.session.tool,
+        crate::ToolState::Drawing(_)
+    ));
+}
+
+#[test]
 fn wall_without_a_solid_modeler_refuses_by_name_and_writes_nothing() {
     let (mut app, mut session) = app();
     let before = drawing(&app).revision();
@@ -524,6 +618,56 @@ fn door_cuts_the_selected_wall_and_tags_the_leaf_in_one_undo_step() {
     assert!(drawing(&app).entity(leaf).is_none());
     assert!(drawing(&app).entity(EntityId(10)).is_some());
     assert!(drawing(&app).bim_element(leaf).is_none());
+}
+
+#[test]
+fn a_native_door_draws_a_plan_symbol_at_the_cut() {
+    let (mut app, mut session) = app_with_wall();
+    session.selection = SelectionSet::from_refs([ref_of(10)]);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Door,
+        CommandPayload::Architecture(ArchCommand::Door(HostedOpeningInput {
+            offset: 0.5,
+            width: 0.2,
+            height: 0.6,
+            sill: 0.0,
+        })),
+    )
+    .expect("DOOR");
+    let leaf = EntityId(outcome.objects[1].0);
+    let (delta, _stats, _ranges) = crate::render_scene::build_scene_stats_with_vendor_indexed(
+        drawing(&app),
+        TaskStamp::new(DocumentId(1), 0),
+        None,
+        None,
+        &crate::layers::LayerOverrideSet::new(),
+        cad_representation::SpaceSelection::Model,
+        None,
+        crate::render_scene::DisplaySettings {
+            plan_cut_micrometres: Some(500_000),
+            ..crate::render_scene::DisplaySettings::default()
+        },
+    )
+    .expect("scene");
+    assert!(
+        delta.added.iter().any(|batch| {
+            batch.color == [0.2, 0.4, 0.75]
+                && batch
+                    .sources
+                    .first()
+                    .is_some_and(|source| source.entity == leaf)
+        }),
+        "the door's derived plan symbol is a line batch tied to the leaf"
+    );
+    assert!(
+        delta
+            .added
+            .iter()
+            .any(|batch| batch.color == [0.72, 0.72, 0.72]),
+        "the wall cut reads as a poche fill, not only an outline"
+    );
 }
 
 #[test]

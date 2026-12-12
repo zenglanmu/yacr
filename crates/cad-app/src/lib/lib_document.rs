@@ -70,6 +70,14 @@ pub struct Viewport {
     pub dpi_scale: f64,
     pub clip: Option<Bounds3>,
     pub style: DisplayStyle,
+    /// The BIM plan view's view range (top/cut/bottom/depth and optional
+    /// crop), or `None` for no range.
+    ///
+    /// This is **view state**, not drawing data: it never writes `cad-db`, the
+    /// document revision or history. It applies only in 2D plan mode; the scene
+    /// builder clips above the cut and below the view depth and draws the cut
+    /// contour.
+    pub view_range: Option<cad_domain::ViewRange>,
     /// Bounded history of discrete view snapshots for `ZOOM PREVIOUS`
     /// ([`crate::zoom_history`]): per viewport, session state only, never
     /// persisted.
@@ -123,6 +131,7 @@ impl Viewport {
             dpi_scale: 1.0,
             clip: None,
             style: DisplayStyle::Wireframe,
+            view_range: None,
             zoom_history: ZoomHistory::new(),
             refresh_generation: 0,
             regen_generation: 0,

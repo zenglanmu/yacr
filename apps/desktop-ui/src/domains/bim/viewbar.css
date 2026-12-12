@@ -90,6 +90,24 @@
   font-size: 11px;
 }
 
+/* The plan cut height: a compact numeric field (the bar has no popover row). */
+.bim-viewbar__cut {
+  width: 58px;
+  height: 20px;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--chrome-2);
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bim-viewbar__cut:disabled {
+  color: var(--text-disabled);
+  border-style: dashed;
+}
+
 .bim-viewbar__note {
   max-width: 32ch;
   overflow: hidden;

@@ -104,6 +104,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         theme: cad_host::THEME_VALUES[0].to_string(),
         // …and no session camera exists, so there is no orientation to report.
         view: None,
+        view_range: None,
         units: None,
         dim_style: None,
         navigation: CadNavigation::default(),

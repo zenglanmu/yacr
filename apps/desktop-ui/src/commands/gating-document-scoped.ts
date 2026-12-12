@@ -16,7 +16,8 @@ export const DOCUMENT_SCOPED_COMMANDS_HEAD: readonly string[] = Object.freeze([
   // The 2026-11-07 view batch refreshes, regenerates or restores a view of the
   // open drawing, so the start page disables all of it with the catalog's own
   // "no drawing is open" sentence.
-  'REDRAW', 'REDRAWALL', 'REGEN', 'REGENALL', 'VIEW', 'VIEWGO', 'VIEWSOURCE', 'LEVELEDIT',
+  'REDRAW', 'REDRAWALL', 'REGEN', 'REGENALL', 'VIEW', 'VIEWGO', 'VIEWSOURCE', 'VIEWRANGE',
+  'LEVELEDIT',
   'VIEWBACK',
   'VIEWFORWARD', 'VPOINT',
   // The 2026-11-07 layout/viewport batch reads or writes the open drawing's

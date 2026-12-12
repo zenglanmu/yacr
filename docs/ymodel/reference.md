@@ -70,6 +70,7 @@ with the `elements/` entries.
 | Groups | `tables/groups.json` | `cad-db` | 17 |
 | Views | `tables/views.json` | `cad-db` | 18 |
 | Source views | `tables/source-views.json` | `cad-db` | 58 (derived camera/work plane: 59) |
+| Plan view range | `tables/views.json` / `tables/scenes.json` row `view_range` | `cad-db` | 60 |
 | Materials | `tables/materials.json` | `cad-db` | 19 (faces 25, texture 55) |
 | Scenes | `tables/scenes.json` | `cad-db` | 20 (tags 23, display 24, soften 28/29, hidden 31, section 32) |
 | Display | `tables/display.json` | `cad-db` | 22 (cast 56) |

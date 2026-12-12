@@ -6,6 +6,7 @@
 //! loop can never spin on its own.
 
 use super::*;
+use crate::CommandId;
 
 impl HostController {
     /// Cancel an active tool without executing a drawing command.
@@ -28,8 +29,11 @@ impl HostController {
     /// [`crate::MULTIPLE_MAX_REPEATS`] guard clears it with
     /// `multiple.repeat_limit`. Each repetition is one real user confirm, so the
     /// loop can never spin on its own.
-    pub(super) fn continue_multiple(&mut self, kind: DrawToolKind) -> Option<Diagnostic> {
-        let command = kind.command();
+    pub(super) fn continue_multiple(
+        &mut self,
+        kind: DrawToolKind,
+        command: CommandId,
+    ) -> Option<Diagnostic> {
         if !self.session.multiple_repeats_command(command) {
             return None;
         }
@@ -46,7 +50,13 @@ impl HostController {
                 ),
             });
         }
-        match self.session.begin_draw(kind) {
+        // `WALL` reuses the LINE capture but records its own command; restart the
+        // wall capture so the repeat cannot silently turn into LINE segments.
+        let restarted = match command {
+            CommandId::Wall => self.session.begin_wall_capture(),
+            _ => self.session.begin_draw(kind),
+        };
+        match restarted {
             Ok(()) => Some(Diagnostic {
                 object: None,
                 code: "multiple.repeated".into(),

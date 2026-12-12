@@ -57,6 +57,13 @@ impl HostCore {
                 .viewports
                 .get(&c.viewport_id)
                 .ok_or(CadError::Cancelled)?;
+            // The plan range is a 2D-view setting: a stored value never clips a
+            // 3D observation, and re-entering plan restores it.
+            let view_range = if viewport.view_mode.kind() == cad_app::ProjectionKind::TwoD {
+                viewport.view_range
+            } else {
+                None
+            };
             let space = match &c.session.active_space {
                 SpaceId::Model => cad_representation::SpaceSelection::Model,
                 SpaceId::Paper(id) => cad_representation::SpaceSelection::Paper(*id),
@@ -146,7 +153,7 @@ impl HostCore {
                 c.drawing(),
                 view,
                 c.session.layer_overrides.clone(),
-                display_settings(&c.session),
+                display_settings(&c.session, view_range),
                 c.selection().clone(),
                 c.measurement_preview(),
                 c.session.draw_preview(),

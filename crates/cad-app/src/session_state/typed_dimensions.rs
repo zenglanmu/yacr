@@ -275,8 +275,8 @@ impl SessionState {
     }
 
     pub fn draw_intent(&self) -> CadResult<DrawIntent> {
-        let intent = match &self.tool {
-            ToolState::Drawing(capture) => capture.tool.intent()?,
+        let (intent, command) = match &self.tool {
+            ToolState::Drawing(capture) => (capture.tool.intent()?, capture.command),
             _ => return Err(CadError::InvalidInput("no drawing tool is active".into())),
         };
         // The typed dimensions are session state, so the pure capture hands back
@@ -284,21 +284,31 @@ impl SessionState {
         // length with neither an angle nor a cursor direction is refused by name
         // instead of silently solidifying a zero-length line.
         match intent {
+            // The interactive bare `WALL` reuses the two-point LINE capture but
+            // records `CommandId::Wall`, so its confirmed line becomes the wall
+            // intent. The typed length/angle override is applied first, exactly
+            // as it is for LINE, so the preview and the commit cannot disagree.
             DrawIntent::Line { start, end } => {
                 let length = self
                     .tool_parameter(ToolParameter::LineLength)
                     .number()
                     .unwrap_or(0.0);
-                if !length.is_finite() || length <= 0.0 {
-                    return Ok(DrawIntent::Line { start, end });
-                }
-                let Some(typed) = self.typed_line_end(start, Some(end)) else {
-                    return Err(CadError::InvalidInput(
-                        "line.direction: a typed LINE length needs a non-zero direction (move the cursor or set lineAngle)"
-                            .into(),
-                    ));
+                let end = if !length.is_finite() || length <= 0.0 {
+                    end
+                } else {
+                    let Some(typed) = self.typed_line_end(start, Some(end)) else {
+                        return Err(CadError::InvalidInput(
+                            "line.direction: a typed LINE length needs a non-zero direction (move the cursor or set lineAngle)"
+                                .into(),
+                        ));
+                    };
+                    typed
                 };
-                Ok(DrawIntent::Line { start, end: typed })
+                if command == CommandId::Wall {
+                    Ok(DrawIntent::Wall { start, end })
+                } else {
+                    Ok(DrawIntent::Line { start, end })
+                }
             }
             DrawIntent::Scale { base, factor } => {
                 let typed = self

@@ -13,6 +13,7 @@ import type {
   CadSelection,
   CadTool,
   CadViewOrientation,
+  CadViewRange,
   WorldPoint,
 } from './cad-status-types.ts';
 import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-status.ts';
@@ -79,6 +80,11 @@ export interface CadStatus {
    * older host; absent means "cannot report" and disables cube rotation.
    */
   readonly view?: CadViewOrientation | null;
+  /**
+   * The active 2D plan view's cut plane, or absent when no cut is set. View
+   * state only (`VIEWRANGE CUT <height>` / `OFF`).
+   */
+  readonly viewRange?: CadViewRange | null;
   /**
    * The host's navigation-chrome switches, or absent on an older host (the
    * readers then apply the AutoCAD defaults: navbar on, ViewCube display 3,

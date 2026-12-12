@@ -144,13 +144,15 @@ impl Application {
             .viewports
             .get(&command.viewport)
             .ok_or_else(|| CadError::InvalidInput("unknown viewport".into()))?;
-        let changed =
-            ViewSnapshot::capture(viewport) != snapshot || session.active_space != saved.space;
+        let changed = ViewSnapshot::capture(viewport) != snapshot
+            || session.active_space != saved.space
+            || viewport.view_range != saved.view_range;
         if changed {
             self.push_view_snapshot(&command.viewport)?;
         }
         session.active_space = saved.space;
         snapshot.restore(self.viewport_mut(command)?);
+        self.viewport_mut(command)?.view_range = saved.view_range;
         Ok(view_outcome(
             "view.restored",
             format!(
@@ -205,6 +207,7 @@ impl Application {
             saved_2d_camera: view.camera,
             work_plane: view.work_plane,
             space: cad_domain::SpaceId::Model,
+            view_range: None,
         };
         let snapshot = ViewSnapshot::from_named_view(&derived)?;
         let changed = {
@@ -220,6 +223,7 @@ impl Application {
         }
         session.active_space = cad_domain::SpaceId::Model;
         snapshot.restore(self.viewport_mut(command)?);
+        self.ensure_plan_view_range(command);
         Ok(view_outcome(
             "view.source.restored",
             format!(

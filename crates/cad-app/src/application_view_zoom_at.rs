@@ -115,6 +115,10 @@ impl Application {
         viewport.push_view_snapshot();
         viewport.camera = camera;
         viewport.view_mode = mode;
+        let enters_plan = viewport.view_mode.kind() == ProjectionKind::TwoD;
+        if enters_plan {
+            self.ensure_plan_view_range(command);
+        }
         Ok(CommandOutcome {
             objects: Vec::new(),
             changes: None,
@@ -212,6 +216,7 @@ impl Application {
             let saved = viewport.view_mode.saved_2d_camera();
             viewport.camera = saved;
             viewport.view_mode = ViewMode2d3d::TwoD { saved };
+            self.ensure_plan_view_range(command);
             return Ok(());
         }
 

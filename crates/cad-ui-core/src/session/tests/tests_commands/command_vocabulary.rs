@@ -296,6 +296,7 @@ command_selector_contract! {
     MatchPhoto => "MATCHPHOTO", Overlays => "OVERLAYS",
     ViewGo => "VIEWGO",
     ViewSource => "VIEWSOURCE",
+    ViewRange => "VIEWRANGE",
     ViewBack => "VIEWBACK",
     ViewForward => "VIEWFORWARD",
     VPoint => "VPOINT",

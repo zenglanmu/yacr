@@ -8,19 +8,22 @@
 //! A bare `VIEW`/`VIEWGO`/`VPOINT` keeps the name-only funnel and is refused by
 //! the application for its missing argument.
 
-use cad_app::{CommandId, CommandPayload, ExtendedCommandId, VPointInput, ViewCommand};
+use cad_app::{
+    CommandId, CommandPayload, ExtendedCommandId, VPointInput, ViewCommand, ViewRangeCommand,
+};
 use cad_domain::Point3;
 
 use super::commands::{
-    Point3Input, ViewOption, NEWVIEW_SELECTOR, VIEWGO_SELECTOR, VIEWSOURCE_SELECTOR, VIEW_SELECTOR,
-    VPOINT_SELECTOR,
+    Point3Input, ViewOption, NEWVIEW_SELECTOR, VIEWGO_SELECTOR, VIEWRANGE_SELECTOR,
+    VIEWSOURCE_SELECTOR, VIEW_SELECTOR, VPOINT_SELECTOR,
 };
 use super::diagnostics::cad_error_text;
 use super::{
     invalid_newview_argument_reason, invalid_view_argument_reason, invalid_viewgo_argument_reason,
-    invalid_viewsource_argument_reason, invalid_vpoint_argument_reason, parse_newview_argument,
-    parse_view_argument, parse_viewgo_argument, parse_viewsource_argument, parse_vpoint_argument,
-    CadSession, NewViewArgument,
+    invalid_viewrange_argument_reason, invalid_viewsource_argument_reason,
+    invalid_vpoint_argument_reason, parse_newview_argument, parse_view_argument,
+    parse_viewgo_argument, parse_viewrange_argument, parse_viewsource_argument,
+    parse_vpoint_argument, CadSession, NewViewArgument, ViewRangeOption,
 };
 
 impl CadSession {
@@ -92,6 +95,43 @@ impl CadSession {
             CommandId::ViewSource,
             CommandPayload::ViewSource(id),
         )
+    }
+
+    /// Apply one typed `VIEWRANGE CUT <height>` / `VIEWRANGE OFF` line.
+    pub(super) fn view_range_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(option) = parse_viewrange_argument(argument) else {
+            return self.refuse_argument(invalid_viewrange_argument_reason(text));
+        };
+        let payload = match option {
+            ViewRangeOption::Top(top) => {
+                CommandPayload::ViewRange(cad_app::ViewRangeCommand::Top(top))
+            }
+            ViewRangeOption::Cut(cut) => {
+                CommandPayload::ViewRange(cad_app::ViewRangeCommand::Cut(cut))
+            }
+            ViewRangeOption::Bottom(bottom) => {
+                CommandPayload::ViewRange(cad_app::ViewRangeCommand::Bottom(bottom))
+            }
+            ViewRangeOption::Depth(depth) => {
+                CommandPayload::ViewRange(cad_app::ViewRangeCommand::Depth(depth))
+            }
+            ViewRangeOption::Set {
+                top,
+                cut,
+                bottom,
+                depth,
+            } => CommandPayload::ViewRange(cad_app::ViewRangeCommand::Set {
+                top,
+                cut,
+                bottom,
+                depth,
+            }),
+            ViewRangeOption::Crop(crop) => {
+                CommandPayload::ViewRange(cad_app::ViewRangeCommand::Crop(crop))
+            }
+            ViewRangeOption::Off => CommandPayload::ViewRange(cad_app::ViewRangeCommand::Clear),
+        };
+        self.dispatch_view(VIEWRANGE_SELECTOR, CommandId::ViewRange, payload)
     }
 
     /// Apply one typed `VPOINT <x> <y> <z>` / standard-word line.

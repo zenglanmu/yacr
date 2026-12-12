@@ -22,6 +22,8 @@ pub(super) struct DrawingStatus {
     pub(super) active_space: CadActiveSpace,
     pub(super) drawing_bom: Option<CadDrawingBom>,
     pub(super) view: Option<CadViewOrientation>,
+    /// The active 2D viewport's plan range, or `None`.
+    pub(super) view_range: Option<cad_domain::ViewRange>,
 }
 
 impl CadSession {
@@ -181,6 +183,18 @@ impl CadSession {
                     up: [camera.up.x, camera.up.y, camera.up.z],
                 })
             });
+        // The plan range belongs to the 2D observation only; a stored value in 3D
+        // never reports as active.
+        let view_range = c
+            .application
+            .workspace
+            .viewports
+            .get(&c.viewport_id)
+            .and_then(|viewport| {
+                (viewport.view_mode.kind() == cad_app::ProjectionKind::TwoD)
+                    .then_some(viewport.view_range)
+                    .flatten()
+            });
         DrawingStatus {
             drawing,
             label,
@@ -190,6 +204,7 @@ impl CadSession {
             active_space,
             drawing_bom,
             view,
+            view_range,
         }
     }
 }

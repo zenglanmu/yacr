@@ -104,6 +104,7 @@ mod tests {
                 },
             },
             space: SpaceId::Model,
+            view_range: None,
         }
     }
 
@@ -114,6 +115,30 @@ mod tests {
         row.space = SpaceId::Paper(crate::LayoutId(3));
         let json = row.to_json();
         assert_eq!(NamedView::from_json(&json).unwrap(), row);
+    }
+
+    #[test]
+    fn a_named_view_range_round_trips_with_its_crop() {
+        let mut row = view("Plan A");
+        row.view_range = Some(ViewRange {
+            top: 3.0,
+            cut: 1.2,
+            bottom: 0.0,
+            depth: -1.2,
+            crop: Some(ViewCrop {
+                min_x: 0.0,
+                min_y: 0.0,
+                max_x: 10.0,
+                max_y: 10.0,
+            }),
+        });
+        let json = row.to_json();
+        assert_eq!(NamedView::from_json(&json).unwrap(), row);
+        let mut invalid = row.view_range.unwrap();
+        invalid.cut = invalid.top + 1.0;
+        let mut broken = view("Plan B");
+        broken.view_range = Some(invalid);
+        assert!(broken.validate().is_err());
     }
 
     #[test]
@@ -194,6 +219,7 @@ mod tests {
 mod decode_camera;
 mod named_view_cap;
 mod source_surface;
+mod view_range;
 pub(crate) use decode_camera::{
     decode_camera, decode_space, decode_work_plane, space_to_json, take_u64, work_plane_to_json,
 };
@@ -208,3 +234,4 @@ pub use named_view_cap::{
 pub use source_surface::{
     SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SourceSurfaceView, SOURCE_SURFACE_CAP,
 };
+pub use view_range::{ViewCrop, ViewRange, VIEW_RANGE_INVALID};

@@ -80,6 +80,7 @@ impl CadSession {
         let active_space = projected.active_space;
         let drawing_bom = projected.drawing_bom;
         let view = projected.view;
+        let view_range = projected.view_range;
         // The host's persisted theme and navigation switches, read from the one
         // settings projection (never a second derivation).
         let settings = self.core.settings();
@@ -351,6 +352,20 @@ impl CadSession {
             document_ready,
             None,
         );
+        // The plan range is a viewport setting projected onto the additive
+        // `viewRange` key; absent when no range is set (or the view is 3D).
+        status.view_range = view_range.map(|range| CadViewRange {
+            top: range.top,
+            cut: range.cut,
+            bottom: range.bottom,
+            depth: range.depth,
+            crop: range.crop.map(|crop| CadViewCrop {
+                min_x: crop.min_x,
+                min_y: crop.min_y,
+                max_x: crop.max_x,
+                max_y: crop.max_y,
+            }),
+        });
         // The persisted dynamic-input preferences are not session switches: the
         // effective config is the authority, so the shell reads them from every
         // status poll and a `cad_set_setting` write is visible on the next one.

@@ -210,6 +210,7 @@ fn row_from_source(
         saved_2d_camera,
         work_plane,
         space: SpaceId::Model,
+        view_range: None,
     };
     if let Err(error) = view.validate() {
         note(

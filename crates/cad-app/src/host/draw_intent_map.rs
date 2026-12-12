@@ -158,6 +158,7 @@ fn intent_group(intent: &DrawIntent) -> IntentGroup {
     match intent {
         Line { .. }
         | LineChain { .. }
+        | Wall { .. }
         | XLine { .. }
         | Ray { .. }
         | Circle { .. }

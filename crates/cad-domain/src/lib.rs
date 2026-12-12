@@ -57,8 +57,8 @@ pub use table_entity::*;
 pub use texture::{is_valid_texture_key, TEXTURE_KEY_HEX_LEN, TEXTURE_KEY_MAX_LEN};
 pub use view::{
     NamedView, NamedViewError, NamedViewTable, SourceSurface, SourceSurfaceKind,
-    SourceSurfaceTable, SourceSurfaceView, ViewCamera, ViewProjection, MAX_NAMED_VIEW_NAME_CHARS,
-    NAMED_VIEW_CAP, SOURCE_SURFACE_CAP,
+    SourceSurfaceTable, SourceSurfaceView, ViewCamera, ViewCrop, ViewProjection, ViewRange,
+    MAX_NAMED_VIEW_NAME_CHARS, NAMED_VIEW_CAP, SOURCE_SURFACE_CAP,
 };
 
 #[cfg(test)]

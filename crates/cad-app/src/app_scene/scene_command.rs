@@ -33,6 +33,7 @@ impl Application {
                     name.clone(),
                     &view,
                     session.active_space.clone(),
+                    viewport.view_range,
                 );
                 let style = SceneVisualStyle::from_token(session.view_extras.visual_style.name())
                     .unwrap_or_default();
@@ -211,6 +212,7 @@ impl Application {
         };
         session.active_space = saved.view.space.clone();
         snapshot.restore(self.viewport_mut(command)?);
+        self.viewport_mut(command)?.view_range = saved.view.view_range;
         session.view_extras.set_visual_style(saved.style.token())?;
         let tag_count = saved.tags.as_ref().map_or(0, Vec::len);
         if let Some(tags) = &saved.tags {

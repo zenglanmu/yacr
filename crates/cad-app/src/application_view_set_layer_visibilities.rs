@@ -80,6 +80,7 @@ impl Application {
             ProjectionKind::ThreeD => {
                 let saved = viewport.view_mode.saved_2d_camera();
                 viewport.set_view_mode(ViewMode2d3d::TwoD { saved })?;
+                self.ensure_plan_view_range(command);
                 "已回到二维俯视图"
             }
         };

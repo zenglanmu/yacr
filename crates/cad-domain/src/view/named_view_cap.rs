@@ -40,6 +40,9 @@ pub struct NamedView {
     pub work_plane: WorkPlane,
     /// The active drawing space at save time.
     pub space: SpaceId,
+    /// The plan view range at save time, or `None` for a view written before
+    /// view-range capture (or a 3D view).
+    pub view_range: Option<super::ViewRange>,
 }
 /// One named-view table row failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +81,9 @@ impl NamedView {
         validate_camera(&self.camera, &self.name)?;
         validate_camera(&self.saved_2d_camera, &self.name)?;
         validate_work_plane(&self.work_plane, &self.name)?;
+        if let Some(range) = self.view_range {
+            range.validate()?;
+        }
         Ok(())
     }
 
@@ -99,6 +105,9 @@ impl NamedView {
             work_plane_to_json(self.work_plane),
         );
         row.insert("space".to_string(), space_to_json(&self.space));
+        if let Some(range) = self.view_range {
+            row.insert("view_range".to_string(), range.to_json());
+        }
         Value::Object(row)
     }
 
@@ -124,6 +133,11 @@ impl NamedView {
         let saved_2d_camera = decode_camera(take(&mut map, "saved_2d_camera")?, "saved_2d_camera")?;
         let work_plane = decode_work_plane(take(&mut map, "work_plane")?)?;
         let space = decode_space(take(&mut map, "space")?)?;
+        let view_range = map
+            .remove("view_range")
+            .map(|value| super::ViewRange::from_json(&value))
+            .transpose()
+            .map_err(|detail| invalid("view_range", detail))?;
         if let Some(key) = map.keys().min() {
             return Err(invalid(
                 "row",
@@ -137,6 +151,7 @@ impl NamedView {
             saved_2d_camera,
             work_plane,
             space,
+            view_range,
         };
         view.validate().map_err(|error| match error {
             CadError::InvalidInput(detail) | CadError::Unsupported(detail) => {

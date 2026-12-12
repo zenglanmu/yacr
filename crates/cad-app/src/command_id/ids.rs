@@ -851,6 +851,9 @@ pub enum CommandId {
     /// through its derived 2D camera and work plane. It is not a named view and
     /// does not write the document.
     ViewSource,
+    /// `VIEWRANGE CUT <height>` / `VIEWRANGE OFF`: the active 2D viewport's plan
+    /// cut plane. View-only session state; no document write, revision or undo.
+    ViewRange,
     /// `VIEWBACK`: restore the previous discrete view from the per-viewport `ZOOM PREVIOUS` history; an empty history is a named no-op diagnostic.
     ViewBack,
     /// `VIEWFORWARD`: move forward through the bounded forward stack recorded when a back step pops; an empty forward stack is a named no-op.

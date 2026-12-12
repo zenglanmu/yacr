@@ -57,6 +57,21 @@ const DEFAULT_WALL_THICKNESS: f64 = 0.2;
 /// The declared default wall height (drawing units) the bare `WALL` uses.
 const DEFAULT_WALL_HEIGHT: f64 = 3.0;
 
+/// The `WALL` input for one captured baseline with the declared defaults.
+///
+/// Shared by the selected-LINE path, the interactive two-point capture and the
+/// host's `DrawIntent::Wall` mapping, so the default thickness/height have one
+/// authority and the three entry points cannot drift.
+pub(crate) fn default_wall_input(start: Point3, end: Point3) -> WallInput {
+    WallInput {
+        start,
+        end,
+        thickness: DEFAULT_WALL_THICKNESS,
+        height: DEFAULT_WALL_HEIGHT,
+        name: None,
+    }
+}
+
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
@@ -533,14 +548,34 @@ impl Application {
                     input
                 }
                 CommandPayload::None => {
-                    let (start, end) = self.selected_baseline(session, "wall")?;
-                    WallInput {
-                        start,
-                        end,
-                        thickness: DEFAULT_WALL_THICKNESS,
-                        height: DEFAULT_WALL_HEIGHT,
-                        name: None,
+                    let refs = session.selection.refs();
+                    if refs.is_empty() {
+                        // No preselected baseline: start the same two-point capture
+                        // LINE uses and let the user place the wall. The capture is
+                        // recorded as `WALL`, so its confirmed line is projected to
+                        // `DrawIntent::Wall`; a carrier without an exact-solid
+                        // modeler is refused before the capture starts instead of
+                        // letting the user pick two points into a dead end.
+                        if !self.has_solid_modeler() {
+                            return Err(CadError::Unsupported(
+                                crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into(),
+                            ));
+                        }
+                        session.begin_wall_capture()?;
+                        return Ok(CommandOutcome {
+                            objects: Vec::new(),
+                            changes: None,
+                            diagnostics: vec![Diagnostic {
+                                object: None,
+                                code: "wall.tool.started".into(),
+                                message: "WALL: pick the wall baseline start and end points".into(),
+                            }],
+                            measurement: None,
+                            point_report: None,
+                        });
                     }
+                    let (start, end) = self.selected_baseline(session, "wall")?;
+                    default_wall_input(start, end)
                 }
                 _ => return Err(invalid(
                     "wall.payload",

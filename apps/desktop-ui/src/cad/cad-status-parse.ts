@@ -13,6 +13,7 @@ import type {
   CadCamera,
   CadPendingPrompt,
   CadViewOrientation,
+  CadViewRange,
   WorldPoint,
 } from './cad-status-types.ts';
 import type { CadStatus } from './cad-status-shape.ts';
@@ -88,6 +89,35 @@ export function parseCadViewOrientation(value: unknown): CadViewOrientation | nu
     throw Error('CAD_STATUS_INVALID');
   }
   return value as CadViewOrientation;
+}
+
+/**
+ * Parse the additive `viewRange` block: one finite world elevation, or
+ * `null`/absent when no plan cut is set.
+ */
+export function parseCadViewRange(value: unknown): CadViewRange | null {
+  if (value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  const range = value as Record<string, unknown>;
+  for (const key of ['top', 'cut', 'bottom', 'depth']) {
+    if (typeof range[key] !== 'number' || !Number.isFinite(range[key])) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+  }
+  if (range.crop !== undefined && range.crop !== null) {
+    if (typeof range.crop !== 'object' || Array.isArray(range.crop)) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+    const crop = range.crop as Record<string, unknown>;
+    for (const key of ['minX', 'minY', 'maxX', 'maxY']) {
+      if (typeof crop[key] !== 'number' || !Number.isFinite(crop[key])) {
+        throw Error('CAD_STATUS_INVALID');
+      }
+    }
+  }
+  return value as CadViewRange;
 }
 
 /**
@@ -425,6 +455,7 @@ export function parseCadStatus(value: unknown): CadStatus {
   // The ViewCube orientation is optional (`null`/absent when the host cannot
   // report one), but a present block must be a real finite camera basis.
   if (status.view !== undefined) parseCadViewOrientation(status.view);
+  if (status.viewRange !== undefined) parseCadViewRange(status.viewRange);
   // The pending plugin prompt is optional (`null`/absent when none is open), but
   // a present block must be complete and its kind documented: this block is what
   // routes the user's next line as *answer data*, so a malformed one is refused

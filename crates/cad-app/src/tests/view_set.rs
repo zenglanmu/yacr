@@ -290,3 +290,141 @@ fn non_finite_or_coincident_cameras_are_refused() {
         assert!(error.to_string().contains("view.set.invalid_camera"));
     }
 }
+
+fn view_range(
+    app: &mut Application,
+    session: &mut SessionState,
+    edit: ViewRangeCommand,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        command(CommandId::ViewRange, CommandPayload::ViewRange(edit)),
+    )
+}
+
+#[test]
+fn a_plan_preset_installs_the_default_view_range_when_none() {
+    let (mut app, mut session) = application_with_bounds(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        Point3 {
+            x: 10.0,
+            y: 10.0,
+            z: 2.0,
+        },
+    );
+    assert_eq!(viewport(&app).view_range, None);
+    run(
+        &mut app,
+        &mut session,
+        ViewPlacement::Preset(ViewPreset::Plan),
+    )
+    .unwrap();
+    let range = viewport(&app).view_range.expect("the default plan range");
+    assert_eq!(range.cut, 1.2, "DrawingUnits keep the 1.2-unit offset");
+    assert_eq!(range.bottom, 0.0);
+    assert_eq!(range.top, 2.4);
+    assert_eq!(range.depth, -1.2);
+}
+
+#[test]
+fn view_range_sets_and_clears_the_plan_cut_without_writing() {
+    let (mut app, mut session) = application_with_document();
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let outcome =
+        view_range(&mut app, &mut session, ViewRangeCommand::Cut(1.2)).expect("VIEWRANGE CUT");
+    assert!(outcome.changes.is_none(), "view state writes no ChangeSet");
+    let range = viewport(&app).view_range.expect("a plan range");
+    assert_eq!(range.cut, 1.2);
+    assert!(range.depth <= range.bottom && range.bottom <= range.cut && range.cut <= range.top);
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before
+    );
+
+    view_range(&mut app, &mut session, ViewRangeCommand::Clear).expect("VIEWRANGE OFF");
+    assert_eq!(viewport(&app).view_range, None);
+
+    let report = app
+        .execute(
+            &mut session,
+            command(CommandId::ViewRange, CommandPayload::None),
+        )
+        .expect("bare VIEWRANGE reports");
+    assert!(report
+        .diagnostics
+        .iter()
+        .any(|row| row.code == "viewrange.report"));
+}
+
+#[test]
+fn a_named_view_round_trips_the_plan_range() {
+    let (mut app, mut session) = application_with_document();
+    view_range(&mut app, &mut session, ViewRangeCommand::Cut(1.2)).expect("set range");
+    app.execute(
+        &mut session,
+        command(
+            CommandId::View,
+            CommandPayload::View(crate::ViewCommand::Save("PlanRange".into())),
+        ),
+    )
+    .expect("VIEW SAVE");
+    view_range(
+        &mut app,
+        &mut session,
+        ViewRangeCommand::Set {
+            top: 6.0,
+            cut: 4.5,
+            bottom: 0.0,
+            depth: -1.2,
+        },
+    )
+    .expect("change range");
+    app.execute(
+        &mut session,
+        command(
+            CommandId::View,
+            CommandPayload::View(crate::ViewCommand::Restore("PlanRange".into())),
+        ),
+    )
+    .expect("VIEW RESTORE");
+    assert_eq!(viewport(&app).view_range.map(|range| range.cut), Some(1.2));
+}
+
+#[test]
+fn view_range_refuses_a_non_finite_cut_and_a_3d_view() {
+    let (mut app, mut session) = application_with_document();
+    let error = view_range(&mut app, &mut session, ViewRangeCommand::Cut(f64::INFINITY))
+        .expect_err("non-finite");
+    assert!(error.to_string().contains("viewrange.cut"));
+    assert_eq!(viewport(&app).view_range, None);
+    let error = view_range(&mut app, &mut session, ViewRangeCommand::Cut(1.0e12))
+        .expect_err("out of range");
+    assert!(error.to_string().contains("viewrange.cut"));
+
+    let (mut app, mut session) = application_with_bounds(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        Point3 {
+            x: 1.0,
+            y: 1.0,
+            z: 1.0,
+        },
+    );
+    app.execute(
+        &mut session,
+        command(
+            CommandId::SetView,
+            CommandPayload::SetView(ViewPlacement::Preset(ViewPreset::Overview)),
+        ),
+    )
+    .expect("overview");
+    let error = view_range(&mut app, &mut session, ViewRangeCommand::Cut(1.0)).expect_err("3D");
+    assert!(error.to_string().contains("viewrange.requires_2d"));
+}

@@ -76,7 +76,7 @@ fn vscurrent_maps_to_the_body_wireframe_display_flag() {
         "the session default must be SHADED"
     );
     assert!(
-        !crate::state::display_settings(&session).body_wireframe,
+        !crate::state::display_settings(&session, None).body_wireframe,
         "SHADED keeps the filled body display"
     );
 
@@ -85,7 +85,7 @@ fn vscurrent_maps_to_the_body_wireframe_display_flag() {
         .set_visual_style("WIREFRAME")
         .expect("WIREFRAME is admitted");
     assert!(
-        crate::state::display_settings(&session).body_wireframe,
+        crate::state::display_settings(&session, None).body_wireframe,
         "WIREFRAME requests edges-only bodies"
     );
 
@@ -94,7 +94,7 @@ fn vscurrent_maps_to_the_body_wireframe_display_flag() {
         .set_visual_style("2D")
         .expect("2D is an accepted wireframe spelling");
     assert!(
-        crate::state::display_settings(&session).body_wireframe,
+        crate::state::display_settings(&session, None).body_wireframe,
         "2D is the same wireframe token"
     );
 
@@ -103,7 +103,7 @@ fn vscurrent_maps_to_the_body_wireframe_display_flag() {
         .set_visual_style("SHADEDWITHEDGES")
         .expect("SHADEDWITHEDGES is admitted");
     assert!(
-        !crate::state::display_settings(&session).body_wireframe,
+        !crate::state::display_settings(&session, None).body_wireframe,
         "SHADEDWITHEDGES maps back to the shaded body display"
     );
 }

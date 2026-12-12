@@ -22,6 +22,8 @@ pub const VIEW_SELECTOR: &str = "VIEW";
 pub const VIEWGO_SELECTOR: &str = "VIEWGO";
 /// `VIEWSOURCE <id>`: open one imported source view through its derived camera.
 pub const VIEWSOURCE_SELECTOR: &str = "VIEWSOURCE";
+/// `VIEWRANGE CUT <height>|OFF`: the active 2D viewport's plan cut plane.
+pub const VIEWRANGE_SELECTOR: &str = "VIEWRANGE";
 /// AutoCAD's `VPOINT <x> <y> <z>` or `TOP|BOTTOM|FRONT|BACK|LEFT|RIGHT`.
 pub const VPOINT_SELECTOR: &str = "VPOINT";
 /// SketchUp's `PAINT <material>`: apply one material to the current selection.
@@ -66,6 +68,93 @@ pub fn parse_viewgo_argument(argument: &str) -> Option<String> {
 /// Parse `VIEWSOURCE <id>`: one unsigned source element id.
 pub fn parse_viewsource_argument(argument: &str) -> Option<u64> {
     argument.trim().parse::<u64>().ok()
+}
+/// One parsed `VIEWRANGE` argument.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ViewRangeOption {
+    Top(f64),
+    Cut(f64),
+    Bottom(f64),
+    Depth(f64),
+    /// `SET <top> <cut> <bottom> <depth>` (the crop is preserved).
+    Set {
+        top: f64,
+        cut: f64,
+        bottom: f64,
+        depth: f64,
+    },
+    /// `CROP x1 y1 x2 y2` or `CROP OFF`.
+    Crop(Option<cad_domain::ViewCrop>),
+    /// `OFF`: clear the whole plan range.
+    Off,
+}
+/// Parse one `VIEWRANGE` field line.
+///
+/// The keyword is case-insensitive; `TOP`/`CUT`/`BOTTOM`/`DEPTH` take exactly one
+/// finite decimal, `CROP` takes four finite decimals or `OFF`, and `OFF` clears
+/// the whole range. A bare selector does not reach here (it is the
+/// report-current form through `CommandPayload::None`).
+pub fn parse_viewrange_argument(argument: &str) -> Option<ViewRangeOption> {
+    let text = argument.trim();
+    let mut parts = text.split_whitespace();
+    let keyword = parts.next()?.to_ascii_uppercase();
+    let one = |parts: &mut std::str::SplitWhitespace<'_>| -> Option<f64> {
+        let value = parts.next()?.parse::<f64>().ok()?;
+        if parts.next().is_some() || !value.is_finite() {
+            return None;
+        }
+        Some(value)
+    };
+    match keyword.as_str() {
+        "OFF" => parts.next().is_none().then_some(ViewRangeOption::Off),
+        "TOP" => one(&mut parts).map(ViewRangeOption::Top),
+        "CUT" => one(&mut parts).map(ViewRangeOption::Cut),
+        "BOTTOM" => one(&mut parts).map(ViewRangeOption::Bottom),
+        "DEPTH" => one(&mut parts).map(ViewRangeOption::Depth),
+        "SET" => {
+            let mut values = [0.0; 4];
+            for value in &mut values {
+                *value = parts.next()?.parse::<f64>().ok()?;
+                if !value.is_finite() {
+                    return None;
+                }
+            }
+            if parts.next().is_some() {
+                return None;
+            }
+            Some(ViewRangeOption::Set {
+                top: values[0],
+                cut: values[1],
+                bottom: values[2],
+                depth: values[3],
+            })
+        }
+        "CROP" => {
+            if parts.clone().next()?.eq_ignore_ascii_case("OFF")
+                && parts.next().is_some()
+                && parts.next().is_none()
+            {
+                return Some(ViewRangeOption::Crop(None));
+            }
+            let mut values = [0.0; 4];
+            for value in &mut values {
+                *value = parts.next()?.parse::<f64>().ok()?;
+                if !value.is_finite() {
+                    return None;
+                }
+            }
+            if parts.next().is_some() {
+                return None;
+            }
+            Some(ViewRangeOption::Crop(Some(cad_domain::ViewCrop {
+                min_x: values[0],
+                min_y: values[1],
+                max_x: values[2],
+                max_y: values[3],
+            })))
+        }
+        _ => None,
+    }
 }
 /// Parse `LEVELEDIT <name> ELEVATION <value>` / `NAME <new-name>` / `DELETE`.
 ///

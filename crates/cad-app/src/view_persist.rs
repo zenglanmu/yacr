@@ -40,6 +40,7 @@ pub(crate) fn named_view_from_snapshot(
     name: String,
     view: &ViewSnapshot,
     space: SpaceId,
+    view_range: Option<cad_domain::ViewRange>,
 ) -> NamedView {
     NamedView {
         name,
@@ -48,6 +49,7 @@ pub(crate) fn named_view_from_snapshot(
         saved_2d_camera: camera_to_view(view.view_mode.saved_2d_camera()),
         work_plane: view.work_plane,
         space,
+        view_range,
     }
 }
 

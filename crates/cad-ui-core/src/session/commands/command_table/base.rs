@@ -361,6 +361,7 @@ pub(super) const ROWS: &[Row] = &[
     ("VIEW", CommandId::View),
     ("VIEWGO", CommandId::ViewGo),
     ("VIEWSOURCE", CommandId::ViewSource),
+    ("VIEWRANGE", CommandId::ViewRange),
     ("VIEWBACK", CommandId::ViewBack),
     ("VIEWFORWARD", CommandId::ViewForward),
     ("VPOINT", CommandId::VPoint),

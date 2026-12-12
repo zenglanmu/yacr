@@ -107,6 +107,7 @@ fn scene_row(display: Option<DisplaySettings>) -> Value {
                 },
             },
             space: SpaceId::Model,
+            view_range: None,
         },
         style: SceneVisualStyle::Shaded,
         tags: None,

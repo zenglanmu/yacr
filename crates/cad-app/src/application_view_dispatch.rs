@@ -103,6 +103,7 @@ impl Application {
             CommandId::SoftenEdges => self.soften_selected_edges(session, command),
             CommandId::ViewGo => self.view_go(session, command),
             CommandId::ViewSource => self.view_source(session, command),
+            CommandId::ViewRange => self.view_range(session, command),
             CommandId::ViewBack => self.view_back(session, command),
             CommandId::ViewForward => self.view_forward(session, command),
             CommandId::VPoint => self.vpoint(session, command),
@@ -116,6 +117,7 @@ impl Application {
                 viewport.camera = camera;
                 viewport.view_mode = ViewMode2d3d::TwoD { saved: camera };
                 viewport.work_plane = xy_work_plane(0.0);
+                self.ensure_plan_view_range(command);
                 Ok(CommandOutcome::none())
             }
             CommandId::Pan => self.pan(session, command),

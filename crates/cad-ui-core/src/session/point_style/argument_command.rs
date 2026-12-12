@@ -191,6 +191,7 @@ impl CadSession {
             super::super::commands::VIEWSOURCE_SELECTOR => {
                 self.view_source_argument(argument, text)
             }
+            super::super::commands::VIEWRANGE_SELECTOR => self.view_range_argument(argument, text),
             // `PAINT <material>`: the SketchUp paint bucket over the selection.
             super::super::commands::PAINT_SELECTOR => self.paint_argument(argument, text),
             // `SCENE <option>`: persisted scenes (SketchUp pages).

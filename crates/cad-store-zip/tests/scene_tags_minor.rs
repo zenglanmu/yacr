@@ -89,6 +89,7 @@ fn scene_row(tags: Option<Vec<SceneTag>>) -> Value {
                 },
             },
             space: SpaceId::Model,
+            view_range: None,
         },
         style: SceneVisualStyle::Shaded,
         tags,

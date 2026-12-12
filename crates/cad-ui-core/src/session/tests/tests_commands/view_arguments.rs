@@ -112,6 +112,53 @@ fn viewsource_grammar_is_one_source_id() {
 }
 
 #[test]
+fn viewrange_grammar_updates_each_range_field_and_the_crop() {
+    use crate::session::commands::ViewRangeOption;
+    assert_eq!(
+        parse_viewrange_argument("CUT 1.2"),
+        Some(ViewRangeOption::Cut(1.2))
+    );
+    assert_eq!(
+        parse_viewrange_argument("TOP 3"),
+        Some(ViewRangeOption::Top(3.0))
+    );
+    assert_eq!(
+        parse_viewrange_argument("BOTTOM 0"),
+        Some(ViewRangeOption::Bottom(0.0))
+    );
+    assert_eq!(
+        parse_viewrange_argument("DEPTH -1.5"),
+        Some(ViewRangeOption::Depth(-1.5))
+    );
+    assert_eq!(
+        parse_viewrange_argument("SET 3 1.2 0 -1.5"),
+        Some(ViewRangeOption::Set {
+            top: 3.0,
+            cut: 1.2,
+            bottom: 0.0,
+            depth: -1.5,
+        })
+    );
+    assert_eq!(
+        parse_viewrange_argument("CROP 0 0 10 10"),
+        Some(ViewRangeOption::Crop(Some(cad_domain::ViewCrop {
+            min_x: 0.0,
+            min_y: 0.0,
+            max_x: 10.0,
+            max_y: 10.0,
+        })))
+    );
+    assert_eq!(
+        parse_viewrange_argument("CROP OFF"),
+        Some(ViewRangeOption::Crop(None))
+    );
+    assert_eq!(parse_viewrange_argument("OFF"), Some(ViewRangeOption::Off));
+    for refused in ["", "CUT", "CUT NaN", "CUT 1 2", "CROP 0 0 1", "BOGUS 1"] {
+        assert_eq!(parse_viewrange_argument(refused), None, "{refused:?}");
+    }
+}
+
+#[test]
 fn leveledit_grammar_is_name_then_action() {
     assert_eq!(
         parse_leveledit_argument("Level 1 ELEVATION 3.5"),

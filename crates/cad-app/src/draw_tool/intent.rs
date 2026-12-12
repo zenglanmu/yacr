@@ -96,6 +96,16 @@ pub enum DrawIntent {
     /// needs no separate flag. The command layer refuses a chain with fewer than
     /// two points or a non-finite point and commits the whole batch atomically.
     LineChain { points: Vec<Point3> },
+    /// Place one exact wall body along the captured baseline (`WALL`).
+    ///
+    /// The interactive bare `WALL` reuses the two-point LINE capture (the wall
+    /// baseline is a LINE) and records `CommandId::Wall` on that capture. The
+    /// capture therefore hands back a [`DrawIntent::Line`]; the session projects
+    /// it to this variant by that command, and the host maps it to the ordinary
+    /// `WALL` command with the default thickness/height. A selected baseline LINE
+    /// and the typed `WALL <x1> <y1> <x2> <y2> ...` form never go through this
+    /// intent.
+    Wall { start: Point3, end: Point3 },
     /// Insert a CIRCLE centred at `center` through `edge` (radius = |edge−center|).
     Circle { center: Point3, edge: Point3 },
     /// `CIRCLE 2P`: insert a CIRCLE whose **diameter endpoints** are `first` and

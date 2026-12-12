@@ -29,6 +29,33 @@ pub struct CadViewOrientation {
     pub up: [f64; 3],
 }
 
+/// The active 2D plan view's cut plane, or absent when no cut is set.
+///
+/// This is **view state**, not drawing data: `cut` is the horizontal section
+/// elevation in world units, and the host uses it to clip the display and draw
+/// the cut contour. It never appears in `.ymodel` as geometry.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadViewRange {
+    pub top: f64,
+    pub cut: f64,
+    pub bottom: f64,
+    pub depth: f64,
+    /// The optional rectangular crop in world XY.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crop: Option<CadViewCrop>,
+}
+
+/// A plan view's rectangular crop in world XY.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadViewCrop {
+    pub min_x: f64,
+    pub min_y: f64,
+    pub max_x: f64,
+    pub max_y: f64,
+}
+
 /// The host's real navigation/ViewCube switches (host truth for the chrome).
 ///
 /// These are the same values the Options surface persists, projected without a

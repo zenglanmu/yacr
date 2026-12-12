@@ -14,6 +14,7 @@ use super::*;
 /// filled body display).
 pub(crate) fn display_settings(
     session: &cad_app::SessionState,
+    view_range: Option<cad_domain::ViewRange>,
 ) -> cad_app::render_scene::DisplaySettings {
     cad_app::render_scene::DisplaySettings {
         wipeout_frames: matches!(
@@ -39,8 +40,25 @@ pub(crate) fn display_settings(
         curve_segments: Some(cad_representation::viewres_segment_ceiling(
             session.view_extras.viewres_percent,
         )),
-        body_wireframe: session.view_extras.visual_style == cad_app::VisualStyleToken::Wireframe,
+        body_wireframe: view_range.is_some()
+            || session.view_extras.visual_style == cad_app::VisualStyleToken::Wireframe,
         body_edges: session.drafting_extras.body_edges(),
         edge_color: session.drafting_extras.edge_color(),
+        // View state, quantised so the display-settings value stays `Eq` (and
+        // therefore part of the base-rebuild version).
+        plan_cut_micrometres: view_range
+            .filter(|range| range.cut.is_finite())
+            .map(|range| (range.cut * 1_000_000.0).round() as i64),
+        plan_depth_micrometres: view_range
+            .filter(|range| range.depth.is_finite())
+            .map(|range| (range.depth * 1_000_000.0).round() as i64),
+        plan_crop_micrometres: view_range.and_then(|range| range.crop).map(|crop| {
+            [
+                (crop.min_x * 1_000_000.0).round() as i64,
+                (crop.min_y * 1_000_000.0).round() as i64,
+                (crop.max_x * 1_000_000.0).round() as i64,
+                (crop.max_y * 1_000_000.0).round() as i64,
+            ]
+        }),
     }
 }

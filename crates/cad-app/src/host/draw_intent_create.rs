@@ -25,6 +25,15 @@ impl HostController {
                 crate::CommandId::CreateLine,
                 crate::CommandPayload::Points(points),
             ),
+            // The interactive bare `WALL`: the two captured points are the
+            // baseline and the command supplies its declared default
+            // thickness/height, exactly like the selected-LINE form.
+            DrawIntent::Wall { start, end } => (
+                crate::CommandId::Wall,
+                crate::CommandPayload::Architecture(crate::ArchCommand::Wall(
+                    crate::app_arch::default_wall_input(start, end),
+                )),
+            ),
             // XLINE/RAY: the two captured points (base, through) travel on the
             // dedicated payload; the clip box, span and finite-segment reduction
             // are the command layer's, so the payload never carries a length.
