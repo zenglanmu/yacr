@@ -209,7 +209,7 @@ test('the controller owns the command-line rules and both presentations render f
     assert.equal(source.includes('filterCommandSuggestions('), false, 'no view filters suggestions itself');
     assert.equal(source.includes('stepHistoryCursor('), false, 'no view steps the history itself');
   }
-  assert.ok(model.includes('filterCommandSuggestions(command, { history, aliases })'));
+  assert.ok(model.includes('filterCommandSuggestions(command, { history, aliases, domain })'));
   assert.ok(model.includes('stepHistoryCursor(history, cursor, delta)'));
   // One field, so both bars wire the same attributes and key handling.
   assert.ok(field.includes('<label className="sr-only" htmlFor={id}>'));

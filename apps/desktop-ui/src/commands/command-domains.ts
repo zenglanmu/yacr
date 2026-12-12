@@ -1,0 +1,135 @@
+// Which application domain may run a command.
+//
+// The host vocabulary is one AutoCAD-centric command table, so most names are
+// the **shared base** every profile can run (file/edit/view/selection/units and
+// the drafting/modeling primitives). The three reference-style profiles add
+// their own commands on top of that base: BIM has the building/datum tools,
+// concept has the SketchUp tools, mechanical has the part/assembly/drawing tools.
+//
+// The tables below list exactly those **additions**. A command named here is
+// refused in every other domain by `admitCommandText`; a command absent from all
+// three tables is the shared base and runs everywhere. `DATUMPLANE` appears in
+// both BIM and mechanical because both reference profiles use reference planes;
+// it is one command, not a copy.
+//
+// This is the frontend's admission table (the user-directed scope for now); the
+// host still accepts the names it always accepted. The one funnel
+// (`queueCadCommand`) and the shared `canCommand` both read this rule, so the
+// command line, the ribbon, accelerators and the completion list cannot disagree.
+
+import type { DomainId } from '../domains/domains.ts';
+import { aliasTarget } from './command-aliases.ts';
+import { normalizeCommandText, splitCommandText } from './command-text.ts';
+
+/** The catalog key naming a cross-domain refusal. */
+export const COMMAND_DOMAIN_REFUSAL_KEY = 'command.domain';
+
+const set = (names: readonly string[]): ReadonlySet<string> => new Set(names);
+
+/**
+ * Commands owned by BIM (Revit-style building elements and datums).
+ *
+ * `DATUMPLANE` is shared with mechanical: both profiles expose reference
+ * planes. Everything else here is a building command with no AutoCAD meaning.
+ */
+const BIM_COMMANDS = set([
+  'WALL', 'DOOR', 'WINDOW', 'FLOOR', 'ROOF', 'ROOM',
+  'LEVEL', 'LEVELEDIT', 'GRIDLINE', 'ELEVATION',
+  'BEAM', 'BRACE', 'COLUMN', 'DATUMPLANE',
+  // Revit-style walkthrough; the concept profile exposes the same selector.
+  'WALK',
+]);
+
+/**
+ * Commands owned by concept (SketchUp-style modelling, scenes and presentation).
+ *
+ * `CAMERA` itself stays in the shared base (AutoCAD has a camera command); only
+ * its concept-specific modes are owned here. `DIST GUIDE`/`PROTRACTOR GUIDE`
+ * are listed by their whole selector because their base names are shared AutoCAD
+ * commands.
+ */
+const CONCEPT_COMMANDS = set([
+  'FOLLOWME', 'OUTERSHELL', 'TRIMSOLID', 'SPLITSOLID',
+  'PAINT', 'SOFTENEDGES', 'SHADOWS', 'FOG', 'SCENE', 'TEXT3D',
+  'FLIP', 'GUIDE', 'WALK', 'LOOKAROUND', 'MATCHPHOTO', 'OVERLAYS',
+  'MAKE2D', 'PIE', 'PROTRACTOR',
+  'CAMERA TWO-POINT', 'CAMERA WALK', 'DIST GUIDE', 'PROTRACTOR GUIDE',
+]);
+
+/**
+ * Commands owned by mechanical (part features, assembly, drawing and weldment).
+ *
+ * Drafting/modeling names (`LINE`, `EXTRUDE`, `SWEEP`, `CHAMFEREDGE`, …) stay in
+ * the shared base even though the mechanical ribbon exposes them: they are real
+ * AutoCAD commands too.
+ */
+const MECHANICAL_COMMANDS = set([
+  'INSERTCOMPONENT', 'MATE', 'DELMATE', 'EXPLODEASSEMBLY',
+  'DATUMPLANE', 'DATUMAXIS',
+  'EXTRUDECUT', 'SHELLBOX', 'DRAFTCHECK', 'INTERFERENCECHECK', 'SECTIONPROPS',
+  'MAKEDRAWING', 'NEWSHEET',
+  'DRAWTITLE', 'DRAWDIM', 'DRAWMODELITEMS', 'DRAWSMARTDIM', 'DRAWBOM',
+  'DRAWVIEW', 'SECTIONVIEW', 'DETAILVIEW', 'DRAWNOTE',
+  'BOMSET', 'BOMDELETE', 'BOMTEMPLATE', 'BOMCOLUMN', 'BOMROLLUP', 'BOMDERIVED',
+  'BOMTEMPLATESAVE', 'BOMTEMPLATEAPPLY', 'BOMTEMPLATEDELETE',
+  'FEATUREEDIT', 'FEATURESUPPRESS', 'FEATUREUNSUPPRESS',
+  'ROLLBACK', 'ROLLFORWARD',
+  'STRUCTURALMEMBER', 'ENDCAP', 'GUSSET', 'WELDBEAD', 'WELDPROFILE',
+  'ENDTRIM', 'WELDSYMBOL',
+]);
+
+/** Domain-owned additions, frozen by the three non-drafting profiles. */
+export const DOMAIN_COMMANDS: Readonly<
+  Record<Exclude<DomainId, 'cad2d'>, ReadonlySet<string>>
+> = Object.freeze({
+  bim: BIM_COMMANDS,
+  concept: CONCEPT_COMMANDS,
+  mechanical: MECHANICAL_COMMANDS,
+});
+
+const OWNED_DOMAINS: readonly Exclude<DomainId, 'cad2d'>[] = Object.freeze([
+  'bim', 'concept', 'mechanical',
+]);
+
+/**
+ * The canonical spelling as the ownership tables store it.
+ *
+ * Aliases resolve to their target first (`W` -> `WALL`), then the base name of a
+ * selector form is kept as a fallback: `MATE COINCIDENT` is `MATE`, and
+ * `DRAWVIEW FRONT` is `DRAWVIEW`. The exact selector is tested before the base,
+ * so `CAMERA TWO-POINT` (concept) is not confused with the shared `CAMERA`.
+ */
+function canonicalKeys(id: unknown): { readonly exact: string; readonly base: string } {
+  const normalized = normalizeCommandText(id);
+  const target = normalizeCommandText(aliasTarget(normalized) ?? normalized);
+  return { exact: target, base: splitCommandText(target).name };
+}
+
+/**
+ * The domains that own `id`, in profile order.
+ *
+ * An empty answer means the command is part of the shared base and may run in
+ * every profile. More than one owner is a real overlap (`DATUMPLANE`).
+ */
+export function commandOwnerDomains(id: unknown): readonly DomainId[] {
+  const { exact, base } = canonicalKeys(id);
+  const owners: DomainId[] = [];
+  for (const domain of OWNED_DOMAINS) {
+    const commands = DOMAIN_COMMANDS[domain];
+    if (commands.has(exact) || commands.has(base)) owners.push(domain);
+  }
+  return owners;
+}
+
+/**
+ * Whether `id` may run in `domain`.
+ *
+ * No domain (an unconfigured caller or a test) keeps the historical behaviour:
+ * only the host vocabulary decides. A shared-base command is allowed in every
+ * domain; a domain-owned command is allowed only in its owners.
+ */
+export function commandAllowedInDomain(id: unknown, domain: DomainId | null | undefined): boolean {
+  if (!domain) return true;
+  const owners = commandOwnerDomains(id);
+  return owners.length === 0 || owners.includes(domain);
+}

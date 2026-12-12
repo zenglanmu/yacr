@@ -696,6 +696,7 @@
   "command.prompt": "OPEN / FIT / LINE / CIRCLE / MOVE / TRIM",
   "command.unknown": "未知命令：{command}",
   "command.unsupported": "命令 {command} 暂不支持",
+  "command.domain": "命令 {command} 不属于当前应用域",
   "command.completed": "命令完成",
   "command.failed": "命令失败：{error}",
   "shortcut.unsupported": "快捷键 {key} 暂无对应功能",

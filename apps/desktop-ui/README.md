@@ -22,7 +22,7 @@ npm run dev     # http://127.0.0.1:1420
 | `src/cad/` | CAD 状态与命令接线、选择集协议、surface 模式、canvas 传输、输入（`input.ts`；双指手势由 `pinch-intent.ts` 仲裁为一次只 pan 或只 zoom，缩放锚定在起始中点）、分区度量、坐标与 3D 视图 |
 | `src/cad/cad.ts` | 绘图辅助开关、快捷键映射、工具步骤 / 就绪 / 预选提示与捕捉标签；不再转导出其他模块的符号 |
 | `src/tools/` | 工具参数、开放步骤、文字输入与文字编辑 |
-| `src/commands/` | 命令目录与准入、命令历史（`command-history.ts` 纯规则：命令/拒绝两类条目的有界日志 + `use-command-history.ts` 状态）、命令窗口合流（`command-window.ts`：把宿主 `commandLog` 的输出挂到对应输入行上，弹窗是唯一记录）、消息行文案（`command-message.ts`，行与历史共用同一句）、右键菜单模型、命令行控制器（`command-line-model.ts` 纯规则 + `use-command-line.ts` 状态）、插件提示路由（`plugin-prompt.ts`：`pendingPrompt` 挂起时这一行是答复数据，走 `cad_set_tool_text`，空行 = `CONFIRM`、Esc = `CANCEL`，不经命令准入）、插件消息回声（`plugin-message-echo.ts` 纯模型 + `use-plugin-echo.ts`：读 `src/plugin-api/messages.ts` 的有界缓冲，命令行只显示最新 3 行，不伪造消息） |
+| `src/commands/` | 命令目录与准入、命令历史（`command-history.ts` 纯规则：命令/拒绝两类条目的有界日志 + `use-command-history.ts` 状态）、命令窗口合流（`command-window.ts`：把宿主 `commandLog` 的输出挂到对应输入行上，弹窗是唯一记录）、消息行文案（`command-message.ts`，行与历史共用同一句）、右键菜单模型、命令行控制器（`command-line-model.ts` 纯规则 + `use-command-line.ts` 状态）、插件提示路由（`plugin-prompt.ts`：`pendingPrompt` 挂起时这一行是答复数据，走 `cad_set_tool_text`，空行 = `CONFIRM`、Esc = `CANCEL`，不经命令准入）、插件消息回声（`plugin-message-echo.ts` 纯模型 + `use-plugin-echo.ts`：读 `src/plugin-api/messages.ts` 的有界缓冲，命令行只显示最新 3 行，不伪造消息）、应用域命令归属（`command-domains.ts`：BIM/concept/mechanical 专属命令表；未列入的名称是共享基座，跨域按 `command.domain` 拒绝） |
 | `src/ribbon/` | 功能区模型与溢出计算 |
 | `src/layout/` | 宽度布局开关（`matchMedia`，断点 1024 CSS px）、移动端抽屉状态与功能区折叠、移动端命令栏开关与“必须显示”规则（`mobile-commandbar.ts`）、共享拒绝句（按原因键折叠）、浮动窗口几何（`floating-window.ts`，纯函数：拖动/单轴或双轴缩放/层级）、左侧面板预设几何（`palette-window.ts`，纯函数）、QuickCalc 浮窗几何（`quick-calc-window.ts`，纯函数，视口坐标）、SQL 控制台浮窗几何（`sql-console-window.ts`，纯函数，视口坐标） |
 | `src/layers/` | 图层投影、属性与标签 |
@@ -142,7 +142,7 @@ Android 宿主（`apps/app-android` 的 `MainActivity`）读 `WindowInsets.Type.
 | 方位球（独立浮动层） | `ViewCube.tsx` + `viewcube.css`（不透明球面 + 六个方向帽 + Home；由宿主相机基算出；桌面在绘图区右上方、导航列左侧，紧凑布局同样在右上方、导航卡左侧） |
 | 主题开关 | `ThemeToggle.tsx`（桌面标题/QAT 行；紧凑布局挂在导航卡的固定头部，不随图标栏滚动，同一布局只出现一次；写入 `cad_set_setting`，不本地翻转） |
 | 模型 / 布局标签 | `LayoutTabs.tsx` |
-| 命令行 | `CommandLine.tsx`（桌面停靠区），控制器在 `src/commands/use-command-line.ts`；输入框上方是**完整提示行**（`line.promptLine`，最多两行、超长截断；`data-tool-prompt` 供契约探针读取），承载插件原句 / 文字步骤 / 当前工具步骤；关键词芯片与历史日志仍在输入行/浮层中。`writeMessage` 与无效输入仍在有界回声条内，浮层不改变命令区高度。命令行是**应用级全局**的：四个应用域都渲染同一条可键入命令行，profile 不再决定其显隐。与 AutoCAD 一致：绘图区没有文本焦点或模态对话框时，直接键入可打印字符（不含空格）会聚焦命令行并插入该字符，多步命令的提示同样无需先点命令行；聚焦文本框、`aria-modal` 界面、禁用字段与 IME 组字期间不抢键 |
+| 命令行 | `CommandLine.tsx`（桌面停靠区），控制器在 `src/commands/use-command-line.ts`；输入框上方是**完整提示行**（`line.promptLine`，最多两行、超长截断；`data-tool-prompt` 供契约探针读取），承载插件原句 / 文字步骤 / 当前工具步骤；关键词芯片与历史日志仍在输入行/浮层中。`writeMessage` 与无效输入仍在有界回声条内，浮层不改变命令区高度。命令行是**应用级全局**的：四个应用域都渲染同一条可键入命令行，profile 不再决定其显隐；**命令名**则按应用域过滤（`commands/command-domains.ts`），跨域命令在补全里标记不可用并按 `command.domain` 拒绝。与 AutoCAD 一致：绘图区没有文本焦点或模态对话框时，直接键入可打印字符（不含空格）会聚焦命令行并插入该字符，多步命令的提示同样无需先点命令行；聚焦文本框、`aria-modal` 界面、禁用字段与 IME 组字期间不抢键 |
 | 状态栏 | `StatusBar.tsx`（工具芯片只留工具名 + 点数/可继续提示；完整提示不画在 26px 行里，保留在 `title` 供 hover；提示主通道是命令行的提示行与光标旁动态输入。`DYNPROMPT` chip 控制光标旁 prompt 是否显示，坐标读数与命令提示行不受影响；值与 `DYNMODE 0..3` 一起持久化在 `preference.json` 的 `interaction.*`，`cad_status` 每轮报告生效值） |
 | 紧凑布局 | `MobileMenuButton.tsx`（浮动菜单按钮）、`MobileRibbonDrawer.tsx`、`MobilePropertiesSheet.tsx`（属性底部 sheet）、`MobileCommandBar.tsx`、`MobileCommandBarToggle.tsx`（浮动触发器）；开关规则在 `src/layout/mobile-commandbar.ts`；共享输入框 `CommandField.tsx` |
 | 共享控件 | `primitives.tsx`，图标在 `src/icons.tsx` |

@@ -28,7 +28,8 @@ Measurements 框；阶段 4：`bim` 接线为域 ribbon（`ribbon` 槽）+左侧
 阶段新增 typed `cad_set_view`（绝对相机或宿主拟合的 overview/plan/立面）与 BIM“视图”面板 6 个
 拟合预设（ADR-0059）。阶段 5：`mechanical` 接线为域 ribbon + 左侧管理器托盘（数值入口另有状态栏
 工具参数；配置列表与激活已接线，创建/编辑仍 pending）。**命令行自 2026-12-12 起是应用级全局的**：
-四个域都渲染同一条可键入命令行；profile 只决定 ribbon/托盘/主题。**机械设计是一个域**：零件/装配体/工程图是同一 ribbon 的
+四个域都渲染同一条可键入命令行；profile 只决定 ribbon/托盘/主题。命令名按应用域过滤（前端准入，
+`commands/command-domains.ts`；宿主词表未裁剪），跨域命令按 `command.domain` 拒绝。**机械设计是一个域**：零件/装配体/工程图是同一 ribbon 的
 选项卡和同一托盘的面板，`assembly`/`drawing` 不再是域；装配体选项卡只有插入零部件/重合配合/
 平行配合/角度配合/移动/爆炸视图（`MATE ANGLE <deg>` 按行 `value` 持久化，旋转第二组件的
 局部 X 轴或面/边方向到指定角度；`EXPLODEASSEMBLY`：选中 INSERT 组件沿选择集质心径向移动

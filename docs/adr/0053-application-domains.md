@@ -183,6 +183,10 @@ token 以 `domain.unknown` 具名拒绝；文件信息面板显示只读域行�
 - 命令准入不变：仍由文档能力与宿主 gate 决定（D5），不因域而放宽或收紧；`DOMAIN` 切换器/命令在
   四个域都可键入。参考软件（Revit/SketchUp/SolidWorks）原本没有命令行的界面仍保留自己的
   ribbon/menu/托盘，命令行是叠加的共享编辑器，不是第二套命令表。
+- **命令名按域过滤**（2026-12-12 第二段）：共享 AutoCAD 基座在所有域可执行；BIM/concept/mechanical
+  的专属命令只在各自域可执行（`apps/desktop-ui/src/commands/command-domains.ts`）。命令行补全、
+  ribbon/快捷键与唯一 IPC 入口都按 `command.domain` 拒绝跨域命令。当前范围是**前端准入**：宿主
+  `cad_command` 的全量词表与插件命令未按域裁剪；将来若要宿主级强制，需把同一归属表下沉。
 
 ## 后果
 

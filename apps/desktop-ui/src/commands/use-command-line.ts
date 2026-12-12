@@ -40,6 +40,7 @@ import type { RefObject } from 'react';
 import { useI18n, useShell } from '../context.ts';
 import { handleCommandKey } from '../cad/cad-command.ts';
 import { isTextEntryTarget } from '../defaults.ts';
+import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { toolInputFor } from './tool-input.ts';
 import { defaultSuggestionIndex } from './commands.ts';
 import type { CommandAlias, CommandSuggestion } from './commands.ts';
@@ -153,6 +154,10 @@ export function useCommandLine(): CommandLineController {
   // left in the field to be submitted as a command afterwards.
   const [promptDraft, setPromptDraft] = useState('');
   const tool = shell.status?.tool ?? null;
+  // The command line itself is application-global, but the names it offers are
+  // scoped to the rendered domain: a BIM-only command is not suggested in the
+  // drafting profile (and an attempt is refused with `command.domain`).
+  const domain = useRenderedDomain(shell.status);
   const toolKey = typeof tool?.key === 'string' ? tool.key : null;
   const textMode = awaitingToolText(shell.status);
   // The pending plugin prompt (`cad_status.pendingPrompt`). It is read, never
@@ -185,11 +190,12 @@ export function useCommandLine(): CommandLineController {
       command: shell.command,
       history: shell.history,
       aliases: shell.commandAliases as readonly CommandAlias[],
+      domain,
     }),
     // `shell.commandAliases` is a dependency because it is the row source (module
     // state loaded once at startup): without it a memo from before the table
     // arrived would hide the shorthand rows.
-    [textMode, promptMode, shell.command, shell.history, shell.commandAliases],
+    [textMode, promptMode, shell.command, shell.history, shell.commandAliases, domain],
   );
   const listOpen = commandLineListOpen({
     textMode,

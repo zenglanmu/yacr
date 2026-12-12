@@ -3,6 +3,7 @@
 // typed push event source (`cad/cad-events.ts`); there is no polling here.
 
 import { admitCommandText, isLocalChromeCommand } from '../commands/commands.ts';
+import type { DomainId } from '../domains/domains.ts';
 import type { CadStatus, Invoke } from './cad-status.ts';
 
 /**
@@ -17,8 +18,9 @@ export function commandEnabled(
   status: Partial<CadStatus> | null | undefined,
   pending: boolean,
   command: string,
+  domain: DomainId | null = null,
 ): boolean {
-  return admitCommandText(command, { status, pending }).kind === 'admitted';
+  return admitCommandText(command, { status, pending, domain }).kind === 'admitted';
 }
 
 /** What the `cad_command` funnel did with one line (admission, never completion). */
@@ -56,8 +58,9 @@ export async function queueCadCommand(
   status: Partial<CadStatus> | null | undefined,
   pending: boolean,
   intercept?: CadCommandInterceptor,
+  domain: DomainId | null = null,
 ): Promise<CadCommandResult> {
-  const admission = admitCommandText(text, { status, pending });
+  const admission = admitCommandText(text, { status, pending, domain });
   const command = admission.command;
   if (admission.kind !== 'admitted') {
     return admission.kind === 'unavailable'

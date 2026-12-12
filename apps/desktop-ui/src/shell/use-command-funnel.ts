@@ -20,6 +20,7 @@ import { useSaveGate } from '../components/use-save-gate.tsx';
 import { setToolText } from '../tools/text.ts';
 import { setSelectedText } from '../tools/textedit.ts';
 import { toolInputFor } from '../commands/tool-input.ts';
+import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 
 /** The options `submitCommand` accepts from a region (`fromInput` keeps a draft). */
 export interface SubmitOptions { readonly fromInput?: boolean; }
@@ -59,6 +60,11 @@ export function useCommandFunnel({
   const submitting = useRef(false);
   const submittingText = useRef(false);
   const submittingSelectedText = useRef(false);
+
+  // The rendered application domain scopes the command vocabulary (the command
+  // line stays global, the names do not): admission and the one IPC lane read
+  // the same value, so a button and a typed line cannot disagree.
+  const domain = useRenderedDomain(status);
 
   const { beforeDispatch: beforeSave, dialog: saveGateDialog, isPending: saveGatePending } = useSaveGate();
   const submitCommand = useCallback(async (text: string, options: SubmitOptions = {}) => {
@@ -146,6 +152,7 @@ export function useCommandFunnel({
       if (await beforeSave(text, status, () => { void submitCommand(text, options); })) return;
       const result = await queueCadCommand(invoke, text, status, false,
         command => pluginCommand(command, status?.selection ?? null),
+        domain,
       );
       setCommandResult(result);
       if (result.kind === 'blocked') {
@@ -165,7 +172,7 @@ export function useCommandFunnel({
       submitting.current = false;
       setPending(false);
     }
-  }, [runLocalSelector, status, commandHistory.appendCommand, beforeSave]);
+  }, [runLocalSelector, status, commandHistory.appendCommand, beforeSave, domain]);
 
   // The terminal text step (ADR 0019 A.1): one `cad_set_tool_text`, never a
   // `cad_command`. The result is returned to the command line so the draft can
@@ -206,8 +213,8 @@ export function useCommandFunnel({
   // run only where the same command is admitted from the ribbon or the command
   // line, and an unadmitted chord is left to the webview untouched.
   const canCommand = useCallback(
-    (id: string) => admitCommandText(id, { status, pending }).kind === 'admitted',
-    [status, pending, catalogNames],
+    (id: string) => admitCommandText(id, { status, pending, domain }).kind === 'admitted',
+    [status, pending, catalogNames, domain],
   );
 
   return { submitCommand, submitToolText, applySelectedText, canCommand, saveGateDialog, saveGatePending };

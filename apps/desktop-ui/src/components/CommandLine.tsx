@@ -347,7 +347,7 @@ export function CommandLine() {
               onMouseEnter={() => line.setHighlight(index)}
               onMouseDown={event => event.preventDefault()}
               onClick={() => line.choose(suggestion.id)}
-              title={suggestion.supported ? undefined : t(unavailableReasonKey(suggestion.id), { command: suggestion.id })}
+              title={suggestion.supported ? undefined : t(suggestion.reasonKey ?? unavailableReasonKey(suggestion.id), { command: suggestion.id })}
             >
               <Icon name={suggestion.icon as IconName} size={15} />
               <span className="completion__id">{suggestion.id}</span>

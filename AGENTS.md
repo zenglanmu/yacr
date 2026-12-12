@@ -297,6 +297,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   菜单栏+左工具栏+右托盘，`mechanical` 是域 ribbon + 左侧管理器托盘（数值入口另有状态栏工具参数；
   配置列表+激活已接线，创建/编辑仍 pending）。**命令行是应用级全局的**（ADR-0053 2026-12-12 修订）：
   四个域都渲染同一条可键入命令行，profile 只决定 ribbon/托盘/主题，不再有 `commandLine: false`。
+  **命令名按应用域过滤**（前端准入，`commands/command-domains.ts`）：BIM/concept/mechanical 的专属命令
+  只在各自域可执行，未列入三张表的名称是共享 AutoCAD 基座；跨域命令在命令行补全、ribbon、快捷键与
+  唯一 IPC 入口按 `command.domain` 拒绝。宿主仍保留全量词表（用户指定的前端范围），插件命令不受此表过滤。
   **机械设计是一个域**：零件/装配体/工程图是同一 ribbon
   的选项卡和同一托盘的面板，不是三个可切换的应用域（`assembly`/`drawing` 不再是域 token）。零件
   选项卡的“扫掠”按钮分派 `SWEEP`（闭合轮廓 + 一条可多段的**直线**开放路径 → 精确实体；单段走

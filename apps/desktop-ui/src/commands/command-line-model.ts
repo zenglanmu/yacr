@@ -15,6 +15,7 @@
 // highlighted name.
 import { filterCommandSuggestions, splitCommandText, stepHistoryCursor } from './commands.ts';
 import type { CommandAlias, CommandSuggestion } from './commands.ts';
+import type { DomainId } from '../domains/domains.ts';
 import { historyRows } from './command-history.ts';
 import type { CommandHistoryEntry } from './command-history.ts';
 import { PROMPT_ANSWER_PLACEHOLDER_KEY } from './plugin-prompt.ts';
@@ -138,12 +139,16 @@ export interface CommandLineSuggestionInput {
   readonly aliases: readonly CommandAlias[];
   /** Whether a plugin prompt owns the line: then there are no rows. */
   readonly promptMode?: boolean;
+  /** The rendered application domain; absent keeps the host-only historical rule. */
+  readonly domain?: DomainId | null;
 }
 
 /** The suggestion rows for the current draft; none during a text step or a prompt. */
-export function commandLineSuggestions({ textMode, command, history, aliases, promptMode = false }: CommandLineSuggestionInput): CommandSuggestion[] {
+export function commandLineSuggestions({
+  textMode, command, history, aliases, promptMode = false, domain = null,
+}: CommandLineSuggestionInput): CommandSuggestion[] {
   if (textMode || promptMode) return [];
-  return filterCommandSuggestions(command, { history, aliases });
+  return filterCommandSuggestions(command, { history, aliases, domain });
 }
 
 export interface CommandLineSubmitInput {

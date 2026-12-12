@@ -31,6 +31,7 @@ import {
   selectionRequirementApplies, selectionRequirementMet, unavailableReasonKey,
 } from './command-support.ts';
 import { commandTextForHost, splitCommandText } from './command-text.ts';
+import { COMMAND_DOMAIN_REFUSAL_KEY, commandAllowedInDomain } from './command-domains.ts';
 import type { AvailabilityOptions } from './command-support.ts';
 
 export type { SplitCommandText } from './command-text.ts';
@@ -153,7 +154,7 @@ export function toolCommandForKey(key: string, {
  * [`unavailableReasonKey`]) so the caller never has to re-derive — or invent — a
  * second explanation for the same refusal.
  */
-export function admitCommandText(text: unknown, { status = null, pending = false }: AvailabilityOptions = {}): CommandAdmission {
+export function admitCommandText(text: unknown, { status = null, pending = false, domain = null }: AvailabilityOptions = {}): CommandAdmission {
   const split = splitCommandText(text);
   // The wire text: the shared normal form, or the typed spelling of a
   // case-preserving tail (see `commandTextForHost`). `whole` below still tests the
@@ -180,7 +181,13 @@ export function admitCommandText(text: unknown, { status = null, pending = false
   // chrome. The submit path intercepts it before `queueCadCommand`.
   if (LOCAL_CHROME_COMMANDS.includes(id)) return { kind: 'admitted', command, reasonKey: null };
   if (!isSupportedCommand(id)) {
-    return { kind: 'unsupported', command, reasonKey: unavailableReasonKey(id, { status, pending }) };
+    return { kind: 'unsupported', command, reasonKey: unavailableReasonKey(id, { status, pending, domain }) };
+  }
+  // A name owned by another application domain is refused before any capability
+  // or document check: the command exists, but this profile may not run it
+  // (frontend admission; the host vocabulary itself stays global).
+  if (!commandAllowedInDomain(id, domain)) {
+    return { kind: 'unsupported', command, reasonKey: COMMAND_DOMAIN_REFUSAL_KEY };
   }
   // No status means the host has not answered yet: nothing is admitted on a
   // guess, and the honest reason is that this build cannot say yet.

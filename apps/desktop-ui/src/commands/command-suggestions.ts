@@ -3,7 +3,9 @@ import { COMMAND_CATALOG } from './catalog.ts';
 import type { CommandCatalogEntry } from './catalog.ts';
 import type { CommandAlias } from './command-aliases.ts';
 import { commandAliases } from './command-aliases.ts';
-import { isSupportedCommand } from './command-support.ts';
+import { isSupportedCommand, unavailableReasonKey } from './command-support.ts';
+import { COMMAND_DOMAIN_REFUSAL_KEY, commandAllowedInDomain } from './command-domains.ts';
+import type { DomainId } from '../domains/domains.ts';
 import { normalizeCommandText, splitCommandText } from './command-text.ts';
 
 /** One autocomplete row: a canonical command or an alias shorthand. */
@@ -12,6 +14,8 @@ export interface CommandSuggestion {
   readonly labelKey: string | null;
   readonly icon: string;
   readonly supported: boolean;
+  /** Why the row is disabled, when it is (`command.domain`, `command.unsupported`, …). */
+  readonly reasonKey?: string;
   readonly group?: string;
   readonly target?: string;
 }
@@ -21,9 +25,12 @@ export interface FilterCommandSuggestionsOptions {
   readonly limit?: number;
   readonly catalog?: readonly CommandCatalogEntry[];
   readonly aliases?: readonly CommandAlias[];
+  /** The rendered application domain; absent keeps the host-only historical rule. */
+  readonly domain?: DomainId | null;
 }
 interface ScoredCatalogSuggestion extends CommandCatalogEntry {
   supported: boolean;
+  reasonKey?: string;
   score: number;
   usage: number;
 }
@@ -34,6 +41,7 @@ interface ScoredAliasSuggestion {
   icon: string;
   labelKey: string | null;
   supported: boolean;
+  reasonKey?: string;
   score: number;
   usage: number;
 }
@@ -71,6 +79,7 @@ export function filterCommandSuggestions(query: unknown, {
   limit = 8,
   catalog = COMMAND_CATALOG,
   aliases = commandAliases(),
+  domain = null,
 }: FilterCommandSuggestionsOptions = {}): CommandSuggestion[] {
   // The needle is the **base name**: a typed argument belongs to the
   // submission, not to the lookup, so `ZOOM 2` keeps suggesting `ZOOM` while
@@ -85,9 +94,14 @@ export function filterCommandSuggestions(query: unknown, {
   for (const command of catalog) {
     const at = needle ? command.id.indexOf(needle) : 0;
     if (needle && at === -1) continue;
+    const allowed = commandAllowedInDomain(command.id, domain);
+    const supported = isSupportedCommand(command.id) && allowed;
     matches.push({
       ...command,
-      supported: isSupportedCommand(command.id),
+      supported,
+      reasonKey: supported ? undefined : (allowed
+        ? unavailableReasonKey(command.id, { domain })
+        : COMMAND_DOMAIN_REFUSAL_KEY),
       score: needle ? (at === 0 ? 0 : 1) : 2,
       usage: usage.get(command.id) ?? 0,
     });
@@ -98,12 +112,17 @@ export function filterCommandSuggestions(query: unknown, {
     for (const { alias, target } of aliases) {
       if (!alias.startsWith(needle)) continue;
       const command = commandById(target);
+      const allowed = commandAllowedInDomain(target, domain);
+      const supported = isSupportedCommand(alias) && allowed;
       matches.push({
         id: alias,
         target,
         icon: command?.icon ?? 'terminal',
         labelKey: command?.labelKey ?? null,
-        supported: isSupportedCommand(alias),
+        supported,
+        reasonKey: supported ? undefined : (allowed
+          ? unavailableReasonKey(target, { domain })
+          : COMMAND_DOMAIN_REFUSAL_KEY),
         score: ALIAS_SUGGESTION_SCORE,
         usage: usage.get(alias) ?? 0,
       });

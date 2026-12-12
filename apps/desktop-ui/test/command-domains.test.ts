@@ -1,0 +1,127 @@
+// Application-domain command ownership: the frontend admission table and the
+// wiring that makes the command line, suggestions, ribbon and the one IPC lane
+// agree on it.
+//
+// The host vocabulary stays global; this suite pins the chrome rule the user
+// asked for: in the drafting profile only the shared/AutoCAD base runs, while
+// BIM/concept/mechanical add their own commands and keep the base.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readModule } from './helpers.ts';
+import {
+  DOMAIN_COMMANDS,
+  commandAllowedInDomain,
+  commandOwnerDomains,
+} from '../src/commands/command-domains.ts';
+import {
+  admitCommandText,
+  filterCommandSuggestions,
+  setCommandCatalog,
+} from '../src/commands/commands.ts';
+import { setCommandAliases } from '../src/commands/command-aliases.ts';
+
+const DOC = {
+  documentLabel: 'untitled',
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: null,
+};
+
+test('the domain tables name the reference-profile additions, and DATUMPLANE overlaps', () => {
+  // Drafting keeps the shared base: LINE is not owned by any profile.
+  assert.deepEqual(commandOwnerDomains('LINE'), []);
+  assert.equal(commandAllowedInDomain('LINE', 'cad2d'), true);
+  assert.equal(commandAllowedInDomain('LINE', 'bim'), true);
+  assert.equal(commandAllowedInDomain('LINE', 'mechanical'), true);
+  // BIM building commands are BIM-only.
+  assert.deepEqual(commandOwnerDomains('WALL'), ['bim']);
+  assert.equal(commandAllowedInDomain('WALL', 'cad2d'), false);
+  assert.equal(commandAllowedInDomain('wall', 'bim'), true, 'case-insensitive');
+  assert.equal(commandAllowedInDomain('WALL', 'mechanical'), false);
+  // Mechanical and concept additions.
+  assert.deepEqual(commandOwnerDomains('MAKEDRAWING'), ['mechanical']);
+  assert.equal(commandAllowedInDomain('MAKEDRAWING', 'cad2d'), false);
+  assert.equal(commandAllowedInDomain('MAKEDRAWING', 'mechanical'), true);
+  assert.deepEqual(commandOwnerDomains('FOLLOWME'), ['concept']);
+  assert.equal(commandAllowedInDomain('FOLLOWME', 'cad2d'), false);
+  assert.equal(commandAllowedInDomain('FOLLOWME', 'concept'), true);
+  // A real overlap: both reference profiles expose reference planes.
+  assert.deepEqual(commandOwnerDomains('DATUMPLANE'), ['bim', 'mechanical']);
+  assert.equal(commandAllowedInDomain('DATUMPLANE', 'cad2d'), false);
+  assert.equal(commandAllowedInDomain('DATUMPLANE', 'concept'), false);
+  assert.equal(commandAllowedInDomain('DATUMPLANE', 'bim'), true);
+  assert.equal(commandAllowedInDomain('DATUMPLANE', 'mechanical'), true);
+  // BIM's walkthrough and the concept Walk tool are the same selector.
+  assert.deepEqual(commandOwnerDomains('WALK'), ['bim', 'concept']);
+  // Multi-word forms resolve by their base name; a shared base stays shared.
+  assert.deepEqual(commandOwnerDomains('MATE COINCIDENT'), ['mechanical']);
+  assert.deepEqual(commandOwnerDomains('DRAWVIEW FRONT'), ['mechanical']);
+  assert.deepEqual(commandOwnerDomains('CAMERA'), []);
+  assert.deepEqual(commandOwnerDomains('CAMERA TWO-POINT'), ['concept']);
+  // Every owned table is frozen data, not a per-call rebuild.
+  assert.ok(Object.isFrozen(DOMAIN_COMMANDS));
+});
+
+test('an alias inherits its target domain', () => {
+  setCommandAliases([{ alias: 'ZZWALL', command: 'WALL' }]);
+  assert.deepEqual(commandOwnerDomains('ZZWALL'), ['bim']);
+  assert.equal(commandAllowedInDomain('ZZWALL', 'cad2d'), false);
+  assert.equal(commandAllowedInDomain('ZZWALL', 'bim'), true);
+  setCommandAliases([]);
+});
+
+test('admission refuses another domain command and keeps the shared base', () => {
+  setCommandCatalog(['LINE', 'WALL', 'MAKEDRAWING', 'FOLLOWME', 'DATUMPLANE']);
+  assert.deepEqual(admitCommandText('LINE', { status: DOC, domain: 'cad2d' }), {
+    kind: 'admitted', command: 'LINE', reasonKey: null,
+  });
+  assert.deepEqual(admitCommandText('WALL', { status: DOC, domain: 'cad2d' }), {
+    kind: 'unsupported', command: 'WALL', reasonKey: 'command.domain',
+  });
+  assert.equal(admitCommandText('WALL', { status: DOC, domain: 'bim' }).kind, 'admitted');
+  assert.equal(admitCommandText('MAKEDRAWING', { status: DOC, domain: 'mechanical' }).kind, 'admitted');
+  assert.equal(admitCommandText('MAKEDRAWING', { status: DOC, domain: 'cad2d' }).reasonKey, 'command.domain');
+  assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'bim' }).kind, 'admitted');
+  assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'mechanical' }).kind, 'admitted');
+  assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'concept' }).reasonKey, 'command.domain');
+  // No domain keeps the historical host-only admission (the pure helper path).
+  assert.equal(admitCommandText('WALL', { status: DOC }).kind, 'admitted');
+});
+
+test('suggestions mark a cross-domain row with the domain reason', () => {
+  setCommandCatalog(['LINE', 'WALL', 'ZZ']);
+  const cad = filterCommandSuggestions('WALL', { domain: 'cad2d' }).find(row => row.id === 'WALL');
+  assert.ok(cad);
+  assert.equal(cad.supported, false);
+  assert.equal(cad.reasonKey, 'command.domain');
+  const bim = filterCommandSuggestions('WALL', { domain: 'bim' }).find(row => row.id === 'WALL');
+  assert.ok(bim);
+  assert.equal(bim.supported, true);
+  assert.equal(bim.reasonKey, undefined);
+  // Aliases follow their target, not the alias spelling.
+  const aliasCad = filterCommandSuggestions('ZZ', {
+    domain: 'cad2d',
+    aliases: [{ alias: 'ZZ', target: 'WALL' }],
+  }).find(row => row.id === 'ZZ');
+  assert.ok(aliasCad);
+  assert.equal(aliasCad.supported, false);
+  assert.equal(aliasCad.reasonKey, 'command.domain');
+});
+
+test('the one funnel and the command line both read the rendered domain', async () => {
+  const funnel = await readModule('shell/use-command-funnel.ts');
+  const line = await readModule('commands/use-command-line.ts');
+  const queue = await readModule('cad/cad-command.ts');
+  assert.ok(funnel.includes('useRenderedDomain(status)'));
+  assert.ok(funnel.includes('queueCadCommand(invoke, text, status, false,'));
+  assert.ok(funnel.includes('domain,'));
+  assert.ok(funnel.includes('admitCommandText(id, { status, pending, domain })'));
+  assert.ok(line.includes('useRenderedDomain(shell.status)'));
+  assert.ok(line.includes('domain,'));
+  assert.ok(queue.includes('domain: DomainId | null = null'));
+  assert.ok(queue.includes('{ status, pending, domain }'));
+});

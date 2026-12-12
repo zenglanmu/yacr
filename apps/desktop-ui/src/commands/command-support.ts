@@ -7,11 +7,15 @@ import {
 import type { CommandStatusView, SelectionRequirement } from './gating.ts';
 import { normalizeCommandText } from './command-text.ts';
 import { revCloudArgumentBuildsFromPoints } from './argument-revcloud.ts';
+import { COMMAND_DOMAIN_REFUSAL_KEY, commandAllowedInDomain } from './command-domains.ts';
+import type { DomainId } from '../domains/domains.ts';
 
 /** The status/pending slice the admission rules read. */
 export interface AvailabilityOptions {
   readonly status?: CommandStatusView | null;
   readonly pending?: boolean;
+  /** The rendered application domain; absent keeps the host-only historical rule. */
+  readonly domain?: DomainId | null;
 }
 
 /**
@@ -135,10 +139,14 @@ export function capabilityRefusalKey(name: string, status: CommandStatusView): s
  */
 export function unavailableReasonKey(
   id: unknown,
-  { status = null, pending = false }: AvailabilityOptions = {},
+  { status = null, pending = false, domain = null }: AvailabilityOptions = {},
 ): string {
   const name = normalizeCommandText(id);
   if (GESTURE_ONLY_COMMANDS.includes(name)) return 'view.orbit.gesture';
+  // A command owned by another application domain is a permanent limitation of
+  // this profile, not a temporary busy state. It is answered before the
+  // capability gates so a cross-domain command never claims a missing document.
+  if (!commandAllowedInDomain(name, domain)) return COMMAND_DOMAIN_REFUSAL_KEY;
   // Busy/loading is answered **before** the capability table, for every command.
   // A capability gate used to be the only way into this branch, so a gate-less
   // command (ERASE, MATCHPROP, …) told the reader "Command not available" while a

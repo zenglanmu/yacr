@@ -30,6 +30,27 @@
 | 官方手册结构 fixture | 实现（结构转录；`bim` 的 File 页与九个 BIM 选项卡、`concept` 的九个菜单、`cad2d` 的选项卡均按参考顺序） | 同上 |
 | 自有 golden 截图 | 实现（本地）：4 域 1600×1000，脚本 `scripts/ui-golden.cjs`，基线 `apps/desktop-ui/test/golden/ui/`；mechanical 另有 `--open` 文档验收截图（文档 / Insert 菜单 / 外观管理器）。装配体/工程图并回 mechanical 后，`mechanical.png` 与旧 `assembly.png`/`drawing.png` 基线需要重新生成 | 旧基线曾全绿；合并后的机械域基线 **NOT RUN**；软件 Chromium，layout-only；CI 未接线 |
 
+## 命令名按应用域过滤（2026-12-12）
+
+命令行本身是应用级全局的（四个域都渲染），但**命令名**按域过滤，表在
+`apps/desktop-ui/src/commands/command-domains.ts`：
+
+- `bim` 专属：`WALL`/`DOOR`/`WINDOW`/`FLOOR`/`ROOF`/`ROOM`/`LEVEL`/`LEVELEDIT`/`GRIDLINE`/
+  `ELEVATION`/`BEAM`/`BRACE`/`COLUMN`/`DATUMPLANE`/`WALK`。
+- `concept` 专属：`FOLLOWME`/`OUTERSHELL`/`TRIMSOLID`/`SPLITSOLID`/`PAINT`/`SOFTENEDGES`/
+  `SHADOWS`/`FOG`/`SCENE`/`TEXT3D`/`FLIP`/`GUIDE`/`WALK`/`LOOKAROUND`/`MATCHPHOTO`/`OVERLAYS`/
+  `MAKE2D`/`PIE`/`PROTRACTOR` 及 `CAMERA TWO-POINT`/`CAMERA WALK`/`DIST GUIDE`/`PROTRACTOR GUIDE`。
+- `mechanical` 专属：装配/配合/工程图/BOM/焊件/特征链/`MAKEDRAWING`/`DRAWVIEW`/`SECTIONVIEW`/
+  `DETAILVIEW`/`DRAWNOTE`/`EXTRUDECUT`/`SHELLBOX`/`DRAFTCHECK`/`INTERFERENCECHECK`/`SECTIONPROPS`
+  等；`DATUMPLANE` 与 BIM 重叠。
+- 未列入三张表的名称（`LINE`/`CIRCLE`/`MOVE`/`SAVE`/`ZOOM`/`UNDO` 等）是共享 AutoCAD 基座，
+  四个域都可执行。
+- 跨域命令在命令行补全里显示为不可用（`command.domain`），提交、功能区、快捷键与唯一 IPC 入口
+  （`queueCadCommand`）同样拒绝；切换域后命令集立即随 `renderedDomain` 改变。
+
+**边界**：这是**前端准入**（用户指定的当前范围）；宿主 `cad_command` 词表没有按域裁剪，插件注册的
+命令也不在这张表内。若将来需要宿主级强制，应把同一归属表下沉到 `cad-app`/`cad-ui-core`。
+
 ## 不变式
 
 1. **域是文档属性**：切换写 `document.json`（一个 revision、`ChangeScope.header`），不转换数据。
