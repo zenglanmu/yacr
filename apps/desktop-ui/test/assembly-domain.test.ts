@@ -74,7 +74,7 @@ test('the mechanical tray carries the design tree, the mate list and the Propert
     ],
   );
   assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');
-  assert.equal(DOMAIN_PROFILES.mechanical.commandLine, false);
+  assert.equal('commandLine' in DOMAIN_PROFILES.mechanical, false, 'the command line is application-global');
 });
 
 test('the catalog carries INSERTCOMPONENT, MATE and DELMATE', () => {

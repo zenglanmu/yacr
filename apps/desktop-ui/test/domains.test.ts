@@ -49,57 +49,66 @@ test('a status token is read verbatim and anything else stays drafting', () => {
 test('all four domains are wired profiles; none is a placeholder', () => {
   assert.deepEqual([...DOMAIN_IDS], ['cad2d', 'bim', 'concept', 'mechanical']);
   for (const id of DOMAIN_IDS) assert.equal(DOMAIN_PROFILES[id].id, id);
+  // The command line is application-global, not a profile fact (AutoCAD's
+  // editor): no profile carries a `commandLine` switch any more.
+  for (const id of DOMAIN_IDS) {
+    assert.equal('commandLine' in DOMAIN_PROFILES[id], false, `${id} must not gate the command line`);
+  }
   assert.deepEqual(
     {
       ribbon: DOMAIN_PROFILES.cad2d.ribbon,
       surface: DOMAIN_PROFILES.cad2d.surface,
-      commandLine: DOMAIN_PROFILES.cad2d.commandLine,
       placeholder: DOMAIN_PROFILES.cad2d.placeholder,
     },
-    { ribbon: true, surface: 'ribbon', commandLine: true, placeholder: false },
+    { ribbon: true, surface: 'ribbon', placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.cad2d.traySide, 'right', 'drafting registers no tray slot');
-  // Concept is a menubar + tool column + tray, not a ribbon and not a
-  // command-line profile; its value entry is the Measurements surface.
+  // Concept is a menubar + tool column + tray, not a ribbon; the Measurements
+  // surface is an addition to the shared command line, not its replacement.
   assert.deepEqual(
     {
       ribbon: DOMAIN_PROFILES.concept.ribbon,
       surface: DOMAIN_PROFILES.concept.surface,
-      commandLine: DOMAIN_PROFILES.concept.commandLine,
       placeholder: DOMAIN_PROFILES.concept.placeholder,
     },
-    { ribbon: true, surface: 'menu', commandLine: false, placeholder: false },
+    { ribbon: true, surface: 'menu', placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.concept.traySide, 'right');
   // BIM is a ribbon band from the domain `ribbon` slot plus its left-hand tray;
-  // it is not the drafting ribbon and has no command line.
+  // it is not the drafting ribbon.
   assert.deepEqual(
     {
       ribbon: DOMAIN_PROFILES.bim.ribbon,
       surface: DOMAIN_PROFILES.bim.surface,
-      commandLine: DOMAIN_PROFILES.bim.commandLine,
       placeholder: DOMAIN_PROFILES.bim.placeholder,
     },
-    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
+    { ribbon: true, surface: 'domain-ribbon', placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.bim.traySide, 'left');
-  // Mechanical is one ribbon plus a left-hand manager tray, and no command line
-  // (values enter through the status bar's tool-parameter controls). Part,
-  // assembly and drawing are tabs inside it, not peer profiles.
+  // Mechanical is one ribbon plus a left-hand manager tray. Part, assembly and
+  // drawing are tabs inside it, not peer profiles.
   assert.deepEqual(
     {
       ribbon: DOMAIN_PROFILES.mechanical.ribbon,
       surface: DOMAIN_PROFILES.mechanical.surface,
-      commandLine: DOMAIN_PROFILES.mechanical.commandLine,
       placeholder: DOMAIN_PROFILES.mechanical.placeholder,
     },
-    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
+    { ribbon: true, surface: 'domain-ribbon', placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'the manager tray docks on the left');
   for (const id of DOMAIN_IDS) {
     assert.equal(DOMAIN_PROFILES[id].placeholder, false, `${id} must be a wired profile`);
   }
   assert.equal(domainProfile({ applicationDomain: 'bim' }).id, 'bim');
+});
+
+test('the command line renders in every domain instead of being profile-gated', async () => {
+  const chrome = await readModule('domains/chrome.tsx');
+  // `DomainCommandLine`/`DomainMobileCommandSurface` must not consult the
+  // rendered profile: the typed editor is application-global.
+  assert.ok(chrome.includes('export function DomainCommandLine() {\n  return <CommandLine />;\n}'));
+  assert.ok(chrome.includes('export function DomainMobileCommandSurface() {\n  return <MobileCommandSurface />;\n}'));
+  assert.equal(chrome.includes('.commandLine'), false, 'no profile switch may hide the command line');
 });
 
 test('the DOMAIN argument accepts reference names as input aliases only', () => {

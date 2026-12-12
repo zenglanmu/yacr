@@ -54,18 +54,12 @@ export function DomainRibbon() {
   return <Ribbon />;
 }
 
-/** The typing command line, only when the rendered profile includes one. */
+/** The typing command line: application-global, so every domain renders it. */
 export function DomainCommandLine() {
-  const shell = useShell();
-  const domain = useRenderedDomain(shell.status);
-  if (!DOMAIN_PROFILES[domain].commandLine) return null;
   return <CommandLine />;
 }
 
-/** The compact command surface, only when the rendered profile includes one. */
+/** The compact command surface: application-global, like the docked line. */
 export function DomainMobileCommandSurface() {
-  const shell = useShell();
-  const domain = useRenderedDomain(shell.status);
-  if (!DOMAIN_PROFILES[domain].commandLine) return null;
   return <MobileCommandSurface />;
 }

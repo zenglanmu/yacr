@@ -67,7 +67,7 @@ test('the mechanical tray keeps the real sheet/field panels and pending palettes
     ],
   );
   assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');
-  assert.equal(DOMAIN_PROFILES.mechanical.commandLine, false);
+  assert.equal('commandLine' in DOMAIN_PROFILES.mechanical, false, 'the command line is application-global');
 });
 
 test('BOM panel write lines are exact and validate the row inputs', () => {

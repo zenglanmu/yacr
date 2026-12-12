@@ -142,7 +142,7 @@ Android 宿主（`apps/app-android` 的 `MainActivity`）读 `WindowInsets.Type.
 | 方位球（独立浮动层） | `ViewCube.tsx` + `viewcube.css`（不透明球面 + 六个方向帽 + Home；由宿主相机基算出；桌面在绘图区右上方、导航列左侧，紧凑布局同样在右上方、导航卡左侧） |
 | 主题开关 | `ThemeToggle.tsx`（桌面标题/QAT 行；紧凑布局挂在导航卡的固定头部，不随图标栏滚动，同一布局只出现一次；写入 `cad_set_setting`，不本地翻转） |
 | 模型 / 布局标签 | `LayoutTabs.tsx` |
-| 命令行 | `CommandLine.tsx`（桌面停靠区），控制器在 `src/commands/use-command-line.ts`；输入框上方是**完整提示行**（`line.promptLine`，最多两行、超长截断；`data-tool-prompt` 供契约探针读取），承载插件原句 / 文字步骤 / 当前工具步骤；关键词芯片与历史日志仍在输入行/浮层中。`writeMessage` 与无效输入仍在有界回声条内，浮层不改变命令区高度。与 AutoCAD 一致：绘图区没有文本焦点或模态对话框时，直接键入可打印字符（不含空格）会聚焦命令行并插入该字符，多步命令的提示同样无需先点命令行；聚焦文本框、`aria-modal` 界面、禁用字段与 IME 组字期间不抢键 |
+| 命令行 | `CommandLine.tsx`（桌面停靠区），控制器在 `src/commands/use-command-line.ts`；输入框上方是**完整提示行**（`line.promptLine`，最多两行、超长截断；`data-tool-prompt` 供契约探针读取），承载插件原句 / 文字步骤 / 当前工具步骤；关键词芯片与历史日志仍在输入行/浮层中。`writeMessage` 与无效输入仍在有界回声条内，浮层不改变命令区高度。命令行是**应用级全局**的：四个应用域都渲染同一条可键入命令行，profile 不再决定其显隐。与 AutoCAD 一致：绘图区没有文本焦点或模态对话框时，直接键入可打印字符（不含空格）会聚焦命令行并插入该字符，多步命令的提示同样无需先点命令行；聚焦文本框、`aria-modal` 界面、禁用字段与 IME 组字期间不抢键 |
 | 状态栏 | `StatusBar.tsx`（工具芯片只留工具名 + 点数/可继续提示；完整提示不画在 26px 行里，保留在 `title` 供 hover；提示主通道是命令行的提示行与光标旁动态输入。`DYNPROMPT` chip 控制光标旁 prompt 是否显示，坐标读数与命令提示行不受影响；值与 `DYNMODE 0..3` 一起持久化在 `preference.json` 的 `interaction.*`，`cad_status` 每轮报告生效值） |
 | 紧凑布局 | `MobileMenuButton.tsx`（浮动菜单按钮）、`MobileRibbonDrawer.tsx`、`MobilePropertiesSheet.tsx`（属性底部 sheet）、`MobileCommandBar.tsx`、`MobileCommandBarToggle.tsx`（浮动触发器）；开关规则在 `src/layout/mobile-commandbar.ts`；共享输入框 `CommandField.tsx` |
 | 共享控件 | `primitives.tsx`，图标在 `src/icons.tsx` |

@@ -12,7 +12,9 @@
 // mechanical-design ribbon and left manager tray. Part modelling, assembly and
 // drawing are **surfaces inside `mechanical`**, not peer domains: the product
 // family has one interface, so the switcher lists it once. No commands are added
-// by a profile; enablement stays a document-capability fact (ADR-0053 D5).
+// by a profile; enablement stays a document-capability fact (ADR-0053 D5). The
+// command line is application-global: every profile renders it, and only the
+// ribbon/tray/theme differ (see the 2026-12-12 amendment in ADR-0053).
 
 import type { Invoke } from '../host/invoke.ts';
 
@@ -43,8 +45,6 @@ export interface DomainProfile {
    * from the same registry.
    */
   readonly surface: 'ribbon' | 'menu' | 'domain-ribbon';
-  /** Whether the typing command line is part of the profile. */
-  readonly commandLine: boolean;
   /**
    * Whether the profile is an explicit placeholder (no domain commands wired).
    * A placeholder hides its chrome and shows the domain card; it never claims
@@ -66,7 +66,6 @@ export interface DomainProfile {
 const profile = (
   id: DomainId,
   ribbon: boolean,
-  commandLine: boolean,
   placeholder: boolean,
   surface: 'ribbon' | 'menu' | 'domain-ribbon' = 'ribbon',
   traySide: 'left' | 'right' = 'right',
@@ -75,26 +74,25 @@ const profile = (
   labelKey: `domain.name.${id}`,
   ribbon,
   surface,
-  commandLine,
   placeholder,
   traySide,
 });
 
 /** The four profiles, frozen by token. */
 export const DOMAIN_PROFILES: Readonly<Record<DomainId, DomainProfile>> = Object.freeze({
-  cad2d: profile('cad2d', true, true, false, 'ribbon'),
-  // BIM is wired as a ribbon band plus a left-hand properties/browser tray. It
-  // has no command line: the value entry points are the ribbon and the panel
-  // fields, not a typed prompt.
-  bim: profile('bim', true, false, false, 'domain-ribbon', 'left'),
-  // Concept is wired as a menubar + left tool column + right tray. It has no
-  // command line: its value entry is the Measurements surface in the status bar.
-  concept: profile('concept', true, false, false, 'menu', 'right'),
+  cad2d: profile('cad2d', true, false, 'ribbon'),
+  // BIM is wired as a ribbon band plus a left-hand properties/browser tray. The
+  // command line stays application-global, like AutoCAD's editor.
+  bim: profile('bim', true, false, 'domain-ribbon', 'left'),
+  // Concept is wired as a menubar + left tool column + right tray. The command
+  // line stays application-global; the Measurements surface is an addition, not
+  // a replacement.
+  concept: profile('concept', true, false, 'menu', 'right'),
   // Mechanical is one domain for the whole mechanical workflow: part features,
   // assembly and drawing are tabs inside the same ribbon and the same left
-  // manager tray. It has no command line: typed values enter through the status
-  // bar's tool-parameter controls.
-  mechanical: profile('mechanical', true, false, false, 'domain-ribbon', 'left'),
+  // manager tray. The command line stays application-global; the status bar's
+  // tool-parameter controls are an addition, not a replacement.
+  mechanical: profile('mechanical', true, false, 'domain-ribbon', 'left'),
 });
 
 /** A `cad_status.applicationDomain` value, but only for a known token. */

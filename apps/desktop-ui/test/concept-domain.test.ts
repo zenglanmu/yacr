@@ -149,10 +149,9 @@ test('the concept profile is wired and no profile is a placeholder', () => {
     {
       ribbon: DOMAIN_PROFILES.concept.ribbon,
       surface: DOMAIN_PROFILES.concept.surface,
-      commandLine: DOMAIN_PROFILES.concept.commandLine,
       placeholder: DOMAIN_PROFILES.concept.placeholder,
     },
-    { ribbon: true, surface: 'menu', commandLine: false, placeholder: false },
+    { ribbon: true, surface: 'menu', placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.mechanical.placeholder, false);
 });

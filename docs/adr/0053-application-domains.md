@@ -174,6 +174,16 @@ token 以 `domain.unknown` 具名拒绝；文件信息面板显示只读域行�
 - 契约 fixture 更名为 `test/fixtures/mechanical-2024.json`；域测试锁定四个域与机械域内的
   装配体/工程图表面。
 
+## 修订（2026-12-12：命令行是应用级全局的）
+
+- 本 ADR 原先让 profile 决定命令行的显隐（`commandLine: false` 的域不渲染命令行）。现按用户
+  指令改为 **AutoCAD 式应用级全局**：四个域都渲染同一条可键入命令行，`DomainCommandLine` /
+  `DomainMobileCommandSurface` 不再读 profile；`DomainProfile.commandLine` 字段删除，域 profile
+  只决定 ribbon/menu、托盘侧与主题。
+- 命令准入不变：仍由文档能力与宿主 gate 决定（D5），不因域而放宽或收紧；`DOMAIN` 切换器/命令在
+  四个域都可键入。参考软件（Revit/SketchUp/SolidWorks）原本没有命令行的界面仍保留自己的
+  ribbon/menu/托盘，命令行是叠加的共享编辑器，不是第二套命令表。
+
 ## 后果
 
 - 新增 minor 13；minor ≤ 12 归档照常可读，带域的 13 归档被旧构建按 `unsupported_minor` 拒绝。

@@ -211,10 +211,9 @@ test('the BIM profile is wired as a domain ribbon and no profile is a placeholde
     {
       ribbon: DOMAIN_PROFILES.bim.ribbon,
       surface: DOMAIN_PROFILES.bim.surface,
-      commandLine: DOMAIN_PROFILES.bim.commandLine,
       placeholder: DOMAIN_PROFILES.bim.placeholder,
     },
-    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
+    { ribbon: true, surface: 'domain-ribbon', placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.bim.traySide, 'left', 'Revit docks its palettes on the left');
   assert.equal(DOMAIN_PROFILES.mechanical.placeholder, false);

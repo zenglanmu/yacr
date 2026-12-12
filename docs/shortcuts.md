@@ -336,7 +336,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `F8` | 切换正交 `ORTHO` | `DRAFTING_ACCELERATORS` |
 | `F9` | 切换**栅格捕捉** `SNAP`（默认关） | `DRAFTING_ACCELERATORS` |
 | `Enter` | **仅当工具有效且焦点不在输入框**：确认（发 `CONFIRM`）；否则交给输入控件/命令行 | `toolCommandForKey` |
-| 可打印字符 | 绘图区没有文本框/`aria-modal` 焦点且命令行可用时，自动聚焦命令行并输入该字符（AutoCAD 习惯）；多步命令的提示同此，无需先点命令行。空格不触发自动聚焦（留给工具/域快捷键） | `commandLineTypeAhead` + `use-command-line.ts` |
+| 可打印字符 | 绘图区没有文本框/`aria-modal` 焦点且命令行可用时，自动聚焦命令行并输入该字符（AutoCAD 习惯）；多步命令的提示同此，无需先点命令行。命令行在所有应用域都渲染；空格不触发自动聚焦（留给工具/域快捷键） | `commandLineTypeAhead` + `use-command-line.ts` |
 | `Esc` | 有活动工具或夹点拖拽时发 `CANCEL`；否则关闭历史/诊断面板、让聚焦输入框失焦（**不清除选择**） | `App.tsx` + `toolCommandForKey` |
 
 **`concept` 域（SketchUp 参考）的固定键位（2026-11-25）**：只在渲染

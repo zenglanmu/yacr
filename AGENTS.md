@@ -293,9 +293,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `__YACR_RUNTIME__=android` 把 CAD 命令送到 wasm。
 - 应用域（ADR-0053）：`application_domain` 是**文档属性**（`document.json`，minor 13），profile 在
   `src/domains/`（纯数据 + store + `domains/ui/` 数据槽）。**只有四个域**：`cad2d`、`bim`、`concept`、
-  `mechanical`，均已接线：`bim` 是域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘且无命令行，`concept` 是
-  菜单栏+左工具栏+右托盘，`mechanical` 是域 ribbon + 左侧管理器托盘且无命令行（数值走状态栏工具参数；
-  配置列表+激活已接线，创建/编辑仍 pending）。**机械设计是一个域**：零件/装配体/工程图是同一 ribbon
+  `mechanical`，均已接线：`bim` 是域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘，`concept` 是
+  菜单栏+左工具栏+右托盘，`mechanical` 是域 ribbon + 左侧管理器托盘（数值入口另有状态栏工具参数；
+  配置列表+激活已接线，创建/编辑仍 pending）。**命令行是应用级全局的**（ADR-0053 2026-12-12 修订）：
+  四个域都渲染同一条可键入命令行，profile 只决定 ribbon/托盘/主题，不再有 `commandLine: false`。
+  **机械设计是一个域**：零件/装配体/工程图是同一 ribbon
   的选项卡和同一托盘的面板，不是三个可切换的应用域（`assembly`/`drawing` 不再是域 token）。零件
   选项卡的“扫掠”按钮分派 `SWEEP`（闭合轮廓 + 一条可多段的**直线**开放路径 → 精确实体；单段走
   内核 `ExtrudeProfile`，多段按段平移并缝合成一个 B-Rep，轮廓不在拐点旋转；`ARC`/`SPLINE`/带 bulge 的开放多段线
@@ -341,7 +343,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   父视图圆圈、非圆形边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y <text>` 写 3.5 mm
   纸张 TEXT（layer 0、draw_order 800、一步撤销；引线/遮罩/符号未实现）；`NEWSHEET` 追加 A4 图纸并切换
   （BOM 行集/列模板按 sheet 保存，`SECTION_*`/`DETAIL_*`/`VIEW_*` 副本图层只在所属图纸可见），
-  `cad2d` 是 ribbon+命令行。只有**未知
+  `cad2d` 是 ribbon，四个域共用应用级全局命令行。只有**未知
   token** 回退到 `cad2d` 界面（`renderedDomain()`），画面顶部提示条命名该 token，文档域值与数据
   不变；不得把参考软件的原生工具摆成可点假按钮。域界面与切换器只显示中性域名，**不显示所参照的
   商业软件名**（没有 `domain.reference.*` 文案）。插件公开面是 `@yacr/plugin-api` 的

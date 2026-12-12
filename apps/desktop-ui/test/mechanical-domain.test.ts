@@ -293,10 +293,9 @@ test('the mechanical profile is wired as a domain ribbon with a left tray', () =
     {
       ribbon: DOMAIN_PROFILES.mechanical.ribbon,
       surface: DOMAIN_PROFILES.mechanical.surface,
-      commandLine: DOMAIN_PROFILES.mechanical.commandLine,
       placeholder: DOMAIN_PROFILES.mechanical.placeholder,
     },
-    { ribbon: true, surface: 'domain-ribbon', commandLine: false, placeholder: false },
+    { ribbon: true, surface: 'domain-ribbon', placeholder: false },
   );
   assert.equal(DOMAIN_PROFILES.mechanical.traySide, 'left', 'the manager tray docks on the left');
   assert.deepEqual([...DOMAIN_IDS].filter(id => DOMAIN_PROFILES[id].placeholder), []);
