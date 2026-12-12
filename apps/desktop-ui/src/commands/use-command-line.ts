@@ -39,6 +39,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { useI18n, useShell } from '../context.ts';
 import { handleCommandKey } from '../cad/cad-command.ts';
+import { isTextEntryTarget } from '../defaults.ts';
 import { toolInputFor } from './tool-input.ts';
 import { defaultSuggestionIndex } from './commands.ts';
 import type { CommandAlias, CommandSuggestion } from './commands.ts';
@@ -65,6 +66,7 @@ import {
   commandLinePlaceholderKey,
   commandLineSubmitText,
   commandLineSuggestions,
+  commandLineTypeAhead,
   commandLineValue,
 } from './command-line-model.ts';
 
@@ -238,6 +240,49 @@ export function useCommandLine(): CommandLineController {
     if (!textMode || !prefill) return;
     setTextDraft(current => (current === '' ? prefill : current));
   }, [textMode, prefill]);
+
+  // AutoCAD's habit: with the drawing active, the first printable key belongs to
+  // the command line — no click on the field first. A multi-step prompt (HATCH,
+  // PLINE, a plugin prompt) is answered on the same line, so the grab has to work
+  // while a tool is active too. The field takes focus and the character is
+  // inserted in the same press; the predicate (in the model) refuses text fields,
+  // dialogs, disabled fields, modified chords and IME composition, so nothing a
+  // click would not have taken is stolen. Space is excluded there as well: it
+  // stays with the drawing/tool vocabulary, never seeds a command name.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const input = inputRef.current;
+      if (input === null || document.activeElement === input) return;
+      const target = event.target;
+      const typing = isTextEntryTarget(target)
+        || (target instanceof HTMLElement && target.tagName === 'SELECT');
+      if (!commandLineTypeAhead({
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        composing: event.isComposing,
+        keyCode: event.keyCode,
+        typing,
+        modal: shell.popupOpen || document.querySelector('[aria-modal="true"]') !== null,
+        disabled: input.disabled,
+      })) return;
+      event.preventDefault();
+      input.focus();
+      if (promptMode) {
+        setPromptDraft(current => current + event.key);
+        return;
+      }
+      if (textMode) {
+        setTextDraft(current => current + event.key);
+        return;
+      }
+      setCursor(null);
+      shell.setCommand(current => current + event.key);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [promptMode, textMode, shell.popupOpen, shell.setCommand]);
 
   const draft = textDraftState(textDraft);
   // Over the bound, the limit itself is the only sentence worth telling the user.

@@ -22,6 +22,7 @@ import {
   commandLinePlaceholderKey,
   commandLineSubmitText,
   commandLineSuggestions,
+  commandLineTypeAhead,
   commandLineValue,
   mobileHistoryRows,
 } from '../src/commands/command-line-model.ts';
@@ -136,6 +137,40 @@ test('the history cursor walks back to the newest line and stops at the draft', 
     commandLineHistoryStep({ history: [], cursor: null, delta: -1, draft: 'x' }),
     { cursor: null, text: 'x', changed: false },
   );
+});
+
+test('typing on the drawing is routed to the command line, unless a field or dialog owns the key', () => {
+  const plain = { key: 'l' };
+  // AutoCAD's habit: a printable key with the drawing active opens the line.
+  assert.equal(commandLineTypeAhead(plain), true);
+  assert.equal(commandLineTypeAhead({ key: 'H', ctrlKey: false, metaKey: false, altKey: false }), true);
+  assert.equal(commandLineTypeAhead({ key: ',' }), true, 'punctuation is text too');
+  assert.equal(commandLineTypeAhead({ key: ' ' }), false, 'Space on the drawing is Enter, not a name');
+  // Every key a field/dialog/IME owns stays where it is.
+  for (const key of ['Enter', 'Escape', 'ArrowLeft', 'F2', 'Tab', 'Unidentified', 'Dead']) {
+    assert.equal(commandLineTypeAhead({ key }), false, key);
+  }
+  for (const blocked of [
+    { typing: true },
+    { modal: true },
+    { disabled: true },
+    { ctrlKey: true },
+    { metaKey: true },
+    { altKey: true },
+    { composing: true },
+    { keyCode: 229 },
+  ]) {
+    assert.equal(commandLineTypeAhead({ ...plain, ...blocked }), false, JSON.stringify(blocked));
+  }
+});
+
+test('the controller grabs a printable key typed on the drawing', async () => {
+  const hook = await readModule('commands/use-command-line.ts');
+  assert.ok(hook.includes('commandLineTypeAhead({'));
+  assert.ok(hook.includes("window.addEventListener('keydown', onKeyDown)"));
+  assert.ok(hook.includes('shell.setCommand(current => current + event.key)'));
+  assert.ok(hook.includes('setTextDraft(current => current + event.key)'));
+  assert.ok(hook.includes('setPromptDraft(current => current + event.key)'));
 });
 
 test('the mobile history sheet is newest-first and capped, refusals included', () => {

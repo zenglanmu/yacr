@@ -45,6 +45,53 @@ export function commandLineValue(textMode: boolean, command: string, textDraft: 
   return textMode ? textDraft : command;
 }
 
+/** One key event, reduced to the facts the type-ahead rule reads. */
+export interface CommandLineTypeAheadInput {
+  readonly key: string;
+  readonly ctrlKey?: boolean;
+  readonly metaKey?: boolean;
+  readonly altKey?: boolean;
+  /** The IME is composing; the key belongs to the composition, not to us. */
+  readonly composing?: boolean;
+  /** The legacy IME marker (`229`); some IMEs set only this one. */
+  readonly keyCode?: number;
+  /** A text-entry surface (input/textarea/contenteditable/select) owns the key. */
+  readonly typing?: boolean;
+  /** A host dialog or an `aria-modal` chrome surface owns the keyboard. */
+  readonly modal?: boolean;
+  /** The command field cannot take a draft (no session yet, or a queued command). */
+  readonly disabled?: boolean;
+}
+
+/**
+ * Whether a key pressed on the drawing belongs to the command line.
+ *
+ * AutoCAD does not require clicking the command line before typing: with the
+ * drawing area active, the first printable key is routed to the command input.
+ * That stays true for the multi-step prompts (`HATCH` and friends), which are
+ * answered by typing keywords into the same line. This predicate is that habit,
+ * and it deliberately refuses everything a click would have refused:
+ *
+ * * any focused text field, `contenteditable` host or `<select>`;
+ * * a host dialog or an `aria-modal` chrome surface;
+ * * a disabled field (queued command / no session);
+ * * modified chords (`Ctrl`/`Meta`/`Alt` — accelerators, platform text entry);
+ * * an IME composition, and every non-printable key (`Enter`, arrows, `F2`…).
+ *
+ * Space is **not** type-ahead: it is reserved for the drawing/tool vocabulary
+ * (the concept domain binds it), so it must not seed a command name with a
+ * blank.
+ */
+export function commandLineTypeAhead({
+  key, ctrlKey = false, metaKey = false, altKey = false,
+  composing = false, keyCode, typing = false, modal = false, disabled = false,
+}: CommandLineTypeAheadInput): boolean {
+  if (typing || modal || disabled) return false;
+  if (ctrlKey || metaKey || altKey) return false;
+  if (composing || keyCode === 229) return false;
+  return typeof key === 'string' && key.length === 1 && key !== ' ';
+}
+
 export interface CommandLineDisabledInput {
   readonly cadReady: boolean;
   readonly pending: boolean;
