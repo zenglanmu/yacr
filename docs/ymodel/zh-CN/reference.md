@@ -66,7 +66,7 @@
 | Relations | `tables/relations.json` | `cad-db` | 11 |
 | Vendor | `tables/vendor.json` | `cad-app` | 12 |
 | Groups | `tables/groups.json` | `cad-db` | 17 |
-| Views | `tables/views.json` | `cad-db` | 18 |
+| Views | `tables/views.json` | `cad-db` | 18（hidden 61） |
 | 源视图/图纸/视口 | `tables/source-views.json` | `cad-db` | 58（派生相机/工作平面：59） |
 | 平面视图范围 | `tables/views.json` / `tables/scenes.json` 行的 `view_range` | `cad-db` | 60 |
 | Materials | `tables/materials.json` | `cad-db` | 19（faces 25，texture 55） |

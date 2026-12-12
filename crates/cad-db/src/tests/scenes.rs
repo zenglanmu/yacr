@@ -63,6 +63,7 @@ fn scene(name: &str) -> Scene {
             },
             space: SpaceId::Model,
             view_range: None,
+            hidden: None,
         },
         style: SceneVisualStyle::Wireframe,
         tags: None,

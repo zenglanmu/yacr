@@ -47,6 +47,25 @@ pub(crate) fn write_views(
         // The height/scale convention is a real conversion, not a faithful copy;
         // count it so the report's completeness is `Partial`, not `Complete`.
         converted += 1;
+        if view
+            .hidden
+            .as_ref()
+            .is_some_and(|hidden| !hidden.is_empty())
+        {
+            // The DXF VIEW row has no visibility channel; the ids stay in the
+            // source document but cannot ride the export.
+            report.notes.push(ExportDiagnostic {
+                object: None,
+                code: "export.view_hidden_not_written".into(),
+                outcome: ExportOutcome::Note,
+                message: format!(
+                    "named view '{}': the DXF VIEW row has no session-visibility channel, so the \
+                     {} hidden top-level entity/entities are not written",
+                    view.name,
+                    view.hidden.as_ref().map_or(0, Vec::len)
+                ),
+            });
+        }
         report.notes.push(ExportDiagnostic {
             object: None,
             code: "export.view_camera_approximated".into(),

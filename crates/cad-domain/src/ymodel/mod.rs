@@ -201,7 +201,12 @@ pub const FORMAT_WRITE: u32 = 2;
 /// The camera is derived from the source view's own plane and crop, not a
 /// Revit-authored camera; a pre-59 reader refuses the unknown field instead of
 /// silently dropping the restorable view.
-pub const FORMAT_MINOR: u32 = 60;
+///
+/// `60` adds a plan view range (`view_range`) to named views and scenes.
+/// `61` adds a session-hidden entity snapshot (`hidden`) to a named view, so a
+/// 3D view restores its own component visibility; a pre-61 reader refuses the
+/// unknown field instead of restoring the wrong hidden set.
+pub const FORMAT_MINOR: u32 = 61;
 
 /// Stable failure markers.
 ///

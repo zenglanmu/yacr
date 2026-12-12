@@ -126,6 +126,9 @@ pub(crate) const FORMAT_MINOR_SOURCE_SURFACES: u32 = 58;
 pub(crate) const FORMAT_MINOR_SOURCE_VIEW_CAMERAS: u32 = 59;
 /// A named view/scene carries a plan view range (`view_range`, minor 60).
 pub(crate) const FORMAT_MINOR_VIEW_RANGE: u32 = 60;
+/// A named view carries a session-hidden snapshot (`hidden` in
+/// `tables/views.json`, minor 61).
+pub(crate) const FORMAT_MINOR_VIEW_HIDDEN: u32 = 61;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -133,6 +136,7 @@ const _: () = assert!(FORMAT_MINOR_CAST_SHADOWS + 1 == FORMAT_MINOR_KERNEL_RECOR
 const _: () = assert!(FORMAT_MINOR_KERNEL_RECORD + 1 == FORMAT_MINOR_SOURCE_SURFACES);
 const _: () = assert!(FORMAT_MINOR_SOURCE_SURFACES + 1 == FORMAT_MINOR_SOURCE_VIEW_CAMERAS);
 const _: () = assert!(FORMAT_MINOR_SOURCE_VIEW_CAMERAS + 1 == FORMAT_MINOR_VIEW_RANGE);
+const _: () = assert!(FORMAT_MINOR_VIEW_RANGE + 1 == FORMAT_MINOR_VIEW_HIDDEN);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -178,9 +182,15 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // The cast flag is the newest tier and rides the minor-22 display record, so
-    // it decides before both the material texture tier and the plain display
-    // tier: a pre-56 reader refuses the flag rather than dropping the request.
+    // A named-view hidden snapshot is the newest tier: a minor-60 reader refuses
+    // the unknown `hidden` field rather than silently keeping the wrong
+    // visibility when the view is restored.
+    if snapshot.has_view_hidden() {
+        return FORMAT_MINOR_VIEW_HIDDEN;
+    }
+    // The cast flag rides the minor-22 display record, so it decides before both
+    // the material texture tier and the plain display tier: a pre-56 reader
+    // refuses the flag rather than dropping the request.
     if snapshot.has_view_range() {
         return FORMAT_MINOR_VIEW_RANGE;
     }

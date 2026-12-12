@@ -93,6 +93,7 @@ fn view(name: &str) -> NamedView {
         },
         space: SpaceId::Model,
         view_range: None,
+        hidden: None,
     }
 }
 
@@ -160,6 +161,43 @@ fn a_named_view_table_is_written_at_minor_eighteen_and_reads_back() {
     assert_eq!(rows.len(), 2);
     let table = cad_domain::NamedViewTable::from_json(rows).expect("the rows decode");
     assert_eq!(table.resolve("plan b").unwrap().name, "Plan B");
+}
+
+#[test]
+fn a_named_view_hidden_snapshot_is_written_at_minor_sixty_one() {
+    let mut document = snapshot(true);
+    let mut rows = document
+        .tables
+        .get(TableKind::Views)
+        .expect("the fixture table")
+        .to_vec();
+    let mut hidden = view("Hidden");
+    hidden.hidden = Some(vec![cad_domain::EntityId(4), cad_domain::EntityId(9)]);
+    rows.push(hidden.to_json());
+    document.tables.set(TableKind::Views, rows);
+
+    let bytes = write_bytes(&document);
+    assert_eq!(
+        minor_of(&bytes),
+        61,
+        "a hidden snapshot is the minor-61 tier"
+    );
+    let loaded = read_bytes(&bytes);
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Views)
+        .expect("table entry");
+    let table = cad_domain::NamedViewTable::from_json(rows).expect("the rows decode");
+    assert_eq!(
+        table.resolve("Hidden").unwrap().hidden,
+        Some(vec![cad_domain::EntityId(4), cad_domain::EntityId(9)])
+    );
+    assert_eq!(
+        table.resolve("Plan A").unwrap().hidden,
+        None,
+        "a pre-61 row keeps `None` (visibility untouched)"
+    );
 }
 
 #[test]

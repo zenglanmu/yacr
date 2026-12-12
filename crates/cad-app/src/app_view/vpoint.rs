@@ -139,6 +139,15 @@ impl Application {
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
             .drawing;
         crate::space::validate_space_id(drawing, &saved.space)?;
+        // Only whole top-level entities the document still has are applied; a
+        // stale id from a deleted entity is dropped rather than inserted.
+        let hidden_kept: Option<Vec<cad_domain::EntityId>> = saved.hidden.as_ref().map(|hidden| {
+            hidden
+                .iter()
+                .copied()
+                .filter(|entity| drawing.entity(*entity).is_some())
+                .collect()
+        });
         let viewport = self
             .workspace
             .viewports
@@ -153,11 +162,19 @@ impl Application {
         session.active_space = saved.space;
         snapshot.restore(self.viewport_mut(command)?);
         self.viewport_mut(command)?.view_range = saved.view_range;
+        let hidden_note = match &hidden_kept {
+            Some(hidden) => {
+                crate::app_scene::apply_scene_hidden(session, command.document, hidden);
+                format!(", {} hidden top-level entity/entities", hidden.len())
+            }
+            // A pre-61 row did not capture visibility; keep the current set.
+            None => String::new(),
+        };
         Ok(view_outcome(
             "view.restored",
             format!(
                 "VIEW RESTORE: applied named view `{name}` from the drawing (camera, mode, work \
-                 plane and space)"
+                 plane, space{hidden_note})"
             ),
         ))
     }
@@ -208,6 +225,9 @@ impl Application {
             work_plane: view.work_plane,
             space: cad_domain::SpaceId::Model,
             view_range: None,
+            // An imported source view has no visibility override row here; the
+            // existing hidden set is left untouched (the message says so).
+            hidden: None,
         };
         let snapshot = ViewSnapshot::from_named_view(&derived)?;
         let changed = {

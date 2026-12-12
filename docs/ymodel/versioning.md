@@ -100,6 +100,7 @@ wins.
 | 58 | Imported source views/sheets/viewports: `tables/source-views.json` (metadata only; camera-bearing 3D rows link to named views) | Project-browser source rows |
 | 59 | Derived source-view camera/work plane: the `view` block in a `tables/source-views.json` row | Open a canonical world-XY plan source view through `VIEWSOURCE` |
 | 60 | A named view/scene plan range: the optional `view_range` block (top/cut/bottom/depth + crop) | A saved plan range restores with `VIEW RESTORE` / `SCENE RESTORE`; older readers refuse the unknown field |
+| 61 | A named-view session-hidden snapshot: the optional `hidden` id list in `tables/views.json` | `VIEW RESTORE` replaces the view's top-level hidden set; older readers refuse the unknown field |
 
 Rules:
 

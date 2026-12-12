@@ -361,6 +361,101 @@ fn view_range_sets_and_clears_the_plan_cut_without_writing() {
 }
 
 #[test]
+fn a_named_view_round_trips_the_session_hidden_set() {
+    let (mut app, mut session) = super::select_filter::filter_app();
+    let line = super::select_filter::model_ref(super::select_filter::LINE_PLAIN);
+    let circle = super::select_filter::model_ref(super::select_filter::CIRCLE);
+
+    // View "Hidden" records only the line hidden.
+    session.selection.replace([line.clone()]);
+    app.execute(
+        &mut session,
+        command(CommandId::HideObjects, CommandPayload::None),
+    )
+    .expect("HIDEOBJECTS");
+    assert!(session.hidden_entities.contains(&line));
+    app.execute(
+        &mut session,
+        command(
+            CommandId::View,
+            CommandPayload::View(crate::ViewCommand::Save("Hidden".into())),
+        ),
+    )
+    .expect("VIEW SAVE Hidden");
+
+    // View "All" records a real empty capture.
+    app.execute(
+        &mut session,
+        command(CommandId::UnisolateObjects, CommandPayload::None),
+    )
+    .expect("UNISOLATEOBJECTS");
+    assert!(session.hidden_entities.is_empty());
+    app.execute(
+        &mut session,
+        command(
+            CommandId::View,
+            CommandPayload::View(crate::ViewCommand::Save("All".into())),
+        ),
+    )
+    .expect("VIEW SAVE All");
+
+    // A third state, then restore each saved view.
+    session.selection.replace([circle.clone()]);
+    app.execute(
+        &mut session,
+        command(CommandId::HideObjects, CommandPayload::None),
+    )
+    .expect("HIDEOBJECTS circle");
+    assert!(session.hidden_entities.contains(&circle));
+
+    let revision_before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    app.execute(
+        &mut session,
+        command(
+            CommandId::View,
+            CommandPayload::View(crate::ViewCommand::Restore("Hidden".into())),
+        ),
+    )
+    .expect("VIEW RESTORE Hidden");
+    assert_eq!(
+        session.hidden_entities.len(),
+        1,
+        "the view restores exactly its captured top-level hidden set"
+    );
+    assert!(session.hidden_entities.contains(&line));
+    assert!(!session.hidden_entities.contains(&circle));
+    app.execute(
+        &mut session,
+        command(
+            CommandId::View,
+            CommandPayload::View(crate::ViewCommand::Restore("All".into())),
+        ),
+    )
+    .expect("VIEW RESTORE All");
+    assert!(
+        session.hidden_entities.is_empty(),
+        "Some([]) is a real capture and clears the hidden set"
+    );
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        revision_before,
+        "restoring visibility is session state, not a document write"
+    );
+
+    // Restoring session visibility stays Viewer-legal (only SAVE/DELETE write).
+    session.switch_mode(AppMode::Viewer).expect("Viewer");
+    app.execute(
+        &mut session,
+        command(
+            CommandId::View,
+            CommandPayload::View(crate::ViewCommand::Restore("Hidden".into())),
+        ),
+    )
+    .expect("VIEW RESTORE is Viewer-legal");
+    assert!(session.hidden_entities.contains(&line));
+}
+
+#[test]
 fn a_named_view_round_trips_the_plan_range() {
     let (mut app, mut session) = application_with_document();
     view_range(&mut app, &mut session, ViewRangeCommand::Cut(1.2)).expect("set range");

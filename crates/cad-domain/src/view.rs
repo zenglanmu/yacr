@@ -8,7 +8,10 @@
 //! * whether the viewport observed 2D or 3D, plus the 2D camera a switch back
 //!   restores (the same payload [`crate`]-side `ViewMode2d3d` carries),
 //! * the plan work plane,
-//! * the active drawing space (model or one paper layout).
+//! * the active drawing space (model or one paper layout),
+//! * the **session-hidden top-level entities** at save time (minor 61), the
+//!   same snapshot a scene row carries; `Some([])` is a real "nothing hidden"
+//!   capture and `None` leaves the session hidden set untouched.
 //!
 //! Camera and projection types live in `cad-app` for rendering. This module is
 //! the persistence DTO only: `cad-app` converts to and from its own types, so
@@ -53,6 +56,8 @@ pub mod markers {
     pub const VIEW_CAP_EXCEEDED: &str = "view.cap_exceeded";
     /// Two rows share a name (case-insensitively).
     pub const VIEW_DUPLICATE_NAME: &str = "view.duplicate_name";
+    /// A hidden snapshot has a non-persistable id, a duplicate, or too many rows.
+    pub const VIEW_HIDDEN_INVALID: &str = "view.hidden_invalid";
 }
 
 #[cfg(test)]
@@ -105,6 +110,7 @@ mod tests {
             },
             space: SpaceId::Model,
             view_range: None,
+            hidden: None,
         }
     }
 
@@ -115,6 +121,50 @@ mod tests {
         row.space = SpaceId::Paper(crate::LayoutId(3));
         let json = row.to_json();
         assert_eq!(NamedView::from_json(&json).unwrap(), row);
+    }
+
+    #[test]
+    fn a_hidden_snapshot_round_trips_and_keeps_an_empty_capture() {
+        let mut row = view("Plan A");
+        row.hidden = Some(vec![crate::EntityId(4), crate::EntityId(9)]);
+        let json = row.to_json();
+        assert!(json.get("hidden").is_some());
+        assert_eq!(NamedView::from_json(&json).unwrap(), row);
+
+        let mut empty = view("Plan B");
+        empty.hidden = Some(Vec::new());
+        assert!(empty.to_json().get("hidden").is_some());
+        assert_eq!(NamedView::from_json(&empty.to_json()).unwrap(), empty);
+
+        let legacy = view("Plan C").to_json();
+        assert!(legacy.get("hidden").is_none());
+        assert_eq!(
+            NamedView::from_json(&legacy).unwrap().hidden,
+            None,
+            "a pre-61 row leaves the session hidden set untouched"
+        );
+    }
+
+    #[test]
+    fn a_hidden_snapshot_refuses_zero_duplicates_and_oversize_rows() {
+        let mut zero = view("Plan A");
+        zero.hidden = Some(vec![crate::EntityId(0)]);
+        assert!(matches!(
+            zero.validate(),
+            Err(CadError::InvalidInput(detail)) if detail.contains(markers::VIEW_HIDDEN_INVALID)
+        ));
+
+        let mut duplicate = view("Plan A");
+        duplicate.hidden = Some(vec![crate::EntityId(3), crate::EntityId(3)]);
+        assert!(duplicate.validate().is_err());
+
+        let mut too_many = view("Plan A");
+        too_many.hidden = Some(
+            (1..=(VIEW_HIDDEN_CAP as u128 + 1))
+                .map(crate::EntityId)
+                .collect(),
+        );
+        assert!(too_many.validate().is_err());
     }
 
     #[test]
@@ -229,7 +279,7 @@ pub(crate) use named_view_cap::{
 };
 pub use named_view_cap::{
     NamedView, NamedViewError, NamedViewTable, ViewCamera, ViewProjection,
-    MAX_NAMED_VIEW_NAME_CHARS, NAMED_VIEW_CAP,
+    MAX_NAMED_VIEW_NAME_CHARS, NAMED_VIEW_CAP, VIEW_HIDDEN_CAP,
 };
 pub use source_surface::{
     SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SourceSurfaceView, SOURCE_SURFACE_CAP,

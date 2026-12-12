@@ -265,11 +265,16 @@ impl Application {
             .viewports
             .get(&command.viewport)
             .and_then(|viewport| viewport.view_range);
+        // A named view carries this document's top-level session-hidden set, so
+        // switching 3D views restores each view's component visibility. An empty
+        // capture is a real "nothing hidden" and clears on restore.
+        let hidden = crate::app_scene::capture_scene_hidden(session, command.document);
         let named = crate::view_persist::named_view_from_snapshot(
             name.to_string(),
             &view,
             session.active_space.clone(),
             view_range,
+            Some(hidden),
         );
         let planning = self
             .workspace

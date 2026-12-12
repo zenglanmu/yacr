@@ -3,7 +3,11 @@ use super::*;
 
 impl Scene {
     /// A scene named `name` over `view` (the view's own name is overwritten).
-    pub fn named(name: impl Into<String>, view: NamedView) -> Self {
+    pub fn named(name: impl Into<String>, mut view: NamedView) -> Self {
+        // Visibility is the scene's top-level `hidden` capture, never the
+        // nested view's; clear it so a caller cannot create a row that decodes
+        // differently than it was written.
+        view.hidden = None;
         Scene {
             view: NamedView {
                 name: name.into(),
@@ -198,8 +202,14 @@ impl Scene {
     }
 
     /// Encode one row: the named-view object plus a `style` key.
+    ///
+    /// The nested view never carries its own `hidden` key: a scene owns the
+    /// top-level snapshot, and duplicating it inside the view would not decode
+    /// back to the same row (the scene decoder strips the top-level key first).
     pub fn to_json(&self) -> Value {
-        let Value::Object(mut row) = self.view.to_json() else {
+        let mut view = self.view.clone();
+        view.hidden = None;
+        let Value::Object(mut row) = view.to_json() else {
             // `NamedView::to_json` is an object by construction; this arm is
             // unreachable and exists so the codec never fabricates a shape.
             let mut row = Map::new();

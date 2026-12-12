@@ -68,7 +68,7 @@ with the `elements/` entries.
 | Relations | `tables/relations.json` | `cad-db` | 11 |
 | Vendor | `tables/vendor.json` | `cad-app` | 12 |
 | Groups | `tables/groups.json` | `cad-db` | 17 |
-| Views | `tables/views.json` | `cad-db` | 18 |
+| Views | `tables/views.json` | `cad-db` | 18 (hidden 61) |
 | Source views | `tables/source-views.json` | `cad-db` | 58 (derived camera/work plane: 59) |
 | Plan view range | `tables/views.json` / `tables/scenes.json` row `view_range` | `cad-db` | 60 |
 | Materials | `tables/materials.json` | `cad-db` | 19 (faces 25, texture 55) |

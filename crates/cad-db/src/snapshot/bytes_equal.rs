@@ -45,6 +45,18 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether any named view carries a session-hidden snapshot
+    /// (`hidden` in `tables/views.json`, minor 61).
+    ///
+    /// The writer omits the key for a pre-61 row, so a present key is the only
+    /// evidence of the tier. Scene rows are **not** included here: their
+    /// `hidden` key is the older minor-31 scene snapshot.
+    pub fn has_view_hidden(&self) -> bool {
+        self.tables
+            .get(TableKind::Views)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("hidden").is_some()))
+    }
+
     /// Whether this document carries imported source views/sheets/viewports
     /// (`tables/source-views.json`, minor 58).
     pub fn has_source_surfaces(&self) -> bool {

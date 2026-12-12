@@ -29,11 +29,14 @@ impl Application {
                     .get(&command.viewport)
                     .ok_or_else(|| CadError::InvalidInput("unknown viewport".into()))?;
                 let view = ViewSnapshot::capture(viewport);
+                // The scene row owns its own top-level `hidden` snapshot; the
+                // nested named-view half must not duplicate it.
                 let named = crate::view_persist::named_view_from_snapshot(
                     name.clone(),
                     &view,
                     session.active_space.clone(),
                     viewport.view_range,
+                    None,
                 );
                 let style = SceneVisualStyle::from_token(session.view_extras.visual_style.name())
                     .unwrap_or_default();

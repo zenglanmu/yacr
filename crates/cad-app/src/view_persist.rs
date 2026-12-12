@@ -6,7 +6,7 @@
 //! no second camera model: [`ViewSnapshot`] remains the one capture/restore
 //! value, and both directions are pure field maps.
 
-use cad_domain::{CadError, CadResult, NamedView, SpaceId, ViewCamera, ViewProjection};
+use cad_domain::{CadError, CadResult, EntityId, NamedView, SpaceId, ViewCamera, ViewProjection};
 
 use crate::camera::{Camera, Projection};
 use crate::{ViewMode2d3d, ViewSnapshot};
@@ -41,6 +41,7 @@ pub(crate) fn named_view_from_snapshot(
     view: &ViewSnapshot,
     space: SpaceId,
     view_range: Option<cad_domain::ViewRange>,
+    hidden: Option<Vec<EntityId>>,
 ) -> NamedView {
     NamedView {
         name,
@@ -50,6 +51,7 @@ pub(crate) fn named_view_from_snapshot(
         work_plane: view.work_plane,
         space,
         view_range,
+        hidden,
     }
 }
 

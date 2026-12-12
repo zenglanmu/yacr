@@ -421,6 +421,12 @@ const WINDOWS = panel('bim.windows', 'bim.panel.windows', [
 // state in this build is the Layers palette, so the row opens it by name.
 const VISIBILITY = panel('bim.visibility_graphics', 'bim.panel.visibility', [
   { id: 'bim.visibility', labelKey: 'bim.panel.visibility', icon: 'layers', command: 'LAYER', large: true },
+  // Session visibility for the selected components. `VIEW SAVE` records the
+  // resulting hidden set with the view, so restoring a named 3D view restores
+  // its component visibility (ADR-0119).
+  { id: 'bim.hide_selection', labelKey: 'draw.kind.hideobjects', icon: 'clearSelection', command: 'HIDEOBJECTS' },
+  { id: 'bim.isolate_selection', labelKey: 'draw.kind.isolateobjects', icon: 'layers', command: 'ISOLATEOBJECTS' },
+  { id: 'bim.unhide_all', labelKey: 'draw.kind.unisolateobjects', icon: 'eye', command: 'UNISOLATEOBJECTS' },
 ]);
 
 // --- Manage ---------------------------------------------------------------

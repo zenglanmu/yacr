@@ -568,6 +568,9 @@ pub fn named_views(
             work_plane,
             space: cad_domain::SpaceId::Model,
             view_range: None,
+            // An imported source view has no session visibility row; the
+            // imported hidden set starts empty.
+            hidden: None,
         };
         if view.validate().is_err() {
             skipped.push(camera.id);

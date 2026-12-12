@@ -211,6 +211,7 @@ fn row_from_source(
         work_plane,
         space: SpaceId::Model,
         view_range: None,
+        hidden: None,
     };
     if let Err(error) = view.validate() {
         note(
