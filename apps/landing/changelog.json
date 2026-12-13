@@ -2,6 +2,88 @@
   "generatedFrom": "docs/release-notes",
   "releases": [
     {
+      "version": "v0.1.24",
+      "title": "yacr v0.1.24",
+      "date": "2026-12-13",
+      "url": "https://github.com/zenglanmu/yacr/releases/tag/v0.1.24",
+      "sections": [
+        {
+          "heading": "BIM 视图与可见性",
+          "headingEn": "BIM views and visibility",
+          "items": [
+            "平面视图范围（VIEWRANGE，ADR-0118）：顶部/剖切/底部/视图深度/裁剪五个值，进入平面视图时默认取“所在标高 + 1.2 m”；场景在剖切深度与裁剪框处截断，画出剖切轮廓与填充，并从洞口数据与宿主墙派生门/窗平面符号；BIM 托盘提供同一组数值编辑。范围随命名视图/场景保存（.ymodel minor 60）。",
+            "按视图的构件可见性（ADR-0119）：命名视图现在携带保存时的顶层隐藏集，VIEW SAVE/VIEW RESTORE 与 BIM 项目浏览器切换 3D 视图时一并恢复显示/隐藏；隔离复用同一隐藏集，BIM 可见性功能区新增隐藏/隔离/取消隐藏行（.ymodel minor 61）。",
+            "裸 WALL 未选中基线 LINE 时直接进入两点捕捉，不再要求先建墙线。"
+          ],
+          "itemsEn": [
+            "Plan view range (VIEWRANGE, ADR-0118): top/cut/bottom/view-depth/crop, defaulting to the level + 1.2 m when a plan view is entered. The scene is clipped at the cut depth and crop box, the cut contour and poche are drawn, and native door/window plan symbols are derived from the opening data and the host wall. A BIM tray editor edits the same values, and view ranges persist with named views and scenes (.ymodel minor 60).",
+            "Per-view component visibility (ADR-0119): named views now carry the top-level hidden set from save time, so VIEW SAVE/VIEW RESTORE and the BIM project browser restore each 3D view's component visibility; isolate reuses the same set. The BIM visibility ribbon gains hide/isolate/unhide rows (.ymodel minor 61).",
+            "Bare WALL starts a two-point capture when no baseline LINE is selected."
+          ]
+        },
+        {
+          "heading": "概念建模",
+          "headingEn": "Concept modeling",
+          "items": [
+            "两点弧：官方 A 快捷键现映射 ARC2POINT（起点、终点、弦上拱高），三点形式仍是 ARC/ARC3POINT。",
+            "圆分段：circleSides 为 0 时保持解析圆，3..=1024 时生成分段闭合多段线。",
+            "有符号矩形与逐轴缩放：RECTANG 的 rectWidth/rectHeight 接受负值反向；SCALE AXES 绕选择包围盒中心逐轴缩放（圆/弧/椭圆的非均匀像按名拒绝）。",
+            "推拉复制与重复：PRESSPULL 按住 Ctrl 对精确单平面环面复制出新实体（原体不动；网格面/带孔/ 已放置体按名拒绝），双击重复上一次距离。",
+            "移动数组：Measurements 距离框的 3x/3*/3/ 生成外部/内部数组，原对象保留，一次事务一步撤销。"
+          ],
+          "itemsEn": [
+            "Two-point arc: the official A shortcut now maps to ARC2POINT (start, end, bulge point); the three-point form remains ARC/ARC3POINT.",
+            "Faceted circles: circleSides 0 keeps an analytic circle; 3..=1024 writes a segmented closed polyline.",
+            "Signed rectangle and per-axis scale: RECTANG rectWidth/rectHeight accept negative values for the opposite direction; SCALE AXES scales around the selection bounding-box centre (non-uniform images of circles/arcs/ellipses are refused by name).",
+            "Push/Pull copy and repeat: Ctrl on PRESSPULL copies an exact planar single-loop face into a new body (the original is untouched; mesh faces, holes and placed bodies are named refusals), and double-click repeats the last distance.",
+            "Move arrays: 3x/3*/3/ in the Measurements distance field create external/internal arrays, keep the original and commit one transaction and one undo step."
+          ]
+        },
+        {
+          "heading": "界面与命令",
+          "headingEn": "UI and commands",
+          "items": [
+            "统一 File 菜单：所有应用域渲染同一组 File 面板（文件动作、工具、域切换），诊断、选项、插件、SQL 与域切换只有一个入口；各域不再重复摆同样的行。",
+            "命令行应用级全局：四个域都显示同一条可键入命令行；在绘图区键入可打印字符会直接进入命令行。",
+            "命令按域准入：BIM/概念/机械专属命令只在各自域可执行，跨域时在补全、ribbon、快捷键与 IPC 入口按 command.domain 拒绝。",
+            "动态输入设置持久化：DYNMODE/DYNPROMPT 写入宿主偏好并跨重载保留，cad_status 回报有效值，状态栏 DYNPROMPT 芯片可点击切换。"
+          ],
+          "itemsEn": [
+            "Unified File menu: every application domain renders the same File panels (file actions, utilities, domain switcher), so File, diagnostics, options, plugins, SQL and the domain switch have one home instead of duplicate rows on each domain tab.",
+            "Application-global command line: all four domains show the same typable command line, and printable keys typed on the drawing now go straight into it.",
+            "Domain-scoped command names: BIM/concept/mechanical-only commands run only in their own domain; cross-domain use is refused by command.domain in completion, the ribbon, shortcuts and the single IPC entry point.",
+            "Dynamic-input settings persist: DYNMODE/DYNPROMPT are stored in host preferences across reloads, reported through cad_status, and the DYNPROMPT status chip toggles them."
+          ]
+        },
+        {
+          "heading": "SQL 控制台",
+          "headingEn": "SQL console",
+          "items": [
+            "表浏览与可编辑结果：左侧目录树读取 sql_tables/sql_columns，支持过滤、展开列与双击 SELECT * … LIMIT 500；结果网格可复制 TSV、导出 CSV（RFC 4180 + BOM），并只对从目录打开且仍带主键的可写表允许单元格编辑——每次编辑是一条具名 UPDATE，刷新后保持暂存直到 COMMIT。",
+            "未提交修改显示横幅；没有暂存事务时 Commit/Rollback 不可用。"
+          ],
+          "itemsEn": [
+            "Table browsing and editable results: the left browser reads sql_tables/sql_columns with a filter, expandable columns and double-click SELECT * … LIMIT 500; the result grid can copy TSV and export CSV (RFC 4180 + BOM), and cell editing is allowed only for a writable table opened from the browser whose result still has the primary key. Each edit is a named UPDATE, refreshed in place and kept staged until COMMIT.",
+            "An uncommitted-changes banner is shown, and Commit/Rollback are disabled when no transaction is staged."
+          ]
+        },
+        {
+          "heading": "绘图与诊断",
+          "headingEn": "Drawing and diagnostics",
+          "items": [
+            "空白图自带 Standard 文字样式：New 创建的文档不再因缺少 StyleId(0) 拒绝 ATTDEF。",
+            "DIMSTYLE 进状态快照；DIMANGULAR 支持圆弧/圆的两点与三点模式；TEXTEDIT 的修改拾取可选中目标文字；TRIM/EXTEND/FILLET/CHAMFER/POLYGON/ELLIPSE/SPLINE/POINT 的每一步提示都有名称。",
+            "导入上限：默认文件大小上限提高到 8 GiB。"
+          ],
+          "itemsEn": [
+            "A blank drawing ships the Standard text style: New no longer refuses ATTDEF for a missing StyleId(0).",
+            "DIMSTYLE is exposed in the status snapshot; DIMANGULAR supports the arc/circle two- and three-point modes; the TEXTEDIT change pick can select its target text; every TRIM/EXTEND/FILLET/CHAMFER/POLYGON/ELLIPSE/SPLINE/POINT step prompt is named.",
+            "Import cap: the default file-size limit is raised to 8 GiB."
+          ]
+        }
+      ]
+    },
+    {
       "version": "v0.1.23",
       "title": "yacr v0.1.23",
       "date": "2026-12-08",
