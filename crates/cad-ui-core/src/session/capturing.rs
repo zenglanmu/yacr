@@ -10,6 +10,24 @@ impl CadSession {
         )
     }
 
+    /// What a primary click means right now.
+    ///
+    /// A capture waiting for its **pre-selection** (`HATCH`, `DIVIDE`,
+    /// `SCALETEXT`) routes the click as an additive selection, so the user can
+    /// pick boundary/object entities after starting the command. A live
+    /// point/entity capture routes it as a capture point, and every other state
+    /// keeps the ordinary replace/add selection rule. `capturing()` stays true
+    /// for the waiting capture, so cancel/host semantics are unchanged.
+    pub(crate) fn click_intent(&self) -> ClickIntent {
+        match self.core.tool_snapshot() {
+            ToolSnapshot::Drawing(preview) if preview.awaits_selection() => ClickIntent::SelectAdd,
+            ToolSnapshot::Drawing(_) | ToolSnapshot::Measuring(_) => ClickIntent::CapturePoint,
+            ToolSnapshot::Idle | ToolSnapshot::Selecting | ToolSnapshot::Panning => {
+                ClickIntent::SelectReplace
+            }
+        }
+    }
+
     /// Dispatch a non-interactive command through the host funnel.
     pub(crate) fn dispatch_command(&self, id: CommandId) -> Result<(), String> {
         self.dispatch_payload(id, CommandPayload::None)

@@ -25,7 +25,8 @@ mod pointer_id;
 pub(crate) use interaction_request::{canvas_point, interaction_request, scroll_delta};
 pub(crate) use pointer_id::{
     cancel_target, logical_distance, modifiers, pinch_request, plan_input, pointer_button,
-    pointer_kind, pointer_logical, pointer_request, CancelTarget, PointerPress, POINTER_ID,
+    pointer_kind, pointer_logical, pointer_request, CancelTarget, ClickIntent, PointerPress,
+    POINTER_ID,
 };
 pub use pointer_id::{
     native_pinch_input, NativePinch, PinchViewport, NATIVE_PINCH_INVALID_RATIO,

@@ -556,3 +556,17 @@ pub enum BoundaryEdge {                     // 供导出写解析边（B4）
 - **NOT RUN**：全量 `cargo test --workspace`、GUI 宿主（`yacr`）真机运行、`linux-host-smoke`、
   Windows/macOS/Android/Web 任一载体、像素/性能结论。参考 PNG 与我们的渲染**不是同视口**（参考图是裁切视图，
   本图含下方钻孔柱状文本），因此**未**做逐像素或 golden 比对。
+
+---
+
+## 2026-12-13 补注：预选阶段可继续拾取，填充参数移入浮动面板
+
+- **预选阶段（实现修正）**：`HATCH`/`DIVIDE`/`SCALETEXT` 这类 **0 点 + requires_selection** 捕获在等待预选时，
+  点击与框选按选择处理（普通点击加选、Shift 减选），不再被当成捕获点拒绝，也不会丢弃正在进行的捕获；
+  `Select`/`SelectInBox`/`SELECTALL` 会把新选择集写回捕获快照，按 Enter 仍由同一条 `DrawIntent` 创建实体。
+  点位捕获（`LINE`/`MOVE` 等）的旧行为不变：选择仍会丢弃捕获。
+- **界面（实现修正）**：十个填充参数不再塞进 26px 状态栏（其隐藏横向滚动条使后几行不可达），改由随
+  `HATCH`/`HATCHPOINT` 捕获出现的 **HATCH 选项**浮动面板呈现；面板只读 `cad_status.tool.params`，
+  步进/切换仍走唯一 `cad_set_tool_parameter` 通道，捕获结束即卸载。状态栏不再重复渲染这十行。
+- **边界**：本轮只在 Linux 编译与契约测试层验证（`cad-app` 选择回写测试、`cad-ui-core` 点击意图测试、
+  `apps/desktop-ui` 的 `hatch-tool` 契约）；浮动面板的桌面/移动视觉与真实设备交互 **NOT VERIFIED**。

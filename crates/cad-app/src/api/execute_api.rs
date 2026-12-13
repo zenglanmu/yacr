@@ -363,6 +363,8 @@ pub(crate) fn apply_selection(
             selection.remove(reference);
         }),
     }
-    session.begin_selecting();
-    session.selection = selection;
+    // A capture waiting for its pre-selection keeps running: the refs it just
+    // received are its input, so the next Enter confirms it. Otherwise the
+    // historical rule applies and the selection replaces the capture.
+    session.adopt_selection(selection);
 }

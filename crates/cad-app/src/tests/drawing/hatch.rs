@@ -43,3 +43,74 @@ pub(crate) use hatch_app::{
     nested_boundaries_dispatch_the_style_by_filled_area, pattern_lines, run, set_flag, set_number,
     set_style, square, the_hatch, undo_depth, user_defined,
 };
+
+/// Selecting a boundary **after** `HATCH` started feeds the running capture
+/// instead of discarding it (the AutoCAD "Select objects" phase).
+#[test]
+fn selection_after_hatch_starts_keeps_the_capture_and_becomes_its_input() {
+    let (mut app, mut session) = hatch_app(vec![circle(1, 0.0, 0.0, 0.0, 5.0)]);
+    session
+        .begin_draw(DrawToolKind::Hatch)
+        .expect("HATCH starts with an empty pre-selection");
+    assert!(session.selection_waiting());
+    assert!(session.draw_preview().unwrap().awaits_selection());
+    assert!(
+        !session.draw_preview().unwrap().can_confirm(),
+        "no boundary selected yet"
+    );
+
+    let boundary = ref_of(1);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Select,
+        CommandPayload::Selection(vec![boundary.clone()]),
+    )
+    .expect("selection is admitted");
+
+    assert!(
+        matches!(session.tool, ToolState::Drawing(_)),
+        "a selection during the pre-selection wait must not discard HATCH"
+    );
+    assert!(
+        session.selection_waiting(),
+        "the capture is still waiting for boundary/object picks"
+    );
+    assert_eq!(
+        session.draw_selection_snapshot(),
+        Some(&[boundary][..]),
+        "the capture adopted the selected boundary"
+    );
+    let preview = session.draw_preview().unwrap();
+    assert_eq!(preview.selection_count, 1);
+    assert!(
+        preview.can_confirm(),
+        "one boundary makes HATCH confirmable"
+    );
+    assert_eq!(session.draw_intent().unwrap(), DrawIntent::Hatch);
+}
+
+/// `SELECTALL` (the same `apply_selection` funnel a box select uses) also feeds
+/// the waiting capture instead of cancelling it.
+#[test]
+fn select_all_during_hatch_wait_feeds_the_capture_without_cancelling() {
+    let (mut app, mut session) = hatch_app(vec![
+        circle(1, 0.0, 0.0, 0.0, 5.0),
+        square(2, -4.0, 4.0, 0.0),
+    ]);
+    session.begin_draw(DrawToolKind::Hatch).unwrap();
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::SelectAll,
+        CommandPayload::None,
+    )
+    .expect("SELECTALL is admitted");
+    assert!(
+        matches!(session.tool, ToolState::Drawing(_)),
+        "SELECTALL during the pre-selection wait must not discard HATCH"
+    );
+    let snapshot = session.draw_selection_snapshot().unwrap();
+    assert_eq!(snapshot.len(), 2, "both visible boundaries were adopted");
+    assert!(session.draw_preview().unwrap().can_confirm());
+}

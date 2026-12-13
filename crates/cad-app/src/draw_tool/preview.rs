@@ -101,6 +101,21 @@ impl DrawPreview {
         self.ready && !self.awaiting_text
     }
 
+    /// Whether this preview describes a capture still waiting for its
+    /// pre-selection and taking no point/entity pick of its own.
+    ///
+    /// The UI uses this single fact to route a click as a **selection** instead
+    /// of a capture point (HATCH/DIVIDE/SCALETEXT). It mirrors
+    /// [`DrawTool::awaits_selection`](super::DrawTool::awaits_selection) on the
+    /// snapshot the session already publishes, so the host and the click plan
+    /// can never disagree about which phase the capture is in.
+    pub fn awaits_selection(&self) -> bool {
+        self.kind.requires_selection()
+            && self.point_target.is_none()
+            && self.kind.required_points() == 0
+            && self.points.is_empty()
+    }
+
     /// The capture arity of the tool this preview describes.
     pub fn arity(&self) -> PointArity {
         match self.point_target {

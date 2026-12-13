@@ -213,6 +213,22 @@ impl DrawTool {
         }
     }
 
+    /// Whether this capture is still waiting for the **pre-selection** its
+    /// command needs and takes no point or entity pick of its own.
+    ///
+    /// True only for the zero-point pre-selection shape (`HATCH`, `DIVIDE`,
+    /// `SCALETEXT`): the kind requires a selection, its static arity is zero and
+    /// no live parameter has replaced that arity (LENGTHEN's static plan takes a
+    /// pick, so it is deliberately excluded). In this phase a click is a
+    /// **selection**, not a capture point, which is what lets the user pick the
+    /// boundary objects after starting the command instead of only before it.
+    pub fn awaits_selection(&self) -> bool {
+        self.kind.requires_selection()
+            && self.point_target.is_none()
+            && self.kind.required_points() == 0
+            && self.points.is_empty()
+    }
+
     /// Whether the captured parameters define the operation.
     ///
     /// The entity-picking kinds additionally require a resolved ref for **every**

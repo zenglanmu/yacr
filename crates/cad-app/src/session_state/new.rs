@@ -394,6 +394,43 @@ impl SessionState {
         self.bump_tool_generation();
     }
 
+    /// Whether the active drawing capture is still waiting for its
+    /// **pre-selection** and therefore accepts selection changes without being
+    /// replaced.
+    ///
+    /// This is the one predicate the click/box paths and the `Select` command
+    /// share: a zero-point pre-selection tool (`HATCH`, `DIVIDE`, `SCALETEXT`)
+    /// keeps running while the user picks boundary/object entities, instead of
+    /// the historical behaviour where a click was a capture point the tool
+    /// refused (so the click appeared to do nothing).
+    pub fn selection_waiting(&self) -> bool {
+        matches!(&self.tool, ToolState::Drawing(capture) if capture.tool.awaits_selection())
+    }
+
+    /// Install a selection produced by a selection command (click, box select or
+    /// `SELECTALL`).
+    ///
+    /// A capture waiting for its pre-selection **keeps running** and adopts the
+    /// new refs as its own input, so the following Enter confirms it. Every
+    /// other state keeps the historical behaviour: the capture is discarded and
+    /// the session enters ordinary selection mode. That is why selecting during
+    /// a point capture (`LINE`, `MOVE`, …) still cancels it.
+    pub fn adopt_selection(&mut self, selection: SelectionSet) {
+        let keep = self.selection_waiting();
+        self.selection = selection;
+        if keep {
+            let refs = self.selection.refs().to_vec();
+            let count = refs.len();
+            if let ToolState::Drawing(capture) = &mut self.tool {
+                capture.selection = refs;
+                capture.tool.set_selection_count(count);
+            }
+            self.bump_tool_generation();
+        } else {
+            self.begin_selecting();
+        }
+    }
+
     /// Start or restart the selected measurement algorithm.
     pub fn begin_measurement(&mut self, kind: MeasurementToolKind) -> CadResult<()> {
         self.authorize(CommandId::Measure)?;

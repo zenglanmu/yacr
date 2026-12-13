@@ -163,10 +163,15 @@ impl Application {
             }
             CommandId::Select => {
                 // Selection is read-only: it stores the picked refs and enters
-                // the Selecting tool state, but never writes the DWG (F05).
-                session.begin_selecting();
+                // the Selecting tool state, but never writes the DWG (F05). A
+                // capture waiting for its pre-selection (HATCH/DIVIDE/
+                // SCALETEXT) is kept and adopts these refs instead, so picking
+                // boundary objects after the command started is the same input
+                // as pre-selecting them.
                 if let CommandPayload::Selection(refs) = &command.payload {
-                    session.selection = SelectionSet::from_refs(refs.clone());
+                    session.adopt_selection(SelectionSet::from_refs(refs.clone()));
+                } else {
+                    session.begin_selecting();
                 }
                 Ok(CommandOutcome::none())
             }

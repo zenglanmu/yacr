@@ -224,10 +224,13 @@ impl HostCore {
             return Ok(());
         }
         self.metrics()?;
-        if !matches!(
-            &self.controller.borrow().session.tool,
-            ToolState::Idle | ToolState::Selecting
-        ) {
+        let selection_waiting = self.controller.borrow().session.selection_waiting();
+        if !selection_waiting
+            && !matches!(
+                &self.controller.borrow().session.tool,
+                ToolState::Idle | ToolState::Selecting
+            )
+        {
             return Ok(());
         }
         let hit = self.pick_ref_at(point)?;

@@ -100,12 +100,12 @@ impl CadSession {
     /// one-publication-per-input behaviour, while [`CadSession::handle_inputs`]
     /// brackets a whole tick's inputs and publishes once.
     pub(crate) fn handle_input_impl(&self, input: &ProbeInput) -> Result<(), String> {
-        let capturing = self.capturing();
+        let click = self.click_intent();
         let (requests, next_press) = plan_input(
             self.press.borrow().as_ref().copied(),
             input,
             self.metrics_revision(),
-            capturing,
+            click,
         )?;
         self.submit_interactions(requests)?;
         *self.press.borrow_mut() = next_press;

@@ -177,7 +177,7 @@ pub(crate) fn device_maps_to_the_pointer_kind_and_absent_means_mouse() {
     ] {
         let mut down = pointer_at(InputKind::PointerDown, 1, [10.0, 20.0], None);
         down.device = device;
-        let (requests, _) = plan_input(None, &down, 7, false).unwrap();
+        let (requests, _) = plan_input(None, &down, 7, ClickIntent::SelectReplace).unwrap();
         match &requests[0] {
             InteractionRequest::Pointer { kind, .. } => {
                 assert_eq!(*kind, expected, "device {device:?} maps to {expected:?}");
@@ -194,7 +194,7 @@ pub(crate) fn pinch_maps_to_a_typed_pinch_with_pointer_pan_signs() {
     pinch.dx = Some(5.0);
     pinch.dy = Some(-4.0);
     pinch.scale = Some(1.5);
-    let (requests, next) = plan_input(None, &pinch, 7, false).unwrap();
+    let (requests, next) = plan_input(None, &pinch, 7, ClickIntent::SelectReplace).unwrap();
     assert!(next.is_none(), "a pinch starts no press");
     match &requests[0] {
         InteractionRequest::Pinch {
@@ -230,7 +230,7 @@ pub(crate) fn pinch_refuses_a_non_positive_scale_a_missing_midpoint_and_a_bad_de
         pinch.x = Some(10.0);
         pinch.y = Some(10.0);
         pinch.scale = Some(scale);
-        let error = plan_input(None, &pinch, 0, false).unwrap_err();
+        let error = plan_input(None, &pinch, 0, ClickIntent::SelectReplace).unwrap_err();
         assert!(error.contains("pinch scale"), "scale {scale}: {error}");
         assert!(interaction_request(&pinch, 0).is_err());
     }
@@ -238,14 +238,14 @@ pub(crate) fn pinch_refuses_a_non_positive_scale_a_missing_midpoint_and_a_bad_de
     // The midpoint is mandatory (a zoom anchor cannot be invented).
     let mut missing = probe(InputKind::Pinch);
     missing.scale = Some(1.0);
-    assert!(plan_input(None, &missing, 0, false).is_err());
+    assert!(plan_input(None, &missing, 0, ClickIntent::SelectReplace).is_err());
 
     // A non-finite midpoint delta is refused too.
     let mut bad_delta = probe(InputKind::Pinch);
     bad_delta.x = Some(10.0);
     bad_delta.y = Some(10.0);
     bad_delta.dx = Some(f32::NAN);
-    let error = plan_input(None, &bad_delta, 0, false).unwrap_err();
+    let error = plan_input(None, &bad_delta, 0, ClickIntent::SelectReplace).unwrap_err();
     assert!(error.contains("pinch midpoint delta"), "{error}");
 }
 #[test]

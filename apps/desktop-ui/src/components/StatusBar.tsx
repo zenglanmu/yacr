@@ -37,6 +37,7 @@ import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
 import { bannerTone, statusBannerText } from '../host/notice.ts';
 import { toolParameterViews } from '../tools/tool-parameters.ts';
+import { hatchOptionsActive } from '../tools/hatch-options.ts';
 import { reportError } from '../errors/error-report.ts';
 
 // The drafting aids this build has: GRID (display grid, F7), SNAP (grid snap,
@@ -148,13 +149,12 @@ export function StatusBar() {
   const snapKindKey = snapKindLabelKey(shell.status);
   // The active tool's typed parameters (`status.tool.params`), never a local
   // mirror: only the ones with a real projected value render, so a tool that
-  // projects none shows no control at all. Admission mirrors the toggle chips
-  // (`canCommand` on the owning tool's command). The bounded pending delta
-  // composes rapid numeric steps without moving the displayed number. Each
-  // control is keyed by its tool **and** its parameter, so switching tools
-  // remounts it: a half-typed draft can never follow the user to another tool
-  // that owns the same parameter key (TEXT and MTEXT share `textHeight`).
-  const toolParameters = toolParameterViews(shell.status, shell.canCommand, shell.toolParameterPending as ToolParameterPending | null);
+  // projects none shows no control at all. HATCH/HATCHPOINT own ten fill rows
+  // that cannot be operated in a 26px scroller; those live in the contextual
+  // `HatchOptionsPanel` instead, so the bar keeps no duplicate copy of them.
+  const toolParameters = hatchOptionsActive(tool)
+    ? []
+    : toolParameterViews(shell.status, shell.canCommand, shell.toolParameterPending as ToolParameterPending | null);
   // The concept profile's value entry is SketchUp's Measurements box, not a
   // command line. The controls are the same host-projected tool parameters; a
   // tool the host exposes no parameter for shows its real next-step prompt

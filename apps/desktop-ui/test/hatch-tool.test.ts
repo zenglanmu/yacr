@@ -39,6 +39,7 @@ import {
 } from '../src/commands/gating.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { RIBBON_TABS, ribbonCommandIds } from '../src/ribbon/ribbon-model.ts';
+import { HATCH_OPTION_TOOL_KEYS, hatchOptionsActive } from '../src/tools/hatch-options.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -434,4 +435,43 @@ test('the pre-selection chip asks for the boundary, then reports it ready from t
   assert.ok(desktop.includes('{line.promptLine}'));
   assert.equal(statusbar.includes('className="statusbar__tool-step"'), false);
   assert.ok(statusbar.includes('t(toolStepKey)'));
+});
+
+test('the ten fill rows live in the contextual HATCH panel, not the status strip', async () => {
+  // Both entry points share the one panel: HATCH and HATCHPOINT read the same
+  // ten host parameters, so one owner table keeps them from drifting apart.
+  assert.deepEqual([...HATCH_OPTION_TOOL_KEYS], ['draw.hatch', 'draw.hatchpoint']);
+  assert.equal(hatchOptionsActive({ key: 'draw.hatch' }), true);
+  assert.equal(hatchOptionsActive({ key: 'draw.hatchpoint' }), true);
+  assert.equal(hatchOptionsActive({ key: 'draw.line' }), false);
+  assert.equal(hatchOptionsActive(null), false);
+
+  // The status bar hands these two tools to the panel instead of rendering the
+  // ten rows in its 26px scroller.
+  const statusbar = await readModule('components/StatusBar.tsx');
+  assert.ok(statusbar.includes('hatchOptionsActive(tool)'));
+  assert.ok(statusbar.includes('? []'));
+
+  // The panel is mounted while either capture is active, on both bands.
+  const workspace = await readModule('components/Workspace.tsx');
+  assert.ok(workspace.includes('hatchOptionsActive(shell.status?.tool)'));
+  assert.ok(workspace.includes('<HatchOptionsPanel />'));
+  assert.ok(workspace.includes('<HatchOptionsPanel variant="floating" />'));
+  assert.ok(workspace.includes('windowKey="hatch-options"'));
+
+  // It is a pure view over the host parameters: the same view builder and the
+  // same controls as the strip, with no local value mirror and no second IPC.
+  const panel = await readModule('components/HatchOptionsPanel.tsx');
+  assert.ok(panel.includes('toolParameterViews('));
+  for (const control of ['ParameterStepper', 'ParameterChoices', 'ParameterGridChoices', 'ParameterSwatch', 'ParameterFlag']) {
+    assert.ok(panel.includes(control), control);
+  }
+  assert.equal(panel.includes('cad_set_tool_parameter'), false);
+
+  for (const locale of [zh, en]) {
+    for (const key of ['hatch.options.title', 'hatch.options.hint', 'hatch.options.unavailable']) {
+      assert.equal(typeof locale[key], 'string', key);
+      assert.ok(locale[key].trim().length > 0, key);
+    }
+  }
 });

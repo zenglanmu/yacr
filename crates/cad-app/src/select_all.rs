@@ -70,8 +70,7 @@ impl Application {
                 selection.insert(item.source);
             }
         }
-        session.selection = selection;
-        session.begin_selecting();
+        session.adopt_selection(selection);
         Ok(CommandOutcome::none())
     }
 }

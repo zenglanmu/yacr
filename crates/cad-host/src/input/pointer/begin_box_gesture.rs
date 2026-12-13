@@ -79,7 +79,19 @@ impl HostCore {
             return Ok(());
         }
         let crossing = gesture.current[0] < gesture.anchor[0];
-        let mode = if gesture.shift || modifiers.shift {
+        let selection_waiting = self.controller.borrow().session.selection_waiting();
+        let shift = gesture.shift || modifiers.shift;
+        // A capture waiting for its pre-selection is in AutoCAD's "Select
+        // objects" phase: a plain box **adds** to the set the command will
+        // consume, and Shift removes. Every other box keeps the historical
+        // replace/add rule.
+        let mode = if selection_waiting {
+            if shift {
+                SelectionMode::Remove
+            } else {
+                SelectionMode::Add
+            }
+        } else if shift {
             SelectionMode::Add
         } else {
             SelectionMode::Replace
@@ -132,7 +144,7 @@ impl HostCore {
                 ));
             }
         }
-        if self.capturing() || self.pan_modal_active() {
+        if self.tool_owns_pointer() || self.pan_modal_active() {
             return Err(CadError::InvalidInput(
                 "zoom.window.capture_busy: another capture owns the pointer; finish or cancel it \
                  before picking a ZOOM WINDOW rectangle"
@@ -306,7 +318,25 @@ impl HostCore {
         Some(BoxSelectionPreview { segments, crossing })
     }
 
+    /// Whether a live **point/entity** capture owns pointer input.
+    ///
+    /// A capture waiting for its pre-selection (`HATCH`, `DIVIDE`, `SCALETEXT`)
+    /// is deliberately **not** a point capture: its clicks are selections and a
+    /// drag is a box selection, exactly like AutoCAD's "Select objects" phase.
+    /// [`Self::tool_owns_pointer`] still reports it as an active tool for the
+    /// decisions that must not compete with it (grip arming, `ZOOM WINDOW`).
     pub(crate) fn capturing(&self) -> bool {
+        let c = self.controller.borrow();
+        match &c.session.tool {
+            ToolState::Drawing(capture) => !capture.tool.awaits_selection(),
+            ToolState::Measuring(_) => true,
+            ToolState::Idle | ToolState::Selecting | ToolState::Panning => false,
+        }
+    }
+
+    /// Whether **any** active tool (point capture or pre-selection wait) owns the
+    /// pointer for the purpose of excluding other gestures.
+    pub(crate) fn tool_owns_pointer(&self) -> bool {
         matches!(
             &self.controller.borrow().session.tool,
             ToolState::Drawing(_) | ToolState::Measuring(_)

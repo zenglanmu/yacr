@@ -35,6 +35,22 @@ impl PointerPress {
             && logical_distance(self.down, up) < DRAG_THRESHOLD_LOGICAL_PX
     }
 }
+/// What one primary click means while the session holds its press state.
+///
+/// A point/entity capture turns the click into a capture point; a capture
+/// waiting for its **pre-selection** (HATCH/DIVIDE/SCALETEXT) turns it into an
+/// additive selection, exactly like AutoCAD's "Select objects" phase; every
+/// other state keeps the ordinary replace/add selection rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClickIntent {
+    /// The click supplies the tool's current point/entity pick.
+    CapturePoint,
+    /// The click replaces the current selection (Shift adds).
+    SelectReplace,
+    /// The click adds to the pre-selection the waiting command will consume
+    /// (Shift removes).
+    SelectAdd,
+}
 /// Map one wire button report to the typed pointer button.
 ///
 /// An omitted report (`None`) means the primary button, so an existing frontend
@@ -145,10 +161,12 @@ pub(crate) fn cancel_target(capturing: bool) -> CancelTarget {
 ///   leaves the drag-threshold disc around the press position;
 /// * `pointer_up` of the same primary button without an intervening drag is a
 ///   click: it emits the ordinary release **and** a typed point at the release
-///   position — [`InteractionRequest::CapturePoint`] while a draw/measurement
-///   capture owns the pointer (`capturing`), otherwise
-///   [`InteractionRequest::SelectAt`]; its mode is `Add` when the release
-///   carries Shift and `Replace` otherwise. Never both;
+///   position — [`InteractionRequest::CapturePoint`] while a point/entity
+///   capture owns the pointer (`ClickIntent::CapturePoint`), otherwise
+///   [`InteractionRequest::SelectAt`]. A capture waiting for its pre-selection
+///   selects **additively** (`ClickIntent::SelectAdd`), so clicks accumulate
+///   boundary objects; every other selection is `Replace` (or `Add` with
+///   Shift). Never both an explicit capture and a selection;
 /// * a drag or a non-primary button never captures a point and never selects;
 /// * `pointer_cancel`/`blur` end any press without capturing or selecting;
 /// * every pointer phase carries the device kind from the optional wire
@@ -167,7 +185,7 @@ pub(crate) fn plan_input(
     press: Option<PointerPress>,
     input: &ProbeInput,
     revision: u64,
-    capturing: bool,
+    intent: ClickIntent,
 ) -> Result<(Vec<InteractionRequest>, Option<PointerPress>), String> {
     match input.kind {
         // A DOM double-click is a standalone repeat request: the two clicks
@@ -244,23 +262,36 @@ pub(crate) fn plan_input(
             )?];
             if click {
                 // The click is either a point capture (a tool owns the pointer)
-                // or a selection, never both. Shift+click adds to the current
-                // selection (like Shift+box drag); a plain click replaces it.
-                // Both carry the **current** metrics revision: a revision the
-                // host no longer has is its explicit refusal, never a
-                // fabricated pass.
+                // or a selection, never both. A pre-selection capture adds, so
+                // several boundary objects accumulate; every other selection
+                // keeps Replace (Add with Shift). Both carry the **current**
+                // metrics revision: a revision the host no longer has is its
+                // explicit refusal, never a fabricated pass.
                 let point = canvas_point(input, revision, true)?;
-                if capturing {
-                    requests.push(InteractionRequest::CapturePoint(point));
-                } else {
-                    requests.push(InteractionRequest::SelectAt {
-                        point,
-                        mode: if input.shift.unwrap_or(false) {
-                            SelectionMode::Add
-                        } else {
-                            SelectionMode::Replace
-                        },
-                    });
+                match intent {
+                    ClickIntent::CapturePoint => {
+                        requests.push(InteractionRequest::CapturePoint(point));
+                    }
+                    ClickIntent::SelectReplace => {
+                        requests.push(InteractionRequest::SelectAt {
+                            point,
+                            mode: if input.shift.unwrap_or(false) {
+                                SelectionMode::Add
+                            } else {
+                                SelectionMode::Replace
+                            },
+                        });
+                    }
+                    ClickIntent::SelectAdd => {
+                        requests.push(InteractionRequest::SelectAt {
+                            point,
+                            mode: if input.shift.unwrap_or(false) {
+                                SelectionMode::Remove
+                            } else {
+                                SelectionMode::Add
+                            },
+                        });
+                    }
                 }
             }
             Ok((requests, None))

@@ -109,12 +109,15 @@ impl Application {
                 "SelectInBox currently supports model space only".into(),
             ));
         }
-        // Mirror `select_at_mode`: a drawing/measuring tool owns the pointer, so a
-        // box gesture must not rewrite the selection underneath it. The gesture is
-        // still a user action: report it with the same stable diagnostic and
-        // `count=0` rather than a silent empty success (ADR 0014 B.8: `0` is a
-        // result and must be shown). The outcome stays side-effect free.
-        if !matches!(session.tool, ToolState::Idle | ToolState::Selecting) {
+        // Mirror `select_at_mode`: a live point/face capture owns the pointer, so
+        // a box gesture must not rewrite the selection underneath it. The one
+        // exception is a capture **waiting for its pre-selection** (HATCH,
+        // DIVIDE, SCALETEXT): there the box is exactly how the user picks the
+        // boundary/object set the command will consume. The outcome stays
+        // side-effect free in the refused case.
+        if !matches!(session.tool, ToolState::Idle | ToolState::Selecting)
+            && !session.selection_waiting()
+        {
             return Ok(box_selection_outcome(0, "none"));
         }
 

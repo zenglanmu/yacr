@@ -218,7 +218,7 @@ pub use self::hatchedit::{
     unknown_pattern_reason, HatchEditArgumentError,
 };
 #[allow(unused_imports)]
-use self::input::{cancel_target, plan_input, CancelTarget, PointerPress};
+use self::input::{cancel_target, plan_input, CancelTarget, ClickIntent, PointerPress};
 pub use self::input::{native_pinch_input, NativePinch, PinchViewport};
 pub use self::layers::{CadLayer, CadLayerColor, CadLayerWrite, CadLayers};
 pub use self::make2d_progress::CadMake2DProgress;

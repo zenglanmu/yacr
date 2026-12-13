@@ -88,7 +88,7 @@ pub(crate) fn unknown_command_is_still_refused_with_the_existing_reason() {
 pub(crate) fn a_click_inside_a_capture_captures_a_point_instead_of_selecting() {
     let press = primary_press([10.0, 20.0]);
     let up = pointer_at(InputKind::PointerUp, 2, [10.5, 20.0], None);
-    let (requests, next) = plan_input(Some(press), &up, 7, true).unwrap();
+    let (requests, next) = plan_input(Some(press), &up, 7, ClickIntent::CapturePoint).unwrap();
     assert!(next.is_none(), "a release ends the press");
     assert_eq!(requests.len(), 2, "release then capture: {requests:?}");
     assert!(matches!(
@@ -119,7 +119,7 @@ pub(crate) fn a_click_inside_a_capture_captures_a_point_instead_of_selecting() {
 pub(crate) fn a_click_without_a_capture_still_selects() {
     let press = primary_press([10.0, 20.0]);
     let up = pointer_at(InputKind::PointerUp, 2, [10.5, 20.0], None);
-    let (requests, _) = plan_input(Some(press), &up, 7, false).unwrap();
+    let (requests, _) = plan_input(Some(press), &up, 7, ClickIntent::SelectReplace).unwrap();
     assert!(matches!(
         requests[1],
         InteractionRequest::SelectAt {
@@ -135,6 +135,25 @@ pub(crate) fn a_click_without_a_capture_still_selects() {
     );
 }
 #[test]
+pub(crate) fn a_preselection_click_adds_to_the_pending_boundary_set() {
+    let press = primary_press([10.0, 20.0]);
+    let up = pointer_at(InputKind::PointerUp, 2, [10.5, 20.0], None);
+    let (requests, _) = plan_input(Some(press), &up, 7, ClickIntent::SelectAdd).unwrap();
+    assert!(matches!(
+        requests[1],
+        InteractionRequest::SelectAt {
+            mode: SelectionMode::Add,
+            ..
+        }
+    ));
+    assert!(
+        !requests
+            .iter()
+            .any(|request| matches!(request, InteractionRequest::CapturePoint(_))),
+        "a pre-selection click must select, never capture a point"
+    );
+}
+#[test]
 pub(crate) fn a_drag_inside_a_capture_neither_captures_nor_selects() {
     let press = primary_press([10.0, 20.0]);
     let far = pointer_at(
@@ -143,7 +162,7 @@ pub(crate) fn a_drag_inside_a_capture_neither_captures_nor_selects() {
         [10.0 + DRAG_THRESHOLD_LOGICAL_PX, 20.0],
         None,
     );
-    let (requests, next) = plan_input(Some(press), &far, 7, true).unwrap();
+    let (requests, next) = plan_input(Some(press), &far, 7, ClickIntent::CapturePoint).unwrap();
     assert!(next.is_none());
     assert_eq!(
         requests.len(),
@@ -166,7 +185,7 @@ pub(crate) fn a_non_primary_click_inside_a_capture_never_captures() {
         dragged: false,
     };
     let up = pointer_at(InputKind::PointerUp, 2, [10.0, 20.0], Some(BUTTON_MIDDLE));
-    let (requests, _) = plan_input(Some(press), &up, 7, true).unwrap();
+    let (requests, _) = plan_input(Some(press), &up, 7, ClickIntent::CapturePoint).unwrap();
     assert_eq!(requests.len(), 1, "{requests:?}");
     assert!(!requests
         .iter()

@@ -148,6 +148,32 @@ fn cad_tool_params_project_hatch_values_only_for_the_hatch_tool() {
 }
 
 #[test]
+fn a_hatch_capture_routes_clicks_as_additive_selection_not_capture_points() {
+    let hatch = fresh_session();
+    hatch.command("HATCH").expect("HATCH is admitted");
+    assert_eq!(
+        hatch.click_intent(),
+        ClickIntent::SelectAdd,
+        "HATCH waits for boundary objects, so a click must select"
+    );
+    assert!(
+        hatch.capturing(),
+        "the waiting capture still owns the cancel/tool phase"
+    );
+
+    let line = fresh_session();
+    line.command("LINE").expect("LINE is admitted");
+    assert_eq!(
+        line.click_intent(),
+        ClickIntent::CapturePoint,
+        "a point capture still turns a click into a capture point"
+    );
+
+    let idle = fresh_session();
+    assert_eq!(idle.click_intent(), ClickIntent::SelectReplace);
+}
+
+#[test]
 fn a_hatch_parameter_set_is_refused_in_viewer_mode() {
     let session = fresh_session();
     session.command("HATCH").expect("HATCH is admitted");
