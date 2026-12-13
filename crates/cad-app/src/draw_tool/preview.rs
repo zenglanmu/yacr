@@ -88,6 +88,16 @@ pub struct DrawPreview {
     /// projects one. It is **not** a display row: it is the exact value
     /// `TEXTEDIT` will replace.
     pub text_prefill: Option<String>,
+    /// Whether the capture is still collecting its **pre-selection** (the
+    /// zero-point shape, or the "Select objects" phase of a point-capturing
+    /// edit command started with nothing selected).
+    ///
+    /// This is the single fact the UI routes a click on: while `true` a click is
+    /// an **additive selection**, never a capture point. It mirrors
+    /// [`DrawTool::awaits_selection`](super::DrawTool::awaits_selection) on the
+    /// snapshot the session publishes, so the host and the click plan can never
+    /// disagree about which phase the capture is in.
+    pub awaiting_selection: bool,
 }
 
 impl DrawPreview {
@@ -105,15 +115,12 @@ impl DrawPreview {
     /// pre-selection and taking no point/entity pick of its own.
     ///
     /// The UI uses this single fact to route a click as a **selection** instead
-    /// of a capture point (HATCH/DIVIDE/SCALETEXT). It mirrors
-    /// [`DrawTool::awaits_selection`](super::DrawTool::awaits_selection) on the
-    /// snapshot the session already publishes, so the host and the click plan
-    /// can never disagree about which phase the capture is in.
+    /// of a capture point (HATCH/DIVIDE/SCALETEXT, and MOVE/COPY/… while their
+    /// "Select objects" phase is open). It is the host's projection of
+    /// [`DrawTool::awaits_selection`](super::DrawTool::awaits_selection), so the
+    /// two can never disagree.
     pub fn awaits_selection(&self) -> bool {
-        self.kind.requires_selection()
-            && self.point_target.is_none()
-            && self.kind.required_points() == 0
-            && self.points.is_empty()
+        self.awaiting_selection
     }
 
     /// The capture arity of the tool this preview describes.

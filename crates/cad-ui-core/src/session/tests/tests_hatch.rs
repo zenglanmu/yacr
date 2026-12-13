@@ -174,6 +174,28 @@ fn a_hatch_capture_routes_clicks_as_additive_selection_not_capture_points() {
 }
 
 #[test]
+fn a_move_capture_started_empty_routes_clicks_as_additive_selection() {
+    // The HATCH rule is not HATCH-specific: a point-capturing edit started with
+    // nothing selected is in the same "Select objects" phase, so a click adds to
+    // the set the command will consume instead of becoming its base point.
+    let move_session = fresh_session();
+    move_session.command("MOVE").expect("MOVE is admitted");
+    assert_eq!(
+        move_session.click_intent(),
+        ClickIntent::SelectAdd,
+        "MOVE waits for its objects, so a click must select"
+    );
+    assert!(move_session.capturing());
+    let tool = move_session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("MOVE is active");
+    assert_eq!(tool.key, "draw.move");
+    assert_eq!(tool.points, 0);
+    assert!(!tool.ready);
+}
+
+#[test]
 fn a_hatch_parameter_set_is_refused_in_viewer_mode() {
     let session = fresh_session();
     session.command("HATCH").expect("HATCH is admitted");

@@ -395,6 +395,10 @@ test('the state word and the drafting chips stay left of every width-changing re
   assert.ok(rule('.statusbar__group').includes('flex: 0 0 auto'), 'the drafting group never shrinks');
   assert.match(rule('.statusbar__state'), /width:\s*\d+ch/, 'the state cell reserves a fixed width');
   assert.match(rule('.statusbar__params'), /flex-shrink:\s*\d{2,}/, 'the parameter strip yields first');
+  // Its horizontal scroller has no visible scrollbar, so the wheel must be able
+  // to reach the rows that remain on the right of a narrow bar.
+  assert.ok(source.includes('onWheel={scrollParams}'), 'the parameter strip accepts the wheel');
+  assert.ok(source.includes('strip.scrollLeft += event.deltaY'), 'the wheel scrolls the strip horizontally');
   const readout = rule('.statusbar__coords .mono');
   assert.match(readout, /min-width:\s*\d+ch/, 'the readout reserves its normal width');
   assert.ok(readout.includes('font-variant-numeric: tabular-nums'));

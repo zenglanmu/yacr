@@ -23,6 +23,7 @@ fn preview(kind: DrawToolKind, points: Vec<Point3>, cursor: Option<Point3>) -> D
         window_open: false,
         awaiting_text: false,
         text_prefill: None,
+        awaiting_selection: false,
     }
 }
 

@@ -359,6 +359,11 @@ impl SessionState {
         tool.set_point_target(plan.point_target);
         tool.set_text_required(plan.text_required);
         tool.set_window_mode(plan.window_mode);
+        // A point-capturing edit started with nothing selected begins in
+        // AutoCAD's "Select objects" phase: clicks/box select fill the capture
+        // and Enter (the host's `finish_preselection`) starts the point run. A
+        // capture that already has a selection goes straight to its points.
+        tool.start_selection_phase(selection.len());
         self.tool = ToolState::Drawing(Box::new(DrawCapture {
             tool,
             selection,
@@ -429,6 +434,29 @@ impl SessionState {
         } else {
             self.begin_selecting();
         }
+    }
+
+    /// Finish the **"Select objects" phase** of a point-capturing edit command,
+    /// after Enter.
+    ///
+    /// Returns `true` when the phase was open and the selection is non-empty:
+    /// the capture keeps running, and its next click is the first point instead
+    /// of another selection. Returns `false` for every zero-point pre-selection
+    /// kind (their Enter confirms the command) and while the selection is still
+    /// empty (there is nothing to act on, so the ordinary confirm path reports
+    /// that refusal).
+    pub fn finish_preselection(&mut self) -> bool {
+        let finished = match &mut self.tool {
+            ToolState::Drawing(capture) => capture.tool.finish_selection_phase(),
+            ToolState::Idle
+            | ToolState::Selecting
+            | ToolState::Panning
+            | ToolState::Measuring(_) => false,
+        };
+        if finished {
+            self.bump_tool_generation();
+        }
+        finished
     }
 
     /// Start or restart the selected measurement algorithm.

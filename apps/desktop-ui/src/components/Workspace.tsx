@@ -35,7 +35,7 @@ import { LayersPalette } from './LayersPalette.tsx';
 import { PropertiesDock } from './PropertiesDock.tsx';
 import { BimPanel } from './BimPanel.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
-import { HatchOptionsPanel } from './HatchOptionsPanel.tsx';
+import { ToolOptionsPanel } from './ToolOptionsPanel.tsx';
 import { ActionRecorderPanel } from './ActionRecorderPanel.tsx';
 import { PluginNoticeHost } from './PluginNoticeHost.tsx';
 import { HostNoticeHost } from './HostNoticeHost.tsx';
@@ -51,7 +51,7 @@ import { closeBimPanel } from '../bim/panel.ts';
 import { useBimPanelOpen } from '../bim/use-bim-panel.ts';
 import { closeParamsPanel } from '../params/panel.ts';
 import { useParamsPanelOpen } from '../params/use-params-panel.ts';
-import { hatchOptionsActive } from '../tools/hatch-options.ts';
+import { toolOptionsActive } from '../tools/tool-options.ts';
 import { closeRecorderPanel } from '../recorder/panel.ts';
 import { useRecorderPanelOpen } from '../recorder/use-recorder-panel.ts';
 import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
@@ -73,10 +73,6 @@ export function Workspace() {
   // The Parameters Manager is the same kind of module-store flag.
   const paramsOpen = useParamsPanelOpen();
   const recorderOpen = useRecorderPanelOpen();
-  // The HATCH/HATCHPOINT fill settings are contextual: the panel exists exactly
-  // while one of those captures is active, and closes with it (no user toggle
-  // to leave a stale ten-row surface behind).
-  const hatchOptions = hatchOptionsActive(shell.status?.tool);
   // Whether the desktop palettes exist on the reported carrier. A `dom-canvas`
   // host holds no host-side document state, so it has none of the projections they
   // read: they are not rendered at all rather than as empty panels. The carrier
@@ -146,6 +142,13 @@ export function Workspace() {
   // slot renders `null` either way, so the value is inert for drafting/the
   // placeholder.
   const renderedDomainId = useRenderedDomain(shell.status);
+  // A tool whose parameter set no longer fits the 26px status strip (three or
+  // more rows: HATCH's ten fill settings, ARRAYRECT's four, MOVE's three, …) uses
+  // this contextual panel instead. It exists exactly while that capture is
+  // active, so no stale option surface is left behind. The concept profile keeps
+  // its Measurements box: that box is the profile's own numeric entry, not the
+  // cramped status strip, so it is not replaced here.
+  const toolOptions = renderedDomainId !== 'concept' && toolOptionsActive(shell.status?.tool);
   const traySide = DOMAIN_PROFILES[renderedDomainId].traySide;
   const slotsDesktop = !shell.mobile;
   return (
@@ -250,9 +253,9 @@ export function Workspace() {
               <ActionRecorderPanel />
             </PaletteWindow>
           ) : null}
-          {hatchOptions && !shell.mobile ? (
-            <PaletteWindow windowKey="hatch-options" initialIndex={9}>
-              <HatchOptionsPanel />
+          {toolOptions && !shell.mobile ? (
+            <PaletteWindow windowKey="tool-options" initialIndex={9}>
+              <ToolOptionsPanel />
             </PaletteWindow>
           ) : null}
         </div>
@@ -281,10 +284,10 @@ export function Workspace() {
           <ActionRecorderPanel variant="floating" />
         </div>
       ) : null}
-      {/* The compact HATCH options sheet: the same contextual fill settings. */}
-      {hatchOptions && shell.mobile ? (
-        <div className="hatch-options-layer">
-          <HatchOptionsPanel variant="floating" />
+      {/* The compact tool-options sheet: the same contextual parameter set. */}
+      {toolOptions && shell.mobile ? (
+        <div className="tool-options-layer">
+          <ToolOptionsPanel variant="floating" />
         </div>
       ) : null}
       <ConceptShortcuts />

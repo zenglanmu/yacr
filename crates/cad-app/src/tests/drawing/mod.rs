@@ -383,6 +383,7 @@ mod hatch_utilities;
 mod image;
 mod image_adjust;
 mod image_attach_layout;
+mod selection_phase;
 mod xclip;
 // The generic boundary commands over the image/block clip models.
 mod clip;

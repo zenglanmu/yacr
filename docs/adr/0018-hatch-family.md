@@ -566,7 +566,8 @@ pub enum BoundaryEdge {                     // 供导出写解析边（B4）
   `Select`/`SelectInBox`/`SELECTALL` 会把新选择集写回捕获快照，按 Enter 仍由同一条 `DrawIntent` 创建实体。
   点位捕获（`LINE`/`MOVE` 等）的旧行为不变：选择仍会丢弃捕获。
 - **界面（实现修正）**：十个填充参数不再塞进 26px 状态栏（其隐藏横向滚动条使后几行不可达），改由随
-  `HATCH`/`HATCHPOINT` 捕获出现的 **HATCH 选项**浮动面板呈现；面板只读 `cad_status.tool.params`，
+  `HATCH`/`HATCHPOINT` 捕获出现的 **工具选项**浮动面板呈现（HATCH 下标题仍为“填充设置”；
+  2026-12-14 起同一面板也承载其它 3 行以上参数的工具）；面板只读 `cad_status.tool.params`，
   步进/切换仍走唯一 `cad_set_tool_parameter` 通道，捕获结束即卸载。状态栏不再重复渲染这十行。
 - **边界**：本轮只在 Linux 编译与契约测试层验证（`cad-app` 选择回写测试、`cad-ui-core` 点击意图测试、
   `apps/desktop-ui` 的 `hatch-tool` 契约）；浮动面板的桌面/移动视觉与真实设备交互 **NOT VERIFIED**。

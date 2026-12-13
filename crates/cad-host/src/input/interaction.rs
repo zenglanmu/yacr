@@ -147,6 +147,21 @@ impl HostCore {
     }
 
     pub(super) fn confirm_tool(&self) -> CadResult<InteractionOutcome> {
+        // A point-capturing edit started with nothing selected is in AutoCAD's
+        // "Select objects" phase. Enter **ends that phase** — the next click is
+        // the command's first point — instead of confirming an operation that
+        // would act on an empty selection. Zero-point pre-selection kinds
+        // (HATCH/DIVIDE/…) return `false` here and confirm as before.
+        if self.controller.borrow_mut().session.finish_preselection() {
+            self.pending_edit.borrow_mut().take();
+            #[cfg(test)]
+            self.last_edit_receipt_for_test.set(false);
+            self.full_dirty.set(true);
+            if let Err(error) = self.sync_render() {
+                self.note_post_commit_error(&error);
+            }
+            return Ok(InteractionOutcome::SelectionUpdated);
+        }
         // HostController remains the sole transaction/history funnel. Draw
         // capture is cleared only after successful confirmation.
         let measuring = matches!(

@@ -37,7 +37,7 @@ import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
 import { bannerTone, statusBannerText } from '../host/notice.ts';
 import { toolParameterViews } from '../tools/tool-parameters.ts';
-import { hatchOptionsActive } from '../tools/hatch-options.ts';
+import { toolOptionsActive } from '../tools/tool-options.ts';
 import { reportError } from '../errors/error-report.ts';
 
 // The drafting aids this build has: GRID (display grid, F7), SNAP (grid snap,
@@ -149,10 +149,13 @@ export function StatusBar() {
   const snapKindKey = snapKindLabelKey(shell.status);
   // The active tool's typed parameters (`status.tool.params`), never a local
   // mirror: only the ones with a real projected value render, so a tool that
-  // projects none shows no control at all. HATCH/HATCHPOINT own ten fill rows
-  // that cannot be operated in a 26px scroller; those live in the contextual
-  // `HatchOptionsPanel` instead, so the bar keeps no duplicate copy of them.
-  const toolParameters = hatchOptionsActive(tool)
+  // projects none shows no control at all. A tool whose parameter set no longer
+  // fits this 26px row (HATCH's ten fill settings, ARRAYRECT's four, MOVE's
+  // three, …) renders them in the contextual `ToolOptionsPanel` instead, so the
+  // bar keeps no duplicate copy and no unreachable tail behind its hidden
+  // horizontal scroller. The concept profile's Measurements box is exempt: that
+  // box is the profile's own numeric entry, not this strip.
+  const toolParameters = toolOptionsActive(tool) && currentDomain(shell.status) !== 'concept'
     ? []
     : toolParameterViews(shell.status, shell.canCommand, shell.toolParameterPending as ToolParameterPending | null);
   // The concept profile's value entry is SketchUp's Measurements box, not a
@@ -171,6 +174,17 @@ export function StatusBar() {
     if (view.swatch) return <ParameterSwatch key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
     return <ParameterStepper key={`${tool?.key}:${view.key}`} view={view} onStep={shell.stepToolParameter} />;
   });
+  // A 26px row cannot show every parameter of every tool, and the strip's
+  // scrollbar is hidden to keep the one-line shape. Letting the wheel scroll it
+  // horizontally keeps the rows that remain here reachable on a narrow window; a
+  // tool with three or more rows is in the contextual panel instead.
+  const paramsStrip = React.useRef<HTMLDivElement>(null);
+  const scrollParams = (event: React.WheelEvent<HTMLDivElement>) => {
+    const strip = paramsStrip.current;
+    if (strip === null || strip.scrollWidth <= strip.clientWidth) return;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    strip.scrollLeft += event.deltaY;
+  };
   // Announce only the phase here (rare changes); the steadily-incrementing
   // count/bytes stay in the document-tab bar, so a polite live region never
   // chatters on every tick.
@@ -314,7 +328,11 @@ export function StatusBar() {
           </span>
         </output>
       ) : (
-        <div className={toolParameters.length > 0 ? 'statusbar__params' : 'statusbar__params is-empty'}>
+        <div
+          ref={paramsStrip}
+          className={toolParameters.length > 0 ? 'statusbar__params' : 'statusbar__params is-empty'}
+          onWheel={scrollParams}
+        >
           {parameterControls}
         </div>
       )}

@@ -87,6 +87,12 @@ fn selection_after_hatch_starts_keeps_the_capture_and_becomes_its_input() {
         preview.can_confirm(),
         "one boundary makes HATCH confirmable"
     );
+    // A zero-point pre-selection command never runs a point phase: Enter is
+    // the confirmation itself, so the host's phase transition is a no-op here.
+    assert!(
+        !session.finish_preselection(),
+        "HATCH has no Select-objects-then-points phase"
+    );
     assert_eq!(session.draw_intent().unwrap(), DrawIntent::Hatch);
 }
 

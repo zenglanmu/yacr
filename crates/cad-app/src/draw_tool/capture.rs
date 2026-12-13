@@ -308,6 +308,11 @@ impl DrawTool {
             )));
         }
         self.points.push(point);
+        // A captured point belongs to the operation, so the "Select objects"
+        // phase is over even if a caller bypassed the host's Enter step. The
+        // normal path finishes it explicitly; this keeps the capture coherent for
+        // any direct point entry.
+        self.selection_phase = false;
         Ok(())
     }
 }

@@ -880,9 +880,9 @@
 :root[data-layout="mobile"] .params--floating .params__edit .ui-button,
 :root[data-layout="mobile"] .params--floating .params__actions .ui-button { min-height: 34px; }
 
-/* The HATCH options sheet. The layer is pointer-transparent so the drawing
-   above it still accepts boundary picks; only the sheet itself takes input. */
-:root[data-layout="mobile"] .hatch-options-layer {
+/* The tool-options sheet. The layer is pointer-transparent so the drawing above
+   it still accepts picks; only the sheet itself takes input. */
+:root[data-layout="mobile"] .tool-options-layer {
   position: fixed;
   inset: 0;
   z-index: 56;
@@ -890,7 +890,7 @@
   align-items: flex-end;
   pointer-events: none;
 }
-:root[data-layout="mobile"] .hatch-options--floating {
+:root[data-layout="mobile"] .tool-options--floating {
   pointer-events: auto;
   position: relative;
   width: 100%;
@@ -904,10 +904,10 @@
   padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--yacr-safe-bottom, 0px));
   animation: mobile-rise var(--t-med) both;
 }
-:root[data-layout="mobile"] .hatch-options--floating .palette__head { height: 44px; padding: 0 6px 0 12px; }
-:root[data-layout="mobile"] .hatch-options__body { padding: 8px 10px 14px; }
-:root[data-layout="mobile"] .hatch-options__row .status-stepper,
-:root[data-layout="mobile"] .hatch-options__row .status-choices,
-:root[data-layout="mobile"] .hatch-options__row .status-swatch,
-:root[data-layout="mobile"] .hatch-options__row .status-toggle { min-height: 34px; }
-:root[data-layout="mobile"] .hatch-options__row .status-stepper__button { width: 30px; height: 30px; }
+:root[data-layout="mobile"] .tool-options--floating .palette__head { height: 44px; padding: 0 6px 0 12px; }
+:root[data-layout="mobile"] .tool-options__body { padding: 8px 10px 14px; }
+:root[data-layout="mobile"] .tool-options__row .status-stepper,
+:root[data-layout="mobile"] .tool-options__row .status-choices,
+:root[data-layout="mobile"] .tool-options__row .status-swatch,
+:root[data-layout="mobile"] .tool-options__row .status-toggle { min-height: 34px; }
+:root[data-layout="mobile"] .tool-options__row .status-stepper__button { width: 30px; height: 30px; }

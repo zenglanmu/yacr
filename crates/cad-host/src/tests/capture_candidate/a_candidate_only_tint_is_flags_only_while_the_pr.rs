@@ -25,6 +25,7 @@ pub(crate) fn a_candidate_only_tint_is_flags_only_while_the_preview_cursor_is_vi
             window_open: false,
             awaiting_text: false,
             text_prefill: None,
+            awaiting_selection: false,
         }),
         ..OverlayInputs::default()
     };

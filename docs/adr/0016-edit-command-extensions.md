@@ -312,3 +312,25 @@ P3 的"只做 `SetPolygonSides`、不建通用总线"以"单一消费者"为前�
 - 能力表（§3.2）：七行逐列更新，并显式记录全部**有意偏离/未查证项**（非关联阵列、参数不持久化、FILLET 圆心推论、
   新实体图层归属、极性非旋转放置、负间距、hatch 分解 ≠ AutoCAD、宽度未建模、CHAMFER 负距离）。
 - 全量门禁（`fmt`/`clippy --workspace`/`check`(workspace+all-targets)/wasm/架构/i18n/fixture/文件行数/workflow + UI）。
+
+---
+
+## 2026-12-14 补注：点位型编辑命令的 "Select objects" 阶段
+
+- **问题**：`MOVE`/`COPY`/`ROTATE`/`SCALE`/`MIRROR`/`OFFSET`/`ARRAYPOLAR`/`ALIGN`/
+  `LENGTHEN`/`BLOCK`/`COPYBASE`/`CUTBASE` 都是"需要选择 + 随后点位"的捕获。此前只有
+  **零点**预选形状（`HATCH`/`DIVIDE`/`SCALETEXT` 等）在启动后把点击当选择；点位型命令在空选择启动后
+  把点击当成捕获点，而任何 `Select`/`SelectInBox` 又会丢弃捕获——提示写着"请先选择对象"，却无法选择。
+- **实现**：`DrawTool` 增加 `selection_phase`。捕获以**空选择**启动且首步不是实体拾取时进入该阶段
+  （预选为空是唯一的进入条件；已有选择的捕获直接进入点位）。阶段内点击/框选按选择处理（普通加选、
+  Shift 减选），`Select`/`SelectInBox`/`SELECTALL` 把新选择集写回捕获；**Enter**（宿主
+  `finish_preselection`）结束阶段，下一次点击才是第一个点。零选择时 Enter 不结束阶段，仍走普通确认的
+  显式拒绝。零点预选命令（`HATCH` 等）的行为不变：Enter 直接确认。
+- **界面**：3 行及以上参数的工具（`HATCH`/`HATCHPOINT` 10 行、`ARRAYRECT` 4 行、
+  `ARRAYPOLAR`/`MOVE`/`DIVIDE`/`MTEXT`/`WELDSYMBOL` 3 行）把参数移入随捕获出现的
+  **工具选项**浮动面板；26px 状态栏只保留 1–2 行参数，并支持滚轮横向滚动以到达窄窗口下的剩余行。
+  `concept` 域仍使用其 Measurements box。面板只读 `cad_status.tool.params`，写入仍走唯一
+  `cad_set_tool_parameter`。
+- **证据边界**：仅在 Linux 编译与契约层验证（`cad-app` 的 `selection_phase` 测试、
+  `cad-host` 的 Enter 结束阶段测试、`cad-ui-core` 的点击意图测试、`apps/desktop-ui` 的面板/状态栏
+  契约）。真实窗口、移动端、其它载体与像素结论 **NOT VERIFIED**。

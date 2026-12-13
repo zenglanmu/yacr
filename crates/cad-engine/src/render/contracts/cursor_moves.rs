@@ -291,6 +291,7 @@ fn line_preview(cursor: [f64; 2]) -> cad_app::DrawPreview {
         window_open: false,
         awaiting_text: false,
         text_prefill: None,
+        awaiting_selection: false,
     }
 }
 

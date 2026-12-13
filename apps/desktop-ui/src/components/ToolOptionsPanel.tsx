@@ -1,19 +1,24 @@
-// The floating HATCH options panel.
+// The floating tool-options panel.
 //
-// HATCH is a pre-selection tool: the user picks boundary objects (or an internal
-// point with HATCHPOINT) and the ten fill parameters describe the entity that
-// Enter creates. Those ten rows used to live in the 26px status bar, where only
-// the first few fit and the hidden horizontal scroller made the rest
-// unreachable. This panel is the same host-projected values in a readable,
-// movable surface: it opens with the HATCH/HATCHPOINT capture and closes when
-// the capture ends. Nothing here mirrors a value or calls IPC directly — every
-// step/toggle goes through the shell's one parameter channel.
+// The 26px status bar shows the drafting aids, the coordinate readout, the tool
+// chip and the right-hand utilities before the parameter strip, so a command with
+// three or more parameter rows cannot keep all of them reachable there: the strip
+// scrolls horizontally with no visible scrollbar. Those tools (HATCH's ten fill
+// settings, ARRAYRECT's four grid values, ARRAYPOLAR's three, MOVE's distance +
+// array rows, DIVIDE's three, MTEXT's three, WELDSYMBOL's three — see
+// `tools/tool-options.ts`) render their whole parameter set in this panel
+// instead. It opens with the capture and closes when the capture ends.
+//
+// Nothing here mirrors a value or calls IPC directly — every step/toggle goes
+// through the shell's one parameter channel, and the rows read the
+// host's real `cad_status.tool.params` projection.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
 import type { ToolParameterPending } from '../tools/tool-parameters.ts';
 import { toolParameterViews } from '../tools/tool-parameters.ts';
 import type { ToolParameterView } from '../tools/tool-parameters.ts';
+import { hatchOptionsActive } from '../tools/tool-options.ts';
 import {
   ParameterChoices,
   ParameterFlag,
@@ -22,15 +27,16 @@ import {
   ParameterSwatch,
 } from './ParameterControls.tsx';
 
-export interface HatchOptionsPanelProps {
+export interface ToolOptionsPanelProps {
   /** `floating` is the compact bottom sheet (the desktop palette window wraps it). */
   readonly variant?: 'window' | 'floating';
 }
 
-export function HatchOptionsPanel({ variant = 'window' }: HatchOptionsPanelProps) {
+export function ToolOptionsPanel({ variant = 'window' }: ToolOptionsPanelProps) {
   const { t } = useI18n();
   const shell = useShell();
   const floating = variant === 'floating';
+  const hatch = hatchOptionsActive(shell.status?.tool);
   const views = toolParameterViews(
     shell.status,
     shell.canCommand,
@@ -51,25 +57,27 @@ export function HatchOptionsPanel({ variant = 'window' }: HatchOptionsPanelProps
     }
     return <ParameterStepper view={view} onStep={shell.stepToolParameter} />;
   };
+  const titleKey = hatch ? 'hatch.options.title' : 'tool.options.title';
+  const hintKey = hatch ? 'hatch.options.hint' : 'tool.options.hint';
   return (
     <section
-      className={['palette', 'hatch-options', floating ? 'hatch-options--floating' : ''].filter(Boolean).join(' ')}
-      aria-label={t('hatch.options.title')}
+      className={['palette', 'tool-options', floating ? 'tool-options--floating' : ''].filter(Boolean).join(' ')}
+      aria-label={t(titleKey)}
       role={floating ? 'dialog' : undefined}
     >
       <header className="palette__head">
-        <h2><Icon name="hatch" size={15} />{t('hatch.options.title')}</h2>
+        <h2><Icon name={hatch ? 'hatch' : 'settings'} size={15} />{t(titleKey)}</h2>
       </header>
-      <div className="palette__body hatch-options__body">
-        <p className="hatch-options__hint">{t('hatch.options.hint')}</p>
+      <div className="palette__body tool-options__body">
+        <p className="tool-options__hint">{t(hintKey)}</p>
         {views.length === 0 ? (
-          <p className="palette__empty">{t('hatch.options.unavailable')}</p>
+          <p className="palette__empty">{t('tool.options.unavailable')}</p>
         ) : (
-          <div className="hatch-options__rows">
+          <div className="tool-options__rows">
             {views.map(view => (
               <div
                 key={view.key}
-                className={['hatch-options__row', view.inactive ? 'is-inactive' : ''].filter(Boolean).join(' ')}
+                className={['tool-options__row', view.inactive ? 'is-inactive' : ''].filter(Boolean).join(' ')}
               >
                 {control(view)}
               </div>

@@ -68,6 +68,7 @@ mod save_gate;
 mod save_resources;
 mod select;
 mod select_entities;
+mod selection_phase;
 mod settings;
 mod settings_appearance;
 mod settings_backend;

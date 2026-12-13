@@ -86,6 +86,18 @@ pub struct DrawTool {
     /// the next-point prompt). Only meaningful for [`DrawToolKind::Line`]; the
     /// commit appends the first point once and creates the closing segment.
     line_closed: bool,
+    /// Whether a point-capturing, selection-requiring kind (`MOVE`, `COPY`,
+    /// `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`, `ARRAYPOLAR`, `ALIGN`,
+    /// `LENGTHEN`, `BLOCK`, `COPYBASE`, `CUTBASE`) is still collecting the
+    /// "Select objects" set the command consumes.
+    ///
+    /// AutoCAD's edit commands start with a **selection phase** when nothing is
+    /// preselected: clicks add objects until Enter, and only then does the base
+    /// point prompt begin. The capture is started with an empty selection, so
+    /// this flag records that the points that follow belong to the operation and
+    /// not to the selection. A capture started with a non-empty selection never
+    /// enters the phase (the selection is already its input).
+    selection_phase: bool,
 }
 
 impl DrawTool {
@@ -110,6 +122,7 @@ impl DrawTool {
             window_ring: Vec::new(),
             ring_closed: false,
             line_closed: false,
+            selection_phase: false,
         }
     }
 
@@ -213,20 +226,58 @@ impl DrawTool {
         }
     }
 
+    /// Enter the "Select objects" phase for a point-capturing kind whose
+    /// command consumes a selection, when the capture started with **nothing**
+    /// selected.
+    ///
+    /// Only the kinds that capture points and take no entity pick
+    /// ([`DrawToolKind::picked_step_count`] is zero) have this phase: `MOVE`,
+    /// `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`, `ARRAYPOLAR`, `ALIGN`,
+    /// `LENGTHEN`, `BLOCK`, `COPYBASE` and `CUTBASE`. A kind whose first step is
+    /// an entity pick (`TRIM`, `CHAMFEREDGE`, …) keeps the pick routing, and a
+    /// capture started with a non-empty selection already has its input, so it
+    /// goes straight to its first point. Zero-point kinds (`HATCH`, `DIVIDE`,
+    /// `SCALETEXT`, `EXTRUDE`, …) never enter this flag: their selection *is* the
+    /// whole input, so [`Self::awaits_selection`] already holds until Enter.
+    pub fn start_selection_phase(&mut self, selection_count: usize) {
+        self.selection_phase = self.kind.requires_selection()
+            && self.kind.picked_step_count() == 0
+            && self.capture_plan().points > 0
+            && selection_count == 0
+            && self.points.is_empty();
+    }
+
+    /// Leave the "Select objects" phase after Enter, so the next click becomes
+    /// the command's first point.
+    ///
+    /// Refuses (returns `false`) while the selection is still empty: there is
+    /// nothing the command could act on, so Enter keeps the phase waiting and the
+    /// ordinary confirm path reports that refusal. Zero-point kinds never have
+    /// the phase, so they return `false` here and confirm normally.
+    pub fn finish_selection_phase(&mut self) -> bool {
+        if self.selection_phase && self.selection_count > 0 {
+            self.selection_phase = false;
+            true
+        } else {
+            false
+        }
+    }
+
     /// Whether this capture is still waiting for the **pre-selection** its
     /// command needs and takes no point or entity pick of its own.
     ///
-    /// True only for the zero-point pre-selection shape (`HATCH`, `DIVIDE`,
-    /// `SCALETEXT`): the kind requires a selection, its static arity is zero and
-    /// no live parameter has replaced that arity (LENGTHEN's static plan takes a
-    /// pick, so it is deliberately excluded). In this phase a click is a
-    /// **selection**, not a capture point, which is what lets the user pick the
-    /// boundary objects after starting the command instead of only before it.
+    /// True for every zero-point pre-selection shape (`HATCH`, `DIVIDE`,
+    /// `SCALETEXT`, `EXTRUDE`, …) while it holds no points, and for a
+    /// point-capturing kind that entered the "Select objects" phase
+    /// ([`Self::start_selection_phase`]) and has not been finished with Enter.
+    /// In this phase a click is a **selection**, not a capture point, which is
+    /// what lets the user pick the objects after starting the command instead of
+    /// only before it.
     pub fn awaits_selection(&self) -> bool {
         self.kind.requires_selection()
-            && self.point_target.is_none()
-            && self.kind.required_points() == 0
+            && self.kind.picked_step_count() == 0
             && self.points.is_empty()
+            && (self.selection_phase || self.capture_plan().points == 0)
     }
 
     /// Whether the captured parameters define the operation.
@@ -322,6 +373,9 @@ impl DrawTool {
             } else {
                 None
             },
+            // The one routing fact the click plan reads: while this is true a
+            // click is an additive selection, not a capture point.
+            awaiting_selection: self.awaits_selection(),
         }
     }
 

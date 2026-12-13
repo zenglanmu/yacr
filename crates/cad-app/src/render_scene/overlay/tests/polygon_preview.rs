@@ -25,6 +25,7 @@ fn polygon_preview(sides: Option<u32>) -> DrawPreview {
         window_open: false,
         awaiting_text: false,
         text_prefill: None,
+        awaiting_selection: false,
     }
 }
 

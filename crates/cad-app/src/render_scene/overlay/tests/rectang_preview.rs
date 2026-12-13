@@ -25,6 +25,7 @@ fn rectang_preview_draws_the_closed_outline_between_the_two_corners() {
         window_open: false,
         awaiting_text: false,
         text_prefill: None,
+        awaiting_selection: false,
     };
     let overlay = draw_preview_overlay(&preview, DocumentId(1), false, &PreviewOptions::default());
     assert_eq!(overlay.drawn(), 1);
