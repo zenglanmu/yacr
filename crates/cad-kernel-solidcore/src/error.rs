@@ -42,6 +42,7 @@ use cad_kernel_adapter::{codes, SolidOperationFamily, SolidOutcome, SolidUnsuppo
 use solidcore_ops::Error;
 
 #[cfg(test)]
+#[allow(deprecated)] // the tests pin the deprecated `Status` variant's mapping
 mod tests {
     use super::*;
 
@@ -141,6 +142,8 @@ mod tests {
                 at: None,
                 face: None,
                 why: None,
+                builds: false,
+                below: None,
             },
         ] {
             let outcome = from_fillet(error).expect("only cancellation is an Err");
@@ -200,6 +203,8 @@ mod tests {
                 at: None,
                 face: None,
                 why: None,
+                builds: false,
+                below: None,
             },
         ] {
             let outcome = from_chamfer(error).expect("only cancellation is an Err");

@@ -195,10 +195,10 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
 1. **新 crate `cad-kernel-solidcore`**（已实现）
    - 唯一允许命名 `solidcore` 的包；其它 `cad-*` 被 `check-architecture.py` 拒绝
      （形状对齐 `cad-connector-acadrust` ↔ `acadrust`）。
-   - 固定 git revision `f17599cbfa99b420ea9bc24531ad2a808dbda34c`（`solidcore-ops` +
+   - 固定 git revision `f4351c352ce73b33552d15bb330cae94820f7fa8`（`solidcore-ops` +
      `solidcore-record` + P2.1b 新增的 `solidcore`（只用 `eval::form`）与 `solidcore-convert`，
      同一 pin、Apache-2.0，目标表 `cfg(not(wasm32))`，无 Cargo patch）；
-     `Registration` 记 `yacr.kernel.solidcore`，上游版本串 `1.0.1+f17599cbfa99` 由
+     `Registration` 记 `yacr.kernel.solidcore`，上游版本串 `1.0.1+f4351c352ce7` 由
      `UPSTREAM_VERSION` 与 capabilities 声明（上游未 bump 该串）。
    - 只做三件事：`SolidModeler` 实现、`BrepData ↔ record` 双向转换（**P2.1b 起平面与解析曲面**：
      `Plane/PlaneThrough/Cylinder/Cone/Sphere/Torus` 面带精确 NURBS form + `(u,v)` box + 精确 pcurve
@@ -299,7 +299,7 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
   唯一位置）与 `solidcore-convert`（`eval::form` 收内核 `eval` 类型，跨 record 边界需要
   `surface`/`record_surface`/`curve`/`record_curve`）。两者与 `solidcore-ops`/`solidcore-record`
   同一 pin、已在 `check-architecture.py` 允许表内，无 `[patch.crates-io]`、无版本变化。
-- 实测（Linux x86-64，真实固定内核 `f17599cb`）：圆柱 r=1 h=2 → `V=2π`、`A=6π`；球 → `4π/3`；
+- 实测（Linux x86-64，真实固定内核；测量时 pin `f17599cb`）：圆柱 r=1 h=2 → `V=2π`、`A=6π`；球 → `4π/3`；
   圆环 R=2 r=0.5 → `V=π²`、`A=4π²Rr`；截头圆锥 r1=1 r2=0.5 h=2 →
   `πh(r1²+r1r2+r2²)/3`；**完整圆锥** r=1 h=2 → `V=πr²h/3`、`A=πr²+πr√(h²+r²)`、形心 `h/4`；
   圆柱 ∪/∖/∩ 盒 → `8+π/2`、`π/2`、`3π/2`；被剪裁的半圆柱 → `V=π`、`A=3π+4`、形心 y=`4/(3π)`；
@@ -321,7 +321,7 @@ solidcore 1.0.1 的公开 API 覆盖（详见 ADR-0036 与 docs.rs）：
   `solid.fillet_failed`。产物是否为有理 NURBS 已实测（见 ADR-0036 §13）。圆角侧面是裁剪圆柱带：中性网格器
   仍报缺面，但 `tessellate_exchange_with` 在解析体中性网格**失败**时委派注入的 `SolidCoreTessellator`，Linux
   载体因此能剖分并提交；无内核网格器的载体按 `solid.tessellation_failed` 拒绝。
-  2026-11-26 在 pin `f17599cb` 复测：`Blend::Round` 的 label 已是 `Surface::Cylinder`（旧 pin 的
+  2026-11-26 在 pin `f17599cb` 复测（当前 pin 见 2026-12-13 验证记录）：`Blend::Round` 的 label 已是 `Surface::Cylinder`（旧 pin 的
   零斜率 cone 兼容映射保留），`Blend::Curvature` 改为 `Surface::Blend` + `Face.nurbs`，所以
   G² 圆角现在被 “blend” 具名拒绝挡住（还需要 NURBS 边界曲线）；圆角体的质量属性/布尔闭式数字
   不变。同一次升版里上游 `#18402` 让 sweep 状态总是传递：未闭合轮廓的拉伸由被忽略状态变成

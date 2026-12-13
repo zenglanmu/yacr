@@ -20,7 +20,7 @@ serde_json.workspace = true
 # single crate from an older commit with no cancellation token. Licence
 # Apache-2.0 (upstream LICENSE + NOTICE, SMLib port). Upstream repository
 # <https://github.com/tangency-labs/solidcore>, pinned to revision
-# f17599cbfa99b420ea9bc24531ad2a808dbda34c (ADR-0036 D1, unchanged by this
+# f4351c352ce73b33552d15bb330cae94820f7fa8 (ADR-0036 D1, unchanged by this
 # crate).
 #
 # Five upstream crates are named directly (all at the same pin, all inside the
@@ -49,8 +49,8 @@ serde_json.workspace = true
 # `cad-kernel-solidcore` is the only consumer in this workspace
 # (`scripts/check-architecture.py` enforces that); no `[patch.crates-io]` entry.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-solidcore = { git = "https://github.com/tangency-labs/solidcore", rev = "f17599cbfa99b420ea9bc24531ad2a808dbda34c" }
-solidcore-convert = { git = "https://github.com/tangency-labs/solidcore", rev = "f17599cbfa99b420ea9bc24531ad2a808dbda34c" }
-solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "f17599cbfa99b420ea9bc24531ad2a808dbda34c" }
-solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "f17599cbfa99b420ea9bc24531ad2a808dbda34c" }
-solidcore-tess = { git = "https://github.com/tangency-labs/solidcore", rev = "f17599cbfa99b420ea9bc24531ad2a808dbda34c" }
+solidcore = { git = "https://github.com/tangency-labs/solidcore", rev = "f4351c352ce73b33552d15bb330cae94820f7fa8" }
+solidcore-convert = { git = "https://github.com/tangency-labs/solidcore", rev = "f4351c352ce73b33552d15bb330cae94820f7fa8" }
+solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "f4351c352ce73b33552d15bb330cae94820f7fa8" }
+solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "f4351c352ce73b33552d15bb330cae94820f7fa8" }
+solidcore-tess = { git = "https://github.com/tangency-labs/solidcore", rev = "f4351c352ce73b33552d15bb330cae94820f7fa8" }

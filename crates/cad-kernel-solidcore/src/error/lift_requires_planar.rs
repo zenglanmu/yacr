@@ -222,13 +222,19 @@ pub(crate) fn from_extrude_profile(error: Error) -> CadResult<SolidOutcome> {
         // profile, direction and distance, so a status is read the same way the
         // chamfer and face-offset families read one: the request cannot be built
         // exactly, `Unsupported` with the ADR-0036 code — never a plausible body.
+        error if error.is_generic_kernel_failure() => Ok(unsupported(
+            LiftRefusal {
+                code: EXTRUDE_PROFILE_FAILED,
+                detail: format!("the profile cannot be extruded exactly: {error}"),
+            },
+            SolidOperationFamily::ExtrudeProfile,
+        )),
         error @ (Error::Profile(_)
         | Error::Argument
         | Error::NotSolid
         | Error::NotExact
         | Error::Degenerate
-        | Error::Empty
-        | Error::Status(_)) => Ok(unsupported(
+        | Error::Empty) => Ok(unsupported(
             LiftRefusal {
                 code: EXTRUDE_PROFILE_FAILED,
                 detail: format!("the profile cannot be extruded exactly: {error}"),
@@ -256,13 +262,19 @@ pub(crate) fn from_revolve_profile(error: Error) -> CadResult<SolidOutcome> {
             UNSURE_REGION,
             format!("the kernel is unsure whether region {region} is material"),
         )),
+        error if error.is_generic_kernel_failure() => Ok(unsupported(
+            LiftRefusal {
+                code: REVOLVE_PROFILE_FAILED,
+                detail: format!("the profile cannot be revolved exactly: {error}"),
+            },
+            SolidOperationFamily::RevolveProfile,
+        )),
         error @ (Error::Profile(_)
         | Error::Argument
         | Error::NotSolid
         | Error::NotExact
         | Error::Degenerate
-        | Error::Empty
-        | Error::Status(_)) => Ok(unsupported(
+        | Error::Empty) => Ok(unsupported(
             LiftRefusal {
                 code: REVOLVE_PROFILE_FAILED,
                 detail: format!("the profile cannot be revolved exactly: {error}"),
@@ -362,7 +374,6 @@ pub(crate) fn from_chamfer(error: Error) -> CadResult<SolidOutcome> {
         | Error::TooLarge { .. }
         | Error::NoEffect
         | Error::Refused { .. }
-        | Error::Status(_)
         | Error::ChamferAngleTooLarge { .. }
         | Error::EdgeNotBlendable { .. }
         | Error::ContinuesInto { .. }
@@ -374,6 +385,7 @@ pub(crate) fn from_chamfer(error: Error) -> CadResult<SolidOutcome> {
         | Error::RoundsCross { .. }
         | Error::BlendFailed { .. }
         | Error::BlendNotCertified { .. }) => chamfer_refusal(error),
+        error if error.is_generic_kernel_failure() => chamfer_refusal(error),
         // Kernel-integrity failures: the kernel ran on a record/body it cannot
         // vouch for, or produced a result it cannot certify. These are `Failed`,
         // exactly as the boolean path reports them.
@@ -439,7 +451,6 @@ pub(crate) fn from_fillet(error: Error) -> CadResult<SolidOutcome> {
         | Error::TooLarge { .. }
         | Error::NoEffect
         | Error::Refused { .. }
-        | Error::Status(_)
         | Error::ChamferAngleTooLarge { .. }
         | Error::EdgeNotBlendable { .. }
         | Error::ContinuesInto { .. }
@@ -451,6 +462,7 @@ pub(crate) fn from_fillet(error: Error) -> CadResult<SolidOutcome> {
         | Error::RoundsCross { .. }
         | Error::BlendFailed { .. }
         | Error::BlendNotCertified { .. }) => fillet_refusal(error),
+        error if error.is_generic_kernel_failure() => fillet_refusal(error),
         // Kernel-integrity failures: the kernel ran on a record/body it cannot
         // vouch for, or produced a result it cannot certify.
         error @ (Error::Record(_)

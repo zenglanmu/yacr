@@ -335,8 +335,8 @@ pub struct Body3d { pub kind: BodyKind, pub exact: BodyExact, pub display: BodyD
 | 项 | 事实 |
 |---|---|
 | crate | `crates/cad-kernel-solidcore`（唯一允许命名 `solidcore` 的包，`#![cfg(not(target_arch = "wasm32"))]`） |
-| 依赖 | `solidcore-ops` + `solidcore-record`（`ops` 传递引入内核与 `solidcore-convert`），git revision `f17599cbfa99b420ea9bc24531ad2a808dbda34c`，Apache-2.0，目标表 `cfg(not(wasm32))`；无 `[patch.crates-io]` |
-| 注册 | `type_key = yacr.kernel.solidcore`，`priority = 10`，`entity_types = 3DSOLID/BODY`（**只有**这两类：`REGION`/`SURFACE` 是零厚度 sheet body，本切面既不创建也不接受为操作数，声明它们会过度承诺；P2 的 SURFACE 家族再加）；`Registration::version` 是 `u32`（本适配器契约版本 `1`），上游版本串 `1.0.1+f17599cbfa99` 由 `SolidCoreModeler::UPSTREAM_VERSION` 与 capabilities 声明 |
+| 依赖 | `solidcore-ops` + `solidcore-record`（`ops` 传递引入内核与 `solidcore-convert`），git revision `f4351c352ce73b33552d15bb330cae94820f7fa8`，Apache-2.0，目标表 `cfg(not(wasm32))`；无 `[patch.crates-io]` |
+| 注册 | `type_key = yacr.kernel.solidcore`，`priority = 10`，`entity_types = 3DSOLID/BODY`（**只有**这两类：`REGION`/`SURFACE` 是零厚度 sheet body，本切面既不创建也不接受为操作数，声明它们会过度承诺；P2 的 SURFACE 家族再加）；`Registration::version` 是 `u32`（本适配器契约版本 `1`），上游版本串 `1.0.1+f4351c352ce7` 由 `SolidCoreModeler::UPSTREAM_VERSION` 与 capabilities 声明 |
 | 能力 | primitives 全真（7 族）、booleans 真、mass_properties 真、chamfer 真（P2.0，**平面体**上的单边直线倒角）、offset_face 真（2026-11-25，`SolidOperation::OffsetFace`：单面沿外法向的带符号移动 = PRESSPULL 的原子操作，登记 `offset.face`；曲面面同样可移动）、extrude_profile 真（2026-11-25，`SolidOperation::ExtrudeProfile`：闭合平面轮廓 → 封顶实体，登记 `extrude.profile`）、nurbs 真（P2.1b，登记 `nurbs.faces`，**承载**曲面操作数）；fillet/shell 假。**booleans / chamfer / nurbs 是 family 级声明**：单个操作数不可 lift（开放 sheet、无 `(u,v)` box 或无精确 pcurve 的曲面面、多于一个 shell、空腔、结构不一致）时，该次调用返回 `Unsupported` 并带稳定码，调用方**必须**逐次处理，不得把 family 级 `true` 当成「每个操作数都能算」 |
 | 转换 | `BrepData → record`：平面面 + `Line` 环，**自 P2.1b 起**解析曲面面带解析 label + `eval::form` 精确 NURBS form + `(u,v)` box + 精确 pcurve（`Line`/整圆/圆弧），单 shell、可烘焙 placement；`record → BrepData`：Plane/PlaneThrough/Cylinder/Cone/Sphere/Torus + **`Spline`/`RationalSpline` → `Nurbs`** + `Face.domain` + Line/整圆/圆弧 |
 | 精确性 | 作者化 box/wedge/pyramid 由内核 `Body::from_record(.., false)` 验证后才交出；体积用闭式断言（1.0 / l·w·h、l·w·h/2、s²·h/3） |
@@ -543,7 +543,7 @@ P2.1c 的路径；在它落地前不允许用采样网格冒充实体的精确�
 **依赖与门禁**：`eval::form` 收内核的 `eval` 类型，所以本 crate 直接命名了**两个新依赖**——
 `solidcore`（只用 `eval::form::{surface,curve}`）与 `solidcore-convert`（record↔kernel 的
 `surface`/`record_surface`/`curve`/`record_curve`）。两者与既有的 `solidcore-ops`/`solidcore-record`
-同一 pin（`f17599cb`），同一仓库，**无 `[patch.crates-io]`、无版本变化**；
+同一 pin（`f17599cb`；当前 pin 见 §13 的 2026-12-13 复测），同一仓库，**无 `[patch.crates-io]`、无版本变化**；
 `scripts/check-architecture.py` 的允许表已包含这四个名字，且只有 `cad-kernel-solidcore` 可以命名它们。
 
 **证据**（Linux x86-64、真实固定内核；不是 GPU/像素/宿主/其它载体）：圆柱 r=1 h=2 → `V=2π`/`A=6π`；
@@ -570,7 +570,8 @@ phase P2.1c)`），该面进 `missing_faces`、body 停在 `Partial`。
 - `crates/cad-kernel-solidcore/src/tess.rs`：`SolidCoreTessellator`（ZST，`type_key =
   yacr.kernel.solidcore.tess`）。`lift()` 中性 B-Rep → `solidcore_tess::plan(&record, tolerance,
   size)` → `TessPlan::evaluate()` → 映射成接缝的 `TessellationMesh`。
-- 依赖：`solidcore-tess` 与既有四个 solidcore crate **同一 git pin**（`f17599cb`），上游
+- 依赖：`solidcore-tess` 与既有四个 solidcore crate **同一 git pin**（落地时 `f17599cb`；当前
+  pin 见 §13 的 2026-12-13 复测），上游
   `publish = false`，**无 `[patch.crates-io]`、无版本变化**；`Cargo.lock` 只新增
   `solidcore-tess`/`spade`/`robust`（rayon 只在上游的 non-wasm target 上）。只有
   `cad-kernel-solidcore` 可以命名它（`check-architecture.py` 早就保留了该名字）。
@@ -727,3 +728,17 @@ G² 圆角的阻塞点（它同时需要 NURBS **边界曲线**，中性模型�
 `#18402` 起 sweep 状态**总是向上传递**，未闭合轮廓的拉伸由“被忽略的状态”变成内核
 `Status(1001)`；`from_extrude_profile` 把该族的 `Status` 与 `Argument`/`NotSolid` 同类处理
 （`solid.extrude_profile_failed`，ADR-0036 的拒绝码表），不落库、不伪造成功。
+
+**2026-12-13 依赖升版（pin `f4351c352ce7`，相对 `f17599cb` 1,582 个上游提交，取当日 `main`）
+后的复测**：
+上游把 portable record 的 `VERSION` 从 4 升到 5（新增 offset blend definition；本适配器只写
+普通 B-rep，版本号从上游常量取）、新增 `Surface::Sweep`（螺旋扫掠壁的 definition label），
+并给 `solidcore_ops::Error::TooLarge` 增加 `builds`/`below` 字段。适配改动只有：
+`record/surface.rs` 给 `Sweep` 一个具名 `type_key`（仍按 `solid.lift_unsupported` 拒绝，不猜
+`Face.nurbs`）；`Error::Status` 已弃用，chamfer/fillet/extrude/revolve 的映射改为
+`is_generic_kernel_failure()` 守卫（测试仍钉住旧 `Status(1001)` 的兼容映射）；测试夹具补
+`TooLarge` 新字段。最后 4 个提交（shell 薄壁、Delete Face、跨平台超越函数位一致、
+`solidcore-nurbs` plan 迁移）没有要求额外适配。圆角 label / 闭式体积 / 布尔数字未变；
+`cad-kernel-solidcore` 141 个测试
+（此前 137）、`cad-cli-tools` 25 个真实内核用例、`app-linux` 全目标编译与 wasm 目标检查通过。
+详见 [`docs/validation-solidcore-pin-2026-12-13.md`](../validation-solidcore-pin-2026-12-13.md)。

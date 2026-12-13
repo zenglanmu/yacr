@@ -64,6 +64,7 @@ pub(crate) fn type_key(surface: &Surface) -> &'static str {
         Surface::RationalSpline { .. } => "rational-spline",
         Surface::PlacedRevolution { .. } => "placed-revolution",
         Surface::Blend { .. } => "blend",
+        Surface::Sweep { .. } => "sweep",
     }
 }
 

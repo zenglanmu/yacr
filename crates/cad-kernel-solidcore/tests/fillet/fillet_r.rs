@@ -42,6 +42,7 @@ pub(crate) fn label(surface: &Surface) -> &'static str {
         Surface::RationalSpline { .. } => "rational-spline",
         Surface::PlacedRevolution { .. } => "placed-revolution",
         Surface::Blend { .. } => "blend",
+        Surface::Sweep { .. } => "sweep",
     }
 }
 pub(crate) fn curve_label(curve: &Curve) -> &'static str {

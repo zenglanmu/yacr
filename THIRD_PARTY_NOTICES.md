@@ -22,9 +22,11 @@
   网格器），**Apache-2.0**（上游 `LICENSE` + `NOTICE`，版权 NVIDIA CORPORATION &
   AFFILIATES 的上游 SMLib 移植来源见上游 `ATTRIBUTION.md`），上游
   <https://github.com/tangency-labs/solidcore>，**固定 git revision**
-  `f17599cbfa99b420ea9bc24531ad2a808dbda34c`。仅由 `cad-kernel-solidcore` 依赖
+  `f4351c352ce73b33552d15bb330cae94820f7fa8`。仅由 `cad-kernel-solidcore` 依赖
   （`solidcore-ops` 传递引入内核 `solidcore` 与转换层 `solidcore-convert`；`solidcore-tess`
-  由该 crate 的显示网格器直接依赖）。
+  由该 crate 的显示网格器直接依赖；同一 pin 还传递引入 `solidcore-kernel`、`solidcore-numerics`、
+  `solidcore-blend`、`solidcore-offset`、`solidcore-sweep` 等上游 crate 与 `cad-geom`/`cad-mesh`/
+  `cad-values`/`cad-refusals`，全部 Apache-2.0、同一仓库）。
   选择 git 而非 crates.io：crates.io 1.0.1 是更旧的单 crate 发布，不含本接缝需要的
   `solidcore-ops`（`Body`/记录构建）与 `CancelToken` 取消钩子，这些 crate 上游声明
   `publish = false`。**未修改上游源码、无 Cargo patch、无 vendoring**；`Cargo.lock` 记录该 git
