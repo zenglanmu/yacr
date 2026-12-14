@@ -1,15 +1,42 @@
-// The drawing surface's sheet list.
+// The drawing surface's sheet list and its sheet-management row actions.
 //
 // The rows are the host's real `cad_status.layouts[]` (name, viewport count, and
 // whether the representation layer can draw it). Clicking a row sends the same
 // `SPACE` command as the layout tabs; the active sheet is marked from
-// `cad_status.activeSpace`. Nothing here invents a sheet or a view.
-import React, { useState } from 'react';
+// `cad_status.activeSpace`.
+//
+// Sheet management uses only the commands the host already accepts: the toolbar
+// `+` sends `NEWSHEET`, and each row can rename (`LAYOUT RENAME`), copy
+// (`LAYOUT COPY`) or delete (`LAYOUT DELETE`) itself. Names are validated by
+// `sheet-actions.ts` before any IPC — the typed grammar cannot carry a name with
+// whitespace, quotes or control characters. The rows are always re-read from
+// `cad_status.layouts`; nothing is patched optimistically, so a host refusal
+// (deleting the last sheet is `layout.last_layout`) leaves the real row in place
+// and its sentence is shown verbatim.
+import React, { useEffect, useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf, layoutTabsOf } from '../../cad/cad-status.ts';
 import type { CadLayoutTab } from '../../cad/cad-status.ts';
+import {
+  copySheetCommand,
+  deleteSheetCommand,
+  newSheetCommand,
+  renameSheetCommand,
+} from './sheet-actions.ts';
+
+/**
+ * The one row that is currently being edited.
+ *
+ * A single state (rather than one flag per mode) is what guarantees a row is in
+ * at most one of rename/copy/delete-confirm mode: entering a mode replaces the
+ * whole value and therefore clears the previous one.
+ */
+type SheetEdit =
+  | { readonly kind: 'rename'; readonly id: number; readonly value: string }
+  | { readonly kind: 'copy'; readonly id: number; readonly value: string }
+  | { readonly kind: 'delete'; readonly id: number };
 
 export function DrawingSheetsBody() {
   const { t } = useI18n();
@@ -18,6 +45,14 @@ export function DrawingSheetsBody() {
   const active = activeSpaceOf(shell.status);
   const activeId = active.kind === 'paper' ? active.id : null;
   const [error, setError] = useState('');
+  const [edit, setEdit] = useState<SheetEdit | null>(null);
+
+  // A row that disappears (deleted, or a document switch) must not keep a stale
+  // editor open. This is local view state; the rows themselves stay the host's.
+  useEffect(() => {
+    if (edit === null) return;
+    if (!layouts.some(layout => layout.id === edit.id)) setEdit(null);
+  }, [layouts, edit]);
 
   const open = async (layout: CadLayoutTab) => {
     setError('');
@@ -31,36 +66,254 @@ export function DrawingSheetsBody() {
     }
   };
 
+  /**
+   * Send one built line and surface the real refusal.
+   *
+   * `null` means the name is not one the typed grammar can carry; it is reported
+   * before any IPC. On a synchronous carrier the host's own sentence is thrown by
+   * `invoke` and shown verbatim; on the queued native carrier the refusal lands in
+   * `cad_status.error`, which the panel also renders below.
+   */
+  const run = async (command: string | null): Promise<boolean> => {
+    setError('');
+    if (command === null) {
+      setError(t('drawing.sheets.name_invalid'));
+      return false;
+    }
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        const refusal = (answer as { error?: unknown } | null)?.error;
+        throw new Error(typeof refusal === 'string' && refusal !== '' ? refusal : t('drawing.sheet.refused'));
+      }
+      return true;
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      return false;
+    }
+  };
+
+  const create = async () => {
+    if (await run(newSheetCommand())) setEdit(null);
+  };
+
+  const beginRename = (layout: CadLayoutTab) => {
+    setError('');
+    setEdit({ kind: 'rename', id: layout.id, value: layout.name });
+  };
+
+  const beginCopy = (layout: CadLayoutTab) => {
+    setError('');
+    setEdit({
+      kind: 'copy',
+      id: layout.id,
+      value: layout.name === '' ? 'SheetCopy' : `${layout.name}Copy`,
+    });
+  };
+
+  const beginDelete = (layout: CadLayoutTab) => {
+    setError('');
+    setEdit({ kind: 'delete', id: layout.id });
+  };
+
+  const commitRename = async (layout: CadLayoutTab) => {
+    if (edit?.kind !== 'rename' || edit.id !== layout.id) return;
+    if (await run(renameSheetCommand(layout.name, edit.value))) setEdit(null);
+  };
+
+  const commitCopy = async (layout: CadLayoutTab) => {
+    if (edit?.kind !== 'copy' || edit.id !== layout.id) return;
+    if (await run(copySheetCommand(layout.name, edit.value))) setEdit(null);
+  };
+
+  const commitDelete = async (layout: CadLayoutTab) => {
+    if (edit?.kind !== 'delete' || edit.id !== layout.id) return;
+    if (await run(deleteSheetCommand(layout.name))) setEdit(null);
+  };
+
+  // The queued native carrier reports a refused layout write through
+  // `cad_status.error`; show that sentence in the panel as well as the banner.
+  const hostError = shell.status?.error ?? '';
+  const shownHostError = error === '' && hostError.startsWith('layout.') ? hostError : '';
+
   return (
     <div className="drawing-sheets">
       <div className="sw-tree__toolbar">
         <span className="sw-tree__count">{t('drawing.sheets.count', { count: layouts.length })}</span>
+        <button
+          type="button"
+          className="sw-tree__refresh drawing-sheets__new"
+          title={t('drawing.sheets.new')}
+          aria-label={t('drawing.sheets.new')}
+          onClick={() => void create()}
+        >
+          <Icon name="plus" size={12} />
+        </button>
       </div>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
+      {shownHostError !== '' ? (
+        <p className="concept-panel__hint" role="alert">{shownHostError}</p>
+      ) : null}
       <ul className="sw-tree">
         {layouts.map(layout => {
           const isActive = activeId === layout.id;
+          const editing = edit !== null && edit.id === layout.id ? edit : null;
           return (
             <li
               key={`sheet:${layout.id}`}
               className={`drawing-sheets__row${isActive ? ' is-active' : ''}`}
             >
-              <button
-                type="button"
-                className="drawing-sheets__select"
-                aria-pressed={isActive}
-                onClick={() => void open(layout)}
-              >
-                <Icon name={isActive ? 'check' : 'open'} size={13} />
-                <span className="drawing-sheets__name">{layout.name || `#${layout.id}`}</span>
-                <span className="drawing-sheets__meta">
-                  {layout.supported
-                    ? t('drawing.sheets.views', { count: layout.viewportCount })
-                    : t('drawing.sheets.unsupported')}
-                </span>
-              </button>
-              {layout.supported ? null : (
-                <p className="concept-panel__hint">{layout.reason ?? ''}</p>
+              {editing === null ? (
+                <>
+                  <div className="drawing-sheets__line">
+                    <button
+                      type="button"
+                      className="drawing-sheets__select"
+                      aria-pressed={isActive}
+                      onClick={() => void open(layout)}
+                    >
+                      <Icon name={isActive ? 'check' : 'open'} size={13} />
+                      <span className="drawing-sheets__name">{layout.name || `#${layout.id}`}</span>
+                      <span className="drawing-sheets__meta">
+                        {layout.supported
+                          ? t('drawing.sheets.views', { count: layout.viewportCount })
+                          : t('drawing.sheets.unsupported')}
+                      </span>
+                    </button>
+                    <span className="drawing-sheets__actions">
+                      <button
+                        type="button"
+                        className="drawing-sheets__action"
+                        title={t('drawing.sheets.rename')}
+                        aria-label={t('drawing.sheets.rename')}
+                        onClick={() => beginRename(layout)}
+                      >
+                        <Icon name="pencil" size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="drawing-sheets__action"
+                        title={t('drawing.sheets.copy')}
+                        aria-label={t('drawing.sheets.copy')}
+                        onClick={() => beginCopy(layout)}
+                      >
+                        <Icon name="copy" size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="drawing-sheets__action"
+                        title={t('drawing.sheets.delete')}
+                        aria-label={t('drawing.sheets.delete')}
+                        onClick={() => beginDelete(layout)}
+                      >
+                        <Icon name="trash" size={12} />
+                      </button>
+                    </span>
+                  </div>
+                  {layout.supported ? null : (
+                    <p className="concept-panel__hint">{layout.reason ?? ''}</p>
+                  )}
+                </>
+              ) : editing.kind === 'rename' ? (
+                <div className="drawing-sheets__editor">
+                  <input
+                    type="text"
+                    autoFocus
+                    aria-label={t('drawing.sheets.rename')}
+                    value={editing.value}
+                    onChange={event =>
+                      setEdit({ kind: 'rename', id: layout.id, value: event.currentTarget.value })
+                    }
+                    onKeyDown={event => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void commitRename(layout);
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        setEdit(null);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="drawing-sheets__action"
+                    title={t('drawing.sheets.rename')}
+                    aria-label={t('drawing.sheets.rename')}
+                    onClick={() => void commitRename(layout)}
+                  >
+                    <Icon name="check" size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="drawing-sheets__action"
+                    title={t('tool.cancel')}
+                    aria-label={t('tool.cancel')}
+                    onClick={() => setEdit(null)}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                </div>
+              ) : editing.kind === 'copy' ? (
+                <div className="drawing-sheets__editor">
+                  <input
+                    type="text"
+                    autoFocus
+                    aria-label={t('drawing.sheets.copy_name')}
+                    value={editing.value}
+                    onChange={event =>
+                      setEdit({ kind: 'copy', id: layout.id, value: event.currentTarget.value })
+                    }
+                    onKeyDown={event => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void commitCopy(layout);
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        setEdit(null);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="drawing-sheets__action"
+                    title={t('drawing.sheets.copy')}
+                    aria-label={t('drawing.sheets.copy')}
+                    onClick={() => void commitCopy(layout)}
+                  >
+                    <Icon name="check" size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="drawing-sheets__action"
+                    title={t('tool.cancel')}
+                    aria-label={t('tool.cancel')}
+                    onClick={() => setEdit(null)}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                </div>
+              ) : (
+                <div className="drawing-sheets__confirm">
+                  <span className="concept-panel__hint">{t('drawing.sheets.delete_hint')}</span>
+                  <button
+                    type="button"
+                    className="drawing-sheets__action"
+                    title={t('drawing.sheets.delete')}
+                    aria-label={t('drawing.sheets.delete')}
+                    onClick={() => void commitDelete(layout)}
+                  >
+                    <Icon name="check" size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="drawing-sheets__action"
+                    title={t('tool.cancel')}
+                    aria-label={t('tool.cancel')}
+                    onClick={() => setEdit(null)}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                </div>
               )}
             </li>
           );

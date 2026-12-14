@@ -23,8 +23,9 @@ import {
   isMLeaderAlignArgument, isMLeaderEditArgument, isMlEditArgument, isToleranceArgument,
 } from './argument-mleader-grammar.ts';
 import {
-  isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isTableExportArgument,
-  parseVportsGrid,
+  isBalloonArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
+  isHoleCalloutArgument, isLayoutArgument, isLinetypeArgument, isSurfaceFinishArgument,
+  isTableExportArgument, parseVportsGrid,
 } from './argument-extras-grammar.ts';
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
@@ -440,6 +441,29 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts.slice(1).every(part => Number.isFinite(Number(part)) && Number(part) > 0);
     },
   }),
+  // `BALLOON <item> <x> <y>` / `DATUMFEATURE <letter> <x> <y>` /
+  // `GEOMTOL <x> <y> <text>`: the three paper annotation placements. Shapes
+  // mirror `drawing_arguments/symbols_argument.rs`; every semantic refusal
+  // (no sheet, missing layer 0, bad item/letter/text) stays with the host.
+  BALLOON: Object.freeze({
+    parse: isBalloonArgument,
+  }),
+  DATUMFEATURE: Object.freeze({
+    parse: isDatumFeatureArgument,
+  }),
+  GEOMTOL: Object.freeze({
+    parse: isGeomTolArgument,
+  }),
+  // `SURFACEFINISH <x> <y> <text>` / `HOLECALLOUT <x> <y> <text>`: the two
+  // callout placements that also take a paper text tail. Shapes mirror
+  // `drawing_arguments/symbols_argument.rs`; the host owns the sheet/layer/text
+  // refusals and their bounds.
+  SURFACEFINISH: Object.freeze({
+    parse: isSurfaceFinishArgument,
+  }),
+  HOLECALLOUT: Object.freeze({
+    parse: isHoleCalloutArgument,
+  }),
   // `DYNPROMPT [0|OFF|1|ON]`: the chrome-local near-cursor prompt switch. The
   // bare word toggles on the name-only funnel; the explicit system-variable
   // values are admitted here and answered by the local selector, never the router.
@@ -451,5 +475,104 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // same `interaction.dynMode` preference the Options dialog/file carries.
   DYNMODE: Object.freeze({
     parse: (argument: string) => ['0', '1', '2', '3'].includes(argument.trim()),
+  }),
+  /**
+   * `SLOT <x1> <y1> <x2> <y2> <width>`: the mechanical sketch slot. Exactly
+   * five finite decimals and a strictly positive width; the two centreline
+   * endpoints are the host's geometry input. Appended last so no shipped row
+   * moves.
+   */
+  SLOT: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 5 && parts.every(isSignedDecimal) && isPositiveDecimal(parts[4]);
+    },
+  }),
+  /**
+   * `MIRROR3D X|Y|Z`: reflect the selection across a world coordinate plane.
+   * One axis word, case-insensitive.
+   */
+  MIRROR3D: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 1 && ['X', 'Y', 'Z'].includes(parts[0].toUpperCase());
+    },
+  }),
+  /**
+   * `ROTATE3D X|Y|Z <degrees>`: rotate the selection about a world axis. One
+   * axis word plus one finite signed decimal; every other arity is refused.
+   */
+  ROTATE3D: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2
+        && ['X', 'Y', 'Z'].includes(parts[0].toUpperCase())
+        && isSignedDecimal(parts[1]);
+    },
+  }),
+  /**
+   * `FEATUREDELETE <order>`: delete one feature-history entry by its
+   * non-negative order. One unsigned integer token; the host owns whether that
+   * order exists. Appended last so no shipped row moves.
+   */
+  FEATUREDELETE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 1 && /^[0-9]+$/.test(parts[0]);
+    },
+  }),
+  /**
+   * `FEATUREREORDER <order> <new_order>`: move one feature-history entry to a new
+   * order. Two unsigned integer tokens naming **distinct** positions; equal
+   * values are refused locally, the rest is the host's history reordering. The
+   * comparison is numeric, so `01` and `1` are the same order. Appended last so
+   * no shipped row moves.
+   */
+  FEATUREREORDER: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length !== 2) return false;
+      // Compare as canonical digit strings (leading zeros trimmed) so `01` and
+      // `1` are the same order without letting a value too large for a JS number
+      // look equal to another large value.
+      const from = parts[0].replace(/^0+(?=[0-9])/, '');
+      const to = parts[1].replace(/^0+(?=[0-9])/, '');
+      return /^[0-9]+$/.test(from) && /^[0-9]+$/.test(to) && from !== to;
+    },
+  }),
+  /**
+   * `WELDCUTLIST <x> <y>`, `SHEETLIST <x> <y>` and `MATLIST <x> <y>`: the three
+   * drawing-table placements at a finite paper coordinate. Same shape for all
+   * three selectors, which the host answers separately.
+   */
+  WELDCUTLIST: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && parts.every(isSignedDecimal);
+    },
+  }),
+  SHEETLIST: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && parts.every(isSignedDecimal);
+    },
+  }),
+  MATLIST: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && parts.every(isSignedDecimal);
+    },
+  }),
+  /**
+   * `BOMEXPORT <path.csv>`: export the active sheet BOM to a CSV file. The whole
+   * trimmed tail is the path (it may contain spaces); the host owns the write.
+   */
+  BOMEXPORT: Object.freeze({
+    parse: (argument: string) => {
+      const path = argument.trim();
+      if (path === '') return false;
+      if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+      return path.toLowerCase().endsWith('.csv');
+    },
   }),
 });

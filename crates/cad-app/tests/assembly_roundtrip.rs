@@ -22,6 +22,8 @@ mod assembly_roundtrip_a_parallel_mate_copies_the_first_components_x;
 mod assembly_roundtrip_an_angle_mate_rotates_the_second_component;
 #[path = "assembly_roundtrip/assembly_roundtrip_member.rs"]
 mod assembly_roundtrip_member;
+#[path = "assembly_roundtrip/assembly_roundtrip_perpendicular_and_lock_mates.rs"]
+mod assembly_roundtrip_perpendicular_and_lock_mates;
 pub(crate) use assembly_roundtrip_a_parallel_mate_copies_the_first_components_x::{
     a_parallel_mate_copies_the_first_components_x_axis_and_persists,
     distance_payload_validation_and_duplicate_dedupe,
@@ -37,4 +39,9 @@ pub(crate) use assembly_roundtrip_member::{
     a_repeated_mate_is_not_duplicated_and_delmate_refuses_without_a_selection, database,
     database_with, insert, insert_component_resolves_a_named_block_or_the_first_block, insertion,
     mate, mate_spec, member, rotated_insert, selection, x_axis,
+};
+pub(crate) use assembly_roundtrip_perpendicular_and_lock_mates::{
+    a_lock_mate_records_the_row_without_moving_the_component,
+    a_perpendicular_mate_rotates_the_second_component_ninety_degrees_and_persists,
+    perpendicular_and_lock_refuse_a_value,
 };

@@ -1,0 +1,429 @@
+//! Static paper tables derived from stored rows: `WELDCUTLIST`, `SHEETLIST`
+//! and `MATLIST`.
+//!
+//! Each command writes a grid of ordinary paper LINEs + TEXT cells at the typed
+//! bottom-left coordinate, on layer 0, in one transaction / one undo step. The
+//! rows are **derived**, never a second model:
+//!
+//! * `WELDCUTLIST` uses [`crate::weldment_cut_rows`] (profile/section, summed
+//!   source-line length, member count);
+//! * `SHEETLIST` lists `drawing.layouts()` (1-based index, name, entity count);
+//! * `MATLIST` lists `drawing.materials().iter()` (name, colour, transparency).
+//!
+//! Every entity of one command shares a single `draw_order` value
+//! ([`WELD_CUTLIST_ORDER`] 900, [`SHEET_LIST_ORDER`] 910, [`MAT_LIST_ORDER`]
+//! 920), so a re-run deletes exactly its own previous table on the active sheet
+//! and never touches the BOM band (`>= 1000`), notes (`800`) or symbols (`810`).
+//! The three bands are disjoint, so one table command cannot delete another.
+//!
+//! Refusals happen before the transaction: a non-paper active space
+//! (`drawing.no_sheet`), non-finite coordinates (`drawing.tables.coordinates`),
+//! an empty source (`drawing.tables.no_weldment` / `.no_sheets` /
+//! `.no_materials`), too many rows (`drawing.tables.cap`) and a table wider than
+//! the sheet budget (`drawing.tables.width`).
+
+use crate::app_drawing::next_transaction_id;
+use crate::*;
+
+use cad_db::{DbEntity, DrawingDatabase};
+use cad_domain::{
+    EntityId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, StyleId, TextAlignH,
+    TextAlignV, TextLineSpacing, DEFAULT_TEXT_WIDTH_FACTOR,
+};
+use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
+
+/// The draw-order value every row of the weldment cut-list table carries.
+pub(crate) const WELD_CUTLIST_ORDER: i64 = 900;
+/// The draw-order value every row of the sheet-list table carries.
+pub(crate) const SHEET_LIST_ORDER: i64 = 910;
+/// The draw-order value every row of the material-list table carries.
+pub(crate) const MAT_LIST_ORDER: i64 = 920;
+
+const ROW_H: f64 = 8.0;
+const TEXT_H: f64 = 3.5;
+const PAD: f64 = 1.2;
+const MAX_ROWS: usize = 24;
+const MAX_WIDTH: f64 = 400.0;
+
+fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
+    CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+fn line(id: EntityId, layout: LayoutId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
+    DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: "AcDbLine".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer: LayerId(0),
+        space: SpaceId::Paper(layout),
+        geometry: SemanticGeometry::Line {
+            start: Point3 {
+                x: a.0,
+                y: a.1,
+                z: 0.0,
+            },
+            end: Point3 {
+                x: b.0,
+                y: b.1,
+                z: 0.0,
+            },
+        },
+        draw_order: order,
+    }
+}
+
+fn text(
+    id: EntityId,
+    layout: LayoutId,
+    position: (f64, f64),
+    value: String,
+    order: i64,
+) -> DbEntity {
+    DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: "AcDbText".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer: LayerId(0),
+        space: SpaceId::Paper(layout),
+        geometry: SemanticGeometry::Text {
+            text: value,
+            position: Point3 {
+                x: position.0,
+                y: position.1,
+                z: 0.0,
+            },
+            style: StyleId(0),
+            height: TEXT_H,
+            rotation: 0.0,
+            font: None,
+            h_align: TextAlignH::Left,
+            v_align: TextAlignV::Bottom,
+            wrap_width: None,
+            width_factor: DEFAULT_TEXT_WIDTH_FACTOR,
+            line_spacing: TextLineSpacing::default(),
+            mirrored: false,
+        },
+        draw_order: order,
+    }
+}
+
+/// The previous table entities of one command on `layout`.
+fn previous(drawing: &DrawingDatabase, layout: LayoutId, order: i64) -> Vec<DbEntity> {
+    drawing
+        .layout_entities(layout)
+        .into_iter()
+        .filter(|entity| entity.draw_order == order)
+        .cloned()
+        .collect()
+}
+
+/// Render one grid and its cells; every entity carries `order`.
+fn render_table(
+    candidate: &mut DrawingDatabase,
+    layout: LayoutId,
+    origin: (f64, f64),
+    order: i64,
+    widths: &[f64],
+    headers: &[&str],
+    rows: &[Vec<String>],
+) -> Vec<DbEntity> {
+    let mut entities: Vec<DbEntity> = Vec::new();
+    let total: f64 = widths.iter().sum();
+    let row_count = rows.len() as f64 + 1.0;
+    let top = origin.1 + row_count * ROW_H;
+    let mut xs = vec![origin.0];
+    for width in widths {
+        xs.push(xs.last().copied().unwrap_or(origin.0) + width);
+    }
+    let mut push_line = |candidate: &mut DrawingDatabase, a: (f64, f64), b: (f64, f64)| {
+        let id = candidate.allocate_entity_id();
+        entities.push(line(id, layout, a, b, order));
+    };
+    push_line(
+        candidate,
+        (origin.0, origin.1),
+        (origin.0 + total, origin.1),
+    );
+    push_line(candidate, (origin.0, top), (origin.0 + total, top));
+    push_line(
+        candidate,
+        (origin.0, origin.1 + (row_count - 1.0) * ROW_H),
+        (origin.0 + total, origin.1 + (row_count - 1.0) * ROW_H),
+    );
+    for x in &xs {
+        push_line(candidate, (*x, origin.1), (*x, top));
+    }
+    drop(push_line);
+    for (column, header) in headers.iter().enumerate() {
+        let id = candidate.allocate_entity_id();
+        entities.push(text(
+            id,
+            layout,
+            (xs[column] + PAD, origin.1 + (row_count - 1.0) * ROW_H + PAD),
+            (*header).to_string(),
+            order,
+        ));
+    }
+    for (index, row) in rows.iter().enumerate() {
+        let y = origin.1 + (rows.len() - 1 - index) as f64 * ROW_H;
+        for (column, value) in row.iter().enumerate() {
+            let id = candidate.allocate_entity_id();
+            entities.push(text(
+                id,
+                layout,
+                (xs[column] + PAD, y + PAD),
+                value.clone(),
+                order,
+            ));
+        }
+    }
+    entities
+}
+
+/// Validate the shared coordinates and row/width budgets.
+fn check_table(input: crate::PaperTableInput, rows: usize, total_width: f64) -> CadResult<()> {
+    if !(input.x.is_finite() && input.y.is_finite()) {
+        return Err(invalid(
+            "drawing.tables.coordinates",
+            "the paper coordinates must be finite",
+        ));
+    }
+    if rows > MAX_ROWS {
+        return Err(invalid(
+            "drawing.tables.cap",
+            format!("the table has {rows} rows; it is capped at {MAX_ROWS}"),
+        ));
+    }
+    if total_width > MAX_WIDTH {
+        return Err(invalid(
+            "drawing.tables.width",
+            format!("the table is {total_width} mm, over the {MAX_WIDTH} mm budget"),
+        ));
+    }
+    Ok(())
+}
+
+/// Replace one command's table on the active sheet with `rows`.
+#[allow(clippy::too_many_arguments)]
+fn write_table(
+    app: &mut Application,
+    session: &SessionState,
+    command: &Command,
+    label: &str,
+    order: i64,
+    widths: &[f64],
+    headers: &[&str],
+    rows: &[Vec<String>],
+    input: crate::PaperTableInput,
+    empty_code: &str,
+    empty_detail: &str,
+) -> CadResult<CommandOutcome> {
+    let SpaceId::Paper(layout) = session.active_space else {
+        return Err(invalid(
+            "drawing.no_sheet",
+            format!("{label} writes a paper table on the active sheet"),
+        ));
+    };
+    if rows.is_empty() {
+        return Err(invalid(empty_code, empty_detail));
+    }
+    let total_width: f64 = widths.iter().sum();
+    check_table(input, rows.len(), total_width)?;
+    let document_id = command.document;
+    let drawing = app.drawing(document_id)?.clone();
+    let mut candidate = drawing;
+    let old = previous(&candidate, layout, order);
+    let new = render_table(
+        &mut candidate,
+        layout,
+        (input.x, input.y),
+        order,
+        widths,
+        headers,
+        rows,
+    );
+    let transaction = next_transaction_id();
+    let mut changes: Vec<(EntityId, Option<DbEntity>)> = Vec::new();
+    for entity in &old {
+        changes.push((entity.id, None));
+    }
+    for entity in &new {
+        changes.push((entity.id, Some(entity.clone())));
+    }
+    let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
+        label,
+        transaction,
+        &[],
+        changes,
+        &[],
+        &[],
+        &[],
+    )?;
+    let mut patches: Vec<DrawingPatch> = old
+        .iter()
+        .map(|entity| drawing_patch(entity.id, Some(entity.clone()), None))
+        .collect();
+    patches.extend(
+        new.iter()
+            .map(|entity| drawing_patch(entity.id, None, Some(entity.clone()))),
+    );
+    app.publish_candidate(
+        document_id,
+        candidate,
+        DrawingUndoRecord::entity_only(transaction, label, patches),
+    )?;
+    Ok(CommandOutcome {
+        objects: new.iter().map(|entity| ObjectId(entity.id.0)).collect(),
+        changes: Some(Arc::new(change_set)),
+        diagnostics: vec![Diagnostic {
+            object: None,
+            code: "drawing.tables.written".into(),
+            message: format!(
+                "{label}: wrote {} row(s) on layout {} at ({:.3}, {:.3})",
+                rows.len(),
+                layout.0,
+                input.x,
+                input.y
+            ),
+        }],
+        measurement: None,
+        point_report: None,
+    })
+}
+
+impl Application {
+    /// `WELDCUTLIST <x> <y>`: one static paper cut-list table.
+    pub(crate) fn weld_cut_list(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::WeldCutList(input) => *input,
+            _ => {
+                return Err(invalid(
+                    "drawing.tables_payload",
+                    "WELDCUTLIST takes a PaperTableInput { x, y } payload",
+                ))
+            }
+        };
+        let drawing = self.drawing(command.document)?.clone();
+        let rows = crate::weldment_cut_rows(&session.weldment_members, &drawing)
+            .into_iter()
+            .enumerate()
+            .map(|(index, row)| {
+                vec![
+                    (index + 1).to_string(),
+                    row.section,
+                    format!("{:.3}", row.length),
+                    row.quantity.to_string(),
+                ]
+            })
+            .collect::<Vec<_>>();
+        write_table(
+            self,
+            session,
+            command,
+            "WELDCUTLIST",
+            WELD_CUTLIST_ORDER,
+            &[12.0, 45.0, 25.0, 15.0],
+            &["ITEM", "SECTION", "LENGTH", "QTY"],
+            &rows,
+            input,
+            "drawing.tables.no_weldment",
+            "the document has no weldment member to list",
+        )
+    }
+
+    /// `SHEETLIST <x> <y>`: one static paper sheet index.
+    pub(crate) fn sheet_list(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::SheetList(input) => *input,
+            _ => {
+                return Err(invalid(
+                    "drawing.tables_payload",
+                    "SHEETLIST takes a PaperTableInput { x, y } payload",
+                ))
+            }
+        };
+        let drawing = self.drawing(command.document)?.clone();
+        let rows = drawing
+            .layouts()
+            .enumerate()
+            .map(|(index, layout)| {
+                vec![
+                    (index + 1).to_string(),
+                    layout.name.clone(),
+                    drawing.layout_entities(layout.id).len().to_string(),
+                ]
+            })
+            .collect::<Vec<_>>();
+        write_table(
+            self,
+            session,
+            command,
+            "SHEETLIST",
+            SHEET_LIST_ORDER,
+            &[15.0, 60.0, 20.0],
+            &["SHEET", "NAME", "ENTITIES"],
+            &rows,
+            input,
+            "drawing.tables.no_sheets",
+            "the document has no paper layout to list",
+        )
+    }
+
+    /// `MATLIST <x> <y>`: one static paper material list.
+    pub(crate) fn material_list(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::MatList(input) => *input,
+            _ => {
+                return Err(invalid(
+                    "drawing.tables_payload",
+                    "MATLIST takes a PaperTableInput { x, y } payload",
+                ))
+            }
+        };
+        let drawing = self.drawing(command.document)?.clone();
+        let rows = drawing
+            .materials()
+            .iter()
+            .map(|material| {
+                vec![
+                    material.name.clone(),
+                    cad_domain::material::color_hex(material.color),
+                    format!("{:.0}%", material.transparency * 100.0),
+                ]
+            })
+            .collect::<Vec<_>>();
+        write_table(
+            self,
+            session,
+            command,
+            "MATLIST",
+            MAT_LIST_ORDER,
+            &[55.0, 20.0, 25.0],
+            &["MATERIAL", "COLOR", "TRANSPARENCY"],
+            &rows,
+            input,
+            "drawing.tables.no_materials",
+            "the document has no material row to list",
+        )
+    }
+}

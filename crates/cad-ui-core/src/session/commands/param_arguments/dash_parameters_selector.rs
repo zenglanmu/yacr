@@ -38,6 +38,17 @@ pub enum DashParametersOps {
     /// `CONFIG [<name>]`: activate one configuration, or the base table with no
     /// name. Runtime evaluation mode, not a parameter-table edit.
     Config { name: Option<String> },
+    /// `CONFIGNEW <name> [PARENT <parent>]`: add one empty named configuration.
+    /// This is a stored table edit, not a runtime mode.
+    ConfigCreate {
+        name: String,
+        parent: Option<String>,
+    },
+    /// `CONFIGRENAME <name> <new-name>`: rename one stored configuration and
+    /// every child that names it as its parent.
+    ConfigRename { name: String, next: String },
+    /// `CONFIGDELETE <name>`: remove one stored configuration.
+    ConfigDelete { name: String },
 }
 /// A refusal carrying one stable `param.*` marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,7 +93,8 @@ pub fn parse_dash_parameters_argument(
     let text = argument.trim();
     if text.is_empty() {
         return Err(ParamArgumentError::invalid(
-            "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME, DELETE or CONFIG",
+            "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME, DELETE, CONFIG, \
+             CONFIGNEW, CONFIGRENAME or CONFIGDELETE",
         ));
     }
     let (keyword, rest) = take_token(text)
@@ -145,6 +157,31 @@ pub fn parse_dash_parameters_argument(
         "CONFIG" => Ok(DashParametersOps::Config {
             name: Some(take_name(rest)?),
         }),
+        "CONFIGNEW" => parse_config_create(rest),
+        "CONFIGRENAME" => {
+            let (name, rest) = take_token(rest).ok_or_else(|| {
+                ParamArgumentError::invalid("CONFIGRENAME needs a name and a new name")
+            })?;
+            let (next, rest) = take_token(rest).ok_or_else(|| {
+                ParamArgumentError::invalid("CONFIGRENAME needs a new name after the old name")
+            })?;
+            if !rest.trim().is_empty() {
+                return Err(ParamArgumentError::invalid(
+                    "CONFIGRENAME takes exactly two names",
+                ));
+            }
+            Ok(DashParametersOps::ConfigRename { name, next })
+        }
+        "CONFIGDELETE" => {
+            let (name, rest) = take_token(rest)
+                .ok_or_else(|| ParamArgumentError::invalid("CONFIGDELETE needs a name"))?;
+            if !rest.trim().is_empty() {
+                return Err(ParamArgumentError::invalid(
+                    "CONFIGDELETE takes exactly one name",
+                ));
+            }
+            Ok(DashParametersOps::ConfigDelete { name })
+        }
         "DELETE" | "D" => {
             let (target, rest) = take_token(rest)
                 .ok_or_else(|| ParamArgumentError::invalid("DELETE needs a target"))?;
@@ -158,17 +195,45 @@ pub fn parse_dash_parameters_argument(
             })
         }
         other => Err(ParamArgumentError::invalid(format!(
-            "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME, DELETE or CONFIG)"
+            "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME, DELETE, CONFIG, \
+             CONFIGNEW, CONFIGRENAME or CONFIGDELETE)"
         ))),
     }
+}
+/// `CONFIGNEW <name> [PARENT <parent>]`.
+fn parse_config_create(rest: &str) -> Result<DashParametersOps, ParamArgumentError> {
+    let (name, rest) =
+        take_token(rest).ok_or_else(|| ParamArgumentError::invalid("CONFIGNEW needs a name"))?;
+    if rest.trim().is_empty() {
+        return Ok(DashParametersOps::ConfigCreate { name, parent: None });
+    }
+    let (keyword, rest) =
+        take_token(rest).ok_or_else(|| ParamArgumentError::invalid("CONFIGNEW needs a name"))?;
+    if !keyword.eq_ignore_ascii_case("PARENT") {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGNEW takes one name and an optional PARENT <parent>",
+        ));
+    }
+    let (parent, rest) = take_token(rest)
+        .ok_or_else(|| ParamArgumentError::invalid("CONFIGNEW PARENT needs a parent name"))?;
+    if !rest.trim().is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGNEW takes one name and an optional PARENT <parent>",
+        ));
+    }
+    Ok(DashParametersOps::ConfigCreate {
+        name,
+        parent: Some(parent),
+    })
 }
 /// The stable refusal for a `-PARAMETERS` argument outside the grammar.
 pub fn invalid_dash_parameters_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (-PARAMETERS takes ?/LIST or one option: \
          NEW <name> <length|number|angle> <expr>, SET <target> <expr>, RENAME <target> <name>, \
-         DELETE <target> or CONFIG [<name>]; <target> is an exact name or a sequence and <expr> is \
-         a number or an arithmetic expression over parameter names)",
+         DELETE <target>, CONFIG [<name>], CONFIGNEW <name> [PARENT <parent>], \
+         CONFIGRENAME <name> <new-name> or CONFIGDELETE <name>; <target> is an exact name or a \
+         sequence and <expr> is a number or an arithmetic expression over parameter names)",
         text.trim()
     )
 }

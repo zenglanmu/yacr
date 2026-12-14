@@ -38,6 +38,7 @@ mod display_arguments;
 mod dist_arguments;
 mod document_archive;
 mod draw2_arguments;
+mod draw3_arguments;
 mod drawing_arguments;
 mod edge_color_arguments;
 pub mod events;
@@ -83,6 +84,7 @@ mod select_entities;
 mod select_filter;
 mod settings;
 // SHAPE/MINSERT/ADDSELECTED typed dispatch (grammar in `commands::shape_block`).
+mod bom_export;
 mod paint_arguments;
 mod protractor_arguments;
 mod scene_arguments;

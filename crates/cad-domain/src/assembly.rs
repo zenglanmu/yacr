@@ -26,6 +26,13 @@ pub enum MateKind {
     /// For a face/edge mate it is the angle between the two normals/directions.
     /// The value is in degrees and lies in `[0, 180]`.
     Angle,
+    /// The second component's local X axis sits at 90° from the first's; for a
+    /// face/edge mate it is the 90° normal/direction relation. Carries no scalar
+    /// and accepts the same reference shapes as [`MateKind::Angle`].
+    Perpendicular,
+    /// Records the relation without moving either component. Whole components
+    /// only: a face/edge lock is refused by name (`assembly.mate.lock_reference`).
+    Lock,
 }
 
 impl MateKind {
@@ -35,6 +42,8 @@ impl MateKind {
             Self::Distance => "distance",
             Self::Parallel => "parallel",
             Self::Angle => "angle",
+            Self::Perpendicular => "perpendicular",
+            Self::Lock => "lock",
         }
     }
 }
@@ -120,6 +129,11 @@ impl MateTable {
                     "assembly.mate.sub_element: row {index} needs two non-empty sub-element keys"
                 ));
             }
+            if row.kind == MateKind::Lock && !row.sub_elements.is_empty() {
+                return Err(format!(
+                    "assembly.mate.lock_reference: row {index} is a lock mate with a face/edge reference"
+                ));
+            }
             match (row.kind, row.value) {
                 (MateKind::Distance, Some(value)) if value.is_finite() && value >= 0.0 => {}
                 (MateKind::Distance, Some(_)) => {
@@ -198,6 +212,8 @@ mod tests {
         assert_eq!(MateKind::Distance.token(), "distance");
         assert_eq!(MateKind::Parallel.token(), "parallel");
         assert_eq!(MateKind::Angle.token(), "angle");
+        assert_eq!(MateKind::Perpendicular.token(), "perpendicular");
+        assert_eq!(MateKind::Lock.token(), "lock");
     }
 
     #[test]
@@ -236,6 +252,40 @@ mod tests {
         let error = MateTable::from_rows(vec![row(MateKind::Parallel, Some(3.0))])
             .expect_err("parallel cannot carry a value");
         assert!(error.contains("assembly.mate.value"), "{error}");
+    }
+
+    #[test]
+    fn perpendicular_and_lock_are_orientation_mates_without_a_scalar() {
+        for kind in [MateKind::Perpendicular, MateKind::Lock] {
+            assert!(
+                MateTable::from_rows(vec![row(kind, None)]).is_ok(),
+                "{kind:?}"
+            );
+            let error = MateTable::from_rows(vec![row(kind, Some(90.0))])
+                .expect_err("an orientation mate cannot carry a value");
+            assert!(error.contains("assembly.mate.value"), "{kind:?}: {error}");
+        }
+        for (kind, token) in [
+            (MateKind::Perpendicular, "perpendicular"),
+            (MateKind::Lock, "lock"),
+        ] {
+            let json = serde_json::to_value(row(kind, None)).expect("row json");
+            assert_eq!(json["kind"], token);
+        }
+    }
+
+    #[test]
+    fn a_lock_row_refuses_face_and_edge_references_by_name() {
+        let mut lock = row(MateKind::Lock, None);
+        lock.sub_elements = vec![Some("brep:face:0/2".into()), Some("brep:face:0/0".into())];
+        let error =
+            MateTable::from_rows(vec![lock]).expect_err("a lock mate is whole-component only");
+        assert!(error.contains("assembly.mate.lock_reference"), "{error}");
+
+        let mut perpendicular = row(MateKind::Perpendicular, None);
+        perpendicular.sub_elements =
+            vec![Some("brep:face:0/2".into()), Some("brep:face:0/0".into())];
+        assert!(MateTable::from_rows(vec![perpendicular]).is_ok());
     }
 
     #[test]

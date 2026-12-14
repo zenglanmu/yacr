@@ -367,3 +367,68 @@ pub(crate) fn parse_expression_builds_the_domain_tree_with_precedence() {
         }
     );
 }
+
+// ---------------------------------------------------------------------------
+// `-PARAMETERS CONFIGNEW|CONFIGRENAME|CONFIGDELETE` (stored table edits).
+// ---------------------------------------------------------------------------
+#[test]
+pub(crate) fn the_configuration_management_grammar_parses_names_and_parents() {
+    assert_eq!(
+        parse_dash_parameters_argument("CONFIGNEW wall", names).expect("CONFIGNEW"),
+        DashParametersOps::ConfigCreate {
+            name: "wall".into(),
+            parent: None,
+        }
+    );
+    assert_eq!(
+        parse_dash_parameters_argument("confignew \"Wide wall\" PARENT \"Base wall\"", names)
+            .expect("CONFIGNEW parent"),
+        DashParametersOps::ConfigCreate {
+            name: "Wide wall".into(),
+            parent: Some("Base wall".into()),
+        }
+    );
+    assert_eq!(
+        parse_dash_parameters_argument("CONFIGRENAME \"Wide wall\" \"Wider wall\"", names)
+            .expect("CONFIGRENAME"),
+        DashParametersOps::ConfigRename {
+            name: "Wide wall".into(),
+            next: "Wider wall".into(),
+        }
+    );
+    assert_eq!(
+        parse_dash_parameters_argument("configdelete wall", names).expect("CONFIGDELETE"),
+        DashParametersOps::ConfigDelete {
+            name: "wall".into(),
+        }
+    );
+}
+
+#[test]
+pub(crate) fn the_configuration_management_grammar_refuses_missing_and_extra_operands() {
+    for refused in [
+        "CONFIGNEW",
+        "CONFIGNEW wall PARENT",
+        "CONFIGNEW wall PARENT base extra",
+        "CONFIGNEW wall extra",
+        "CONFIGRENAME",
+        "CONFIGRENAME wall",
+        "CONFIGRENAME wall next extra",
+        "CONFIGDELETE",
+        "CONFIGDELETE wall extra",
+    ] {
+        assert!(
+            parse_dash_parameters_argument(refused, names).is_err(),
+            "{refused:?} must be refused"
+        );
+    }
+}
+
+#[test]
+pub(crate) fn the_unknown_option_reason_lists_the_configuration_forms() {
+    let reason = invalid_dash_parameters_argument_reason("FROB wall");
+    assert!(reason.contains("unsupported CAD command"), "{reason}");
+    for form in ["CONFIGNEW", "CONFIGRENAME", "CONFIGDELETE"] {
+        assert!(reason.contains(form), "{form} missing from {reason}");
+    }
+}

@@ -1,0 +1,96 @@
+// The mechanical domain's usable-entrypoint budget.
+//
+// A mechanical row is usable only when it carries a real dispatch token
+// (command / shell action / standard view) and no `pendingKey`. This test pins
+// the user-facing target of at least 100 distinct real command entrypoints and
+// checks that every command the band/menu/heads-up surface exposes is admitted
+// in the mechanical application domain (or belongs to the shared base).
+//
+// It intentionally counts **distinct commands**, not rows: the same command can
+// appear in the ribbon, the menu and the contextual toolbar without becoming
+// three capabilities. Pending placeholders are excluded by construction.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
+import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
+import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
+import { commandOwnerDomains } from '../src/commands/command-domains.ts';
+import type { RibbonItem } from '../src/ribbon/ribbon-model.ts';
+
+/** The user-facing target: at least this many distinct real commands. */
+const MINIMUM_REAL_COMMANDS = 100;
+
+/**
+ * Commands the assembly/drawing/weldment surfaces dispatch that predate the
+ * display catalog (mirrored in `mechanical-domain.test.ts`). They are real host
+ * commands, not display-only rows; the catalog is a presentation table.
+ */
+const PRE_CATALOG_COMMANDS = [
+  'CUTCLIP', 'COPYCLIP', 'PASTECLIP',
+  'MAKEDRAWING', 'NEWSHEET', 'DRAWVIEW', 'DRAWBOM', 'BOMROLLUP',
+  'DRAWMODELITEMS', 'DRAWSMARTDIM', 'WELDSYMBOL', 'DATUMPLANE', 'DATUMAXIS',
+  'SECTIONPROPS', 'INTERFERENCECHECK', 'DRAFTCHECK', 'THICKEN', 'LOFT',
+] as const;
+
+/** Every command name the mechanical surfaces may legally dispatch. */
+function knownCommandNames(): ReadonlySet<string> {
+  const known = new Set<string>(COMMAND_CATALOG.map(command => command.id));
+  for (const name of PRE_CATALOG_COMMANDS) known.add(name);
+  for (const name of LOCAL_CHROME_COMMANDS) known.add(name);
+  return known;
+}
+
+function usableItems(): readonly RibbonItem[] {
+  return [
+    ...MECHANICAL_RIBBON_TABS.flatMap(tab => tab.panels.flatMap(panel => [...panel.items])),
+    ...MECHANICAL_MENU.flatMap(tab => tab.panels.flatMap(panel => [...panel.items])),
+    ...MECHANICAL_HEADSUP_ITEMS,
+  ].filter(item => item.pendingKey === undefined);
+}
+
+test('mechanical exposes at least 100 distinct real command entrypoints', () => {
+  const known = knownCommandNames();
+  const commands = new Set<string>();
+  const unknown: string[] = [];
+  for (const item of usableItems()) {
+    if (typeof item.command !== 'string' || item.command === '') continue;
+    commands.add(item.command);
+    const base = item.command.split(/\s+/)[0];
+    if (!known.has(item.command) && !known.has(base)) unknown.push(item.command);
+  }
+  assert.deepEqual(unknown, [], 'every surfaced command must be a real known command');
+  assert.ok(
+    commands.size >= MINIMUM_REAL_COMMANDS,
+    `only ${commands.size} distinct real commands; the target is ${MINIMUM_REAL_COMMANDS}`,
+  );
+});
+
+test('every surfaced command is admitted in the mechanical domain', () => {
+  for (const item of usableItems()) {
+    if (typeof item.command !== 'string' || item.command === '') continue;
+    const owners = commandOwnerDomains(item.command);
+    assert.ok(
+      owners.length === 0 || owners.includes('mechanical'),
+      `${item.id}: ${item.command} is owned by ${owners.join(', ')} and refused in mechanical`,
+    );
+  }
+});
+
+test('every surfaced action and standard view is a known token', () => {
+  const actions = new Set<string>(Object.values(SHELL_ACTIONS));
+  for (const item of usableItems()) {
+    if (typeof item.action === 'string') {
+      assert.ok(actions.has(item.action), `${item.id}: unknown shell action ${item.action}`);
+    }
+    if (typeof item.standardView === 'string') {
+      assert.ok(
+        STANDARD_VIEW_KEYS.includes(item.standardView),
+        `${item.id}: unknown standard view ${item.standardView}`,
+      );
+    }
+  }
+});

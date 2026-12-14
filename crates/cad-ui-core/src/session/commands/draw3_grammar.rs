@@ -1,0 +1,107 @@
+//! Typed grammars for `SLOT` and the two world-axis 3D transforms.
+//!
+//! `SLOT <x1> <y1> <x2> <y2> <width>` creates one model-space obround;
+//! `MIRROR3D X|Y|Z` reflects the selection across a world plane and
+//! `ROTATE3D X|Y|Z <deg>` rotates it about a world axis through the origin.
+//! The command layer owns every semantic refusal (the width/point rules, the
+//! empty selection); this module only accepts or rejects the typed token shape.
+
+use cad_app::{Mirror3DInput, Rotate3DInput, SlotInput};
+use cad_domain::{Point3, WorldAxis};
+
+use super::parse_signed_decimal;
+
+fn tokens(argument: &str) -> Vec<&str> {
+    argument.split_whitespace().collect()
+}
+
+/// The `SLOT` selector.
+pub const SLOT_SELECTOR: &str = "SLOT";
+/// The `MIRROR3D` selector.
+pub const MIRROR3D_SELECTOR: &str = "MIRROR3D";
+/// The `ROTATE3D` selector.
+pub const ROTATE3D_SELECTOR: &str = "ROTATE3D";
+
+/// Parse one `X`/`Y`/`Z` axis token (case-insensitive).
+pub fn parse_world_axis(token: &str) -> Option<WorldAxis> {
+    match token.trim().to_ascii_uppercase().as_str() {
+        "X" => Some(WorldAxis::X),
+        "Y" => Some(WorldAxis::Y),
+        "Z" => Some(WorldAxis::Z),
+        _ => None,
+    }
+}
+
+/// `SLOT <x1> <y1> <x2> <y2> <width>`: exactly five finite decimals with a
+/// strictly positive width. Endpoint coincidence is the command's
+/// (`slot.degenerate`), not a grammar rule.
+pub fn parse_slot_argument(argument: &str) -> Option<SlotInput> {
+    let tokens = tokens(argument);
+    if tokens.len() != 5 {
+        return None;
+    }
+    let start = Point3 {
+        x: parse_signed_decimal(tokens[0])?,
+        y: parse_signed_decimal(tokens[1])?,
+        z: 0.0,
+    };
+    let end = Point3 {
+        x: parse_signed_decimal(tokens[2])?,
+        y: parse_signed_decimal(tokens[3])?,
+        z: 0.0,
+    };
+    let width = parse_signed_decimal(tokens[4])?;
+    (width > 0.0).then_some(SlotInput { start, end, width })
+}
+
+/// `MIRROR3D X|Y|Z`: exactly one world axis.
+pub fn parse_mirror3d_argument(argument: &str) -> Option<Mirror3DInput> {
+    let tokens = tokens(argument);
+    if tokens.len() != 1 {
+        return None;
+    }
+    Some(Mirror3DInput {
+        plane: parse_world_axis(tokens[0])?,
+    })
+}
+
+/// `ROTATE3D X|Y|Z <deg>`: one world axis plus a finite angle. The typed line
+/// uses the origin as the base point (`base = None`).
+pub fn parse_rotate3d_argument(argument: &str) -> Option<Rotate3DInput> {
+    let tokens = tokens(argument);
+    if tokens.len() != 2 {
+        return None;
+    }
+    Some(Rotate3DInput {
+        axis: parse_world_axis(tokens[0])?,
+        degrees: parse_signed_decimal(tokens[1])?,
+        base: None,
+    })
+}
+
+/// The stable rejection reason for a `SLOT` line outside the grammar.
+pub fn invalid_slot_argument_reason(text: &str) -> String {
+    format!(
+        "slot.argument: SLOT needs <x1> <y1> <x2> <y2> <width> with five finite numbers and \
+         width > 0, got `{}`; nothing was written",
+        text.trim()
+    )
+}
+
+/// The stable rejection reason for a `MIRROR3D` line outside the grammar.
+pub fn invalid_mirror3d_argument_reason(text: &str) -> String {
+    format!(
+        "mirror3d.axis_required: MIRROR3D takes exactly one of X, Y or Z, got `{}`; nothing was \
+         written",
+        text.trim()
+    )
+}
+
+/// The stable rejection reason for a `ROTATE3D` line outside the grammar.
+pub fn invalid_rotate3d_argument_reason(text: &str) -> String {
+    format!(
+        "rotate3d.argument: ROTATE3D needs <X|Y|Z> <degrees> with a finite angle, got `{}`; \
+         nothing was written",
+        text.trim()
+    )
+}

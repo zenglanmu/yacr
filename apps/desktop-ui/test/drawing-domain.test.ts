@@ -7,10 +7,17 @@ import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { DOMAIN_PROFILES } from '../src/domains/domains.ts';
 import {
+  bomClearCommand,
   bomColumnAddCommand,
   bomColumnDeleteCommand,
+  bomCopyCommand,
   bomDeleteCommand,
+  bomInsertCommand,
+  bomMoveDownCommand,
+  bomMoveUpCommand,
+  bomRenumberCommand,
   bomSetQuantityCommand,
+  bomSortCommand,
   bomTemplateApplyCommand,
   bomTemplateDeleteCommand,
   bomTemplateSaveCommand,
@@ -24,6 +31,8 @@ import { sectionViewCommand } from '../src/domains/drawing/section.ts';
 import { bomRollupCommand } from '../src/domains/drawing/bom.ts';
 import { detailViewCommand } from '../src/domains/drawing/detail.ts';
 import { drawNoteCommand } from '../src/domains/drawing/note.ts';
+import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
+import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 
 const DRAWING_TAB = MECHANICAL_RIBBON_TABS.find(tab => tab.id === 'mechanical.drawing');
 
@@ -45,14 +54,19 @@ test('the drawing tab exposes make-drawing and the derived BOM', () => {
   assert.equal(items().find(item => item.id === 'mechanical.bom_edit'), undefined);
   assert.ok(MECHANICAL_TRAY.some(panel => panel.kind === 'drawingBom'));
   for (const item of items()) {
-    if (item.pendingKey === undefined) assert.ok(typeof item.command === 'string', item.id);
+    // A chrome-local panel row (the View Palette, like the assembly mates list)
+    // carries a shell action instead of a command; every other live row is a
+    // real command spelling.
+    if (item.pendingKey === undefined) {
+      assert.ok(typeof item.command === 'string' || typeof item.action === 'string', item.id);
+    }
   }
 });
 
-test('the mechanical tray keeps the real sheet/field panels and pending palettes', () => {
+test('the mechanical tray keeps the real sheet/field panels, including the View Palette', () => {
   const drawingKinds = new Set([
     'drawingSheets', 'drawingFields', 'drawingSection', 'drawingDetail',
-    'drawingNote', 'drawingBom', 'pending',
+    'drawingNote', 'drawingBom', 'drawingViewPalette',
   ]);
   assert.deepEqual(
     MECHANICAL_TRAY.filter(panel => drawingKinds.has(panel.kind)).map(panel => [panel.id, panel.kind]),
@@ -63,7 +77,7 @@ test('the mechanical tray keeps the real sheet/field panels and pending palettes
       ['drawing.detail_panel', 'drawingDetail'],
       ['drawing.note_panel', 'drawingNote'],
       ['drawing.bom_panel', 'drawingBom'],
-      ['drawing.view_palette', 'pending'],
+      ['drawing.view_palette', 'drawingViewPalette'],
     ],
   );
   assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');
@@ -139,10 +153,102 @@ test('BOM roll-up command is the bare aggregate line', () => {
   assert.equal(bomRollupCommand(), 'BOMROLLUP');
 });
 
+test('BOM clear and renumber commands are the bare lines', () => {
+  assert.equal(bomClearCommand(), 'BOMCLEAR');
+  assert.equal(bomRenumberCommand(), 'BOMRENUMBER');
+});
+
+test('BOM row insert/copy/move/sort write lines are exact and bounded', () => {
+  assert.equal(bomInsertCommand('PART_A'), 'BOMINSERT PART_A');
+  assert.equal(bomInsertCommand('PART_A', 5), 'BOMINSERT PART_A 5');
+  assert.equal(bomInsertCommand('PART_A', '0'), 'BOMINSERT PART_A 0');
+  assert.equal(bomInsertCommand('PART A'), 'BOMINSERT "PART A"');
+  assert.equal(bomInsertCommand('  PART A  '), 'BOMINSERT "PART A"');
+  assert.equal(bomInsertCommand(''), null);
+  assert.equal(bomInsertCommand('   '), null);
+  assert.equal(bomInsertCommand('x'.repeat(129)), null);
+  assert.equal(bomInsertCommand('BAD\nPART'), null);
+  assert.equal(bomInsertCommand('QUOTED"PART'), null);
+  assert.equal(bomInsertCommand('PART_A', '-1'), null);
+  assert.equal(bomInsertCommand('PART_A', '1.5'), null);
+  assert.equal(bomCopyCommand(2), 'BOMCOPY 2');
+  assert.equal(bomCopyCommand(2, 3), 'BOMCOPY 2 3');
+  assert.equal(bomCopyCommand(2, '0'), 'BOMCOPY 2 0');
+  assert.equal(bomCopyCommand(0), null);
+  assert.equal(bomCopyCommand(-1), null);
+  assert.equal(bomCopyCommand(2, '-1'), null);
+  assert.equal(bomMoveUpCommand(2), 'BOMMOVEUP 2');
+  assert.equal(bomMoveDownCommand(2), 'BOMMOVEDOWN 2');
+  assert.equal(bomMoveUpCommand(0), null);
+  assert.equal(bomMoveDownCommand(-2), null);
+  assert.equal(bomSortCommand('PART'), 'BOMSORT PART');
+  assert.equal(bomSortCommand('QTY'), 'BOMSORT QTY');
+  assert.equal(bomSortCommand('NAME'), null);
+  assert.equal(bomSortCommand(''), null);
+});
+
 test('BOM template preset write lines are exact and bounded', () => {
   assert.equal(bomTemplateSaveCommand('WELD-STD'), 'BOMTEMPLATESAVE WELD-STD');
   assert.equal(bomTemplateApplyCommand('WELD-STD'), 'BOMTEMPLATEAPPLY WELD-STD');
   assert.equal(bomTemplateDeleteCommand('WELD-STD'), 'BOMTEMPLATEDELETE WELD-STD');
   assert.equal(bomTemplateSaveCommand('bad name'), null);
   assert.equal(bomTemplateSaveCommand(''), null);
+});
+
+test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () => {
+  const balloon = (text: string) => ARGUMENT_COMMANDS.BALLOON.parse(text);
+  assert.equal(balloon('3 35 200'), true);
+  assert.equal(balloon('1 -10 2.5'), true);
+  assert.equal(balloon('0 35 200'), false);
+  assert.equal(balloon('3 35'), false);
+  assert.equal(balloon('3 NaN 200'), false);
+  assert.equal(balloon('3 35 200 4'), false);
+  assert.equal(balloon('x 35 200'), false);
+
+  const datum = (text: string) => ARGUMENT_COMMANDS.DATUMFEATURE.parse(text);
+  assert.equal(datum('A 10 20'), true);
+  assert.equal(datum('12 0 0'), true);
+  assert.equal(datum('a 10 20'), false);
+  assert.equal(datum('ABC 10 20'), false);
+  assert.equal(datum('A 10'), false);
+  assert.equal(datum('A x 20'), false);
+
+  const geomtol = (text: string) => ARGUMENT_COMMANDS.GEOMTOL.parse(text);
+  assert.equal(geomtol('10 20 0.05'), true);
+  assert.equal(geomtol('10 20 flatness 0.05'), true);
+  assert.equal(geomtol('10 20'), false);
+  assert.equal(geomtol('x 20 flatness'), false);
+  assert.equal(geomtol('10 20   '), false);
+
+  const surface = (text: string) => ARGUMENT_COMMANDS.SURFACEFINISH.parse(text);
+  assert.equal(surface('10 20 Ra 3.2'), true);
+  assert.equal(surface('0 0 TWO  SPACES'), true);
+  assert.equal(surface('10 20'), false);
+  assert.equal(surface('x 20 Ra 3.2'), false);
+  assert.equal(surface('10 NaN Ra 3.2'), false);
+  assert.equal(surface('10 20   '), false);
+
+  const hole = (text: string) => ARGUMENT_COMMANDS.HOLECALLOUT.parse(text);
+  assert.equal(hole('10 20 2X 10 THRU'), true);
+  assert.equal(hole('0 0 M8x1.25'), true);
+  assert.equal(hole('10 20'), false);
+  assert.equal(hole('x 20 2X 10'), false);
+  assert.equal(hole('10 inf 2X 10'), false);
+  assert.equal(hole('10 20   '), false);
+});
+
+test('the paper annotation catalog rows name their i18n keys', () => {
+  for (const [id, labelKey, icon] of [
+    ['BALLOON', 'draw.kind.balloon', 'circle'],
+    ['DATUMFEATURE', 'draw.kind.datumfeature', 'axes'],
+    ['GEOMTOL', 'draw.kind.geomtol', 'check'],
+    ['SURFACEFINISH', 'draw.kind.surfacefinish', 'check'],
+    ['HOLECALLOUT', 'draw.kind.holecallout', 'pencil'],
+  ]) {
+    const row = COMMAND_CATALOG.find(command => command.id === id);
+    assert.ok(row, `${id} is catalogued`);
+    assert.equal(row.labelKey, labelKey);
+    assert.equal(row.icon, icon);
+    assert.equal(row.group, 'annotate');
+  }
 });

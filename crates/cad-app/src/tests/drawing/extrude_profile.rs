@@ -22,6 +22,10 @@ use super::solids::{p, unit_box};
 
 mod feature_edit;
 
+mod feature_delete;
+
+mod feature_reorder;
+
 mod feature_suppress;
 
 mod dimconstraint_angular_refuses_a_reflex_or_missin;

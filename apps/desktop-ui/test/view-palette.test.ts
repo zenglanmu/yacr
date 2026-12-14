@@ -1,0 +1,83 @@
+// The drawing View Palette tray panel contract.
+//
+// The panel is the mechanical drawing surface's standard-view inserter, modelled
+// on the reference's Task Pane View Palette. This build has no drag-placement
+// model, so a click dispatches the existing `DRAWVIEW` spelling and the host's
+// fixed layout decides the position. The source-view section mirrors the BIM
+// browser's command mapping over `cad_status.sourceSurfaces[]`: a restored named
+// view wins over a derived 2D view, and a row with neither stays informational.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { VIEW_PALETTE_ITEMS, sourceViewCommand } from '../src/domains/drawing/view-palette.ts';
+import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
+import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+
+/** One source-surface row with the host's wire defaults. */
+function sourceRow(overrides = {}) {
+  return {
+    id: 7,
+    kind: 'view',
+    name: 'Level 1',
+    number: null,
+    parent: null,
+    class: null,
+    is3d: false,
+    hasCamera: false,
+    source: 'rvt',
+    restore: null,
+    hasView: false,
+    ...overrides,
+  };
+}
+
+test('the palette lists exactly the six standard DRAWVIEW spellings', () => {
+  assert.deepEqual(
+    VIEW_PALETTE_ITEMS.map(item => item.command),
+    [
+      'DRAWVIEW FRONT',
+      'DRAWVIEW RIGHT',
+      'DRAWVIEW LEFT',
+      'DRAWVIEW BACK',
+      'DRAWVIEW BOTTOM',
+      'DRAWVIEW STANDARD',
+    ],
+  );
+  const ids = new Set();
+  for (const item of VIEW_PALETTE_ITEMS) {
+    assert.ok(typeof item.id === 'string' && item.id.length > 0, 'every row has an id');
+    assert.ok(typeof item.labelKey === 'string' && item.labelKey.length > 0, `${item.id}: labelKey`);
+    assert.ok(typeof item.icon === 'string' && item.icon.length > 0, `${item.id}: icon`);
+    assert.ok(!ids.has(item.id), `${item.id}: duplicate id`);
+    ids.add(item.id);
+  }
+});
+
+test('a source view row maps onto the command the BIM browser already uses', () => {
+  assert.equal(sourceViewCommand(sourceRow({ restore: 'Level 1' })), 'VIEW RESTORE Level 1');
+  // A row that restores a named view wins over its derived 2D view, exactly like
+  // the project browser's mapping.
+  assert.equal(
+    sourceViewCommand(sourceRow({ restore: 'Plan A', hasView: true })),
+    'VIEW RESTORE Plan A',
+  );
+  assert.equal(sourceViewCommand(sourceRow({ hasView: true })), 'VIEWSOURCE 7');
+  assert.equal(sourceViewCommand(sourceRow()), null);
+  assert.equal(sourceViewCommand(sourceRow({ hasCamera: true })), null);
+});
+
+test('the mechanical tray carries a live View Palette panel', () => {
+  const panel = MECHANICAL_TRAY.find(entry => entry.id === 'drawing.view_palette');
+  assert.ok(panel, 'the tray lists drawing.view_palette');
+  assert.equal(panel.kind, 'drawingViewPalette');
+  assert.equal(panel.pendingKey, undefined, 'the palette is no longer a pending placeholder');
+});
+
+test('the Insert > Model View menu row opens the View Palette panel', () => {
+  const items = MECHANICAL_MENU.flatMap(tab => tab.panels.flatMap(panel => [...panel.items]));
+  const item = items.find(entry => entry.id === 'mechanical.menu.model_view');
+  assert.ok(item, 'the Model View row exists');
+  assert.equal(item.action, SHELL_ACTIONS.viewPalette);
+  assert.equal(item.pendingKey, undefined, 'the row is no longer a pending placeholder');
+  assert.equal(item.command, undefined, 'the row must not invent a router command');
+});

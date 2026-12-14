@@ -119,6 +119,8 @@ impl ExtendedCommandId {
                 // ADR-0036: CHAMFEREDGE and PRESSPULL rewrite one exact body in
                 // place (one transaction / one undo step), so they are drawing
                 // writes too.
+                | Self::Mirror3D
+                | Self::Rotate3D
                 | Self::ChamferEdge
                 | Self::FilletEdge
                 | Self::Shell

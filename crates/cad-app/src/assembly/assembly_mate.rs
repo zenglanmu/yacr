@@ -6,7 +6,7 @@ use super::*;
 pub struct AssemblyMate {
     pub kind: MateKind,
     pub components: Vec<EntityId>,
-    /// Only [`MateKind::Distance`] carries a scalar.
+    /// Only [`MateKind::Distance`] and [`MateKind::Angle`] carry a scalar.
     pub value: Option<f64>,
     /// The two sub-element keys for a face/edge mate, or two `None` for a
     /// component-origin mate.
@@ -435,10 +435,15 @@ pub(crate) fn sub_element_delta(
             z: -first_normal.z,
         },
         MateKind::Coincident | MateKind::Parallel => first_normal,
-        MateKind::Distance => return None,
-        MateKind::Angle => {
-            let degrees = value.filter(|v| v.is_finite() && (0.0..=180.0).contains(v))?;
-            let target = direction_at_angle(first_normal, second_normal, degrees.to_radians())?;
+        MateKind::Distance | MateKind::Lock => return None,
+        MateKind::Angle | MateKind::Perpendicular => {
+            let radians = match kind {
+                MateKind::Angle => value
+                    .filter(|v| v.is_finite() && (0.0..=180.0).contains(v))?
+                    .to_radians(),
+                _ => std::f64::consts::FRAC_PI_2,
+            };
+            let target = direction_at_angle(first_normal, second_normal, radians)?;
             let rotation = rotation_between(second_normal, target)?;
             return Some(rotated_about(second_anchor, &rotation));
         }
@@ -533,6 +538,56 @@ mod tests {
             let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
             assert!((angle - degrees.to_radians()).abs() < 1e-9, "{degrees}");
         }
+    }
+
+    #[test]
+    fn a_face_perpendicular_mate_puts_the_second_normal_at_ninety_degrees() {
+        let first = MateRef::Face {
+            anchor: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        let second = MateRef::Face {
+            anchor: Point3 {
+                x: 2.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        let delta = sub_element_delta(MateKind::Perpendicular, None, first, second)
+            .expect("a perpendicular delta");
+        let rotated = apply_direction(&delta, ref_direction(second));
+        let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
+        assert!((angle - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_lock_sub_element_mate_contributes_no_delta() {
+        let face = MateRef::Face {
+            anchor: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        assert!(sub_element_delta(MateKind::Lock, None, face, face).is_none());
     }
 
     #[test]

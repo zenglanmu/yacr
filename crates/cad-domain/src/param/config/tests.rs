@@ -95,6 +95,72 @@ fn a_parent_cycle_is_refused_even_when_unused() {
 }
 
 #[test]
+fn renaming_a_config_renames_the_row_and_every_child_parent_link() {
+    let base = base();
+    let mut parent = config("parent");
+    parent.set_override(seq(1), Expr::num(4.0)).unwrap();
+    parent.suppress(seq(2));
+    let mut child = config("child");
+    child.parent = Some("parent".to_string());
+    let mut second = config("second");
+    second.parent = Some("parent".to_string());
+    let mut table = ParamConfigTable::new();
+    table.insert(parent).unwrap();
+    table.insert(child).unwrap();
+    table.insert(second).unwrap();
+
+    table.rename("parent", "renamed").unwrap();
+    assert!(table.get("parent").is_none());
+    let renamed = table.get("renamed").expect("the row moved");
+    assert_eq!(renamed.name, "renamed");
+    assert_eq!(
+        renamed.overrides,
+        BTreeMap::from([(seq(1), Expr::num(4.0))])
+    );
+    assert_eq!(renamed.suppressed, BTreeSet::from([seq(2)]));
+    for child in ["child", "second"] {
+        assert_eq!(
+            table.get(child).expect("child").parent.as_deref(),
+            Some("renamed"),
+            "{child} follows its parent's new name"
+        );
+    }
+    table
+        .validate(&base)
+        .expect("the renamed table still validates");
+}
+
+#[test]
+fn a_rename_refusal_leaves_the_table_exactly_as_it_was() {
+    let mut child = config("child");
+    child.parent = Some("parent".to_string());
+    let mut parent = config("parent");
+    parent.set_override(seq(1), Expr::num(4.0)).unwrap();
+    let mut table = ParamConfigTable::new();
+    table.insert(parent).unwrap();
+    table.insert(child).unwrap();
+    let before = table.clone();
+
+    let error = table.rename("parent", "child").unwrap_err();
+    assert_eq!(error.code(), super::super::PARAM_DUPLICATE_NAME);
+    assert_eq!(table, before, "a duplicate refusal writes nothing");
+
+    let error = table.rename("parent", "   ").unwrap_err();
+    assert_eq!(error.code(), super::super::PARAM_INVALID_VALUE);
+    assert_eq!(table, before, "an empty name writes nothing");
+
+    let error = table.rename("missing", "other").unwrap_err();
+    assert_eq!(error.code(), PARAM_UNKNOWN_CONFIG);
+    assert_eq!(table, before, "an unknown source writes nothing");
+
+    let mut unchanged = table.clone();
+    unchanged
+        .rename("parent", "parent")
+        .expect("renaming to the stored spelling is a no-op");
+    assert_eq!(unchanged, table, "a same-name rename writes nothing");
+}
+
+#[test]
 fn an_unknown_parent_or_configuration_is_refused() {
     let base = base();
     let mut configs = ParamConfigTable::new();

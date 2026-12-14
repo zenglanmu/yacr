@@ -3,12 +3,19 @@
 // The rows come from the host's existing `cad_mechanical_tree` projection
 // (`kind: "mate"`); this panel only lists them, selects their components through
 // the shared selection seam and deletes them through the shared DELMATE command.
+//
+// The mate-type rows come from `mate-types.ts`: exactly the four kinds this
+// build implements. Perpendicular/tangent/concentric/lock are stated as pending
+// text, never as buttons.
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
+import { selectionCount } from '../../cad/selection-wire.ts';
 import { readMechanicalTree } from '../mechanical/tree.ts';
 import { mateKindKey } from './mate-kind.ts';
+import { mateTypeCommands } from './mate-types.ts';
+import type { MateTypeCommand } from './mate-types.ts';
 import type { MechanicalRow } from '../mechanical/tree.ts';
 
 export function AssemblyMatesBody() {
@@ -16,6 +23,11 @@ export function AssemblyMatesBody() {
   const shell = useShell();
   const documentLabel = shell.status?.documentLabel ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
+  // The same rule the shortcut menu and command admission use: a mate needs
+  // exactly two selected components/faces/edges. The host still owns the
+  // authoritative refusal; this only keeps the panel from inviting a doomed
+  // command.
+  const ready = selectionCount(shell.status?.selection) === 2;
   const [mates, setMates] = useState<readonly MechanicalRow[]>([]);
   const [error, setError] = useState('');
   const [distance, setDistance] = useState('10');
@@ -72,6 +84,11 @@ export function AssemblyMatesBody() {
     }
     void apply(`MATE ANGLE ${value}`);
   };
+  const applyType = (row: MateTypeCommand) => {
+    if (row.value === 'distance') applyDistance();
+    else if (row.value === 'angle') applyAngle();
+    else void apply(row.command);
+  };
   const remove = async (row: MechanicalRow) => {
     setError('');
     try {
@@ -90,43 +107,49 @@ export function AssemblyMatesBody() {
       <div className="sw-tree__toolbar">
         <span className="sw-tree__count">{t('assembly.mates.count', { count: mates.length })}</span>
       </div>
+      <p className="assembly-mates__kind">{t('assembly.mates.kind')}</p>
       <div className="assembly-mates__apply">
-        <label className="assembly-mates__field">
-          <span>{t('assembly.mates.distance')}</span>
-          <input
-            type="number"
-            min={0}
-            step="any"
-            value={distance}
-            onChange={event => setDistance(event.currentTarget.value)}
-          />
-        </label>
-        <button type="button" className="assembly-mates__apply-button" onClick={applyDistance}>
-          {t('assembly.mates.apply_distance')}
-        </button>
-        <label className="assembly-mates__field">
-          <span>{t('assembly.mates.angle')}</span>
-          <input
-            type="number"
-            min={0}
-            max={180}
-            step="any"
-            value={angle}
-            onChange={event => setAngle(event.currentTarget.value)}
-          />
-        </label>
-        <button type="button" className="assembly-mates__apply-button" onClick={applyAngle}>
-          {t('assembly.mates.apply_angle')}
-        </button>
-        <button
-          type="button"
-          className="assembly-mates__apply-button"
-          onClick={() => void apply('MATE PARALLEL')}
-        >
-          {t('assembly.mates.apply_parallel')}
-        </button>
+        {mateTypeCommands().map(row => (
+          <React.Fragment key={row.id}>
+            {row.value === 'distance' ? (
+              <label className="assembly-mates__field">
+                <span>{t('assembly.mates.distance')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={distance}
+                  onChange={event => setDistance(event.currentTarget.value)}
+                />
+              </label>
+            ) : null}
+            {row.value === 'angle' ? (
+              <label className="assembly-mates__field">
+                <span>{t('assembly.mates.angle')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={180}
+                  step="any"
+                  value={angle}
+                  onChange={event => setAngle(event.currentTarget.value)}
+                />
+              </label>
+            ) : null}
+            <button
+              type="button"
+              className="assembly-mates__apply-button"
+              disabled={!ready}
+              onClick={() => applyType(row)}
+            >
+              {t(row.labelKey)}
+            </button>
+          </React.Fragment>
+        ))}
       </div>
+      {ready ? null : <p className="concept-panel__hint">{t('assembly.mates.selection_hint')}</p>}
       <p className="concept-panel__hint">{t('assembly.mates.hint')}</p>
+      <p className="concept-panel__hint">{t('assembly.mates.pending')}</p>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {mates.length === 0 ? <p className="concept-panel__hint">{t('assembly.mates.empty')}</p> : null}
       <ul className="sw-tree">

@@ -1,0 +1,699 @@
+//! `BALLOON`, `DATUMFEATURE`, `GEOMTOL`, `SURFACEFINISH` and `HOLECALLOUT`:
+//! five paper-space drawing annotations.
+//!
+//! Each command writes ordinary paper entities on layer 0 (paper millimetres)
+//! with `draw_order = 810`: notes are 800 and the BOM table owns `>= 1000`, so
+//! these markers sit between them. Because they are ordinary `SemanticGeometry`
+//! rows they persist in the `.ymodel`, render, select and undo exactly like any
+//! other drawing entity — no second model, no associative link, no leader arrow,
+//! no compound frame and no symbol library. Those are reported as NOT
+//! IMPLEMENTED in the diagnostic.
+//!
+//! * `BALLOON <item> <x> <y>` — one CIRCLE around the decimal item number.
+//! * `DATUMFEATURE <letter> <x> <y>` — one 6 mm square frame with the letter.
+//! * `GEOMTOL <x> <y> <text>` — one feature-control frame with the text; the
+//!   width follows the text length (2.4 mm/char, 4 mm minimum) and is 5 mm tall.
+//! * `SURFACEFINISH <x> <y> <text>` — one text plus an 8 mm underline tick.
+//! * `HOLECALLOUT <x> <y> <text>` — one text plus a short leader line.
+
+use crate::app_drawing::next_transaction_id;
+use crate::*;
+
+use cad_db::DbEntity;
+use cad_domain::{
+    EntityId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, TextAlignH,
+    TextAlignV, TextLineSpacing, TransactionId, DEFAULT_TEXT_WIDTH_FACTOR,
+};
+use cad_history::{drawing_patch, DrawingUndoRecord};
+
+/// The symbol run sits above notes (`800`) and below the BOM table (`1000`).
+const SYMBOL_ORDER: i64 = 810;
+/// The balloon/datum/feature-control text height on paper.
+const SYMBOL_TEXT_HEIGHT: f64 = 3.0;
+/// The balloon circle radius (paper millimetres).
+const BALLOON_RADIUS: f64 = 5.0;
+/// The datum-feature square side (paper millimetres).
+const DATUM_FRAME: f64 = 6.0;
+/// The feature-control frame height (paper millimetres).
+const GEOMTOL_HEIGHT: f64 = 5.0;
+/// The minimum feature-control frame width (paper millimetres).
+const GEOMTOL_MIN_WIDTH: f64 = 4.0;
+/// The width one feature-control text character contributes.
+const GEOMTOL_CHAR_WIDTH: f64 = 2.4;
+/// The feature-control text cap.
+const GEOMTOL_MAX_BYTES: usize = 128;
+/// The surface-finish text cap.
+const SURFACEFINISH_MAX_BYTES: usize = 64;
+/// The hole-callout text cap.
+const HOLECALLOUT_MAX_BYTES: usize = 128;
+/// The shared height of the two new paper annotations (millimetres).
+const CALLOUT_TEXT_HEIGHT: f64 = 3.5;
+/// The surface-finish underline length and its offset below the text origin.
+const SURFACEFINISH_UNDERLINE: f64 = 8.0;
+const SURFACEFINISH_UNDERLINE_DROP: f64 = 1.2;
+/// The hole-callout leader endpoint offset from the text origin.
+const HOLECALLOUT_LEADER_END: (f64, f64) = (12.0, 8.0);
+
+fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
+    CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+fn circle(id: EntityId, layout: LayoutId, x: f64, y: f64, radius: f64) -> DbEntity {
+    DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: "AcDbCircle".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer: LayerId(0),
+        space: SpaceId::Paper(layout),
+        geometry: SemanticGeometry::Circle {
+            center: Point3 { x, y, z: 0.0 },
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius,
+        },
+        draw_order: SYMBOL_ORDER,
+    }
+}
+
+fn line(id: EntityId, layout: LayoutId, start: (f64, f64), end: (f64, f64)) -> DbEntity {
+    DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: "AcDbLine".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer: LayerId(0),
+        space: SpaceId::Paper(layout),
+        geometry: SemanticGeometry::Line {
+            start: Point3 {
+                x: start.0,
+                y: start.1,
+                z: 0.0,
+            },
+            end: Point3 {
+                x: end.0,
+                y: end.1,
+                z: 0.0,
+            },
+        },
+        draw_order: SYMBOL_ORDER,
+    }
+}
+
+fn centered_text(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String) -> DbEntity {
+    text_at(id, layout, x, y, text, SYMBOL_TEXT_HEIGHT)
+}
+
+fn text_at(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String, height: f64) -> DbEntity {
+    DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: "AcDbText".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer: LayerId(0),
+        space: SpaceId::Paper(layout),
+        geometry: SemanticGeometry::Text {
+            text,
+            position: Point3 { x, y, z: 0.0 },
+            style: StyleId(0),
+            height,
+            rotation: 0.0,
+            font: None,
+            h_align: TextAlignH::Center,
+            v_align: TextAlignV::Middle,
+            wrap_width: None,
+            width_factor: DEFAULT_TEXT_WIDTH_FACTOR,
+            line_spacing: TextLineSpacing::default(),
+            mirrored: false,
+        },
+        draw_order: SYMBOL_ORDER,
+    }
+}
+
+impl Application {
+    /// `BALLOON <item> <x> <y>`: one paper circle plus the decimal item text.
+    pub(crate) fn draw_balloon(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::Balloon(input) => input.clone(),
+            _ => {
+                return Err(invalid(
+                    "drawing.balloon_payload",
+                    "BALLOON takes a Balloon { item, x, y } payload",
+                ))
+            }
+        };
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "BALLOON writes onto the active paper sheet; switch to a sheet first",
+            ));
+        };
+        if !(input.x.is_finite() && input.y.is_finite()) {
+            return Err(invalid(
+                "drawing.symbol_position",
+                "BALLOON needs finite paper coordinates",
+            ));
+        }
+        if input.item == 0 {
+            return Err(invalid(
+                "drawing.balloon_item",
+                "the BOM item must be a positive integer",
+            ));
+        }
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        if drawing.layout(layout).is_none() {
+            return Err(invalid(
+                "drawing.no_sheet",
+                format!("layout {} does not exist", layout.0),
+            ));
+        }
+        if drawing.layer(LayerId(0)).is_none() {
+            return Err(invalid(
+                "drawing.missing_layer",
+                "BALLOON writes on layer 0, which this document does not have",
+            ));
+        }
+        let mut candidate = drawing;
+        let transaction = next_transaction_id();
+        let circle_id = candidate.allocate_entity_id();
+        let text_id = candidate.allocate_entity_id();
+        let entities = vec![
+            circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS),
+            centered_text(text_id, layout, input.x, input.y, input.item.to_string()),
+        ];
+        let (change_set, objects) =
+            self.commit_symbol_entities(document_id, candidate, transaction, "balloon", &entities)?;
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.balloon_created".into(),
+                message: format!(
+                    "BALLOON: wrote item {} as a {BALLOON_RADIUS} mm paper circle at ({} , {}); \
+                     leaders, associative BOM links and a symbol library are NOT IMPLEMENTED",
+                    input.item, input.x, input.y
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `DATUMFEATURE <letter> <x> <y>`: one square frame plus its letter.
+    pub(crate) fn draw_datum_feature(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::DatumFeature(input) => input.clone(),
+            _ => {
+                return Err(invalid(
+                    "drawing.datumfeature_payload",
+                    "DATUMFEATURE takes a DatumFeature { letter, x, y } payload",
+                ))
+            }
+        };
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "DATUMFEATURE writes onto the active paper sheet; switch to a sheet first",
+            ));
+        };
+        if !(input.x.is_finite() && input.y.is_finite()) {
+            return Err(invalid(
+                "drawing.symbol_position",
+                "DATUMFEATURE needs finite paper coordinates",
+            ));
+        }
+        if !is_datum_letter(&input.letter) {
+            return Err(invalid(
+                "drawing.datum_letter",
+                "a datum letter is 1..=2 ASCII uppercase letters/digits",
+            ));
+        }
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        if drawing.layout(layout).is_none() {
+            return Err(invalid(
+                "drawing.no_sheet",
+                format!("layout {} does not exist", layout.0),
+            ));
+        }
+        if drawing.layer(LayerId(0)).is_none() {
+            return Err(invalid(
+                "drawing.missing_layer",
+                "DATUMFEATURE writes on layer 0, which this document does not have",
+            ));
+        }
+        let mut candidate = drawing;
+        let transaction = next_transaction_id();
+        let half = DATUM_FRAME / 2.0;
+        let (left, right) = (input.x - half, input.x + half);
+        let (bottom, top) = (input.y - half, input.y + half);
+        let entities = vec![
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (left, bottom),
+                (right, bottom),
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (right, bottom),
+                (right, top),
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (right, top),
+                (left, top),
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (left, top),
+                (left, bottom),
+            ),
+            centered_text(
+                candidate.allocate_entity_id(),
+                layout,
+                input.x,
+                input.y,
+                input.letter.clone(),
+            ),
+        ];
+        let (change_set, objects) = self.commit_symbol_entities(
+            document_id,
+            candidate,
+            transaction,
+            "datumfeature",
+            &entities,
+        )?;
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.datumfeature_created".into(),
+                message: format!(
+                    "DATUMFEATURE: wrote a {DATUM_FRAME} mm square frame for {:?} at ({} , {}); \
+                     associative datum targets and a symbol library are NOT IMPLEMENTED",
+                    input.letter, input.x, input.y
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `GEOMTOL <x> <y> <text>`: one feature-control frame plus its text.
+    pub(crate) fn draw_geom_tol(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::GeomTol(input) => input.clone(),
+            _ => {
+                return Err(invalid(
+                    "drawing.geomtol_payload",
+                    "GEOMTOL takes a GeomTol { x, y, text } payload",
+                ))
+            }
+        };
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "GEOMTOL writes onto the active paper sheet; switch to a sheet first",
+            ));
+        };
+        if !(input.x.is_finite() && input.y.is_finite()) {
+            return Err(invalid(
+                "drawing.symbol_position",
+                "GEOMTOL needs finite paper coordinates",
+            ));
+        }
+        let text = input.text.trim();
+        if text.is_empty() {
+            return Err(invalid(
+                "drawing.geomtol_text",
+                "GEOMTOL needs non-empty feature-control text",
+            ));
+        }
+        if text.len() > GEOMTOL_MAX_BYTES {
+            return Err(invalid(
+                "drawing.geomtol_text",
+                format!("a feature-control text is limited to {GEOMTOL_MAX_BYTES} bytes"),
+            ));
+        }
+        if text.chars().any(char::is_control) {
+            return Err(invalid(
+                "drawing.geomtol_text",
+                "a feature-control text cannot contain control characters or line breaks",
+            ));
+        }
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        if drawing.layout(layout).is_none() {
+            return Err(invalid(
+                "drawing.no_sheet",
+                format!("layout {} does not exist", layout.0),
+            ));
+        }
+        if drawing.layer(LayerId(0)).is_none() {
+            return Err(invalid(
+                "drawing.missing_layer",
+                "GEOMTOL writes on layer 0, which this document does not have",
+            ));
+        }
+        let mut candidate = drawing;
+        let transaction = next_transaction_id();
+        let width = (text.chars().count() as f64 * GEOMTOL_CHAR_WIDTH).max(GEOMTOL_MIN_WIDTH);
+        let half_w = width / 2.0;
+        let half_h = GEOMTOL_HEIGHT / 2.0;
+        let (left, right) = (input.x - half_w, input.x + half_w);
+        let (bottom, top) = (input.y - half_h, input.y + half_h);
+        let entities = vec![
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (left, bottom),
+                (right, bottom),
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (right, bottom),
+                (right, top),
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (right, top),
+                (left, top),
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (left, top),
+                (left, bottom),
+            ),
+            centered_text(
+                candidate.allocate_entity_id(),
+                layout,
+                input.x,
+                input.y,
+                text.to_string(),
+            ),
+        ];
+        let (change_set, objects) =
+            self.commit_symbol_entities(document_id, candidate, transaction, "geomtol", &entities)?;
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.geomtol_created".into(),
+                message: format!(
+                    "GEOMTOL: wrote a {width} x {GEOMTOL_HEIGHT} mm feature-control frame at \
+                     ({} , {}); datum references, compound frames and a symbol library are \
+                     NOT IMPLEMENTED",
+                    input.x, input.y
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `SURFACEFINISH <x> <y> <text>`: one paper text plus a short underline.
+    pub(crate) fn draw_surface_finish(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::SurfaceFinish(input) => input.clone(),
+            _ => {
+                return Err(invalid(
+                    "drawing.surfacefinish_payload",
+                    "SURFACEFINISH takes a SurfaceFinish { x, y, text } payload",
+                ))
+            }
+        };
+        let text = annotation_text(
+            &input.text,
+            SURFACEFINISH_MAX_BYTES,
+            "drawing.surfacefinish_text",
+            "SURFACEFINISH",
+            "surface-finish",
+        )?
+        .to_string();
+        let (document_id, layout, mut candidate) =
+            self.paper_symbol_target(session, command, "SURFACEFINISH", input.x, input.y)?;
+        let transaction = next_transaction_id();
+        let baseline = input.y - SURFACEFINISH_UNDERLINE_DROP;
+        let entities = vec![
+            text_at(
+                candidate.allocate_entity_id(),
+                layout,
+                input.x,
+                input.y,
+                text,
+                CALLOUT_TEXT_HEIGHT,
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (input.x, baseline),
+                (input.x + SURFACEFINISH_UNDERLINE, baseline),
+            ),
+        ];
+        let (change_set, objects) = self.commit_symbol_entities(
+            document_id,
+            candidate,
+            transaction,
+            "surfacefinish",
+            &entities,
+        )?;
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.surfacefinish_created".into(),
+                message: format!(
+                    "SURFACEFINISH: wrote a {CALLOUT_TEXT_HEIGHT} mm surface-finish text and its \
+                     {SURFACEFINISH_UNDERLINE} mm underline at ({} , {}); associative surfaces, \
+                     symbol-library variants and compound frames are NOT IMPLEMENTED",
+                    input.x, input.y
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `HOLECALLOUT <x> <y> <text>`: one paper text plus a short leader line.
+    pub(crate) fn draw_hole_callout(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::HoleCallout(input) => input.clone(),
+            _ => {
+                return Err(invalid(
+                    "drawing.holecallout_payload",
+                    "HOLECALLOUT takes a HoleCallout { x, y, text } payload",
+                ))
+            }
+        };
+        let text = annotation_text(
+            &input.text,
+            HOLECALLOUT_MAX_BYTES,
+            "drawing.holecallout_text",
+            "HOLECALLOUT",
+            "hole-callout",
+        )?
+        .to_string();
+        let (document_id, layout, mut candidate) =
+            self.paper_symbol_target(session, command, "HOLECALLOUT", input.x, input.y)?;
+        let transaction = next_transaction_id();
+        let (dx, dy) = HOLECALLOUT_LEADER_END;
+        let entities = vec![
+            text_at(
+                candidate.allocate_entity_id(),
+                layout,
+                input.x,
+                input.y,
+                text,
+                CALLOUT_TEXT_HEIGHT,
+            ),
+            line(
+                candidate.allocate_entity_id(),
+                layout,
+                (input.x, input.y),
+                (input.x + dx, input.y + dy),
+            ),
+        ];
+        let (change_set, objects) = self.commit_symbol_entities(
+            document_id,
+            candidate,
+            transaction,
+            "holecallout",
+            &entities,
+        )?;
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.holecallout_created".into(),
+                message: format!(
+                    "HOLECALLOUT: wrote a {CALLOUT_TEXT_HEIGHT} mm hole-callout text and a \
+                     {dx} x {dy} mm leader at ({} , {}); arrowheads, associative hole links and \
+                     symbol-library frames are NOT IMPLEMENTED",
+                    input.x, input.y
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// The shared paper-sheet gate: active paper layout, finite coordinates and
+    /// layer 0. Returns the layout and a cloned drawing to mutate.
+    fn paper_symbol_target(
+        &self,
+        session: &SessionState,
+        command: &Command,
+        op: &str,
+        x: f64,
+        y: f64,
+    ) -> CadResult<(DocumentId, LayoutId, cad_db::DrawingDatabase)> {
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                format!("{op} writes onto the active paper sheet; switch to a sheet first"),
+            ));
+        };
+        if !(x.is_finite() && y.is_finite()) {
+            return Err(invalid(
+                "drawing.symbol_position",
+                format!("{op} needs finite paper coordinates"),
+            ));
+        }
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        if drawing.layout(layout).is_none() {
+            return Err(invalid(
+                "drawing.no_sheet",
+                format!("layout {} does not exist", layout.0),
+            ));
+        }
+        if drawing.layer(LayerId(0)).is_none() {
+            return Err(invalid(
+                "drawing.missing_layer",
+                format!("{op} writes on layer 0, which this document does not have"),
+            ));
+        }
+        Ok((document_id, layout, drawing))
+    }
+
+    /// One transaction, one ChangeSet, one entity-only undo record with an add
+    /// patch per entity.
+    fn commit_symbol_entities(
+        &mut self,
+        document_id: DocumentId,
+        mut candidate: cad_db::DrawingDatabase,
+        transaction: TransactionId,
+        label: &'static str,
+        entities: &[DbEntity],
+    ) -> CadResult<(cad_db::ChangeSet, Vec<ObjectId>)> {
+        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
+            .iter()
+            .map(|entity| (entity.id, Some(entity.clone())))
+            .collect();
+        let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
+            label,
+            transaction,
+            &[],
+            entity_changes,
+            &[],
+            &[],
+            &[],
+        )?;
+        let patches = entities
+            .iter()
+            .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
+            .collect();
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord::entity_only(transaction, label, patches),
+        )?;
+        let objects = entities
+            .iter()
+            .map(|entity| ObjectId(entity.id.0))
+            .collect();
+        Ok((change_set, objects))
+    }
+}
+
+/// Trim and validate one free-text paper annotation: non-empty, bounded and
+/// free of control characters. The caller's `code` is the stable refusal key.
+fn annotation_text<'a>(
+    text: &'a str,
+    max_bytes: usize,
+    code: &str,
+    op: &str,
+    kind: &str,
+) -> CadResult<&'a str> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(invalid(code, format!("{op} needs non-empty {kind} text")));
+    }
+    if text.len() > max_bytes {
+        return Err(invalid(
+            code,
+            format!("a {kind} text is limited to {max_bytes} bytes"),
+        ));
+    }
+    if text.chars().any(char::is_control) {
+        return Err(invalid(
+            code,
+            format!("a {kind} text cannot contain control characters or line breaks"),
+        ));
+    }
+    Ok(text)
+}
+
+/// One or two ASCII uppercase letters/digits, exactly as `DATUMFEATURE` spells
+/// it.
+pub(crate) fn is_datum_letter(letter: &str) -> bool {
+    (1..=2).contains(&letter.len())
+        && letter
+            .chars()
+            .all(|ch| ch.is_ascii_uppercase() || ch.is_ascii_digit())
+}

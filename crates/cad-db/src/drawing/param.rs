@@ -44,6 +44,7 @@ use super::DrawingDatabase;
 use crate::scope::TableKind;
 use crate::{ChangeMask, ChangeScope, ChangeSet, ObjectChange};
 
+mod apply_config_table;
 mod apply_parametric_update;
 mod param_max_table_bytes;
 mod set_active_configuration;

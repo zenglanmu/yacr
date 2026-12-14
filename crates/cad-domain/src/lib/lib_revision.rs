@@ -60,6 +60,36 @@ pub struct Point3 {
 pub struct Transform3 {
     pub matrix: [[f64; 4]; 4],
 }
+/// One of the three world coordinate axes.
+///
+/// Used by the world-plane reflection and world-axis rotation constructors
+/// ([`Transform3::reflection_axis`], [`Transform3::rotation_axis`]) and by the
+/// typed `MIRROR3D`/`ROTATE3D` payloads that select one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorldAxis {
+    X,
+    Y,
+    Z,
+}
+impl WorldAxis {
+    /// The matrix row/column component this axis selects (`0` = X, `1` = Y,
+    /// `2` = Z).
+    pub fn component(self) -> usize {
+        match self {
+            Self::X => 0,
+            Self::Y => 1,
+            Self::Z => 2,
+        }
+    }
+    /// The stable upper-case token (`X`/`Y`/`Z`).
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::X => "X",
+            Self::Y => "Y",
+            Self::Z => "Z",
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds3 {
     pub min: Point3,

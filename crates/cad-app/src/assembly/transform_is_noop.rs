@@ -7,6 +7,26 @@ pub(crate) fn transform_is_noop(transform: &Transform3) -> bool {
         (0..4).all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
     })
 }
+/// The rotation about the second component's insertion point that puts its
+/// local X axis at `radians` from the first component's local X axis. The sign
+/// follows the current cross product so the shortest turn is taken; `None` means
+/// the axis is already there (or the second component has no placement).
+fn local_x_angle_delta(
+    first: &cad_db::DbEntity,
+    second: &cad_db::DbEntity,
+    radians: f64,
+) -> Option<Transform3> {
+    let first_x = local_x(first);
+    let second_x = local_x(second);
+    let current = (first_x.x * second_x.y - first_x.y * second_x.x)
+        .atan2(first_x.x * second_x.x + first_x.y * second_x.y);
+    let target = if current < 0.0 { -radians } else { radians };
+    let delta = target - current;
+    if delta.abs() < 1e-9 {
+        return None;
+    }
+    rotation_about(second, delta)
+}
 /// Solve every mate over the current placements.
 ///
 /// Each mate moves its **second** component onto its **first**. A chain such as
@@ -101,21 +121,23 @@ pub(crate) fn solved_mate_entities(
                         else {
                             continue;
                         };
-                        let first_x = local_x(first);
-                        let second_x = local_x(&second);
-                        let current = (first_x.x * second_x.y - first_x.y * second_x.x)
-                            .atan2(first_x.x * second_x.x + first_x.y * second_x.y);
-                        let radians = degrees.to_radians();
-                        let target = if current < 0.0 { -radians } else { radians };
-                        let delta = target - current;
-                        if delta.abs() < 1e-9 {
-                            continue;
-                        }
-                        let Some(rotation) = rotation_about(&second, delta) else {
+                        let Some(rotation) =
+                            local_x_angle_delta(first, &second, degrees.to_radians())
+                        else {
                             continue;
                         };
                         rotation
                     }
+                    MateKind::Perpendicular => {
+                        let Some(rotation) =
+                            local_x_angle_delta(first, &second, std::f64::consts::FRAC_PI_2)
+                        else {
+                            continue;
+                        };
+                        rotation
+                    }
+                    // A lock records the relation; it never moves a component.
+                    MateKind::Lock => continue,
                 }
             };
             if transform_is_noop(&delta) {

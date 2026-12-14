@@ -179,6 +179,72 @@ impl Transform3 {
         Transform3 { matrix: m }
     }
 
+    /// Reflection across the world plane `x = 0`, `y = 0` or `z = 0`.
+    ///
+    /// The linear part negates exactly one component and leaves the other two
+    /// untouched, so the map is affine, finite and orientation-reversing
+    /// (`det = -1`). A reflection is a similarity, so circles, arcs, ellipses
+    /// and exact bodies keep an honest image when the caller uses a mirror-aware
+    /// path.
+    pub fn reflection_axis(axis: WorldAxis) -> Self {
+        let mut m = Self::identity().matrix;
+        let component = axis.component();
+        m[component][component] = -1.0;
+        Transform3 { matrix: m }
+    }
+
+    /// Right-handed rotation by `radians` about the world axis through `base`.
+    ///
+    /// Built as `T(base) ∘ R(axis, radians) ∘ T(−base)`: the rotation matrix is
+    /// the standard Rodrigues form, and the translation column is
+    /// `base − R·base` so `base` is a fixed point. A rotation is a proper
+    /// similarity (`det = +1`), so the generic transform surface keeps arcs,
+    /// ellipses, circles and exact bodies exact.
+    pub fn rotation_axis(axis: WorldAxis, radians: f64, base: Point3) -> Self {
+        let (sin, cos) = radians.sin_cos();
+        let mut linear = [[0.0f64; 3]; 3];
+        match axis {
+            WorldAxis::X => {
+                linear[0][0] = 1.0;
+                linear[1][1] = cos;
+                linear[1][2] = -sin;
+                linear[2][1] = sin;
+                linear[2][2] = cos;
+            }
+            WorldAxis::Y => {
+                linear[0][0] = cos;
+                linear[0][2] = sin;
+                linear[1][1] = 1.0;
+                linear[2][0] = -sin;
+                linear[2][2] = cos;
+            }
+            WorldAxis::Z => {
+                linear[0][0] = cos;
+                linear[0][1] = -sin;
+                linear[1][0] = sin;
+                linear[1][1] = cos;
+                linear[2][2] = 1.0;
+            }
+        }
+        let mut m = [[0.0f64; 4]; 4];
+        for (row, values) in linear.iter().enumerate() {
+            for (column, value) in values.iter().enumerate() {
+                m[row][column] = *value;
+            }
+        }
+        m[3][3] = 1.0;
+        // Column-major translation: `base - R·base`.
+        let rotated_base = [
+            linear[0][0] * base.x + linear[0][1] * base.y + linear[0][2] * base.z,
+            linear[1][0] * base.x + linear[1][1] * base.y + linear[1][2] * base.z,
+            linear[2][0] * base.x + linear[2][1] * base.y + linear[2][2] * base.z,
+        ];
+        m[0][3] = base.x - rotated_base[0];
+        m[1][3] = base.y - rotated_base[1];
+        m[2][3] = base.z - rotated_base[2];
+        Transform3 { matrix: m }
+    }
+
     /// Build a transform from two linear basis vectors and an origin.
     ///
     /// Column 0 is `x`, column 1 is `y`, the translation is `origin`, and column

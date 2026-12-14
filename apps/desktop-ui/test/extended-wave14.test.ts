@@ -28,9 +28,14 @@ const SWEEP = 'SWEEP';
 // LOFT (2026-12-02) is the zero-point shape over two parallel profiles.
 const LOFT = 'LOFT';
 const SELECTION_SOLID = [...ONE_PICK_SOLID, EXTRUDE, 'REVOLVE', THICKEN, SWEEP, LOFT];
+// MIRROR3D / ROTATE3D (2026-12-14) are now real typed transforms: the host
+// parses `MIRROR3D <X|Y|Z>` and `ROTATE3D <X|Y|Z> <deg>` and the frontend
+// exposes them through the Transform3D tray panel, so they are no longer named
+// refusals.
+const TRANSFORM_3D = ['MIRROR3D','ROTATE3D'];
 // Everything else in the batch is still a stable named refusal.
-const REFUSALS = ['POLYSOLID','SLICE','IMPRINT','OFFSETEDGE','EDGE','MIRROR3D','ROTATE3D'];
-const BATCH = [...PRIMITIVES, ...BOOLEANS, ...SELECTION_SOLID, ...REFUSALS];
+const REFUSALS = ['POLYSOLID','SLICE','IMPRINT','OFFSETEDGE','EDGE'];
+const BATCH = [...PRIMITIVES, ...BOOLEANS, ...SELECTION_SOLID, ...REFUSALS, ...TRANSFORM_3D];
 const DOC={documentLabel:'drawing.dwg',loading:false}; const NO_DOC={documentLabel:null,loading:false};
 const SEL2={...DOC,selection:{count:2}};
 setCommandCatalog(HOST_NAMES);
@@ -112,6 +117,12 @@ test('every Wave 14 command is catalogued once with real keys', async()=>{
       assert.match(en[`${slug(id)}.hint`],/filletRadius/i,id);
       assert.deepEqual({ ...SELECTION_REQUIREMENTS[id] },{count:1,reasonKey:`${slug(id)}.hint`},id);
       assert.match(en['tool.prompt.filletedge.pick_edge'],/filletRadius/i,'filletedge prompt');
+    } else if(TRANSFORM_3D.includes(id)){
+      // 2026-12-14: the pure-3D pair is a real typed transform now. The hint
+      // names the world plane/axis form and never calls itself a refusal.
+      assert.doesNotMatch(en[`${slug(id)}.hint`],/Named refusal/i,id);
+      assert.match(en[`${slug(id)}.hint`],/world/i,id);
+      assert.equal(SELECTION_REQUIREMENTS[id],undefined,id);
     } else {
       assert.match(en[`${slug(id)}.hint`],/Named refusal/i,id);
       assert.equal(SELECTION_REQUIREMENTS[id],undefined,id);
@@ -139,4 +150,23 @@ test('the Wave 14 names are admitted with a drawing and refused without one',()=
       assert.deepEqual(admitCommandText(id,{status:DOC}),{kind:'admitted',command:id,reasonKey:null},id);
       assert.equal(admitCommandText(id,{status:NO_DOC}).reasonKey,'plot.no_document',id);
     }}
+});
+test('MIRROR3D and ROTATE3D are typed transforms, not named refusals',()=>{
+  for(const id of TRANSFORM_3D){
+    assert.equal(REFUSALS.includes(id),false,`${id} must not be a named refusal`);
+    assert.equal(admitCommandText(id,{status:DOC}).kind,'admitted',id);
+  }
+  for(const line of ['MIRROR3D X','mirror3d z','  MIRROR3D Y  ']){
+    assert.equal(admitCommandText(line,{status:DOC}).kind,'admitted',line);
+  }
+  for(const line of ['ROTATE3D X 90','rotate3d z -45.5','  ROTATE3D y +30  ']){
+    assert.equal(admitCommandText(line,{status:DOC}).kind,'admitted',line);
+  }
+  // Every other typed arity/axis is refused locally before IPC.
+  for(const line of ['MIRROR3D X Y','MIRROR3D W','MIRROR3D 1',
+    'ROTATE3D X','ROTATE3D X 90 1','ROTATE3D W 90','ROTATE3D X abc']){
+    const admission = admitCommandText(line,{status:DOC});
+    assert.equal(admission.kind,'unsupported',line);
+    assert.equal(admission.reasonKey,'command.unsupported',line);
+  }
 });

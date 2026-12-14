@@ -16,6 +16,7 @@ use cad_domain::param::{
 
 mod circle;
 mod param_config_switches_the_overlay_without_an_und;
+mod param_configuration_table_edits_round_trip;
 mod undo_and_redo_swap_the_parameter_row_and_rederiv;
 pub(crate) use circle::{
     a_mixed_multi_selection_refuses_the_whole_write, app_with, bind, circle, configured_app,
@@ -27,6 +28,10 @@ pub(crate) use param_config_switches_the_overlay_without_an_und::{
     a_value_edit_refuses_a_parameter_the_active_config_overrides_or_suppresses,
     binding_an_insert_refuses_with_no_evaluator,
     param_config_switches_the_overlay_without_an_undo_step,
+};
+pub(crate) use param_configuration_table_edits_round_trip::{
+    configuration_create_rename_and_delete_round_trip_without_an_undo_step,
+    creating_a_configuration_with_an_unknown_parent_is_refused,
 };
 pub(crate) use undo_and_redo_swap_the_parameter_row_and_rederiv::{
     a_locked_layer_refuses_bind_and_parameter_value_writes,

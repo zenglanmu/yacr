@@ -42,12 +42,9 @@ pub enum ExtendedCommandId {
     IsoPlane,
     /// `HIGHLIGHTNEW`: toggle the session "highlight new features" flag.
     HighlightNew,
-    /// `TRAYSETTINGS`: toggle the session status-tray flag (projected as
-    /// `cad_status.traySettings`; the status-bar tray and its settings surface
-    /// consume it).
+    /// `TRAYSETTINGS`: toggle the session status-tray flag (projected as `cad_status.traySettings`; the status-bar tray and its settings surface consume it).
     TraySettings,
-    /// `TEXTSCR`: set the session `text_screen` flag ON (projected as
-    /// `cad_status.textScreen`; the chrome's text-screen surface opens).
+    /// `TEXTSCR`: set the session `text_screen` flag ON (projected as `cad_status.textScreen`; the chrome's text-screen surface opens).
     TextScreen,
     /// `GRAPHSCR`: set the session `text_screen` flag OFF (the text-screen
     /// surface closes).
@@ -65,7 +62,6 @@ pub enum ExtendedCommandId {
     /// `SYSVARMONITOR`: add/remove/list the session watch set.
     SysVarMonitor,
     /// `SYSVDLG`: report/read/edit the modelled system-variable closed set.
-    ///
     /// The bare form is the report; `CommandPayload::SysVarDialog(Read)` reads
     /// one name; `Apply` validates a whole assignment list before one header
     /// revision and the session setters. `SAVE`/`RESTORE` are the session's
@@ -85,7 +81,6 @@ pub enum ExtendedCommandId {
     /// `PTYPE`: read-only `$PDMODE`/`$PDSIZE` report.
     PointType,
     /// `SCALELISTEDIT`: the drawing's annotation-scale table (`ACAD_SCALELIST`).
-    ///
     /// The bare selector is the read-only report (rows, active `CANNOSCALE`, the
     /// first paper layout's page); a `CommandPayload::ScaleList` payload is one
     /// `ADD`/`RENAME`/`DELETE` write, which is Work-only and refused in Viewer
@@ -731,6 +726,9 @@ pub enum ExtendedCommandId {
     /// file channel (the typed `TABLEEXPORT <path.csv>`); the file is written,
     /// the drawing is not. An IPC call carries no path and refuses by name.
     TableExport,
+    /// `BOMEXPORT <path.csv>`: writes the active sheet BOM rows to a CSV file
+    /// through the host file channel; the file is written, the drawing is not.
+    BomExport,
     /// `TABLESTYLE`: reports or rewrites the selected table's style snapshot and
     /// re-resolves the cells that inherit it (Work-only).
     TableStyleList,
@@ -840,9 +838,11 @@ pub enum ExtendedCommandId {
     /// real `AcDbLine` rows (Work-only; one transaction / one undo step).
     /// `EDGE` above remains the unrelated (unimplemented) visibility model.
     Xedges,
-    /// `MIRROR3D`: no 3D mirror-plane model.
+    /// `MIRROR3D X|Y|Z`: reflect the selection across the world plane
+    /// `x`/`y`/`z = 0`, keeping the source (copy semantics, MIRRTEXT on).
     Mirror3D,
-    /// `ROTATE3D`: no 3D rotate-axis model.
+    /// `ROTATE3D X|Y|Z <deg>`: rotate the selection in place about the world
+    /// axis through a base point (origin for the typed line).
     Rotate3D,
 
     // Wave 15: stable named refusals (Viewer-legal).

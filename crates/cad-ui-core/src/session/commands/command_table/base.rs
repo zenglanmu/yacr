@@ -112,6 +112,7 @@ pub(super) const ROWS: &[Row] = &[
     // INSERT places a reference to an **existing** named block at one picked insertion point; the bare selector starts the point-then-name capture (the name arrives through the same terminal text channel TEXT uses). `BLOCK` below writes the definition (`WBLOCK` is still not implemented).
     ("INSERT", CommandId::InsertBlock),
     ("INSERTCOMPONENT", CommandId::InsertComponent),
+    ("REPLACECOMPONENT", CommandId::ReplaceComponent),
     ("MATE", CommandId::Mate),
     ("DATUMPLANE", CommandId::DatumPlane),
     ("DATUMAXIS", CommandId::DatumAxis),
@@ -137,15 +138,37 @@ pub(super) const ROWS: &[Row] = &[
     ("DRAWMODELITEMS", CommandId::DrawModelItems),
     ("DRAWSMARTDIM", CommandId::DrawSmartDim),
     ("DRAWBOM", CommandId::DrawBom),
+    ("WELDCUTLIST", CommandId::WeldCutList),
+    ("SHEETLIST", CommandId::SheetList),
+    ("MATLIST", CommandId::MatList),
     ("FEATUREEDIT", CommandId::FeatureEdit),
     ("FEATURESUPPRESS", CommandId::FeatureSuppress),
     ("FEATUREUNSUPPRESS", CommandId::FeatureUnsuppress),
+    ("FEATUREDELETE", CommandId::FeatureDelete),
+    ("FEATUREREORDER", CommandId::FeatureReorder),
     ("DRAWVIEW", CommandId::DrawView),
     ("SECTIONVIEW", CommandId::SectionView),
     ("DETAILVIEW", CommandId::DetailView),
     ("DRAWNOTE", CommandId::DrawNote),
+    ("BALLOON", CommandId::Balloon),
+    ("DATUMFEATURE", CommandId::DatumFeature),
+    ("GEOMTOL", CommandId::GeomTol),
+    ("SURFACEFINISH", CommandId::SurfaceFinish),
+    ("HOLECALLOUT", CommandId::HoleCallout),
     ("BOMSET", CommandId::BomSet),
     ("BOMDELETE", CommandId::BomDelete),
+    // BOMCLEAR removes the active sheet's whole BOM table and its paper rows;
+    // BOMRENUMBER renumbers its items sequentially. Both are bare selectors.
+    ("BOMCLEAR", CommandId::BomClear),
+    ("BOMRENUMBER", CommandId::BomRenumber),
+    // BOMINSERT appends one row, BOMCOPY duplicates one, BOMMOVEUP/BOMMOVEDOWN
+    // reorder one and BOMSORT orders the whole table; every one rebuilds the
+    // paper rows through the same `rebuild_table` transaction.
+    ("BOMINSERT", CommandId::BomInsert),
+    ("BOMCOPY", CommandId::BomCopy),
+    ("BOMMOVEUP", CommandId::BomMoveUp),
+    ("BOMMOVEDOWN", CommandId::BomMoveDown),
+    ("BOMSORT", CommandId::BomSort),
     ("BOMTEMPLATE", CommandId::BomTemplate),
     ("BOMCOLUMN", CommandId::BomColumn),
     ("ROLLBACK", CommandId::Rollback),
@@ -345,6 +368,7 @@ pub(super) const ROWS: &[Row] = &[
     ("MULTIPLE", CommandId::Multiple),
     // The 2026-11-07 draw/modify batch (`-OVERKILL` aliases the same path).
     ("DONUT", CommandId::Donut),
+    ("SLOT", CommandId::Slot),
     ("SOLID", CommandId::Solid),
     ("HELIX", CommandId::Helix),
     ("MLINE", CommandId::Mline),

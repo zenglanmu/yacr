@@ -338,3 +338,133 @@ fn deleting_a_parameter_an_inactive_configuration_names_is_refused() {
     assert_eq!(db.revision(), before);
     assert_eq!(db.parameters(), &parameters, "base table unchanged");
 }
+
+// ------------------------------------------- configuration table writes ---
+
+fn child_config(name: &str, parent: &str) -> ParamConfig {
+    ParamConfig::new(name)
+        .expect("config")
+        .with_parent(parent)
+        .expect("parent")
+}
+
+#[test]
+fn applying_a_configuration_table_is_one_revision_and_marks_the_table() {
+    let mut db = base(10.0).finish().expect("finish");
+    let before = db.revision();
+    let mut next = ParamConfigTable::new();
+    next.insert(ParamConfig::new("parent").expect("parent"))
+        .expect("parent");
+    next.insert(child_config("child", "parent")).expect("child");
+
+    let changes = db
+        .apply_param_config_table(next.clone(), None, TransactionId(1), "config create")
+        .expect("apply");
+    assert_eq!(db.revision(), Revision(before.0 + 1), "one revision");
+    assert_eq!(db.param_configs(), &next);
+    assert!(changes.changes.is_empty(), "no object changes");
+    assert!(
+        changes.scope.shards.is_empty(),
+        "no element shard is dirtied"
+    );
+    assert!(changes.scope.tables.contains(&TableKind::Configurations));
+    assert_eq!(changes.scope.tables.len(), 1);
+}
+
+#[test]
+fn renaming_the_parent_through_the_apply_path_updates_the_child_and_selection() {
+    let mut db = base(10.0).finish().expect("finish");
+    let mut table = ParamConfigTable::new();
+    table
+        .insert(ParamConfig::new("parent").expect("parent"))
+        .expect("parent");
+    table
+        .insert(child_config("child", "parent"))
+        .expect("child");
+    db.apply_param_config_table(table, Some("parent".into()), TransactionId(1), "create")
+        .expect("create");
+    let before = db.revision();
+
+    let mut next = db.param_configs().clone();
+    next.rename("parent", "renamed").expect("rename");
+    let changes = db
+        .apply_param_config_table(next, Some("renamed".into()), TransactionId(2), "rename")
+        .expect("apply");
+    assert_eq!(db.revision(), Revision(before.0 + 1));
+    assert!(db.param_configs().get("parent").is_none());
+    assert_eq!(
+        db.param_configs()
+            .get("child")
+            .expect("child")
+            .parent
+            .as_deref(),
+        Some("renamed")
+    );
+    assert_eq!(db.active_configuration(), Some("renamed"));
+    assert!(changes.scope.tables.contains(&TableKind::Configurations));
+}
+
+#[test]
+fn an_unknown_parent_or_a_parent_cycle_refuses_the_apply_and_changes_nothing() {
+    let mut db = base(10.0).finish().expect("finish");
+    let before = db.revision();
+    let empty = db.param_configs().clone();
+
+    let mut unknown = ParamConfigTable::new();
+    unknown
+        .insert(child_config("child", "missing"))
+        .expect("child");
+    let error = db
+        .apply_param_config_table(unknown, None, TransactionId(1), "unknown parent")
+        .expect_err("an unknown parent is refused");
+    assert!(format!("{error}").contains(PARAM_UNKNOWN_CONFIG), "{error}");
+
+    let mut cycle = ParamConfigTable::new();
+    cycle.insert(child_config("a", "b")).expect("a");
+    cycle.insert(child_config("b", "a")).expect("b");
+    let error = db
+        .apply_param_config_table(cycle, None, TransactionId(2), "cycle")
+        .expect_err("a parent cycle is refused");
+    assert!(
+        format!("{error}").contains(cad_domain::param::PARAM_CONFIG_CYCLE),
+        "{error}"
+    );
+
+    assert_eq!(db.revision(), before);
+    assert_eq!(db.param_configs(), &empty);
+}
+
+#[test]
+fn an_active_selection_missing_from_the_next_table_is_refused() {
+    let mut db = base(10.0).finish().expect("finish");
+    let before = db.revision();
+    let error = db
+        .apply_param_config_table(
+            ParamConfigTable::new(),
+            Some("gone".into()),
+            TransactionId(1),
+            "delete inactive",
+        )
+        .expect_err("the active selection must exist");
+    assert!(format!("{error}").contains(PARAM_UNKNOWN_CONFIG), "{error}");
+    assert_eq!(db.revision(), before);
+}
+
+#[test]
+fn an_over_budget_configuration_table_is_refused() {
+    let mut db = base(10.0).finish().expect("finish");
+    let before = db.revision();
+    let mut next = ParamConfigTable::new();
+    for index in 0..=crate::PARAM_MAX_CONFIGS {
+        next.insert(ParamConfig::new(format!("c{index}")).expect("name"))
+            .expect("row");
+    }
+    let error = db
+        .apply_param_config_table(next, None, TransactionId(1), "too many")
+        .expect_err("over budget");
+    assert!(
+        format!("{error}").contains(cad_domain::param::PARAM_BUDGET_EXCEEDED),
+        "{error}"
+    );
+    assert_eq!(db.revision(), before);
+}

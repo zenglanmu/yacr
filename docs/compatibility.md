@@ -27,7 +27,8 @@ lane 的 CI **未实现**；golden 基线只在本地软件 Chromium 运行过�
 Measurements 框；阶段 4：`bim` 接线为域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘；同
 阶段新增 typed `cad_set_view`（绝对相机或宿主拟合的 overview/plan/立面）与 BIM“视图”面板 6 个
 拟合预设（ADR-0059）。阶段 5：`mechanical` 接线为域 ribbon + 左侧管理器托盘（数值入口另有状态栏
-工具参数；配置列表与激活已接线，创建/编辑仍 pending）。**命令行自 2026-12-12 起是应用级全局的**：
+工具参数；配置列表/激活/创建/重命名/删除已接线；配置表修改随文档保存但不进撤销）。
+**命令行自 2026-12-12 起是应用级全局的**：
 四个域都渲染同一条可键入命令行；profile 只决定 ribbon/托盘/主题。命令名按应用域过滤（前端准入，
 `commands/command-domains.ts`；宿主词表未裁剪），跨域命令按 `command.domain` 拒绝。**机械设计是一个域**：零件/装配体/工程图是同一 ribbon 的
 选项卡和同一托盘的面板，`assembly`/`drawing` 不再是域；装配体选项卡只有插入零部件/重合配合/
@@ -52,6 +53,7 @@ Measurements 框；阶段 4：`bim` 接线为域 ribbon（`ribbon` 槽）+左侧
 `FEATURESUPPRESS/FEATUREUNSUPPRESS <order>` 通过目标 body 的完全透明显示状态抑制/恢复一条特征，
 行标志写入 `tables/feature-history.json`（`suppressed`），树标记 suppressed 并过滤同一 target 的
 后续行/body；撤销/重开按透明度回写标志。
+`FEATUREDELETE <order>` 删除一条已应用特征：base Extrude 删除目标 body 与该 target 的全部行（一条事务/一步撤销）；下游 cut/shell 则用剩余行重放 base 链、替换 body 后移除该行。`FEATUREREORDER <order> <new_order>` 交换同一 target 上两条非 base 行的求值顺序并重放链、替换 body（一次事务/一步撤销）；相同 order 是 unchanged（不升修订/不入撤销）。行/顺序编辑是会话元数据：撤销恢复几何，但不回滚行集，与 `FEATURESUPPRESS`/`ROLLBACK` 一致。
 `mechanical` 的工程图选项卡/托盘由 `MAKEDRAWING` 创建一张 A4 图纸（14 条 paper 线 + 3 条标题栏 TEXT/Standard 样式）和
 一个真实 `PaperViewport` 投影视图（一个 revision/一个撤销步；图纸面板读 `cad_status.layouts`，
 含 `titleFields`）。`DRAWTITLE <title|sheet|scale> <text>` 改写标题栏字段；`DRAWDIM x1 y1 x2 y2`
@@ -72,7 +74,9 @@ HEADER|WIDTH|HEIGHT|RESET` 改三个表头文字、列宽（8–200 mm，总宽 
 `BOMROLLUP` 在**没有 BOM 的活动图纸**上把所有其它图纸的行按零件名汇总（数量相加、按零件名排序重编号），
 生成只读表格并写 `tables/bom-rollup.json`（minor **43**，含来源 sheet）；`BOMSET`/`BOMDELETE`/
 `BOMTEMPLATE` 对汇总表按 `drawing.bom_rollup` 拒绝。汇总只含 ITEM/PART/QTY：派生列、额外列汇总与
-逐源数量仍未实现。`DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD`
+逐源数量仍未实现。`BOMEXPORT <path.csv>` 把活动图纸的 BOM 行（普通表含额外列与派生列，roll-up 表只含
+ITEM/PART/QTY）按 RFC 4180 写成 CSV，经宿主 user-named-file 通道原子写入；无文件系统的载体按
+`unsupported-runtime: bom-export` 拒绝，其它失败按 `bomexport.write_failed` 原样报告，导出不修改图纸。`DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD`
 把模型线框旋转到投影平面、在 `VIEW_TOP`/`VIEW_<DIR>` 图层写扁平副本并增加第二个 paper viewport
 （FRONT/RIGHT 为侧视，LEFT/BACK 为镜像侧/后视，BOTTOM 为仰视；`STANDARD` 以固定不重叠布局
 写 `VIEW_TOP`/`VIEW_FRONT`/`VIEW_RIGHT` 三个图层与三个 paper viewport，一次事务/一步撤销；
@@ -103,6 +107,11 @@ paper viewport（已有第二个视图时把该视图收到右上带、局部视
 一个 revision/一步撤销，几何随 `.ymodel` 持久化。父视图局部圆圈/标记、非圆形边界、从侧视/剖视取
 局部、关联更新未实现。`DRAWNOTE x y <text>` 在活动图纸写一条 3.5 mm 的纸张 TEXT（layer 0、
 `draw_order` 800、一个 revision/一步撤销，随 `.ymodel` 保存）；引线/背景遮罩/符号/关联附着未实现。
+`WELDCUTLIST x y` / `SHEETLIST x y` / `MATLIST x y` 在活动图纸写静态 paper 表格：焊件切割清单
+（按型材/`SQUARE <size>` 分组、长度求和、数量）、图纸索引（序号/名称/实体数）和文档材料表
+（名称/颜色/透明度）。三者各占独立 `draw_order` 带（900/910/920），重跑只替换自己的旧表，
+各一次事务/一步撤销，不触碰 BOM（`>=1000`）/注释（800）/符号（810）带；非 paper 空间、
+非有限坐标、空数据源、超过 24 行或超过 400 mm 宽度按 `drawing.*` 写前拒绝。
 `NEWSHEET` 追加一张 A4 图纸（同样的 frame/title/基础 viewport，命名 `SheetN`）并切到新图纸，
 `SPACE #<id>` 或图纸面板切换；BOM 行集/列模板按图纸保存（行带 `sheet`，模板表每张图纸一行），
 `BOMSET`/`BOMDELETE`/`BOMTEMPLATE` 只改活动图纸；`SECTION_*`/`DETAIL_*`/`VIEW_*` 图层只对所属图纸
@@ -131,7 +140,14 @@ revision/一步撤销）。`GUSSET <height> <thickness>` 选两根起点同高�
 `SQUARE <size>` 分组，源线长度求和、数量计数），在保存时写 `tables/weldment-cutlist.json`
 （minor **49**），FeatureManager 显示“切割清单”节点（打开时按成员重新派生，不信任陈旧表）。
 ConfigurationManager 读 `cad_param_list` 的 `configurations`，点行经
-`-PARAMETERS CONFIG [<name>]` 切换（活动配置是会话态，不随文档保存）。四个已知域（`cad2d`/`bim`/`concept`/`mechanical`）均已接线，只有未知 token 回退 `cad2d`；未实现的
+`-PARAMETERS CONFIG [<name>]` 切换（活动配置是会话态，不随文档保存）；
+`-PARAMETERS CONFIGNEW <name> [PARENT <parent>]` / `CONFIGRENAME` / `CONFIGDELETE` 写配置表
+（一次 revision、`tables/configurations.json` 脏标记；删除活动配置或仍有子配置的父配置按
+`param.config_active` / `param.config_has_children` 拒绝；配置表修改**不进撤销**）。
+Drawing 的 View Palette 托盘把标准视图按钮接到既有 `DRAWVIEW` 选区（无拖放定位，落位由宿主固定布局决定）；
+图纸行用既有 `LAYOUT RENAME|COPY|DELETE` 与 `NEWSHEET` 管理，删除二次确认，最后一张按
+`layout.last_layout` 拒绝；空 BOM 面板可直接 `DRAWBOM`。装配配合面板只列已实现的重合/平行/垂直/距离/角度/锁定，
+相切/同轴为显式 pending；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性；BOM 表格可用 `BOMRENUMBER`/`BOMCLEAR`/`BOMINSERT`/`BOMCOPY`/`BOMMOVEUP`/`BOMMOVEDOWN`/`BOMSORT`；工程图符号有 `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`（静态 paper 实体，非关联、无引线箭头/符号库）。四个已知域（`cad2d`/`bim`/`concept`/`mechanical`）均已接线，只有未知 token 回退 `cad2d`；未实现的
 参考工具保持显式 disabled/pending。所有域共用一棵 React 树与共享准入，视觉/真机/非 Linux 运行仍
 **NOT VERIFIED**。详见
 `docs/application-domains.md` 与 [ADR-0053](adr/0053-application-domains.md)。
@@ -2239,8 +2255,8 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `CHAMFEREDGE` | **可达（P2.0 接线，2026-11-17）**：由 Linux `native-below` 渲染栈的宿主工具接线——当前选择须为**恰好一个**精确 `AcDb3dSolid` 实体（面引用折叠到所属 body，实例/块引用拒绝），随后一次边拾取提供内核的最近边种子（`PickHit.point`，来自既有像素拾取漏斗，**绝不是**工作平面投影）；边选择归内核（`max(1e-9, 1e-3 × 包围盒对角线)`），一次一条边、边选择只认**内核 record 里的真实共享边**（当前只有 `Line` 边可测距、可被选中）；写入方为闭合曲面重建的**合成 seam**（一条边的两个 use 落在**同一个面**上）会被跳过，所以点在圆柱 rim 上得到如实的 **`solid.edge_not_found`**（诊断点名被跳过的 seam），**不是** `solid.chamfer_failed`。两个**不同**面共享的光滑 seam 仍会答 `solid.chamfer_failed`（“no blend (Smooth)”），但本构建没有任何可构造的 body 会产生这种边，因此该路径只在**谓词级**被钉住；曲面**边**倒角是 P2.2。退距取 `chamferDistanceA/B`（两者都须 `> 0`；通道默认 `0/0` 是 2D `CHAMFER` 的合法值，首次回车即 `chamferedge.distance_invalid` 且**保留拾取**；参数与 2D `CHAMFER` 共享，CHAMFEREDGE 总是把两个值都当 3D 退距）。原地改写：同一实体 id、一次 revision、一步撤销 | 无子边身份、无边高亮、无预览、无链式/多边/NURBS 圆角（单边圆角见 `FILLETEDGE`）；非模型空间、非精确 payload、选择变化均按名拒绝（`chamferedge.*`），内核答复原样透传（`solid.edge_not_found`/`solid.chamfer_failed`/`solid.kernel_failed`）。**证据**：合成 `cad-app`/`cad-host` 契约 + 真实内核 `solidcore` 契约（Linux x86-64，`cad-cli-tools/tests/solid_command.rs`）；无 GPU/像素/性能/非 Linux 载体证据 |
 | `FILLETEDGE` | **可达（P2.1c-2 接线，2026-12-02）**：真实的一次边拾取圆角。当前选择须为**恰好一个**可直接寻址的精确 `AcDb3dSolid`（面引用折叠到 body；实例路径/非模型空间/非精确体按 `filletedge.*` 拒绝）；拾取点是像素命中点 `PickHit.point`，内核按自身容差 `max(1e-9, 1e-3 × 包围盒对角线)` 选最近的**共享直线边**（合成 seam 跳过，非 Line 边不可选），半径取会话参数 `filletRadius`（须 `> 0`；二维 `FILLET` 的默认 `0` 按 `filletedge.radius_invalid` 拒绝且保留拾取）。内核调用 `blend_ordered(Blend::Round, [edge], [radius], [], Corners::Filled, BlendOptions::default())`，产物 lift 后仍为单闭壳；单位立方体一条全长边 r=0.1 得 **7 面**、恰好一个 `BrepSurface::Cylinder`（r=0.1）、质量属性闭式体积 `0.997853981730947`（相对 `<1e-6`）。显示走中性网格器的**失败回退**：圆角面是「两条相切直线 + 两段端弧」的裁剪圆柱带，中性网格器报缺面（`cylinder face without two circular boundaries`），注入 `SolidCoreTessellator` 的载体会改为由内核网格器按精确 `(u,v)` 形式剖分并提交（中性 **成功** 的 body 仍不委派，网格不 churn）；没有注入该网格器的载体在提交前按 `solid.tessellation_failed` 具名拒绝。原地改写：同一实体 id、同一 `AcDb3dSolid` 类型键、一次 revision、一步撤销；成功诊断 `filletedge.applied`。几何拒绝为 `solid.fillet_failed`，内核完整性失败为 `solid.kernel_failed`，取消不落库 | 每条边一次、常数半径；无子边身份、无边高亮/预览、无链式/多边/变半径；圆角角部（两条圆角相接）与 `Blend::Curvature`（需 NURBS 曲线族）未承载；曲面 rim 因 seam 跳过仍答 `solid.edge_not_found`。**证据**：Linux x86-64 真实内核 `cad-kernel-solidcore/tests/fillet.rs` + 合成 `cad-app`/`cad-host` 契约 + `cad-cli-tools` 真实内核 `solid_command`；无 GPU/像素/非 Linux 载体证据 |
 | `EDGE` | **部分实现（具名拒绝）**：`edge.unsupported: no 3D face-edge visibility model` | 不写库/不升修订/不入历史 |
-| `MIRROR3D` | **部分实现（具名拒绝）**：`mirror3d.unsupported: no 3D mirror-plane model` | 不写库/不升修订/不入历史 |
-| `ROTATE3D` | **部分实现（具名拒绝）**：`rotate3d.unsupported: no 3D rotate-axis model` | 不写库/不升修订/不入历史 |
+| `MIRROR3D` | **可达（2026-12-14）**：`MIRROR3D X\|Y\|Z` 把当前选择关于世界平面 `x=0`/`y=0`/`z=0` 镜像复制，保留源对象（MIRROR 语义），复用既有 `mirror_selection_with_options`（INSERT/体/弧/椭圆/标注/文字同一写路径），文字按真反射镜像；一次事务/一步撤销。精确体在反射（相似变换）下仍保持精确 | 只支持三个世界坐标平面，无三点自定义平面；无交互平面拾取；空选择/坏轴按名拒绝。**证据**：`cad-app` 合成契约 + `cad-domain` 变换单测；无真实 GPU/像素/非 Linux 证据 |
+| `ROTATE3D` | **可达（2026-12-14）**：`ROTATE3D X\|Y\|Z <deg>` 把当前选择绕经过原点的世界轴旋转，复用既有 `transform_selection`，一次事务/一步撤销；payload 可带显式基点供 API 调用 | 类型化命令行只到原点基点；无交互轴/基点拾取；空选择/非有限角度按名拒绝。**证据**：`cad-app` 合成契约 + `cad-domain` 旋转单测；无真实 GPU/像素/非 Linux 证据 |
 
 ### 2026-11-09 Wave 15 扩展命令（曲面/网格拒绝）
 

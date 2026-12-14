@@ -118,6 +118,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "MATCHCELL",
             "TABLESTYLE",
             "TABLEEXPORT",
+            "BOMEXPORT",
             // The 2026-11-07 view batch.
             "VIEW",
             "VIEWGO",
@@ -139,6 +140,11 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The drawing-BOM row/column/template edits the BOM panel sends.
             "BOMSET",
             "BOMDELETE",
+            "BOMINSERT",
+            "BOMCOPY",
+            "BOMMOVEUP",
+            "BOMMOVEDOWN",
+            "BOMSORT",
             "BOMCOLUMN",
             "BOMDERIVED",
             "BOMTEMPLATE",
@@ -150,6 +156,14 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "DIMCONSTRAINT",
             // The drawing-sheet / mechanical / weldment typed forms.
             "DRAWNOTE",
+            "WELDCUTLIST",
+            "SHEETLIST",
+            "MATLIST",
+            "BALLOON",
+            "DATUMFEATURE",
+            "GEOMTOL",
+            "SURFACEFINISH",
+            "HOLECALLOUT",
             "DRAWTITLE",
             "DRAWDIM",
             "DRAWVIEW",
@@ -158,6 +172,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "FEATUREEDIT",
             "FEATURESUPPRESS",
             "FEATUREUNSUPPRESS",
+            "FEATUREDELETE",
+            "FEATUREREORDER",
             "ROLLBACK",
             "ROLLFORWARD",
             "ENDTRIM",
@@ -291,6 +307,10 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "RECTANG",
             // `SCALE AXES <x> <y> <z>`: per-axis scale of the selection.
             "SCALE",
+            // `SLOT <x1> <y1> <x2> <y2> <width>` and the world-axis transforms.
+            "SLOT",
+            "MIRROR3D",
+            "ROTATE3D",
             // The 2026-11-12 in-place block-edit option lines.
             "REFSET",
             "REFCLOSE",
@@ -309,6 +329,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The mechanical assembly typed lines.
             "MATE",
             "INSERTCOMPONENT",
+            "REPLACECOMPONENT",
             // The mechanical reference-geometry typed lines.
             "DATUMPLANE",
             "DATUMAXIS",

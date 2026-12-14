@@ -112,6 +112,53 @@ mod tests {
     }
 
     #[test]
+    fn reflection_axis_negates_one_world_component() {
+        let p = point(1.5, -2.0, 3.25);
+        assert_eq!(
+            Transform3::reflection_axis(WorldAxis::X).apply_point(p),
+            point(-1.5, -2.0, 3.25)
+        );
+        assert_eq!(
+            Transform3::reflection_axis(WorldAxis::Y).apply_point(p),
+            point(1.5, 2.0, 3.25)
+        );
+        assert_eq!(
+            Transform3::reflection_axis(WorldAxis::Z).apply_point(p),
+            point(1.5, -2.0, -3.25)
+        );
+        assert_eq!(
+            Transform3::reflection_axis(WorldAxis::X).determinant(),
+            -1.0
+        );
+    }
+
+    #[test]
+    fn rotation_axis_is_identity_at_zero_and_maps_x_to_y_about_z() {
+        let base = point(2.0, -3.0, 4.0);
+        let identity = Transform3::rotation_axis(WorldAxis::Z, 0.0, base);
+        assert_eq!(
+            identity.apply_point(point(7.0, 8.0, 9.0)),
+            point(7.0, 8.0, 9.0)
+        );
+        let quarter = Transform3::rotation_axis(
+            WorldAxis::Z,
+            std::f64::consts::FRAC_PI_2,
+            point(0.0, 0.0, 0.0),
+        );
+        let mapped = quarter.apply_point(point(1.0, 0.0, 0.0));
+        assert!((mapped.x).abs() < 1e-12, "{mapped:?}");
+        assert!((mapped.y - 1.0).abs() < 1e-12, "{mapped:?}");
+        assert!((mapped.z).abs() < 1e-12, "{mapped:?}");
+        // The base point is fixed by construction.
+        assert_eq!(quarter.determinant(), 1.0);
+        let about_base = Transform3::rotation_axis(WorldAxis::Z, std::f64::consts::FRAC_PI_2, base);
+        let fixed = about_base.apply_point(base);
+        assert!((fixed.x - base.x).abs() < 1e-12, "{fixed:?}");
+        assert!((fixed.y - base.y).abs() < 1e-12, "{fixed:?}");
+        assert!((fixed.z - base.z).abs() < 1e-12, "{fixed:?}");
+    }
+
+    #[test]
     fn apply_vector_composes_through_nested_transforms() {
         // Non-uniform scale (2, 0.5) as the inner (block) transform, a rotation
         // about Z plus a translation as the outer (insert) transform.

@@ -34,7 +34,6 @@ function pending(id: string, labelKey: string, icon: string, pendingKey: string)
 
 const NO_KERNEL = 'mechanical.pending.kernel';
 const NO_ASSEMBLY = 'mechanical.pending.assembly';
-const NO_DRAWING = 'mechanical.pending.drawing';
 
 /** The seven standard views, shared with the band (same typed IPC). */
 function standardViewItems(): readonly RibbonItem[] {
@@ -111,7 +110,7 @@ const INSERT_ANNOTATE = panel('mechanical.menu.insert_annotate', 'mechanical.pan
   { id: 'mechanical.menu.text', labelKey: 'draw.kind.text', icon: 'text', command: 'TEXT' },
   { id: 'mechanical.menu.mtext', labelKey: 'draw.kind.mtext', icon: 'mtext', command: 'MTEXT' },
   { id: 'mechanical.menu.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
-  pending('mechanical.menu.model_view', 'mechanical.item.model_view', 'view', NO_DRAWING),
+  { id: 'mechanical.menu.model_view', labelKey: 'mechanical.item.model_view', icon: 'view', action: SHELL_ACTIONS.viewPalette },
 ]);
 
 const TOOLS_EVALUATE = panel('mechanical.menu.tools_evaluate', 'mechanical.panel.evaluate_measure', [

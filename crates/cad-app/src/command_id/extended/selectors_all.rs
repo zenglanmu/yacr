@@ -316,6 +316,7 @@ impl ExtendedCommandId {
         Self::DashTable,
         Self::TableEdit,
         Self::TableExport,
+        Self::BomExport,
         Self::TableStyleList,
         Self::TableInsert,
         Self::MatchCell,

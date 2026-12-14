@@ -1,0 +1,177 @@
+//! The typed `BALLOON`, `DATUMFEATURE`, `GEOMTOL`, `SURFACEFINISH` and
+//! `HOLECALLOUT` paper-annotation lines.
+//!
+//! These pin the **session** side: the shape is admitted and reaches the
+//! application's sheet gate (a blank session has no paper sheet, so the stable
+//! `drawing.no_sheet` refusal proves dispatch), while a malformed operand is
+//! refused with its own `drawing.*` marker before any command runs.
+
+use super::super::super::*;
+use super::super::test_support::*;
+
+fn session_under_test() -> CadSession {
+    session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }))
+}
+
+#[test]
+fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
+    let session = session_under_test();
+    for argument in ["3 35 200", "1 -10 2.5", "12 0 0"] {
+        let error = session
+            .balloon_argument(argument, &format!("BALLOON {argument}"))
+            .expect_err("a blank session stops at the sheet gate");
+        assert!(
+            !error.contains("drawing.balloon_argument")
+                && !error.contains("drawing.balloon_item")
+                && !error.contains("drawing.symbol_position"),
+            "{argument} parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.missing_layer"),
+            "{argument} reaches the host: {error}"
+        );
+    }
+    for (argument, code) in [
+        ("3 35", "drawing.balloon_argument"),
+        ("3 35 200 4", "drawing.balloon_argument"),
+        ("0 35 200", "drawing.balloon_item"),
+        ("abc 35 200", "drawing.balloon_item"),
+        ("3 NaN 200", "drawing.symbol_position"),
+        ("3 35 inf", "drawing.symbol_position"),
+    ] {
+        let error = session
+            .balloon_argument(argument, &format!("BALLOON {argument}"))
+            .expect_err("refused");
+        assert!(error.contains(code), "{argument}: {error}");
+    }
+}
+
+#[test]
+fn datumfeature_argument_parses_a_short_uppercase_letter_and_two_coordinates() {
+    let session = session_under_test();
+    for argument in ["A 10 20", "12 0 0", "Z -5 3.5"] {
+        let error = session
+            .datumfeature_argument(argument, &format!("DATUMFEATURE {argument}"))
+            .expect_err("a blank session stops at the sheet gate");
+        assert!(
+            !error.contains("drawing.datumfeature_argument")
+                && !error.contains("drawing.datum_letter")
+                && !error.contains("drawing.symbol_position"),
+            "{argument} parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.missing_layer"),
+            "{argument} reaches the host: {error}"
+        );
+    }
+    for (argument, code) in [
+        ("A 10", "drawing.datumfeature_argument"),
+        ("A 10 20 30", "drawing.datumfeature_argument"),
+        ("a 10 20", "drawing.datum_letter"),
+        ("ABC 10 20", "drawing.datum_letter"),
+        ("A1B 10 20", "drawing.datum_letter"),
+        ("A 10 x", "drawing.symbol_position"),
+    ] {
+        let error = session
+            .datumfeature_argument(argument, &format!("DATUMFEATURE {argument}"))
+            .expect_err("refused");
+        assert!(error.contains(code), "{argument}: {error}");
+    }
+}
+
+#[test]
+fn geomtol_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() {
+    let session = session_under_test();
+    for argument in ["10 20 0.05", "10 20 flatness 0.05", "0 0 TWO  SPACES"] {
+        let error = session
+            .geomtol_argument(argument, &format!("GEOMTOL {argument}"))
+            .expect_err("a blank session stops at the sheet gate");
+        assert!(
+            !error.contains("drawing.geomtol_argument")
+                && !error.contains("drawing.geomtol_text")
+                && !error.contains("drawing.symbol_position"),
+            "{argument} parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.missing_layer"),
+            "{argument} reaches the host: {error}"
+        );
+    }
+    for (argument, code) in [
+        ("10", "drawing.geomtol_argument"),
+        ("10 20", "drawing.geomtol_text"),
+        ("x 20 flatness", "drawing.symbol_position"),
+        ("10 20   ", "drawing.geomtol_text"),
+    ] {
+        let error = session
+            .geomtol_argument(argument, &format!("GEOMTOL {argument}"))
+            .expect_err("refused");
+        assert!(error.contains(code), "{argument}: {error}");
+    }
+}
+
+#[test]
+fn surfacefinish_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() {
+    let session = session_under_test();
+    for argument in ["10 20 Ra 3.2", "10 20 TWO  SPACES", "0 0 N7"] {
+        let error = session
+            .surfacefinish_argument(argument, &format!("SURFACEFINISH {argument}"))
+            .expect_err("a blank session stops at the sheet gate");
+        assert!(
+            !error.contains("drawing.surfacefinish_argument")
+                && !error.contains("drawing.surfacefinish_text")
+                && !error.contains("drawing.symbol_position"),
+            "{argument} parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.missing_layer"),
+            "{argument} reaches the host: {error}"
+        );
+    }
+    for (argument, code) in [
+        ("10", "drawing.surfacefinish_argument"),
+        ("10 20", "drawing.surfacefinish_text"),
+        ("x 20 Ra 3.2", "drawing.symbol_position"),
+        ("10 NaN Ra 3.2", "drawing.symbol_position"),
+        ("10 20   ", "drawing.surfacefinish_text"),
+    ] {
+        let error = session
+            .surfacefinish_argument(argument, &format!("SURFACEFINISH {argument}"))
+            .expect_err("refused");
+        assert!(error.contains(code), "{argument}: {error}");
+    }
+}
+
+#[test]
+fn holecallout_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() {
+    let session = session_under_test();
+    for argument in ["10 20 2X 10 THRU", "10 20 TWO  SPACES", "0 0 M8x1.25"] {
+        let error = session
+            .holecallout_argument(argument, &format!("HOLECALLOUT {argument}"))
+            .expect_err("a blank session stops at the sheet gate");
+        assert!(
+            !error.contains("drawing.holecallout_argument")
+                && !error.contains("drawing.holecallout_text")
+                && !error.contains("drawing.symbol_position"),
+            "{argument} parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.missing_layer"),
+            "{argument} reaches the host: {error}"
+        );
+    }
+    for (argument, code) in [
+        ("10", "drawing.holecallout_argument"),
+        ("10 20", "drawing.holecallout_text"),
+        ("x 20 2X 10", "drawing.symbol_position"),
+        ("10 inf 2X 10", "drawing.symbol_position"),
+        ("10 20   ", "drawing.holecallout_text"),
+    ] {
+        let error = session
+            .holecallout_argument(argument, &format!("HOLECALLOUT {argument}"))
+            .expect_err("refused");
+        assert!(error.contains(code), "{argument}: {error}");
+    }
+}

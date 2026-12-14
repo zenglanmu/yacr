@@ -320,3 +320,25 @@ pub struct MpeditCommand;
 ///   sub-element or missing entity;
 /// * `draworder.order_exhausted` — a target order would overflow `i64`.
 pub struct DrawOrderCommand;
+
+/// `SLOT` — one model-space obround built from four real entities.
+///
+/// # Input
+///
+/// [`crate::SlotInput`] carries the two centreline endpoints and the full width.
+/// The command-line form is `SLOT <x1> <y1> <x2> <y2> <width>` (all finite,
+/// `width > 0`); the endpoints are in the XY plane (`z = 0` from the typed line).
+///
+/// # Write
+///
+/// Two parallel `LINE`s at `±width / 2` from the centreline plus one
+/// semicircular `ARC` at each endpoint, all on the session's active layer in
+/// model space with sequential draw order. One transaction / one undo step
+/// covers all four rows.
+///
+/// # Refusals (before any write)
+///
+/// * `slot.invalid_point` — a non-finite endpoint;
+/// * `slot.invalid_width` — a non-finite or non-positive width;
+/// * `slot.degenerate` — the endpoints coincide (no XY centreline direction).
+pub struct SlotCommand;

@@ -189,13 +189,19 @@ pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
     ArchCommand, AssemblyInsertComponent, ColumnInput, DatumAxisInput, DatumPlaneInput,
     DraftCheckInput, ElevationInput, GridInput, HostedOpeningInput, LevelEditInput, LevelInput,
-    MemberInput, RoomInput, SketchDimensionKind, SlabInput, WallInput, WeldSymbolInput,
+    MemberInput, ReplaceComponentInput, RoomInput, SketchDimensionKind, SlabInput, WallInput,
+    WeldSymbolInput,
+};
+pub use command_payload::{
+    BalloonInput, DatumFeatureInput, FeatureOrderInput, FeatureReorderInput, GeomTolInput,
+    HoleCalloutInput, PaperTableInput, SurfaceFinishInput,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{
-    BomColumn, BomDerivedColumn, BomDerivedInput, BomRow, BomSetInput, BomTemplate,
-    BomTemplateInput, BomTemplatePreset, BomTemplatePresetInput, DrawingBomTable,
-    DEFAULT_DERIVED_WIDTH, DEFAULT_EXTRA_WIDTH,
+    BomColumn, BomCopyInput, BomDerivedColumn, BomDerivedInput, BomInsertInput, BomMoveInput,
+    BomRow, BomSetInput, BomSortField, BomSortInput, BomTemplate, BomTemplateInput,
+    BomTemplatePreset, BomTemplatePresetInput, DrawingBomTable, DEFAULT_DERIVED_WIDTH,
+    DEFAULT_EXTRA_WIDTH,
 };
 pub use drawing_title::{
     title_fields as drawing_title_fields, DrawingTitleInput, DrawingTitleValue,
@@ -401,22 +407,23 @@ pub use command_payload::{
     JoinMode, JoinOptions, JustifyTextCommand, LayerStateCommand, LeaderCommand, LinetypeCommand,
     LookAroundCommand, MInsertCommand, MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment,
     MLeaderContentSpec, MLeaderEditAction, MLeaderEditCommand, MLeaderLineOverrideField,
-    MatchPropSettings, MaterialCommand, MeasureGeomOption, MirrorOptions, MlEditCommand,
-    MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType, OffsetLayer, OffsetMode,
-    OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp, PatternFileText,
+    MatchPropSettings, MaterialCommand, MeasureGeomOption, Mirror3DInput, MirrorOptions,
+    MlEditCommand, MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType, OffsetLayer,
+    OffsetMode, OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp, PatternFileText,
     PeditEditCommand, PeditEditOption, PeditOption, PeditVertexAction, PeditVertexCommand,
     PlanCircle, PlanLength, PurgeTarget, QDimCommand, QDimMode, QDimSnap, QSelectRequest,
     RadialDimensionCommand, RefCloseOption, RefSetOption, RenameCommand, RevCloudStyle,
-    RevisionCloudMode, RevisionCloudOptions, RotatedLinearDimensionCommand, SceneCommand,
-    SectionCommand, SelectSimilarSettings, SelectionApply, SelectionOperator, SelectionPredicate,
-    SelectionProperty, SelectionScope, SelectionToolPayload, SetByLayerSettings, ShapeCommand,
-    SolidPrimitiveCommand, StretchPolygonCommand, StyleTableCommand, StyleTableKind, StyleTableOp,
-    SysVarAssignment, SysVarDialogCommand, SysVarMonitorAction, TCircleCommand, TCircleSizeMode,
-    TCountCommand, TableCreateCommand, TableEditCommand, Text3dInput, TextAlignAxis,
-    TextAlignCommand, TextAlignEdge, TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape,
-    TextCaseMode, TextFitCommand, TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand,
-    ToleranceCommand, TwoLineCommand, Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput,
-    ViewCommand, ViewRangeCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
+    RevisionCloudMode, RevisionCloudOptions, Rotate3DInput, RotatedLinearDimensionCommand,
+    SceneCommand, SectionCommand, SelectSimilarSettings, SelectionApply, SelectionOperator,
+    SelectionPredicate, SelectionProperty, SelectionScope, SelectionToolPayload,
+    SetByLayerSettings, ShapeCommand, SlotInput, SolidPrimitiveCommand, StretchPolygonCommand,
+    StyleTableCommand, StyleTableKind, StyleTableOp, SysVarAssignment, SysVarDialogCommand,
+    SysVarMonitorAction, TCircleCommand, TCircleSizeMode, TCountCommand, TableCreateCommand,
+    TableEditCommand, Text3dInput, TextAlignAxis, TextAlignCommand, TextAlignEdge,
+    TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode, TextFitCommand,
+    TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
+    Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand, ViewRangeCommand,
+    WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
 };
 
 pub use app_audit::AuditRequest;
@@ -452,9 +459,13 @@ mod app_drawing_bom_templates;
 mod app_drawing_detail;
 mod app_drawing_items;
 mod app_drawing_note;
+mod app_drawing_paper_tables;
 mod app_drawing_section;
 mod app_drawing_sheet;
+mod app_drawing_symbols;
 mod app_drawing_view;
+mod app_feature_delete;
+mod app_feature_reorder;
 mod app_feature_rollback;
 mod app_history;
 mod app_massprop;

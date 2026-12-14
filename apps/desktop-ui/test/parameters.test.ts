@@ -8,11 +8,14 @@
 // rows and the case-preserving typed tail.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isDashParametersArgument } from '../src/commands/argument-extras-grammar.ts';
 import {
   PARAMETERS_CLOSE_COMMAND,
   PARAMETERS_COMMAND,
   configActivationCommand,
+  createConfigCommand,
   createParamCommand,
+  deleteConfigCommand,
   deleteParamCommand,
   formatParamNumber,
   formatParamValue,
@@ -23,6 +26,7 @@ import {
   paramStatusKey,
   paramTargetToken,
   parseParamListAnswer,
+  renameConfigCommand,
   renameParamCommand,
   setParamValueCommand,
 } from '../src/params/params.ts';
@@ -175,6 +179,50 @@ test('the command builders quote names and refuse a name the grammar cannot carr
   assert.equal(setParamValueCommand('r', ''), null);
   assert.equal(renameParamCommand('r', ''), null);
   assert.equal(deleteParamCommand(''), null);
+});
+
+test('the configuration builders spell CONFIGNEW/CONFIGRENAME/CONFIGDELETE exactly', () => {
+  assert.equal(createConfigCommand('Thin', null), '-PARAMETERS CONFIGNEW Thin');
+  assert.equal(createConfigCommand('My config', null), '-PARAMETERS CONFIGNEW "My config"');
+  assert.equal(
+    createConfigCommand('My config', 'Base config'),
+    '-PARAMETERS CONFIGNEW "My config" PARENT "Base config"',
+  );
+  // Every name is trimmed; an empty/whitespace parent means "no parent".
+  assert.equal(createConfigCommand('  Thin  ', null), '-PARAMETERS CONFIGNEW Thin');
+  assert.equal(createConfigCommand('Thin', '   '), '-PARAMETERS CONFIGNEW Thin');
+  assert.equal(createConfigCommand('Thin', '  Base  '), '-PARAMETERS CONFIGNEW Thin PARENT Base');
+  assert.equal(renameConfigCommand('Thin', 'Wide wall'), '-PARAMETERS CONFIGRENAME Thin "Wide wall"');
+  assert.equal(renameConfigCommand('  Thin  ', '  Wide wall  '), '-PARAMETERS CONFIGRENAME Thin "Wide wall"');
+  assert.equal(deleteConfigCommand('Thin'), '-PARAMETERS CONFIGDELETE Thin');
+  assert.equal(deleteConfigCommand('Wide wall'), '-PARAMETERS CONFIGDELETE "Wide wall"');
+
+  // Empty names, and names the typed grammar cannot carry (a quote), build
+  // nothing: the panel reports that instead of addressing a different row.
+  assert.equal(createConfigCommand('', null), null);
+  assert.equal(createConfigCommand('   ', null), null);
+  assert.equal(createConfigCommand('bad"name', null), null);
+  assert.equal(createConfigCommand('Thin', 'bad"parent'), null);
+  assert.equal(renameConfigCommand('Thin', ''), null);
+  assert.equal(renameConfigCommand('bad"name', 'Thin'), null);
+  assert.equal(deleteConfigCommand(''), null);
+  assert.equal(deleteConfigCommand('bad"name'), null);
+});
+
+test('the typed -PARAMETERS shape admits the configuration forms', () => {
+  assert.equal(isDashParametersArgument('CONFIG'), true);
+  assert.equal(isDashParametersArgument('CONFIG Thin'), true);
+  assert.equal(isDashParametersArgument('CONFIGNEW Thin'), true);
+  assert.equal(isDashParametersArgument('CONFIGNEW "My config" PARENT Base'), true);
+  assert.equal(isDashParametersArgument('CONFIGRENAME Thin Wide'), true);
+  assert.equal(isDashParametersArgument('CONFIGDELETE Thin'), true);
+  // Malformed shapes are refused before IPC.
+  assert.equal(isDashParametersArgument('CONFIGNEW'), false);
+  assert.equal(isDashParametersArgument('CONFIGNEW Thin Base'), false);
+  assert.equal(isDashParametersArgument('CONFIGNEW Thin PARENT'), false);
+  assert.equal(isDashParametersArgument('CONFIGRENAME Thin'), false);
+  assert.equal(isDashParametersArgument('CONFIGDELETE'), false);
+  assert.equal(isDashParametersArgument('CONFIGDELETE Thin Extra'), false);
 });
 
 test('the two chrome words are exact bare matches', () => {

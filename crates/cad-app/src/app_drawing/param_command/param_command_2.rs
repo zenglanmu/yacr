@@ -27,8 +27,16 @@ impl Application {
             .clone();
 
         let label = op.label();
-        if let crate::command_payload::ParamOp::Config { name } = op {
-            return self.param_config(document_id, drawing, name.clone());
+        match op {
+            crate::command_payload::ParamOp::Config { name } => {
+                return self.param_config(document_id, drawing, name.clone());
+            }
+            crate::command_payload::ParamOp::ConfigCreate { .. }
+            | crate::command_payload::ParamOp::ConfigRename { .. }
+            | crate::command_payload::ParamOp::ConfigDelete { .. } => {
+                return self.param_config_edit(document_id, drawing, op);
+            }
+            _ => {}
         }
         if matches!(
             op,
@@ -172,6 +180,99 @@ impl Application {
             point_report: None,
         })
     }
+    /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE`: stored configuration-table
+    /// edits.
+    ///
+    /// The caller builds the next table from the current one; the database's
+    /// [`DrawingDatabase::apply_param_config_table`] validates the whole table
+    /// and the selection before anything mutates. No derived geometry changes
+    /// because create/rename/non-active delete never change the effective table,
+    /// so the `ChangeSet` marks only `TableKind::Configurations`.
+    ///
+    /// **Not undoable.** There is no configuration-table history patch type yet,
+    /// so the candidate is published directly and no history step is pushed, the
+    /// same policy as [`Self::param_config`]. The table is stored data, so it is
+    /// persisted by the next save; only the undo journal cannot replay it.
+    fn param_config_edit(
+        &mut self,
+        document_id: DocumentId,
+        drawing: Arc<DrawingDatabase>,
+        op: &crate::command_payload::ParamOp,
+    ) -> CadResult<CommandOutcome> {
+        let current_active = drawing.active_configuration().map(str::to_string);
+        let mut next = drawing.param_configs().clone();
+        let mut new_active = current_active.clone();
+        let label = op.label();
+        match op {
+            crate::command_payload::ParamOp::ConfigCreate { name, parent } => {
+                let mut config = param::ParamConfig::new(name.clone()).map_err(to_cad)?;
+                if let Some(parent) = parent {
+                    config = config.with_parent(parent.clone()).map_err(to_cad)?;
+                }
+                next.insert(config).map_err(to_cad)?;
+            }
+            crate::command_payload::ParamOp::ConfigRename {
+                name,
+                next: next_name,
+            } => {
+                next.rename(name, next_name).map_err(to_cad)?;
+                if current_active.as_deref() == Some(name.as_str()) {
+                    new_active = Some(next_name.clone());
+                }
+            }
+            crate::command_payload::ParamOp::ConfigDelete { name } => {
+                if next.get(name).is_none() {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    )));
+                }
+                if next
+                    .rows()
+                    .any(|row| row.parent.as_deref() == Some(name.as_str()))
+                {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} is the parent of another configuration",
+                        param::PARAM_CONFIG_HAS_CHILDREN
+                    )));
+                }
+                if current_active.as_deref() == Some(name.as_str()) {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} is the active configuration",
+                        param::PARAM_CONFIG_ACTIVE
+                    )));
+                }
+                next.remove(name);
+            }
+            _ => {
+                return Err(CadError::Invariant(
+                    "only configuration-table ops reach param_config_edit".into(),
+                ));
+            }
+        }
+        if next == *drawing.param_configs() && new_active == current_active {
+            return Ok(unchanged_outcome(format!(
+                "PARAM {label}: nothing to change"
+            )));
+        }
+        let reason = format!("param {label}");
+        let transaction = next_transaction_id();
+        let mut candidate = drawing.as_ref().clone();
+        let changes = candidate.apply_param_config_table(next, new_active, transaction, &reason)?;
+        let document = self
+            .workspace
+            .documents
+            .get_mut(&document_id)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        document.drawing = Arc::new(candidate);
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes: Some(Arc::new(changes)),
+            diagnostics: Vec::new(),
+            measurement: None,
+            point_report: None,
+        })
+    }
     /// `-PARAMETERS`: the command-line Parameter Manager list.
     ///
     /// Read-only: it evaluates the table under the active configuration and
@@ -266,6 +367,9 @@ impl crate::command_payload::ParamOp {
             Self::Create { .. } => "create",
             Self::SetValue { .. } => "set",
             Self::Config { .. } => "config",
+            Self::ConfigCreate { .. } => "configcreate",
+            Self::ConfigRename { .. } => "configrename",
+            Self::ConfigDelete { .. } => "configdelete",
             Self::Delete { .. } => "delete",
             Self::Rename { .. } => "rename",
             Self::Bind { .. } => "bind",
@@ -339,6 +443,11 @@ impl crate::command_payload::ParamOp {
             Self::Config { .. } => {
                 return Err(CadError::Invariant(
                     "a configuration op is handled before the patch planner".into(),
+                ));
+            }
+            Self::ConfigCreate { .. } | Self::ConfigRename { .. } | Self::ConfigDelete { .. } => {
+                return Err(CadError::Invariant(
+                    "a configuration-table op is handled before the patch planner".into(),
                 ));
             }
             Self::Delete { seq } => {

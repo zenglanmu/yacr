@@ -8,6 +8,7 @@ use super::draw_variants::authored_polyline_geometry;
 use super::*;
 
 mod create_arc;
+mod create_slot;
 mod create_text;
 mod drawing_command;
 pub(crate) use create_text::{

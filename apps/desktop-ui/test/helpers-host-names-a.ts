@@ -124,7 +124,14 @@ export const HOST_NAMES_HEAD: string[] = [
   // insertion point, then the block name travels on the same terminal text step
   // (`cad_set_tool_text`). It is a canonical selector of its own — never an alias
   // of anything — so admitting it admits exactly this capture.
-  'INSERT', 'INSERTCOMPONENT', 'MATE', 'DELMATE', 'MAKEDRAWING', 'MAKE2D', 'DRAWTITLE', 'DRAWDIM', 'DRAWBOM', 'FEATUREEDIT', 'FEATURESUPPRESS', 'FEATUREUNSUPPRESS', 'DRAWVIEW', 'SECTIONVIEW', 'DETAILVIEW', 'DRAWNOTE', 'NEWSHEET', 'BOMCOLUMN', 'ROLLBACK', 'ROLLFORWARD', 'BOMROLLUP', 'STRUCTURALMEMBER', 'ENDCAP', 'GUSSET', 'WELDBEAD', 'WELDPROFILE', 'BOMDERIVED', 'ENDTRIM', 'WELDSYMBOL', 'BOMTEMPLATESAVE', 'BOMTEMPLATEAPPLY', 'BOMTEMPLATEDELETE', 'BOMSET', 'BOMDELETE', 'BOMTEMPLATE',
+  'INSERT', 'INSERTCOMPONENT', 'REPLACECOMPONENT', 'MATE', 'DELMATE', 'MAKEDRAWING', 'MAKE2D', 'DRAWTITLE', 'DRAWDIM', 'DRAWBOM', 'FEATUREEDIT', 'FEATURESUPPRESS', 'FEATUREUNSUPPRESS', 'DRAWVIEW', 'SECTIONVIEW', 'DETAILVIEW', 'DRAWNOTE', 'BALLOON', 'DATUMFEATURE', 'GEOMTOL', 'SURFACEFINISH', 'HOLECALLOUT', 'NEWSHEET', 'BOMCOLUMN', 'ROLLBACK', 'ROLLFORWARD', 'BOMROLLUP', 'STRUCTURALMEMBER', 'ENDCAP', 'GUSSET', 'WELDBEAD', 'WELDPROFILE', 'BOMDERIVED', 'ENDTRIM', 'WELDSYMBOL', 'BOMTEMPLATESAVE', 'BOMTEMPLATEAPPLY', 'BOMTEMPLATEDELETE', 'BOMSET', 'BOMDELETE', 'BOMTEMPLATE',
+  // FEATUREDELETE / FEATUREREORDER / WELDCUTLIST / SHEETLIST / MATLIST
+  // (2026-12-14): the feature-history and paper-table typed writes. The Rust lane
+  // adds the same names; this mirror stands in for the loaded vocabulary and
+  // never proves the host advertises them.
+  'FEATUREDELETE', 'FEATUREREORDER', 'WELDCUTLIST', 'SHEETLIST', 'MATLIST', 'BOMEXPORT',
+  // SLOT (2026-12-14): the mechanical sketch slot's typed five-value line.
+  'SLOT',
   // BLOCK (2026-11-01): the block **definition** command. It starts from the
   // current selection (the host begins it only with a non-empty selection), takes
   // one base-point pick, then the new block name on the same terminal text step

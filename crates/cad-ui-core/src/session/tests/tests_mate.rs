@@ -1,7 +1,9 @@
-//! `MATE DISTANCE <v>` and `MATE ANGLE <degrees>` typed grammar and dispatch.
+//! `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK`, `MATE DISTANCE <v>` and
+//! `MATE ANGLE <degrees>` typed grammar and dispatch.
 //!
-//! The app owns the solve; this contract pins the two numeric spellings, their
-//! `[0, 180]` angle bound, and that a well-formed line reaches `CommandId::Mate`.
+//! The app owns the solve; this contract pins the value-less kinds, the two
+//! numeric spellings, their `[0, 180]` angle bound, and that a well-formed line
+//! reaches `CommandId::Mate`.
 
 use super::super::*;
 use super::test_support::*;
@@ -28,6 +30,39 @@ fn the_angle_grammar_takes_one_finite_degree_value_in_range() {
             Ok(()) => panic!("{refused} must be refused"),
         };
         assert!(text.contains("assembly.mate."), "{refused}: {text}");
+    }
+}
+
+#[test]
+fn perpendicular_and_lock_are_value_less_typed_kinds() {
+    let session = fresh_session();
+    for text in [
+        "MATE PERPENDICULAR",
+        "MATE perpendicular",
+        "MATE LOCK",
+        "MATE lock",
+    ] {
+        let error = match session.command(text) {
+            Err(error) => error,
+            Ok(()) => panic!("{text} must not be accepted without a document"),
+        };
+        assert!(
+            !error.contains("assembly.mate.unsupported"),
+            "{text}: {error}"
+        );
+        assert!(
+            error.contains("document not open")
+                || error.contains("assembly.mate.needs_two_components")
+                || error.contains("assembly.mate.missing"),
+            "{text}: {error}"
+        );
+    }
+    for text in ["MATE PERPENDICULAR 90", "MATE LOCK 1"] {
+        let error = match session.command(text) {
+            Err(error) => error,
+            Ok(()) => panic!("{text} must be refused"),
+        };
+        assert!(error.contains("assembly.mate."), "{text}: {error}");
     }
 }
 

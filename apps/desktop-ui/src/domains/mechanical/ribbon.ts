@@ -52,8 +52,6 @@ function pending(
   };
 }
 
-/** The shared "no 3D feature kernel operation" sentence. */
-const NO_KERNEL = 'mechanical.pending.kernel';
 /** The shared "no sketch constraint solver" sentence. */
 const NO_CONSTRAINT = 'mechanical.pending.constraint';
 /** The shared "no assembly model" sentence. */
@@ -78,7 +76,7 @@ const SKETCH_DRAW = panel('mechanical.sketch.draw', 'mechanical.panel.sketch_dra
   { id: 'mechanical.spline', labelKey: 'draw.kind.spline', icon: 'spline', command: 'SPLINE' },
   { id: 'mechanical.polyline', labelKey: 'draw.kind.polyline', icon: 'polyline', command: 'PLINE' },
   { id: 'mechanical.xline', labelKey: 'draw.kind.xline', icon: 'xline', command: 'XLINE' },
-  pending('mechanical.slot', 'mechanical.item.slot', 'rectang', NO_KERNEL),
+  { id: 'mechanical.slot', labelKey: 'draw.kind.slot', icon: 'rectang', action: SHELL_ACTIONS.slot },
 ]);
 
 const SKETCH_MODIFY = panel('mechanical.sketch.modify', 'mechanical.panel.sketch_modify', [
@@ -91,6 +89,8 @@ const SKETCH_MODIFY = panel('mechanical.sketch.modify', 'mechanical.panel.sketch
   { id: 'mechanical.scale', labelKey: 'draw.kind.scale', icon: 'scale', command: 'SCALE' },
   { id: 'mechanical.copy', labelKey: 'draw.kind.copy', icon: 'copy', command: 'COPY' },
   { id: 'mechanical.erase', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
+  { id: 'mechanical.sketch_mirror3d', labelKey: 'draw.kind.mirror3d', icon: 'mirror', action: SHELL_ACTIONS.transform3d },
+  { id: 'mechanical.sketch_rotate3d', labelKey: 'draw.kind.rotate3d', icon: 'rotate', action: SHELL_ACTIONS.transform3d },
 ]);
 
 const constraintItem = (
@@ -148,7 +148,8 @@ const FEATURE_PATTERN = panel('mechanical.feature.pattern', 'mechanical.panel.fe
   { id: 'mechanical.arraypolar', labelKey: 'draw.kind.arraypolar', icon: 'arraypolar', command: 'ARRAYPOLAR' },
   // The Mirror feature: this build's real `MIRROR` reflects selected bodies (and
   // curves) across the vertical plane through the two picked axis points. The
-  // separate pure-3D `MIRROR3D` selector stays an explicit refusal.
+  // separate pure-3D transforms are real typed commands now (`MIRROR3D <axis>`,
+  // `ROTATE3D <axis> <deg>`), reached through the Sketch tab's panel rows.
   { id: 'mechanical.mirror3d', labelKey: 'mechanical.item.mirror3d', icon: 'mirror', command: 'MIRROR' },
 ]);
 
@@ -156,6 +157,10 @@ const FEATURE_REFERENCE = panel('mechanical.feature.reference', 'mechanical.pane
   { id: 'mechanical.datum_plane', labelKey: 'mechanical.item.datum_plane', icon: 'axes', command: 'DATUMPLANE', hintKey: 'mechanical.item.datum_plane.hint' },
   { id: 'mechanical.datum_axis', labelKey: 'mechanical.item.datum_axis', icon: 'axes', command: 'DATUMAXIS', hintKey: 'mechanical.item.datum_axis.hint' },
   { id: 'mechanical.hatch', labelKey: 'draw.kind.hatch', icon: 'hatch', command: 'HATCH' },
+  // Feature-history writes: the rows open the Feature Ops panel, which owns the
+  // order/new-order choice and dispatches `FEATUREDELETE`/`FEATUREREORDER`.
+  { id: 'mechanical.feature_delete', labelKey: 'draw.kind.featuredelete', icon: 'erase', action: SHELL_ACTIONS.featureOps },
+  { id: 'mechanical.feature_reorder', labelKey: 'draw.kind.featurereorder', icon: 'move', action: SHELL_ACTIONS.featureOps },
 ]);
 
 // --- Assembly -------------------------------------------------------------
@@ -164,6 +169,7 @@ const ASSEMBLY_COMPONENTS = panel('mechanical.assembly.components', 'mechanical.
   { id: 'mechanical.insert_component', labelKey: 'assembly.item.insert_component', icon: 'copy', command: 'INSERTCOMPONENT', large: true },
   { id: 'mechanical.insert', labelKey: 'draw.kind.insertblock', icon: 'copy', command: 'INSERT' },
   { id: 'mechanical.block', labelKey: 'draw.kind.blockdefine', icon: 'copy', command: 'BLOCK' },
+  { id: 'mechanical.replace_component', labelKey: 'draw.kind.replacecomponent', icon: 'copy', action: SHELL_ACTIONS.replaceComponent },
   pending('mechanical.new_part', 'mechanical.item.new_part', 'new', NO_ASSEMBLY),
 ]);
 
@@ -191,6 +197,7 @@ const DRAWING_VIEWS = panel('mechanical.drawing.views', 'mechanical.panel.drawin
   { id: 'mechanical.projected_back', labelKey: 'drawing.item.view_back', icon: 'viewBack', command: 'DRAWVIEW BACK' },
   { id: 'mechanical.projected_bottom', labelKey: 'drawing.item.view_bottom', icon: 'viewBottom', command: 'DRAWVIEW BOTTOM' },
   { id: 'mechanical.standard_3_view', labelKey: 'mechanical.item.standard_3_view', icon: 'viewTop', command: 'DRAWVIEW STANDARD', hintKey: 'mechanical.item.standard_3_view.hint' },
+  { id: 'mechanical.view_palette', labelKey: 'drawing.panel.view_palette', icon: 'drawing', action: SHELL_ACTIONS.viewPalette },
   { id: 'mechanical.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', hintKey: 'draw.kind.vports.hint' },
 ]);
 
@@ -209,6 +216,11 @@ const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
   { id: 'mechanical.bom', labelKey: 'drawing.item.bom', icon: 'table', command: 'DRAWBOM', large: true },
   { id: 'mechanical.bom_rollup', labelKey: 'drawing.item.bom_rollup', icon: 'table', command: 'BOMROLLUP' },
   { id: 'mechanical.weld_symbol', labelKey: 'drawing.item.weld_symbol', icon: 'hatch', command: 'WELDSYMBOL', hintKey: 'drawing.item.weld_symbol.hint' },
+  // Paper-table placements: the rows open the Drawing Tables panel, which owns
+  // the x/y coordinates and dispatches `WELDCUTLIST`/`SHEETLIST`/`MATLIST`.
+  { id: 'mechanical.weldcutlist', labelKey: 'draw.kind.weldcutlist', icon: 'table', action: SHELL_ACTIONS.drawingTables },
+  { id: 'mechanical.sheetlist', labelKey: 'draw.kind.sheetlist', icon: 'table', action: SHELL_ACTIONS.drawingTables },
+  { id: 'mechanical.matlist', labelKey: 'draw.kind.matlist', icon: 'table', action: SHELL_ACTIONS.drawingTables },
 ]);
 
 // --- Evaluate -------------------------------------------------------------

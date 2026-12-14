@@ -35,8 +35,9 @@ mod expr;
 mod slots;
 
 pub use config::{
-    resolve_active, ConfigStatus, ParamConfig, ParamConfigTable, PARAM_CONFIG_CYCLE,
-    PARAM_CONFIG_OVERRIDE, PARAM_SUPPRESSED, PARAM_UNKNOWN_CONFIG,
+    resolve_active, ConfigStatus, ParamConfig, ParamConfigTable, PARAM_CONFIG_ACTIVE,
+    PARAM_CONFIG_CYCLE, PARAM_CONFIG_HAS_CHILDREN, PARAM_CONFIG_OVERRIDE, PARAM_SUPPRESSED,
+    PARAM_UNKNOWN_CONFIG,
 };
 use expr::unknown_reference;
 pub use expr::{dimension, resolve, BinaryOp, Dimension, Expr, ParamConst, UnaryOp};

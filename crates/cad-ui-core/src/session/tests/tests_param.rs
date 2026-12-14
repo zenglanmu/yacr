@@ -23,8 +23,8 @@ use cad_app::{CommandId, RefusalId};
 use cad_domain::param::{BinaryOp, ParamConst};
 
 use super::super::commands::{
-    parse_dash_parameters_argument, parse_expression, DashParametersOps, ParamTarget,
-    ARGUMENT_SELECTORS, DASH_PARAMETERS_SELECTOR,
+    invalid_dash_parameters_argument_reason, parse_dash_parameters_argument, parse_expression,
+    DashParametersOps, ParamTarget, ARGUMENT_SELECTORS, DASH_PARAMETERS_SELECTOR,
 };
 
 mod circle;
@@ -32,12 +32,15 @@ mod typed_parameter_writes_round_trip_through_the_se;
 pub(crate) use circle::{
     a_session_with_no_document_answers_an_empty_list, circle, empty_session, names, param_database,
     param_session, parse_expression_builds_the_domain_tree_with_precedence, plain_param_session,
+    the_configuration_management_grammar_parses_names_and_parents,
+    the_configuration_management_grammar_refuses_missing_and_extra_operands,
     the_dash_parameters_grammar_parses_every_option, the_dash_parameters_grammar_refuses_by_name,
     the_generic_host_read_answers_the_same_parameter_list,
     the_parameter_manager_names_are_real_commands_or_chrome_only,
     the_request_kind_is_the_documented_spelling,
     the_session_lists_the_active_configuration_statuses,
     the_typed_config_line_switches_the_active_configuration_and_the_base_table,
+    the_unknown_option_reason_lists_the_configuration_forms,
 };
 pub(crate) use typed_parameter_writes_round_trip_through_the_se::{
     the_bare_dash_parameters_report_is_admitted_and_read_only,

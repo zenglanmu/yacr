@@ -1,11 +1,23 @@
-//! `BOMSET` / `BOMDELETE`: edit the inserted drawing BOM rows.
+//! `BOMSET` / `BOMDELETE` / `BOMCLEAR` / `BOMRENUMBER` / `BOMINSERT` /
+//! `BOMCOPY` / `BOMMOVEUP` / `BOMMOVEDOWN` / `BOMSORT`: edit the inserted
+//! drawing BOM rows.
 //!
 //! The row set is session metadata (`SessionState.drawing_bom`, persisted as
 //! `tables/drawing-bom.json`); the paper table is rebuilt from it in one
 //! transaction. The row edit itself is not an undo patch (documented): an undo
 //! restores the previous paper geometry, while the table remains the last edit.
+//! Every row-editing command follows that same rule: undo restores the paper
+//! rows, but the session row is left at the last edit rather than being reverted
+//! with the geometry.
+//!
+//! `BOMINSERT` appends a new `max + 1` row, `BOMCOPY` duplicates one, the move
+//! pair swaps a row with its neighbour and `BOMSORT` orders the rows by part name
+//! (case-insensitive ascending) or quantity (descending). The move and sort
+//! commands renumber afterwards, and an already-ordered table is a named
+//! `unchanged` no-op with no revision bump and no undo entry.
 
 use crate::app_drawing::next_transaction_id;
+use crate::app_layout::paper_writes::unchanged_outcome;
 use crate::*;
 
 use cad_db::DbEntity;
@@ -17,6 +29,42 @@ const BOM_ORDER_BASE: i64 = 1000;
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// The active sheet's editable BOM table, or the stable sheet/missing/roll-up
+/// refusals every row editor shares.
+fn editable_table(session: &SessionState, command_name: &str) -> CadResult<crate::DrawingBomTable> {
+    let SpaceId::Paper(layout) = session.active_space else {
+        return Err(invalid(
+            "drawing.no_sheet",
+            format!("{command_name} edits the active paper sheet's BOM"),
+        ));
+    };
+    let table = session
+        .drawing_bom
+        .iter()
+        .find(|table| table.sheet == layout)
+        .cloned()
+        .ok_or_else(|| {
+            invalid(
+                "drawing.bom_missing",
+                "this sheet has no editable BOM; run DRAWBOM first",
+            )
+        })?;
+    if table.rollup {
+        return Err(invalid(
+            "drawing.bom_rollup",
+            "a cross-sheet roll-up table is read-only; run BOMROLLUP again to refresh it",
+        ));
+    }
+    Ok(table)
+}
+
+/// The next free item number: `max(existing) + 1`, or `1` for an empty row set.
+fn next_item(table: &crate::DrawingBomTable) -> CadResult<u32> {
+    let max = table.rows.iter().map(|row| row.item).max().unwrap_or(0);
+    max.checked_add(1)
+        .ok_or_else(|| invalid("drawing.bom_item", "the BOM item counter is exhausted"))
 }
 
 pub(crate) fn rebuild_table(
@@ -249,6 +297,321 @@ impl Application {
         }
         table.renumber();
         rebuild_table(self, session, command, table, "BOMDELETE")
+    }
+
+    /// `BOMCLEAR`: remove the active sheet's whole BOM table and its paper rows.
+    ///
+    /// Every entity on the layout with `draw_order >= BOM_ORDER_BASE` is deleted
+    /// in one transaction through the same funnel `rebuild_table` uses, and the
+    /// session row for the sheet is dropped. A table with no paper rows still
+    /// drops its session row: this is a real clear, never a silent no-op. As with
+    /// `BOMSET`/`BOMDELETE`, only the paper geometry is an undo patch — the
+    /// session row is not reverted by undo.
+    pub(crate) fn bom_clear(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "BOMCLEAR clears the active paper sheet's BOM",
+            ));
+        };
+        let table = session
+            .drawing_bom
+            .iter()
+            .find(|table| table.sheet == layout)
+            .cloned()
+            .ok_or_else(|| {
+                invalid(
+                    "drawing.bom_missing",
+                    "this sheet has no editable BOM; run DRAWBOM first",
+                )
+            })?;
+        if table.rollup {
+            return Err(invalid(
+                "drawing.bom_rollup",
+                "a cross-sheet roll-up table is read-only; run BOMROLLUP again to refresh it",
+            ));
+        }
+        let document_id = command.document;
+        let mut candidate = self.drawing(document_id)?.clone();
+        let old: Vec<DbEntity> = candidate
+            .layout_entities(layout)
+            .into_iter()
+            .filter(|entity| entity.draw_order >= BOM_ORDER_BASE)
+            .cloned()
+            .collect();
+        let transaction = next_transaction_id();
+        let changes: Vec<(EntityId, Option<DbEntity>)> =
+            old.iter().map(|entity| (entity.id, None)).collect();
+        let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
+            "BOMCLEAR",
+            transaction,
+            &[],
+            changes,
+            &[],
+            &[],
+            &[],
+        )?;
+        let patches: Vec<DrawingPatch> = old
+            .iter()
+            .map(|entity| drawing_patch(entity.id, Some(entity.clone()), None))
+            .collect();
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord::entity_only(transaction, "BOMCLEAR", patches),
+        )?;
+        session
+            .drawing_bom
+            .retain(|existing| existing.sheet != layout);
+        Ok(CommandOutcome {
+            objects: old.iter().map(|entity| ObjectId(entity.id.0)).collect(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.bom_cleared".into(),
+                message: format!("BOMCLEAR: removed the BOM table on layout {}", layout.0),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `BOMRENUMBER`: renumber the active sheet's BOM items sequentially.
+    ///
+    /// The row order is preserved and the paper table is rebuilt through the
+    /// same `rebuild_table` path `BOMSET`/`BOMDELETE` use. An already sequential
+    /// table reports `unchanged` with no revision bump and no undo entry. As with
+    /// the other BOM edits, only the paper geometry is an undo patch — the
+    /// session row is not reverted by undo.
+    pub(crate) fn bom_renumber(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "BOMRENUMBER renumbers the active paper sheet's BOM",
+            ));
+        };
+        let mut table = session
+            .drawing_bom
+            .iter()
+            .find(|table| table.sheet == layout)
+            .cloned()
+            .ok_or_else(|| {
+                invalid(
+                    "drawing.bom_missing",
+                    "this sheet has no editable BOM; run DRAWBOM first",
+                )
+            })?;
+        if table.rollup {
+            return Err(invalid(
+                "drawing.bom_rollup",
+                "a cross-sheet roll-up table is read-only; run BOMROLLUP again to refresh it",
+            ));
+        }
+        let before: Vec<u32> = table.rows.iter().map(|row| row.item).collect();
+        table.renumber();
+        let after: Vec<u32> = table.rows.iter().map(|row| row.item).collect();
+        if before == after {
+            return Ok(unchanged_outcome(
+                "BOMRENUMBER",
+                "BOMRENUMBER: items are already sequential".to_string(),
+            ));
+        }
+        rebuild_table(self, session, command, table, "BOMRENUMBER")
+    }
+}
+
+impl Application {
+    /// `BOMINSERT <part> [<qty>]`: append one row with the next free item.
+    ///
+    /// The part is one token (the typed line quotes it when it contains
+    /// spaces), non-empty, at most 128 bytes and free of control characters; the
+    /// quantity defaults to 1. The new item is `max(existing) + 1`. Everything is
+    /// re-validated by [`crate::DrawingBomTable::validate`] through
+    /// [`rebuild_table`], so the cap, item uniqueness and part/quantity budgets
+    /// keep their existing `drawing.bom_*` refusals. As with the other row
+    /// editors, only the paper geometry is an undo patch: the session row is not
+    /// reverted by undo.
+    pub(crate) fn bom_insert(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::BomInsert(input) => input,
+            _ => {
+                return Err(invalid(
+                    "drawing.bom_payload",
+                    "BOMINSERT takes a BomInsert { part, quantity } payload",
+                ))
+            }
+        };
+        let part = input.part.trim();
+        if part.is_empty() || part.len() > 128 || part.chars().any(char::is_control) {
+            return Err(invalid(
+                "drawing.bom_part",
+                "PART needs a non-empty name of at most 128 bytes of printable text",
+            ));
+        }
+        let mut table = editable_table(session, "BOMINSERT")?;
+        let item = next_item(&table)?;
+        table.rows.push(crate::BomRow {
+            item,
+            part: part.to_string(),
+            quantity: input.quantity,
+            values: Default::default(),
+        });
+        rebuild_table(self, session, command, table, "BOMINSERT")
+    }
+
+    /// `BOMCOPY <item> [<qty>]`: duplicate one existing row as a new item.
+    ///
+    /// The copy keeps the source part, quantity and extra-column values; an
+    /// explicit quantity overrides the copy, and the new item is
+    /// `max(existing) + 1`. An unknown item is `drawing.bom_item`. Only the paper
+    /// geometry is an undo patch; the session row is not reverted by undo.
+    pub(crate) fn bom_copy(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::BomCopy(input) => input,
+            _ => {
+                return Err(invalid(
+                    "drawing.bom_payload",
+                    "BOMCOPY takes a BomCopy { item, quantity } payload",
+                ))
+            }
+        };
+        let mut table = editable_table(session, "BOMCOPY")?;
+        let mut copy = table
+            .rows
+            .iter()
+            .find(|row| row.item == input.item)
+            .cloned()
+            .ok_or_else(|| {
+                invalid(
+                    "drawing.bom_item",
+                    format!("item {} is not in this BOM", input.item),
+                )
+            })?;
+        copy.item = next_item(&table)?;
+        if let Some(quantity) = input.quantity {
+            copy.quantity = quantity;
+        }
+        table.rows.push(copy);
+        rebuild_table(self, session, command, table, "BOMCOPY")
+    }
+
+    /// `BOMMOVEUP` / `BOMMOVEDOWN`: swap one row with its adjacent row and
+    /// renumber in row order.
+    ///
+    /// An unknown item is `drawing.bom_item`. Moving the first row up or the last
+    /// row down reports `unchanged` with no revision bump and no undo entry.
+    /// Only the paper geometry is an undo patch; the session row is not reverted
+    /// by undo.
+    pub(crate) fn bom_move(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+        up: bool,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::BomMove(input) => input,
+            _ => {
+                return Err(invalid(
+                    "drawing.bom_payload",
+                    "BOMMOVEUP/BOMMOVEDOWN take a BomMove { item } payload",
+                ))
+            }
+        };
+        let label = if up { "BOMMOVEUP" } else { "BOMMOVEDOWN" };
+        let mut table = editable_table(session, label)?;
+        let Some(index) = table.rows.iter().position(|row| row.item == input.item) else {
+            return Err(invalid(
+                "drawing.bom_item",
+                format!("item {} is not in this BOM", input.item),
+            ));
+        };
+        if up && index == 0 {
+            return Ok(unchanged_outcome(
+                label,
+                format!("{label}: item {} is already first", input.item),
+            ));
+        }
+        if !up && index + 1 == table.rows.len() {
+            return Ok(unchanged_outcome(
+                label,
+                format!("{label}: item {} is already last", input.item),
+            ));
+        }
+        if up {
+            table.rows.swap(index, index - 1);
+        } else {
+            table.rows.swap(index, index + 1);
+        }
+        table.renumber();
+        rebuild_table(self, session, command, table, label)
+    }
+
+    /// `BOMSORT PART|QTY`: stable reorder of the active sheet's BOM rows.
+    ///
+    /// `PART` is case-insensitive ascending and `QTY` descending; equal keys keep
+    /// their original row order (the original index is the explicit tiebreak).
+    /// The items are renumbered in the resulting order. An already ordered table
+    /// reports `unchanged` with no revision bump and no undo entry. Only the
+    /// paper geometry is an undo patch; the session row is not reverted by undo.
+    pub(crate) fn bom_sort(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::BomSort(input) => *input,
+            _ => {
+                return Err(invalid(
+                    "drawing.bom_payload",
+                    "BOMSORT takes a BomSort { field } payload",
+                ))
+            }
+        };
+        let (field_name, label) = match input.field {
+            crate::BomSortField::Part => ("PART", "BOMSORT PART"),
+            crate::BomSortField::Quantity => ("QTY", "BOMSORT QTY"),
+        };
+        let mut table = editable_table(session, label)?;
+        let before: Vec<u32> = table.rows.iter().map(|row| row.item).collect();
+        let mut rows: Vec<(usize, crate::BomRow)> = std::mem::take(&mut table.rows)
+            .into_iter()
+            .enumerate()
+            .collect();
+        rows.sort_by(|(left_index, left), (right_index, right)| {
+            let order = match input.field {
+                crate::BomSortField::Part => {
+                    left.part.to_lowercase().cmp(&right.part.to_lowercase())
+                }
+                crate::BomSortField::Quantity => right.quantity.cmp(&left.quantity),
+            };
+            order.then_with(|| left_index.cmp(right_index))
+        });
+        table.rows = rows.into_iter().map(|(_, row)| row).collect();
+        let after: Vec<u32> = table.rows.iter().map(|row| row.item).collect();
+        if before == after {
+            return Ok(unchanged_outcome(
+                "BOMSORT",
+                format!("BOMSORT {field_name}: rows are already in order"),
+            ));
+        }
+        table.renumber();
+        rebuild_table(self, session, command, table, label)
     }
 }
 

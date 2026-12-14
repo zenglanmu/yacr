@@ -33,6 +33,24 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The mechanical assembly "More mates" row: show the tray and open the mate
   // list rather than firing a value-less `MATE`.
   assemblyMates: () => focusTrayPanel('mechanical.mates'),
+  // The assembly "Replace Component" row: show the tray and open the panel that
+  // chooses the block; it dispatches the typed `REPLACECOMPONENT <name>`.
+  replaceComponent: () => focusTrayPanel('assembly.replace'),
+  // The mechanical Sketch Slot row: show the tray and open the panel that owns
+  // the five typed values; it dispatches the typed `SLOT …` line.
+  slot: () => focusTrayPanel('sketch.slot'),
+  // The mechanical MIRROR3D/ROTATE3D rows: show the tray and open the panel that
+  // owns the axis/angle choice; it dispatches the typed transform line.
+  transform3d: () => focusTrayPanel('modify.transform3d'),
+  // The mechanical feature-history rows: show the tray and open the panel that
+  // owns the order/new-order choice; it dispatches `FEATUREDELETE`/`FEATUREREORDER`.
+  featureOps: () => focusTrayPanel('feature.ops'),
+  // The drawing table rows: show the tray and open the panel that owns the x/y
+  // coordinates; it dispatches `WELDCUTLIST`/`SHEETLIST`/`MATLIST`.
+  drawingTables: () => focusTrayPanel('drawing.tables'),
+  // The drawing View Palette (Insert > Model View and the Drawing tab): show the
+  // tray and open the standard-view panel, which dispatches `DRAWVIEW`.
+  viewPalette: () => focusTrayPanel('drawing.view_palette'),
   // The application-domain switcher: one popover flag shared with the dock's
   // app button and the typed `DOMAIN` command. BIM/concept have no command line,
   // so their ribbon/menu entries are the in-profile path to it.

@@ -254,6 +254,97 @@ impl Application {
         })
     }
 
+    /// `MIRROR3D X|Y|Z`: reflect the current selection across the world plane
+    /// `x = 0` / `y = 0` / `z = 0`, keeping the source (copy semantics).
+    ///
+    /// The reflection is delegated to [`Self::mirror_selection_with_options`] with
+    /// `MIRRTEXT` on (the true reflection) and `erase_source = false`; that path
+    /// already handles INSERTs, exact bodies, arcs, ellipses, dimensions and text,
+    /// so the copies are inserted in one transaction / one undo step. A selection
+    /// that cannot be reflected refuses the whole command (the source rows are
+    /// untouched).
+    pub(crate) fn mirror3d_selection(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Mirror3D(input) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "mirror3d.axis_required: MIRROR3D takes X, Y or Z".into(),
+            ));
+        };
+        let refs = session.selection.refs().to_vec();
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(
+                "mirror3d.selection: MIRROR3D reflects the current selection; select at least \
+                 one object"
+                    .into(),
+            ));
+        }
+        let transform = Transform3::reflection_axis(input.plane);
+        let mut outcome =
+            self.mirror_selection_with_options(command, &refs, &transform, true, false)?;
+        outcome.diagnostics.push(Diagnostic {
+            object: None,
+            code: "mirror3d.applied".into(),
+            message: format!(
+                "MIRROR3D {}: reflected the selection across the world plane {} = 0",
+                input.plane.token(),
+                input.plane.token()
+            ),
+        });
+        Ok(outcome)
+    }
+
+    /// `ROTATE3D X|Y|Z <deg>`: rotate the current selection in place about a
+    /// world axis through a base point.
+    ///
+    /// The typed line uses the origin (`base = None`); an API caller may pass an
+    /// explicit base. The rotation is a proper similarity, so arcs, ellipses,
+    /// circles and exact bodies stay exact. One transaction / one undo step.
+    pub(crate) fn rotate3d_selection(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Rotate3D(input) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "rotate3d.argument: ROTATE3D takes <X|Y|Z> <degrees>".into(),
+            ));
+        };
+        if !input.degrees.is_finite() {
+            return Err(CadError::InvalidInput(format!(
+                "rotate3d.invalid_angle: ROTATE3D degrees must be finite, got {}",
+                input.degrees
+            )));
+        }
+        let base = input.base.unwrap_or_default();
+        if !base.x.is_finite() || !base.y.is_finite() || !base.z.is_finite() {
+            return Err(CadError::InvalidInput(
+                "rotate3d.invalid_base: the ROTATE3D base point must be finite".into(),
+            ));
+        }
+        let refs = session.selection.refs().to_vec();
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(
+                "rotate3d.selection: ROTATE3D rotates the current selection; select at least \
+                 one object"
+                    .into(),
+            ));
+        }
+        let transform = Transform3::rotation_axis(input.axis, input.degrees.to_radians(), base);
+        self.transform_selection(
+            command,
+            &refs,
+            &transform,
+            "rotate3d entities",
+            "rotate3d",
+            "Rotate3D",
+            "ROTATE3D",
+            "旋转",
+        )
+    }
+
     /// Resolve selection refs to the current entities, collapsing duplicates and
     /// reporting sub-element/instance refs exactly like MOVE/COPY.
     ///

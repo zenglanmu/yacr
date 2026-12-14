@@ -43,6 +43,11 @@ pub const PARAM_CONFIG_OVERRIDE: &str = "param.config_override";
 /// An element binding references a suppressed parameter; the element keeps its
 /// last-good geometry (second tier, like `param.blocked`).
 pub const PARAM_SUPPRESSED: &str = "param.suppressed";
+/// A configuration cannot be deleted while it is the active selection.
+pub const PARAM_CONFIG_ACTIVE: &str = "param.config_active";
+/// A configuration cannot be deleted while another configuration names it as
+/// its parent.
+pub const PARAM_CONFIG_HAS_CHILDREN: &str = "param.config_has_children";
 
 /// One named configuration overlay.
 #[derive(Debug, Clone, PartialEq)]
@@ -165,6 +170,50 @@ impl ParamConfigTable {
 
     pub fn remove(&mut self, name: &str) -> Option<ParamConfig> {
         self.rows.remove(name)
+    }
+
+    /// Rename one configuration and every child that names it as its parent.
+    ///
+    /// The new name is validated before anything mutates: an unknown `old`
+    /// (`param.unknown_config`), a duplicate/empty `next`
+    /// (`param.duplicate_name` / `param.invalid_value`) refuses the call and
+    /// leaves the table exactly as it was. Renaming to the stored spelling is a
+    /// no-op. Overrides and suppression are preserved, and the parent links of
+    /// descendants follow the rename so the table never carries a dangling
+    /// parent on success.
+    pub fn rename(&mut self, old: &str, next: &str) -> Result<(), ParamError> {
+        if !self.rows.contains_key(old) {
+            return Err(ParamError::new(
+                PARAM_UNKNOWN_CONFIG,
+                format!("configuration {old:?} does not exist"),
+            ));
+        }
+        // Renaming to the stored spelling is a no-op, not a duplicate: the row
+        // already owns the name the caller asked for.
+        if old == next {
+            return Ok(());
+        }
+        // `ParamConfig::new` validates emptiness and the byte budget; the map
+        // lookup refuses a name another row already owns.
+        ParamConfig::new(next)?;
+        if self.rows.contains_key(next) {
+            return Err(ParamError::new(
+                super::PARAM_DUPLICATE_NAME,
+                format!("configuration {next:?} already exists"),
+            ));
+        }
+        let mut config = self
+            .rows
+            .remove(old)
+            .expect("the presence check above guarantees the row");
+        config.name = next.to_string();
+        self.rows.insert(next.to_string(), config);
+        for row in self.rows.values_mut() {
+            if row.parent.as_deref() == Some(old) {
+                row.parent = Some(next.to_string());
+            }
+        }
+        Ok(())
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &ParamConfig> {

@@ -22,13 +22,16 @@
 //! FILLETEDGE graduated with ADR-0036 P2.1c-2: it is a one-pick round whose
 //! contracts live in `tests/drawing/fillet_edge.rs`.
 //!
+//! MIRROR3D and ROTATE3D graduated later: they are real Work-only world-axis
+//! transforms (`tests/drawing/mirror3d.rs` / `rotate3d.rs`), not refusals.
+//!
 //! Every **remaining** name is admitted by the vocabulary and refused with
 //! `CadError::Unsupported` carrying a stable reason; nothing is written, no
 //! revision is bumped and no history entry appears. All are Viewer-legal.
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 7] = [
+const REFUSALS: [(ExtendedCommandId, &str); 5] = [
     (
         ExtendedCommandId::PolySolid,
         "polysolid.unsupported: 3D solid primitives are not implemented",
@@ -48,14 +51,6 @@ const REFUSALS: [(ExtendedCommandId, &str); 7] = [
     (
         ExtendedCommandId::Edge,
         "edge.unsupported: no 3D face-edge visibility model",
-    ),
-    (
-        ExtendedCommandId::Mirror3D,
-        "mirror3d.unsupported: no 3D mirror-plane model",
-    ),
-    (
-        ExtendedCommandId::Rotate3D,
-        "rotate3d.unsupported: no 3D rotate-axis model",
     ),
 ];
 

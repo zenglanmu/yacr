@@ -100,19 +100,24 @@
     "mechanical.tree",
     "mechanical.properties",
     "mechanical.configurations",
+    "sketch.slot",
+    "modify.transform3d",
     "mechanical.mates",
+    "assembly.replace",
     "drawing.sheets",
     "drawing.fields",
     "drawing.section_panel",
     "drawing.detail_panel",
     "drawing.note_panel",
+    "drawing.symbols",
     "drawing.bom_panel",
     "drawing.view_palette",
     "mechanical.appearance",
-    "mechanical.instructor"
+    "mechanical.instructor",
+    "feature.ops",
+    "drawing.tables"
   ],
   "pendingTools": [
-    "mechanical.slot",
     "mechanical.pierce",
     "mechanical.new_part"
   ]

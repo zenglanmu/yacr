@@ -99,3 +99,9 @@ pub struct AssemblyInsertComponent {
     pub name: Option<String>,
     pub insertion: Point3,
 }
+/// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReplaceComponentInput {
+    /// The block definition to switch every selected component onto.
+    pub name: String,
+}

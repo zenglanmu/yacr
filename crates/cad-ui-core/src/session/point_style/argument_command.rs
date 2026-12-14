@@ -179,6 +179,7 @@ impl CadSession {
             // session resolves the one selected table and the host writes the
             // bytes (see `session::table_export`).
             TABLEEXPORT_SELECTOR => self.table_export_argument(argument, text),
+            "BOMEXPORT" => self.bom_export_argument(argument, text),
             // `EXPORT <TOKEN>` (ADR-0052): the token fixes the writer (and the
             // picker's suggested extension) for one interaction; the chosen
             // target's extension is still the authority.
@@ -201,6 +202,12 @@ impl CadSession {
             // then the ordinary two-corner capture starts. Negative values are
             // the documented "opposite direction" form.
             super::super::commands::RECTANG_SELECTOR => self.rectang_argument(argument, text),
+            // `SLOT` and the two world-axis transforms.
+            super::super::commands::SLOT_SELECTOR
+            | super::super::commands::MIRROR3D_SELECTOR
+            | super::super::commands::ROTATE3D_SELECTOR => {
+                self.draw3_argument(selector, argument, text)
+            }
             // `SCALE AXES <x> <y> <z>`: the per-axis scale of the current
             // selection (the bare SCALE stays the interactive tool).
             super::super::commands::SCALE_SELECTOR => self.scale_axes_argument(argument, text),
@@ -232,6 +239,9 @@ impl CadSession {
             super::super::commands::INSERTCOMPONENT_SELECTOR => {
                 self.insertcomponent_argument(argument, text)
             }
+            super::super::commands::REPLACECOMPONENT_SELECTOR => {
+                self.replacecomponent_argument(argument, text)
+            }
             super::super::commands::MATE_SELECTOR => self.mate_argument(argument, text),
             super::super::commands::DATUMPLANE_SELECTOR => self.datumplane_argument(argument, text),
             super::super::commands::DATUMAXIS_SELECTOR => self.datumaxis_argument(argument, text),
@@ -255,11 +265,21 @@ impl CadSession {
             "FEATUREEDIT" => self.featureedit_argument(argument, text),
             "FEATURESUPPRESS" => self.feature_suppress_argument(argument, text, true),
             "FEATUREUNSUPPRESS" => self.feature_suppress_argument(argument, text, false),
+            "FEATUREDELETE" => self.featuredelete_argument(argument, text),
+            "FEATUREREORDER" => self.featurereorder_argument(argument, text),
+            "WELDCUTLIST" => self.weldcutlist_argument(argument, text),
+            "SHEETLIST" => self.sheetlist_argument(argument, text),
+            "MATLIST" => self.matlist_argument(argument, text),
             "MAKE2D" => self.make2d_argument(argument, text),
             "DRAWVIEW" => self.drawview_argument(argument, text),
             "SECTIONVIEW" => self.sectionview_argument(argument, text),
             "DETAILVIEW" => self.detailview_argument(argument, text),
             "DRAWNOTE" => self.drawnote_argument(argument, text),
+            "BALLOON" => self.balloon_argument(argument, text),
+            "DATUMFEATURE" => self.datumfeature_argument(argument, text),
+            "GEOMTOL" => self.geomtol_argument(argument, text),
+            "SURFACEFINISH" => self.surfacefinish_argument(argument, text),
+            "HOLECALLOUT" => self.holecallout_argument(argument, text),
             "BOMCOLUMN" => self.bomcolumn_argument(argument, text),
             "BOMDERIVED" => self.bomderived_argument(argument, text),
             "ENDTRIM" => self.endtrim_argument(argument, text),
@@ -273,6 +293,11 @@ impl CadSession {
             "ROLLFORWARD" => self.rollforward_argument(argument, text),
             "BOMSET" => self.bomset_argument(argument, text),
             "BOMDELETE" => self.bomdelete_argument(argument, text),
+            "BOMINSERT" => self.bominsert_argument(argument, text),
+            "BOMCOPY" => self.bomcopy_argument(argument, text),
+            "BOMMOVEUP" => self.bommove_argument(argument, text, true),
+            "BOMMOVEDOWN" => self.bommove_argument(argument, text, false),
+            "BOMSORT" => self.bomsort_argument(argument, text),
             "BOMTEMPLATE" => self.bomtemplate_argument(argument, text),
             "BOMTEMPLATESAVE" => self.bomtemplatepreset_argument("SAVE", argument, text),
             "BOMTEMPLATEAPPLY" => self.bomtemplatepreset_argument("APPLY", argument, text),

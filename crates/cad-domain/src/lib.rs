@@ -123,7 +123,7 @@ pub use lib_revision::{
     Bounds3, CadError, CadResult, Completeness, Diagnostic, DocumentIdentity, EntityCapability,
     GeometrySource, ImageAdjust, ImageClip, InstancePath, Point3, Precision, Ray3, Registration,
     Revision, SceneIdentity, SelectionRef, SpaceId, SubElementId, SupportStatus, TaskStamp,
-    TextAlignH, TextAlignV, TolerancePolicy, Transform3, Unit, UnitContext, WorkPlane,
+    TextAlignH, TextAlignV, TolerancePolicy, Transform3, Unit, UnitContext, WorkPlane, WorldAxis,
     DEFAULT_TEXT_LINE_SPACING_FACTOR, DEFAULT_TEXT_WIDTH_FACTOR, MAX_TEXT_LINE_SPACING_FACTOR,
     MIN_TEXT_LINE_SPACING_FACTOR,
 };

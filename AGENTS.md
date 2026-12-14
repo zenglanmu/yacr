@@ -237,7 +237,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   ADR-0080）、逐面材质涂刷（`tables/materials.json` 行的 `faces`，25，ADR-0081）、构造参考线
   `tables/guides.json`（26，ADR-0084）、point 参考线（同行 point-only 行，27，ADR-0085）、场景显式柔化快照（`tables/scenes.json`
   行的 `soften`，28，ADR-0090）、场景柔化清除表（`soften_cleared`，29，ADR-0094）、guide 样式行（`tables/guides.json` 的
-  `style`，30，ADR-0101）、场景隐藏实体快照（`hidden`，31，ADR-0102）、剖面（`tables/sections.json` 与场景 `section`，32，ADR-0103）、二维约束（`tables/constraints.json`，33，ADR-0054 P2 首片）、轴/坐标尺寸（同行，34）、终点坐标（同行，35）、POINT 坐标（同行，36）、装配配合（`tables/mates.json`，37）、已应用特征历史（`tables/feature-history.json`，38；`FEATUREEDIT` 可重跑 extrude 并重算下游 cut/shell 链，`FEATURESUPPRESS/UNSUPPRESS` 抑制/恢复并按 target 过滤下游，`ROLLBACK <order>`/`ROLLFORWARD` 截断/恢复已应用链并持久化标记，支持多 target body 各自重建）、可编辑工程图 BOM 行集（`tables/drawing-bom.json`，39）、BOM 列模板（`tables/drawing-bom-template.json`，40）、额外 BOM 列（`tables/drawing-bom-columns.json`，41）、特征回滚标记（`tables/feature-rollback.json`，42）、跨图纸 BOM 汇总（`tables/bom-rollup.json`，43）、焊件结构件（`tables/weldment.json`，44）、焊件端盖（`tables/weldment-features.json`，45）、焊件角撑板（`tables/weldment-gussets.json`，46）、焊件焊缝（`tables/weldment-welds.json`，47）、焊件型材库（`tables/weldment-profiles.json`，48）、焊件切割清单（`tables/weldment-cutlist.json`，49）、BOM 派生列（`tables/drawing-bom-derived.json`，50）、焊件端部修剪（`tables/weldment.json` 行 `end_trim`，51）、多体回滚标记（`tables/feature-rollback.json` 行 `{target,order}`，52）、焊缝符号（`tables/weldment-symbols.json`，53）、命名 BOM 模板（`tables/bom-templates.json`，54）、材质行纹理（`tables/materials.json` 行 `texture`，55，ADR-0112）、太阳投射阴影开关（`tables/display.json` 的 `shadows.cast`，56，ADR-0113）、body payload 的 kernel-record sidecar（`kernel_record`，57，REVOLVE 的精确 pcurve）、导入源视图/图纸/视口（`tables/source-views.json`，58；canonical 平面源行可带派生相机/工作平面，59，经 `VIEWSOURCE` 打开）、命名视图/场景的平面视图范围（`view_range`，60，ADR-0118）、命名视图隐藏实体快照（`tables/views.json` 行 `hidden`，61，ADR-0119；`VIEW SAVE` 捕获本文档顶层会话隐藏集，`VIEW RESTORE` 恢复该视图的构件显示/隐藏）；写入按文档取
+  `style`，30，ADR-0101）、场景隐藏实体快照（`hidden`，31，ADR-0102）、剖面（`tables/sections.json` 与场景 `section`，32，ADR-0103）、二维约束（`tables/constraints.json`，33，ADR-0054 P2 首片）、轴/坐标尺寸（同行，34）、终点坐标（同行，35）、POINT 坐标（同行，36）、装配配合（`tables/mates.json`，37）、已应用特征历史（`tables/feature-history.json`，38；`FEATUREEDIT` 可重跑 extrude 并重算下游 cut/shell 链，`FEATURESUPPRESS/UNSUPPRESS` 抑制/恢复并按 target 过滤下游，`FEATUREDELETE <order>` 删除 base 特征或重放剩余链删除下游行，`FEATUREREORDER <order> <new_order>` 交换同一 target 两条非 base 行的顺序并重放，`ROLLBACK <order>`/`ROLLFORWARD` 截断/恢复已应用链并持久化标记，支持多 target body 各自重建）、可编辑工程图 BOM 行集（`tables/drawing-bom.json`，39）、BOM 列模板（`tables/drawing-bom-template.json`，40）、额外 BOM 列（`tables/drawing-bom-columns.json`，41）、特征回滚标记（`tables/feature-rollback.json`，42）、跨图纸 BOM 汇总（`tables/bom-rollup.json`，43）、焊件结构件（`tables/weldment.json`，44）、焊件端盖（`tables/weldment-features.json`，45）、焊件角撑板（`tables/weldment-gussets.json`，46）、焊件焊缝（`tables/weldment-welds.json`，47）、焊件型材库（`tables/weldment-profiles.json`，48）、焊件切割清单（`tables/weldment-cutlist.json`，49）、BOM 派生列（`tables/drawing-bom-derived.json`，50）、焊件端部修剪（`tables/weldment.json` 行 `end_trim`，51）、多体回滚标记（`tables/feature-rollback.json` 行 `{target,order}`，52）、焊缝符号（`tables/weldment-symbols.json`，53）、命名 BOM 模板（`tables/bom-templates.json`，54）、材质行纹理（`tables/materials.json` 行 `texture`，55，ADR-0112）、太阳投射阴影开关（`tables/display.json` 的 `shadows.cast`，56，ADR-0113）、body payload 的 kernel-record sidecar（`kernel_record`，57，REVOLVE 的精确 pcurve）、导入源视图/图纸/视口（`tables/source-views.json`，58；canonical 平面源行可带派生相机/工作平面，59，经 `VIEWSOURCE` 打开）、命名视图/场景的平面视图范围（`view_range`，60，ADR-0118）、命名视图隐藏实体快照（`tables/views.json` 行 `hidden`，61，ADR-0119；`VIEW SAVE` 捕获本文档顶层会话隐藏集，`VIEW RESTORE` 恢复该视图的构件显示/隐藏）；写入按文档取
   **4/5/7/8/9/10/11/12/13/14/15/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/34/35/36/37/38/39/40/41/42/43/44/45/46/47/48/49/50/51/52/53/54/55/56/57/58/59/60/61**，未产生的档位不抬高普通文档）。条目压缩自 ADR-0046 起是
   标准 zstd 帧（zip `Stored` + `structured-zstd =0.4.3`，level 6），`FORMAT_READ/WRITE = 2`；
   `read != 2` 的归档以 `unsupported_version` 拒绝，`sha256_c`/`len_c` 已写入并在解压前校验。`PARAM` 的 create/delete/
@@ -295,7 +295,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `src/domains/`（纯数据 + store + `domains/ui/` 数据槽）。**只有四个域**：`cad2d`、`bim`、`concept`、
   `mechanical`，均已接线：`bim` 是域 ribbon（`ribbon` 槽）+左侧属性/浏览托盘，`concept` 是
   菜单栏+左工具栏+右托盘，`mechanical` 是域 ribbon + 左侧管理器托盘（数值入口另有状态栏工具参数；
-  配置列表+激活已接线，创建/编辑仍 pending）。**命令行是应用级全局的**（ADR-0053 2026-12-12 修订）：
+  ConfigurationManager 已接线列表/激活/创建/重命名/删除；配置表修改随文档保存但**不进撤销**）。
+  **命令行是应用级全局的**（ADR-0053 2026-12-12 修订）：
   四个域都渲染同一条可键入命令行，profile 只决定 ribbon/托盘/主题，不再有 `commandLine: false`。
   **命令名按应用域过滤**（前端准入，`commands/command-domains.ts`）：BIM/concept/mechanical 的专属命令
   只在各自域可执行，未列入三张表的名称是共享 AutoCAD 基座；跨域命令在命令行补全、ribbon、快捷键与
@@ -326,7 +327,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   沿外法向偏移成闭合实体并替换源片体（单壳/单平面/单直线外环，曲面与孔按名拒绝；裸命令走零拾取工具）。装配体
   选项卡（组件是 INSERT 块引用；重合/平行也接受精确体平面或网格边子元素，面/边键随
   `tables/mates.json` 持久化；角度配合按 `MATE ANGLE <deg>` 旋转第二组件的局部 X 轴或面/边方向，
-  距离/角度都按行 `value` 持久化；托盘含距离/角度输入与可逐行删除的配合列表）与工程图选项卡/托盘
+  距离/角度都按行 `value` 持久化；托盘按类型列重合/平行/垂直/距离/角度/锁定六种已实现配合，选择数不是 2 时禁用并提示，相切/同轴只以 pending 句子出现，配合列表可逐行删除；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性）与工程图选项卡/托盘
   （`MAKEDRAWING`
   建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
   显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图的每条可见模型 LINE 写一个线性尺寸
@@ -335,7 +336,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
   `tables/drawing-bom-template.json`/minor 40），`BOMCOLUMN ADD|DELETE` 定义文档级额外列
   （`tables/drawing-bom-columns.json`/minor 41；行值走 `BOMSET`，列变化重排所有图纸）、`BOMROLLUP`
-  汇总所有图纸到活动空表图纸（只读、只含 ITEM/PART/QTY，存 `tables/bom-rollup.json`/minor 43），`BOMDERIVED ADD|DELETE`
+  汇总所有图纸到活动空表图纸（只读、只含 ITEM/PART/QTY，存 `tables/bom-rollup.json`/minor 43），`BOMEXPORT <path.csv>` 把活动图纸 BOM 行按 RFC 4180 写成 CSV（经宿主 user-named-file 通道；无文件系统按 `unsupported-runtime: bom-export` 拒绝；不修改图纸），`BOMDERIVED ADD|DELETE`
   定义 `QTY×额外列` 派生列（存 `tables/drawing-bom-derived.json`/minor 50，只读单元格），`BOMTEMPLATESAVE|APPLY|DELETE`
   管理文档级命名模板（存 `tables/bom-templates.json`/minor 54）；`DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD`
   在专用图层写扁平投影副本并加 paper viewport（STANDARD 写顶/前/右三视图与三个 viewport；静态、仅线/折线/点），`SECTIONVIEW x1 y1 x2 y2`
@@ -344,8 +345,19 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   每张图纸最多一个额外视图）；`DETAILVIEW cx cy r` 用模型坐标圆裁剪顶部模型线副本，写 `DETAIL_<id>`
   图层（边界 CIRCLE + `DETAIL A` 标签）并加 paper viewport（有第二个视图时收到右上/右下两带；
   父视图圆圈、非圆形边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y <text>` 写 3.5 mm
-  纸张 TEXT（layer 0、draw_order 800、一步撤销；引线/遮罩/符号未实现）；`NEWSHEET` 追加 A4 图纸并切换
-  （BOM 行集/列模板按 sheet 保存，`SECTION_*`/`DETAIL_*`/`VIEW_*` 副本图层只在所属图纸可见），
+  纸张 TEXT（layer 0、draw_order 800、一步撤销；引线/遮罩/符号未实现）；`WELDCUTLIST x y` /
+  `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表），各占
+  900/910/920 `draw_order` 带、重跑只替换自己的旧表、一次事务/一步撤销；Drawing Tables 托盘面板
+  输入 paper X/Y 后派发这三条；`NEWSHEET` 追加 A4 图纸并切换，
+  Drawing 托盘的图纸行还用既有 `LAYOUT RENAME|COPY|DELETE` 重命名/复制/删除（删除二次确认；最后一张由
+  `layout.last_layout` 拒绝），空 BOM 面板提供真实 `DRAWBOM` 插入按钮
+  （BOM 行集/列模板按 sheet 保存，`SECTION_*`/`DETAIL_*`/`VIEW_*` 副本图层只在所属图纸可见）；
+  Drawing 选项卡与 Insert > Model View 打开 **View Palette** 托盘：标准视图按钮分派既有
+  `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD`，导入源视图按 `VIEW RESTORE`/`VIEWSOURCE`
+  打开；**没有拖放定位**，视图落位仍是宿主固定布局。FeatureManager 特征行右键菜单提供
+  编辑特征（载入 order/当前值到编辑条，仍由 Rebuild 提交 `FEATUREEDIT`）、抑制/解除抑制/回滚/恢复
+  （真实 `FEATURESUPPRESS`/`FEATUREUNSUPPRESS`/`ROLLBACK`/`ROLLFORWARD`）；真实的删除/重排命令
+  `FEATUREDELETE`/`FEATUREREORDER` 在 Feature History 托盘面板；双击特征行执行同一编辑载入。
   `cad2d` 是 ribbon，四个域共用应用级全局命令行。只有**未知
   token** 回退到 `cad2d` 界面（`renderedDomain()`），画面顶部提示条命名该 token，文档域值与数据
   不变；不得把参考软件的原生工具摆成可点假按钮。域界面与切换器只显示中性域名，**不显示所参照的
@@ -446,7 +458,8 @@ tag 的 Release）；`web-deploy` 也只在该事件下把 `apps/app-web/dist-ui
 
 `docs/architecture.md`（边界/不变量）、`docs/core-invariants.md`、`docs/handoff-archive/`（逐轮交接，
 按月份分文件并带条目索引；新条目追加到当月文件，截至 2026-11-17 的 `docs/handoff.md` 内容已整体迁入）、
-`docs/compatibility.md`（能力表）、`docs/ymodel/`（`.ymodel` 格式英文主页；中文见
+`docs/compatibility.md`（能力表）、`docs/mechanical-command-target.md`（机械 +100 真实命令目标与进度）、
+`docs/ymodel/`（`.ymodel` 格式英文主页；中文见
 `docs/ymodel/zh-CN/`）、`docs/dgn.md`（DGN V7/V8 导入边界）、
 `docs/3d-solidcore-and-mesh-import.md`（solidcore 接入收益、代码改动与 SKP/STL 映射）、
 `docs/testing-dwg.md`、`docs/react-linux-app.md`、

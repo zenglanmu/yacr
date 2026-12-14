@@ -13,6 +13,10 @@
 //! -PARAMETERS SET <target> <expr>      replace one row's expression
 //! -PARAMETERS RENAME <target> <name>   rename one row (references survive)
 //! -PARAMETERS DELETE <target>          delete one unreferenced row
+//! -PARAMETERS CONFIG [<name>]          activate a configuration or the base table
+//! -PARAMETERS CONFIGNEW <name> [PARENT <parent>]  add an empty configuration
+//! -PARAMETERS CONFIGRENAME <name> <new-name>      rename a stored configuration
+//! -PARAMETERS CONFIGDELETE <name>                 delete a childless, inactive one
 //! ```
 //!
 //! * `<name>` is one token; a name with spaces is quoted (`"My width"`). Names

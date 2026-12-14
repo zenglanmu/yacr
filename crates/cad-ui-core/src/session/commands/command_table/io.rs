@@ -102,6 +102,10 @@ pub(super) const ROWS: &[Row] = &[
         "TABLEEXPORT",
         CommandId::Extended(ExtendedCommandId::TableExport),
     ),
+    (
+        "BOMEXPORT",
+        CommandId::Extended(ExtendedCommandId::BomExport),
+    ),
     // ADR-0056: the action recorder's seven real command-line names (the
     // session owns their state/file/playback; the application entries refuse
     // only the text-less IPC forms).

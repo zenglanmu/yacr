@@ -285,6 +285,35 @@ pub struct BomTemplateInput {
     pub slot: Option<String>,
     pub value: String,
 }
+/// The payload of one `BOMINSERT` row insertion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BomInsertInput {
+    pub part: String,
+    pub quantity: u64,
+}
+/// The payload of one `BOMCOPY` row duplication.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BomCopyInput {
+    pub item: u32,
+    /// `None` keeps the source row's quantity; `Some(n)` overrides the copy.
+    pub quantity: Option<u64>,
+}
+/// The payload of `BOMMOVEUP` / `BOMMOVEDOWN`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BomMoveInput {
+    pub item: u32,
+}
+/// The field `BOMSORT` orders by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BomSortField {
+    Part,
+    Quantity,
+}
+/// The payload of one `BOMSORT` reorder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BomSortInput {
+    pub field: BomSortField,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BomRow {
     pub item: u32,

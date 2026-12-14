@@ -165,4 +165,20 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // The 2026-11-12 interface wave (chrome-owned UI selectors).
   ...INTERFACE_COMMAND_CATALOG,
   { id: 'IBL', labelKey: 'ribbon.command.ibl', icon: 'sun', group: 'view' },
+  // SLOT (2026-12-14): the two-centreline sketch slot. The typed
+  // `SLOT <x1> <y1> <x2> <y2> <width>` line is dispatched by the mechanical
+  // Sketch Slot tray panel.
+  { id: 'SLOT', labelKey: 'draw.kind.slot', icon: 'rectang', group: 'draw' },
+  // The feature-history writes (2026-12-14): `FEATUREDELETE <order>` and
+  // `FEATUREREORDER <order> <new_order>`, dispatched by the mechanical Feature
+  // Ops tray panel. Appended last so no shipped row moves.
+  { id: 'FEATUREDELETE', labelKey: 'draw.kind.featuredelete', icon: 'erase', group: 'modify' },
+  { id: 'FEATUREREORDER', labelKey: 'draw.kind.featurereorder', icon: 'move', group: 'modify' },
+  // The three paper-table placements (2026-12-14): `WELDCUTLIST <x> <y>`,
+  // `SHEETLIST <x> <y>` and `MATLIST <x> <y>`, dispatched by the Drawing Tables
+  // tray panel. Appended last so no shipped row moves.
+  { id: 'WELDCUTLIST', labelKey: 'draw.kind.weldcutlist', icon: 'table', group: 'annotate' },
+  { id: 'SHEETLIST', labelKey: 'draw.kind.sheetlist', icon: 'table', group: 'annotate' },
+  { id: 'MATLIST', labelKey: 'draw.kind.matlist', icon: 'table', group: 'annotate' },
+  { id: 'BOMEXPORT', labelKey: 'draw.kind.bomexport', icon: 'table', group: 'annotate' },
 ]);

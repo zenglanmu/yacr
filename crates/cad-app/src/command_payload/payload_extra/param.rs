@@ -8,9 +8,12 @@
 /// One structural edit of the document's parameter table or one element's slot
 /// bindings (ADR-0043 D9, the payload of [`crate::CommandId::Param`]).
 ///
-/// One command performs exactly one op. Except for [`ParamOp::Config`] (a
-/// runtime evaluation mode with no configuration-selection patch type), the op is
-/// one transaction and one undo step.
+/// One command performs exactly one op. [`ParamOp::Config`] is a runtime
+/// evaluation mode with no configuration-selection patch type, and
+/// [`ParamOp::ConfigCreate`]/[`ParamOp::ConfigRename`]/[`ParamOp::ConfigDelete`]
+/// are stored table edits with no configuration-table history patch type yet, so
+/// those four record no undo step. Every other op is one transaction and one undo
+/// step.
 ///
 /// [`ParamOp::SetValue`] is the table-level value/expression write: it replaces
 /// one row's expression and lets the merged write path re-derive every bound
@@ -44,6 +47,30 @@ pub enum ParamOp {
     /// recorded (there is no configuration-selection patch type). The derived
     /// geometry still lands in one revision/`ChangeSet`.
     Config { name: Option<String> },
+    /// Add one empty named configuration (`tables/configurations.json`).
+    ///
+    /// The optional parent is another configuration in the **final** table; the
+    /// database's apply validation refuses an unknown parent, a cycle or an
+    /// over-budget table. A stored table edit, not a runtime mode: it is one
+    /// revision and one `ChangeSet` scoped to `TableKind::Configurations`, and it
+    /// records no undo step (no configuration-table patch type exists yet).
+    ConfigCreate {
+        name: String,
+        parent: Option<String>,
+    },
+    /// Rename one stored configuration and every child that names it as parent.
+    ///
+    /// Overrides and suppression are preserved. If the renamed row is the active
+    /// selection, the new name becomes active in the same write. A stored table
+    /// edit with no undo step, like [`ParamOp::ConfigCreate`].
+    ConfigRename { name: String, next: String },
+    /// Delete one stored configuration.
+    ///
+    /// The command refuses an unknown name (`param.unknown_config`), a
+    /// configuration another row names as parent (`param.config_has_children`)
+    /// and the active selection (`param.config_active`). A stored table edit with
+    /// no undo step, like [`ParamOp::ConfigCreate`].
+    ConfigDelete { name: String },
     /// Remove a row that no binding and no other expression references.
     Delete { seq: cad_domain::param::ParamSeq },
     /// Change a row's name; references address the sequence, so they keep working.

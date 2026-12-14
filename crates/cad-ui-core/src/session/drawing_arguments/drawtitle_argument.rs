@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::session::commands::split_quoted_tokens;
 
 impl super::super::CadSession {
     pub(crate) fn drawtitle_argument(&self, argument: &str, text: &str) -> Result<(), String> {
@@ -203,6 +204,142 @@ impl super::super::CadSession {
             "BOMDELETE",
             cad_app::CommandId::BomDelete,
             cad_app::CommandPayload::BomDelete(item),
+        )
+    }
+
+    /// `BOMINSERT <part> [<qty>]`: one quoted or bare part token plus an
+    /// optional unsigned quantity (default 1).
+    pub(crate) fn bominsert_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMINSERT takes a quoted <part> and an optional <qty>; got {text}"
+            ));
+        };
+        if tokens.is_empty() || tokens.len() > 2 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMINSERT takes <part> [<qty>]; got {text}"
+            ));
+        }
+        let part = tokens[0].clone();
+        if part.trim().is_empty() || part.len() > 128 || part.chars().any(char::is_control) {
+            return self.refuse_argument(
+                "drawing.bom_part: the part name must be non-empty, at most 128 bytes and printable"
+                    .to_string(),
+            );
+        }
+        let quantity = match tokens.get(1) {
+            Some(token) => match token.parse::<u64>() {
+                Ok(quantity) => quantity,
+                Err(_) => {
+                    return self.refuse_argument(
+                        "drawing.bom_quantity: QTY needs an unsigned integer".to_string(),
+                    )
+                }
+            },
+            None => 1,
+        };
+        self.dispatch_typed_argument(
+            "BOMINSERT",
+            cad_app::CommandId::BomInsert,
+            cad_app::CommandPayload::BomInsert(cad_app::BomInsertInput { part, quantity }),
+        )
+    }
+
+    /// `BOMCOPY <item> [<qty>]`: one positive item and an optional quantity
+    /// override.
+    pub(crate) fn bomcopy_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMCOPY takes <item> [<qty>]; got {text}"
+            ));
+        };
+        if tokens.is_empty() || tokens.len() > 2 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMCOPY takes <item> [<qty>]; got {text}"
+            ));
+        }
+        let Some(item) = tokens[0].parse::<u32>().ok().filter(|item| *item > 0) else {
+            return self.refuse_argument(
+                "drawing.bom_argument: the item must be a positive integer".to_string(),
+            );
+        };
+        let quantity = match tokens.get(1) {
+            Some(token) => match token.parse::<u64>() {
+                Ok(quantity) => Some(quantity),
+                Err(_) => {
+                    return self.refuse_argument(
+                        "drawing.bom_quantity: QTY needs an unsigned integer".to_string(),
+                    )
+                }
+            },
+            None => None,
+        };
+        self.dispatch_typed_argument(
+            "BOMCOPY",
+            cad_app::CommandId::BomCopy,
+            cad_app::CommandPayload::BomCopy(cad_app::BomCopyInput { item, quantity }),
+        )
+    }
+
+    /// `BOMMOVEUP <item>` / `BOMMOVEDOWN <item>`: one positive item.
+    pub(crate) fn bommove_argument(
+        &self,
+        argument: &str,
+        text: &str,
+        up: bool,
+    ) -> Result<(), String> {
+        let selector = if up { "BOMMOVEUP" } else { "BOMMOVEDOWN" };
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: {selector} takes one positive item; got {text}"
+            ));
+        };
+        if tokens.len() != 1 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: {selector} takes one positive item; got {text}"
+            ));
+        }
+        let Some(item) = tokens[0].parse::<u32>().ok().filter(|item| *item > 0) else {
+            return self.refuse_argument(
+                "drawing.bom_argument: the item must be a positive integer".to_string(),
+            );
+        };
+        self.dispatch_typed_argument(
+            selector,
+            if up {
+                cad_app::CommandId::BomMoveUp
+            } else {
+                cad_app::CommandId::BomMoveDown
+            },
+            cad_app::CommandPayload::BomMove(cad_app::BomMoveInput { item }),
+        )
+    }
+
+    /// `BOMSORT PART|QTY`: the two order keys, parsed case-insensitively.
+    pub(crate) fn bomsort_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMSORT takes PART or QTY; got {text}"
+            ));
+        };
+        if tokens.len() != 1 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMSORT takes PART or QTY; got {text}"
+            ));
+        }
+        let field = match tokens[0].to_ascii_uppercase().as_str() {
+            "PART" => cad_app::BomSortField::Part,
+            "QTY" => cad_app::BomSortField::Quantity,
+            other => {
+                return self.refuse_argument(format!(
+                    "drawing.bom_sort: expected PART or QTY; got {other}"
+                ))
+            }
+        };
+        self.dispatch_typed_argument(
+            "BOMSORT",
+            cad_app::CommandId::BomSort,
+            cad_app::CommandPayload::BomSort(cad_app::BomSortInput { field }),
         )
     }
 }

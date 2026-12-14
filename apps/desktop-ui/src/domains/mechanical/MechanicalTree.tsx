@@ -22,6 +22,9 @@ import {
   readMechanicalTree,
 } from '../mechanical/tree.ts';
 import type { MechanicalRow, MechanicalTreeAnswer } from '../mechanical/tree.ts';
+import type { ContextMenuItem } from '../../commands/context-menu.ts';
+import { ContextMenu } from '../../components/ContextMenu.tsx';
+import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 
 type TreeState =
@@ -59,8 +62,12 @@ export function MechanicalTreeBody() {
   const commandCount = shell.status?.commandLog?.length ?? 0;
   const [nonce, setNonce] = useState(0);
   const [editError, setEditError] = useState('');
+  const [editOrder, setEditOrder] = useState('0');
+  const [editValue, setEditValue] = useState('');
   const [selectError, setSelectError] = useState('');
   const [state, setState] = useState<TreeState>({ phase: 'ready', tree: null, reason: '' });
+  const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number } | null>(null);
+  const editOrderRef = useRef<HTMLInputElement | null>(null);
   const labelRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -111,6 +118,43 @@ export function MechanicalTreeBody() {
     }
   };
 
+  const loadFeatureIntoEdit = (row: MechanicalRow) => {
+    const order = row.order;
+    if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) return;
+    setEditOrder(String(order));
+    setEditValue(row.value === null ? '' : String(row.value));
+    setEditError(t('mechanical.tree.edit_feature_loaded', { order }));
+    // The strip may be below the row; wait one frame so React has committed the
+    // prefilled value before the field takes focus.
+    window.setTimeout(() => editOrderRef.current?.focus(), 0);
+  };
+
+  const runFeatureMenu = async (item: ContextMenuItem) => {
+    const target = menu;
+    // The menu closes in every case before the dispatch: a refusal must not
+    // leave a live shortcut menu over the tree.
+    setMenu(null);
+    if (target === null) return;
+    // `feature.edit` is chrome-local: prefill the existing edit strip and let
+    // the user press Rebuild. It never dispatches a command of its own.
+    if (item.id === FEATURE_MENU_ITEMS.edit) {
+      loadFeatureIntoEdit(target.row);
+      return;
+    }
+    const command = featureMenuCommand(item.id, target.row);
+    if (command === null) return;
+    setEditError('');
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        throw new Error(command);
+      }
+      setNonce(current => current + 1);
+    } catch (reason: unknown) {
+      setEditError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
   return (
     <div className="mechanical-tree">
       <div className="sw-tree__toolbar">
@@ -130,6 +174,11 @@ export function MechanicalTreeBody() {
       <MechanicalTreeToolbars
         onEditError={setEditError}
         onChanged={() => setNonce(current => current + 1)}
+        editOrder={editOrder}
+        editValue={editValue}
+        onEditOrder={setEditOrder}
+        onEditValue={setEditValue}
+        editOrderRef={editOrderRef}
       />
       {state.phase === 'error' ? (
         <p className="concept-panel__hint" role="alert">
@@ -234,6 +283,11 @@ export function MechanicalTreeBody() {
                 tabIndex={0}
                 title={statusKey === null ? row.status : t(statusKey)}
                 onClick={() => void selectRow([row.id])}
+                onDoubleClick={() => loadFeatureIntoEdit(row)}
+                onContextMenu={event => {
+                  event.preventDefault();
+                  setMenu({ row, x: event.clientX, y: event.clientY });
+                }}
                 onKeyDown={event => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
@@ -347,6 +401,14 @@ export function MechanicalTreeBody() {
       ) : null}
       {state.phase === 'ready' && documentLabel !== null && rows.length === 0 ? (
         <p className="concept-panel__hint">{t('mechanical.tree.no_rows')}</p>
+      ) : null}
+      {menu !== null ? (
+        <ContextMenu
+          menu={buildFeatureMenu(menu.row)}
+          anchor={{ x: menu.x, y: menu.y }}
+          onRun={item => { void runFeatureMenu(item); }}
+          onDismiss={() => setMenu(null)}
+        />
       ) : null}
     </div>
   );

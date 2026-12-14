@@ -7,6 +7,8 @@ use super::*;
 pub const MATE_SELECTOR: &str = "MATE";
 /// `INSERTCOMPONENT [<name>] <x> <y>`: the typed component placement.
 pub const INSERTCOMPONENT_SELECTOR: &str = "INSERTCOMPONENT";
+/// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
+pub const REPLACECOMPONENT_SELECTOR: &str = "REPLACECOMPONENT";
 /// `DATUMPLANE <X|Y|Z> <offset> [name]`: the typed reference plane.
 pub const DATUMPLANE_SELECTOR: &str = "DATUMPLANE";
 /// `DATUMAXIS <X|Y|Z> <offset> [name]`: the typed reference axis.
@@ -208,6 +210,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     MATCHCELL_SELECTOR,
     TABLESTYLE_SELECTOR,
     TABLEEXPORT_SELECTOR,
+    "BOMEXPORT",
     VIEW_SELECTOR,
     VIEWGO_SELECTOR,
     VIEWSOURCE_SELECTOR,
@@ -242,6 +245,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // `BOMSET <item> QTY <n>` / `BOMDELETE <item>` command strings.
     "BOMSET",
     "BOMDELETE",
+    "BOMINSERT",
+    "BOMCOPY",
+    "BOMMOVEUP",
+    "BOMMOVEDOWN",
+    "BOMSORT",
     "BOMCOLUMN",
     "BOMDERIVED",
     "BOMTEMPLATE",
@@ -255,6 +263,14 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // The drawing-sheet / mechanical / weldment typed forms: the application
     // owns the payload, but without these rows the gate refuses the lines.
     "DRAWNOTE",
+    "WELDCUTLIST",
+    "SHEETLIST",
+    "MATLIST",
+    "BALLOON",
+    "DATUMFEATURE",
+    "GEOMTOL",
+    "SURFACEFINISH",
+    "HOLECALLOUT",
     "DRAWTITLE",
     "DRAWDIM",
     "DRAWVIEW",
@@ -263,6 +279,8 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "FEATUREEDIT",
     "FEATURESUPPRESS",
     "FEATUREUNSUPPRESS",
+    "FEATUREDELETE",
+    "FEATUREREORDER",
     "ROLLBACK",
     "ROLLFORWARD",
     "ENDTRIM",
@@ -424,6 +442,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     MAKE2D_SELECTOR,
     RECTANG_SELECTOR,
     SCALE_SELECTOR,
+    // `SLOT <x1> <y1> <x2> <y2> <width>` and the two world-axis transforms.
+    SLOT_SELECTOR,
+    MIRROR3D_SELECTOR,
+    ROTATE3D_SELECTOR,
     // The 2026-11-12 in-place block-edit option lines: `REFSET ADD|REMOVE` and
     // `REFCLOSE SAVE|DISCARD`. A bare `REFSET` keeps the application's `ADD`
     // default; a bare `REFCLOSE` is `refclose.needs_option`.
@@ -451,6 +473,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // The mechanical assembly lines: `MATE ...` and `INSERTCOMPONENT ...`.
     MATE_SELECTOR,
     INSERTCOMPONENT_SELECTOR,
+    REPLACECOMPONENT_SELECTOR,
     DATUMPLANE_SELECTOR,
     DATUMAXIS_SELECTOR,
     DRAFTCHECK_SELECTOR,

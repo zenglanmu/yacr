@@ -1,10 +1,42 @@
-//! Typed `INSERTCOMPONENT` and `MATE` command-line forms.
+//! Typed `INSERTCOMPONENT`, `REPLACECOMPONENT` and `MATE` command-line forms.
 
-use cad_app::{AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload};
+use cad_app::{
+    AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload, ReplaceComponentInput,
+};
 use cad_domain::assembly::MateKind;
 use cad_domain::Point3;
 
 impl super::CadSession {
+    /// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
+    ///
+    /// The whole trimmed tail is the block name (spaces included); the host
+    /// resolves it against the drawing's block table and keeps every selected
+    /// reference's transform and attributes.
+    pub(super) fn replacecomponent_argument(
+        &self,
+        argument: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let name = argument.trim();
+        if name.is_empty() {
+            return self.refuse_argument(format!(
+                "assembly.replace.name: REPLACECOMPONENT needs a non-empty block name; got {text}"
+            ));
+        }
+        if name.len() > 128 || name.chars().any(char::is_control) {
+            return self.refuse_argument(format!(
+                "assembly.replace.name: the block name must be at most 128 bytes and free of control characters; got {text}"
+            ));
+        }
+        self.dispatch_typed_argument(
+            "REPLACECOMPONENT",
+            CommandId::ReplaceComponent,
+            CommandPayload::ReplaceComponent(ReplaceComponentInput {
+                name: name.to_string(),
+            }),
+        )
+    }
+
     /// `INSERTCOMPONENT [<name>] <x> <y>`: place a component block.
     pub(super) fn insertcomponent_argument(
         &self,
@@ -42,8 +74,8 @@ impl super::CadSession {
         )
     }
 
-    /// `MATE COINCIDENT|PARALLEL` or `MATE DISTANCE <value>` or
-    /// `MATE ANGLE <degrees>` between two selected components.
+    /// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK` or `MATE DISTANCE <value>`
+    /// or `MATE ANGLE <degrees>` between two selected components.
     pub(super) fn mate_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         let spec = match parts.as_slice() {
@@ -57,6 +89,14 @@ impl super::CadSession {
             }
             [kind] if kind.eq_ignore_ascii_case("PARALLEL") => AssemblyMateSpec {
                 kind: MateKind::Parallel,
+                value: None,
+            },
+            [kind] if kind.eq_ignore_ascii_case("PERPENDICULAR") => AssemblyMateSpec {
+                kind: MateKind::Perpendicular,
+                value: None,
+            },
+            [kind] if kind.eq_ignore_ascii_case("LOCK") => AssemblyMateSpec {
+                kind: MateKind::Lock,
                 value: None,
             },
             [kind, value] if kind.eq_ignore_ascii_case("DISTANCE") => {
@@ -101,7 +141,7 @@ impl super::CadSession {
             }
             _ => {
                 return self.refuse_argument(format!(
-                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL, DISTANCE <value> or ANGLE <degrees>; got {text}"
+                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL, PERPENDICULAR, LOCK, DISTANCE <value> or ANGLE <degrees>; got {text}"
                 ))
             }
         };

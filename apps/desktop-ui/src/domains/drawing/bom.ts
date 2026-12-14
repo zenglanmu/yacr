@@ -10,6 +10,65 @@ export function bomDeleteCommand(item: number): string | null {
   return Number.isSafeInteger(item) && item > 0 ? `BOMDELETE ${item}` : null;
 }
 
+/** Clear the active sheet's whole BOM table (destructive). */
+export function bomClearCommand(): 'BOMCLEAR' {
+  return 'BOMCLEAR';
+}
+
+/** Renumber the active sheet's BOM items sequentially in row order. */
+export function bomRenumberCommand(): 'BOMRENUMBER' {
+  return 'BOMRENUMBER';
+}
+
+/** At most 128 UTF-8 bytes, as `DrawingBomTable::validate` enforces. */
+function partToken(part: string): string | null {
+  const name = part.trim();
+  if (name === '') return null;
+  if (new TextEncoder().encode(name).length > 128) return null;
+  if (/[\u0000-\u001f]/.test(name)) return null;
+  // The command grammar has no escape for a quote, so a name that needs one is
+  // not representable as one token.
+  if (name.includes('"')) return null;
+  return /\s/.test(name) ? `"${name}"` : name;
+}
+
+function bomQuantity(qty: string | number): number | null {
+  const parsed = typeof qty === 'number' ? qty : Number(qty);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+/** Append one row with the next free item (`BOMINSERT <part> [<qty>]`). */
+export function bomInsertCommand(part: string, qty?: string | number): string | null {
+  const token = partToken(part);
+  if (token === null) return null;
+  if (qty === undefined || qty === '') return `BOMINSERT ${token}`;
+  const quantity = bomQuantity(qty);
+  return quantity === null ? null : `BOMINSERT ${token} ${quantity}`;
+}
+
+/** Duplicate one row (`BOMCOPY <item> [<qty>]`). */
+export function bomCopyCommand(item: number, qty?: string | number): string | null {
+  if (!Number.isSafeInteger(item) || item <= 0) return null;
+  if (qty === undefined || qty === '') return `BOMCOPY ${item}`;
+  const quantity = bomQuantity(qty);
+  return quantity === null ? null : `BOMCOPY ${item} ${quantity}`;
+}
+
+/** Move one row one position earlier (`BOMMOVEUP <item>`). */
+export function bomMoveUpCommand(item: number): string | null {
+  return Number.isSafeInteger(item) && item > 0 ? `BOMMOVEUP ${item}` : null;
+}
+
+/** Move one row one position later (`BOMMOVEDOWN <item>`). */
+export function bomMoveDownCommand(item: number): string | null {
+  return Number.isSafeInteger(item) && item > 0 ? `BOMMOVEDOWN ${item}` : null;
+}
+
+/** Stable reorder by part name (`PART`) or quantity (`QTY`). */
+export function bomSortCommand(field: 'PART' | 'QTY' | string): string | null {
+  return field === 'PART' || field === 'QTY' ? `BOMSORT ${field}` : null;
+}
+
 export type BomColumn = 'ITEM' | 'PART' | 'QTY';
 
 const COLUMNS: readonly BomColumn[] = ['ITEM', 'PART', 'QTY'];

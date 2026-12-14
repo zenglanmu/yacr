@@ -199,15 +199,17 @@ export function isTableExportArgument(argument: string): boolean {
 
 
 /**
- * `-PARAMETERS ?|LIST|NEW|SET|RENAME|DELETE …`: the command-line Parameter
- * Manager's **shape** only.
+ * `-PARAMETERS ?|LIST|NEW|SET|RENAME|DELETE|CONFIG|CONFIGNEW|CONFIGRENAME|
+ * CONFIGDELETE …`: the command-line Parameter Manager's **shape** only.
  *
  * The host grammar owns the names, kinds and expressions (`NEW <name> <kind>
- * <expr>`, `SET <target> <expr>`, `RENAME <target> <name>`, `DELETE <target>`),
- * including every `param.*` refusal. This predicate only refuses a line that
- * cannot be one of those forms, so a malformed line is the shared
- * `command.unsupported` refusal before IPC rather than a fabricated command.
- * Quoted names with spaces are tokenised like the host's own `take_token`.
+ * <expr>`, `SET <target> <expr>`, `RENAME <target> <name>`, `DELETE <target>`,
+ * `CONFIG [<name>]`, `CONFIGNEW <name> [PARENT <parent>]`,
+ * `CONFIGRENAME <name> <new-name>`, `CONFIGDELETE <name>`), including every
+ * `param.*` refusal. This predicate only refuses a line that cannot be one of
+ * those forms, so a malformed line is the shared `command.unsupported` refusal
+ * before IPC rather than a fabricated command. Quoted names with spaces are
+ * tokenised like the host's own `take_token`.
  */
 export function isDashParametersArgument(argument: string): boolean {
   const parts = splitQuotedTokens(argument);
@@ -218,6 +220,15 @@ export function isDashParametersArgument(argument: string): boolean {
   if (option === 'SET' || option === 'S') return parts.length >= 3;
   if (option === 'RENAME' || option === 'R') return parts.length >= 3;
   if (option === 'NEW' || option === 'N') return parts.length >= 4;
+  // Activation takes an optional configuration name.
+  if (option === 'CONFIG') return parts.length === 1 || parts.length === 2;
+  // Creation takes a name and an optional `PARENT <parent>` pair.
+  if (option === 'CONFIGNEW') {
+    return parts.length === 2
+      || (parts.length === 4 && parts[2].toUpperCase() === 'PARENT');
+  }
+  if (option === 'CONFIGRENAME') return parts.length === 3;
+  if (option === 'CONFIGDELETE') return parts.length === 2;
   return false;
 }
 
@@ -258,4 +269,72 @@ export function parseVportsGrid(argument: string): boolean {
   if (asymmetric.has(normalized)) return true;
   const first = (parts[0] ?? '').toUpperCase();
   return ['SAVE', 'RESTORE', 'DELETE', 'JOIN'].includes(first);
+}
+
+/**
+ * `BALLOON <item> <x> <y>`: one positive BOM item and two finite paper
+ * coordinates. Mirrors `drawing_arguments/symbols_argument.rs`; the host owns
+ * the no-sheet/layer/no-write refusals.
+ */
+export function isBalloonArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length !== 3) return false;
+  if (!/^[0-9]+$/.test(parts[0]) || Number(parts[0]) <= 0) return false;
+  return parts.slice(1).every(isFiniteDecimal);
+}
+
+/**
+ * `DATUMFEATURE <letter> <x> <y>`: one or two ASCII uppercase letters/digits
+ * and two finite paper coordinates.
+ */
+export function isDatumFeatureArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length !== 3) return false;
+  if (!/^[A-Z0-9]{1,2}$/.test(parts[0])) return false;
+  return parts.slice(1).every(isFiniteDecimal);
+}
+
+/**
+ * `GEOMTOL <x> <y> <text>`: two finite paper coordinates and a non-empty text
+ * tail (spaces allowed). The host trims and caps the text; this predicate only
+ * mirrors the token shape.
+ */
+export function isGeomTolArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length < 3) return false;
+  if (!parts.slice(0, 2).every(isFiniteDecimal)) return false;
+  return parts.slice(2).join(' ').trim().length > 0;
+}
+
+/**
+ * `SURFACEFINISH <x> <y> <text>`: two finite paper coordinates and a non-empty
+ * text tail (spaces allowed). The host trims, bounds and quotes the text; this
+ * predicate only mirrors the token shape.
+ */
+export function isSurfaceFinishArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length < 3) return false;
+  if (!parts.slice(0, 2).every(isFiniteDecimal)) return false;
+  return parts.slice(2).join(' ').trim().length > 0;
+}
+
+/**
+ * `HOLECALLOUT <x> <y> <text>`: two finite paper coordinates and a non-empty
+ * text tail (spaces allowed). The host trims, bounds and quotes the text; this
+ * predicate only mirrors the token shape.
+ */
+export function isHoleCalloutArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length < 3) return false;
+  if (!parts.slice(0, 2).every(isFiniteDecimal)) return false;
+  return parts.slice(2).join(' ').trim().length > 0;
+}
+
+/**
+ * The decimal shape Rust's `f64` parser accepts here, without the hexadecimal
+ * and whitespace forms JS `Number()` would also allow. Range is the host's.
+ */
+function isFiniteDecimal(text: string): boolean {
+  return /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(text)
+    && Number.isFinite(Number(text));
 }

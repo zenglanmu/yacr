@@ -112,14 +112,15 @@ impl Application {
             ExtendedCommandId::Sweep => self.sweep_selected_profile(session, command)?,
             // `LOFT`: two parallel closed profiles joined into an exact solid.
             ExtendedCommandId::Loft => self.loft_selected_profiles(session, command)?,
-            // Wave 14: stable named refusals.
+            // Wave 14: MIRROR3D/ROTATE3D are real world-axis transforms; the
+            // remaining names are stable named refusals.
+            ExtendedCommandId::Mirror3D => self.mirror3d_selection(session, command)?,
+            ExtendedCommandId::Rotate3D => self.rotate3d_selection(session, command)?,
             ExtendedCommandId::PolySolid
             | ExtendedCommandId::Slice
             | ExtendedCommandId::Imprint
             | ExtendedCommandId::OffsetEdge
-            | ExtendedCommandId::Edge
-            | ExtendedCommandId::Mirror3D
-            | ExtendedCommandId::Rotate3D => self.extended_w14_refusals(command, ext)?,
+            | ExtendedCommandId::Edge => self.extended_w14_refusals(command, ext)?,
             // P-MESH-2/3: real mesh edits through the kernel-free shared layer.
             ExtendedCommandId::MeshRefine => self.refine_meshes(session, command)?,
             ExtendedCommandId::MeshSmooth => self.smooth_meshes(session, command)?,

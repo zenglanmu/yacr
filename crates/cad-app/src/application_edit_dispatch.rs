@@ -121,6 +121,7 @@ impl Application {
             | CommandId::InsertBlock
             | CommandId::MakeUnique
             | CommandId::InsertComponent
+            | CommandId::ReplaceComponent
             | CommandId::Mate
             | CommandId::DelMate
             | CommandId::DatumPlane
@@ -144,13 +145,23 @@ impl Application {
             | CommandId::DrawModelItems
             | CommandId::DrawSmartDim
             | CommandId::DrawBom
+            | CommandId::WeldCutList
+            | CommandId::SheetList
+            | CommandId::MatList
             | CommandId::FeatureEdit
             | CommandId::FeatureSuppress
             | CommandId::FeatureUnsuppress
+            | CommandId::FeatureDelete
+            | CommandId::FeatureReorder
             | CommandId::DrawView
             | CommandId::SectionView
             | CommandId::DetailView
             | CommandId::DrawNote
+            | CommandId::Balloon
+            | CommandId::DatumFeature
+            | CommandId::GeomTol
+            | CommandId::SurfaceFinish
+            | CommandId::HoleCallout
             | CommandId::NewSheet
             | CommandId::BomColumn
             | CommandId::Rollback
@@ -169,10 +180,18 @@ impl Application {
             | CommandId::BomTemplateDelete
             | CommandId::BomSet
             | CommandId::BomDelete
+            | CommandId::BomClear
+            | CommandId::BomRenumber
+            | CommandId::BomInsert
+            | CommandId::BomCopy
+            | CommandId::BomMoveUp
+            | CommandId::BomMoveDown
+            | CommandId::BomSort
             | CommandId::BomTemplate
             | CommandId::DefineBlock
             // The 2026-11-07 draw/modify batch.
             | CommandId::Donut
+            | CommandId::Slot
             | CommandId::Solid
             | CommandId::Helix
             | CommandId::Mline

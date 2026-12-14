@@ -30,19 +30,22 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
     titleKey: 'mechanical.panel.configurations',
     kind: 'configurations',
   },
+  { id: 'sketch.slot', titleKey: 'mechanical.panel.slot', kind: 'sketchSlot' },
+  { id: 'modify.transform3d', titleKey: 'modify.panel.transform3d', kind: 'transform3d' },
   { id: 'mechanical.mates', titleKey: 'assembly.panel.mates', kind: 'assemblyMates' },
+  { id: 'assembly.replace', titleKey: 'assembly.panel.replace', kind: 'assemblyReplace' },
   { id: 'drawing.sheets', titleKey: 'drawing.panel.sheets', kind: 'drawingSheets' },
   { id: 'drawing.fields', titleKey: 'drawing.panel.fields', kind: 'drawingFields' },
   { id: 'drawing.section_panel', titleKey: 'drawing.panel.section', kind: 'drawingSection' },
   { id: 'drawing.detail_panel', titleKey: 'drawing.panel.detail', kind: 'drawingDetail' },
   { id: 'drawing.note_panel', titleKey: 'drawing.panel.note', kind: 'drawingNote' },
+  { id: 'drawing.symbols', titleKey: 'drawing.panel.symbols', kind: 'drawingSymbols' },
   { id: 'drawing.bom_panel', titleKey: 'drawing.panel.bom', kind: 'drawingBom' },
-  {
-    id: 'drawing.view_palette',
-    titleKey: 'drawing.panel.view_palette',
-    kind: 'pending',
-    pendingKey: 'drawing.pending.view_palette',
-  },
+  { id: 'drawing.view_palette', titleKey: 'drawing.panel.view_palette', kind: 'drawingViewPalette' },
   { id: 'mechanical.appearance', titleKey: 'mechanical.panel.appearance', kind: 'materials' },
   { id: 'mechanical.instructor', titleKey: 'mechanical.panel.instructor', kind: 'instructor' },
+  // The feature-history edits and the paper-table placements are typed writes
+  // with their own panels; append last so no shipped tray row moves.
+  { id: 'feature.ops', titleKey: 'feature.panel.ops', kind: 'featureOps' },
+  { id: 'drawing.tables', titleKey: 'drawing.panel.tables', kind: 'drawingTables' },
 ]);

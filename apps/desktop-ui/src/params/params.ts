@@ -13,7 +13,12 @@
 // **dimensional/geometric constraint parameters** produced by a constraint
 // solver. This build implements no such solver, so those rows do not exist and
 // the panel says so in one explicit line; what it manages is the document's
-// user-parameter table (create / value or expression / rename / delete).
+// user-parameter table (create / value or expression / rename / delete) and the
+// named configuration table (activate / create / rename / delete).
+//
+// The configuration-table writes are document data, not history: the host marks
+// them **not undoable** (`configurations.not_undoable`), unlike the parameter
+// value/expression writes, which ride the one parametric transaction.
 //
 // # Wire shape (frozen, `cad_param_list`)
 //
@@ -97,6 +102,40 @@ export function configActivationCommand(name: string | null): string {
   if (name === null) return `${DASH_PARAMETERS_COMMAND} CONFIG`;
   const token = /\s/.test(name) && !name.includes('"') ? `"${name}"` : name;
   return `${DASH_PARAMETERS_COMMAND} CONFIG ${token}`;
+}
+
+/**
+ * One `-PARAMETERS CONFIGNEW <name> [PARENT <parent>]` line, or `null` when
+ * unbuildable.
+ *
+ * Both names are trimmed; an empty name (or a name carrying a quote) yields
+ * `null`, and an empty/whitespace parent means "no parent" rather than an
+ * empty token.
+ */
+export function createConfigCommand(name: string, parent: string | null): string | null {
+  const target = paramTargetToken(name.trim());
+  if (target === null) return null;
+  const parentName = parent === null ? '' : parent.trim();
+  if (parentName === '') return `${DASH_PARAMETERS_COMMAND} CONFIGNEW ${target}`;
+  const parentToken = paramTargetToken(parentName);
+  return parentToken === null
+    ? null
+    : `${DASH_PARAMETERS_COMMAND} CONFIGNEW ${target} PARENT ${parentToken}`;
+}
+
+/** One `-PARAMETERS CONFIGRENAME <name> <new-name>` line, or `null`. */
+export function renameConfigCommand(name: string, next: string): string | null {
+  const target = paramTargetToken(name.trim());
+  const renamed = paramTargetToken(next.trim());
+  return target === null || renamed === null
+    ? null
+    : `${DASH_PARAMETERS_COMMAND} CONFIGRENAME ${target} ${renamed}`;
+}
+
+/** One `-PARAMETERS CONFIGDELETE <name>` line, or `null`. */
+export function deleteConfigCommand(name: string): string | null {
+  const target = paramTargetToken(name.trim());
+  return target === null ? null : `${DASH_PARAMETERS_COMMAND} CONFIGDELETE ${target}`;
 }
 
 /** Whether typed text is the bare `PARAMETERS` selector (`parameters` included). */

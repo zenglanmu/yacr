@@ -180,6 +180,9 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // PAINT writes the material table (one transaction / one undo);
                 // MATERIALS is a read-only report and stays Viewer-legal.
                 | ExtendedCommandId::Paint
+                // MIRROR3D/ROTATE3D are real world-axis transforms.
+                | ExtendedCommandId::Mirror3D
+                | ExtendedCommandId::Rotate3D
         );
         assert_eq!(
             variant.requires_work_mode(),

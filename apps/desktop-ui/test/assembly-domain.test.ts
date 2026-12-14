@@ -46,10 +46,10 @@ test('the assembly tab exposes insert-component, mates and move', () => {
   );
 });
 
-test('the mate grammar admits the three kinds and rejects bad distances and angles', () => {
+test('the mate grammar admits the value-less kinds and rejects bad distances and angles', () => {
   const parse = ASSEMBLY_ARGUMENT_COMMANDS.MATE.parse;
   for (const text of [
-    'COINCIDENT', 'coincidence', 'PARALLEL',
+    'COINCIDENT', 'coincidence', 'PARALLEL', 'PERPENDICULAR', 'perpendicular', 'LOCK', 'lock',
     'DISTANCE 10', 'distance 0', 'DISTANCE 2.5',
     'ANGLE 0', 'angle 45', 'ANGLE 180', 'ANGLE 22.5',
   ]) {
@@ -57,7 +57,8 @@ test('the mate grammar admits the three kinds and rejects bad distances and angl
   }
   for (const text of [
     '', 'DISTANCE', 'DISTANCE -1', 'DISTANCE 1 2',
-    'ANGLE', 'ANGLE -1', 'ANGLE 181', 'PARALLEL 3', 'DISTANCE x', 'ANGLE x',
+    'ANGLE', 'ANGLE -1', 'ANGLE 181', 'PARALLEL 3', 'PERPENDICULAR 90', 'LOCK 1',
+    'DISTANCE x', 'ANGLE x',
   ]) {
     assert.equal(parse(text), false, text);
   }

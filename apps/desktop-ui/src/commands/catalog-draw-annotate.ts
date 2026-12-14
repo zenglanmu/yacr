@@ -88,6 +88,7 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   { id: 'BLOCK', labelKey: 'draw.kind.blockdefine', icon: 'copy', group: 'draw' },
   // Assembly slice (Work-only): INSERT block reference, coincident mate, DELMATE.
   { id: 'INSERTCOMPONENT', labelKey: 'draw.kind.insertcomponent', icon: 'copy', group: 'draw' },
+  { id: 'REPLACECOMPONENT', labelKey: 'draw.kind.replacecomponent', icon: 'copy', group: 'modify' },
   { id: 'MATE', labelKey: 'draw.kind.mate', icon: 'align', group: 'modify' },
   { id: 'DELMATE', labelKey: 'draw.kind.delmate', icon: 'erase', group: 'modify' },
   // Single-line TEXT (ADR 0019 decision A): a point and then its text, which is
@@ -437,4 +438,15 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   // to the router. Appended last so no shipped row moves, and it reuses the
   // `close` glyph and the `layers.close` label that window already uses.
   { id: 'LAYERCLOSE', labelKey: 'layers.close', icon: 'close', group: 'annotate' },
+  // The paper annotation placements (BALLOON / DATUMFEATURE / GEOMTOL) are typed
+  // command lines, never capture tools: the coordinates and item/letter/text are
+  // the whole input. Appended last so no shipped row moves.
+  { id: 'BALLOON', labelKey: 'draw.kind.balloon', icon: 'circle', group: 'annotate' },
+  { id: 'DATUMFEATURE', labelKey: 'draw.kind.datumfeature', icon: 'axes', group: 'annotate' },
+  { id: 'GEOMTOL', labelKey: 'draw.kind.geomtol', icon: 'check', group: 'annotate' },
+  // SURFACEFINISH / HOLECALLOUT are further typed paper annotations: one text
+  // plus a short underline tick, and one text plus a short leader line. Appended
+  // last so no shipped row moves.
+  { id: 'SURFACEFINISH', labelKey: 'draw.kind.surfacefinish', icon: 'check', group: 'annotate' },
+  { id: 'HOLECALLOUT', labelKey: 'draw.kind.holecallout', icon: 'pencil', group: 'annotate' },
 ]);

@@ -1,0 +1,68 @@
+//! The paper-space annotation payloads of `BALLOON`, `DATUMFEATURE`,
+//! `GEOMTOL`, `SURFACEFINISH` and `HOLECALLOUT`.
+//!
+//! Each is one small, ordinary drawing-annotation placement in paper
+//! millimetres. The host validates the values (finite coordinates, a positive
+//! item, a 1..=2 ASCII uppercase/digit datum letter, a non-empty feature-control
+//! text, a bounded non-empty surface-finish / hole-callout text) before it
+//! writes any entity; there is no associative link, leader arrow, compound frame
+//! or symbol-library entry behind these structs.
+
+/// The payload of one `BALLOON <item> <x> <y>` placement.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BalloonInput {
+    /// The BOM item number; the paper TEXT is its decimal spelling.
+    pub item: u32,
+    /// The circle centre, paper millimetres.
+    pub x: f64,
+    pub y: f64,
+}
+
+/// The payload of one `DATUMFEATURE <letter> <x> <y>` placement.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DatumFeatureInput {
+    /// One or two ASCII uppercase letters/digits.
+    pub letter: String,
+    /// The frame centre, paper millimetres.
+    pub x: f64,
+    pub y: f64,
+}
+
+/// The payload of one `GEOMTOL <x> <y> <text>` placement.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GeomTolInput {
+    /// The frame centre, paper millimetres.
+    pub x: f64,
+    pub y: f64,
+    /// The feature-control text; trimmed and validated by the host.
+    pub text: String,
+}
+
+/// The payload of one `SURFACEFINISH <x> <y> <text>` placement.
+///
+/// One paper TEXT plus a short underline tick at `(x, y)`; the text is trimmed
+/// and validated by the host (non-empty, at most 64 bytes, no control
+/// characters). There is no surface-texture symbol library behind it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SurfaceFinishInput {
+    /// The text origin, paper millimetres.
+    pub x: f64,
+    pub y: f64,
+    /// The surface-finish text; trimmed and validated by the host.
+    pub text: String,
+}
+
+/// The payload of one `HOLECALLOUT <x> <y> <text>` placement.
+///
+/// One paper TEXT at `(x, y)` plus a short leader line to `(x+12, y+8)`; the
+/// text is trimmed and validated by the host (non-empty, at most 128 bytes, no
+/// control characters). The leader carries no arrowhead and no associative hole
+/// link.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HoleCalloutInput {
+    /// The text origin and leader start, paper millimetres.
+    pub x: f64,
+    pub y: f64,
+    /// The hole-callout text; trimmed and validated by the host.
+    pub text: String,
+}

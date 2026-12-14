@@ -42,8 +42,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         ExtendedCommandId::Imprint => "imprint.unsupported: no 3D imprint model",
         ExtendedCommandId::OffsetEdge => "offsetedge.unsupported: no 3D face/edge offset model",
         ExtendedCommandId::Edge => "edge.unsupported: no 3D face-edge visibility model",
-        ExtendedCommandId::Mirror3D => "mirror3d.unsupported: no 3D mirror-plane model",
-        ExtendedCommandId::Rotate3D => "rotate3d.unsupported: no 3D rotate-axis model",
         other => {
             return format!(
                 "{}: this command is not a Wave 14 refusal",

@@ -26,6 +26,10 @@ mod refedit_options;
 pub use refedit_options::{RefCloseOption, RefSetOption};
 mod xplode;
 pub use xplode::XPlodeSettings;
+mod symbols;
+pub use symbols::{
+    BalloonInput, DatumFeatureInput, GeomTolInput, HoleCalloutInput, SurfaceFinishInput,
+};
 #[rustfmt::skip]
 pub enum CommandPayload {
     None,
@@ -129,7 +133,6 @@ pub enum CommandPayload {
     /// `Multiple` (one side/through point per repetition) and the
     /// `OFFSETGAPTYPE` join (see
     /// [`crate::app_drawing::drawing_edit::offset_entities_with_options`]).
-    ///
     /// The typed `OFFSET <distance>` / `OFFSET THROUGH` / `OFFSET ERASE` /
     /// `OFFSET LAYER ...` lines store these session defaults, and a capture that
     /// runs with a non-default set travels through this variant instead of the
@@ -154,7 +157,6 @@ pub enum CommandPayload {
     },
     /// `BREAK` one LINE, ARC, CIRCLE or SPLINE between two picked points, keeping
     /// the complementary piece(s) (Work-only).
-    ///
     /// `target` is the entity pick resolved at capture time, and also the raw
     /// click that is the **first** break point (`first`); `second` is the second
     /// break point. Both picks are projected onto the target's own parameter space
@@ -167,7 +169,6 @@ pub enum CommandPayload {
         second: Point3,
     },
     /// `BREAKATPOINT`: split the picked object at one point.
-    ///
     /// `target` is the ref resolved at pick time and `point` is the second click.
     /// The point is **projected** onto the target (AutoCAD's own behaviour for a
     /// click that is not exactly on the curve). Supported: LINE, ARC, CIRCLE,
@@ -181,7 +182,6 @@ pub enum CommandPayload {
     },
     /// `DIVIDE` the one selected curve into equal arc-length parts, placing POINT
     /// marks at the division parameters (Work-only).
-    ///
     /// The selection snapshot is the whole input (the capture is zero-point), and
     /// the segment count is the session typed channel
     /// ([`crate::draw_tool::ToolParameter::DivideSegments`]), read by the handler.
@@ -191,7 +191,6 @@ pub enum CommandPayload {
         refs: Vec<SelectionRef>,
     },
     /// `LENGTHEN` the one selected curve (Work-only).
-    ///
     /// The selection snapshot names the target; the static DE/PER/TOT modes also
     /// accept a one-point `Points([pick])` whose pick chooses the end that moves
     /// (the legacy no-pick payload moves the far end). The mode and amount are
@@ -202,7 +201,6 @@ pub enum CommandPayload {
         refs: Vec<SelectionRef>,
     },
     /// `SCALETEXT` the selected Text/MText entities' glyph height (Work-only).
-    ///
     /// The selection snapshot is the whole input (the capture is zero-point); the
     /// factor is the session typed channel
     /// ([`crate::draw_tool::ToolParameter::ScaleTextFactor`]), read by the
@@ -216,7 +214,6 @@ pub enum CommandPayload {
     /// `TORIENT` (Work-only): reset the rotation of the selected `Text`/`MText`
     /// entities (the **selection** is the whole input, `CommandPayload::None`
     /// for the bare most-readable form).
-    ///
     /// `angle_degrees` is the typed `TORIENT <angle-degrees>` form: the absolute
     /// rotation in degrees (finite), stored in radians. `None` means AutoCAD's
     /// bare command: normalise each rotation into `(-π/2, π/2]` by 180° steps.
@@ -228,7 +225,6 @@ pub enum CommandPayload {
     },
     TorientReverse, // TORIENT Reverse: add 180°; typed as TORIENT REVERSE|R.
     /// `TCASE` (Work-only): change the case of the selected text.
-    ///
     /// The selection is read from the session at apply time (bare `TCASE` uses
     /// `CommandPayload::None` and applies [`TextCaseMode::Title`]); the typed
     /// argument form carries its mode here. Only visible characters change —
@@ -240,7 +236,6 @@ pub enum CommandPayload {
         mode: TextCaseMode,
     },
     /// `PEDIT` (Work-only): one declared v1 polyline option.
-    ///
     /// The current selection is the input: exactly one directly addressable
     /// model-space LWPOLYLINE. A bare `PEDIT` (`CommandPayload::None`) is refused
     /// with `pedit.needs_option`, because this build has no in-command option
@@ -257,7 +252,6 @@ pub enum CommandPayload {
     Join(JoinOptions),
     /// `HATCHEDIT` (Work-only): one typed option applied to the one selected
     /// model-space hatch.
-    ///
     /// The current selection is the input (exactly one directly addressable
     /// model-space `AcDbHatch`). A bare `HATCHEDIT` (`CommandPayload::None`) is
     /// refused with `hatchedit.needs_option`, because this build has no
@@ -265,7 +259,6 @@ pub enum CommandPayload {
     /// [`crate::command_id::hatchedit`].
     HatchEdit(HatchEditOption),
     /// `BLOCK` (Work-only): define a named block from `refs` at the picked `base`.
-    ///
     /// `refs` is the selection snapshot taken when
     /// [`crate::draw_tool::DrawToolKind::BlockDefine`] started. Every ref must be
     /// a directly addressable model-space entity in this document; a member
@@ -274,7 +267,6 @@ pub enum CommandPayload {
     /// member geometry. The stored metadata is `BlockMetadata { name,
     /// base_point: base }`, and the new reference uses the same
     /// `T(base) · T(−base)` composition as `INSERT`, i.e. the identity.
-    ///
     /// `name` is trimmed and validated by the command (non-empty, single line,
     /// at most [`crate::draw_tool::MAX_TOOL_TEXT_CHARS`] characters, no
     /// AutoCAD-illegal character, no exact/case-insensitive duplicate). The
@@ -297,7 +289,6 @@ pub enum CommandPayload {
     /// ([`crate::draw_tool::ToolParameter::FilletRadius`]).
     Fillet(Box<TwoLineCommand>),
     /// ARRAYRECT the selected refs on a rectangular grid (ADR 0016 decision D).
-    ///
     /// The row/column counts and spacings are the session typed channel
     /// ([`crate::draw_tool::ToolParameter::ArrayRows`] … `ArrayColumnSpacing`),
     /// read by the handler so the session stays the single authority for them.
@@ -326,7 +317,6 @@ pub enum CommandPayload {
         align: bool,
     },
     /// ALIGN the selected refs from two point pairs (ADR 0016 decision F).
-    ///
     /// `refs` is the selection snapshot; the four points are the captured
     /// `source1`/`dest1`/`source2`/`dest2` (AutoCAD's capture order). The
     /// `AlignScale` flag is the session typed channel
@@ -341,7 +331,6 @@ pub enum CommandPayload {
         dest2: Point3,
     },
     /// STRETCH the entities inside a crossing window (ADR 0016 decision E).
-    ///
     /// `rect_logical` is the two opposite corners of the **crossing window** in
     /// **canvas logical pixels** — the same convention as
     /// [`CommandPayload::BoxSelect`] and [`CommandPayload::ZoomAt`]; the command
@@ -350,7 +339,6 @@ pub enum CommandPayload {
     /// geometry (it is **never** stored in the selection: single source of
     /// truth). The window is **always treated as CROSSING** (AutoCAD requires a
     /// crossing window; cpolygon/lasso are NOT IMPLEMENTED).
-    ///
     /// `base` is the captured base point and `delta` the captured displacement
     /// point, both world coordinates; the effective translation is
     /// `delta − base`. A zero displacement (`delta == base`) is refused rather
@@ -367,7 +355,6 @@ pub enum CommandPayload {
     /// Set the session's active layer for new entities. Session state only.
     ActiveLayer(LayerId),
     /// `CREATELAYER`: the new layer's name.
-    ///
     /// The name is **not** normalized here: the database trims it and then
     /// refuses an empty/whitespace-only name, an AutoCAD-illegal character and a
     /// case-insensitive duplicate. A blank line therefore fails explicitly instead
@@ -388,7 +375,6 @@ pub enum CommandPayload {
     /// `SETLAYERPROPERTY`: write **one** attribute of **one** layer table row
     /// (`off`, `frozen`, `locked`, `plottable`, `color`, `linetype`,
     /// `lineweight`, `transparency`).
-    ///
     /// `layer` addresses the row by **name** (exact match first, then a unique
     /// case-insensitive one; unknown and ambiguous names are distinct refusals).
     /// `key` is one of [`crate::layer_property::SUPPORTED_KEYS`] and `value`
@@ -397,7 +383,6 @@ pub enum CommandPayload {
     /// key that is **refused as not implemented**; `name` / `visible` are refused
     /// because they belong to `RENAMELAYER` and to the derived
     /// `visible == !(off || frozen)` rule.
-    ///
     /// The value is parsed and applied to a **candidate** attribute set before
     /// anything is published, so a refusal changes nothing and a real write
     /// records exactly one layer-table undo step. `off` / `frozen` additionally
@@ -446,7 +431,6 @@ pub enum CommandPayload {
     RotatedLinearDimension(Box<RotatedLinearDimensionCommand>),
     DimSpace(Option<f64>), // None = Auto (2 x style height); Some(0) = align; Some(d>0) = spacing.
     /// HATCH the pre-selected boundary entities (ADR 0018 decision D, P6b).
-    ///
     /// `refs` is the selection snapshot the tool started with (the tool captures
     /// no points; each selected entity becomes one boundary loop). The pattern
     /// type (solid / user-defined / predefined), the predefined pattern index,
@@ -459,7 +443,6 @@ pub enum CommandPayload {
     /// HATCH with an explicit **pattern name selected on the command line**
     /// (`HATCH PATTERN <name>` / `HATCH PATTERNFILE <path.pat> [<name>]`, and
     /// the `-HATCH` spelling).
-    ///
     /// `refs` is the current selection — the same pre-selected boundary the
     /// [`Self::Hatch`] payload carries. `request` is the `.pat` selection the
     /// typed line made; the session already read any user file through the host,
@@ -467,7 +450,6 @@ pub enum CommandPayload {
     /// session typed channel: the pattern **scale** (`hatchSpacing`), the
     /// hatch-level **angle** (`hatchAngle`, degrees) and the `HPDOUBLE` flag
     /// (`hatchDouble`), plus the island style (`hatchStyle`).
-    ///
     /// This payload exists because `hatchPattern` is a closed **numeric** index
     /// set and therefore cannot carry a name; the typed line is the one-shot
     /// pattern channel. A built-in name records DXF group 76 as `Predefined`
@@ -479,13 +461,11 @@ pub enum CommandPayload {
     },
     /// HATCHPOINT: create a hatch from **one internal point** (project-specific
     /// selector).
-    ///
     /// `seed` is the picked point (finite; model space only in v1). The command
     /// discovers the smallest **whole visible** closed boundary containing it,
     /// includes every nested closed boundary as an island, and fills with the
     /// same session typed parameters HATCH reads
     /// ([`crate::draw_tool::ToolParameter::HatchPatternType`] … `HatchStyle`).
-    ///
     /// Declared v1 limits: `LINE`/`ARC` edge chains are **not** auto-discovered
     /// and the current selection is **not** used — only whole visible `Circle`,
     /// full `Ellipse` and closed `Polyline` entities are candidates. Only
@@ -497,7 +477,6 @@ pub enum CommandPayload {
     /// [`crate::command_id::boundary`].
     BoundaryPoint(crate::command_id::boundary::BoundaryInput),
     /// `COPYBASE`: capture the refs plus the picked base into the in-process clipboard (read-only: no transaction, no history).
-    ///
     /// `refs` is the selection snapshot taken when the tool started (the
     /// [`crate::draw_tool::DrawToolKind::CopyBase`] capture is the one-point
     /// sibling of OFFSET: selection at start, then one free point). `base` is that
@@ -512,7 +491,6 @@ pub enum CommandPayload {
     /// `CUTBASE`: the [`CommandPayload::CopyBase`] capture **plus** the delete of
     /// exactly these refs (never the session selection) in one transaction and one
     /// undo step.
-    ///
     /// The clipboard (entries and base) is committed only after the delete
     /// succeeded, so a refused cut leaves the previous clipboard intact. A ref
     /// that does not resolve refuses the whole command **before** anything is
@@ -525,7 +503,6 @@ pub enum CommandPayload {
     /// `insertion − base`, where `base` is
     /// [`crate::SessionState`]'s recorded clipboard base and the world origin when
     /// the clipboard has none (`COPYCLIP`/`CUTCLIP`).
-    ///
     /// `insertion` is the captured insertion point (finite; one transaction / one
     /// undo step). A non-finite point, an empty clipboard, or a clipboard entry
     /// whose geometry cannot be translated refuses the whole paste before a write —
@@ -536,7 +513,6 @@ pub enum CommandPayload {
     /// `PASTEBLOCK`: turn the in-process clipboard into a new **auto-named block
     /// definition** and insert one reference at `insertion` (one transaction /
     /// one undo step).
-    ///
     /// `insertion` is the captured insertion point (finite). Every clipboard
     /// entry must be a model-space entity; a nested `INSERT` entry is allowed when
     /// its referenced block still exists in the drawing. The new block is named
@@ -561,7 +537,6 @@ pub enum CommandPayload {
     /// `RAY`: the **positive half** of an infinite construction line from `base`
     /// through `through`, stored as the finite segment clipped to the drawing's
     /// XY bounds (or the default 1000-unit box when the drawing is empty).
-    ///
     /// Same loss and same refusals as [`CommandPayload::XLine`], with the RAY
     /// names (`ray.invalid_point`, `ray.degenerate_direction`,
     /// `ray.outside_bounds`); the entity's `type_key` stays `AcDbRay` and export
@@ -584,7 +559,6 @@ pub enum CommandPayload {
         name: String,
     },
     /// TEXT: one single-line text entity (ADR 0019 F.1, P7a).
-    ///
     /// Full contract: `command_payload::text_payloads` (the `Text` section) — the
     /// field rules, the session rotation channel and the single-line newline
     /// refusal.
@@ -594,7 +568,6 @@ pub enum CommandPayload {
         height: f64,
     },
     /// MTEXT: one multiline text entity stored as **`AcDbMText`**.
-    ///
     /// Full contract: `command_payload::text_payloads` (the `MText` section) — the
     /// newline policy, the wrap/height/rotation fields, the attachment codes and
     /// the facets this build does not model.
@@ -608,7 +581,6 @@ pub enum CommandPayload {
         v_align: TextAlignV,
     },
     /// MLEADER: one straight-line multileader with text or no content (ADR 0019 decision F.2, P7c).
-    ///
     /// `arrow` is the captured arrow position (the first leader vertex `10`),
     /// `landing` the captured landing/content-connection point (the root's
     /// `LEADER{}` group `10`), and `text` the terminal typed string (at most
@@ -617,12 +589,10 @@ pub enum CommandPayload {
     /// whitespace-only) `text` creates a **content-less** leader: the arrow,
     /// leader line and dogleg without annotation, stored as
     /// `MLeaderContent::None` with an empty string.
-    ///
     /// The `Option` fields are the **creation options** the domain can carry;
     /// `None` means "use the resolved `MLeaderStyle` row", and a set value is
     /// stored on the created entity in a group the exporter already writes
     /// verbatim, so it round-trips:
-    ///
     /// * `style_name` → the `MLEADERSTYLE` table row to resolve (matched exactly
     ///   then case-insensitively; `None` uses the session's current style);
     /// * `dogleg_length` → the root's dogleg length (`LEADER 40`; the style's
@@ -654,7 +624,6 @@ pub enum CommandPayload {
     },
     /// TEXTEDIT: replace the string of an existing text-bearing entity (ADR 0020
     /// amendment A/B; ADR-0021 D4 generalises it to MTEXT and MULTILEADER text).
-    ///
     /// `target` is the ref resolved at pick time (interactive path) or the
     /// current single selection (panel path). The handler re-reads it and refuses
     /// by name when it is gone or not a directly addressable text entity; only
@@ -788,6 +757,7 @@ pub enum CommandPayload {
     /// The requested driving dimension of `DIMCONSTRAINT`.
     SketchDimension(crate::SketchDimensionKind, f64),
     InsertComponent(crate::AssemblyInsertComponent),
+    ReplaceComponent(crate::ReplaceComponentInput),
     Mate(crate::AssemblyMateSpec),
     DrawingTitle(crate::DrawingTitleInput),
     FeatureEdit(crate::FeatureEditInput),
@@ -795,11 +765,23 @@ pub enum CommandPayload {
         order: u32,
         suppressed: bool,
     },
+    FeatureDelete(crate::FeatureOrderInput),
+    FeatureReorder(crate::FeatureReorderInput),
     DrawingView(String),
     Make2D(crate::Make2DInput),
     SectionView(crate::SectionViewInput),
     DetailView(crate::DetailViewInput),
     DrawNote(crate::DrawNoteInput),
+    /// `BALLOON <item> <x> <y>`: one paper circle + item-number text.
+    Balloon(BalloonInput),
+    /// `DATUMFEATURE <letter> <x> <y>`: one paper square datum frame + letter.
+    DatumFeature(DatumFeatureInput),
+    /// `GEOMTOL <x> <y> <text>`: one paper feature-control frame + text.
+    GeomTol(GeomTolInput),
+    /// `SURFACEFINISH <x> <y> <text>`: one paper surface-finish text + underline.
+    SurfaceFinish(SurfaceFinishInput),
+    /// `HOLECALLOUT <x> <y> <text>`: one paper hole-callout text + leader line.
+    HoleCallout(HoleCalloutInput),
     BomColumn(crate::BomColumnInput),
     Rollback(u32),
     StructuralMember(f64),
@@ -826,6 +808,12 @@ pub enum CommandPayload {
     BomSet(crate::BomSetInput),
     BomTemplate(crate::BomTemplateInput),
     BomDelete(u32),
+    BomInsert(crate::BomInsertInput),
+    BomCopy(crate::BomCopyInput),
+    /// `BOMMOVEUP` / `BOMMOVEDOWN`: the same one-item payload, disambiguated by
+    /// the command id.
+    BomMove(crate::BomMoveInput),
+    BomSort(crate::BomSortInput),
     EdgeColor(EdgeColorCommand),
     /// The typed `SHADOWS`/`FOG` line.
     Display(DisplayCommand),
@@ -995,6 +983,18 @@ pub enum CommandPayload {
     SweepProfile(Vec<SelectionRef>),
     /// `PAINT`: the material name to apply to the current selection.
     PaintMaterial(String),
+    /// `SLOT <x1> <y1> <x2> <y2> <width>`: one model-space obround (Work-only).
+    Slot(SlotInput),
+    /// `MIRROR3D X|Y|Z`: reflect the selection across a world plane (Work-only).
+    Mirror3D(Mirror3DInput),
+    /// `ROTATE3D X|Y|Z <deg>`: rotate the selection about a world axis (Work-only).
+    Rotate3D(Rotate3DInput),
+    /// `WELDCUTLIST <x> <y>`: one paper weldment cut-list table (Work-only).
+    WeldCutList(crate::PaperTableInput),
+    /// `SHEETLIST <x> <y>`: one paper sheet index (Work-only).
+    SheetList(crate::PaperTableInput),
+    /// `MATLIST <x> <y>`: one paper material list (Work-only).
+    MatList(crate::PaperTableInput),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].
     Solid(SolidPrimitiveCommand),
 }

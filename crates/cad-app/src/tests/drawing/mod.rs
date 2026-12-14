@@ -301,6 +301,7 @@ mod circle_sides;
 mod groups;
 mod move_array;
 mod scale_axes;
+mod slot;
 // The dynamic PSet property write path (`bim.pset.{set}.{prop}`).
 mod bim_properties;
 mod block_define;
@@ -314,6 +315,8 @@ mod make_unique;
 mod multisheet;
 mod note;
 mod section;
+mod symbols;
+mod weldcutlist;
 mod weldment;
 // ADR-0043: the `PARAM` command and the `param.<name>` value write.
 mod param;
@@ -410,8 +413,10 @@ mod qleader_content;
 // The 2026-11-12 SHAPE/MINSERT/ADDSELECTED contracts.
 mod addselected;
 mod minsert;
+mod mirror3d;
 mod modify_batch;
 mod modify_extra;
+mod rotate3d;
 // Extended BREAKATPOINT curve kinds (2026-11-24 strict lane): CIRCLE, ELLIPSE,
 // open SPLINE and closed LWPOLYLINE, plus the remaining named refusals.
 mod break_at_point_extra;

@@ -162,6 +162,8 @@
 > **2026-11-09 增补（Wave 13）**：`PAGESETUP`/`-PAGESETUP` 只读页面设置报告、`CONVERTPOLY` 只读单一多段线表示报告，以及 `PSETUPIN`…`LAYTRANS` 二十二个具名拒绝（页面设置导入/打印样式/表格/字段/远程文字/拼写/超级填充/视口对齐同步/图层转换；表格已真实落地（模型 + 创建 + TABLEDIT）；TABLESTYLE/TINSERT/MATCHCELL/TABLEEXPORT 仍拒绝）计入 **548 已实现（66 完整 + 482 部分）/ 433 未实现**；无 GUI/GPU/像素证据。
 > **2026-11-09 增补（Wave 14）**：`BOX`…`ROTATE3D` 二十五个 3D 实体图元/布尔/剖切/边编辑名全部按**具名拒绝**计入（稳定原因串，不写库/不升修订/不入历史）；3D 仍低于 2D，不计为可用 3D 功能。计入 **573 已实现（66 完整 + 507 部分）/ 408 未实现**。
 >
+> **2026-12-14 更新**：`MIRROR3D` 与 `ROTATE3D` 已从具名拒绝晋升为真实选择变换（`MIRROR3D X|Y|Z` 世界平面镜像复制并保留源对象；`ROTATE3D X|Y|Z <deg>` 绕经原点的世界轴旋转；均一次事务/一步撤销，复用既有 MIRROR/transform 写路径）。二者仍为部分实现：无三点自定义平面、无交互轴/基点拾取。
+>
 > **2026-11-17 增补（ADR-0036 阶段 C1/C2/C3）**：`BOX`/`CONE`/`CYLINDER`/`SPHERE`/`TORUS`/`WEDGE`/`PYRAMID`
 > 七种图元改为**真实创建**（显式点 → 模型器 → 一条 `AcDb3dSolid` 实体）；`UNION`/`SUBTRACT`/`INTERSECT`
 > 改为**真实后台布尔任务**（**C1/C2**）；**C3a `MASSPROP` 对精确 body 接线、C3b `face_sources`
@@ -965,7 +967,7 @@
 | `MIGRATEMATERIALS` | 部分实现 | 具名拒绝（`migratematerials.unsupported: this build has no material/texture model`）。 |
 | `MINSERT` | 已实现 | `MINSERT <block> <rows> <cols> <row_spacing> <col_spacing> <x> <y>`：矩形 INSERT 阵列，ARRAYRECT 单元规则 + INSERT `T(i)·T(-base)`，一条事务；独立副本（域无 MINSERT 实体，非关联） |
 | `MIRROR` | 完整实现 | `MIRRTEXT=0` 可读镜像（位置镜像、文字保持可读）与 `MIRRTEXT=1` 真反射（文字/MTEXT 的字形镜像位、基线半转，标注测量文字同样置位）、`MIRROR ERASE YES/NO`、标注反射后重合成；文字镜像位随 `.ymodel`（minor 15）与 DXF/DWG 往返 | `Shape`/`Opaque`/`MULTILEADER`/块定义成员按名拒绝（无镜像表示）；块参照只反射放置 |
-| `MIRROR3D` | 部分实现 | 具名拒绝（`mirror3d.unsupported: no 3D mirror-plane model`）。 |
+| `MIRROR3D` | 部分实现 | `MIRROR3D X\|Y\|Z`：关于世界坐标平面镜像复制当前选择并保留源对象（INSERT/体/弧/椭圆/标注/文字走既有 MIRROR 路径），一次事务/一步撤销；只支持三个世界平面，无三点自定义平面。 |
 | `MKLTYPE` | 部分实现 | 具名拒绝（`mkltype.unsupported: this build has no .lin definition-file writer`）。 |
 | `MKSHAPE` | 部分实现 | 具名拒绝（`mkshape.unsupported: this build has no SHX shape compiler`）。 |
 | `MLEADER` | 完整实现 | 单簇/单线/2 顶点/**仅直线**；**创建选项 `DOGLEG <len>`、`DOGLEGANGLE <deg>`、`ATTACH <1-3> <0-10>` 已实现**（落库到组 `40`/`11`/`179`/`173`/`171`/`174`，经唯一派生规则 `created_with_options`，DXF 往返）；狗腿/箭头/字高默认取 `Standard` 样式表 | 单簇/单线/2 顶点输入/仅直线；**创建选项** `DOGLEG`/`DOGLEGANGLE`/`ATTACH`/`STYLE <name>`/`TEXTANGLE HORIZONTAL|PARALLEL|OPTIMIZED`（`174` 实体覆盖 + `175` 样式继承，掩码 `0x2000`）**与无内容创建**（`172 = 0`）全部实现并 DXF 往返；默认值与旧写入器逐字节相同（`174/175 = 1`、掩码 0）| 单簇/单线/2 点输入；创建选项 `DOGLEG`/`DOGLEGANGLE`/`ATTACH`/`STYLE <name>`/`TEXTANGLE HORIZONTAL|PARALLEL|OPTIMIZED`（实体 `174` + 样式 `175` + 掩码 `0x2000`）与**四种内容类型** `CONTENT MTEXT\|BLOCK <name>\|TOLERANCE`（含无内容，实体 `172`、样式 `170`）全部实现并 DXF 往返；块内容写真实 `BLOCK_RECORD` 且**按块基点摆放**（`T(loc)·R·S·T(−base)`，基点创建时从 `BlockMetadata` 解析并存入载荷，显示与导出都不再回读定义；无基点按 `mleader.block_metadata_missing` 拒绝）；公差框与 `TOLERANCE` 共用同一域规则；默认 MText/无内容的输出逐字节不变 | **声明的边界（非静默丢失）**：块属性（`330/177/44/302`）不应用/不绘制（导入具名原因，块属性属全局范围）；`CONTEXT_DATA 47/14/93` 无模型归属（写默认值，颜色归入「每实体一色」）；**供方**公差识别受限（acadrust 0.6.8 的实体读取器把 `172 = 3` 折成 none，源码若样式 `170` 非 Tolerance 仍读作文本，上游限制，具名）；`MLEADERALIGN`/`MLEADERCOLLECT`/`TEXTEDIT` 对非文本内容按名拒绝（其语义是字符串合并）；无交互 `Options` 子提示；`CONTENT_DATA 15` 与块基点的配对关系按 INSERT 一致的读法实现，**未**用供方非零基点块核对 |
@@ -1139,7 +1141,7 @@
 | `RIBBON` | 已实现 | chrome 本地选择子：显示功能区（set，不 toggle）；不进入 `cad_command` |
 | `RIBBONCLOSE` | 已实现 | chrome 本地选择子：隐藏功能区 |
 | `ROTATE` | 已实现 | — |
-| `ROTATE3D` | 部分实现 | 具名拒绝（`rotate3d.unsupported: no 3D rotate-axis model`）。 |
+| `ROTATE3D` | 部分实现 | `ROTATE3D X\|Y\|Z <deg>`：绕经过原点的世界轴旋转当前选择（payload 可带 API 基点），一次事务/一步撤销；类型化命令行无交互轴/基点拾取。 |
 | `RPREF` | 部分实现 | 具名拒绝（`rpref.unsupported: no render engine; only the 2D viewport renderer exists`）。 |
 | `RPREFCLOSE` | 部分实现 | 具名拒绝（`rprefclose.unsupported: no render engine; only the 2D viewport renderer exists`）。 |
 | `RSCRIPT` | 部分实现 | 具名拒绝（`rscript.unsupported: no script-file engine`）。 |
@@ -1916,7 +1918,7 @@
 | 549 | `MIGRATEMATERIALS` | 部分实现 | Finds any legacy materials in Tool Palettes and converts them to generic type. | 具名拒绝（`migratematerials.unsupported: this build has no material/texture model`）。 |
 | 550 | `MINSERT` | 已实现 | Inserts multiple instances of a block in a rectangular array. | `MINSERT <block> <rows> <cols> <row_spacing> <col_spacing> <x> <y>`：矩形 INSERT 阵列，ARRAYRECT 单元规则 + INSERT `T(i)·T(-base)`，一条事务；独立副本（域无 MINSERT 实体，非关联） |
 | 551 | `MIRROR` | 完整实现 | Creates a mirrored copy of selected objects. | `MIRRTEXT=0`/`1` 可读镜像与真反射（字形镜像位 + 半转）、`MIRROR ERASE YES/NO`、标注重合成；文字镜像位随 `.ymodel` minor 15 与 DXF/DWG 往返；无镜像表示的种类按名拒绝 |
-| 552 | `MIRROR3D` | 部分实现 | Creates a mirrored copy of selected 3D objects across a mirroring plane. | 具名拒绝（`mirror3d.unsupported: no 3D mirror-plane model`）。 |
+| 552 | `MIRROR3D` | 部分实现 | Creates a mirrored copy of selected 3D objects across a mirroring plane. | `MIRROR3D X\|Y\|Z` 关于世界坐标平面镜像复制并保留源对象（复用既有 MIRROR 写路径），一次事务/一步撤销；无三点自定义平面/无交互平面拾取。 |
 | 553 | `MKLTYPE` | 部分实现 | Creates a linetype definition based on selected objects and stores them in a specified linetype definition (LIN) file. | 具名拒绝（`mkltype.unsupported: this build has no .lin definition-file writer`）。 |
 | 554 | `MKSHAPE` | 部分实现 | Creates a shape definition based on selected objects. | 具名拒绝（`mkshape.unsupported: this build has no SHX shape compiler`）。 |
 | 555 | `MLEADER` | 完整实现 | Creates a multileader object. | 单簇/单线/2 顶点/**仅直线**；**创建选项 `DOGLEG <len>`、`DOGLEGANGLE <deg>`、`ATTACH <1-3> <0-10>` 已实现**（落库到组 `40`/`11`/`179`/`173`/`171`/`174`，经唯一派生规则 `created_with_options`，DXF 往返）；狗腿/箭头/字高默认取 `Standard` 样式表 | 单簇/单线/2 顶点输入/仅直线；**创建选项** `DOGLEG`/`DOGLEGANGLE`/`ATTACH`/`STYLE <name>`/`TEXTANGLE HORIZONTAL|PARALLEL|OPTIMIZED`（`174` 实体覆盖 + `175` 样式继承，掩码 `0x2000`）**与无内容创建**（`172 = 0`）全部实现并 DXF 往返；默认值与旧写入器逐字节相同（`174/175 = 1`、掩码 0）| 单簇/单线/2 点输入；创建选项 `DOGLEG`/`DOGLEGANGLE`/`ATTACH`/`STYLE <name>`/`TEXTANGLE HORIZONTAL|PARALLEL|OPTIMIZED`（实体 `174` + 样式 `175` + 掩码 `0x2000`）与**四种内容类型** `CONTENT MTEXT\|BLOCK <name>\|TOLERANCE`（含无内容，实体 `172`、样式 `170`）全部实现并 DXF 往返；块内容写真实 `BLOCK_RECORD` 且**按块基点摆放**（`T(loc)·R·S·T(−base)`，基点创建时从 `BlockMetadata` 解析并存入载荷，显示与导出都不再回读定义；无基点按 `mleader.block_metadata_missing` 拒绝）；公差框与 `TOLERANCE` 共用同一域规则；默认 MText/无内容的输出逐字节不变 | **声明的边界（非静默丢失）**：块属性（`330/177/44/302`）不应用/不绘制（导入具名原因，块属性属全局范围）；`CONTEXT_DATA 47/14/93` 无模型归属（写默认值，颜色归入「每实体一色」）；**供方**公差识别受限（acadrust 0.6.8 的实体读取器把 `172 = 3` 折成 none，源码若样式 `170` 非 Tolerance 仍读作文本，上游限制，具名）；`MLEADERALIGN`/`MLEADERCOLLECT`/`TEXTEDIT` 对非文本内容按名拒绝（其语义是字符串合并）；无交互 `Options` 子提示；`CONTENT_DATA 15` 与块基点的配对关系按 INSERT 一致的读法实现，**未**用供方非零基点块核对 |
@@ -2119,7 +2121,7 @@
 | 752 | `RIBBON` | 已实现 | Displays the ribbon. | chrome 本地选择子：显示功能区（set，不 toggle）；不进入 `cad_command` |
 | 753 | `RIBBONCLOSE` | 已实现 | Hides the ribbon. | chrome 本地选择子：隐藏功能区 |
 | 754 | `ROTATE` | 已实现 | Rotates objects around a base point. | — |
-| 755 | `ROTATE3D` | 部分实现 | Moves objects about a 3D axis. | 具名拒绝（`rotate3d.unsupported: no 3D rotate-axis model`）。 |
+| 755 | `ROTATE3D` | 部分实现 | Moves objects about a 3D axis. | `ROTATE3D X\|Y\|Z <deg>` 绕经过原点的世界轴旋转当前选择，一次事务/一步撤销；无交互轴/基点拾取。 |
 | 756 | `RPREF` | 部分实现 | Displays the Render Presets Manager palette used to configure rendering settings. | 具名拒绝（`rpref.unsupported: no render engine; only the 2D viewport renderer exists`）。 |
 | 757 | `RPREFCLOSE` | 部分实现 | Closes the Render Settings Manager palette. | 具名拒绝（`rprefclose.unsupported: no render engine; only the 2D viewport renderer exists`）。 |
 | 758 | `RSCRIPT` | 部分实现 | Repeats a script file. | 具名拒绝（`rscript.unsupported: no script-file engine`）。 |

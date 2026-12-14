@@ -152,6 +152,7 @@ impl CommandId {
                 // it is a Work-only drawing/block-table write.
                 | Self::MakeUnique
                 | Self::InsertComponent
+                | Self::ReplaceComponent
                 | Self::Mate
                 | Self::DelMate
                 | Self::DatumPlane
@@ -176,13 +177,23 @@ impl CommandId {
                 | Self::DrawModelItems
                 | Self::DrawSmartDim
                 | Self::DrawBom
+                | Self::WeldCutList
+                | Self::SheetList
+                | Self::MatList
                 | Self::FeatureEdit
                 | Self::FeatureSuppress
                 | Self::FeatureUnsuppress
+                | Self::FeatureDelete
+                | Self::FeatureReorder
                 | Self::DrawView
                 | Self::SectionView
                 | Self::DetailView
                 | Self::DrawNote
+                | Self::Balloon
+                | Self::DatumFeature
+                | Self::GeomTol
+                | Self::SurfaceFinish
+                | Self::HoleCallout
                 | Self::NewSheet
                 | Self::BomColumn
                 | Self::Rollback
@@ -201,6 +212,13 @@ impl CommandId {
                 | Self::BomTemplateDelete
                 | Self::BomSet
                 | Self::BomDelete
+                | Self::BomClear
+                | Self::BomRenumber
+                | Self::BomInsert
+                | Self::BomCopy
+                | Self::BomMoveUp
+                | Self::BomMoveDown
+                | Self::BomSort
                 | Self::BomTemplate
                 // SCALETEXT rewrites the selected text entities' glyph height.
                 | Self::ScaleText
@@ -256,6 +274,7 @@ impl CommandId {
                 // The 2026-11-07 draw/modify batch. Every one writes drawing
                 // entities except MLSTYLE, whose store is session state only.
                 | Self::Donut
+                | Self::Slot
                 | Self::Solid
                 | Self::Helix
                 | Self::Mline

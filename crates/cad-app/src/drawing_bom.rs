@@ -20,8 +20,9 @@ mod bom_cap;
 mod validate;
 pub(crate) use bom_cap::builtin_header_ok;
 pub use bom_cap::{
-    total_width, BomColumn, BomDerivedColumn, BomDerivedInput, BomRow, BomSetInput, BomTemplate,
-    BomTemplateInput, BomTemplatePreset, BomTemplatePresetInput, BOM_CAP, BOM_COLUMN_CAP,
-    DEFAULT_DERIVED_WIDTH, DEFAULT_EXTRA_WIDTH,
+    total_width, BomColumn, BomCopyInput, BomDerivedColumn, BomDerivedInput, BomInsertInput,
+    BomMoveInput, BomRow, BomSetInput, BomSortField, BomSortInput, BomTemplate, BomTemplateInput,
+    BomTemplatePreset, BomTemplatePresetInput, BOM_CAP, BOM_COLUMN_CAP, DEFAULT_DERIVED_WIDTH,
+    DEFAULT_EXTRA_WIDTH,
 };
 pub use validate::DrawingBomTable;

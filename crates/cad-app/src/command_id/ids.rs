@@ -12,19 +12,15 @@ pub enum CommandId {
     CloseDrawing,
     /// Host-owned (no file chooser): a platform host exports SVG/PDF.
     PlotDrawing,
-    /// Host-owned (no file chooser): capture the current CAD layer frame as a
-    /// PNG (the viewport image, not the paper-space vector plot).
+    /// Host-owned (no file chooser): capture the current CAD layer frame as a PNG (the viewport image, not the paper-space vector plot).
     CaptureFrame,
-    /// Host-owned (no file chooser): a platform host saves the native `.ymodel`
-    /// archive (ADR-0041 D1). Never a lossy export.
+    /// Host-owned (no file chooser): a platform host saves the native `.ymodel` archive (ADR-0041 D1). Never a lossy export.
     SaveDrawingAs,
-    /// Host-owned (no file chooser): a platform host exports to another format;
-    /// the chosen target's extension decides the writer (ADR-0041 D2).
+    /// Host-owned (no file chooser): a platform host exports to another format; the chosen target's extension decides the writer (ADR-0041 D2).
     Export,
     CancelLoading,
     Pan,
-    /// Change the viewpoint without moving the model; the payload selects the form. View-only, so Viewer mode allows it. Full contract:
-    /// [`crate::command_id::zoom`].
+    /// Change the viewpoint without moving the model; the payload selects the form. View-only, so Viewer mode allows it. Full contract: [`crate::command_id::zoom`].
     Zoom,
     FitDrawing,
     ResetView,
@@ -32,8 +28,7 @@ pub enum CommandId {
     SoftenEdges,
     /// `SCENE SAVE|RESTORE|LIST|DELETE`: persisted scenes (`tables/scenes.json`).
     Scene,
-    /// `SECTIONPLANE [ON|OFF|TOGGLE|CLEAR|LIST|SET ...]`: the document section
-    /// plane (`tables/sections.json`), clipped by the model-space scene build.
+    /// `SECTIONPLANE [ON|OFF|TOGGLE|CLEAR|LIST|SET ...]`: the document section plane (`tables/sections.json`), clipped by the model-space scene build.
     SectionPlane,
     /// `SHADOWS [ON|OFF|SUN <azimuth> <elevation>]`: the document sun used for
     /// shading (`tables/display.json`). Cast shadows are NOT IMPLEMENTED.
@@ -87,7 +82,6 @@ pub enum CommandId {
     /// Select visible model-space pick items without editing the drawing. Requires `CommandPayload::None`; incomplete picking is explicitly refused.
     SelectAll,
     /// `SELECTSIMILAR`: add every visible pick item in the **active space** that matches a currently selected item to the existing selection.
-    ///
     /// Payload is [`crate::CommandPayload::None`] (default similarity set) or the typed [`crate::SelectSimilarSettings`] subset: layer, colour,
     /// linetype, linetype scale, lineweight, plot style, name and object style (type is always required; default: type + layer + name, matching AutoCAD
     /// `SELECTSIMILARMODE` 130). The `layer` dimension and plot style use the entity's **effective** layer: a layer-0 block member follows its containing
@@ -107,7 +101,6 @@ pub enum CommandId {
     CancelMeasurement,
     /// `AREA OBJECT`: the **exact area of one closed entity**, computed from that entity's own stored geometry (our selection-based form of AutoCAD's
     /// `AREA` → `Object`). One selected entity is the whole input.
-    ///
     /// Full contract (accepted kinds, every refusal code, the result shape and the declared divergence from AutoCAD's pick prompt):
     /// [`crate::command_id::area_object`].
     AreaObject,
@@ -122,7 +115,6 @@ pub enum CommandId {
     Switch2d3d,
     StandardView,
     /// `cad_set_view`: one absolute camera pose or a host-fitted preset.
-    ///
     /// Not a router selector (there is no `SETVIEW` text command): the typed
     /// `cad_set_view` channel is its only entry, because a camera pose cannot be
     /// carried by the name-only `cad_command` funnel. View-only.
@@ -134,7 +126,6 @@ pub enum CommandId {
     Orbit,
     SwitchProjection,
     /// Switch the session between Viewer and Work mode (audit U02).
-    ///
     /// Allowed in both directions and in both modes: the mode change itself is not a Work-only operation, but it cancels any unconfirmed tool. The
     /// command layer still refuses every Work-only command while in Viewer mode.
     SetMode,
@@ -143,13 +134,11 @@ pub enum CommandId {
     /// Draw a CIRCLE with a centre and an edge point. The radius is the exact centre→edge distance and must be positive. Work-only.
     CreateCircle,
     /// `CIRCLE 2P`: draw a CIRCLE through two **diameter endpoints**.
-    ///
     /// Payload is `Points([first, second])`: the two clicks are the opposite ends of a diameter, so the stored centre is their midpoint and the radius
     /// is half the distance between them. A non-finite pair or a zero distance is `circle2p.degenerate` and changes nothing. One entity / one
     /// transaction / one undo step on the active layer. Work-only.
     CreateCircle2P,
     /// `CIRCLE 3P`: draw a CIRCLE through three points.
-    ///
     /// Payload is `Points([first, second, third])`. The circumcircle comes from the **one** construction ARC already uses
     /// ([`crate::draw_tool::arc_parameters`]), so a CIRCLE 3P and an ARC through the same three points share a centre and radius (the arc's start/sweep
     /// are simply ignored). A non-finite, coincident or collinear triple is `circle3p.degenerate` and changes nothing. Work-only.
@@ -205,7 +194,6 @@ pub enum CommandId {
     /// `docs/compatibility.md` and `crate::app_drawing::mtext_create`.
     CreateMText,
     /// `SHAPE`: one glyph of a compiled SHX shape font.
-    ///
     /// Payload is [`crate::CommandPayload::Shape`] `{ name, code, position, size, rotation, font }`. `code` is the font's shape number; `code == 0` is
     /// the name form, which stores the name and leaves the existing honest partial representation (this build's SHX parser keeps codes, not names). The
     /// font is the explicit payload key or the drawing's `Standard` style font, and a shape with neither is `shape.font_missing` — never an invented
@@ -217,7 +205,6 @@ pub enum CommandId {
     MLeader,
     /// TEXTEDIT: replace the text string of an **existing text-bearing entity** (TEXT / MTEXT / MULTILEADER text; ADR 0020 amendment options A+B,
     /// ADR-0021 D4).
-    ///
     /// Payload is `TextEdit { target, text }`: the ref resolved at pick time (or the current single selection for the panel path) plus the replacement
     /// string. The handler re-reads the entity at apply time and refuses by name when it is gone or no longer a directly addressable text entity (a
     /// content-less MULTILEADER is `textedit.mleader_content_not_text`), so a stale pick can never be retargeted. Only the string changes — style,
@@ -266,17 +253,14 @@ pub enum CommandId {
     /// layer. One transaction / one undo step on the active layer. Non-associative. Work-only.
     DimOrdinate,
     /// DIMBASELINE: stack **N** linear dimensions off one picked **linear** base dimension (ADR 0017 decision C, P5f).
-    ///
     /// Payload is `DimChain { base, points }`: the base dimension ref resolved at pick time plus the N picked points in pick order. Row `i` (`i =
     /// 1..=N`): `first = base.first`, `second = P_i`, `rotation = base.rotation`, `dimension_line = base.location + n̂ · (i · DIMDLI)` where `n̂ =
     /// ±rot90(dir)` is the normal **away from that row's measured geometry** (the sign that makes `dot(base.location − midpoint(first, second), n̂) >
     /// 0`).
-    ///
     /// Refusals (named, nothing written, no transaction): a base that is missing, from another document, an instance-path/sub-element ref, or not a
     /// `DimensionKind::Linear` dimension (aligned/angular/radial/ordinate are refused by name), zero picked points, a non-finite point, an
     /// off-`+Z`-plane input, a row that measures zero, an undecidable stacking normal (the base dimension line lies on the measured points — the side is
     /// never guessed), a non-positive row spacing, a missing active layer and Viewer mode.
-    ///
     /// All N dimensions are built through the shared synthesis and inserted in **one transaction / one undo step** on the active layer. Non-associative.
     /// Work-only.
     DimBaseline,
@@ -291,11 +275,9 @@ pub enum CommandId {
     Hatch,
     /// HATCHPOINT: create a HATCH from **one internal point** (project-specific selector, like SELECTINBOX/GRIPSTRETCH). Payload is `HatchPoint { seed
     /// }`.
-    ///
     /// The command layer discovers the **smallest visible closed boundary** that contains the picked point, includes every nested closed boundary as an
     /// island, and fills with the same session typed channel ([`crate::draw_tool::ToolParameter::HatchPatternType`] … `HatchStyle`) the pre-selection
     /// HATCH reads.
-    ///
     /// The shared internal-point discovery and every declared v1 limit (whole visible `Circle`/full `Ellipse`/closed `Polyline` only, `+Z` plane only,
     /// on-edge/no-boundary/ambiguous refusals, one transaction, no associativity) are documented once in [`crate::command_id::boundary`]. Work-only
     /// (Viewer mode refuses it at the command layer).
@@ -327,7 +309,6 @@ pub enum CommandId {
     /// [`crate::CommandPayload::Break`] `{ target, first, second }`: the first click is both the entity pick and the first break point, the second click
     /// is the second break point (no `F` override, no multiple-break mode). Picks are projected onto the target's parameter space and the span between
     /// them removed; the source is retained as the first piece and one fresh entity (second piece / CIRCLE complement) is inserted when needed.
-    ///
     /// Refusals (nothing written): `break.invalid_point`, `break.not_addressable`, `break.target_missing`, `break.projection_failed`,
     /// `break.pick_outside_span`, `break.zero_span`, `break.whole_curve`, `break.degenerate_piece`; a LWPOLYLINE (or any other kind) is the shared
     /// `Unsupported`. One transaction / one undo step.
@@ -416,24 +397,20 @@ pub enum CommandId {
     /// Capture the current selection into the clipboard, then delete it in one transaction and one undo step. Work-only.
     CutToClipboard,
     /// `COPYBASE`: capture the selection into the clipboard **with a base point**.
-    ///
     /// Payload is [`crate::CommandPayload::CopyBase`] `{ refs, base }`; the interactive form is the one-point
     /// [`crate::draw_tool::DrawToolKind::CopyBase`] capture with a selection (`COPYBASE` → pick a base point), which the host maps by the active command
     /// (see [`crate::host::HostController`]). Read-only: it clones the payload refs and opens **no** transaction, so the drawing revision and undo
     /// history are untouched; it records `clipboard_base = Some(base)` so the insertion-point [`Self::PasteFromClipboard`] can translate by `insertion −
     /// base`. Allowed in Viewer (a read-only capture), like [`Self::CopyToClipboard`]; an empty `refs` list is an explicit refusal.
-    ///
     /// AutoCAD's `COPYBASE` prompt is "Specify base point" after the object selection, which is exactly this shape. Unlike [`Self::CopyToClipboard`]
     /// this command always records a base — and recording **none** is exactly what [`Self::CopyToClipboard`] keeps doing.
     CopyToClipboardBase,
     /// `CUTBASE`: [`Self::CopyToClipboardBase`] **and** delete the payload refs.
-    ///
     /// Payload is [`crate::CommandPayload::CutBase`] `{ refs, base }`. The capture is read-only; the delete is one transaction and one undo step through
     /// the same validated delete path ERASE uses (render attributes and dynamic-visibility membership are restored on undo). The clipboard (entries
     /// **and** base) is committed only **after** the delete succeeded, so a failed cut cannot destroy the previous clipboard. Work-only.
     CutToClipboardBase,
     /// `PASTECLIP`: insert fresh-id clones of the clipboard entities translated by `insertion − clipboard base`, in one transaction.
-    ///
     /// Payload is [`crate::CommandPayload::PasteClip`] `{ insertion }`; the interactive form is the one-point
     /// [`crate::draw_tool::DrawToolKind::PasteClip`] capture. The base is the clipboard's recorded [`crate::SessionState`] base, written by
     /// [`Self::CopyToClipboardBase`] / [`Self::CutToClipboardBase`]; a clipboard captured by [`Self::CopyToClipboard`] / [`Self::CutToClipboard`] has
@@ -442,12 +419,10 @@ pub enum CommandId {
     /// [`Self::PasteOriginalCoordinates`].
     PasteFromClipboard,
     /// `PASTEORIG`: insert fresh-id clones of the clipboard entities at their **original** coordinates (the base is ignored).
-    ///
     /// Payload is [`crate::CommandPayload::None`]. This is the behaviour `PASTECLIP` had before it became insertion-point based, kept reachable under
     /// its own AutoCAD name. Exactly one transaction / one undo step; an empty clipboard is an explicit refusal. Work-only.
     PasteOriginalCoordinates,
     /// `PASTEBLOCK`: turn the in-process clipboard into a **new auto-named block definition** and insert one reference at the picked insertion point.
-    ///
     /// Payload is [`crate::CommandPayload::PasteBlock`] `{ insertion }`; the interactive form is the one-point
     /// [`crate::draw_tool::DrawToolKind::PasteBlock`] capture (the clipboard is the input, so no selection is required). Every clipboard entry must be a
     /// **model-space** entity (`pasteblock.not_model_space`); a nested `INSERT` entry is allowed when its referenced block still exists
@@ -462,19 +437,16 @@ pub enum CommandId {
     /// Set the session's active layer for new drawing entities. Session state only; no database write. Work-only.
     SetActiveLayer,
     /// `CREATELAYER`: create a new layer table entry (a real database write).
-    ///
     /// Payload is [`crate::CommandPayload::CreateLayer`] (the new name). The name is trimmed and validated by the database: empty/whitespace-only, an
     /// AutoCAD-illegal character and a duplicate (compared **case-insensitively**) are all explicit refusals that change nothing. One revision bump, one
     /// layer row; the new layer is visible. Records exactly one layer-patch undo step (create = `before: None`). Work-only.
     CreateLayer,
     /// `RENAMELAYER`: rename an existing layer table entry.
-    ///
     /// Payload is [`crate::CommandPayload::RenameLayer`] `{ layer, name }`: the existing layer addressed **by name** (exact match first, then a unique
     /// case-insensitive one; unknown and ambiguous names are distinct refusals) and its new name, validated exactly like [`CommandId::CreateLayer`]'s.
     /// Entity references are by id, so a rename retargets nothing. Records one layer-patch undo step; one revision bump. Work-only.
     RenameLayer,
     /// `DELETELAYER`: delete a layer table entry.
-    ///
     /// Payload is [`crate::CommandPayload::DeleteLayer`] `{ layer }` (addressed by name like [`CommandId::RenameLayer`]). Refused for the default layer
     /// `0` and for a layer still referenced by any entity (the refusal names the count); an entity's `layer` is never re-pointed behind the user's back.
     /// When the deleted layer is the session's active layer, the session falls back to layer `0` and reports it in the diagnostics (that session choice
@@ -526,38 +498,32 @@ pub enum CommandId {
     /// [`crate::SessionState::snap_grid_enabled`].
     ToggleSnapGrid,
     /// Set the session grid-snap spacing (`SNAPUNIT <value>`).
-    ///
     /// Session/display state only: no database write, no history entry, no ChangeSet and no persisted preference, allowed in Viewer and Work. The value
     /// travels as [`crate::CommandPayload::SnapSpacing`] and must be finite and strictly positive; anything else is an explicit refusal, never a silent
     /// clamp. A bare `SNAPUNIT` (no argument) is refused by name because the payload is missing. See [`crate::SessionState::set_snap_spacing`].
     SetSnapSpacing,
     /// Flip the `ORTHO` drafting constraint for this session (`ORTHO`, F8).
-    ///
     /// Session/display state only (no database write, no history, no ChangeSet), so it is allowed in Viewer and Work. It defaults to **off**, matching
     /// AutoCAD's initial `ORTHO` state. While on, the next point entry of a drawing or measurement capture is constrained to a horizontal or vertical
     /// direction from the tool's previous captured point (see [`crate::ortho`]). It is applied **after** grid snap and object snap, so it still decides
     /// the final axis; it is **not** grid snap ([`CommandId::ToggleSnapGrid`]). See [`crate::SessionState::ortho_enabled`].
     ToggleOrtho,
     /// `SETENTITYPROPERTY`: change one named property on **every** currently selected entity, as one transaction / one undo step.
-    ///
     /// Payload is [`crate::CommandPayload::EntityProperty`] `{ key, value }`: `key` is one of [`crate::property_value::SUPPORTED_KEYS`] and `value`
     /// follows that key's grammar (an existing layer/linetype name, `ByLayer` / `ByBlock`, `aci:0..=256` / `#RRGGBB`, a canonical millimetre lineweight,
     /// or a transparency percentage `0..=90`). The selection is read from the session at apply time; a ref with an instance path or sub-element is
     /// refused (`property.not_addressable`) instead of being reached into, and a value that is not in the grammar is refused, never clamped.
-    ///
     /// The one other accepted key shape is a **dynamic BIM PSet slot**, `bim.pset.{set}.{property}` (the row key emitted by
     /// [`crate::selection_bim`]). Those keys are dispatched by `cad-app` to the BIM write path and are deliberately **not** in
     /// [`crate::property_value::SUPPORTED_KEYS`]; the command, payload, transaction and undo granularity are the same. The value is resolved
     /// against each element's own stored variant and the multi-selection refuses a slot whose `(pset, property)` names differ
     /// (`property.bim_conflict`).
-    ///
     /// Entities that already hold the value are not staged; if nothing changes overall the command creates **no** undo entry (`property.unchanged`).
     /// `text` is not a writable property here (it has its own `TEXTEDIT` path). Work-only.
     SetEntityProperty,
     /// `PARAM {op: create|set|delete|rename|bind|unbind}` (Work-only): one
     /// structural edit of the document's parameter table or the selected
     /// elements' slot bindings (ADR-0043 D8/D9).
-    ///
     /// Payload is [`crate::CommandPayload::Param`]. One command performs one op
     /// in **one transaction / one undo step**; `Bind`/`Unbind` read the session
     /// selection at apply time. `Set` replaces one row's expression (the
@@ -569,7 +535,6 @@ pub enum CommandId {
     Param,
     /// `-PARAMETERS` (read-only, Viewer-legal): the command-line Parameter
     /// Manager list.
-    ///
     /// Reports one line per stored user parameter (sequence, name, kind, unit,
     /// effective value, configuration status), one summary line and the explicit
     /// "solver-driven constraint parameters are not modeled" boundary (this build
@@ -599,6 +564,10 @@ pub enum CommandId {
     MakeUnique,
     /// `INSERTCOMPONENT` (Work-only): assembly component insert through the block path.
     InsertComponent,
+    /// `REPLACECOMPONENT <name>` (Work-only): retarget every selected component
+    /// `INSERT` to the named block, preserving each transform and attribute set.
+    /// One transaction / one undo step; see `crate::app_assembly::replace_component`.
+    ReplaceComponent,
     /// `MATE` (Work-only): one assembly mate between two component INSERTs.
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.
@@ -664,12 +633,22 @@ pub enum CommandId {
     DrawSmartDim,
     /// `DRAWBOM` (Work-only): derived bill-of-materials table on the active sheet.
     DrawBom,
+    /// `WELDCUTLIST <x> <y>` (Work-only): static paper weldment cut-list table from the derived member rows.
+    WeldCutList,
+    /// `SHEETLIST <x> <y>` (Work-only): static paper sheet index from the document layouts.
+    SheetList,
+    /// `MATLIST <x> <y>` (Work-only): static paper material list from the document material rows.
+    MatList,
     /// `FEATUREEDIT` (Work-only): rebuild one applied EXTRUDE at a new distance.
     FeatureEdit,
     /// `FEATURESUPPRESS` (Work-only): hide one applied feature and its target.
     FeatureSuppress,
     /// `FEATUREUNSUPPRESS` (Work-only): restore one suppressed feature.
     FeatureUnsuppress,
+    /// `FEATUREDELETE <order>` (Work-only): delete one applied row; the base extrude removes its body, any other row rebuilds the remaining chain.
+    FeatureDelete,
+    /// `FEATUREREORDER <order> <new_order>` (Work-only): swap two same-target non-base rows and rebuild the chain.
+    FeatureReorder,
     /// `DRAWVIEW` (Work-only): add one FRONT/RIGHT projected drawing view.
     DrawView,
     /// `SECTIONVIEW` (Work-only): add one planar section view from a cut line.
@@ -678,6 +657,23 @@ pub enum CommandId {
     DetailView,
     /// `DRAWNOTE` (Work-only): write one free-text paper annotation.
     DrawNote,
+    /// `BALLOON <item> <x> <y>` (Work-only): one paper item-number circle and
+    /// its decimal text on layer 0. No leader or associative BOM link.
+    Balloon,
+    /// `DATUMFEATURE <letter> <x> <y>` (Work-only): one paper square
+    /// datum-feature frame and its 1..=2 character designation on layer 0.
+    DatumFeature,
+    /// `GEOMTOL <x> <y> <text>` (Work-only): one paper feature-control frame
+    /// rectangle and its text on layer 0. No symbol library or datums.
+    GeomTol,
+    /// `SURFACEFINISH <x> <y> <text>` (Work-only): one paper surface-finish
+    /// text plus a short underline tick on layer 0, 3.5 mm high. No symbol
+    /// library, compound frame or surface-texture association.
+    SurfaceFinish,
+    /// `HOLECALLOUT <x> <y> <text>` (Work-only): one paper hole-callout text
+    /// plus a short leader LINE on layer 0. No arrowhead and no associative
+    /// link to a modelled hole.
+    HoleCallout,
     /// `NEWSHEET` (Work-only): append another paper sheet and switch to it.
     NewSheet,
     /// `BOMCOLUMN` (Work-only): define/delete an extra BOM column.
@@ -714,6 +710,48 @@ pub enum CommandId {
     BomSet,
     /// `BOMDELETE` (Work-only): delete one inserted BOM row.
     BomDelete,
+    /// `BOMCLEAR` (Work-only): remove the active sheet's whole bill-of-materials
+    /// table and its paper rows in one transaction. The session row is dropped,
+    /// so the sheet is left with no BOM (a real clear, not a no-op). A cross-sheet
+    /// roll-up created by `BOMROLLUP` is read-only and refused with
+    /// `drawing.bom_rollup`.
+    BomClear,
+    /// `BOMRENUMBER` (Work-only): renumber the active sheet's BOM items
+    /// sequentially in row order and rebuild the paper table. An already
+    /// sequential table is a named `unchanged` no-op. A cross-sheet roll-up is
+    /// read-only and refused with `drawing.bom_rollup`.
+    BomRenumber,
+    /// `BOMINSERT <part> [<qty>]` (Work-only): append one row with the next
+    /// free item number (`max + 1`) and rebuild the paper table in one
+    /// transaction. The part is one token (quoted when it contains spaces),
+    /// non-empty, at most 128 bytes and printable; the optional quantity is an
+    /// unsigned integer defaulting to 1. The existing `DrawingBomTable::validate`
+    /// still enforces the row cap, part/quantity budgets and unique items. A
+    /// cross-sheet roll-up is read-only (`drawing.bom_rollup`); a sheet with no
+    /// editable table is `drawing.bom_missing` (a cleared table included).
+    BomInsert,
+    /// `BOMCOPY <item> [<qty>]` (Work-only): duplicate one existing row (part,
+    /// quantity and extra-column values) as a new `max + 1` item. The optional
+    /// quantity overrides the copy; an unknown item is `drawing.bom_item`. The
+    /// paper table is rebuilt in one transaction; a cross-sheet roll-up is
+    /// read-only (`drawing.bom_rollup`).
+    BomCopy,
+    /// `BOMMOVEUP <item>` (Work-only): swap one row with its predecessor and
+    /// renumber the items in row order. The first row is an `unchanged` no-op.
+    /// The paper table is rebuilt in one transaction; a cross-sheet roll-up is
+    /// read-only (`drawing.bom_rollup`).
+    BomMoveUp,
+    /// `BOMMOVEDOWN <item>` (Work-only): swap one row with its successor and
+    /// renumber the items in row order. The last row is an `unchanged` no-op.
+    /// The paper table is rebuilt in one transaction; a cross-sheet roll-up is
+    /// read-only (`drawing.bom_rollup`).
+    BomMoveDown,
+    /// `BOMSORT PART|QTY` (Work-only): stable sort of the active sheet's rows
+    /// (part name case-insensitively ascending, quantity descending) with the
+    /// original row order as the tiebreak, then renumber. An already ordered
+    /// table is an `unchanged` no-op. The paper table is rebuilt in one
+    /// transaction; a cross-sheet roll-up is read-only (`drawing.bom_rollup`).
+    BomSort,
     /// `BOMTEMPLATE` (Work-only): reformat the BOM columns (headers/widths/height).
     BomTemplate,
     /// `SCALETEXT` (Work-only): scale the glyph height of the selected Text/MText; see `crate::app_drawing::scale_text`.
@@ -817,6 +855,8 @@ pub enum CommandId {
     Multiple,
     /// `DONUT` (Work-only): one filled disk/annulus mesh. Contract: [`crate::command_id::draw2::DonutCommand`].
     Donut,
+    /// `SLOT <x1> <y1> <x2> <y2> <width>` (Work-only): one model-space obround. Contract: [`crate::command_id::draw2::SlotCommand`].
+    Slot,
     /// `SOLID` (Work-only): one filled triangle/quad face as a two-triangle `Mesh`. Contract: [`crate::command_id::draw2::SolidCommand`].
     Solid,
     /// `HELIX` (Work-only): a flat 2D spiral polyline. Contract: [`crate::command_id::draw2::HelixCommand`].

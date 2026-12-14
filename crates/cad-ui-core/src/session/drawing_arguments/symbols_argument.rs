@@ -1,0 +1,199 @@
+#![allow(unused_imports, unused_macros)]
+//! Typed `BALLOON`, `DATUMFEATURE`, `GEOMTOL`, `SURFACEFINISH` and
+//! `HOLECALLOUT` command lines.
+//!
+//! All five are paper-space annotation placements; the session only parses the
+//! documented shape and dispatches the typed payload. Every semantic refusal
+//! (no sheet, missing layer 0, non-finite paper coordinates, a non-positive
+//! BOM item, a bad datum letter, an empty/bounded/control-free text) belongs to
+//! `cad-app` and keeps its stable `drawing.*` marker.
+use super::*;
+
+impl super::super::CadSession {
+    /// `BALLOON <item> <x> <y>`: a positive integer item and two finite paper
+    /// coordinates.
+    pub(crate) fn balloon_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        if parts.len() != 3 {
+            return self.refuse_argument(format!(
+                "drawing.balloon_argument: BALLOON takes <item> <x> <y>; got {text}"
+            ));
+        }
+        let Some(item) = parts[0].parse::<u32>().ok().filter(|item| *item > 0) else {
+            return self.refuse_argument(
+                "drawing.balloon_item: the item must be a positive integer".to_string(),
+            );
+        };
+        let (Some(x), Some(y)) = (finite(parts[1]), finite(parts[2])) else {
+            return self.refuse_argument(
+                "drawing.symbol_position: BALLOON needs two finite paper coordinates".to_string(),
+            );
+        };
+        self.dispatch_typed_argument(
+            "BALLOON",
+            CommandId::Balloon,
+            CommandPayload::Balloon(cad_app::BalloonInput { item, x, y }),
+        )
+    }
+
+    /// `DATUMFEATURE <letter> <x> <y>`: a 1..=2 ASCII uppercase/digit letter and
+    /// two finite paper coordinates.
+    pub(crate) fn datumfeature_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        if parts.len() != 3 {
+            return self.refuse_argument(format!(
+                "drawing.datumfeature_argument: DATUMFEATURE takes <letter> <x> <y>; got {text}"
+            ));
+        }
+        let letter = parts[0];
+        if !(1..=2).contains(&letter.len())
+            || !letter
+                .chars()
+                .all(|ch| ch.is_ascii_uppercase() || ch.is_ascii_digit())
+        {
+            return self.refuse_argument(
+                "drawing.datum_letter: a datum letter is 1..=2 ASCII uppercase letters/digits"
+                    .to_string(),
+            );
+        }
+        let (Some(x), Some(y)) = (finite(parts[1]), finite(parts[2])) else {
+            return self.refuse_argument(
+                "drawing.symbol_position: DATUMFEATURE needs two finite paper coordinates"
+                    .to_string(),
+            );
+        };
+        self.dispatch_typed_argument(
+            "DATUMFEATURE",
+            CommandId::DatumFeature,
+            CommandPayload::DatumFeature(cad_app::DatumFeatureInput {
+                letter: letter.to_string(),
+                x,
+                y,
+            }),
+        )
+    }
+
+    /// `GEOMTOL <x> <y> <text>`: two finite paper coordinates plus a non-empty
+    /// text tail; the tail keeps its internal spaces.
+    pub(crate) fn geomtol_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some((x_token, rest)) = first_token(argument) else {
+            return self.refuse_argument(format!(
+                "drawing.geomtol_argument: GEOMTOL takes <x> <y> <text>; got {text}"
+            ));
+        };
+        let Some((y_token, tail)) = first_token(rest) else {
+            return self.refuse_argument(format!(
+                "drawing.geomtol_argument: GEOMTOL takes <x> <y> <text>; got {text}"
+            ));
+        };
+        let (Some(x), Some(y)) = (finite(x_token), finite(y_token)) else {
+            return self.refuse_argument(
+                "drawing.symbol_position: GEOMTOL needs two finite paper coordinates".to_string(),
+            );
+        };
+        let body = tail.trim();
+        if body.is_empty() {
+            return self.refuse_argument(
+                "drawing.geomtol_text: GEOMTOL needs non-empty feature-control text".to_string(),
+            );
+        }
+        self.dispatch_typed_argument(
+            "GEOMTOL",
+            CommandId::GeomTol,
+            CommandPayload::GeomTol(cad_app::GeomTolInput {
+                x,
+                y,
+                text: body.to_string(),
+            }),
+        )
+    }
+
+    /// `SURFACEFINISH <x> <y> <text>`: two finite paper coordinates plus a
+    /// non-empty text tail; the tail keeps its internal spaces.
+    pub(crate) fn surfacefinish_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some((x_token, rest)) = first_token(argument) else {
+            return self.refuse_argument(format!(
+                "drawing.surfacefinish_argument: SURFACEFINISH takes <x> <y> <text>; got {text}"
+            ));
+        };
+        let Some((y_token, tail)) = first_token(rest) else {
+            return self.refuse_argument(format!(
+                "drawing.surfacefinish_argument: SURFACEFINISH takes <x> <y> <text>; got {text}"
+            ));
+        };
+        let (Some(x), Some(y)) = (finite(x_token), finite(y_token)) else {
+            return self.refuse_argument(
+                "drawing.symbol_position: SURFACEFINISH needs two finite paper coordinates"
+                    .to_string(),
+            );
+        };
+        let body = tail.trim();
+        if body.is_empty() {
+            return self.refuse_argument(
+                "drawing.surfacefinish_text: SURFACEFINISH needs non-empty surface-finish text"
+                    .to_string(),
+            );
+        }
+        self.dispatch_typed_argument(
+            "SURFACEFINISH",
+            CommandId::SurfaceFinish,
+            CommandPayload::SurfaceFinish(cad_app::SurfaceFinishInput {
+                x,
+                y,
+                text: body.to_string(),
+            }),
+        )
+    }
+
+    /// `HOLECALLOUT <x> <y> <text>`: two finite paper coordinates plus a
+    /// non-empty text tail; the tail keeps its internal spaces.
+    pub(crate) fn holecallout_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some((x_token, rest)) = first_token(argument) else {
+            return self.refuse_argument(format!(
+                "drawing.holecallout_argument: HOLECALLOUT takes <x> <y> <text>; got {text}"
+            ));
+        };
+        let Some((y_token, tail)) = first_token(rest) else {
+            return self.refuse_argument(format!(
+                "drawing.holecallout_argument: HOLECALLOUT takes <x> <y> <text>; got {text}"
+            ));
+        };
+        let (Some(x), Some(y)) = (finite(x_token), finite(y_token)) else {
+            return self.refuse_argument(
+                "drawing.symbol_position: HOLECALLOUT needs two finite paper coordinates"
+                    .to_string(),
+            );
+        };
+        let body = tail.trim();
+        if body.is_empty() {
+            return self.refuse_argument(
+                "drawing.holecallout_text: HOLECALLOUT needs non-empty hole-callout text"
+                    .to_string(),
+            );
+        }
+        self.dispatch_typed_argument(
+            "HOLECALLOUT",
+            CommandId::HoleCallout,
+            CommandPayload::HoleCallout(cad_app::HoleCalloutInput {
+                x,
+                y,
+                text: body.to_string(),
+            }),
+        )
+    }
+}
+
+fn finite(token: &str) -> Option<f64> {
+    token.parse::<f64>().ok().filter(|value| value.is_finite())
+}
+
+/// The leading whitespace-delimited token and the untouched remainder (only its
+/// leading whitespace is consumed later by the text tail's `trim`).
+fn first_token(text: &str) -> Option<(&str, &str)> {
+    let text = text.trim_start();
+    if text.is_empty() {
+        return None;
+    }
+    let end = text.find(char::is_whitespace).unwrap_or(text.len());
+    Some((&text[..end], &text[end..]))
+}

@@ -14,10 +14,13 @@ mod datum_plane;
 mod dimension_batch;
 mod display_payload;
 mod draft_check;
+mod draw3;
 mod edge_color_payload;
+mod feature_order;
 mod hatch_edit_payload;
 mod image;
 mod leader;
+mod paper_table;
 mod param;
 mod qdim_payload;
 mod scene_payload;
@@ -35,10 +38,13 @@ pub use datum_plane::*;
 pub use dimension_batch::*;
 pub use display_payload::*;
 pub use draft_check::*;
+pub use draw3::*;
 pub use edge_color_payload::*;
+pub use feature_order::*;
 pub use hatch_edit_payload::*;
 pub use image::*;
 pub use leader::*;
+pub use paper_table::*;
 pub use param::*;
 pub use qdim_payload::*;
 pub use scene_payload::*;
@@ -76,5 +82,6 @@ pub use offset_mode::{
     SelectSimilarSettings, SetByLayerSettings, TextFitCommand, VPointInput,
 };
 pub use validate_predicate::{
-    validate_expression, validate_predicate, AssemblyInsertComponent, StretchPolygonCommand,
+    validate_expression, validate_predicate, AssemblyInsertComponent, ReplaceComponentInput,
+    StretchPolygonCommand,
 };

@@ -9,11 +9,18 @@ import React, { useEffect, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import {
+  bomClearCommand,
   bomColumnAddCommand,
   bomColumnDeleteCommand,
+  bomCopyCommand,
   bomDeleteCommand,
+  bomInsertCommand,
+  bomMoveDownCommand,
+  bomMoveUpCommand,
+  bomRenumberCommand,
   bomSetQuantityCommand,
   bomSetValueCommand,
+  bomSortCommand,
   bomTemplateApplyCommand,
   bomTemplateDeleteCommand,
   bomTemplateHeaderCommand,
@@ -51,13 +58,17 @@ export function DrawingBomBody() {
   const [template, setTemplate] = useState<TemplateDraft | null>(null);
   const [newKey, setNewKey] = useState('');
   const [newHeader, setNewHeader] = useState('');
+  const [newPart, setNewPart] = useState('');
+  const [newQty, setNewQty] = useState('1');
   const [templateName, setTemplateName] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
   const [error, setError] = useState('');
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     if (!bom) {
       setTemplate(null);
+      setConfirmClear(false);
       return;
     }
     setDraft(current => {
@@ -132,11 +143,118 @@ export function DrawingBomBody() {
 
   return (
     <div className="drawing-bom-panel">
-      {bom === null ? <p className="concept-panel__hint">{t('drawing.bom_panel.empty')}</p> : null}
+      {bom === null ? (
+        <>
+          <p className="concept-panel__hint">{t('drawing.bom_panel.empty')}</p>
+          <button
+            type="button"
+            className="assembly-mates__apply-button"
+            onClick={() => void run('DRAWBOM')}
+          >
+            {t('drawing.bom_panel.insert')}
+          </button>
+        </>
+      ) : null}
       {bom?.rollup ? (
         <p className="concept-panel__hint">
           {t('drawing.bom_panel.rollup_hint', { sources: String(bom.sources) })}
         </p>
+      ) : null}
+      {bom !== null && !bom.rollup ? (
+        <div className="drawing-bom-panel__row">
+          <button
+            type="button"
+            className="assembly-mates__apply-button"
+            onClick={() => void run(bomRenumberCommand())}
+          >
+            {t('drawing.bom_panel.renumber')}
+          </button>
+          <button
+            type="button"
+            className="assembly-mates__apply-button"
+            onClick={() => void run(bomSortCommand('PART'))}
+          >
+            {t('drawing.bom_panel.sort_part')}
+          </button>
+          <button
+            type="button"
+            className="assembly-mates__apply-button"
+            onClick={() => void run(bomSortCommand('QTY'))}
+          >
+            {t('drawing.bom_panel.sort_qty')}
+          </button>
+          {confirmClear ? (
+            <>
+              <span className="concept-panel__hint">{t('drawing.bom_panel.clear_confirm')}</span>
+              <button
+                type="button"
+                className="assembly-mates__delete"
+                aria-label={t('drawing.bom_panel.clear')}
+                onClick={async () => {
+                  if (await run(bomClearCommand())) setConfirmClear(false);
+                }}
+              >
+                ✓
+              </button>
+              <button
+                type="button"
+                className="assembly-mates__apply-button"
+                aria-label={t('drawing.bom_panel.clear_confirm')}
+                onClick={() => setConfirmClear(false)}
+              >
+                ×
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="assembly-mates__delete"
+              onClick={() => setConfirmClear(true)}
+            >
+              {t('drawing.bom_panel.clear')}
+            </button>
+          )}
+        </div>
+      ) : null}
+      {bom !== null && !bom.rollup ? (
+        <div className="drawing-bom-panel__row">
+          <input
+            type="text"
+            className="drawing-bom-panel__part"
+            value={newPart}
+            aria-label={t('drawing.bom_panel.add_part')}
+            placeholder={t('drawing.bom_panel.add_part')}
+            onChange={event => setNewPart(event.currentTarget.value)}
+          />
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={newQty}
+            aria-label={t('drawing.bom_panel.add_qty')}
+            onChange={event => setNewQty(event.currentTarget.value)}
+          />
+          <button
+            type="button"
+            className="assembly-mates__apply-button"
+            onClick={async () => {
+              const command = bomInsertCommand(
+                newPart,
+                newQty.trim() === '' ? undefined : newQty,
+              );
+              if (command === null) {
+                setError(t('drawing.bom_panel.invalid_part'));
+                return;
+              }
+              if (await run(command)) {
+                setNewPart('');
+                setNewQty('1');
+              }
+            }}
+          >
+            {t('drawing.bom_panel.add')}
+          </button>
+        </div>
       ) : null}
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       <ul className="sw-tree">
@@ -170,6 +288,36 @@ export function DrawingBomBody() {
                 onClick={() => void run(bomDeleteCommand(row.item))}
               >
                 ×
+              </button>
+              <button
+                type="button"
+                className="assembly-mates__apply-button"
+                disabled={bom?.rollup === true}
+                aria-label={t('drawing.bom_panel.copy')}
+                title={t('drawing.bom_panel.copy')}
+                onClick={() => void run(bomCopyCommand(row.item))}
+              >
+                ⧉
+              </button>
+              <button
+                type="button"
+                className="assembly-mates__apply-button"
+                disabled={bom?.rollup === true}
+                aria-label={t('drawing.bom_panel.up')}
+                title={t('drawing.bom_panel.up')}
+                onClick={() => void run(bomMoveUpCommand(row.item))}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="assembly-mates__apply-button"
+                disabled={bom?.rollup === true}
+                aria-label={t('drawing.bom_panel.down')}
+                title={t('drawing.bom_panel.down')}
+                onClick={() => void run(bomMoveDownCommand(row.item))}
+              >
+                ↓
               </button>
             </div>
             {(bom?.derivedColumns ?? []).length > 0 ? (

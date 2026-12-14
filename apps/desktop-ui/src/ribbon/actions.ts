@@ -74,6 +74,42 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   assemblyMates: 'assemblyMates',
   /**
+   * Opens the assembly "Replace Component" tray panel. Chrome-local like the
+   * mates list: the panel owns the block choice and sends the typed
+   * `REPLACECOMPONENT <name>` line, so the ribbon must not fire a value-less
+   * command.
+   */
+  replaceComponent: 'replaceComponent',
+  /**
+   * Opens the mechanical Sketch Slot tray panel. Chrome-local like the mates
+   * list: the panel owns the five typed values and sends `SLOT …`, so the ribbon
+   * must not fire a value-less command.
+   */
+  slot: 'slot',
+  /**
+   * Opens the mechanical 3D Transform tray panel. Chrome-local like the slot
+   * panel: the panel owns the axis/angle choice and sends `MIRROR3D`/`ROTATE3D`,
+   * so the ribbon rows must not fire a value-less command.
+   */
+  transform3d: 'transform3d',
+  /**
+   * Opens the mechanical Feature Ops tray panel. Chrome-local like the slot
+   * panel: the panel owns the order/new-order choice and sends
+   * `FEATUREDELETE`/`FEATUREREORDER`, so the ribbon rows must not fire a
+   * value-less command.
+   */
+  featureOps: 'featureOps',
+  /**
+   * Opens the drawing Drawing Tables tray panel. Chrome-local like the Symbols
+   * panel: the panel owns the coordinates and sends `WELDCUTLIST`/`SHEETLIST`/
+   * `MATLIST`, so the ribbon rows must not fire a value-less command.
+   */
+  drawingTables: 'drawingTables',
+  // Opens the drawing View Palette tray panel. Chrome-local like the mates list:
+  // the panel inserts a view through the existing `DRAWVIEW` spellings, so there
+  // is no panel command of its own and no router token.
+  viewPalette: 'viewPalette',
+  /**
    * Opens the application-domain switcher — the same popover the navigation
    * dock's app button and the typed `DOMAIN` command open. BIM and concept have
    * no command line, so without a menu/ribbon entry those profiles could not

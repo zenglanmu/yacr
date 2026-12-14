@@ -31,11 +31,28 @@ export interface MechanicalTreeToolbarsProps {
   readonly onEditError: (text: string) => void;
   /** A write was admitted: the tree re-reads its projection. */
   readonly onChanged: () => void;
+  /** The feature order field's value (owned by the tree so a row can prefill it). */
+  readonly editOrder: string;
+  /** The feature value field's value (owned by the tree so a row can prefill it). */
+  readonly editValue: string;
+  /** Edit the feature order field. */
+  readonly onEditOrder: (value: string) => void;
+  /** Edit the feature value field. */
+  readonly onEditValue: (value: string) => void;
+  /** The order input, so a row action can focus the loaded field. */
+  readonly editOrderRef: React.RefObject<HTMLInputElement | null>;
 }
 
-export function MechanicalTreeToolbars({ onEditError, onChanged }: MechanicalTreeToolbarsProps) {
+export function MechanicalTreeToolbars({
+  onEditError,
+  onChanged,
+  editOrder,
+  editValue,
+  onEditOrder,
+  onEditValue,
+  editOrderRef,
+}: MechanicalTreeToolbarsProps) {
   const { t } = useI18n();
-  const [editOrder, setEditOrder] = useState('0');
   const [memberSize, setMemberSize] = useState('5');
   const [memberProfile, setMemberProfile] = useState('');
   const [capThickness, setCapThickness] = useState('3');
@@ -47,7 +64,6 @@ export function MechanicalTreeToolbars({ onEditError, onChanged }: MechanicalTre
   const [symbolKind, setSymbolKind] = useState('FILLET');
   const [symbolLength, setSymbolLength] = useState('40');
   const [symbolAngle, setSymbolAngle] = useState('45');
-  const [editValue, setEditValue] = useState('');
   const rebuild = async () => {
     onEditError('');
     const command = featureEditCommand(editOrder, editValue);
@@ -73,10 +89,11 @@ export function MechanicalTreeToolbars({ onEditError, onChanged }: MechanicalTre
           type="number"
           min={0}
           step={1}
+          ref={editOrderRef}
           value={editOrder}
           title={t('mechanical.tree.edit_order')}
           aria-label={t('mechanical.tree.edit_order')}
-          onChange={event => setEditOrder(event.currentTarget.value)}
+          onChange={event => onEditOrder(event.currentTarget.value)}
         />
         <input
           type="number"
@@ -85,7 +102,7 @@ export function MechanicalTreeToolbars({ onEditError, onChanged }: MechanicalTre
           placeholder={t('mechanical.tree.edit_value')}
           title={t('mechanical.tree.edit_value')}
           aria-label={t('mechanical.tree.edit_value')}
-          onChange={event => setEditValue(event.currentTarget.value)}
+          onChange={event => onEditValue(event.currentTarget.value)}
         />
         <button type="button" onClick={() => void rebuild()}>
           {t('mechanical.tree.edit_apply')}
