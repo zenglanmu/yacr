@@ -54,6 +54,43 @@
 > R2004 管线节点版本 2 在 v1 字段后多一个系统名字符串（`readPipeNode` 已处理）。
 > 设备/阀门 `TCH_EQUIPMENT` 46、`TCH_PIPEVALVE` 8 的节点后字段布局与参考实现不一致，
 > 仍显式 `unsupported`；`TCH_DBHEQUIPMENT` 617 在 MiniCAD 中没有解码器，明确不猜。
+> （2026-12-14 已补齐这三类，见下一条。）
+
+> **2026-12-14 增补（AC1018 暖通设备：`TCH_DBHEQUIPMENT` / `TCH_EQUIPMENT` / `TCH_PIPEVALVE`）**：
+> 依据真实 AC1018 样本的 T20 map 与句柄流布局，管线节点字段与 MiniCAD `TchPipe.h`
+> 对齐，补齐了上一轮剩余的三类：
+>
+> - `TCH_EQUIPMENT` 46 / `TCH_PIPEVALVE` 8：R2004 记录在 class version **之后**还有一个
+>   内联类名字符串（R2007+ 是同位置的文本流槽位），旧解码器只跳过了文本流计数，
+>   所以全部 54 条都报 `*_layout`。阀门字段顺序为 version → name → scale → pivot →
+>   boolean → quadrant →（version ≥ 2）scaleY + 3 个 double + boolean；块句柄仍取
+>   管线节点之后的第二个候选（第一个是相连 `TCH_PIPE`）。
+> - `TCH_DBHEQUIPMENT` 617：MiniCAD 没有解码器，布局来自 T20 map + 句柄流实测。
+>   `Pt0` 是插入点，`Vt5`/`Vt6` 是符号平面（水平符号用 `atan2(Vt5.y, Vt5.x)`，
+>   竖向墙面风口用水平 `Vt6` 法向把块宽对齐墙向，10 条，计
+>   `vendor.tch.dbhequipment_vertical_plane`）；`Id3`/`Id4`/`Id5` 是符号块句柄，
+>   按 map 文本顺序与句柄流一一配对（先扣掉 base bag 的句柄槽），去重后每个唯一句柄
+>   发一个 kind-5 块插入；指向同批 `TCH_*` 记录的槽位被跳过（DWG 句柄全局唯一；
+>   真实样本未触发，FP-238 记录的 bag 句柄排在 map 槽位之前，扣掉后正确解出
+>   f66d/f68d）。map 之后的固定 30 bit 尾部解为三个 `BitShort` `1, 2, 1`，其它值
+>   显式 `vendor.tch.dbhequipment_tail`。
+> - 16 条 FQZHN 分歧管只有 `Id0`（图层）没有符号槽：合法但无显示，列
+>   `vendor.tch.no_display` + `vendor.tch.dbhequipment_pipe_only`；实测 16 条全部
+>   精确落在某个 `TCH_PIPE` 端点上，几何由相连管道负责。
+>
+> 真实 `test-tangent-hvac.dwg` 结果由 **3,434 实体 / 8,616 primitive** 提升为
+> **4,089 实体 / 9,656 primitive**；`TCH_DBHEQUIPMENT` 601（986 个块插入）、
+> `TCH_EQUIPMENT` 46、`TCH_PIPEVALVE` 8 全部进入 `decoded`，`unsupported` 只剩 2 条
+> `TCH_DBHFITTING`（1 条 `I4=6` 三通样式、1 条支管起点落在主管之外 →
+> `vendor.tch.hvacfitting_tee_style` / `vendor.tch.hvacfitting_geometry`）。
+> 三类都接入 `extractSemantics` / `decode(YANS)`，保存重开仍重建同一组块插入。
+>
+> 验证：真实 frame 上 1,040 个块插入句柄全部解析到已导入块记录；617 个风口中
+> 478 个落在风管中心线半宽内；`(cd apps/desktop-ui && node --test test/vendor-plugin*.test.ts)`
+> **144 passed / 0 failed**（新增 `vendor-plugin-hvac-equipment.test.ts` 6 项，含
+> 竖向墙面风口旋转与 YANS 往返）；`npm run typecheck`、插件 `tsc -p`
+> exit 0。**NOT RUN**：Windows/macOS/Android/Web 运行时、GUI/GPU/像素验收；
+> `plugins/tch` 子模块改动尚未推送 `tangent-ts`。
 
 ## 1. 形态
 
@@ -364,11 +401,12 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
    **插件管理器只在 `native-below` 可用**（§8）：Linux X11/XWayland 的 `dom-canvas` 返回
    `plugin.unsupported_carrier: dom-canvas`，纯 Web 按名拒绝 `cad_plugin_*`；两者的内置 `tch`
    仍是 always-on，管理器不能禁用或替换它。
-1. **解码覆盖**：22 个真实样本明文类 + 4 个暖通/曲面网格类已解（见 §1 状态与
+1. **解码覆盖**：22 个真实样本明文类 + 7 个暖通/曲面网格/设备类已解（见 §1 状态与
    `plugins/tch/README.md` 表）。所有明文类支持 base 6…8，R2004 及更早从主数据流内联读
    字符串，R2007+ 走 UTF-16 文本流；二进制 cipher（base 9…14）仍显式拒绝。
-   AC1018 暖通样本另确认 3,434 实体 / 8,616 primitive（含 `TCH_PIPE` 803、`TCH_PIPEFITTING`
-   1,148 no_display；见 §1 增补）。
+   AC1018 暖通样本另确认 4,089 实体 / 9,656 primitive（含 `TCH_PIPE` 803、`TCH_PIPEFITTING`
+   1,148 no_display、设备 601 + 46 + 8；见 §1 增补）。
+   仍有 2 条 AC1018 `TCH_DBHFITTING`（`I4=6` 三通样式、支管起点在主管外）显式拒绝。
    仍未解码/显式拒绝：
    - `TCH_SPACE`（383）：参考实现（MiniCAD）只支持加密版，插件无 cipher reader；
    - `TCH_WALL` 中 157 条：147 条头字段不匹配已验证布局（`vendor.tch.wall_header_mismatch`）、
@@ -460,12 +498,13 @@ fallback；仅 `partial/unsupported` 行可选的 `reimport_required` blob 属 P
   1 条柱（`TCH_OPENING` 1,773、`TCH_COLUMN` 1,001）。40 个 `TCH_BLOCK_INSERT` 块句柄全部由导入 DB 的
   `block_by_source_handle` 解析到有成员的块定义（探针实测 40/40）；
   真实 2D 块（`0x3DD82`、`0x3E6F4`）同理由定向 `#[ignore]` 测试覆盖。
-- 真实样本（AC1018）：`test-tangent-hvac.dwg` → plugin `status=0, applied=8616,
-  entities=3434`；`TCH_DBHVACDUCT` 657（+79 no_display）、`TCH_DBHFITTING` 1,126（+32
-  no_display、2 unsupported）、`TCH_HVACDIMENSION` 210、`TCH_PIPE` 803、
-  `TCH_PIPEFITTING` 1,148 no_display，以及 TEXT/MTEXT/ARROW/MULTILEADER/DIMENSION2/
-  DRAWINGNAME/RUPTURE 全部解码。`TCH_EQUIPMENT`/`TCH_PIPEVALVE` 与
-  `TCH_DBHEQUIPMENT` 仍显式不支持。
+- 真实样本（AC1018）：`test-tangent-hvac.dwg` → plugin `status=0, applied=9656,
+  entities=4089`；`TCH_DBHVACDUCT` 657（+79 no_display）、`TCH_DBHFITTING` 1,126（+32
+  no_display、2 unsupported）、`TCH_HVACDIMENSION` 210、`TCH_DBHEQUIPMENT` 601（+16
+  FQZHN no_display；986 个块插入）、`TCH_EQUIPMENT` 46、`TCH_PIPEVALVE` 8、
+  `TCH_PIPE` 803、`TCH_PIPEFITTING` 1,148 no_display，以及 TEXT/MTEXT/ARROW/
+  MULTILEADER/DIMENSION2/DRAWINGNAME/RUPTURE 全部解码。设备/阀门的三类均接入
+  semantics；结果帧 1,040 个块句柄全部解析到导入块记录。
 - 构建：`npm run build:plugins` → `scripts/build-vendor-plugin.sh` 产出 `plugins/tch/dist/index.js`
   并复制到 `public/plugins/tch.js`；`npm test` 同时 typecheck 插件。
 
