@@ -21,18 +21,15 @@ impl GtkOverlayOwner {
 
         let overlay = gtk::Overlay::new();
         let drawing_area = gtk::DrawingArea::new();
-        // On X11 the swapchain needs a native X child window of its own: promote
-        // the widget before realize (else it is client-side and its XID would
-        // equal the parent's). On Wayland the native region is the app-owned
-        // `wl_subsurface` (never a GTK child), so leave `has_window` false and
-        // never call `gdk_window_ensure_native` there.
-        // unreachable_since_dom_on_top: X11 runs `surfaceMode=dom-canvas` (ADR
-        // 0024) and `host::init` skips this bridge entirely there, so
-        // `x11_backend` is always false in the shipped product; retained for an
-        // explicit cleanup decision.
-        let x11_backend = !is_wayland_display(&gtk_window.display());
+        // The native CAD region is never a GTK child window: on Wayland it is
+        // the app-owned `wl_subsurface`, on X11 the app-owned top-level X11
+        // window blended below the transparent GTK toplevel. The drawing area
+        // is a pure layout/geometry rectangle here; its own `GdkWindow` is
+        // deliberately absent on both backends (GtkDrawingArea defaults to
+        // owning one, which would cover the CAD surface with an undefined X
+        // child window on X11).
         #[allow(deprecated)]
-        drawing_area.set_has_window(x11_backend);
+        drawing_area.set_has_window(false);
         drawing_area.set_app_paintable(true);
         drawing_area.set_hexpand(true);
         drawing_area.set_vexpand(true);
@@ -52,6 +49,14 @@ impl GtkOverlayOwner {
         // B3: let OS events reach the React DOM instead of this native child.
         apply_input_passthrough(&overlay, &drawing_area);
 
+        // The X11 CAD surface is an independent override-redirect top-level
+        // window, so minimizing/unmapping the owner would leave it floating
+        // unless it is hidden immediately (the per-frame tick pauses while
+        // minimized). Mapping is re-established by the next layout/frame sync.
+        gtk_window.connect_unmap(|_| {
+            crate::gtk_bridge::x11_surface::hide_live();
+        });
+
         OVERLAYS.with(|map| {
             map.borrow_mut().insert(label.to_string(), overlay.clone());
         });
@@ -68,8 +73,8 @@ impl GtkOverlayOwner {
             planned_size: None,
             state: BridgeState::AwaitingMap,
             generation: 0,
-            native: None,
             wayland: None,
+            x11_surface: None,
             pending_reason: None,
             session: None,
             last_uploads_started: 0,
@@ -122,6 +127,7 @@ impl GtkOverlayOwner {
         // child window). Read it *after* the explicit layout above. Re-synced
         // again per frame in `resize_to`.
         self.sync_wayland_layout();
+        self.sync_x11_surface();
         eprintln!(
             "[probe] bridge layout: margins top={} bottom={} start={} end={} origin={:?} physical={}x{}",
             margins.top,
@@ -235,6 +241,23 @@ impl GtkOverlayOwner {
             );
             return;
         }
+        if let Some(surface) = self.x11_surface.as_ref() {
+            let top_xid = self
+                .top_level
+                .window()
+                .and_then(|w| w.downcast::<gdkx11::X11Window>().ok())
+                .map(|x| format!("0x{:x}", x.xid()))
+                .unwrap_or_else(|| "none".into());
+            eprintln!(
+                "[probe] bridge window (x11): cad_xid=0x{:x} owner_top_xid={top_xid} drawing_area_has_window={} alloc={}x{} scale={}",
+                surface.xid(),
+                self.drawing_area.has_window(),
+                self.drawing_area.allocated_width(),
+                self.drawing_area.allocated_height(),
+                self.drawing_area.scale_factor(),
+            );
+            return;
+        }
         if let Some(win) = self.drawing_area.window() {
             let xid = win
                 .clone()
@@ -317,94 +340,9 @@ impl GtkOverlayOwner {
             return self.try_init_gpu_wayland(phys_w, phys_h, scale);
         }
 
-        // unreachable_since_dom_on_top: the X11 native-child path below cannot run
-        // in the shipped host because X11 resolves to `surfaceMode=dom-canvas`
-        // (ADR 0024) and installs no bridge, so no presenter exists to reach it.
-        // Retained for an explicit cleanup decision; unit tests keep it from
-        // rotting.
-        let handles = match classify_native(&self.drawing_area, &self.top_level) {
-            NativeStatus::Ready(handles) => handles,
-            NativeStatus::Pending(reason) => {
-                // Transient: wait for the next tick instead of failing forever.
-                return self.defer(reason);
-            }
-            NativeStatus::Fatal(error) => {
-                self.state = BridgeState::Failed(error.clone());
-                eprintln!("[probe] bridge native verification FAILED (terminal): {error}");
-                return Some(Err(error));
-            }
-        };
-        self.pending_reason = None;
-        let (xid, display, screen, native_geom) =
-            (handles.xid, handles.display, handles.screen, handles.geom);
-        let top_xid = self
-            .top_level
-            .window()
-            .and_then(|w| w.downcast::<gdkx11::X11Window>().ok())
-            .map(|x| x.xid());
-        if top_xid == Some(xid) {
-            let error =
-                format!("drawing-area XID 0x{xid:x} equals the top-level XID (client-side window)");
-            self.state = BridgeState::Failed(error.clone());
-            eprintln!("[probe] bridge FAILED: {error}");
-            return Some(Err(error));
-        }
-
-        eprintln!(
-            "[probe] bridge surface: xid=0x{xid:x} top_xid={} alloc={alloc_w}x{alloc_h} scale={scale} native_geom={}x{} phys={phys_w}x{phys_h}",
-            top_xid.map(|x| format!("0x{x:x}")).unwrap_or_else(|| "none".into()),
-            native_geom.0,
-            native_geom.1,
-        );
-        // Durable `wgpu_backend` preference, read once per presenter build
-        // (never per frame). Absent/unreadable resolves to the renderer's
-        // `auto`; an explicit `dx12` fails explicitly on this host instead of
-        // silently falling back to Vulkan.
-        let backend_policy =
-            ProbeBackendPolicy::parse(crate::host::wgpu_backend_preference().as_deref());
-        // SAFETY: the drawing area owns a live native X child window (classified
-        // above: distinct XID, realized, mapped, non-zero steady geometry, a real
-        // descendant of the top level). The handles stay valid while this owner
-        // lives, and the owner drops the presenter before the widgets (Drop impl
-        // + unrealize hooks).
-        let presenter = match unsafe {
-            SurfaceProbePresenter::new_from_raw_handles(
-                RawDisplayHandle::Xlib(XlibDisplayHandle::new(Some(display), screen)),
-                RawWindowHandle::Xlib(XlibWindowHandle::new(xid)),
-                phys_w,
-                phys_h,
-                ProbePresentMode::MailboxElseImmediate,
-                self.gpu_time,
-                backend_policy,
-            )
-        } {
-            Ok(presenter) => presenter,
-            Err(error) => {
-                let message = format!("probe presenter init failed: {error}");
-                self.state = BridgeState::Failed(message.clone());
-                eprintln!("[probe] bridge presenter FAILED: {error}");
-                return Some(Err(message));
-            }
-        };
-        eprintln!(
-            "[probe] bridge presenter ready generation={} backend={} adapter={} device_type={} present_mode={:?} configure_us={}",
-            self.generation + 1,
-            presenter.adapter().backend,
-            presenter.adapter().name,
-            presenter.adapter().device_type,
-            presenter.present_mode(),
-            presenter.last_configure_us(),
-        );
-        self.size = (phys_w, phys_h);
-        self.presenter = Some(presenter);
-        self.native = Some(handles);
-        self.state = BridgeState::Ready;
-        self.generation += 1;
-        // Attach the render session to the new device generation: the device is
-        // bound before any texture generation happens.
-        if let Some(result) = self.attach_render_session() {
-            return Some(result);
-        }
-        Some(Ok(()))
+        // X11 native-below: the app-owned top-level CAD window stacked below
+        // the transparent GTK toplevel (compositor blends top-level windows;
+        // child siblings cannot alpha-composite).
+        self.try_init_gpu_x11(phys_w, phys_h, scale)
     }
 }

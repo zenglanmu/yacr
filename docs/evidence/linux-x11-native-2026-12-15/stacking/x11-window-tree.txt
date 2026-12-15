@@ -1,0 +1,4 @@
+     0xa0015b "Yacr": ("mutter-x11-frames" "mutter-x11-frames")  1010x687+488+213  +488+213
+        0xc00003 "Yacr": ("yacr" "Yacr")  960x600+25+62  +513+275
+     0xc00032 "Yacr CAD": ()  960x344+513+391  +513+391
+     0xc00001 "yacr": ("yacr" "Yacr")  10x10+10+10  +10+10

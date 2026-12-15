@@ -18,12 +18,13 @@ use raw_window_handle::{
 };
 
 use super::native::{
-    apply_input_passthrough, classify_native, drawing_area_matches_dom, init_allowed,
-    panic_payload_message, pending_reason_changed, wayland_buffer_scale, NativeStatus,
+    apply_input_passthrough, drawing_area_matches_dom, init_allowed, panic_payload_message,
+    pending_reason_changed, wayland_buffer_scale,
 };
 use super::{BridgeState, GtkOverlayOwner, OVERLAYS, REPARENT_DONE};
 
 mod display_is_wayland;
 mod install;
 mod install_parent_alpha_clear;
+mod x11_native;
 pub(crate) use install_parent_alpha_clear::install_parent_alpha_clear;

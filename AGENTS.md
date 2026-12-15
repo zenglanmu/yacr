@@ -9,11 +9,13 @@ ADR 0027。
 > 当前形态：**一棵 React 树，多种载体**。`apps/desktop-ui` 是唯一 React UI 包，Tauri 薄壳在
 > `cad-desktop-shell`。
 >
-> - **`native-below`（native 会话持有 `cad-db`）**：Linux 原生 Wayland（`apps/app-linux`，`yacr`）、
+> - **`native-below`（native 会话持有 `cad-db`）**：Linux 原生 Wayland 与 X11/XWayland
+>   （`apps/app-linux`，`yacr`；X11 用 app-owned managed 顶层 CAD 窗口在透明 GTK/WebView 之下）、
 >   Windows（`yacr-windows`）、macOS（`yacr-macos`）、Android（`apps/app-android`）、
 >   iOS（`apps/app-ios`）。透明 WebView 在上，原生 CAD surface 在下。
-> - **`dom-canvas`（wasm 会话持有 `cad-db`）**：Linux X11/XWayland（同一 `yacr`，按后端切换）、
->   Web（`apps/app-web`）。CAD 画在 DOM `<canvas>`。
+> - **`dom-canvas`（wasm 会话持有 `cad-db`）**：Web（`apps/app-web`）。CAD 画在 DOM `<canvas>`。
+>   Linux 桌面 X11/XWayland 于 2026-12-15 由 ADR-0120 改回 `native-below`（历史 `dom-canvas`
+>   记录见 ADR-0024）。
 >
 > **大量“已通过”只是合成测试或有界环境证据**（模拟器、软件 GPU、无头浏览器），不是产品验收。
 >
@@ -40,8 +42,9 @@ ADR 0027。
    内部文档**（`docs/compatibility.md`/`docs/validation*.md` 与本文件平台表），
    不复制到 UI 文案、`apps/landing/`、`docs/release-notes/` 或 GitHub Release。
 7. 不覆盖/删除陌生变更（并发实现常见）；先读源码与最新构建证据。
-8. **载体权威不可混淆**：`dom-canvas`（X11/XWayland、Web）只有 wasm 侧 CAD 会话持有 `cad-db`；
-   `native-below`（Wayland、Windows、macOS、Android）只有 native 会话持有。另一侧**不得**实例化
+8. **载体权威不可混淆**：`dom-canvas`（Web 浏览器；X11/XWayland 曾于 2026-10-24..2026-12-15 使用，
+   现已由 ADR-0120 改回 `native-below`）只有 wasm 侧 CAD 会话持有 `cad-db`；
+   `native-below`（Wayland、X11/XWayland、Windows、macOS、Android、iOS）只有 native 会话持有。另一侧**不得**实例化
    第二份文档状态，也不得把显示表示当数据源。能力缺失必须显式拒绝
    （`yacr: unsupported-runtime: webgl2` + 退出码 6；浏览器侧是命名拒绝），**禁止**空白 canvas
    或静默回退。
@@ -167,7 +170,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   直跑先构建前端，再
   `cargo run --release --locked -p app-linux --bin yacr --features tauri/custom-protocol -- --open <dwg>`。
 - 后端在 GTK 启动前由 `apps/app-linux/src/backend.rs` 决议，**无静默回退**：Wayland =
-  `native-below`（生产路径）；X11/XWayland = `dom-canvas`。退出码 4 是历史 X11 拒绝，**不再产生**。
+  `native-below`（app-owned `wl_subsurface`）；X11/XWayland = `native-below`（app-owned managed
+  无装饰顶层 CAD 窗口，紧邻排在透明 GTK/WebView 顶层之下）。退出码 4 是历史 X11 拒绝，**不再产生**。
 - Android 宿主：`bash scripts/build-android.sh --release --target aarch64`（需要 `ANDROID_HOME`、
   `NDK_HOME`、JDK 17）；UI bundle 由 `build-android-ui.sh` 生成。APK 成功只是打包 artifact。
 - 一键证据：`bash scripts/collect-evidence.sh`（Wayland/X11 用同 UID Mutter ScreenCast 抓合成帧）。
@@ -205,7 +209,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   已接线：四个 `native-below` 载体（Linux、Windows、macOS、Android）都注入 `ManifoldMeshModeler`，
   worker + 取消 + 陈旧检查 + 一条事务/撤销，结果写 `AcDbSubDMesh`（无 `face_sources`/UV/材质）；
   **Linux 有真实运行/契约证据，其余三个只有跨目标编译/契约证据，运行时 NOT VERIFIED**。
-  `dom-canvas`（Web、X11/XWayland）是**同步例外**：wasm 会话注入同一个 `ManifoldMeshModeler`，
+  `dom-canvas`（Web；X11/XWayland 已改回 `native-below`）是**同步例外**：wasm 会话注入同一个 `ManifoldMeshModeler`，
   但布尔/修复在会话线程 inline 执行（无 worker、无中途取消、阻塞页面），总操作数三角面
   **≤ 200,000**（`cad-app` 内部的 `MESH_SYNC_MAX_TRIANGLES = 200_000`），超出按稳定标记
   `mesh.sync_budget` 拒绝；未注入 modeler 的其它 wasm/宿主仍按
@@ -378,11 +382,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   Android `apps/app-android/dist`（分别由 `npm run build`、`scripts/build-web-ui.sh`、
   `scripts/build-android-ui.sh` 生成）。`scripts/build-web.sh` 写的 `apps/app-web/dist` 是另一份
   独立 harness 产物，也不要覆盖。
-- **wasm 连接器集在 X11 与 web 之间分岔**（2026-11-22，不是同一份构建）：
+- **wasm 连接器集在桌面与 web 之间分岔**（2026-11-22，不是同一份构建；Linux X11/XWayland 于
+  2026-12-15 回到 `native-below`，此表保留 `full` 桌面 `dom-canvas` 历史构建产物）：
 
   | 载体 | 产出目录 | 构建 | 连接器 |
   |---|---|---|---|
-  | 桌面 `dom-canvas`（Linux X11/XWayland 的 Tauri WebView） | `apps/desktop-ui/public/canvas/` | `scripts/build-canvas-wasm.sh`（默认 `desktop`）→ `yacr_build_app_web_wasm full` | **全部格式** |
+  | 桌面 `dom-canvas`（历史；原 Linux X11/XWayland Tauri WebView，2026-10-24..2026-12-15） | `apps/desktop-ui/public/canvas/` | `scripts/build-canvas-wasm.sh`（默认 `desktop`）→ `yacr_build_app_web_wasm full` | **全部格式** |
   | Web（`apps/app-web/dist/pkg`，`web-smoke` 的 harness） | `apps/app-web/web/pkg` + `dist/pkg` | `scripts/build-web.sh` → `yacr_build_app_web_wasm slim` | **只有 DWG/DXF** |
   | Web（Pages 站点实际加载的模块） | `apps/app-web/dist-ui/canvas/` | `scripts/build-web-ui.sh` 在 Vite 之后调 `scripts/build-canvas-wasm.sh web-ui` | **只有 DWG/DXF** |
 
@@ -408,12 +413,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
 
 | 载体 / 平台 | 实现与证据边界 |
 |---|---|
-| Linux `app-linux`（`yacr`） | **主开发目标 / 运行证据最完整**。原生 Wayland = `native-below` 生产路径；X11/XWayland = `dom-canvas`（网格布尔/修复同步执行，受 `mesh.sync_budget` 限制）。只有 GNOME/Mutter + P620 + `scale=1` 的有界运行证据 |
+| Linux `app-linux`（`yacr`） | **主开发目标 / 运行证据最完整**。原生 Wayland（app-owned `wl_subsurface`）与 X11/XWayland（app-owned managed 无装饰顶层 CAD 窗口排在透明 GTK/WebView 之下，见 ADR-0120）均为 `native-below`；X11 的 WebKit 子窗口绘制前清透明（`Operator::Source`）。只有 GNOME/Mutter + Quadro P620 + `scale=1` 的有界运行/截图证据（X11= XWayland，非独立 Xorg；其它 WM/合成器、真机输入、性能 NOT VERIFIED）。`dom-canvas` 保留给 Web |
 | Windows `app-windows`（`yacr-windows`） | 真实 Tauri/WebView2 + Win32 child HWND，`native-below`；`.ymodel` 保存/打开已接线（COM `IFileSaveDialog` + 临时文件→`ReplaceFileW` 原子替换 + `.bak` + `%APPDATA%\yacr\recovery` 恢复快照）；**当前证据**为编译门禁（含 `--target x86_64-pc-windows-msvc` 类型检查）+ Wine 拒绝合同（缺 WebView2 → 退出码 5）；真实 Windows 运行/对话框/NTFS `.bak` **NOT VERIFIED**（PENDING user real-Windows spike）；网格内核已注入，仅跨目标编译证据、运行时 **NOT VERIFIED** |
 | macOS `app-macos`（`yacr-macos`） | 真实 Tauri/WKWebView + CAD 子 `NSView`（Metal），`native-below`；`.ymodel` 保存/打开已接线（`NSSavePanel` + 临时文件→`rename` 原子替换 + `.bak` + `~/Library/Application Support/yacr/recovery`）；**当前证据**为编译/类型检查（mac target，AppKit 调用经桩编译器校验）；真实 macOS 运行/面板点击/APFS `.bak`/层序/DPI/像素一律 **NOT VERIFIED**；网格内核已注入，仅跨目标编译证据、运行时 **NOT VERIFIED** |
 | iOS `app-ios` | Tauri 2 WKWebView + 原生 `native-below` CAD 载体（Metal 子 `UIView` 在 WKWebView 之下；原生 `CadSession` 持有 `cad-db`，wasm 不实例化）。**当前证据**：`ios.yml` 在 `macos-latest` 上用 `tauri ios build --no-sign`（内部禁用签名 `xcodebuild archive`）产出**未签名 `.ipa`**（workflow artifact；本机未运行），Linux 上 `cargo test -p app-ios`（35 passed）与 `aarch64-apple-ios` 类型检查（fake cc/SDK，非构建/链接）；`.github/workflows/ios.yml` 每次 push/手动触发，`ios-ui`(ubuntu) + `ios-unsigned`(macOS)。真实设备运行/安装、Metal present、透明合成、UIDocumentPicker、Files 落盘、DPI/旋转、性能全部 **NOT VERIFIED**；未签名 IPA 需用户自行重签/侧载，不能直接安装。详见 `docs/ios-app.md` |
 | Android `app-android` | 真实 Tauri WebView + 原生 `CadSession` + Vulkan `SurfaceView`，`native-below`，wasm 会话**不实例化**。SAF 打开 + **`.ymodel` 保存/打开已接线**（SAF 写非原子；`.bak` 仅在 provider 支持时创建，否则 `save.no_backup`），其它格式走 `EXPORT`；恢复快照装在 `filesDir/recovery`。维护者已侧载 APK 并运行成功（2026-11-08，非 CI 验收）；上述新链路只有编译/契约证据，设备运行 NOT VERIFIED；设备/真实 GPU/像素的正式验收仍 **NOT VERIFIED**；网格内核已注入，仅跨目标编译/契约证据、设备运行时 **NOT VERIFIED** |
-| Web `app-web` | wasm `CadSession` + DOM canvas（`dom-canvas`）。OPEN 走页面上传（`.ymodel` 由 wasm 侧 `ZipArchive` over `cad-store-zip` 解码，不经过 importer）；**`SAVE` 已在 wasm 会话内编码 `.ymodel` 并作为浏览器下载（`Blob` + `<a download>`）落盘**，每次保存都是新下载（`download://<seq>/<name>` 句柄，不做原地覆盖、无 `.bak`/恢复快照）；`EXPORT`/`PLOT` 走同一下载通道（**浏览器 bundle 只编了 DWG/DXF 连接器：裸 `EXPORT` 的实际落盘仍是 `.dxf`（源为 `.dwg` 也回退 `.dxf`），显式 `EXPORT DWG` 写实验性 DWG；其它格式按 `unsupported-runtime: export.<id>` 拒绝**）；外部资源嵌入问题在 Web/X11 `dom-canvas` 不提供（`unsupported-runtime: embed_resources`，页面读不到本地目录），但已打开归档里的内嵌资源仍随文档存在；**连接器按载体编译**（`cad-app` 的 `formats-*`）：该 bundle 其余格式按 `unsupported-runtime: import.<id>` / `export.<id>` 显式拒绝，不静默回退；Linux X11/XWayland 的 `dom-canvas` 走 `app-web` 的 `full-formats`，格式集不受此裁剪；CI `web-smoke` 是 SwiftShader 冒烟，非 GPU/像素；native host target 是显式 NOT IMPLEMENTED 空壳；**网格内核已注入**：布尔/修复同步执行（阻塞 UI、无中途取消），总三角面 ≤ 200,000，超出按 `mesh.sync_budget` 拒绝，运行时 **NOT VERIFIED** |
+| Web `app-web` | wasm `CadSession` + DOM canvas（`dom-canvas`；Linux 桌面 X11/XWayland 已由 ADR-0120 改回 `native-below`）。OPEN 走页面上传（`.ymodel` 由 wasm 侧 `ZipArchive` over `cad-store-zip` 解码，不经过 importer）；**`SAVE` 已在 wasm 会话内编码 `.ymodel` 并作为浏览器下载（`Blob` + `<a download>`）落盘**，每次保存都是新下载（`download://<seq>/<name>` 句柄，不做原地覆盖、无 `.bak`/恢复快照）；`EXPORT`/`PLOT` 走同一下载通道（**浏览器 bundle 只编了 DWG/DXF 连接器：裸 `EXPORT` 的实际落盘仍是 `.dxf`（源为 `.dwg` 也回退 `.dxf`），显式 `EXPORT DWG` 写实验性 DWG；其它格式按 `unsupported-runtime: export.<id>` 拒绝**）；外部资源嵌入问题在 Web/X11 `dom-canvas` 不提供（`unsupported-runtime: embed_resources`，页面读不到本地目录），但已打开归档里的内嵌资源仍随文档存在；**连接器按载体编译**（`cad-app` 的 `formats-*`）：该 bundle 其余格式按 `unsupported-runtime: import.<id>` / `export.<id>` 显式拒绝，不静默回退；Linux X11/XWayland 的 `dom-canvas` 走 `app-web` 的 `full-formats`，格式集不受此裁剪；CI `web-smoke` 是 SwiftShader 冒烟，非 GPU/像素；native host target 是显式 NOT IMPLEMENTED 空壳；**网格内核已注入**：布尔/修复同步执行（阻塞 UI、无中途取消），总三角面 ≤ 200,000，超出按 `mesh.sync_budget` 拒绝，运行时 **NOT VERIFIED** |
 | CLI `cad-cli-tools` | 保留，headless 开图/出图（PNG/SVG/PDF） |
 
 `ymodel` 原生读写的载体状态：**Linux、Android、Windows、macOS、Web 已接线**（Linux：`apps/app-linux/src/ymodel_archive.rs`
@@ -430,7 +435,7 @@ Android 的 SAF 写入**不是原子替换**：
 记录，不假装已打包），资源使 `FORMAT_MINOR` 升到 **5**；BIM 语义（元素行可选 `bim` 块 +
 `tables/bim-definitions.json`，ADR-0042）再升到 **6**，多对多关系的 `tables/bim-relations.json`
 再升到 **7**，写入按文档取 **7/5/4**（有 BIM → 7；只有资源 → 5；否则 → 4；**minor 6 只读**）。字体目录设置与
-目录选择器只在 `native-below` 可用：`dom-canvas`（Web **与 X11/XWayland**）读不到本地目录，
+目录选择器只在 `native-below` 可用：`dom-canvas`（Web；历史 X11/XWayland）读不到本地目录，
 行渲染为不可用、写设置按 `unsupported-runtime: fontsDir` 拒绝——**不得**按 `--fonts-dir` 静默生效。
 真实跨机自包含、字体度量一致性、portal 目录选择器交互均 **NOT VERIFIED**。
 

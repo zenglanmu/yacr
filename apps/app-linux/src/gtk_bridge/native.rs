@@ -22,9 +22,9 @@ use super::{
 mod gpu_memory_refusal_line;
 mod reparent_webview;
 pub(crate) use gpu_memory_refusal_line::{
-    classify_native, drawing_area_matches_dom, gpu_memory_refusal_line, init_allowed,
-    log_gpu_memory_refusal, panic_payload_message, pending_prerequisite, pending_reason_changed,
-    wayland_aligned_buffer_size, wayland_buffer_scale, NativeHandles, NativeStatus,
+    drawing_area_matches_dom, gpu_memory_refusal_line, init_allowed, log_gpu_memory_refusal,
+    panic_payload_message, pending_prerequisite, pending_reason_changed,
+    wayland_aligned_buffer_size, wayland_buffer_scale,
 };
 pub(crate) use reparent_webview::{
     allocate_webview, apply_allocation, apply_input_passthrough, connect_webview_fill,

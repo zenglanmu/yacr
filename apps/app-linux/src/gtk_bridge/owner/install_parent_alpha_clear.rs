@@ -12,9 +12,9 @@ use super::*;
 ///
 /// The same handler records the first GTK-owned parent commit after a child
 /// (re)creation: `place_below` + the position are parent-relative double-buffered
-/// state and only take effect on that commit. X11 never reaches this function at
-/// runtime (X11 runs the `dom-canvas` carrier and installs no bridge), so it is
-/// unconditional.
+/// state and only take effect on that commit. X11 also needs a transparent ARGB
+/// toplevel so the compositor blends the managed CAD top-level below it; the
+/// handler runs unconditionally on both backends.
 pub(crate) fn install_parent_alpha_clear(top: &gtk::ApplicationWindow) {
     top.connect_draw(|widget, context| {
         super::super::stacking_regression::note_parent_commit();

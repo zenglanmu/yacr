@@ -1,0 +1,16 @@
+### production run excerpt (GDK_BACKEND=x11, debug custom-protocol binary)
+[probe] display backend policy=X11 resolved=X11 source=from environment
+[probe] startup drawing: fixtures/dwg/synthetic-four-lines.dwg
+[probe] top-level X11 XID (Xlib) = 0xc00003 visual=0x0
+[dom-on-top] parent GTK clear=transparent opaque_region=none-on-draw app_paintable=true rgba_visual_available=true composite=NOT_VERIFIED
+[probe] bridge layout: margins top=175 bottom=86 start=300 end=0 origin=Some((300, 175)) physical=1553x750
+[probe] cad session created
+[probe] cad render session bound (generation 0)
+[probe] bridge x11 surface: cad_xid=0xc0003e owner_xid=0xc00003 override_redirect=false managed=true undecorated=true placement=top-level-below-owner
+[probe] bridge x11 presenter ready generation=1 backend=vulkan adapter=Quadro P620 device_type=discrete_gpu present_mode=Immediate configure_us=12602
+[probe] bridge layout: margins top=175 bottom=86 start=0 end=0 origin=Some((0, 175)) physical=1853x750
+[probe] status backend=Some("vulkan") adapter=Some("Quadro P620") size=1853x1011 frames=216 ticks=287 present_mode=Some("Immediate") stopped=false marker=0.860 stages_us[write=0 acquire=51 configure=0 submit=292 scope=4 present=273 total=665] error=None
+[probe] cad-frame presented view_current=4 view_rendered=4 complete=current_scene device_epoch=1 texture_rev=2 size=1553x750 frame_id=1 frame_us=4333 input_seq=- input_age_us=- camera_center=1.500,0.500 camera_scale=0.002028 stages_us[write=909 acquire=921 configure=0 submit=107 scope=1 present=412 total=1455]
+[probe] cad-frame presented view_current=4 view_rendered=4 complete=current_scene device_epoch=1 texture_rev=2 size=1553x750 frame_id=2 frame_us=623 input_seq=- input_age_us=- camera_center=1.500,0.500 camera_scale=0.002028 stages_us[write=0 acquire=26 configure=0 submit=172 scope=2 present=161 total=384]
+[probe] run event: ExitRequested
+[probe] run event: Exit

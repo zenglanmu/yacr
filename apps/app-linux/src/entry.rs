@@ -3,14 +3,15 @@
 //! [`run`] is the real Linux host: it prepares the display backend policy
 //! (`GDK_BACKEND`: explicit X11/Wayland, or an environment-derived `Auto`
 //! choice) **before any GTK/Tauri initialization** and installs the pixel carrier
-//! that policy selects (`native-below` for native Wayland, `dom-canvas` for
-//! X11/XWayland, ADR 0024), then drives the single Tauri event loop (no second
-//! loop is created). The process exit codes are preserved exactly (`2` for an
-//! invalid or unavailable display backend policy, `1` for a failed Tauri build or
-//! a refused startup contract) by resolving those cases here, where the original
-//! `main` did. The `dom-canvas` runtime refusal (exit code `6`) is emitted by
-//! [`crate::canvas_runtime`] once the WebView exists — it cannot be decided here.
-//! Exit code `4` (X11/XWayland refused) is a **historical** contract kept in
+//! that policy selects (`native-below` for both native Wayland and
+//! X11/XWayland), then drives the single Tauri event loop (no second loop is
+//! created). The process exit codes are preserved exactly (`2` for an invalid or
+//! unavailable display backend policy, `1` for a failed Tauri build or a refused
+//! startup contract) by resolving those cases here, where the original `main`
+//! did. The `dom-canvas` runtime refusal (exit code `6`) is still emitted by
+//! [`crate::canvas_runtime`] for a host that reports the browser carrier once the
+//! WebView exists; the Linux desktop host selects `native-below`. Exit code `4`
+//! (X11/XWayland refused) is a **historical** contract kept in
 //! [`crate::backend`]; nothing produces it any more.
 //!
 //! Every non-Linux target gets an explicit NOT IMPLEMENTED error instead of an
@@ -68,8 +69,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             // libraries read at first initialization (docs/flatpak.md §6).
             crate::nvidia_quirk::apply(plan.resolved);
             // The carrier is fixed here, once, before the webview exists (ADR
-            // 0024 D4: no hot switching). Wayland keeps the native subsurface
-            // path unchanged; X11/XWayland runs the wasm `dom-canvas` carrier.
+            // 0024 D4: no hot switching). Both Wayland (app-owned subsurface)
+            // and X11/XWayland (app-owned managed top-level below the
+            // transparent toplevel) use the native-below carrier.
             let surface_mode = plan.surface_mode();
             install_surface_mode(surface_mode);
             if surface_mode == SurfaceMode::DomCanvas {
@@ -96,10 +98,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(2);
         }
         Err(refusal @ BackendRefusal::Unsupported(_)) => {
-            // Historical (ADR 0023 D3): nothing produces this refusal since ADR
-            // 0024 stage ④ — X11 starts on `dom-canvas` instead. Kept so the
-            // recorded exit-code-4 contract (marker line first) stays executable
-            // and is never silently repurposed.
+            // Historical (ADR 0023 D3): nothing produces this refusal — X11
+            // starts on `native-below` instead. Kept so the recorded
+            // exit-code-4 contract (marker line first) stays executable and is
+            // never silently repurposed.
             if let Some(marker) = refusal.marker() {
                 eprintln!("{marker}");
             }

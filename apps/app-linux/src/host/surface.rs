@@ -1,10 +1,11 @@
 //! What each `surfaceMode` may construct on the native side (ADR 0024 D1/D2).
 //!
-//! The host has two carriers. `native-below` (native Wayland) owns a native CAD
-//! session, a GTK `DrawingArea` inside a `GtkOverlay`, a `wl_subsurface` on
-//! Wayland and a wgpu presenter, ticked every frame. `dom-canvas`
-//! (X11/XWayland) owns **none** of them: the wasm CAD session inside the WebView
-//! is the only `cad-db` authority (iron rule 8), so the native shell keeps only
+//! The host has two carriers. `native-below` (native Wayland and X11/XWayland)
+//! owns a native CAD session, a GTK `DrawingArea` inside a `GtkOverlay`, a
+//! `wl_subsurface` on Wayland / managed top-level X11 window on X11, and a wgpu
+//! presenter, ticked every frame. `dom-canvas` (the browser carrier) owns
+//! **none** of them: the wasm CAD session inside the WebView is the only
+//! `cad-db` authority (iron rule 8), so the native shell keeps only
 //! window/WebView lifetime, files/config, the popup gate and the shell admission
 //! policy.
 //!

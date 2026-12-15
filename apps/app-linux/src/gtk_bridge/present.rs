@@ -60,10 +60,12 @@ impl GtkOverlayOwner {
         // Pre-presentation native-health check (Wayland): a released/replaced
         // surface is never resized or presented on.
         self.enforce_wayland_health()?;
-        // Keep the Wayland subsurface's logical position/scale in step with the
-        // drawing area even when the physical size is unchanged (a pure layout
-        // shift), before the size short-circuit below.
+        // Keep the Wayland subsurface / X11 top-level window's logical
+        // position/scale in step with the drawing area even when the physical
+        // size is unchanged (a pure layout shift), before the size short-circuit
+        // below.
         self.sync_wayland_layout();
+        self.sync_x11_surface();
         let Some(presenter) = self.presenter.as_mut() else {
             return Ok(());
         };
@@ -420,7 +422,9 @@ impl GtkOverlayOwner {
 
 impl Drop for GtkOverlayOwner {
     fn drop(&mut self) {
-        // Guarantee ordering even if a hook did not fire: GPU first, then GTK.
+        // Guarantee ordering even if a hook did not fire: GPU first, then the
+        // native container surfaces, then GTK.
         self.release_gpu();
+        self.release_x11_surface();
     }
 }

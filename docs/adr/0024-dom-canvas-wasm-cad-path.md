@@ -1,5 +1,11 @@
 # ADR 0024：DOM-canvas CAD 路径（wasm/WebGL2 CAD 会话承载 X11/XWayland 与浏览器宿主）
 
+> **2026-12-15 增补（正文不重写）**：[ADR 0120](0120-x11-native-below-managed-top-level.md) 将
+> Linux 桌面宿主 X11/XWayland 改回 `native-below`（app-owned managed X11 顶层 CAD 窗口在透明
+> GTK/WebView 之下），并给出本机真实 GPU 截图证据（`docs/validation-x11-native-below-2026-12-15.md`）。
+> `dom-canvas` 继续作为 `app-web` 浏览器载体保留；本文关于 X11 桌面载体的选择与阶段表是
+> 2026-10-24..2026-12-15 的历史记录。
+
 - 状态：**Accepted（2026-10-23，用户授权方向变更）**；**代码未开始**——本轮只产出文档与本轮探针，
   **一行实现代码都没改**。分阶段状态见第 7 节（① 已在本轮完成，②–⑧ 全部「未实现」）。
 - 日期：2026-10-23。

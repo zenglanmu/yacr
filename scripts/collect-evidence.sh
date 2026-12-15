@@ -6,12 +6,12 @@
 # env-gated probe driver, captures screenshots and logs into a fresh timestamped
 # output directory, and records honest per-backend results in results.tsv.
 #
-# Both Linux pixel carriers are collected as REAL runs (ADR 0024):
-#   * `wayland`  -> `surfaceMode=native-below`: app-owned wl_subsurface below the
-#                   WebView, drawn by the host's own wgpu presenter;
-#   * `x11`      -> `surfaceMode=dom-canvas` (X11/XWayland): the wasm CAD session
-#                   inside the WebView draws into a DOM <canvas>. There is no
-#                   native CAD child window and no native CAD session.
+# Both Linux pixel carriers are collected as REAL runs with `surfaceMode=native-below`:
+#   * `wayland`  -> app-owned wl_subsurface below the WebView, drawn by the
+#                   host's own wgpu presenter;
+#   * `x11`      -> app-owned managed, undecorated top-level X11 CAD window
+#                   stacked immediately below the transparent GTK/WebView
+#                   toplevel, drawn by the host's own wgpu presenter on X11/XWayland.
 #
 # Screenshots of BOTH carriers come from the compositor's own ScreenCast stream
 # (`scripts/screencast-capture.py`, same-UID Mutter), because on this desktop the
@@ -27,8 +27,9 @@
 #
 # Refusals are classified from their stable marker line first; the exit code is
 # supporting evidence only:
-#   * `yacr: unsupported-runtime: webgl2` (exit code 6) - CURRENT: the
-#     `dom-canvas` carrier cannot draw because the WebView has no usable WebGL2;
+#   * `yacr: unsupported-runtime: webgl2` (exit code 6) - the `dom-canvas`
+#     browser carrier (and older X11 dom-canvas binaries) cannot draw without a
+#     usable WebGL2 context; retained for honest classification;
 #   * `yacr: unsupported-backend: x11` (exit code 4) - HISTORICAL (2026-10-22 ..
 #     2026-10-24): X11 was refused before GTK init. Not produced any more; the
 #     parser is kept so an old binary is still classified honestly instead of
@@ -84,7 +85,7 @@ Options:
   -h, --help                         Show this help.
 
 The runner runs as the invoking same-UID desktop user on a real display session.
-Both Linux carriers -- native Wayland (native-below) and X11/XWayland (dom-canvas)
+Both Linux carriers -- native Wayland (native-below) and X11/XWayland (native-below)
 -- are real runs; screenshots of both come from the same-UID Mutter ScreenCast
 stream.
 
@@ -315,7 +316,7 @@ if [[ "$dry_run" -eq 1 ]]; then
         echo "    env          : ${env_prefix[*]}"
         echo "    argv         : $binary --open $dwg --fonts-dir $fonts_dir"
         if [[ "$name" == "x11" ]]; then
-            echo "    surfaceMode  : dom-canvas (wasm CAD session in a DOM canvas; no native CAD child)"
+            echo "    surfaceMode  : native-below (app-owned managed top-level X11 CAD window below the transparent GTK/WebView toplevel)"
             echo "    screenshots  : $out_dir/x11/x11-frame.png (Mutter ScreenCast via $screencast)"
         else
             echo "    surfaceMode  : native-below (app-owned wl_subsurface under the WebView)"
@@ -689,11 +690,11 @@ run_backend() {
         if [[ -s "$dir/x11-frame.png" ]]; then
             screenshot="captured"
         fi
-        # Report whether the run's own log confirms the carrier it started on.
-        if grep -q 'surfaceMode=dom-canvas' "$run_log" 2>/dev/null; then
-            notes="$notes; surfaceMode=dom-canvas (carrier line observed); compositor frame (Mutter ScreenCast) of the full monitor; the X11 window has no native CAD child"
+        # Report whether the run's own log confirms the native X11 surface.
+        if grep -q 'bridge x11 presenter ready' "$run_log" 2>/dev/null; then
+            notes="$notes; surfaceMode=native-below (bridge x11 presenter ready observed); compositor frame (Mutter ScreenCast) of the full monitor; app-owned managed X11 CAD top-level below the transparent DOM toplevel"
         else
-            notes="$notes; surfaceMode=dom-canvas (carrier line NOT observed in run.log); compositor frame (Mutter ScreenCast) of the full monitor; the X11 window has no native CAD child"
+            notes="$notes; surfaceMode=native-below (bridge x11 presenter ready NOT observed in run.log); compositor frame (Mutter ScreenCast) of the full monitor; app-owned managed X11 CAD top-level below the transparent DOM toplevel"
         fi
         if [[ "$screenshot" != "captured" ]]; then
             notes="$notes; screenshot missing: ${capture_reason:-no frame written}"
@@ -787,7 +788,7 @@ timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "- Backends executed: ${ran_backends[*]:-<none>}"
     echo "- Backends skipped: ${skipped_backends[*]:-<none>}"
     echo "- Pixel carriers: wayland=native-below (native wgpu subsurface under the WebView);"
-    echo "  x11=dom-canvas (wasm CAD session drawing into a DOM canvas; no native CAD child)"
+    echo "  x11=native-below (native wgpu managed top-level X11 CAD window under the transparent DOM toplevel)"
     echo "- Lifecycle probe mode: $lifecycle"
     echo "- Build: $([[ "$do_build" -eq 1 ]] && echo 'frontend + cargo release' || echo 'skipped (--no-build)')"
     echo "- Stacking regression fixture (Wayland): $([[ "$stacking_regression" -eq 1 ]] && echo yes || echo no)"
@@ -842,11 +843,12 @@ timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "- Those frames are still whole-monitor compositor output and are not a"
     echo "  stacking/visual PASS; an independent image review is required."
     echo "- Classification is marker-first, exit code second:"
-    echo "  * \`$unsupported_runtime_marker\` + exit 6 = UNSUPPORTED_RUNTIME, the current"
-    echo "    dom-canvas refusal (the WebView has no usable WebGL2)."
+    echo "  * \`$unsupported_runtime_marker\` + exit 6 = UNSUPPORTED_RUNTIME, the"
+    echo "    dom-canvas browser/older-X11 refusal (the WebView has no usable WebGL2);"
+    echo "    current X11 starts on native-below instead."
     echo "  * \`$unsupported_backend_marker\` + exit 4 = UNSUPPORTED_BACKEND, the"
     echo "    HISTORICAL pre-GTK X11 refusal. It is no longer produced (X11 now starts on"
-    echo "    dom-canvas); the parser is kept so an old binary is classified, not misread."
+    echo "    native-below); the parser is kept so an old binary is classified, not misread."
     echo
     echo "## Authorization boundary"
     echo "- 2026-10-23 user decision: this environment permits privilege escalation,"

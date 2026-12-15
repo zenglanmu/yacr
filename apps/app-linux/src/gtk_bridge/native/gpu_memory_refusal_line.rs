@@ -140,6 +140,7 @@ pub(crate) fn panic_payload_message(payload: &(dyn std::any::Any + Send)) -> Str
 /// widget is realized/mapped with its own window and native classification may
 /// proceed; `Some(reason)` means "not ready yet" — the caller must **defer**
 /// (keep `AwaitingMap`/`Suspended`) and never turn this into a terminal failure.
+#[allow(dead_code)]
 pub(crate) fn pending_prerequisite(
     has_window: bool,
     realized: bool,
@@ -157,6 +158,7 @@ pub(crate) fn pending_prerequisite(
     None
 }
 /// Verified native X11 handles for the drawing area's own GdkWindow (B2).
+#[allow(dead_code)]
 pub(crate) struct NativeHandles {
     pub(crate) xid: core::ffi::c_ulong,
     pub(crate) display: NonNull<c_void>,
@@ -168,6 +170,7 @@ pub(crate) struct NativeHandles {
     _display: gdkx11::X11Display,
 }
 /// Outcome of probing the drawing area's native X window.
+#[allow(dead_code)]
 pub(crate) enum NativeStatus {
     /// A real native X child window is ready for a surface.
     Ready(NativeHandles),
@@ -182,6 +185,7 @@ pub(crate) enum NativeStatus {
 /// native problems (not an X11 window, wrong screen/backend, invalid handles)
 /// are [`NativeStatus::Fatal`]. `set_has_window` is not sufficient on its own.
 /// There is **no screen-0 fallback**.
+#[allow(dead_code)]
 pub(crate) fn classify_native(
     drawing_area: &gtk::DrawingArea,
     top_level: &gtk::ApplicationWindow,

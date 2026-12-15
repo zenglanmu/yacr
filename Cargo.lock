@@ -241,6 +241,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "webkit2gtk",
+ "x11",
  "zip",
 ]
 

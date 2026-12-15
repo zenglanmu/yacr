@@ -7,7 +7,7 @@ use super::*;
 /// supporting information (an evidence driver may override the process exit
 /// code). Keep the literal byte-for-byte stable.
 ///
-/// **Not emitted since ADR 0024 stage ④**: X11 starts the `dom-canvas` path. The
+/// **Not emitted**: X11 starts the `native-below` path again. The
 /// constant is retained as the recorded historical contract (exit code `4`) and
 /// is pinned by a unit test; evidence scripts that still classify on it must be
 /// updated by their owner rather than have the string changed here.
@@ -57,12 +57,12 @@ impl BackendRefusal {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SurfaceMode {
     /// The host's own wgpu presenter composites a native surface **below** the
-    /// WebView (Linux native Wayland, Windows).
+    /// WebView (Linux native Wayland, Linux X11/XWayland, Windows, Android, iOS).
     NativeBelow,
     /// The wasm CAD session inside the WebView draws into a DOM `<canvas>`
-    /// (X11/XWayland; the browser host shares this path). **No second native
-    /// surface exists**, so the native shell must not create a CAD session, a GTK
-    /// drawing area or a presenter (iron rule 8 / ADR 0024 D2).
+    /// (browser host). **No second native surface exists**, so the native shell
+    /// must not create a CAD session, a GTK drawing area or a presenter (iron
+    /// rule 8 / ADR 0024 D2).
     DomCanvas,
 }
 /// Wire value of [`SurfaceMode::NativeBelow`] (`cad_status.hostProfile.surfaceMode`).
@@ -105,15 +105,16 @@ impl ResolvedBackend {
         }
     }
 
-    /// The pixel carrier this backend runs (ADR 0024 D1).
+    /// The pixel carrier this backend runs.
     ///
-    /// Native Wayland keeps the native `wl_subsurface` below the WebView; X11
-    /// (and XWayland) has no native-surface arrangement since DOM-on-top, so it
-    /// runs the in-DOM `<canvas>` carrier instead.
+    /// Both native Wayland and X11/XWayland keep the native wgpu CAD surface
+    /// below the React WebView: Wayland uses an app-owned `wl_subsurface`, X11
+    /// an app-owned override-redirect top-level window stacked directly below
+    /// the transparent GTK toplevel. `dom-canvas` remains the browser/host
+    /// carrier but is no longer selected by the Linux X11 desktop host.
     pub fn surface_mode(self) -> SurfaceMode {
         match self {
-            ResolvedBackend::Wayland => SurfaceMode::NativeBelow,
-            ResolvedBackend::X11 => SurfaceMode::DomCanvas,
+            ResolvedBackend::Wayland | ResolvedBackend::X11 => SurfaceMode::NativeBelow,
         }
     }
 }
@@ -220,8 +221,8 @@ pub(crate) fn present(value: Option<&str>) -> bool {
 ///   precise error (no headless success).
 /// - [`BackendPolicy::Wayland`]: requires the native Wayland session; if it is
 ///   unavailable the call fails rather than silently falling back to X11.
-/// - [`BackendPolicy::X11`]: resolved as-is here; X11 selects the `dom-canvas`
-///   carrier ([`SurfaceMode::DomCanvas`], ADR 0024), not a refusal.
+/// - [`BackendPolicy::X11`]: resolved as-is here; X11 selects the
+///   `native-below` carrier, not a refusal.
 pub fn resolve_backend(
     policy: BackendPolicy,
     wayland_display: Option<&str>,

@@ -17,13 +17,11 @@
 //!   `wl_surface` + `wl_subsurface`** (the app-owned region) and hands *that* to
 //!   the renderer. The GDK surface is never used for Vulkan, never committed by
 //!   the host, and never placed above the child.
-//! - **X11** (`classify_native`): a windowed `GtkDrawingArea` with its own native
-//!   X child window. This path is **NOT on the production path** and is not even
-//!   installed on X11: `backend::prepare_backend` resolves X11/XWayland to
-//!   `surfaceMode=dom-canvas` (ADR 0024), and `host::init` skips the whole bridge
-//!   there, so this code is unreachable at runtime. It is retained, and
-//!   unit-tested, pending an explicit cleanup decision — never as X11 capability
-//!   evidence, and never as a fallback for a failed canvas.
+//! - **X11** (`x11_surface`): an app-owned managed, undecorated top-level X11
+//!   window stacked immediately below the transparent GTK/WebView toplevel. The
+//!   drawing area is a pure non-native layout rectangle on both backends; the
+//!   separate top-level is required because X11 sibling child windows cannot
+//!   alpha-composite with each other.
 //!
 //! Threading/lifetime:
 //! - [`GtkOverlayOwner`] is `!Send`/`!Sync` (`PhantomData<Rc<()>>`): it is created,
@@ -54,14 +52,13 @@ mod owner;
 mod pinch;
 mod present;
 mod stacking_regression;
+mod x11_surface;
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) use capture::full_capture_png;
 pub(crate) use native::wayland_aligned_buffer_size;
-
-use native::NativeHandles;
 
 // Unchanged external surface (`crate::gtk_bridge::…` still resolves).
 pub use native::{reparent_webview, sync_webview_size};
@@ -118,15 +115,16 @@ pub struct GtkOverlayOwner {
     /// Incremented on every successful GPU (re-)init; used to discard stale
     /// layout metrics from an older generation.
     generation: u64,
-    /// Verified native handles + retained GDK refs (B2), kept alive while the
-    /// surface exists so the XID/display cannot be invalidated underneath it.
-    native: Option<NativeHandles>,
     /// Wayland path: the app-owned child `wl_surface`/`wl_subsurface` over the
     /// borrowed GDK toplevel surface, retained for the owner's lifetime so the
     /// bound globals are not re-discovered on every generation. The child is
     /// (re)created per generation in `try_init_gpu_wayland` and released in
     /// [`Self::release_gpu`].
     wayland: Option<WaylandSurface>,
+    /// X11 path: the app-owned override-redirect top-level CAD window stacked
+    /// directly below the transparent WebView toplevel (compositor blends the
+    /// two top-levels; child siblings cannot alpha-composite on X11).
+    x11_surface: Option<Rc<crate::gtk_bridge::x11_surface::X11Surface>>,
     /// Last "not ready yet" reason, so a deferral is logged once per change and
     /// never becomes a terminal failure.
     pending_reason: Option<String>,
@@ -232,6 +230,12 @@ pub fn install(
     gpu_time: GpuTimeConfig,
 ) -> Result<GtkOverlayOwner, String> {
     GtkOverlayOwner::install(window, label, gpu_time)
+}
+
+/// Hide the app-owned X11 CAD top-level window immediately (owner minimized or
+/// zero-sized). No-op on Wayland or before the X11 surface exists.
+pub(crate) fn hide_x11_surface() {
+    x11_surface::hide_live();
 }
 
 /// Register the GTK unrealize hooks that release the GPU before the native

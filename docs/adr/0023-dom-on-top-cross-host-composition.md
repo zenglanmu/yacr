@@ -1,5 +1,10 @@
 # ADR 0023：全客户端统一的 DOM-on-Top 合成模型（wgpu CAD 原生表面在下，DOM/WebView 在上）
 
+> **2026-12-15 增补（正文不重写）**：[ADR 0120](0120-x11-native-below-managed-top-level.md) 将
+> Linux 桌面 X11/XWayland 改回 `native-below`：CAD 表面是受管、无装饰的顶层 X11 窗口，紧邻放在
+> 透明 GTK/WebView 顶层之下（由合成器混合两个顶层窗口）。本文的输入单漏斗、单 presenter、
+> 无整幅回读与 DOM-on-top 方向不变；`dom-canvas` 保留给 Web 浏览器宿主。
+
 - 状态：**Accepted（2026-10-23）**。实施已落地（WP1–WP4 已提交），本文是这批工作的架构决策与
   失效条款权威；证据边界见第 11 节。
 - 日期：2026-10-23。

@@ -83,7 +83,10 @@ pub(super) fn begin_frame(
         .unwrap_or(tauri::PhysicalSize::new(0, 0));
 
     if minimized || size.width == 0 || size.height == 0 {
-        // Zero/occluded surface: pause instead of reconfiguring to zero.
+        // Zero/occluded surface: pause instead of reconfiguring to zero. The
+        // X11 CAD window is an independent managed top-level; hide it while the
+        // owner is not viewable so it cannot float on the desktop.
+        crate::gtk_bridge::hide_x11_surface();
         if !state.shell.paused {
             eprintln!(
                 "[probe] paused (minimized={minimized}) size={}x{}",

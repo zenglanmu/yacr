@@ -271,6 +271,32 @@ fn deferral_is_logged_once_per_reason_change() {
 }
 
 #[test]
+fn x11_cad_window_is_managed_undecorated_and_restacked_below_owner() {
+    // X11 native-below contract: override-redirect windows are composited by
+    // Mutter above managed windows, so the CAD window must be a managed,
+    // undecorated, non-focusable top-level re-stacked immediately below the
+    // owner's root ancestor every sync.
+    let source = include_str!("x11_surface.rs");
+    assert!(source.contains("attrs.override_redirect = xlib::False;"));
+    assert!(source.contains("_MOTIF_WM_HINTS"));
+    assert!(source.contains("_NET_WM_STATE_SKIP_TASKBAR"));
+    assert!(source.contains("changes.stack_mode = xlib::Below;"));
+    assert!(source.contains("fn restack_below_owner"));
+    assert!(source.contains("wm_hints.input = xlib::False;"));
+}
+
+#[test]
+fn x11_webview_clears_transparent_child_window_before_webkit_draw() {
+    // A depth-32 X11 WebKit child painted with OVER accumulates alpha on every
+    // repaint (rgba .55 panel: 140 -> 232 -> 255). The X11 webview draw hook
+    // must clear with Operator::Source first; Wayland keeps its surface path.
+    let source = include_str!("native/reparent_webview.rs");
+    assert!(source.contains("gdk::cairo::Operator::Source"));
+    assert!(source.contains("is_wayland_display(&widget.display())"));
+    assert!(source.contains("connect_draw"));
+}
+
+#[test]
 fn wayland_buffer_scale_is_at_least_one() {
     // GTK3 only reports integer scale; a degenerate 0/negative factor must
     // never reach the child surface (`wl_surface.set_buffer_scale` requires

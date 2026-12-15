@@ -1,0 +1,21 @@
+### stacking-regression run excerpt (YACR_PROBE_STACKING=1 + YACR_PROBE_EVIDENCE=1)
+[probe] display backend policy=X11 resolved=X11 source=from environment
+[probe] startup drawing: fixtures/dwg/synthetic-four-lines.dwg
+[probe] top-level X11 XID (Xlib) = 0xc00003 visual=0x0
+[dom-on-top] parent GTK clear=transparent opaque_region=none-on-draw app_paintable=true rgba_visual_available=true composite=NOT_VERIFIED
+[dom-on-top] x11 arrangement=pending CAD top-level not created yet composite=NOT_VERIFIED
+[probe] bridge x11 surface: cad_xid=0xc00032 owner_xid=0xc00003 override_redirect=false managed=true undecorated=true placement=top-level-below-owner
+[dom-on-top] x11 arrangement=established-native-top-level-below-dom web_xid=0xc00020 cad_xid=0xc00032 owner_xid=0xc00003 cad_viewable=true cad_immediately_below_owner=true alpha_pixels=NOT_VERIFIED composite=NOT_VERIFIED
+[probe] bridge x11 presenter ready generation=1 backend=vulkan adapter=Quadro P620 device_type=discrete_gpu present_mode=Immediate configure_us=9903
+[probe] DOM diag #1: {"selects":0,"commandBar":null,"dpr":1,"errors":[],"wasmBinding":"undefined","title":"DOM 与原生 CAD 叠加探针","href":"tauri://localhost","counts":{"contextmenu":0,"mousemove":0,"mousedown":0,"click":0,"keydown":0,"wheel":0,"pointermove":0,"pointerdown":0,"mouseup":0},"inputs":0,"canvasBacking":null,"ribbon":null,"canvas":null,"viewport":[960,600],"bodyTextLen":293,"readyState":"complete","root":{"background":"rgba(0, 0, 0, 0)","visibility":"visible","color":"rgb(23, 32, 43)","children":1,"rect":[0,0,960,600],"display":"block","htmlLen":1064,"opacity":"1"},"main":{"htmlLen":999,"visibility":"visible","children":3,"color":"rgb(23, 32, 43)","display":"flex","rect":[0,0,960,600],"background":"rgba(0, 0, 0, 0)","opacity":"1"},"buttons":2}
+[probe] evidence step: synthetic input (eval; NOT a real mouse) -> ok
+[probe] input kind=pointer_down seq=2 accepted=true marker=0.062 terminal=false reason=None x=Some(60.0) y=Some(24.0) dx=None dy=None width=None
+[probe] input kind=pointer_move seq=3 accepted=true marker=0.354 terminal=false reason=None x=Some(340.0) y=Some(24.0) dx=None dy=None width=None
+[probe] input kind=pointer_up seq=4 accepted=true marker=0.396 terminal=true reason=None x=Some(380.0) y=Some(24.0) dx=None dy=None width=None
+[probe] input kind=wheel seq=5 accepted=true marker=0.196 terminal=false reason=None x=Some(220.0) y=Some(24.0) dx=Some(0.0) dy=Some(240.0) width=None
+[probe] input kind=pointer_move seq=6 accepted=true marker=0.326 terminal=false reason=None x=Some(240.0) y=Some(172.0) dx=None dy=None width=None
+[probe] input kind=pointer_move seq=7 accepted=true marker=0.186 terminal=false reason=None x=Some(480.0) y=Some(172.0) dx=None dy=None width=None
+[probe] DOM diag #2: {"title":"DOM 与原生 CAD 叠加探针","readyState":"complete","bodyTextLen":335,"canvasBacking":null,"main":{"opacity":"1","visibility":"visible","background":"rgba(0, 0, 0, 0)","children":4,"color":"rgb(23, 32, 43)","rect":[0,0,960,600],"htmlLen":1192,"display":"flex"},"counts":{"mousedown":0,"contextmenu":0,"click":0,"wheel":1,"mouseup":0,"pointerdown":1,"keydown":0,"pointermove":4,"mousemove":0},"wasmBinding":"undefined","inputs":0,"canvas":null,"viewport":[960,600],"buttons":3,"href":"tauri://localhost","dpr":1,"selects":0,"root":{"display":"block","htmlLen":1258,"opacity":"1","color":"rgb(23, 32, 43)","rect":[0,0,960,600],"background":"rgba(0, 0, 0, 0)","children":1,"visibility":"visible"},"commandBar":null,"errors":[],"ribbon":null}
+[probe] input kind=pointer_move seq=8 accepted=true marker=0.026 terminal=false reason=None x=Some(720.0) y=Some(172.0) dx=None dy=None width=None
+[probe] run event: ExitRequested
+[probe] run event: Exit

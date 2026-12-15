@@ -7,11 +7,12 @@ These are text/behavior contracts for two dev scripts:
   (same UID, no session unlock, no portal permission change, no faking real-session
   evidence with a virtual/headless display, no software rendering reported as a real
   GPU) and must never use the app's fake marker mode. Both Linux pixel carriers are
-  real runs as of ADR 0024: X11/XWayland starts on ``surfaceMode=dom-canvas`` and is
-  captured through the same-UID Mutter ScreenCast stream as native Wayland. It must
-  also be honest: a missing build, launch, refusal or screenshot is recorded as a
-  failure/skip/missing with a reason, never as an empty success.
-* The refusal vocabulary is marker-first, exit code second: the current
+  real `native-below` runs: X11/XWayland uses an app-owned managed top-level X11 CAD
+  window below the transparent DOM toplevel, captured through the same-UID Mutter
+  ScreenCast stream as native Wayland. It must also be honest: a missing build,
+  launch, refusal or screenshot is recorded as a failure/skip/missing with a reason,
+  never as an empty success.
+* The refusal vocabulary is marker-first, exit code second: the retained
   ``yacr: unsupported-runtime: webgl2`` (exit 6, ``dom-canvas`` has no WebGL2) and
   the historical ``yacr: unsupported-backend: x11`` (exit 4, no longer produced).
 * ``scripts/screencast-capture.py`` is the ScreenCast helper and must drive the
@@ -134,11 +135,13 @@ class CollectEvidenceScriptContracts(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.text)
 
-    def test_x11_is_a_real_run_on_the_dom_canvas_carrier(self) -> None:
-        # ADR 0024 stage 4: X11/XWayland starts on `surfaceMode=dom-canvas`; the
-        # old pre-GTK refusal is not produced any more.
+    def test_x11_is_a_real_run_on_the_native_below_carrier(self) -> None:
+        # X11/XWayland starts on `surfaceMode=native-below` (managed top-level CAD
+        # window below the transparent DOM toplevel); the old pre-GTK refusal is
+        # not produced any more.
         self.assertIn("GDK_BACKEND=x11", self.text)
-        self.assertIn("surfaceMode=dom-canvas", self.text)
+        self.assertIn("native-below", self.text)
+        self.assertIn("bridge x11 presenter ready", self.text)
         # It is one of the real candidates and goes through the same launch path.
         self.assertIn("auto|both) candidates=(x11 wayland) ;;", self.text)
         self.assertIn('run_backend "$name" "production"', self.text)
@@ -332,7 +335,7 @@ class CollectEvidenceScriptContracts(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("backend mode   : x11", result.stdout)
-        self.assertIn("dom-canvas", result.stdout)
+        self.assertIn("native-below", result.stdout)
         self.assertIn("x11-frame.png", result.stdout)
         self.assertNotIn("UNSUPPORTED_BACKEND", result.stdout)
         self.assertNotIn("UNSUPPORTED_RUNTIME", result.stdout)

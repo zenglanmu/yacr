@@ -7,10 +7,9 @@
 //! Two jobs remain:
 //! - [`establish`] reports what the compositor-facing arrangement actually is,
 //!   for the opt-in regression fixture (`crate::stacking_regression::enabled()`):
-//!   the Wayland child ownership/alpha facts, and — on the **retained but
-//!   unreachable** X11 path — whether two distinct native siblings could be
-//!   ordered WebView-above-CAD. It can report `Unsupported`; it never asserts
-//!   compositing success.
+//!   the Wayland child ownership/alpha facts, and on X11 the managed CAD
+//!   top-level's root stacking relation to the owner frame (stacked immediately
+//!   below). It can report `Unsupported`; it never asserts compositing success.
 //! - [`child_created`] / [`note_present`] / [`note_parent_commit`] record the
 //!   desync ordering across a surface generation rebuild: the stacking request is
 //!   parent-relative double-buffered state, so it only takes effect on the next
@@ -18,16 +17,13 @@
 //!   first parent commit after a (re)created child makes a lost `place_below`
 //!   replay or an inverted first-frame order visible as a number.
 //!
-//! **X11 is NOT on the production path:** it runs `surfaceMode=dom-canvas` (ADR
-//! 0024) and installs no bridge at all, so the native-child/restack branch below
-//! is unreachable. It is retained (and unit-tested) pending an explicit cleanup
-//! decision; it is not evidence of X11 capability and never a canvas fallback.
+//! **X11 is a native-below production path again:** the CAD surface is a
+//! managed undecorated top-level window stacked below the transparent owner
+//! frame (see `x11_surface.rs`), not a child sibling inside the GTK toplevel.
 
 use std::cell::RefCell;
-use std::ffi::{c_int, c_uint, c_ulong, c_void};
 use std::time::Instant;
 
-use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
 
 thread_local! {
@@ -135,141 +131,50 @@ pub(super) fn establish(widget: &gtk::Widget, parent: &gtk::Widget) {
         }
         return;
     }
-    // unreachable_since_dom_on_top: X11 runs `dom-canvas` and installs no bridge,
-    // so this branch cannot run in the shipped host. It is kept for an explicit
-    // cleanup decision and is exercised only by unit tests (the pure `above`
-    // ordering helper below).
+    // X11 native-below is two top-level windows: the managed CAD window is
+    // stacked immediately below the owner's root-level frame; the WebView is
+    // the transparent GDK toplevel above it. This reports the observed native
+    // relation only; whether the compositor blends the pixels stays NOT_VERIFIED.
     let Some(overlay) = parent.downcast_ref::<gtk::Overlay>() else {
         report("x11 Unsupported: WebView parent is not the intended GTK overlay".into());
         return;
     };
-    let Some(cad) = overlay
-        .children()
-        .into_iter()
-        .find_map(|child| child.downcast::<gtk::DrawingArea>().ok())
-    else {
-        report("x11 Unsupported: no CAD sibling in GTK overlay".into());
+    let _ = overlay;
+    let Some(web) = widget.window() else {
+        report("x11 arrangement=pending WebView GdkWindow not realized".into());
         return;
     };
-    if !widget.is_realized() || !cad.is_realized() {
-        report("x11 arrangement=pending unrealized widgets composite=NOT_VERIFIED".into());
+    let Ok(web_x) = web.clone().downcast::<gdkx11::X11Window>() else {
+        report("x11 Unsupported: WebView GdkWindow is not X11".into());
         return;
-    }
-    if !widget.has_window() {
-        report(
-            "x11 Unsupported: WebView does not own a GdkWindow (shared ancestor cannot be promoted)"
-                .into(),
-        );
-        return;
-    }
-    let (Some(web), Some(cad)) = (widget.window(), cad.window()) else {
-        report("x11 arrangement=pending missing GdkWindow composite=NOT_VERIFIED".into());
-        return;
-    };
-    // Promote only the existing valid WebKit-owned GdkWindow. Never fabricate a
-    // window or move WebKit back into wry's now-orphaned container.
-    if web == cad || unsafe { gdk::ffi::gdk_window_ensure_native(web.to_glib_none().0) } == 0 {
-        report("x11 Unsupported: distinct native WebView sibling cannot be established".into());
-        return;
-    }
-    let (Ok(web_x), Ok(cad_x), Ok(display)) = (
-        web.clone().downcast::<gdkx11::X11Window>(),
-        cad.clone().downcast::<gdkx11::X11Window>(),
-        web.display().downcast::<gdkx11::X11Display>(),
-    ) else {
-        report("x11 Unsupported: native identities are not X11".into());
-        return;
-    };
-    // SAFETY: borrowed live GDK X11 display, used only on the GTK owner thread.
-    let raw = unsafe {
-        gdkx11::ffi::gdk_x11_display_get_xdisplay(display.to_glib_none().0).cast::<c_void>()
     };
     let web_id = web_x.xid();
-    let cad_id = cad_x.xid();
-    let (Some((web_parent, _)), Some((cad_parent, _))) =
-        (query_tree(raw, web_id), query_tree(raw, cad_id))
-    else {
-        report("x11 Unsupported: XQueryTree could not inspect native parents".into());
+    let Some(live) = crate::gtk_bridge::x11_surface::live_arrangement() else {
+        report(
+            "x11 arrangement=pending CAD top-level not created yet composite=NOT_VERIFIED".into(),
+        );
         return;
     };
-    let visuals = format!(
-        "web_xid={web_id:#x} web_parent={web_parent:#x} web_native={} web_depth={} web_visual={:?} cad_xid={cad_id:#x} cad_parent={cad_parent:#x} cad_native={} cad_depth={} cad_visual={:?}",
-        web.has_native(), web.visual().depth(), web.visual().visual_type(),
-        cad.has_native(), cad.visual().depth(), cad.visual().visual_type(),
-    );
-    if web_parent != cad_parent || web_id == cad_id {
-        report(format!(
-            "x11 Unsupported: native windows are not distinct siblings {visuals}"
-        ));
-        return;
-    }
-    // This changes native stacking, not just GtkOverlay/CSS child order.
-    web.restack(Some(&cad), true);
-    let established =
-        query_tree(raw, web_parent).is_some_and(|(_, children)| above(&children, web_id, cad_id));
     report(format!(
-        "x11 arrangement={} {visuals} alpha_pixels=NOT_VERIFIED composite=NOT_VERIFIED",
-        if established {
-            "established-native-siblings-web-above-cad"
+        "x11 arrangement={} web_xid={web_id:#x} cad_xid={:#x} owner_xid={:#x} cad_viewable={} cad_immediately_below_owner={} alpha_pixels=NOT_VERIFIED composite=NOT_VERIFIED",
+        if live.immediately_below_owner {
+            "established-native-top-level-below-dom"
         } else {
-            "Unsupported-native-stacking-not-established"
+            "Unsupported-native-top-level-stacking-not-established"
         },
+        live.cad_xid,
+        live.owner_xid,
+        live.viewable,
+        live.immediately_below_owner,
     ));
 }
 
-fn above(children: &[c_ulong], web: c_ulong, cad: c_ulong) -> bool {
+#[cfg(test)]
+fn above(children: &[u64], web: u64, cad: u64) -> bool {
     matches!(
         (children.iter().position(|id| *id == web), children.iter().position(|id| *id == cad)),
         (Some(web), Some(cad)) if web > cad
     )
-}
-
-#[link(name = "X11")]
-extern "C" {
-    fn XQueryTree(
-        display: *mut c_void,
-        window: c_ulong,
-        root: *mut c_ulong,
-        parent: *mut c_ulong,
-        children: *mut *mut c_ulong,
-        count: *mut c_uint,
-    ) -> c_int;
-    fn XFree(data: *mut c_void) -> c_int;
-}
-
-fn query_tree(display: *mut c_void, window: c_ulong) -> Option<(c_ulong, Vec<c_ulong>)> {
-    if display.is_null() || window == 0 {
-        return None;
-    }
-    let (mut root, mut parent, mut count) = (0, 0, 0);
-    let mut children = std::ptr::null_mut();
-    // SAFETY: live GDK-owned display/window; Xlib initializes the output slots.
-    let ok = unsafe {
-        XQueryTree(
-            display,
-            window,
-            &mut root,
-            &mut parent,
-            &mut children,
-            &mut count,
-        )
-    };
-    let result = if ok == 0 {
-        None
-    } else if children.is_null() {
-        Some((parent, Vec::new()))
-    } else {
-        // SAFETY: XQueryTree returns count entries, copied before XFree.
-        Some((
-            parent,
-            unsafe { std::slice::from_raw_parts(children, count as usize) }.to_vec(),
-        ))
-    };
-    if !children.is_null() {
-        // SAFETY: this allocation came from XQueryTree and is freed exactly once.
-        unsafe { XFree(children.cast()) };
-    }
-    result
 }
 
 #[cfg(test)]
@@ -277,10 +182,9 @@ mod tests {
     use super::above;
 
     #[test]
-    fn x11_native_stacking_option_is_unreachable_since_dom_on_top() {
-        // unreachable_since_dom_on_top: the helper is pure, but the branch that
-        // calls it never runs on X11 (dom-canvas installs no bridge). This test
-        // pins the comparison rule, not an X11 capability.
+    fn x11_root_stacking_order_helper_compares_positions() {
+        // Pure helper: higher index in XQueryTree's bottom-to-top child list is
+        // above. This pins the comparison rule, not a compositing capability.
         assert!(above(&[10, 20], 20, 10));
         assert!(!above(&[10, 20], 10, 20));
         assert!(!above(&[10], 10, 10));

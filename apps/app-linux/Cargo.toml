@@ -58,6 +58,9 @@ cad-kernel-manifold.workspace = true
 gtk.workspace = true
 gdk.workspace = true
 gdkx11.workspace = true
+# Raw Xlib for the X11 native-below carrier: an app-owned override-redirect
+# CAD toplevel window stacked directly below the transparent GTK WebView.
+x11 = { version = "2.21", default-features = false, features = ["xlib"] }
 # WebKitGTK's own `WebView::snapshot` for the UI half of `cad_capture_full`:
 # it renders the WebView into a cairo surface without a system screenshot. The
 # crate is the same 2.0 version Tauri/wry already link.

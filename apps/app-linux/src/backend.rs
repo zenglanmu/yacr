@@ -15,11 +15,12 @@
 //! - unsupported or ambiguous values (unknown names, `broadway`, an ordered
 //!   `wayland,x11` list, empty) → a hard error, never a silent fallback.
 //!
-//! **X11/XWayland selects the `dom-canvas` carrier (ADR 0024 stage ④,
-//! 2026-10-24):** the native-surface arrangement is native-Wayland only, so X11
-//! runs the wasm CAD session inside the WebView and draws it into a DOM
-//! `<canvas>` ([`SurfaceMode::DomCanvas`]). This module still decides the backend
-//! once, before GTK; it no longer refuses X11.
+//! **X11/XWayland selects the `native-below` carrier:** the native wgpu CAD
+//! surface is an app-owned managed top-level X11 window stacked below the
+//! transparent GTK/React toplevel (see `gtk_bridge/x11_surface.rs`), so both
+//! supported Linux backends use [`SurfaceMode::NativeBelow`]. This module still
+//! decides the backend once, before GTK; it no longer refuses X11. (`dom-canvas`
+//! remains the browser carrier used by `app-web`.)
 //!
 //! **Historical contract (kept, not reused).** Between 2026-10-22 and 2026-10-24
 //! X11/XWayland was refused here with [`UNSUPPORTED_BACKEND_MARKER`] and
@@ -202,15 +203,15 @@ mod tests {
     }
 
     #[test]
-    fn explicit_x11_resolves_to_the_dom_canvas_carrier() {
-        // X11/XWayland is a supported backend again, but it is a different
-        // **carrier**, not the native-surface arrangement: the plan names
-        // `dom-canvas` (ADR 0024 D1/D4) instead of being refused.
+    fn explicit_x11_resolves_to_the_native_below_carrier() {
+        // X11/XWayland keeps the native wgpu CAD surface below the React DOM
+        // (app-owned top-level X11 window stacked below the transparent GTK
+        // toplevel), matching the Wayland `native-below` carrier.
         let plan =
             resolve_backend(BackendPolicy::X11, None, None, None).expect("explicit X11 resolves");
         assert_eq!(plan.resolved, ResolvedBackend::X11);
         assert!(!plan.exports_gdk_backend);
-        assert_eq!(plan.surface_mode(), SurfaceMode::DomCanvas);
+        assert_eq!(plan.surface_mode(), SurfaceMode::NativeBelow);
     }
 
     #[test]
@@ -239,8 +240,8 @@ mod tests {
         let x11 =
             resolve_backend(BackendPolicy::Auto, None, None, Some(":0")).expect("X11 session");
         assert_eq!(x11.resolved, ResolvedBackend::X11);
-        assert_eq!(x11.surface_mode(), SurfaceMode::DomCanvas);
-        assert_eq!(x11.surface_mode().wire_name(), "dom-canvas");
+        assert_eq!(x11.surface_mode(), SurfaceMode::NativeBelow);
+        assert_eq!(x11.surface_mode().wire_name(), "native-below");
 
         // Unknown policy value → explicit refusal (`Invalid`, caller exits 2).
         let unknown = parse_backend_policy(Some("broadway"))
@@ -270,12 +271,12 @@ mod tests {
 
     #[test]
     fn x11_is_no_longer_refused_but_the_historical_contract_is_intact() {
-        // Behaviour since ADR 0024 stage ④: X11 starts, on `dom-canvas`. The
+        // Behaviour: X11 starts on `native-below` (native wgpu below DOM). The
         // historical refusal is *not* produced by any resolution path.
         for policy in [BackendPolicy::X11, BackendPolicy::Auto] {
             let plan = resolve_backend(policy, None, None, Some(":0"))
                 .expect("X11 resolves instead of being refused");
-            assert_eq!(plan.surface_mode(), SurfaceMode::DomCanvas);
+            assert_eq!(plan.surface_mode(), SurfaceMode::NativeBelow);
         }
         // The recorded exit-code-4 contract stays byte-stable and documented.
         assert_eq!(UNSUPPORTED_BACKEND_MARKER, "yacr: unsupported-backend: x11");

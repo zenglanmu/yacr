@@ -33,6 +33,22 @@ pub fn reparent_webview(webview: &tauri::Webview, label: &str) -> tauri::Result<
         widget.set_hexpand(true);
         widget.set_vexpand(true);
         widget.set_app_paintable(true);
+        if !is_wayland_display(&widget.display()) {
+            // X11 depth-32 WebKit child window: GTK's default background clear
+            // overlays alpha with OVER, so a semi-transparent DOM pixel
+            // accumulates alpha across repaints (observed: rgba .55 panel
+            // 140 -> 232 -> 255). Clear the drawable to transparent with
+            // Operator::Source before WebKit paints its content, the same
+            // policy the GDK toplevel uses above.
+            widget.connect_draw(|_, context| {
+                context.save().ok();
+                context.set_operator(gdk::cairo::Operator::Source);
+                context.set_source_rgba(0.0, 0.0, 0.0, 0.0);
+                context.paint().ok();
+                context.restore().ok();
+                gtk::glib::Propagation::Proceed
+            });
+        }
         // Clone the overlay out of the registry first: never hold the RefCell
         // borrow while calling GTK (which can re-enter signals).
         let overlay = OVERLAYS.with(|map| map.borrow().get(&label).cloned());
@@ -363,12 +379,15 @@ pub(crate) fn emit_webview_state(origin: &str, body: String) {
 /// GDK window's shared toplevel surface is left untouched.
 pub(crate) fn apply_input_passthrough(overlay: &gtk::Overlay, drawing_area: &gtk::DrawingArea) {
     overlay.set_overlay_pass_through(drawing_area, true);
+    // The drawing area is a pure non-native layout rectangle on both carriers
+    // (Wayland app-owned subsurface; X11 app-owned separate top-level window
+    // below the GTK window). Never touch the GDK toplevel's input region: that
+    // would make the whole WebView click-through. The native CAD window sits
+    // below the GTK top-level, which owns all input.
+    if !drawing_area.has_window() {
+        return;
+    }
     if is_wayland_display(&drawing_area.display()) {
-        // Never touch the GDK window input region on Wayland: the drawing area is
-        // a non-native child sharing the GDK toplevel `wl_surface`, so an
-        // `input_shape_combine_region` here would make the entire window
-        // click-through. The child surface's own empty input region is what
-        // routes CAD-region input to the DOM surfaces below.
         return;
     }
     if let Some(win) = drawing_area.window() {
