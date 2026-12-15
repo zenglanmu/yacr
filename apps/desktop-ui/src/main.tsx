@@ -11,6 +11,8 @@ import './style.css';
 // ceiling; it loads *after* `mobile.css`, so override order is unchanged.
 import './mobile.css';
 import './mobile-commandbar.css';
+// AI agent sidebar styles; scoped under `.agent-*` so it does not touch the CAD chrome.
+import './agent/agent.css';
 import { StackingRegression } from './stacking-regression/Probe.tsx';
 import { isStackingRegression } from './stacking-regression/state.ts';
 import { installGlobalErrorCapture } from './errors/install-global-capture.ts';

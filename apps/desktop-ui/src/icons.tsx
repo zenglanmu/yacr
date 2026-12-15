@@ -325,6 +325,9 @@ const P = {
   // `erase` (a rubber with a baseline) at the row's 16px.
   pencil: <><path d="M16.5 3.5a2.4 2.4 0 0 1 3.4 0l.6.6a2.4 2.4 0 0 1 0 3.4L7.6 20.3 3 21l.7-4.6z" /><path d="M14.6 5.4 18.6 9.4" /></>,
   trash: <><path d="M4 7h16" /><path d="M9.5 4.4h5" /><path d="M6.5 7l.9 12.2a1.8 1.8 0 0 0 1.8 1.7h5.6a1.8 1.8 0 0 0 1.8-1.7L17.5 7" /><path d="M10.2 11v6M13.8 11v6" /></>,
+  // AI agent: one large four-point spark plus two small sparks, the conventional
+  // "assistant/generate" mark without borrowing a third-party product glyph.
+  sparkles: <><path d="M11 3.5 12.7 8.3 17.5 10 12.7 11.7 11 16.5 9.3 11.7 4.5 10 9.3 8.3z" /><path d="M18.5 14.5 19.3 16.7 21.5 17.5 19.3 18.3 18.5 20.5 17.7 18.3 15.5 17.5 17.7 16.7z" /><path d="M5.2 15.2 5.8 16.9 7.5 17.5 5.8 18.1 5.2 19.8 4.6 18.1 2.9 17.5 4.6 16.9z" /></>,
 };
 
 /** Every icon the chrome can draw, derived from the name map above. */

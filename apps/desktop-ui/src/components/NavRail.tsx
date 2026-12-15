@@ -28,6 +28,7 @@ import type { IconName } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { commandById } from '../commands/commands.ts';
 import { palettesOffered } from '../cad/surface.ts';
+import { toggleAgentPanel, useAgentPanelOpen } from '../agent/panel.ts';
 
 const NAV_ITEMS = ['FIT', 'ZOOMIN', 'ZOOMOUT', 'PAN', 'ORBIT'];
 
@@ -43,6 +44,7 @@ export function NavRail({ open }: NavRailProps) {
   if (!open) return null;
   const palettes = palettesOffered(shell);
   const viewer = shell.viewerMode;
+  const agentOpen = useAgentPanelOpen();
   const navItems = viewer ? ['FIT', 'ZOOMIN', 'ZOOMOUT'] : NAV_ITEMS;
   return (
     <div className="navrail" role="toolbar" aria-label={t('shell.nav')}>
@@ -63,6 +65,18 @@ export function NavRail({ open }: NavRailProps) {
           </button>
         );
       })}
+      {!viewer ? (
+        <button
+          type="button"
+          className={['navrail__button', agentOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+          aria-label={t('agent.toggle')}
+          title={t('agent.toggle')}
+          aria-pressed={agentOpen}
+          onClick={toggleAgentPanel}
+        >
+          <Icon name="sparkles" size={18} />
+        </button>
+      ) : null}
       {palettes ? (
         <>
           <div className="navrail__rule" aria-hidden="true" />

@@ -34,6 +34,7 @@ npm run dev     # http://127.0.0.1:1420
 | `src/fonts/` | 字体报告投影：严格 `cad_fonts` 解析（不把坏载荷折成空成功）、loaded/failed/unresolved 只读分组与 `FONTS` 本地选择器 |
 | `src/popup/` | 弹窗状态、布局度量与文字编辑接线 |
 | `src/options/` | 选项模型 |
+| `src/agent/` | AI Agent 侧栏：pi-ai 客户端/会话、域工具与技能注册（渐进披露）、CAD 异步驱动、模型设置与 dsh 路由发现、聊天/设置 React 组件与样式 |
 | `src/plugin-api/` | 二次开发 API 的宿主侧适配：校验 `cad_api_status`、组装 `@yacr/plugin-api` 客户端、按名拒绝未实现的 wire 操作；自身不持有语义 |
 | `src/theme/` | 主题：`data-theme` 唯一写入、首帧缓存（`yacr.theme`）、跟随宿主 `cad_status.theme` 的 hook 与 `cad_set_setting` 写入 |
 | `src/components/` | 区域组件与共享控件（TSX） |
