@@ -180,11 +180,18 @@
 //!   app-web` — a real session, no GPU, no DOM.
 
 #![allow(unused_imports, unused_macros)]
+#![recursion_limit = "256"]
 /// Named memory budgets (ADR 0025), applied by the production session.
 ///
 /// Target-independent (no `web-sys`, no `wgpu`, no CAD type) so its arithmetic is
 /// unit-tested on the host, not only observable as a dead module in a browser.
 pub mod budget;
+
+/// The browser **read-only viewer** (the deployed `viewer` feature).
+#[cfg(feature = "viewer")]
+pub mod viewer;
+#[cfg(all(feature = "viewer", target_arch = "wasm32"))]
+pub use viewer::wasm::*;
 
 /// **Wasm panic reporting**: a Rust panic in this module becomes a structured JSON
 /// report (`{message, location?, stack?}`) the React chrome can show, instead of
@@ -212,6 +219,7 @@ pub mod view;
 /// and every honest absence (no filesystem for reading, non-persistent config,
 /// unmapped surface, no font/image package) is asserted by `cargo test -p app-web`
 /// on the host. See [`platform`] for the capability table and the honest limits.
+#[cfg(feature = "full-session")]
 pub mod platform;
 
 /// The **font package** the browser carrier receives from the page: an in-memory
@@ -243,6 +251,7 @@ pub mod fonts;
 /// `cargo test -p app-web` without a browser. Open is **not** part of this
 /// adapter: the page's file picker owns selection and the bytes arrive through
 /// the session's `open_bytes` entry.
+#[cfg(feature = "full-session")]
 pub mod download;
 
 /// The `dom-canvas` carrier's native `.ymodel` archive adapter
@@ -263,6 +272,7 @@ pub mod ymodel_archive;
 pub mod capability;
 
 /// The cad-event transport (`cad_subscribe`, per-export flush).
+#[cfg(feature = "full-session")]
 pub mod events;
 
 /// The **`dom-canvas` vendor pass**: the carrier-neutral
@@ -273,6 +283,7 @@ pub mod events;
 /// state): the token/framing rules are the shared ones the native hosts drive, and
 /// their `vendor.*` refusals are asserted by `cargo test -p app-web` on the host.
 /// The three wasm exports are the only target-specific half.
+#[cfg(feature = "full-session")]
 pub mod vendor;
 
 /// The **host-agnostic shell surface**: `shell_status`/`shell_commands`/
@@ -284,6 +295,7 @@ pub mod vendor;
 /// `CadStatus` snapshot plus the four carrier keys, so its exact wire shape is
 /// asserted by host unit tests against a real session rather than only in a
 /// browser. Read the module docs for the per-field table.
+#[cfg(feature = "full-session")]
 pub mod shell;
 
 /// **The production `dom-canvas` session** (`CadSession` behind the canvas
@@ -296,6 +308,7 @@ pub mod shell;
 /// [`page`], which is wasm-only. Read [`live`] for the two things the real session
 /// changes (retained database, in-place replacement) and for where the budgets
 /// apply.
+#[cfg(feature = "full-session")]
 pub mod live;
 
 /// **The `dom-canvas` transport**: one `invoke(name, args_json)` entry over the
@@ -307,12 +320,13 @@ pub mod live;
 /// name, an argument or a refusal cannot differ between host transports.
 /// Target-independent on purpose: the dispatch table and the equivalence matrix are
 /// asserted by `cargo test -p app-web`.
+#[cfg(feature = "full-session")]
 pub mod direct;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "full-session", target_arch = "wasm32"))]
 mod page;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "full-session", target_arch = "wasm32"))]
 mod session;
 
 #[cfg(target_arch = "wasm32")]
@@ -321,7 +335,7 @@ use wasm_bindgen::prelude::*;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod connector_tests;
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(feature = "full-session", test, not(target_arch = "wasm32")))]
 mod native_tests {
     //! The honesty rule of the native target: every browser-only export refuses
     //! with the explicit NOT IMPLEMENTED diagnostic, and the **pure** answers keep
@@ -368,29 +382,32 @@ mod native_tests {
         assert!(shell::aliases_json().starts_with('['));
     }
 }
+#[cfg(feature = "full-session")]
 #[path = "lib/lib_last_import_ms.rs"]
 mod lib_last_import_ms;
+#[cfg(feature = "full-session")]
 #[path = "lib/lib_not_implemented.rs"]
 mod lib_not_implemented;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "full-session", not(target_arch = "wasm32")))]
 pub use lib_last_import_ms::{
     document, fit_view, frame, last_import_ms, open_bytes, pan, probe_input, resize, shell_aliases,
     shell_command, shell_commands, shell_status, start, start_empty, status, zoom_at,
 };
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "full-session", target_arch = "wasm32"))]
 pub use lib_last_import_ms::{
     last_import_ms, probe_input, shell_aliases, shell_command, shell_commands, shell_status,
 };
+#[cfg(feature = "full-session")]
 pub use lib_not_implemented::NOT_IMPLEMENTED;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "full-session", target_arch = "wasm32"))]
 pub use lib_not_implemented::{
     apply_font_package, document, fit_view, frame, open_bytes, open_bytes_offscreen, pan, resize,
     set_font_package, start, start_empty, start_offscreen, status, worker_capability,
     yacr_wasm_start, zoom_at,
 };
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "full-session", not(target_arch = "wasm32")))]
 pub use lib_not_implemented::{
     apply_font_package, open_bytes_offscreen, set_font_package, start_offscreen, worker_capability,
 };
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "full-session", target_arch = "wasm32"))]
 pub(crate) use lib_not_implemented::{carrier, js_font_bytes, js_font_package_entries};

@@ -13,7 +13,8 @@ ADR 0027。
 >   （`apps/app-linux`，`yacr`；X11 用 app-owned managed 顶层 CAD 窗口在透明 GTK/WebView 之下）、
 >   Windows（`yacr-windows`）、macOS（`yacr-macos`）、Android（`apps/app-android`）、
 >   iOS（`apps/app-ios`）。透明 WebView 在上，原生 CAD surface 在下。
-> - **`dom-canvas`（wasm 会话持有 `cad-db`）**：Web（`apps/app-web`）。CAD 画在 DOM `<canvas>`。
+> - **`dom-canvas`（Web wasm 只读查看器；wasm 会话持有查看用 `cad-db`）**：Web（`apps/app-web`，
+>   `viewer` feature；解码 `.ymodel`/DWG/DXF、导航、选择与属性查看，不编入桌面命令路由器/编辑栈）。CAD 画在 DOM `<canvas>`。
 >   Linux 桌面 X11/XWayland 于 2026-12-15 由 ADR-0120 改回 `native-below`（历史 `dom-canvas`
 >   记录见 ADR-0024）。
 >
@@ -42,8 +43,8 @@ ADR 0027。
    内部文档**（`docs/compatibility.md`/`docs/validation*.md` 与本文件平台表），
    不复制到 UI 文案、`apps/landing/`、`docs/release-notes/` 或 GitHub Release。
 7. 不覆盖/删除陌生变更（并发实现常见）；先读源码与最新构建证据。
-8. **载体权威不可混淆**：`dom-canvas`（Web 浏览器；X11/XWayland 曾于 2026-10-24..2026-12-15 使用，
-   现已由 ADR-0120 改回 `native-below`）只有 wasm 侧 CAD 会话持有 `cad-db`；
+8. **载体权威不可混淆**：`dom-canvas`（Web 浏览器只读查看器；X11/XWayland 曾于 2026-10-24..2026-12-15 使用，
+   现已由 ADR-0120 改回 `native-below`）只有 wasm 侧查看会话持有查看用 `cad-db`，且不提供编辑/保存；
    `native-below`（Wayland、X11/XWayland、Windows、macOS、Android、iOS）只有 native 会话持有。另一侧**不得**实例化
    第二份文档状态，也不得把显示表示当数据源。能力缺失必须显式拒绝
    （`yacr: unsupported-runtime: webgl2` + 退出码 6；浏览器侧是命名拒绝），**禁止**空白 canvas
@@ -58,7 +59,8 @@ ADR 0027。
 10. **长耗时任务必须有进度设计**：预期可能达到秒级、或耗时随模型/文件规模无界增长的命令、
     导入、导出、布尔、投影、重建等，不得在 owner tick 或 UI 线程同步执行。`native-below`
     放后台 worker（可取消，完成后按 `SceneIdentity`/stamp 复核再提交）；`dom-canvas` 没有
-    OS 线程时，内联例外必须显式建模并写清阻塞与预算边界，**不得**伪装成有进度。运行时用
+    OS 线程时，内联例外必须显式建模并写清阻塞与预算边界，**不得**伪装成有进度（Web 只读查看器
+    只做导入/显示/导航，不提供编辑、导出或网格布尔等长任务路径）。运行时用
     additive `cad_status.*Progress`（稳定的 `phase` + 真实 `done/total`；未知/未测量时
     indeterminate）暴露进度，终态必须有 success/failed/stale/cancelled 状态；UI 同时显示
     实时进度和完成提示。新增路径必须覆盖“命令先返回、进度存在、终态提交/丢弃”的契约测试，
@@ -114,7 +116,9 @@ cargo test -p cad-render-wgpu --test wgsl_validation --locked   # 离线 WGSL，
 
 # Web：host target 契约测试 + wasm-only 代码编译，两者不可互相替代
 cargo test -p app-web --locked
+cargo test -p app-web --no-default-features --features viewer --locked   # browser read-only viewer
 cargo check -p app-web --target wasm32-unknown-unknown --locked
+cargo check -p app-web --target wasm32-unknown-unknown --no-default-features --features viewer --locked
 
 # 前端：npm test = tsc --noEmit + node --test test/*.test.ts
 (cd apps/desktop-ui && npm ci && npm test && npm run build)
@@ -209,11 +213,10 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   已接线：四个 `native-below` 载体（Linux、Windows、macOS、Android）都注入 `ManifoldMeshModeler`，
   worker + 取消 + 陈旧检查 + 一条事务/撤销，结果写 `AcDbSubDMesh`（无 `face_sources`/UV/材质）；
   **Linux 有真实运行/契约证据，其余三个只有跨目标编译/契约证据，运行时 NOT VERIFIED**。
-  `dom-canvas`（Web；X11/XWayland 已改回 `native-below`）是**同步例外**：wasm 会话注入同一个 `ManifoldMeshModeler`，
-  但布尔/修复在会话线程 inline 执行（无 worker、无中途取消、阻塞页面），总操作数三角面
-  **≤ 200,000**（`cad-app` 内部的 `MESH_SYNC_MAX_TRIANGLES = 200_000`），超出按稳定标记
-  `mesh.sync_budget` 拒绝；未注入 modeler 的其它 wasm/宿主仍按
-  `unsupported-runtime: mesh-modeler` 拒绝（ADR-0061 dom-canvas 例外；纯面编辑/细分/平滑/补洞
+  **Web 只读查看器（`apps/app-web` 的 `viewer` feature，`dom-canvas`）不链接网格内核/编辑栈**：
+  它只解码 `.ymodel`/DWG/DXF、显示场景、导航和只读属性；历史桌面 `dom-canvas` full 构建（若仍构建）
+  保留 sidecar `ManifoldMeshModeler` 的同步例外（inline、上限 200,000 三角面、`mesh.sync_budget`）。
+  未注入 modeler 的 wasm/宿主仍按 `unsupported-runtime: mesh-modeler` 拒绝（纯面编辑/细分/平滑/补洞
   在共享层 `cad-mesh-edit`，不依赖该内核）。P-MESH-2/3 已实现于无内核共享层 `cad-mesh-edit`：面区域 `MOVE`/`PRESSPULL`
   （依赖 `Mesh.face_sources`）、`MESHREFINE` 细分、`MESHSMOOTH` 平滑、`MESHCAP` 边界环补洞；
   边身份为几何派生 `mesh:edge:<bits>` key，`MOVE` 可平移边两端点；wire-only 边/跨多三角形边
@@ -387,12 +390,13 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
 
   | 载体 | 产出目录 | 构建 | 连接器 |
   |---|---|---|---|
-  | 桌面 `dom-canvas`（历史；原 Linux X11/XWayland Tauri WebView，2026-10-24..2026-12-15） | `apps/desktop-ui/public/canvas/` | `scripts/build-canvas-wasm.sh`（默认 `desktop`）→ `yacr_build_app_web_wasm full` | **全部格式** |
-  | Web（`apps/app-web/dist/pkg`，`web-smoke` 的 harness） | `apps/app-web/web/pkg` + `dist/pkg` | `scripts/build-web.sh` → `yacr_build_app_web_wasm slim` | **只有 DWG/DXF** |
-  | Web（Pages 站点实际加载的模块） | `apps/app-web/dist-ui/canvas/` | `scripts/build-web-ui.sh` 在 Vite 之后调 `scripts/build-canvas-wasm.sh web-ui` | **只有 DWG/DXF** |
+  | 桌面 `dom-canvas`（历史；原 Linux X11/XWayland Tauri WebView，2026-10-24..2026-12-15） | `apps/desktop-ui/public/canvas/` | `scripts/build-canvas-wasm.sh`（默认 `desktop`）→ `yacr_build_app_web_wasm full` | **全部格式**（历史） |
+  | Web（`apps/app-web/dist/pkg`，`web-smoke` 的 harness） | `apps/app-web/web/pkg` + `dist/pkg` | `scripts/build-web.sh` → `yacr_build_app_web_wasm slim`（`--no-default-features --features viewer`） | **只读查看器**：DWG/DXF + `.ymodel` 打开 |
+  | Web（Pages 站点实际加载的模块） | `apps/app-web/dist-ui/canvas/` | `scripts/build-web-ui.sh` 在 Vite 之后调 `scripts/build-canvas-wasm.sh web-ui` | **只读查看器**：DWG/DXF + `.ymodel` 打开 |
 
-  两种连接器集都经 `scripts/lib/wasm-toolchain.sh`；`slim` 额外强制 `cargo tree` 泄漏守卫与 20 MiB
-  预算，`full` 只受 25 MiB 发布上限约束。**不要**把 `public/canvas` 当 web 的模块来源，也不要让
+  两种连接器集都经 `scripts/lib/wasm-toolchain.sh`；`slim` 额外强制 `cargo tree` 泄漏守卫（拒绝
+  `formats-*` 与 `cad-ui-core`/`cad-host`/`cad-engine`/`cad-kernel-manifold`）、20 MiB
+  预算与 25 MiB 上限；`full` 只受 25 MiB 发布上限约束。**不要**把 `public/canvas` 当 web 的模块来源，也不要让
   `build-web-ui.sh` 写 `public/canvas` —— 否则桌面载体静默降级成 DWG/DXF。
 
 ## i18n（文案唯一权威）
@@ -418,15 +422,14 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
 | macOS `app-macos`（`yacr-macos`） | 真实 Tauri/WKWebView + CAD 子 `NSView`（Metal），`native-below`；`.ymodel` 保存/打开已接线（`NSSavePanel` + 临时文件→`rename` 原子替换 + `.bak` + `~/Library/Application Support/yacr/recovery`）；**当前证据**为编译/类型检查（mac target，AppKit 调用经桩编译器校验）；真实 macOS 运行/面板点击/APFS `.bak`/层序/DPI/像素一律 **NOT VERIFIED**；网格内核已注入，仅跨目标编译证据、运行时 **NOT VERIFIED** |
 | iOS `app-ios` | Tauri 2 WKWebView + 原生 `native-below` CAD 载体（Metal 子 `UIView` 在 WKWebView 之下；原生 `CadSession` 持有 `cad-db`，wasm 不实例化）。**当前证据**：`ios.yml` 在 `macos-latest` 上用 `tauri ios build --no-sign`（内部禁用签名 `xcodebuild archive`）产出**未签名 `.ipa`**（workflow artifact；本机未运行），Linux 上 `cargo test -p app-ios`（35 passed）与 `aarch64-apple-ios` 类型检查（fake cc/SDK，非构建/链接）；`.github/workflows/ios.yml` 每次 push/手动触发，`ios-ui`(ubuntu) + `ios-unsigned`(macOS)。真实设备运行/安装、Metal present、透明合成、UIDocumentPicker、Files 落盘、DPI/旋转、性能全部 **NOT VERIFIED**；未签名 IPA 需用户自行重签/侧载，不能直接安装。详见 `docs/ios-app.md` |
 | Android `app-android` | 真实 Tauri WebView + 原生 `CadSession` + Vulkan `SurfaceView`，`native-below`，wasm 会话**不实例化**。SAF 打开 + **`.ymodel` 保存/打开已接线**（SAF 写非原子；`.bak` 仅在 provider 支持时创建，否则 `save.no_backup`），其它格式走 `EXPORT`；恢复快照装在 `filesDir/recovery`。维护者已侧载 APK 并运行成功（2026-11-08，非 CI 验收）；上述新链路只有编译/契约证据，设备运行 NOT VERIFIED；设备/真实 GPU/像素的正式验收仍 **NOT VERIFIED**；网格内核已注入，仅跨目标编译/契约证据、设备运行时 **NOT VERIFIED** |
-| Web `app-web` | wasm `CadSession` + DOM canvas（`dom-canvas`；Linux 桌面 X11/XWayland 已由 ADR-0120 改回 `native-below`）。OPEN 走页面上传（`.ymodel` 由 wasm 侧 `ZipArchive` over `cad-store-zip` 解码，不经过 importer）；**`SAVE` 已在 wasm 会话内编码 `.ymodel` 并作为浏览器下载（`Blob` + `<a download>`）落盘**，每次保存都是新下载（`download://<seq>/<name>` 句柄，不做原地覆盖、无 `.bak`/恢复快照）；`EXPORT`/`PLOT` 走同一下载通道（**浏览器 bundle 只编了 DWG/DXF 连接器：裸 `EXPORT` 的实际落盘仍是 `.dxf`（源为 `.dwg` 也回退 `.dxf`），显式 `EXPORT DWG` 写实验性 DWG；其它格式按 `unsupported-runtime: export.<id>` 拒绝**）；外部资源嵌入问题在 Web/X11 `dom-canvas` 不提供（`unsupported-runtime: embed_resources`，页面读不到本地目录），但已打开归档里的内嵌资源仍随文档存在；**连接器按载体编译**（`cad-app` 的 `formats-*`）：该 bundle 其余格式按 `unsupported-runtime: import.<id>` / `export.<id>` 显式拒绝，不静默回退；Linux X11/XWayland 的 `dom-canvas` 走 `app-web` 的 `full-formats`，格式集不受此裁剪；CI `web-smoke` 是 SwiftShader 冒烟，非 GPU/像素；native host target 是显式 NOT IMPLEMENTED 空壳；**网格内核已注入**：布尔/修复同步执行（阻塞 UI、无中途取消），总三角面 ≤ 200,000，超出按 `mesh.sync_budget` 拒绝，运行时 **NOT VERIFIED** |
+| Web `app-web` | **wasm 只读查看器**（`viewer` feature；`apps/app-web/src/viewer/`，不链接 `CadSession`/命令路由器/`cad-host`/`cad-engine`/网格内核）。上传 `.ymodel`（`ZipDocumentStore` 解码，不走 importer）/ DWG / DXF；显示场景、平移/缩放/FIT、点击选择和只读属性面板；Ribbon/命令行/编辑/保存/导出全部不提供（`hostProfile.readOnly:true`，`cad_command` 的编辑名按 `unsupported-runtime` 拒绝）。只读命令词表只有 `FIT`/`ZOOMIN`/`ZOOMOUT`（以及清选择的 `CANCEL`）；`cad_fonts`/`set_font_package`/`apply_font_package` 保留懒字体加载。2026-12-15 本机 `build-canvas-wasm.sh web-ui` 产物 **8,980,386 B**（旧 15,817,757 B，wasm-opt -Oz），`cargo test -p app-web --no-default-features --features viewer` 46 passed；无头 Chromium+SwiftShader 实测打开四线夹具、缩放、选中 LINE 显示只读属性、无 console/page 错误（`docs/validation-web-readonly-viewer-2026-12-15.md`）。运行时边界：仅合成 fixture 与软件渲染，真实 GPU/大图/`.ymodel` 浏览器打开/字体包/CDN 与跨浏览器矩阵 **NOT VERIFIED**；native host target 仍是显式 NOT IMPLEMENTED 空壳 |
 | CLI `cad-cli-tools` | 保留，headless 开图/出图（PNG/SVG/PDF） |
 
-`ymodel` 原生读写的载体状态：**Linux、Android、Windows、macOS、Web 已接线**（Linux：`apps/app-linux/src/ymodel_archive.rs`
+`ymodel` 原生读写的载体状态：**Linux、Android、Windows、macOS 已接线**（Linux：`apps/app-linux/src/ymodel_archive.rs`
 → `CadSession::set_document_archive`；Android：`apps/app-android/src-tauri/src/ymodel_archive.rs` + SAF 写入 +
-`filesDir/recovery` 恢复快照）；Windows：`apps/app-windows/src/ymodel_archive.rs` + COM 保存对话框 + `%APPDATA%` 恢复；macOS：
-`apps/app-macos/src/ymodel_archive.rs` + `NSSavePanel` + Application Support 恢复；Web/`dom-canvas`：
-`apps/app-web/src/ymodel_archive.rs` 经 `BytesDocument::archive` **在首个文档投递前**安装，打开走页面上传、
-保存是浏览器下载（每次 `begin_save` 新句柄，非原地覆盖；无 `.bak`/恢复快照，外部资源嵌入问题不提供）。
+`filesDir/recovery` 恢复快照；Windows：`apps/app-windows/src/ymodel_archive.rs` + COM 保存对话框 + `%APPDATA%` 恢复；macOS：
+`apps/app-macos/src/ymodel_archive.rs` + `NSSavePanel` + Application Support 恢复）；Web 只读查看器仅**打开** `.ymodel`
+（`apps/app-web/src/viewer/document.rs` 用 `ZipDocumentStore` 解码为查看数据库），无保存/导出/内嵌资源采集。
 Android 的 SAF 写入**不是原子替换**：
 上一版副本只在 provider 支持创建同名 `.bak` 文档时才有，否则成功覆盖后以 `save.no_backup` 明示。
 

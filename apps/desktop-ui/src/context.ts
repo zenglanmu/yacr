@@ -75,6 +75,8 @@ export interface ShellValue {
   readonly mobile: boolean;
   /** Whether this carrier renders the desktop palettes. */
   readonly palettesAvailable: boolean;
+  /** Whether the host is the read-only browser viewer (no editing chrome). */
+  readonly viewerMode: boolean;
   /** Whether the host reports a live dialog. */
   readonly popupOpen: boolean;
   /**

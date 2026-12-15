@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>yacr — Yet Another CAD in Rust · 用 Rust 写的开源 CAD</title>
-  <meta name="description" content="yacr 是一个开源 CAD：Rust 核心负责图纸、几何、命令与 wgpu 渲染，一套 React 界面同时跑在 Linux、Windows、macOS、Android 与浏览器上。预览构建可直接下载，尚非生产级 CAD。">
+  <meta name="description" content="yacr 是一个开源 CAD：Rust 核心负责图纸、几何、命令与 wgpu 渲染，一套 React 界面同时跑在 Linux、Windows、macOS、Android 上，浏览器端提供只读查看器。预览构建可直接下载，尚非生产级 CAD。">
   <link rel="canonical" href="https://yacr.pages.dev/">
   <meta name="theme-color" content="#08151D">
   <meta name="robots" content="index, follow">
@@ -14,7 +14,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="yacr">
   <meta property="og:title" content="yacr — Yet Another CAD in Rust">
-  <meta property="og:description" content="Rust 核心负责图纸、几何、命令与 wgpu 渲染；一套 React 界面跑在 Linux、Windows、macOS、Android 与浏览器上。预览构建可直接下载，尚非生产级 CAD。">
+  <meta property="og:description" content="Rust 核心负责图纸、几何、命令与 wgpu 渲染；一套 React 界面跑在 Linux、Windows、macOS、Android 上，浏览器端提供只读查看器。预览构建可直接下载，尚非生产级 CAD。">
   <meta property="og:url" content="https://yacr.pages.dev/">
   <meta property="og:image" content="https://yacr.pages.dev/assets/yacr-1024.png">
   <meta property="og:image:width" content="1024">
@@ -24,7 +24,7 @@
   <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="yacr — Yet Another CAD in Rust">
-  <meta name="twitter:description" content="Open-source CAD: a Rust core owns drawings, geometry, commands and wgpu rendering, and one React interface runs on Linux, Windows, macOS, Android and the web. Preview builds are downloadable; not yet production-grade.">
+  <meta name="twitter:description" content="Open-source CAD: a Rust core owns drawings, geometry, commands and wgpu rendering, and one React interface runs on Linux, Windows, macOS, Android and as a read-only web viewer. Preview builds are downloadable; not yet production-grade.">
   <meta name="twitter:image" content="https://yacr.pages.dev/assets/yacr-1024.png">
 
   <link rel="icon" href="assets/yacr-icon.svg" type="image/svg+xml">
@@ -47,7 +47,7 @@
     "downloadUrl": "https://github.com/zenglanmu/yacr/releases",
     "license": "https://www.gnu.org/licenses/agpl-3.0.html",
     "isAccessibleForFree": true,
-    "description": "Open-source CAD application: a Rust core owns drawings, geometry, commands and wgpu rendering, and one React interface runs on Linux, Windows, macOS, Android and the web. Preview builds are downloadable; not yet production-grade."
+    "description": "Open-source CAD application: a Rust core owns drawings, geometry, commands and wgpu rendering, and one React interface runs on Linux, Windows, macOS, Android and as a read-only web viewer. Preview builds are downloadable; not yet production-grade."
   }
   </script>
 </head>
@@ -87,7 +87,7 @@
         </div>
 
         <a class="btn btn--nav" href="https://yacr-examples.pages.dev/" target="_blank" rel="noopener">
-          <span class="lang--zh">在线试用</span><span class="lang--en" lang="en">Try the web app</span>
+          <span class="lang--zh">在线查看</span><span class="lang--en" lang="en">Open web viewer</span>
           <span class="ext" aria-hidden="true">↗</span>
         </a>
       </nav>
@@ -125,7 +125,7 @@
 
             <div class="hero-actions">
               <a class="btn btn--primary" href="https://yacr-examples.pages.dev/" target="_blank" rel="noopener">
-                <span class="lang--zh">在线试用 Web 版</span><span class="lang--en" lang="en">Try the web app</span>
+                <span class="lang--zh">在线打开 Web 查看器</span><span class="lang--en" lang="en">Open the web viewer</span>
                 <span class="ext" aria-hidden="true">↗</span>
               </a>
               <a class="btn btn--ghost" href="#download">
@@ -139,8 +139,8 @@
             </div>
 
             <p class="hero-hint">
-              <span class="lang--zh">浏览器版首次打开需下载较大的 wasm 模块，网络较慢时请等一会儿。</span>
-              <span class="lang--en" lang="en">The browser build downloads a large wasm module on first open, so give it a moment on a slow connection.</span>
+              <span class="lang--zh">Web 版是只读查看器：可上传 <code>.ymodel</code>、DWG、DXF 查看，支持平移缩放、FIT 与属性面板，不提供编辑、保存或导出；首次打开需下载 wasm 模块。</span>
+              <span class="lang--en" lang="en">The web app is a read-only viewer: upload <code>.ymodel</code>, DWG or DXF, pan/zoom/FIT and inspect properties; editing, saving and export live in the native hosts. The wasm module downloads on first open.</span>
             </p>
           </div>
 
@@ -585,8 +585,8 @@
             <p class="micro-num">03</p>
             <h3>Document owner</h3>
             <p>
-              <span class="lang--zh">native-below 由原生会话持有文档，dom-canvas 由 wasm 会话持有；没有第二份文档状态，也没有静默回退。</span>
-              <span class="lang--en" lang="en">Native sessions own the document on native-below; the wasm session owns it on dom-canvas. No second document state, no silent fallback.</span>
+              <span class="lang--zh">native-below 由原生会话持有文档；dom-canvas 仅保留给 Web 只读查看器，由 wasm 会话持有查看用文档。没有第二份文档状态，也没有静默回退。</span>
+              <span class="lang--en" lang="en">Native sessions own the document on native-below; dom-canvas is now only the read-only web viewer, where the wasm session owns the viewed document. No second document state, no silent fallback.</span>
             </p>
           </article>
         </div>
@@ -594,7 +594,7 @@
         <div class="ownership reveal">
           <div class="ownership-cell">
             <span class="tag">native-below</span>
-            <p class="ownership-mode">Linux Wayland · Windows · macOS · Android</p>
+            <p class="ownership-mode">Linux Wayland · Linux X11/XWayland · Windows · macOS · Android</p>
             <p class="ownership-text">
               <span class="lang--zh">native 会话持有 <code>cad-db</code>。透明 WebView 在上，原生 CAD surface 在下。</span>
               <span class="lang--en" lang="en">The native session owns <code>cad-db</code>. A transparent WebView sits above the native CAD surface.</span>
@@ -602,10 +602,10 @@
           </div>
           <div class="ownership-cell">
             <span class="tag tag--cyan">dom-canvas</span>
-            <p class="ownership-mode">X11 / XWayland · Web</p>
+            <p class="ownership-mode">Web · read-only viewer</p>
             <p class="ownership-text">
-              <span class="lang--zh">wasm 会话持有 <code>cad-db</code>，CAD 画在 DOM <code>&lt;canvas&gt;</code> 上。</span>
-              <span class="lang--en" lang="en">The wasm session owns <code>cad-db</code>; CAD is drawn on a DOM <code>&lt;canvas&gt;</code>.</span>
+              <span class="lang--zh">Web 端 wasm 只读查看器解码 <code>.ymodel</code> / DWG / DXF 并将显示场景画在 DOM <code>&lt;canvas&gt;</code> 上；不加载桌面命令路由器，没有编辑/保存能力。</span>
+              <span class="lang--en" lang="en">The web wasm viewer decodes <code>.ymodel</code> / DWG / DXF and draws the display scene on a DOM <code>&lt;canvas&gt;</code>; it does not link the desktop command router and offers no edit or save path.</span>
             </p>
           </div>
           <p class="ownership-note">
@@ -852,8 +852,8 @@
               <span class="lang--en" lang="en">One Rust core, one React UI, five surfaces</span>
             </h3>
             <p>
-              <span class="lang--zh">核心（<code>cad-*</code> crate）拥有文档、几何与命令，桌面界面和 headless CLI 共用同一条命令路径。界面是所有载体共用的一个 React + TypeScript 包：原生 Wayland、Windows、macOS、Android 上由 native 会话持有 <code>cad-db</code>，X11/XWayland 与 Web 上由 wasm 会话持有。没有第二套界面，也没有第二份文档状态。</span>
-              <span class="lang--en" lang="en">The core (<code>cad-*</code> crates) owns documents, geometry and commands, so the desktop GUI and the headless CLI share one command path. The interface is one React + TypeScript package for every carrier: a native session owns <code>cad-db</code> on native Wayland, Windows, macOS and Android; the wasm session owns it on X11/XWayland and the web. No second UI, no second document state.</span>
+              <span class="lang--zh">核心（<code>cad-*</code> crate）拥有文档、几何与命令，桌面界面和 headless CLI 共用同一条命令路径。界面是所有载体共用的一个 React + TypeScript 包：原生 Wayland、X11/XWayland、Windows、macOS、Android 上由 native 会话持有 <code>cad-db</code>；Web 端是 wasm 只读查看器，只负责打开、导航与属性查看。没有第二套界面，也没有第二份文档状态。</span>
+              <span class="lang--en" lang="en">The core (<code>cad-*</code> crates) owns documents, geometry and commands, so the desktop GUI and the headless CLI share one command path. The interface is one React + TypeScript package for every carrier: a native session owns <code>cad-db</code> on native Wayland, X11/XWayland, Windows, macOS and Android; the web build is a wasm read-only viewer for open, navigation and properties. No second UI, no second document state.</span>
             </p>
             <div class="chips" aria-hidden="true"><span>CAD-DB</span><span>NATIVE-BELOW</span><span>DOM-CANVAS</span></div>
           </article>
@@ -920,8 +920,8 @@
             <span class="lang--en" lang="en">From open to output, in four moves.</span>
           </h2>
           <p class="lead">
-            <span class="lang--zh">打开、查看与编辑是主线；保存与出图各有明确的格式边界。</span>
-            <span class="lang--en" lang="en">Opening, viewing and editing are the main line. Saving and output each have explicit format boundaries.</span>
+            <span class="lang--zh">打开、查看与编辑是原生宿主的主线；Web 端只保留只读查看（打开、导航、属性），保存与出图各有明确的格式边界。</span>
+            <span class="lang--en" lang="en">Opening, viewing and editing are the native hosts' main line; the web build keeps a read-only viewer (open, navigate, inspect properties). Saving and output each have explicit format boundaries.</span>
           </p>
         </header>
 
@@ -930,8 +930,8 @@
             <span class="flow-num" aria-hidden="true">01</span>
             <h3><span class="lang--zh">打开</span><span class="lang--en" lang="en">Open</span></h3>
             <p>
-              <span class="lang--zh">本地打开 DWG、DXF、DGN 或网格格式，或在 Web 版直接上传文件。</span>
-              <span class="lang--en" lang="en">Open DWG, DXF, DGN or a mesh format locally, or upload a file directly in the web app.</span>
+              <span class="lang--zh">原生宿主可本地打开 DWG、DXF、DGN 或网格格式；Web 只读查看器支持上传 <code>.ymodel</code>、DWG、DXF。</span>
+              <span class="lang--en" lang="en">Native hosts open DWG, DXF, DGN or mesh formats locally; the read-only web viewer accepts <code>.ymodel</code>, DWG and DXF uploads.</span>
             </p>
             <span class="flow-tag">DWG · DXF · DGN · UPLOAD</span>
           </li>
@@ -939,8 +939,8 @@
             <span class="flow-num" aria-hidden="true">02</span>
             <h3><span class="lang--zh">查看</span><span class="lang--en" lang="en">Inspect</span></h3>
             <p>
-              <span class="lang--zh">平移、缩放、FIT、图层、选择与属性查看。</span>
-              <span class="lang--en" lang="en">Pan, zoom, FIT, layers, selection, and properties.</span>
+              <span class="lang--zh">平移、缩放、FIT、选择与属性查看；Web 查看器保留同一组导航与属性面板。</span>
+              <span class="lang--en" lang="en">Pan, zoom, FIT, selection and properties; the web viewer keeps the same navigation and property inspector.</span>
             </p>
             <span class="flow-tag">PAN · ZOOM · FIT · LAYERS</span>
           </li>
@@ -948,8 +948,8 @@
             <span class="flow-num" aria-hidden="true">03</span>
             <h3><span class="lang--zh">命令</span><span class="lang--en" lang="en">Command</span></h3>
             <p>
-              <span class="lang--zh">Ribbon 或经典菜单栏、命令历史，以及五个可浮动面板。</span>
-              <span class="lang--en" lang="en">Ribbon or classic menu bar, command history, and five floatable panels.</span>
+              <span class="lang--zh">原生宿主提供 Ribbon 或经典菜单栏、命令历史与面板；Web 查看器不提供编辑命令与命令行。</span>
+              <span class="lang--en" lang="en">Native hosts keep the ribbon or menu bar, command history and panels; the web viewer has no editing commands or command line.</span>
             </p>
             <span class="flow-tag">RIBBON · HISTORY · PANELS</span>
           </li>
@@ -957,8 +957,8 @@
             <span class="flow-num" aria-hidden="true">04</span>
             <h3><span class="lang--zh">保存 / 出图</span><span class="lang--en" lang="en">Save / Output</span></h3>
             <p>
-              <span class="lang--zh">保存走原生 <code>.ymodel</code>：增量、原子替换。也可导出 DXF 或实验性 DWG，出图到 PNG/SVG/PDF。</span>
-              <span class="lang--en" lang="en">Save to the native <code>.ymodel</code>: incremental and atomic. Export DXF or an experimental DWG, and plot to PNG/SVG/PDF.</span>
+              <span class="lang--zh">原生宿主保存走 <code>.ymodel</code>：增量、原子替换；也可导出 DXF 或实验性 DWG、出图到 PNG/SVG/PDF。Web 查看器不保存也不导出。</span>
+              <span class="lang--en" lang="en">Native hosts save to <code>.ymodel</code> incrementally and atomically, and can export DXF or an experimental DWG or plot to PNG/SVG/PDF; the web viewer neither saves nor exports.</span>
             </p>
             <span class="flow-warning"><span class="lang--zh">没有 DWG 原地回写</span><span class="lang--en" lang="en">No in-place DWG writeback</span></span>
           </li>
@@ -987,10 +987,10 @@
               <span class="status status--live"><span class="lang--zh">主开发</span><span class="lang--en" lang="en">Primary dev</span></span>
             </div>
             <h3>Linux</h3>
-            <p class="platform-mode">native-below · Wayland / dom-canvas · X11</p>
+            <p class="platform-mode">native-below · Wayland / X11 / XWayland</p>
             <p class="platform-desc">
-              <span class="lang--zh">原生 Wayland 走 native-below，X11/XWayland 自动切到 dom-canvas。以 Flatpak 分发，是当前支持最完整的载体。</span>
-              <span class="lang--en" lang="en">Native Wayland uses native-below; X11/XWayland switches to dom-canvas automatically. Distributed as a Flatpak and the best-supported carrier today.</span>
+              <span class="lang--zh">Wayland 与 X11/XWayland 都走 native-below（原生会话持有文档，X11 使用无装饰 managed 顶层窗口）。以 Flatpak 分发，是当前支持最完整的载体。</span>
+              <span class="lang--en" lang="en">Both Wayland and X11/XWayland use native-below (a native session owns the document; X11 uses an undecorated managed top-level window). Distributed as a Flatpak and the best-supported carrier today.</span>
             </p>
             <ul class="platform-evidence">
               <li><span class="ev-label">Flatpak</span><span>io.github.zenglanmu.yacr</span></li>
@@ -1003,10 +1003,10 @@
               <span class="status status--preview"><span class="lang--zh">在线预览</span><span class="lang--en" lang="en">Live preview</span></span>
             </div>
             <h3>Web</h3>
-            <p class="platform-mode">dom-canvas · wasm CadSession</p>
+            <p class="platform-mode">dom-canvas · wasm read-only viewer</p>
             <p class="platform-desc">
-              <span class="lang--zh">wasm 会话，CAD 画在 DOM canvas 上；在页面上直接打开图纸。写出为 DXF、PNG、SVG 或 PDF。</span>
-              <span class="lang--en" lang="en">wasm session with CAD drawn on a DOM canvas. Open a drawing right in the page; writes go out as DXF, PNG, SVG or PDF.</span>
+              <span class="lang--zh">wasm 只读查看器：上传 <code>.ymodel</code> / DWG / DXF，在 DOM canvas 上平移缩放、FIT 并查看属性；不提供编辑、保存或导出。</span>
+              <span class="lang--en" lang="en">wasm read-only viewer: upload <code>.ymodel</code> / DWG / DXF, pan/zoom/FIT on a DOM canvas and inspect properties; no editing, saving or export.</span>
             </p>
             <ul class="platform-evidence">
               <li><span class="ev-label"><span class="lang--zh">入口</span><span class="lang--en" lang="en">Entry</span></span><a href="https://yacr-examples.pages.dev/" target="_blank" rel="noopener">yacr-examples.pages.dev <span class="ext" aria-hidden="true">↗</span></a></li>
@@ -1146,7 +1146,7 @@
               <div class="dl-ident">
                 <p class="dl-os">LINUX <span class="dl-os-note"><span class="lang--zh">主开发目标</span><span class="lang--en" lang="en">Primary target</span></span></p>
                 <h3>Linux</h3>
-                <p class="dl-mode">native-below · Wayland / dom-canvas · X11</p>
+                <p class="dl-mode">native-below · Wayland / X11 / XWayland</p>
               </div>
               <div class="dl-tags">
                 <span class="dl-format">FLATPAK</span>
@@ -1529,6 +1529,19 @@
 
             <details>
               <summary>
+                <span class="faq-q"><span class="lang--zh">Web 版能做什么？</span><span class="lang--en" lang="en">What can the web version do?</span></span>
+                <span class="faq-icon" aria-hidden="true"></span>
+              </summary>
+              <div class="faq-a">
+                <p>
+                  <span class="lang--zh">Web 端是只读查看器：上传 <code>.ymodel</code>、DWG 或 DXF 后可以平移缩放、FIT、选择和查看属性。它不提供编辑、命令行、保存或导出；这些功能在 Windows、macOS、Linux 和 Android 原生构建中提供。</span>
+                  <span class="lang--en" lang="en">The web app is a read-only viewer: upload <code>.ymodel</code>, DWG or DXF, then pan/zoom/FIT, select and inspect properties. Editing, the command line, saving and export are not offered there; use the native Windows, macOS, Linux or Android builds for those.</span>
+                </p>
+              </div>
+            </details>
+
+            <details>
+              <summary>
                 <span class="faq-q"><span class="lang--zh">支持 DWG 保存吗？</span><span class="lang--en" lang="en">Does it support saving DWG?</span></span>
                 <span class="faq-icon" aria-hidden="true"></span>
               </summary>
@@ -1587,7 +1600,7 @@
           <h2 class="footer-heading"><span class="lang--zh">链接</span><span class="lang--en" lang="en">Links</span></h2>
           <ul>
             <li><a href="https://github.com/zenglanmu/yacr" target="_blank" rel="noopener">GitHub <span class="ext" aria-hidden="true">↗</span></a></li>
-            <li><a href="https://yacr-examples.pages.dev/" target="_blank" rel="noopener"><span class="lang--zh">Web 版</span><span class="lang--en" lang="en">Web app</span> <span class="ext" aria-hidden="true">↗</span></a></li>
+            <li><a href="https://yacr-examples.pages.dev/" target="_blank" rel="noopener"><span class="lang--zh">Web 只读查看器</span><span class="lang--en" lang="en">Web viewer</span> <span class="ext" aria-hidden="true">↗</span></a></li>
             <li><a href="https://github.com/zenglanmu/yacr/tree/main/docs" target="_blank" rel="noopener"><span class="lang--zh">文档</span><span class="lang--en" lang="en">Docs</span> <span class="ext" aria-hidden="true">↗</span></a></li>
             <li><a href="#download"><span class="lang--zh">下载</span><span class="lang--en" lang="en">Download</span></a></li>
             <li><a href="#changelog"><span class="lang--zh">更新日志</span><span class="lang--en" lang="en">Changelog</span></a></li>

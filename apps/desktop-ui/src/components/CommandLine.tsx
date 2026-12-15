@@ -251,6 +251,7 @@ export function CommandLine() {
   // the three overlays can never paint on top of each other.
   const promptError = line.promptError;
   const showEcho = !line.listOpen && !shell.historyOpen && (echo.length > 0 || promptError !== null);
+  if (shell.viewerMode) return null;
 
   return (
     <div ref={rootRef} className="region region--cmdline commandline app-region">

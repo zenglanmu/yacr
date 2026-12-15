@@ -203,8 +203,7 @@ mod tests {
         // One ZOOMIN step: 1.25x closer, anchored at the viewport centre, so the
         // framing centre does not move.
         let mut zoomed = fitted;
-        zoom_step(&mut zoomed, cad_ui_core::session::ZOOM_IN_FACTOR, size)
-            .expect("a positive factor on a valid camera");
+        zoom_step(&mut zoomed, 1.25, size).expect("a positive factor on a valid camera");
         assert!((world_per_px(&zoomed) - fitted_scale / 1.25).abs() < 1e-12);
         assert_eq!(centre(&zoomed), fitted_centre);
 
@@ -216,8 +215,7 @@ mod tests {
         // ZOOMOUT is the exact reciprocal step, and a single step each way returns
         // to where it started (to floating-point precision).
         let mut out = zoomed;
-        zoom_step(&mut out, cad_ui_core::session::ZOOM_OUT_FACTOR, size)
-            .expect("a positive factor");
+        zoom_step(&mut out, 1.0 / 1.25, size).expect("a positive factor");
         assert!((world_per_px(&out) - fitted_scale).abs() < 1e-12);
     }
 
@@ -241,12 +239,8 @@ mod tests {
         // A session without bounds can still zoom (the camera is valid); it simply
         // has nothing to refit to, which is what `canFit: false` says.
         let mut camera = fitted;
-        zoom_step(
-            &mut camera,
-            cad_ui_core::session::ZOOM_IN_FACTOR,
-            [800.0, 600.0],
-        )
-        .expect("the default view is a valid 2D camera");
+        zoom_step(&mut camera, 1.25, [800.0, 600.0])
+            .expect("the default view is a valid 2D camera");
         assert!(world_per_px(&camera) < world_per_px(&default));
     }
 

@@ -10,7 +10,22 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = []
+# The historical full `CadSession` carrier (commands, wire vocabulary, X11
+# `dom-canvas` build target). Kept for the desktop helper and the existing host
+# contract tests; the deployed browser bundle builds `viewer` instead.
+default = ["full-session"]
+full-session = [
+  "dep:cad-ui-core",
+  "dep:cad-host",
+  "dep:cad-engine",
+  "dep:cad-kernel-manifold",
+]
+# The **browser read-only viewer**: import `.ymodel` / DWG / DXF, present the
+# display scene, navigate (pan/zoom/FIT), select and inspect properties. It does
+# not link `CadSession`, the command router, `cad-host`, `cad-engine` or the mesh
+# kernel; the browser build script enables exactly this feature with
+# `--no-default-features`.
+viewer = []
 # **RETIRED, EMPTY** (ADR 0024 stage ⑧, production flip). This feature used to
 # carry the phase-2 spike (`debug_session_*` exports), which ran a *second*
 # `CadSession` next to the production viewer. The flip made the production exports
@@ -20,12 +35,12 @@ default = []
 # compiles; it enables nothing.
 debug-session = []
 
-# The desktop `dom-canvas` carrier (Linux X11/XWayland, ADR 0024) builds this
-# same crate into `apps/desktop-ui/public/canvas/`, where no per-file size ceiling
-# applies, so `scripts/build-canvas-wasm.sh` opts back into every connector.
-# The deployed browser bundle (`scripts/build-web.sh`) stays on the default slim
-# edge: `cad-app` with `default-features = false`, i.e. DWG/DXF only.
-full-formats = ["cad-app/formats-all"]
+# The desktop `dom-canvas` carrier builds this same crate into
+# `apps/desktop-ui/public/canvas/`, where no per-file size ceiling applies, so
+# `scripts/build-canvas-wasm.sh` opts back into every connector. The deployed
+# browser bundle (`scripts/build-web.sh` / `build-web-ui.sh`) builds the
+# `viewer` feature with `cad-app` DWG/DXF only.
+full-formats = ["cad-app/formats-all", "full-session"]
 
 [dependencies]
 # The **host-agnostic shell surface** (`src/shell.rs`): the frozen `cad_status`
@@ -37,7 +52,7 @@ full-formats = ["cad-app/formats-all"]
 # only in a browser — the alternative (a wasm-only dependency) would leave the
 # status untestable off-target. No `cad-*` crate gains a platform dependency from
 # this: the arrow points app → cad, never back.
-cad-ui-core.workspace = true
+cad-ui-core = { workspace = true, optional = true }
 serde_json.workspace = true
 # The camera arithmetic behind `open` and the `FIT` selector (`src/view.rs`) is
 # **platform-free**: `cad-app::Camera`/`Projection`, `cad-db::DrawingDatabase` and
@@ -55,6 +70,9 @@ cad-db.workspace = true
 # installed through `BytesDocument::archive` before the first document is
 # delivered, which is what lets a page upload open a `.ymodel`.
 cad-store-zip.workspace = true
+# The display-scene delta type is pure data (already in `cad-app`'s graph) and
+# is named by the target-independent viewer document loader.
+cad-scene.workspace = true
 # `default-features = false` keeps the browser artifact to the DWG/DXF lanes: the
 # `formats-*` adapters are linked only when a carrier enables them, and Cloudflare
 # Pages caps a single deployed file at 25 MiB. A **new shared crate between
@@ -82,8 +100,8 @@ serde.workspace = true
 # `wasm32-unknown-unknown`, which is what makes the session constructible in the
 # browser at all.
 cad-platform.workspace = true
-cad-host.workspace = true
-cad-engine.workspace = true
+cad-host = { workspace = true, optional = true }
+cad-engine = { workspace = true, optional = true }
 # `src/fonts.rs` names the `FontEngine` that `cad_platform::fonts` returns (the
 # same type the desktop host's own font install uses). It is a plain
 # representation type with no platform/GPU edge, so this stays an app -> cad
@@ -136,7 +154,6 @@ web-sys = { workspace = true, features = [
 # `cad-scene::SceneDelta` is the geometry/GPU boundary: `load` produces it, the
 # renderer uploads it. Naming it is what lets a failed open leave the live
 # session untouched.
-cad-scene.workspace = true
 cad-render-wgpu.workspace = true
 # ADR-0061 P-MESH-1a/1b + the dom-canvas synchronous exception: the mesh kernel
 # is carrier-owned composition like the `.ymodel` archive. This carrier is the
@@ -144,7 +161,7 @@ cad-render-wgpu.workspace = true
 # host-side session tests keep it out of their graph. The kernel compiles to
 # `wasm32-unknown-unknown` and runs inline on the session thread, bounded by
 # `cad-app`'s `mesh.sync_budget` refusal (there is no worker thread here).
-cad-kernel-manifold.workspace = true
+cad-kernel-manifold = { workspace = true, optional = true }
 # `serde_json` moved to `[dependencies]`: it now serializes the shell status on
 # every target (see above), not only the wasm session status.
 # `std::time::Instant::now()` panics on wasm32-unknown-unknown ("time not

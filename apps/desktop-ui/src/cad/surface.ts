@@ -165,6 +165,15 @@ export function palettesOffered(shell: unknown): boolean {
 }
 
 /**
+ * Whether the host reported the **read-only viewer** carrier (the deployed Web
+ * build). Only an explicit boolean `true` counts; every other host keeps its
+ * historic full-session chrome.
+ */
+export function readOnlyViewer(shell: unknown): boolean {
+  return hostProfileOf(shell)?.readOnly === true;
+}
+
+/**
  * The longest drawing label the chrome will display, in **code points**.
  *
  * A session names its own drawing, and nothing upstream is trusted to size it:

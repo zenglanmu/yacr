@@ -66,6 +66,7 @@ import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
 export function Workspace() {
   const { t } = useI18n();
   const shell = useShell();
+  const viewer = shell.viewerMode;
   const showStart = !shell.documentVisible;
   // The BIM browse panel is a module-store flag (`bim/panel.ts`) so the ribbon
   // action, the palette window and the compact sheet all read one owner.
@@ -148,7 +149,7 @@ export function Workspace() {
   // active, so no stale option surface is left behind. The concept profile keeps
   // its Measurements box: that box is the profile's own numeric entry, not the
   // cramped status strip, so it is not replaced here.
-  const toolOptions = renderedDomainId !== 'concept' && toolOptionsActive(shell.status?.tool);
+  const toolOptions = !viewer && renderedDomainId !== 'concept' && toolOptionsActive(shell.status?.tool);
   const traySide = DOMAIN_PROFILES[renderedDomainId].traySide;
   const slotsDesktop = !shell.mobile;
   return (
@@ -156,12 +157,12 @@ export function Workspace() {
       <div className={['workspace__left', leftOpen ? 'is-open' : ''].filter(Boolean).join(' ')}>
         {showStart ? <StartPanel /> : null}
       </div>
-      {slotsDesktop ? <DomainToolbar /> : null}
+      {slotsDesktop && !viewer ? <DomainToolbar /> : null}
       {/* The profile owns which edge the tray takes: `bim` renders it before the
           canvas (Revit's left dock), `concept` after it (SketchUp's right default
           tray). One component either way — only the flex order and the border
           edge differ. */}
-      {slotsDesktop && traySide === 'left' ? <DomainTray side="left" /> : null}
+      {slotsDesktop && !viewer && traySide === 'left' ? <DomainTray side="left" /> : null}
       <div className="workspace__canvas">
         {/* dom-canvas only: the in-DOM pixel carrier. It fills exactly the rect
             the host reports for `.native-input`, paints underneath it (later
@@ -186,22 +187,24 @@ export function Workspace() {
             still covers it). The layer takes no layout space and is
             pointer-transparent; the ball re-enables input only on its own
             canvas and Home button. */}
-        <div className="viewball-layer">
-          <ViewCube />
-        </div>
+        {viewer ? null : (
+          <div className="viewball-layer">
+            <ViewCube />
+          </div>
+        )}
         {/* The placeholder domain card: a note over the partition, not a second
             UI. It disappears for the drafting profile. */}
-        <DomainSurface />
-        <ConstraintGlyphs />
+        {viewer ? null : <DomainSurface />}
+        {viewer ? null : <ConstraintGlyphs />}
         {/* SolidWorks floats its view toolbar over the graphics area. The
             component gates itself on the rendered profile and a visible
             document, so no other domain carries the row. */}
-        <MechanicalHeadsUpToolbar />
+        {viewer ? null : <MechanicalHeadsUpToolbar />}
         {/* Revit's View Control Bar: a lower-left overlay inside the drawing
             area. It is absolute (no layout space, so the native partition rect
             is unchanged), gates itself on the BIM profile and a desktop carrier,
             and re-enables pointer input only on its own bounds. */}
-        <ViewControlBar />
+        {viewer ? null : <ViewControlBar />}
         {/* Floating palettes: an overlay sibling *after* `.native-input`, so it
             paints above the CAD surface and takes no layout space. The layer
             itself is pointer-transparent; each window re-enables input. DOM order
@@ -248,7 +251,7 @@ export function Workspace() {
               <ParamsPanel />
             </PaletteWindow>
           ) : null}
-          {recorderOpen && !shell.mobile ? (
+          {!viewer && recorderOpen && !shell.mobile ? (
             <PaletteWindow windowKey="recorder" initialIndex={8}>
               <ActionRecorderPanel />
             </PaletteWindow>
@@ -260,7 +263,7 @@ export function Workspace() {
           ) : null}
         </div>
       </div>
-      {slotsDesktop && traySide === 'right' ? <DomainTray side="right" /> : null}
+      {slotsDesktop && !viewer && traySide === 'right' ? <DomainTray side="right" /> : null}
       {/* The compact BIM sheet: the same panel as a bottom sheet, because the
           compact layout hides `.palette-layer`. Its backdrop is a real button
           (a press closes the sheet) and the panel owns Escape while focused. */}
@@ -278,7 +281,7 @@ export function Workspace() {
         </div>
       ) : null}
       {/* The compact Action Recorder sheet: the same panel as a bottom sheet. */}
-      {recorderOpen && shell.mobile ? (
+      {!viewer && recorderOpen && shell.mobile ? (
         <div className="params-layer">
           <button type="button" className="params-layer__backdrop" aria-label={t('recorder.close')} onClick={closeRecorderPanel} />
           <ActionRecorderPanel variant="floating" />
@@ -290,7 +293,7 @@ export function Workspace() {
           <ToolOptionsPanel variant="floating" />
         </div>
       ) : null}
-      <ConceptShortcuts />
+      {viewer ? null : <ConceptShortcuts />}
       <NavigationDock />
       <PluginNoticeHost />
       <HostNoticeHost />

@@ -197,6 +197,7 @@ export function StatusBar() {
               : shell.documentVisible
                 ? t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')
                 : t('plot.no_document');
+  if (shell.viewerMode) return <ViewerStatusBar />;
   return (
     <div className="region region--status statusbar app-region" role="contentinfo">
       {/* The bar's left anchor. The state word and the drafting toggles are the
@@ -450,6 +451,53 @@ export function StatusBar() {
           label={t('tray.title')}
           title={`${t('tray.title')} (TRAYSETTINGS)`}
           onClick={openTraySettings}
+        />
+      </div>
+    </div>
+  );
+}
+
+
+/** The read-only viewer's compact status bar: state, coordinates, banner and
+ * the properties toggle; no drafting/edit/command controls. */
+function ViewerStatusBar() {
+  const { t } = useI18n();
+  const shell = useShell();
+  const worldCursor = useSyncExternalStore(
+    volatileStatusStore.subscribe,
+    volatileStatusStore.getCursor,
+    volatileStatusStore.getCursor,
+  );
+  const bannerText = shell.errorText ? statusBannerText(shell.errorText, t) : '';
+  const stateLabel = shell.error && bannerTone(shell.error) === 'error'
+    ? t('diagnostics.severity.error')
+    : shell.pollError ? t('diagnostics.severity.error')
+      : shell.loading ? t('import.panel')
+        : shell.documentVisible ? t('status.ready') : t('plot.no_document');
+  return (
+    <div className="region region--status statusbar app-region" role="contentinfo">
+      <span className="statusbar__state" aria-live="polite">{stateLabel}</span>
+      <output className="statusbar__coords" title={t(worldCursor.hintKey)} aria-label={t('status.coordinates')}>
+        <Icon name="snap" size={13} />
+        <span className="mono">{worldCursor.text}</span>
+      </output>
+      <span className="statusbar__spacer" />
+      {shell.errorText ? (
+        <span
+          className={`statusbar__notice statusbar__notice--${bannerTone(shell.errorText)}`}
+          role="status"
+          title={shell.errorText}
+        >
+          <Icon name="alert" size={13} />
+          {bannerText}
+        </span>
+      ) : null}
+      <div className="statusbar__group statusbar__group--end">
+        <Toggle
+          label={t('properties.panel')}
+          on={shell.propertiesOpen}
+          title={t('properties.panel')}
+          onClick={() => shell.setPropertiesOpen(!shell.propertiesOpen)}
         />
       </div>
     </div>

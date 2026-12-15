@@ -80,11 +80,13 @@ A `ChangeSet` from a transaction invalidates only what it touched, so an edit
 never re-parses the drawing.
 
 The interface is one React + TypeScript package for every carrier. Only the
-document owner changes: on native Wayland, Windows, macOS and Android the native
-session owns `cad-db` and the WebView is a transparent layer over a native CAD
-surface; on X11/XWayland and the web the wasm session owns it and CAD is drawn
-into a DOM `<canvas>`. There is no second UI and no second document state — and no
-silent fallback: a carrier that lacks a capability refuses it by name.
+document owner changes: on native Wayland, X11/XWayland, Windows, macOS and
+Android the native session owns `cad-db` and the WebView is a transparent layer
+over a native CAD surface; the web build is a separate wasm **read-only viewer**
+that opens `.ymodel`/DWG/DXF and draws the display scene into a DOM `<canvas>`
+(navigation and properties only — no editing, saving or export). There is no
+second UI and no second document state — and no silent fallback: a carrier that
+lacks a capability refuses it by name.
 
 ### Four application domains, one React tree
 
@@ -143,11 +145,11 @@ table.
 
 | Platform | How to get it | Notes |
 |---|---|---|
-| **Linux** (`yacr`) | [Flatpak bundle](https://github.com/zenglanmu/yacr/releases) or [build from source](docs/build.md) | Primary development target. Native Wayland uses the production path; X11/XWayland switches to the DOM-canvas carrier. |
+| **Linux** (`yacr`) | [Flatpak bundle](https://github.com/zenglanmu/yacr/releases) or [build from source](docs/build.md) | Primary development target. Native Wayland and X11/XWayland both use the native-below production path. |
 | **Windows** (`yacr-windows`) | [zip](https://github.com/zenglanmu/yacr/releases) | Real Tauri/WebView2 host with a Win32 CAD child window. |
 | **macOS** (`yacr-macos`) | [tar.gz](https://github.com/zenglanmu/yacr/releases) | Tauri/WKWebView plus a native `NSView` CAD surface. Ad-hoc signed, not notarized. |
 | **Android** | [APK](https://github.com/zenglanmu/yacr/releases) | Same React UI, native `CadSession` and Vulkan surface. |
-| **Web** | [yacr-examples.pages.dev](https://yacr-examples.pages.dev/) | wasm session, CAD drawn on a DOM canvas. Opens from the page; the browser bundle ships only the DWG/DXF connectors, so writes go out as `.dxf`, PNG, SVG or PDF. |
+| **Web** | [yacr-examples.pages.dev](https://yacr-examples.pages.dev/) | wasm **read-only viewer** drawn on a DOM canvas: upload `.ymodel`, DWG or DXF for pan/zoom/FIT and property inspection. No editing, saving or export. |
 
 Every artifact is a preview build. Packaging succeeds ≠ runtime or GPU
 acceptance; per-carrier status is in [`docs/compatibility.md`](docs/compatibility.md)

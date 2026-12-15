@@ -398,6 +398,9 @@ export function parseCadStatus(value: unknown): CadStatus {
     }
     // The orbit capability: its own reader validates it (`cad/host-profile.ts`).
     parseOrbitCapability(profile.orbit);
+    if (profile.readOnly !== undefined && typeof profile.readOnly !== 'boolean') {
+      throw Error('CAD_STATUS_INVALID');
+    }
   }
   // The additive layout/reference blocks: absent is the older-host answer
   // (`[]` / model / `[]`), but a present block is validated strictly so a

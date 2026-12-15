@@ -39,6 +39,7 @@ export interface ShellValueInput {
   readonly mobile: ShellValue['mobile'];
   readonly documentVisible: ShellValue['documentVisible'];
   readonly palettesAvailable: ShellValue['palettesAvailable'];
+  readonly viewerMode: ShellValue['viewerMode'];
   readonly popupOpen: ShellValue['popupOpen'];
   /** The banner's one sentence (host error, chrome error or poll error). */
   readonly displayError: string;
@@ -107,6 +108,7 @@ export function buildShellValue({
   mobile,
   documentVisible,
   palettesAvailable,
+  viewerMode,
   popupOpen,
   displayError,
   error,
@@ -175,6 +177,9 @@ export function buildShellValue({
     // `false` only on a reported `dom-canvas` host, which holds no host-side
     // document state for them to project.
     palettesAvailable,
+    // The deployed Web carrier is a read-only viewer: the shared chrome keeps
+    // navigation, file open and the property inspector and hides editing chrome.
+    viewerMode,
     // True while the host reports a live dialog (`cad_status.popup`). The main
     // window keeps working — the host refuses CAD input itself — but the About
     // affordance reads as pressed, and clicking it again asks the host to focus

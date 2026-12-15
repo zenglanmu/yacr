@@ -42,9 +42,11 @@ export function NavRail({ open }: NavRailProps) {
   const shell = useShell();
   if (!open) return null;
   const palettes = palettesOffered(shell);
+  const viewer = shell.viewerMode;
+  const navItems = viewer ? ['FIT', 'ZOOMIN', 'ZOOMOUT'] : NAV_ITEMS;
   return (
     <div className="navrail" role="toolbar" aria-label={t('shell.nav')}>
-      {NAV_ITEMS.map(id => {
+      {navItems.map(id => {
         const command = commandById(id)!;
         const enabled = shell.canCommand(id);
         return (
@@ -64,46 +66,61 @@ export function NavRail({ open }: NavRailProps) {
       {palettes ? (
         <>
           <div className="navrail__rule" aria-hidden="true" />
-          <button
-            type="button"
-            className={['navrail__button', shell.layersOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
-            aria-pressed={Boolean(shell.layersOpen)}
-            title={t('layers.panel')}
-            aria-label={t('layers.panel')}
-            onClick={() => shell.toggleLayers()}
-          >
-            <Icon name="layers" size={18} />
-          </button>
-          <button
-            type="button"
-            className={['navrail__button', shell.fileInfoOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
-            aria-pressed={Boolean(shell.fileInfoOpen)}
-            title={t('fileinfo.title')}
-            aria-label={t('fileinfo.title')}
-            onClick={() => shell.setFileInfoOpen(!shell.fileInfoOpen)}
-          >
-            <Icon name="info" size={18} />
-          </button>
-          <button
-            type="button"
-            className={['navrail__button', shell.diagnosticsOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
-            aria-pressed={Boolean(shell.diagnosticsOpen)}
-            title={t('diagnostics.title')}
-            aria-label={t('diagnostics.title')}
-            onClick={() => shell.setDiagnosticsOpen(!shell.diagnosticsOpen)}
-          >
-            <Icon name="diagnostics" size={18} />
-          </button>
-          <button
-            type="button"
-            className={['navrail__button', shell.referencesOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
-            aria-pressed={Boolean(shell.referencesOpen)}
-            title={t('resources.references')}
-            aria-label={t('resources.references')}
-            onClick={() => shell.setReferencesOpen(!shell.referencesOpen)}
-          >
-            <Icon name="reference" size={18} />
-          </button>
+          {viewer ? (
+            <button
+              type="button"
+              className={['navrail__button', shell.propertiesOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+              aria-pressed={Boolean(shell.propertiesOpen)}
+              title={t('properties.panel')}
+              aria-label={t('properties.panel')}
+              onClick={() => shell.setPropertiesOpen(!shell.propertiesOpen)}
+            >
+              <Icon name="properties" size={18} />
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={['navrail__button', shell.layersOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+                aria-pressed={Boolean(shell.layersOpen)}
+                title={t('layers.panel')}
+                aria-label={t('layers.panel')}
+                onClick={() => shell.toggleLayers()}
+              >
+                <Icon name="layers" size={18} />
+              </button>
+              <button
+                type="button"
+                className={['navrail__button', shell.fileInfoOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+                aria-pressed={Boolean(shell.fileInfoOpen)}
+                title={t('fileinfo.title')}
+                aria-label={t('fileinfo.title')}
+                onClick={() => shell.setFileInfoOpen(!shell.fileInfoOpen)}
+              >
+                <Icon name="info" size={18} />
+              </button>
+              <button
+                type="button"
+                className={['navrail__button', shell.diagnosticsOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+                aria-pressed={Boolean(shell.diagnosticsOpen)}
+                title={t('diagnostics.title')}
+                aria-label={t('diagnostics.title')}
+                onClick={() => shell.setDiagnosticsOpen(!shell.diagnosticsOpen)}
+              >
+                <Icon name="diagnostics" size={18} />
+              </button>
+              <button
+                type="button"
+                className={['navrail__button', shell.referencesOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+                aria-pressed={Boolean(shell.referencesOpen)}
+                title={t('resources.references')}
+                aria-label={t('resources.references')}
+                onClick={() => shell.setReferencesOpen(!shell.referencesOpen)}
+              >
+                <Icon name="reference" size={18} />
+              </button>
+            </>
+          )}
         </>
       ) : null}
     </div>

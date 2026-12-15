@@ -107,6 +107,14 @@ pub struct HostProfile {
     /// declares the orbit available (the `dom-canvas` wasm session executes
     /// `cad_orbit` when the live view is 3D); `Some(false)` declares it unavailable.
     pub orbit: Option<bool>,
+    /// Whether this carrier is a **read-only viewer** (the deployed Web build).
+    ///
+    /// Optional and omitted (`None`) for every host that did not declare it, so
+    /// the historic profiles keep their exact wire shape. `Some(true)` tells the
+    /// shared chrome to hide editing affordances; none of the native carriers set
+    /// it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read_only: Option<bool>,
 }
 
 impl HostProfile {
@@ -123,6 +131,7 @@ impl HostProfile {
             standard_views: None,
             // Same three-state shape: undeclared keeps the ViewCube orbit admitted.
             orbit: None,
+            read_only: None,
         }
     }
 
@@ -148,6 +157,20 @@ impl HostProfile {
                     .collect(),
             ),
             orbit: Some(true),
+            read_only: None,
+        }
+    }
+
+    /// The browser **read-only viewer** profile: wasm-owned DOM canvas with the
+    /// editing/palette capability explicitly absent.
+    pub fn web_viewer() -> Self {
+        Self {
+            surface_mode: HostSurfaceMode::DomCanvas,
+            document_owner: DocumentOwner::Wasm,
+            palettes_available: true,
+            standard_views: Some(Vec::new()),
+            orbit: Some(false),
+            read_only: Some(true),
         }
     }
 }

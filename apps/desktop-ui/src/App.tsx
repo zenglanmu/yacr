@@ -14,7 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from './host/invoke.ts';
 import { CATALOGS } from './catalogs.ts';
 import { createTranslator, initialLocale, LOCALES } from './i18n.ts';
-import { canvasSessionFromShell, palettesOffered, surfaceModeFromShell } from './cad/surface.ts';
+import { canvasSessionFromShell, palettesOffered, readOnlyViewer, surfaceModeFromShell } from './cad/surface.ts';
 import type { CadStatus } from './cad/cad-status.ts';
 import type { CadCommandResult } from './cad/cad-command.ts';
 import { awaitingToolText } from './tools/text.ts';
@@ -144,6 +144,9 @@ function Shell() {
   // `palettesAvailable: true`. One reading site
   // (`palettesOffered`), and an **absent** flag means "as today" (available).
   const palettesAvailable = palettesOffered(status);
+  // The browser build is a read-only viewer: the host profile says so, and the
+  // shared chrome keeps only open/navigation/properties for it.
+  const viewerMode = readOnlyViewer(status);
   // The validated payload of the **fresh** open (`cad_open_popup`'s additive
   // field). It is local UI state on purpose: the wire only carries the content
   // once, so an `existing: true` answer can never overwrite a rendered dialog.
@@ -239,6 +242,12 @@ function Shell() {
   // data this carrier does not have.
   const documentOpen = hostDocumentLabel !== null;
   const documentVisible = documentOpen || canvasSession !== null;
+  const viewerPropertiesOpened = useRef(false);
+  useEffect(() => {
+    if (!viewerMode || !documentVisible || viewerPropertiesOpened.current) return;
+    viewerPropertiesOpened.current = true;
+    setPropertiesOpen(true);
+  }, [viewerMode, documentVisible]);
   const loading = Boolean(status?.loading);
   const importProgress = status?.importProgress ?? null;
   const openProgress = status?.openProgress ?? null;
@@ -410,6 +419,7 @@ function Shell() {
     mobile,
     documentVisible,
     palettesAvailable,
+    viewerMode,
     popupOpen,
     displayError,
     error,

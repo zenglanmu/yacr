@@ -13,6 +13,7 @@ import {
   SURFACE_MODE_NATIVE_BELOW,
   SURFACE_MODE_UNKNOWN,
   palettesOffered,
+  readOnlyViewer,
   surfaceModeFromShell,
 } from '../src/cad/surface.ts';
 import { readAppSource, readModule } from './helpers.ts';
@@ -85,6 +86,16 @@ test('palettesOffered reads the nested capability and keeps absent => true', () 
   assert.equal(palettesOffered({}), true);
   assert.equal(palettesOffered(null), true);
   assert.equal(palettesOffered(undefined), true);
+});
+
+test('readOnlyViewer is only the explicit host-profile viewer flag', () => {
+  assert.equal(readOnlyViewer({ status: { hostProfile: { readOnly: true } } }), true);
+  assert.equal(readOnlyViewer({ hostProfile: { readOnly: true } }), true);
+  assert.equal(readOnlyViewer({ status: { hostProfile: { readOnly: false } } }), false);
+  assert.equal(readOnlyViewer({ status: { hostProfile: { readOnly: 'true' } } }), false);
+  assert.equal(readOnlyViewer({ status: { hostProfile: {} } }), false);
+  assert.equal(readOnlyViewer({}), false);
+  assert.equal(readOnlyViewer(null), false);
 });
 
 test('the workspace mounts the carrier from the helper, never from a local mirror', async () => {

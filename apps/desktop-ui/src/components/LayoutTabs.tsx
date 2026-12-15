@@ -24,6 +24,7 @@ function tabLabel(t: Translator, tab: LayoutTabView): string {
 export function LayoutTabs() {
   const { t } = useI18n();
   const shell = useShell();
+  if (shell.viewerMode) return null;
   const tabs = layoutTabsView(shell.status);
   return (
     <div className="region region--layouttabs layouttabs app-region" aria-label={t('layout.panel')}>

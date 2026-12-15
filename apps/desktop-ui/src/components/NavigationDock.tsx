@@ -62,7 +62,7 @@ export function NavigationDock() {
       <div className="navdock__head">
         {/* Chrome appearance, first: the domain switcher is reachable in every
             rail state and on both layouts. */}
-        <DomainSwitcher />
+        {shell.viewerMode ? null : <DomainSwitcher />}
         {shell.mobile ? (
           // Chrome appearance, reachable without scrolling, outside the rail's
           // `tool bar|导航` landmark. `ThemeToggle` remains the one owner of the

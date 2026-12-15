@@ -31,6 +31,7 @@ export function DomainRibbon() {
   // `useRenderedDomain` subscribes to the document-less preview too, so the
   // whole top region matches the rendered interface (the fallback notice names
   // the requested domain) without waiting for a host status poll.
+  if (shell.viewerMode) return null;
   const domain = useRenderedDomain(shell.status);
   const profile = DOMAIN_PROFILES[domain];
   const layout = useDomainUi(domain);

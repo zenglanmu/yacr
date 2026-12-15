@@ -31,6 +31,7 @@ export function DocTabs() {
   const sceneBlock = (shell.status?.sceneLoad ?? null) as CadSceneLoad | null;
   const scene = sceneLoadView(sceneBlock, t);
   const sceneAcknowledged = useSceneLoadAck(sceneBlock);
+  if (shell.viewerMode) return null;
   const bar = progress ?? scene;
   const showSceneAck = !progress && !scene && sceneAcknowledged;
   const percent = bar && bar.determinate ? Math.round((bar.ratio ?? 1) * 100) : null;

@@ -21,6 +21,7 @@ export function TitleBar() {
   const { t, locale, setLocale, locales } = useI18n();
   const shell = useShell();
   const brand = t('app.title').split(' — ')[0];
+  const viewer = shell.viewerMode;
 
   // `NEW`/`SAVE` carry real router actions now, exactly like `OPEN`: their
   // availability is the shared admission (`shell.canCommand` = host vocabulary +
@@ -37,6 +38,8 @@ export function TitleBar() {
     { id: 'REDO', icon: 'redo', labelKey: 'toolbar.redo', action: () => shell.runCommand('REDO') },
   ];
 
+  const visibleQat = viewer ? qat.filter(item => item.id === 'OPEN') : qat;
+
   const refusal = (item: Pick<QatItem, 'id' | 'labelKey'>) => t(
     unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending }),
     { command: t(item.labelKey) },
@@ -44,20 +47,22 @@ export function TitleBar() {
 
   return (
     <div className="region region--title titlebar app-region" role="banner">
-      <button
-        type="button"
-        className={['app-mark', shell.ribbonTab === 'file' ? 'is-active' : ''].filter(Boolean).join(' ')}
-        aria-label={t('app.menu')}
-        title={t('app.menu')}
-        aria-pressed={shell.ribbonTab === 'file'}
-        onClick={() => shell.setRibbonTab(shell.ribbonTab === 'file' ? 'home' : 'file')}
-      >
-        <Icon name="app" size={20} />
-      </button>
+      {viewer ? null : (
+        <button
+          type="button"
+          className={['app-mark', shell.ribbonTab === 'file' ? 'is-active' : ''].filter(Boolean).join(' ')}
+          aria-label={t('app.menu')}
+          title={t('app.menu')}
+          aria-pressed={shell.ribbonTab === 'file'}
+          onClick={() => shell.setRibbonTab(shell.ribbonTab === 'file' ? 'home' : 'file')}
+        >
+          <Icon name="app" size={20} />
+        </button>
+      )}
 
       {shell.toolbarVisible ? (
         <div className="qat" role="toolbar" aria-label={t('qat.label')}>
-          {qat.map(item => {
+          {visibleQat.map(item => {
             const enabled = Boolean(item.action) && shell.canCommand(item.id);
             return (
               <IconButton
@@ -71,8 +76,12 @@ export function TitleBar() {
               />
             );
           })}
-          <span className="qat__rule" aria-hidden="true" />
-          <IconButton icon="chevronDown" label={t('qat.customize')} size="sm" disabled />
+          {viewer ? null : (
+            <>
+              <span className="qat__rule" aria-hidden="true" />
+              <IconButton icon="chevronDown" label={t('qat.customize')} size="sm" disabled />
+            </>
+          )}
         </div>
       ) : null}
 

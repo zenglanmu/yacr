@@ -156,17 +156,20 @@ yacr_build_app_web_wasm() {
   local formats="${1:-slim}"
   local -a extra=()
   case "$formats" in
-    # The deployed browser bundle: `cad-app`'s default features stay off, so the
-    # module links the DWG/DXF lanes only and the 20 MiB budget applies.
-    slim) YACR_WASM_SLIM=1 ;;
-    # The desktop `dom-canvas` carrier: no per-file size ceiling and the same
-    # capabilities as the native carriers, so `app-web`'s `full-formats` turns
-    # every connector back on. Neither the leak guard nor the budget applies.
+    # The deployed browser bundle: the read-only viewer feature (no desktop
+    # `CadSession` / command router / mesh kernel) and `cad-app`'s default
+    # features stay off, so the module links the DWG/DXF lanes only and the
+    # 20 MiB budget applies.
+    slim) YACR_WASM_SLIM=1; extra=(--no-default-features --features viewer) ;;
+    # The historical desktop `dom-canvas` build target: no per-file size ceiling
+    # and the same capabilities as the native carriers, so `app-web`'s
+    # `full-formats` turns every connector back on. Neither the leak guard nor
+    # the budget applies.
     full) YACR_WASM_SLIM=0; extra=(--features full-formats) ;;
     *) yacr_die "yacr_build_app_web_wasm takes 'slim' (the deployed browser bundle) or 'full' (the desktop dom-canvas carrier), got '$formats'" ;;
   esac
   [ -n "${YACR_CARGO_BIN:-}" ] || yacr_die "yacr_build_app_web_wasm called before yacr_init_wasm_toolchain"
-  printf 'building app-web for %s (profile %s, %s formats, locked)\n' \
+  printf 'building app-web for %s (profile %s, %s, locked)\n' \
     "$YACR_WASM_TARGET" "$YACR_WASM_PROFILE" "$formats"
   "$YACR_CARGO_BIN" build -p app-web --target "$YACR_WASM_TARGET" \
     --profile "$YACR_WASM_PROFILE" --locked ${extra[@]+"${extra[@]}"}
@@ -199,13 +202,14 @@ yacr_assert_app_web_slim() {
   [ -n "${YACR_CARGO_BIN:-}" ] || yacr_die "yacr_assert_app_web_slim called before yacr_init_wasm_toolchain"
   local features_tree normal_tree leaked
 
+  local -a tree_features=(--no-default-features --features viewer)
   # `--edges features,normal,build --target <wasm>` is the wasm build's own unit
   # graph, on purpose: the default edge set also walks `dev`, and `cad-host`'s
   # `[dev-dependencies] cad-app` legitimately keeps the default `formats-all` so
   # its fixture tests can open STL/DGN/IFC. `cargo tree -e features` folds that
   # dev edge into the displayed resolution, so a dev-inclusive tree would fail
   # this gate on a correctly slim bundle.
-  if ! features_tree="$("$YACR_CARGO_BIN" tree -p app-web --target "$YACR_WASM_TARGET" --edges features,normal,build -i cad-app --locked --offline)"; then
+  if ! features_tree="$("$YACR_CARGO_BIN" tree -p app-web --target "$YACR_WASM_TARGET" ${tree_features[@]} --edges features,normal,build -i cad-app --locked --offline)"; then
     yacr_die "cargo tree -e features -i cad-app failed; cannot prove the wasm bundle kept its DWG/DXF-only format set"
   fi
   if leaked="$(grep -E 'formats-' <<<"$features_tree")"; then
@@ -213,7 +217,7 @@ yacr_assert_app_web_slim() {
     yacr_die "the app-web wasm bundle regained cad-app 'formats-*' features (lines above): fix apps/app-web/Cargo.toml (the cad-app edge must set default-features = false and name no formats-* feature) and every shared crate with a [dependencies.cad-app] edge the same way"
   fi
 
-  if ! normal_tree="$("$YACR_CARGO_BIN" tree -p app-web --target "$YACR_WASM_TARGET" -e normal --locked --offline)"; then
+  if ! normal_tree="$("$YACR_CARGO_BIN" tree -p app-web --target "$YACR_WASM_TARGET" ${tree_features[@]} -e normal --locked --offline)"; then
     yacr_die "cargo tree -p app-web --target $YACR_WASM_TARGET failed; cannot prove the bundle dropped the other connectors"
   fi
   # `^<tree glyphs>*<crate> v<version>` anchors on a package line, so a crate that
@@ -222,6 +226,10 @@ yacr_assert_app_web_slim() {
   if leaked="$(grep -E '^[│├└─ ]*(rvt|cadmpeg-[a-z0-9_-]+|ifc-lite-[a-z0-9_-]+|skpwright|cadkit-[a-z0-9_-]+|gltf|image) v[0-9]' <<<"$normal_tree")"; then
     printf '%s\n' "$leaked" >&2
     yacr_die "the app-web wasm bundle still links connector crates it must have dropped (lines above): this carrier is DWG/DXF only; check apps/app-web/Cargo.toml and every shared crate's [dependencies.cad-app] edge (formats-* features must stay off)"
+  fi
+  if leaked="$(grep -E '^[│├└─ ]*(cad-ui-core|cad-host|cad-engine|cad-kernel-manifold) v[0-9]' <<<"$normal_tree")"; then
+    printf '%s\n' "$leaked" >&2
+    yacr_die "the browser viewer bundle links the desktop command/session stack (lines above): the deployed web build must use --no-default-features --features viewer; cad-ui-core, cad-host, cad-engine and cad-kernel-manifold stay out of the read-only viewer"
   fi
 }
 

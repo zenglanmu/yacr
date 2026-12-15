@@ -18,6 +18,47 @@ import '../files/recent.css';
 export function StartPanel() {
   const { t } = useI18n();
   const shell = useShell();
+  if (!shell.viewerMode) return <FullStartPanel />;
+  const brand = t('app.title').split(' \u2014 ')[0];
+  const canOpen = shell.canCommand('OPEN');
+  const openRefusal = t(unavailableReasonKey('OPEN', { status: shell.status, pending: shell.pending }), {
+    command: t('file.open'),
+  });
+  return (
+    <section className="palette start-panel" aria-label={t('start.title')}>
+      <header className="palette__head">
+        <h2>{t('start.title')}</h2>
+      </header>
+      <div className="start-panel__body">
+        <div className="start-panel__hero">
+          <span className="start-panel__mark" aria-hidden="true"><Icon name="app" size={24} /></span>
+          <div className="start-panel__identity">
+            <p className="start-panel__brand">{brand}</p>
+            <p className="start-panel__tagline">{t('start.product')}</p>
+          </div>
+        </div>
+        <p className="start-panel__intro">{t('start.intro')}</p>
+        <div className="start-panel__actions">
+          <Button
+            variant="solid"
+            icon="open"
+            iconSize={18}
+            size="lg"
+            disabled={!canOpen}
+            title={canOpen ? t('file.open') : openRefusal}
+            onClick={() => shell.runCommand('OPEN')}
+          >
+            {t('file.open')}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FullStartPanel() {
+  const { t } = useI18n();
+  const shell = useShell();
   // `app.title` is `yacr — <tagline>`; the brand is the part before the
   // separator, exactly as the title bar derives it, so both stay one string.
   const brand = t('app.title').split(' \u2014 ')[0];

@@ -121,6 +121,11 @@ export interface CadHostProfile {
    * itself lives in `cad/host-profile.ts` (`parseOrbitCapability`).
    */
   readonly orbit?: unknown;
+  /**
+   * Whether this carrier is the browser read-only viewer (`true`) rather than
+   * the full desktop session. Absent on every host that did not declare it.
+   */
+  readonly readOnly?: unknown;
 }
 
 /**

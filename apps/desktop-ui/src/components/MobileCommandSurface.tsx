@@ -15,9 +15,12 @@ import React from 'react';
 import { MobileCommandBar, MOBILE_COMMAND_BAR_ID } from './MobileCommandBar.tsx';
 import { MobileCommandBarToggle } from './MobileCommandBarToggle.tsx';
 import { useMobileCommandBar } from '../layout/use-mobile-commandbar.ts';
+import { useShell } from '../context.ts';
 
 export function MobileCommandSurface() {
   const bar = useMobileCommandBar();
+  const shell = useShell();
+  if (shell.viewerMode) return null;
   return (
     <>
       {bar.open ? <MobileCommandBar /> : null}

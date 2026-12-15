@@ -76,6 +76,7 @@ export function ShellChrome({
 }: ShellChromeProps) {
   const { t } = useI18n();
   const shell = useShell();
+  const viewer = shell.viewerMode;
   return (
     <>
         <main className={['shell', cleanScreen ? 'is-clean' : ''].filter(Boolean).join(' ')}>
@@ -84,9 +85,9 @@ export function ShellChrome({
               height. The drawing's name and the tools live in the drawer; the start
               column and palette layer stay mounted (hidden by CSS), so a breakpoint
               crossing never remounts the CAD session. */}
-          {mobile ? <MobileMenuButton menuOpen={drawer.open} onMenu={onMenu} drawerId={MOBILE_DRAWER_ID} /> : null}
-          {mobile ? <MobileRibbonDrawer open={drawer.open} onClose={onCloseDrawer} /> : null}
-          {mobile || cleanScreen ? null : <TitleBar />}
+          {mobile && !viewer ? <MobileMenuButton menuOpen={drawer.open} onMenu={onMenu} drawerId={MOBILE_DRAWER_ID} /> : null}
+          {mobile && !viewer ? <MobileRibbonDrawer open={drawer.open} onClose={onCloseDrawer} /> : null}
+          {cleanScreen || (mobile && !viewer) ? null : <TitleBar />}
           {mobile || cleanScreen || !chromeVisibility.ribbon ? null : <DomainRibbon />}
           {mobile || cleanScreen || !chromeVisibility.fileTabs ? null : <DocTabs />}
           <Workspace />
