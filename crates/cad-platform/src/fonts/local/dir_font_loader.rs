@@ -88,7 +88,7 @@ pub fn resolve_font_dir(explicit: Option<&Path>, exe: &Path) -> CadResult<Option
 ///
 /// Unix (and Android) only: Windows and macOS resolve their own system fonts
 /// from the font directories instead of `fc-match`.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios")))]
 pub(crate) fn fc_match(family: &str) -> Option<String> {
     let output = std::process::Command::new("fc-match")
         .args(["-f", "%{file}", family])
@@ -111,6 +111,7 @@ pub struct SystemFontCandidate {
     pub bytes: Arc<[u8]>,
 }
 /// The final path segment of `path` (either separator).
+#[cfg_attr(target_os = "ios", allow(dead_code))]
 pub(crate) fn file_basename(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
@@ -132,7 +133,7 @@ pub(crate) fn kind_for_file(path: &Path) -> String {
 /// Entries the shaping engine cannot parse (for example a `.ttc` collection)
 /// are skipped by the caller; this only collects candidates. Duplicate
 /// `fc-match` answers for different families are collapsed.
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios")))]
 pub fn system_default_fonts() -> Vec<SystemFontCandidate> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -250,6 +251,16 @@ pub fn system_default_fonts() -> Vec<SystemFontCandidate> {
         push(path);
     }
     out
+}
+/// iOS: no host font directories are scanned.
+///
+/// The iOS carrier ships the staged CAD font package (`bundle.resources`) and
+/// surfaces it through `HostOptions.fonts_dir`; sandbox access to system font
+/// directories is not assumed. An empty candidate list is the honest answer and
+/// the bundled package stays the fallback chain.
+#[cfg(target_os = "ios")]
+pub fn system_default_fonts() -> Vec<SystemFontCandidate> {
+    Vec::new()
 }
 /// Cached, file-name-carrying [`system_default_fonts`] for the process.
 ///

@@ -64,7 +64,7 @@ impl ProbeBackendPolicy {
     /// Human-readable policy summary used in the one-line startup log.
     pub fn summary(self) -> &'static str {
         match self {
-            Self::Auto if cfg!(target_os = "macos") => "metal (native)",
+            Self::Auto if cfg!(any(target_os = "macos", target_os = "ios")) => "metal (native)",
             Self::Auto => "vulkan preferred",
             Self::Vulkan => "vulkan only",
             Self::Dx12 => "dx12 only",
@@ -77,11 +77,11 @@ impl ProbeBackendPolicy {
     pub fn backends(self) -> wgpu::Backends {
         match self {
             Self::Auto => {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", target_os = "ios"))]
                 {
                     wgpu::Backends::METAL
                 }
-                #[cfg(not(target_os = "macos"))]
+                #[cfg(not(any(target_os = "macos", target_os = "ios")))]
                 {
                     wgpu::Backends::VULKAN | wgpu::Backends::DX12
                 }
@@ -97,7 +97,7 @@ impl ProbeBackendPolicy {
     pub fn allows_backend(self, backend: &str) -> bool {
         match self {
             Self::Auto => {
-                if cfg!(target_os = "macos") {
+                if cfg!(any(target_os = "macos", target_os = "ios")) {
                     backend == "metal"
                 } else {
                     backend == "vulkan" || backend == "dx12"
@@ -120,8 +120,8 @@ impl ProbeBackendPolicy {
     pub(crate) fn ensure_supported(self) -> Result<(), ProbeError> {
         let supported = match self {
             Self::Dx12 => cfg!(target_os = "windows"),
-            Self::Metal => cfg!(target_os = "macos"),
-            Self::Vulkan => !cfg!(target_os = "macos"),
+            Self::Metal => cfg!(any(target_os = "macos", target_os = "ios")),
+            Self::Vulkan => !cfg!(any(target_os = "macos", target_os = "ios")),
             Self::Auto => true,
         };
         if supported {

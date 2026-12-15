@@ -1,0 +1,145 @@
+name: iOS unsigned IPA
+
+# Builds the native `native-below` iOS host (`apps/app-ios`: Tauri 2 WKWebView
+# over a wgpu/Metal UIView + native Rust `CadSession`) on a macOS runner with
+# **code signing disabled** and uploads an unsigned, unencrypted `.ipa`.
+#
+# Two jobs keep the pinned wasm/React toolchain off the macOS runner:
+#   ios-ui       : ubuntu-latest builds the shared React chrome with
+#                  `YACR_RUNTIME=ios` into `apps/app-ios/dist` (no wasm canvas —
+#                  iOS is a native-below carrier) and stages the CAD font
+#                  package into `apps/app-ios/font-assets`.
+#   ios-unsigned : macos-latest downloads that UI artifact, generates the Xcode
+#                  project with `tauri ios init --ci`, runs `xcodebuild archive`
+#                  with `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+#                  CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""`, packages
+#                  `Payload/Yacr.app` into an unsigned IPA, verifies that no
+#                  `_CodeSignature` / `embedded.mobileprovision` exists, and
+#                  uploads `Yacr-<version>-ios-release-unsigned.ipa` (+ sha256).
+#
+# The artifact is NOT signed, NOT notarized, and NOT installable on a stock
+# device without the user re-signing it with their own development certificate
+# or a sideloading tool. It is artifact evidence only — on-device runtime,
+# Metal presentation, the document picker and pixels are NOT VERIFIED.
+#
+# No job sets `continue-on-error`; no secret/signing material is read.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22.22.1"
+
+jobs:
+  ios-ui:
+    name: ios-ui (shared React chrome for iOS, no wasm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install the React frontend dependencies
+        working-directory: apps/desktop-ui
+        run: npm ci
+      - name: Cache the downloaded CAD font catalogue
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/yacr/fonts
+          key: ${{ runner.os }}-yacr-fonts-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-yacr-fonts-
+      - name: Build the iOS UI bundle (native-below chrome, no canvas wasm)
+        env:
+          WITH_FONTS: "1"
+        run: bash scripts/build-ios-ui.sh
+      - name: Upload the iOS UI bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ui-dist
+          path: apps/app-ios/dist
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the iOS font package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-font-assets
+          path: apps/app-ios/font-assets
+          if-no-files-found: error
+          retention-days: 7
+
+  ios-unsigned:
+    name: ios-unsigned (unsigned IPA, signing disabled)
+    needs: ios-ui
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          targets: aarch64-apple-ios
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Cache iOS release build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-ios-unsigned-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-ios-unsigned-
+      - name: Download the iOS UI bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-ui-dist
+          path: apps/app-ios/dist
+      - name: Download the iOS font package
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-font-assets
+          path: apps/app-ios/font-assets
+      - name: Install the Tauri iOS CLI dependencies
+        working-directory: apps/app-ios
+        run: npm ci
+      - name: Install XcodeGen and CocoaPods
+        run: brew install xcodegen cocoapods
+      - name: Build the unsigned IPA (code signing disabled)
+        shell: bash
+        run: bash scripts/build-ios.sh --release
+      - name: Fail if Cargo.lock was rewritten
+        shell: bash
+        run: git diff --exit-code -- Cargo.lock
+      - name: Record artifact facts
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## iOS unsigned IPA'
+            echo 'Built the native `native-below` iOS host on macos-latest with code signing disabled (`CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""`).'
+            echo 'The uploaded `.ipa` is **unsigned** and **not notarized**: re-sign it with your own development certificate or sideloading tool before installing on a device.'
+            echo 'Build/artifact evidence only; on-device runtime, Metal presentation, document picker and pixels are NOT VERIFIED.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: yacr-ios-release-unsigned
+          path: |
+            target/ios/*.ipa
+            target/ios/*.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30

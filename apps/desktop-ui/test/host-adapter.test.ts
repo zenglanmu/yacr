@@ -142,9 +142,10 @@ test('the runtime falls back to tauri when no build define is present', () => {
   // build, and an unknown injected value must be rejected outright.
   assert.equal(RUNTIME, 'tauri');
   assert.equal(usesWasmCad(), false);
-  assert.deepEqual([...RUNTIMES], ['tauri', 'web', 'android']);
+  assert.deepEqual([...RUNTIMES], ['tauri', 'web', 'android', 'ios']);
   assert.equal(runtimeFrom('web'), 'web');
   assert.equal(runtimeFrom('android'), 'android');
+  assert.equal(runtimeFrom('ios'), 'ios');
   assert.equal(runtimeFrom('tauri'), 'tauri');
   assert.equal(runtimeFrom('browser'), null);
   assert.equal(runtimeFrom(undefined), null);
@@ -153,6 +154,9 @@ test('the runtime falls back to tauri when no build define is present', () => {
   assert.equal(initialCarrier('tauri'), 'unknown');
   assert.equal(initialCarrier('android'), 'unknown');
   assert.equal(initialCarrier('web'), 'dom-canvas');
+  // The iOS bundle is native-below like Android: it starts unproven and the
+  // iOS host reports `native-below` (a native CadSession owns the document).
+  assert.equal(initialCarrier('ios'), 'unknown');
 });
 
 test('isTauri probes the injected bridge object, not the build', () => {
@@ -209,6 +213,26 @@ test('every runtime x carrier x bridge x command class resolves to adapter or Ta
   for (const command of [...ordinary, shellOnly, shellOnlyOther]) {
     assert.equal(invokeRoute('web', command, false, 'dom-canvas'), 'web', `web/${command}`);
   }
+
+  // iOS is a native-below Tauri client exactly like Android: unproven and
+  // native carriers route every command to Tauri; a host reporting dom-canvas
+  // sends data to the adapter and keeps shell-only commands on the bridge.
+  for (const command of [...ordinary, shellOnly, shellOnlyOther]) {
+    assert.equal(invokeRoute('ios', command, true, 'unknown'), 'tauri', `ios/unknown/${command}`);
+    assert.equal(invokeRoute('ios', command, true, 'native-below'), 'tauri', `ios/native/${command}`);
+  }
+  for (const command of ordinary) {
+    assert.equal(invokeRoute('ios', command, true, 'dom-canvas'), 'web', `ios/dom-canvas/${command}`);
+  }
+  for (const command of SHELL_ONLY_COMMANDS) {
+    assert.equal(invokeRoute('ios', command, true, 'dom-canvas'), 'tauri', `ios/dom-canvas/${command}`);
+  }
+  for (const carrier of ['unknown', 'native-below', 'dom-canvas']) {
+    for (const command of [...ordinary, shellOnly, shellOnlyOther]) {
+      assert.equal(invokeRoute('ios', command, false, carrier), 'web', `ios/${carrier}/${command} (no bridge)`);
+    }
+  }
+  assert.equal(invokeRoute('ios', 'cad_command', true), 'tauri');
 
   // The default carrier is the build's initial one, so an unobserved bridged
   // Android call is native and an unobserved browser call is the adapter.

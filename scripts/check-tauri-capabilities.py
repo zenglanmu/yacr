@@ -92,6 +92,13 @@ HOSTS: tuple[Host, ...] = (
         EVENT_ANDROID_LABEL_RE,
         labels_from_conf=True,
     ),
+    Host(
+        "app-ios",
+        "apps/app-ios/src-tauri",
+        "src/host/mod.rs",
+        EVENT_DESKTOP_LABEL_RE,
+        labels_from_conf=True,
+    ),
 )
 
 

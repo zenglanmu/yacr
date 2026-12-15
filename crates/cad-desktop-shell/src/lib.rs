@@ -31,7 +31,7 @@
 //! by `scripts/check-architecture.py`). Window creation, the GTK overlay
 //! bridge and renderer telemetry stay in the concrete host.
 //!
-//! **Target gating**: `tauri` is a Linux/Windows/macOS/Android-target dependency,
+//! **Target gating**: `tauri` is a Linux/Windows/macOS/Android/iOS-target dependency,
 //! and every module is compiled out elsewhere. On wasm the crate is an empty
 //! shell, so `cargo check --workspace --lib --target wasm32-unknown-unknown` keeps
 //! validating isolation. Android is included because the `native-below` host
@@ -42,6 +42,7 @@
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod commands;
@@ -49,6 +50,7 @@ pub mod commands;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod directory;
@@ -56,6 +58,7 @@ pub mod directory;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod events;
@@ -63,6 +66,7 @@ pub mod events;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod performance;
@@ -70,6 +74,7 @@ pub mod performance;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod plugins;
@@ -77,6 +82,7 @@ pub mod plugins;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod popup;
@@ -84,6 +90,7 @@ pub mod popup;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod probe_log;
@@ -91,6 +98,7 @@ pub mod probe_log;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod release;
@@ -98,6 +106,7 @@ pub mod release;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod state;
@@ -105,6 +114,7 @@ pub mod state;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod threading;
@@ -112,6 +122,7 @@ pub mod threading;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub mod vendor;
@@ -120,6 +131,7 @@ pub mod vendor;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub use commands::{register_commands, CadCommandAck, CadCommandAlias, COMMAND_NAMES};
@@ -127,6 +139,7 @@ pub use commands::{register_commands, CadCommandAck, CadCommandAlias, COMMAND_NA
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub use events::TauriEventSink;
@@ -134,6 +147,7 @@ pub use events::TauriEventSink;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub use popup::DesktopPopupTarget;
@@ -141,6 +155,7 @@ pub use popup::DesktopPopupTarget;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub use release::ShellReleaseOpener;
@@ -148,6 +163,7 @@ pub use release::ShellReleaseOpener;
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
+    target_os = "ios",
     target_os = "android"
 ))]
 pub use state::{lock, new_shared, ProbeShared, Shared, ShellPopupHost, ShellTelemetry};

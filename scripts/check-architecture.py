@@ -298,6 +298,10 @@ def check(root: pathlib.Path) -> int:
     require_dependency("app-windows", "cad-desktop-shell")
     require_dependency("app-macos", "cad-desktop-shell")
     require_dependency("app-android", "cad-desktop-shell")
+    # `app-ios` is the iOS `native-below` carrier: native `CadSession` owns
+    # `cad-db` and the shared command registry serves its IPC commands. Its
+    # UIKit/objc2 bindings stay in that app (the platform-leak rule below).
+    require_dependency("app-ios", "cad-desktop-shell")
     forbidden_desktop_shell_dependencies = {
         "gtk", "gdk", "gdkx11", "ashpd", "wgpu", "cad-render-wgpu", "cad-engine",
         "iced", "acadrust",

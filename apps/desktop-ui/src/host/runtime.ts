@@ -13,6 +13,11 @@
 //   `hostProfile: { surfaceMode: "native-below", documentOwner: "native" }`, so
 //   its CAD commands travel over IPC like a desktop host's; a host that reports
 //   `dom-canvas` instead still has its document served by the wasm session.
+// * `ios` - the same React tree inside an iOS WKWebView **with** the Tauri
+//   bridge present. Like Android, the iOS host is a native `native-below`
+//   carrier: the native Rust `CadSession` owns `cad-db` and presents on a Metal
+//   `UIView` beneath the WKWebView, reporting
+//   `hostProfile: { surfaceMode: "native-below", documentOwner: "native" }`.
 //
 // The build value is injected by `vite.config.mjs` as a build-time `define`
 // (`__YACR_RUNTIME__`), validated there against [`RUNTIMES`], so in a production
@@ -39,13 +44,13 @@
 // The state machine has three states and one transition rule:
 //
 // ```text
-// initial: web -> dom-canvas      initial: tauri/android -> unknown
+// initial: web -> dom-canvas      initial: tauri/android/ios -> unknown
 // observe(hostProfile.surfaceMode): "dom-canvas" -> dom-canvas, else -> native-below
 // ```
 //
 // `unknown` is therefore the honest "not proven yet" state of a build that may
 // have a native host behind it (`tauri`, and `android` since the Android host
-// serves a native `CadSession`): it routes to the native host (which is how any
+// serves a native `CadSession`, and `ios` is the same native-below client): it routes to the native host (which is how any
 // host gets to announce its carrier at all) and stops being reachable after the
 // first report. Only the exact string `"dom-canvas"` selects the wasm carrier -
 // the same rule `cad/surface.ts` uses to read the flag, so the two readings
@@ -57,10 +62,10 @@
 // route the two shell-only canvas reports.
 
 /** The hosts this one React tree is built for. */
-export type Runtime = 'tauri' | 'web' | 'android';
+export type Runtime = 'tauri' | 'web' | 'android' | 'ios';
 
 /** Every runtime a build may be configured with (also `vite.config.mjs`'s set). */
-export const RUNTIMES: readonly Runtime[] = ['tauri', 'web', 'android'];
+export const RUNTIMES: readonly Runtime[] = ['tauri', 'web', 'android', 'ios'];
 
 /**
  * The build-time constant `vite.config.mjs` injects.
@@ -76,7 +81,7 @@ export const RUNTIME_DEFAULT: Runtime = 'tauri';
 
 /** The injected value as a runtime, or `null` for anything outside [`RUNTIMES`]. */
 export function runtimeFrom(value: unknown): Runtime | null {
-  return value === 'tauri' || value === 'web' || value === 'android' ? value : null;
+  return value === 'tauri' || value === 'web' || value === 'android' || value === 'ios' ? value : null;
 }
 
 /**
@@ -114,6 +119,9 @@ export type Carrier = 'unknown' | 'native-below' | 'dom-canvas';
 
 /** The state a build starts in, before any host has reported a carrier. */
 export function initialCarrier(runtime: Runtime): Carrier {
+  // Only the browser bundle has no native document authority to ask: its wasm
+  // session owns `cad-db` (dom-canvas). Desktop, Android and iOS start unproven
+  // so their host can announce native-below (or dom-canvas).
   return runtime === 'web' ? 'dom-canvas' : 'unknown';
 }
 

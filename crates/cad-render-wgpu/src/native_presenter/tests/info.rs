@@ -170,9 +170,9 @@ pub(crate) fn backend_policy_backends_and_tokens_are_pinned() {
     assert_eq!(ProbeBackendPolicy::Metal.as_token(), "metal");
     // `auto` is the platform's native backend set: Metal on macOS (the only
     // backend wgpu compiles there), Vulkan+DX12 elsewhere.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     assert_eq!(ProbeBackendPolicy::Auto.backends(), wgpu::Backends::METAL);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     assert_eq!(
         ProbeBackendPolicy::Auto.backends(),
         wgpu::Backends::VULKAN | wgpu::Backends::DX12
@@ -186,15 +186,15 @@ pub(crate) fn backend_policy_backends_and_tokens_are_pinned() {
     assert_eq!(ProbeBackendPolicy::default(), ProbeBackendPolicy::Auto);
     assert_eq!(
         ProbeBackendPolicy::Auto.allows_backend("metal"),
-        cfg!(target_os = "macos")
+        cfg!(any(target_os = "macos", target_os = "ios"))
     );
     assert_eq!(
         ProbeBackendPolicy::Auto.allows_backend("vulkan"),
-        !cfg!(target_os = "macos")
+        !cfg!(any(target_os = "macos", target_os = "ios"))
     );
     assert_eq!(
         ProbeBackendPolicy::Auto.allows_backend("dx12"),
-        !cfg!(target_os = "macos")
+        !cfg!(any(target_os = "macos", target_os = "ios"))
     );
     assert!(!ProbeBackendPolicy::Vulkan.allows_backend("dx12"));
     assert!(!ProbeBackendPolicy::Vulkan.allows_backend("metal"));
@@ -216,7 +216,7 @@ pub(crate) fn dx12_policy_support_is_explicit_per_target() {
         );
     }
     assert_eq!(ProbeBackendPolicy::Auto.ensure_supported(), Ok(()));
-    if cfg!(target_os = "macos") {
+    if cfg!(any(target_os = "macos", target_os = "ios")) {
         // Metal is the only backend wgpu compiles for Apple targets; an explicit
         // Vulkan policy is refused by name instead of silently using Metal.
         assert_eq!(ProbeBackendPolicy::Metal.ensure_supported(), Ok(()));

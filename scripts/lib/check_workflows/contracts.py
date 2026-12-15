@@ -57,6 +57,9 @@ REQUIRED_JOBS: dict[str, tuple[str, ...]] = {
         # The Android host's static wiring contract (layout, Android-only `tauri`,
         # the two shell-only commands, the webgl2 refusal, the UI bundle path).
         "python3 scripts/test-android-host.py",
+        # The iOS host's static wiring contract (native-below, signing-disabled
+        # workflow/unsigned IPA script, no wasm canvas, target-gated tauri).
+        "python3 scripts/test-ios-host.py",
         "test-ui-migration-guards.py",
         "test-release-workflows.py",
         # The static landing page + manual R2/Pages deployment contract.

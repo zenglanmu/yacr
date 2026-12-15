@@ -70,6 +70,8 @@ pub struct PerformanceState {
     system_available_bytes: Option<u64>,
     gpu: Option<GpuMemoryStats>,
     /// CPU clock ticks and the instant they were read, for the next delta.
+    #[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(dead_code))]
     last_cpu_sample: Option<(u64, Instant)>,
     /// When the system metrics were last refreshed (any target).
     last_system_sample: Option<Instant>,

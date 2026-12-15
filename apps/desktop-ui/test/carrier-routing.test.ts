@@ -64,6 +64,8 @@ test('a build starts on the carrier it can prove', () => {
   assert.equal(initialCarrier('android'), 'unknown');
   // The browser bundle has no host to ask: its authority is the build itself.
   assert.equal(initialCarrier('web'), 'dom-canvas');
+  // The iOS bundle is native-below like Android: it starts unproven.
+  assert.equal(initialCarrier('ios'), 'unknown');
 
   // Node imports the module without Vite's define: the desktop build, still
   // unproven, so nothing is routed to the wasm session yet.
@@ -171,6 +173,15 @@ test('every build x observed carrier x bridge x command class resolves the same 
     for (const present of [true, false]) {
       assert.equal(invokeRoute('web', command, present, 'dom-canvas'), 'web', `web/dom-canvas/${command}`);
     }
+    // iOS is a native-below client exactly like Android: Tauri owns the data
+    // on native carriers, and only a dom-canvas report (or no bridge) uses the
+    // adapter.
+    assert.equal(invokeRoute('ios', command, true, 'unknown'), 'tauri', `ios/unknown/${command}`);
+    assert.equal(invokeRoute('ios', command, true, 'native-below'), 'tauri', `ios/native/${command}`);
+    assert.equal(invokeRoute('ios', command, true, 'dom-canvas'), 'web', `ios/dom-canvas/${command}`);
+    for (const carrier of ['unknown', 'native-below', 'dom-canvas']) {
+      assert.equal(invokeRoute('ios', command, false, carrier), 'web', `ios/${carrier}/${command} (no bridge)`);
+    }
   }
 
   assert.deepEqual([...SHELL_ONLY_COMMANDS], [
@@ -185,8 +196,10 @@ test('every build x observed carrier x bridge x command class resolves the same 
     assert.equal(invokeRoute('android', command, true, 'dom-canvas'), 'tauri', `android/dom-canvas/${command}`);
     assert.equal(invokeRoute('android', command, true, 'native-below'), 'tauri', `android/native/${command}`);
     assert.equal(invokeRoute('tauri', command, true, 'dom-canvas'), 'tauri', `tauri/dom-canvas/${command}`);
+    assert.equal(invokeRoute('ios', command, true, 'dom-canvas'), 'tauri', `ios/dom-canvas/${command}`);
     // ...and stay on the adapter when there is no bridge to report to.
     assert.equal(invokeRoute('web', command, false, 'dom-canvas'), 'web', `web/${command}`);
+    assert.equal(invokeRoute('ios', command, false, 'dom-canvas'), 'web', `ios/${command} (no bridge)`);
     assert.equal(invokeRoute('tauri', command, false, 'dom-canvas'), 'web', `tauri/${command} (no bridge)`);
     assert.equal(invokeRoute('android', command, false, 'unknown'), 'web', `android/${command} (no bridge)`);
     // `native-below` on a bridged `tauri` host is untouched: Tauri for everything.
@@ -209,9 +222,11 @@ test('the update commands route by capability, not by build', () => {
   // when a bridge exists (`window.open` is not a CAD answer)...
   assert.equal(invokeRoute('tauri', 'cad_open_release_page', true, 'dom-canvas'), 'tauri');
   assert.equal(invokeRoute('android', 'cad_open_release_page', true, 'dom-canvas'), 'tauri');
+  assert.equal(invokeRoute('ios', 'cad_open_release_page', true, 'dom-canvas'), 'tauri');
   // ...and by the browser adapter when there is no bridge to ask.
   assert.equal(invokeRoute('tauri', 'cad_open_release_page', false, 'dom-canvas'), 'web');
   assert.equal(invokeRoute('web', 'cad_open_release_page', false, 'dom-canvas'), 'web');
+  assert.equal(invokeRoute('ios', 'cad_open_release_page', false, 'dom-canvas'), 'web');
 
   // The running app version is host data, so it follows the data routing: the
   // native host answers it on `native-below`; on `dom-canvas` the wasm session

@@ -126,6 +126,7 @@ jobs:
           python3 scripts/test-fetch-fonts.py
           python3 scripts/test-web-font-package.py
           python3 scripts/test-android-host.py
+          python3 scripts/test-ios-host.py
           # OS-level file associations across every carrier (Linux .desktop /
           # shared-mime-info / metainfo, Android conf + committed manifest,
           # macOS Info.plist, the in-app pickers) derive from

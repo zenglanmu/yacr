@@ -183,6 +183,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-ios"
+version = "0.1.24"
+dependencies = [
+ "cad-app",
+ "cad-db",
+ "cad-desktop-shell",
+ "cad-domain",
+ "cad-engine",
+ "cad-host",
+ "cad-kernel-manifold",
+ "cad-platform",
+ "cad-render-wgpu",
+ "cad-resources",
+ "cad-store-zip",
+ "cad-ui-core",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-ui-kit",
+ "raw-window-handle",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
 name = "app-linux"
 version = "0.1.24"
 dependencies = [
@@ -4079,7 +4105,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "dispatch2",
+ "libc",
  "objc2",
 ]
 

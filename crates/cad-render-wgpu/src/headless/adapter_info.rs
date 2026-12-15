@@ -33,11 +33,11 @@ pub(crate) fn backends_for(preference: BackendPreference) -> wgpu::Backends {
     match preference {
         BackendPreference::WebGl2 => wgpu::Backends::GL,
         BackendPreference::Auto | BackendPreference::WebGpu => {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             {
                 wgpu::Backends::METAL
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
             {
                 wgpu::Backends::VULKAN | wgpu::Backends::GL
             }
@@ -49,11 +49,11 @@ pub(crate) fn backend_priority(preference: BackendPreference) -> &'static [wgpu:
     match preference {
         BackendPreference::WebGl2 => &[wgpu::Backend::Gl],
         BackendPreference::Auto | BackendPreference::WebGpu => {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             {
                 &[wgpu::Backend::Metal]
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
             {
                 &[wgpu::Backend::Vulkan, wgpu::Backend::Gl]
             }

@@ -237,6 +237,8 @@ test('the package declares the web and android builds next to the tauri one', as
   // The Android host embeds its own artifact (`apps/app-android/dist`); it must
   // never overwrite the desktop hosts' `dist/`.
   assert.equal(pkg.scripts['build:android'], 'npm run build:plugins && YACR_RUNTIME=android vite build --outDir ../app-android/dist --emptyOutDir');
+  // The iOS host embeds its own dom-canvas artifact (`apps/app-ios/dist`).
+  assert.equal(pkg.scripts['build:ios'], 'npm run build:plugins && YACR_RUNTIME=ios vite build --outDir ../app-ios/dist --emptyOutDir');
   // The test gate stays typecheck (app + the published plugin API package + the
   // vendor plugin) + node tests (app, host adapter, and the package's own suite).
   assert.equal(
@@ -249,7 +251,7 @@ test('vite.config.mjs injects and validates __YACR_RUNTIME__', async () => {
   const config = await readFile(new URL('vite.config.mjs', PKG_ROOT), 'utf8');
   assert.match(config, /__YACR_RUNTIME__:\s*JSON\.stringify\(runtime\)/);
   assert.match(config, /process\.env\.YACR_RUNTIME/);
-  assert.match(config, /\['tauri', 'web', 'android'\]/);
+  assert.match(config, /\['tauri', 'web', 'android', 'ios'\]/);
   assert.match(config, /throw new Error/);
   // The existing base and canvas plugin must survive.
   assert.match(config, /base: '\.\/'/);

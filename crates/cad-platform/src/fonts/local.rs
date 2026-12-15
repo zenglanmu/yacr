@@ -132,13 +132,13 @@ mod tests {
 }
 mod dir_font_loader;
 mod load_engine_report;
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios")))]
 pub(crate) use dir_font_loader::fc_match;
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios")))]
 pub use dir_font_loader::system_default_fonts;
 #[cfg(target_os = "windows")]
 pub use dir_font_loader::system_default_fonts;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use dir_font_loader::system_default_fonts;
 pub use dir_font_loader::{
     cached_system_default_candidates, cached_system_default_fonts, font_dir_candidates,

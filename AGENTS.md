@@ -10,8 +10,8 @@ ADR 0027。
 > `cad-desktop-shell`。
 >
 > - **`native-below`（native 会话持有 `cad-db`）**：Linux 原生 Wayland（`apps/app-linux`，`yacr`）、
->   Windows（`yacr-windows`）、macOS（`yacr-macos`）、Android（`apps/app-android`）。透明 WebView
->   在上，原生 CAD surface 在下。
+>   Windows（`yacr-windows`）、macOS（`yacr-macos`）、Android（`apps/app-android`）、
+>   iOS（`apps/app-ios`）。透明 WebView 在上，原生 CAD surface 在下。
 > - **`dom-canvas`（wasm 会话持有 `cad-db`）**：Linux X11/XWayland（同一 `yacr`，按后端切换）、
 >   Web（`apps/app-web`）。CAD 画在 DOM `<canvas>`。
 >
@@ -139,7 +139,7 @@ cargo check --workspace --lib --target wasm32-unknown-unknown --locked
 ```
 
 CI 分层：`.github/workflows/core.yml`（core-quality/linux-host-smoke/wasm-check/i18n-contracts/
-android-check）与 `.github/workflows/build.yml`（linux-app/windows-check/macos-check/
+android-check）、`.github/workflows/ios.yml`（ios-ui + ios-unsigned，未签名 IPA artifact）与 `.github/workflows/build.yml`（linux-app/windows-check/macos-check/
 shader-validation/web-build/web-smoke/web-deploy + 5 个 event-gated release job）。`linux-host-smoke`
 在 Weston headless + 软件 Vulkan 下跑真实 `native-below` 宿主，日志 gate 拒绝 present 拒绝/纹理与
 表面尺寸不一致/零帧（**仅呈现/几何证据**，不是 GPU/像素/性能验收）。`check-workflows.py` 及其
@@ -411,6 +411,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
 | Linux `app-linux`（`yacr`） | **主开发目标 / 运行证据最完整**。原生 Wayland = `native-below` 生产路径；X11/XWayland = `dom-canvas`（网格布尔/修复同步执行，受 `mesh.sync_budget` 限制）。只有 GNOME/Mutter + P620 + `scale=1` 的有界运行证据 |
 | Windows `app-windows`（`yacr-windows`） | 真实 Tauri/WebView2 + Win32 child HWND，`native-below`；`.ymodel` 保存/打开已接线（COM `IFileSaveDialog` + 临时文件→`ReplaceFileW` 原子替换 + `.bak` + `%APPDATA%\yacr\recovery` 恢复快照）；**当前证据**为编译门禁（含 `--target x86_64-pc-windows-msvc` 类型检查）+ Wine 拒绝合同（缺 WebView2 → 退出码 5）；真实 Windows 运行/对话框/NTFS `.bak` **NOT VERIFIED**（PENDING user real-Windows spike）；网格内核已注入，仅跨目标编译证据、运行时 **NOT VERIFIED** |
 | macOS `app-macos`（`yacr-macos`） | 真实 Tauri/WKWebView + CAD 子 `NSView`（Metal），`native-below`；`.ymodel` 保存/打开已接线（`NSSavePanel` + 临时文件→`rename` 原子替换 + `.bak` + `~/Library/Application Support/yacr/recovery`）；**当前证据**为编译/类型检查（mac target，AppKit 调用经桩编译器校验）；真实 macOS 运行/面板点击/APFS `.bak`/层序/DPI/像素一律 **NOT VERIFIED**；网格内核已注入，仅跨目标编译证据、运行时 **NOT VERIFIED** |
+| iOS `app-ios` | Tauri 2 WKWebView + 原生 `native-below` CAD 载体（Metal 子 `UIView` 在 WKWebView 之下；原生 `CadSession` 持有 `cad-db`，wasm 不实例化）。**当前证据**：`ios.yml` 在 `macos-latest` 上禁用签名 `xcodebuild archive` 产出**未签名 `.ipa`**（workflow artifact；本机未运行），Linux 上 `cargo test -p app-ios`（35 passed）与 `aarch64-apple-ios` 类型检查（fake cc/SDK，非构建/链接）；`.github/workflows/ios.yml` 每次 push/手动触发，`ios-ui`(ubuntu) + `ios-unsigned`(macOS)。真实设备运行/安装、Metal present、透明合成、UIDocumentPicker、Files 落盘、DPI/旋转、性能全部 **NOT VERIFIED**；未签名 IPA 需用户自行重签/侧载，不能直接安装。详见 `docs/ios-app.md` |
 | Android `app-android` | 真实 Tauri WebView + 原生 `CadSession` + Vulkan `SurfaceView`，`native-below`，wasm 会话**不实例化**。SAF 打开 + **`.ymodel` 保存/打开已接线**（SAF 写非原子；`.bak` 仅在 provider 支持时创建，否则 `save.no_backup`），其它格式走 `EXPORT`；恢复快照装在 `filesDir/recovery`。维护者已侧载 APK 并运行成功（2026-11-08，非 CI 验收）；上述新链路只有编译/契约证据，设备运行 NOT VERIFIED；设备/真实 GPU/像素的正式验收仍 **NOT VERIFIED**；网格内核已注入，仅跨目标编译/契约证据、设备运行时 **NOT VERIFIED** |
 | Web `app-web` | wasm `CadSession` + DOM canvas（`dom-canvas`）。OPEN 走页面上传（`.ymodel` 由 wasm 侧 `ZipArchive` over `cad-store-zip` 解码，不经过 importer）；**`SAVE` 已在 wasm 会话内编码 `.ymodel` 并作为浏览器下载（`Blob` + `<a download>`）落盘**，每次保存都是新下载（`download://<seq>/<name>` 句柄，不做原地覆盖、无 `.bak`/恢复快照）；`EXPORT`/`PLOT` 走同一下载通道（**浏览器 bundle 只编了 DWG/DXF 连接器：裸 `EXPORT` 的实际落盘仍是 `.dxf`（源为 `.dwg` 也回退 `.dxf`），显式 `EXPORT DWG` 写实验性 DWG；其它格式按 `unsupported-runtime: export.<id>` 拒绝**）；外部资源嵌入问题在 Web/X11 `dom-canvas` 不提供（`unsupported-runtime: embed_resources`，页面读不到本地目录），但已打开归档里的内嵌资源仍随文档存在；**连接器按载体编译**（`cad-app` 的 `formats-*`）：该 bundle 其余格式按 `unsupported-runtime: import.<id>` / `export.<id>` 显式拒绝，不静默回退；Linux X11/XWayland 的 `dom-canvas` 走 `app-web` 的 `full-formats`，格式集不受此裁剪；CI `web-smoke` 是 SwiftShader 冒烟，非 GPU/像素；native host target 是显式 NOT IMPLEMENTED 空壳；**网格内核已注入**：布尔/修复同步执行（阻塞 UI、无中途取消），总三角面 ≤ 200,000，超出按 `mesh.sync_budget` 拒绝，运行时 **NOT VERIFIED** |
 | CLI `cad-cli-tools` | 保留，headless 开图/出图（PNG/SVG/PDF） |
@@ -463,7 +464,7 @@ tag 的 Release）；`web-deploy` 也只在该事件下把 `apps/app-web/dist-ui
 `docs/ymodel/zh-CN/`）、`docs/dgn.md`（DGN V7/V8 导入边界）、
 `docs/3d-solidcore-and-mesh-import.md`（solidcore 接入收益、代码改动与 SKP/STL 映射）、
 `docs/testing-dwg.md`、`docs/react-linux-app.md`、
-`docs/android-host.md`、`docs/windows-app.md`、`docs/macos-app.md`、`docs/xref.md`、`docs/ci.md`
+`docs/android-host.md`、`docs/ios-app.md`、`docs/windows-app.md`、`docs/macos-app.md`、`docs/xref.md`、`docs/ci.md`
 （部分历史条目已过期，以 workflow 与实际代码为准）、`docs/adr/`（0010、0017–0027）。
 `docs/linux-app.md`、`docs/verify-ui.md` 与旧宿主验证记录是历史材料，不得作为当前证据。
 发行说明按 `docs/release-notes/TEMPLATE.md` 写：只列用户可见变化，证据边界文末一句带过。

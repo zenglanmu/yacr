@@ -24,7 +24,7 @@ description = "Desktop host shell shared by the Tauri apps: IPC commands, shared
 # `cad_command`, the settings/layers reads and `probe_input` all come from here).
 # Nothing in this crate is desktop-only: there is no GTK/wgpu/portal call, and
 # `tauri::Window`/`Emitter` exist on Android.
-[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "android"))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "android", target_os = "ios"))'.dependencies]
 tauri.workspace = true
 cad-ui-core.workspace = true
 cad-app.workspace = true

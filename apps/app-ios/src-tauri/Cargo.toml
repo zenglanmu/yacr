@@ -1,0 +1,69 @@
+[package]
+name = "app-ios"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Tauri 2 **iOS host**: a WKWebView carrier for the shared React chrome
+# (apps/desktop-ui, built with `YACR_RUNTIME=ios`) plus the native
+# `native-below` CAD carrier: `cad-db` is owned by the native Rust `CadSession`
+# and wgpu presents with Metal to a child `UIView` layered beneath the
+# WKWebView. The wasm session does not run; the chrome is unchanged.
+#
+# Library only: the generated Xcode project calls [`app_ios::run`] through the
+# `#[tauri::mobile_entry_point]` `start_app` symbol. `staticlib` is what the
+# Xcode target links, `cdylib`/`rlib` keep the host/`cargo check` story working.
+[lib]
+name = "app_ios"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# Production builds enable `custom-protocol` (Tauri CLI does it for a release
+# build); without it Tauri would look for a dev server. The feature must stay
+# declared here — the CLI checks for it.
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[target.'cfg(target_os = "ios")'.dependencies]
+tauri.workspace = true
+cad-render-wgpu.workspace = true
+raw-window-handle.workspace = true
+
+cad-desktop-shell.workspace = true
+cad-app.workspace = true
+cad-engine.workspace = true
+cad-host.workspace = true
+# ADR-0061 P-MESH-1a/1b: mesh kernel is carrier-owned composition.
+cad-kernel-manifold.workspace = true
+cad-platform.workspace = true
+cad-resources.workspace = true
+cad-db.workspace = true
+# Carrier-only `.ymodel` container linkage (ADR-0037 D1/D11).
+cad-store-zip.workspace = true
+cad-domain.workspace = true
+serde_json.workspace = true
+
+# Objective-C bindings for the UIKit child view and the document picker. Pinned
+# to the exact objc2 family already in Cargo.lock via Tauri/wry (objc2 0.6.5 /
+# objc2-foundation 0.3.2 / objc2-ui-kit 0.3.2 / objc2-core-foundation 0.3.2).
+objc2 = { version = "=0.6.5" }
+objc2-foundation = { version = "=0.3.2" }
+objc2-ui-kit = { version = "=0.3.2" }
+objc2-core-foundation = { version = "=0.3.2" }
+
+# Target-independent production dependency: launch options, wire protocol and
+# i18n lookup stay testable on every host.
+[dependencies]
+cad-ui-core.workspace = true
+
+# Test-only, non-iOS: `platform`, `ymodel_archive` and `recovery_store` are
+# plain std-fs/trait code, so their contracts are unit-tested on Linux too.
+[target.'cfg(not(target_os = "ios"))'.dev-dependencies]
+cad-platform.workspace = true
+cad-db.workspace = true
+cad-store-zip.workspace = true
+cad-domain.workspace = true
+cad-host.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true

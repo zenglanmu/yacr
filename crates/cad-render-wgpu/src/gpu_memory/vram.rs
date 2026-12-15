@@ -178,7 +178,7 @@ pub fn probe_vram_bytes(_adapter: &wgpu::Adapter) -> Option<VramProbe> {
 ///
 /// The result is a **point-in-time heap view**, not free memory: see the module
 /// docs.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn probe_vram_bytes(_adapter: &wgpu::Adapter) -> Option<VramProbe> {
     // Metal exposes no wgpu/HAL memory-heap query: `wgpu::hal::api::Vulkan` is
     // not even compiled on macOS. No guessed total; the percentage policy has no
@@ -199,7 +199,10 @@ pub fn probe_vram_bytes(_adapter: &wgpu::Adapter) -> Option<VramProbe> {
 ///
 /// The result is a **point-in-time heap view**, not free memory: see the module
 /// docs.
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(any(target_os = "macos", target_os = "ios"))
+))]
 pub fn probe_vram_bytes(adapter: &wgpu::Adapter) -> Option<VramProbe> {
     if adapter.get_info().backend != wgpu::Backend::Vulkan {
         return None;
@@ -226,7 +229,7 @@ pub fn probe_vram_bytes(adapter: &wgpu::Adapter) -> Option<VramProbe> {
 /// same physical device and shared instance. Native Vulkan only (and `None` on a
 /// non-Vulkan device, exactly like [`probe_vram_bytes`]); the macOS stub returns
 /// `None` because there is no Vulkan HAL to ask.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) fn probe_vram_bytes_from_device(_device: &wgpu::Device) -> Option<VramProbe> {
     None
 }
@@ -239,7 +242,10 @@ pub(crate) fn probe_vram_bytes_from_device(_device: &wgpu::Device) -> Option<Vra
 /// so the renderer has no adapter to ask; `wgpu_hal::vulkan::Device` exposes the
 /// same physical device and shared instance. Native only (and `None` on a
 /// non-Vulkan device, exactly like [`probe_vram_bytes`]).
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(any(target_os = "macos", target_os = "ios"))
+))]
 pub(crate) fn probe_vram_bytes_from_device(device: &wgpu::Device) -> Option<VramProbe> {
     // SAFETY: identical rationale as `probe_vram_bytes`; the HAL guard borrows
     // `device` for this call only and every statement below is a read-only query.
@@ -259,7 +265,10 @@ pub(crate) fn probe_vram_bytes_from_device(device: &wgpu::Device) -> Option<Vram
 /// read out of `ash`'s pre-loaded table: a table slot whose load failed is a
 /// **panicking stub** in `ash` 0.38, so using it would abort instead of returning
 /// `None`. A `null` result from the loader is the honest "cannot answer".
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(any(target_os = "macos", target_os = "ios"))
+))]
 fn read_memory_properties(
     entry: &ash::Entry,
     instance: &ash::Instance,
