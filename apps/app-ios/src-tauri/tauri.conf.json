@@ -4,8 +4,7 @@
   "version": "0.1.24",
   "identifier": "io.github.zenglanmu.yacr",
   "build": {
-    "frontendDist": "../dist",
-    "beforeBuildCommand": "bash ../../scripts/build-ios-ui.sh"
+    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
@@ -30,6 +29,8 @@
     "iOS": {
       "minimumSystemVersion": "15.0"
     },
-    "icon": ["icons/icon.png"]
+    "icon": [
+      "icons/icon.png"
+    ]
   }
 }

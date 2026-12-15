@@ -136,8 +136,8 @@ def conf_problems(text: str) -> list[str]:
     build = conf.get("build", {})
     if build.get("frontendDist") != "../dist":
         problems.append("tauri.conf.json: build.frontendDist must be '../dist' (the iOS UI bundle)")
-    if "scripts/build-ios-ui.sh" not in str(build.get("beforeBuildCommand", "")):
-        problems.append("tauri.conf.json: build.beforeBuildCommand must run scripts/build-ios-ui.sh")
+    if "beforeBuildCommand" in build:
+        problems.append("tauri.conf.json: build.beforeBuildCommand must stay unset (build-ios.sh builds the UI explicitly; tauri ios build must not rebuild it)")
     windows = conf.get("app", {}).get("windows", [])
     if not windows:
         problems.append("tauri.conf.json: app.windows must declare the mobile main window")
@@ -195,16 +195,11 @@ def workflow_problems(text: str) -> list[str]:
 def build_script_problems(text: str) -> list[str]:
     problems: list[str] = []
     for fragment in (
-        "CODE_SIGNING_ALLOWED=NO",
-        "CODE_SIGNING_REQUIRED=NO",
-        'CODE_SIGN_IDENTITY=""',
-        'DEVELOPMENT_TEAM=""',
-        "xcodebuild",
-        "archive",
+        "tauri ios build --no-sign",
+        "--target aarch64",
+        "Payload/",
         "_CodeSignature",
         "embedded.mobileprovision",
-        "Payload",
-        "zip -qry",
         ".ipa",
         "shasum -a 256",
         "UNSIGNED",
@@ -368,8 +363,8 @@ def self_test_problems() -> list[str]:
     if not workflow_problems(workflow.replace("      - uses: actions/checkout@v4", "      - uses: actions/checkout@v4\n        continue-on-error: true", 1)):
         problems.append("self-test: continue-on-error in ios.yml was not rejected")
     build = read(BUILD_IOS)
-    if not build_script_problems(build.replace("CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_ALLOWED=YES")):
-        problems.append("self-test: re-enabling signing was not rejected")
+    if not build_script_problems(build.replace("--no-sign", "--release")):
+        problems.append("self-test: dropping the signing-disabled mode was not rejected")
     if not build_script_problems(build.replace("_CodeSignature", "signature")):
         problems.append("self-test: dropping the unsigned verification was not rejected")
     return problems

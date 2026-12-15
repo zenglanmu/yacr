@@ -10,12 +10,13 @@ name: iOS unsigned IPA
 #                  iOS is a native-below carrier) and stages the CAD font
 #                  package into `apps/app-ios/font-assets`.
 #   ios-unsigned : macos-latest downloads that UI artifact, generates the Xcode
-#                  project with `tauri ios init --ci`, runs `xcodebuild archive`
-#                  with `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-#                  CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""`, packages
-#                  `Payload/Yacr.app` into an unsigned IPA, verifies that no
-#                  `_CodeSignature` / `embedded.mobileprovision` exists, and
-#                  uploads `Yacr-<version>-ios-release-unsigned.ipa` (+ sha256).
+#                  project with `tauri ios init --ci`, runs `tauri ios build
+#                  --no-sign --ci` (signing disabled: xcodebuild gets
+#                  CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+#                  CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""), verifies the
+#                  packaged IPA has no `_CodeSignature` /
+#                  `embedded.mobileprovision`, and uploads
+#                  `Yacr-<version>-ios-release-unsigned.ipa` (+ sha256).
 #
 # The artifact is NOT signed, NOT notarized, and NOT installable on a stock
 # device without the user re-signing it with their own development certificate
@@ -130,7 +131,7 @@ jobs:
         run: |
           {
             echo '## iOS unsigned IPA'
-            echo 'Built the native `native-below` iOS host on macos-latest with code signing disabled (`CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""`).'
+            echo 'Built the native `native-below` iOS host on macos-latest with `tauri ios build --no-sign` (signing disabled: `CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""`).'
             echo 'The uploaded `.ipa` is **unsigned** and **not notarized**: re-sign it with your own development certificate or sideloading tool before installing on a device.'
             echo 'Build/artifact evidence only; on-device runtime, Metal presentation, document picker and pixels are NOT VERIFIED.'
           } >> "$GITHUB_STEP_SUMMARY"

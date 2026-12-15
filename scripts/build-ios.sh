@@ -16,12 +16,21 @@
 #      missing (`scripts/build-ios-ui.sh`; no wasm toolchain needed);
 #   3. generates the Xcode project with `tauri ios init --ci` when
 #      `src-tauri/gen/apple` is absent;
-#   4. runs `xcodebuild archive` with **code signing explicitly disabled**
-#      (`CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
-#      DEVELOPMENT_TEAM=""`) and packages `Payload/<App>.app` into an unsigned,
-#      unencrypted `.ipa` under `target/ios/` (+ `.sha256`);
-#   5. verifies the `.app` carries no `_CodeSignature` / provisioning profile
-#      and prints the artifact path.
+#   4. runs `tauri ios build --no-sign --ci --target aarch64` (Tauri CLI
+#      2.12.3's signing-disabled mode: it starts the CLI options server the
+#      generated Xcode build phase requires, invokes `xcodebuild archive` with
+#      `CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""
+#      CODE_SIGN_ENTITLEMENTS=""`, then packages `Payload/<App>.app` into an
+#      unsigned, unencrypted `.ipa`);
+#   5. verifies the produced IPA contains `Payload/*.app` and carries no
+#      `_CodeSignature` directory / provisioning profile, copies it to
+#      `target/ios/Yacr-<version>-ios-<profile>-unsigned.ipa` (+ `.sha256`).
+#
+# Note: bypassing the Tauri CLI with a raw `xcodebuild` invocation no longer
+# works with tauri-cli 2.12.x because the generated "Build Rust Code" phase asks
+# the running `tauri ios build` options server (token-authenticated local
+# websocket) for the CLI options. `--no-sign` is the supported signing-disabled
+# mode and avoids that server mismatch.
 #
 # Honesty rules:
 #   * no toolchain/project/build/product is skipped silently; every missing
@@ -58,7 +67,7 @@ while [ "$#" -gt 0 ]; do
     --debug) profile=debug; shift ;;
     --release) profile=release; shift ;;
     --no-init) init=0; shift ;;
-    -h|--help) sed -n '2,48p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,56p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown argument: $1 (see --help)" ;;
   esac
 done
@@ -72,10 +81,6 @@ command -v npm >/dev/null 2>&1 || die "npm not found on PATH"
 command -v cargo >/dev/null 2>&1 || die "cargo not found on PATH"
 command -v xcodebuild >/dev/null 2>&1 || die "xcodebuild not found (install Xcode, not only Command Line Tools)"
 command -v xcrun >/dev/null 2>&1 || die "xcrun not found"
-command -v xcodegen >/dev/null 2>&1 \
-  || die "xcodegen not found (install with 'brew install xcodegen'; tauri ios init uses it)"
-command -v pod >/dev/null 2>&1 \
-  || die "CocoaPods not found (install with 'brew install cocoapods')"
 command -v python3 >/dev/null 2>&1 || die "python3 not found on PATH"
 
 rustup target list --installed 2>/dev/null | grep -qx 'aarch64-apple-ios' \
@@ -100,81 +105,71 @@ fi
 # --- generate the Xcode project --------------------------------------------
 
 if [ "$init" = 1 ] && [ ! -d "$GEN_APPLE" ]; then
+  command -v xcodegen >/dev/null 2>&1 \
+    || die "xcodegen not found (install with 'brew install xcodegen'; tauri ios init uses it)"
+  command -v pod >/dev/null 2>&1 \
+    || die "CocoaPods not found (install with 'brew install cocoapods')"
   printf '==> tauri ios init --ci (generate gen/apple)\n'
   ( cd "$APP_DIR" && npx tauri ios init --ci --skip-targets-install ) \
     || die "tauri ios init failed; no Xcode project was generated"
 fi
 [ -d "$GEN_APPLE" ] || die "the generated Xcode project directory is missing: $GEN_APPLE"
-PROJECT="$(find "$GEN_APPLE" -maxdepth 1 -type d -name '*.xcodeproj' -print -quit)"
-[ -n "$PROJECT" ] || die "no *.xcodeproj under $GEN_APPLE"
-SCHEME="$(xcodebuild -list -json -project "$PROJECT" | python3 -c '
-import json, sys
-data = json.load(sys.stdin)
-schemes = data["project"]["schemes"]
-for scheme in schemes:
-    if scheme.endswith("_iOS"):
-        print(scheme)
-        break
-else:
-    raise SystemExit(f"no *_iOS scheme in {schemes!r}")
-')"
-[ -n "$SCHEME" ] || die "could not resolve the iOS Xcode scheme"
+command -v xcodegen >/dev/null 2>&1 \
+  || die "xcodegen not found (install with 'brew install xcodegen')"
+command -v pod >/dev/null 2>&1 \
+  || die "CocoaPods not found (install with 'brew install cocoapods')"
 
-# --- unsigned archive ------------------------------------------------------
+# --- signing-disabled build (Tauri CLI --no-sign) --------------------------
 
 if [ "$profile" = "debug" ]; then
-  configuration=Debug
-  profile_root="$REPO_ROOT/target/ios/debug"
+  profile_args=(--debug)
 else
-  configuration=Release
-  profile_root="$REPO_ROOT/target/ios/release"
+  profile_args=()
 fi
-rm -rf "$profile_root/archive" "$profile_root/DerivedData" "$profile_root/ipa"
-mkdir -p "$profile_root"
-ARCHIVE="$profile_root/archive/Yacr.xcarchive"
-DERIVED_DATA="$profile_root/DerivedData"
+# Remove previous build outputs so the IPA we later inspect is exactly the one
+# this run produced (never a stale artifact from a cached gen/apple/build).
+rm -rf "$GEN_APPLE/build"
+rm -f "$REPO_ROOT/target/ios"/*.ipa "$REPO_ROOT/target/ios"/*.ipa.sha256 2>/dev/null || true
+mkdir -p "$REPO_ROOT/target/ios"
 
-printf '==> xcodebuild archive (scheme=%s configuration=%s, CODE SIGNING DISABLED)\n' \
-  "$SCHEME" "$configuration"
-# Export the iOS CLI environment the generated build phase (`tauri ios
-# xcode-script`) expects, and make sure `CI=1` prevents interactive prompts.
+printf '==> tauri ios build --no-sign --ci (target aarch64, profile=%s)\n' "$profile"
 (
   cd "$APP_DIR"
-  CI=1 TAURI_IOS_PROJECT_PATH="$GEN_APPLE" TAURI_IOS_APP_NAME="Yacr" \
-    xcodebuild \
-      -project "$PROJECT" \
-      -scheme "$SCHEME" \
-      -configuration "$configuration" \
-      -sdk iphoneos \
-      -destination 'generic/platform=iOS' \
-      -derivedDataPath "$DERIVED_DATA" \
-      -archivePath "$ARCHIVE" \
-      ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-      CODE_SIGNING_ALLOWED=NO \
-      CODE_SIGNING_REQUIRED=NO \
-      CODE_SIGN_IDENTITY="" \
-      DEVELOPMENT_TEAM="" \
-      archive
-) || die "xcodebuild archive failed; no unsigned IPA was produced"
+  CI=1 npx tauri ios build --no-sign --ci --target aarch64 "${profile_args[@]+"${profile_args[@]}"}"
+) || die "tauri ios build --no-sign failed; no unsigned IPA was produced"
 
-APP="$(find "$ARCHIVE/Products" -maxdepth 3 -type d -name '*.app' -print -quit 2>/dev/null || true)"
-[ -n "$APP" ] || die "the archive contains no .app bundle: $ARCHIVE/Products"
-[ ! -e "$APP/_CodeSignature" ] || die "the archived app carries a _CodeSignature directory; it is not unsigned"
-[ ! -e "$APP/embedded.mobileprovision" ] \
-  || die "the archived app carries an embedded.mobileprovision; it is not unsigned"
-EXECUTABLE="$(python3 - "$APP/Info.plist" <<'PY'
-import plistlib, sys
-with open(sys.argv[1], "rb") as handle:
-    info = plistlib.load(handle)
-name = info.get("CFBundleExecutable")
-if not isinstance(name, str) or not name:
-    raise SystemExit("Info.plist has no CFBundleExecutable")
-print(name)
+IPA_SRC="$(find "$GEN_APPLE/build" -type f -name '*.ipa' -print -quit 2>/dev/null || true)"
+[ -n "$IPA_SRC" ] || die "tauri ios build reported success but no .ipa was produced under $GEN_APPLE/build"
+[ -s "$IPA_SRC" ] || die "the produced IPA is missing or empty: $IPA_SRC"
+
+# Verify the archive is genuinely unsigned and has the iOS Payload/app layout.
+python3 - "$IPA_SRC" <<'PY' || die "the produced IPA failed the unsigned/app-layout verification"
+import plistlib, sys, zipfile
+
+ipa = sys.argv[1]
+with zipfile.ZipFile(ipa) as archive:
+    names = archive.namelist()
+    apps = sorted({name.split("/")[1] for name in names
+                   if name.startswith("Payload/") and name.count("/") >= 2
+                   and name.split("/")[1].endswith(".app")})
+    if len(apps) != 1:
+        raise SystemExit(f"expected exactly one Payload/<App>.app in {ipa}, got {apps!r}")
+    app = apps[0]
+    info_name = f"Payload/{app}/Info.plist"
+    if info_name not in names:
+        raise SystemExit(f"missing {info_name} in {ipa}")
+    info = plistlib.loads(archive.read(info_name))
+    executable = info.get("CFBundleExecutable")
+    if not isinstance(executable, str) or not executable:
+        raise SystemExit("Info.plist has no CFBundleExecutable")
+    if f"Payload/{app}/{executable}" not in names:
+        raise SystemExit(f"missing executable Payload/{app}/{executable} in {ipa}")
+    signed = [name for name in names
+              if "_CodeSignature" in name or name.endswith("embedded.mobileprovision")]
+    if signed:
+        raise SystemExit(f"the IPA is unexpectedly signed: {signed[:4]!r}")
+    print(f"verified unsigned IPA: Payload/{app} ({len(names)} entries)")
 PY
-)" || die "could not read CFBundleExecutable from $APP/Info.plist"
-[ -f "$APP/$EXECUTABLE" ] || die "executable missing from the app bundle: $APP/$EXECUTABLE"
-
-# --- package the unsigned IPA ----------------------------------------------
 
 version="$(python3 - "$SRC_TAURI/tauri.conf.json" <<'PY'
 import json, sys
@@ -183,11 +178,7 @@ PY
 )"
 [ -n "$version" ] || die "could not read the version from tauri.conf.json"
 IPA="$REPO_ROOT/target/ios/Yacr-${version}-ios-${profile}-unsigned.ipa"
-STAGE="$profile_root/ipa"
-mkdir -p "$STAGE/Payload"
-cp -R "$APP" "$STAGE/Payload/"
-rm -f "$IPA" "$IPA.sha256"
-( cd "$STAGE" && zip -qry "$IPA" Payload ) || die "zip failed; no unsigned IPA was produced"
+cp -f "$IPA_SRC" "$IPA"
 [ -s "$IPA" ] || die "the unsigned IPA is missing or empty: $IPA"
 ( cd "$(dirname "$IPA")" && shasum -a 256 "$(basename "$IPA")" > "$(basename "$IPA").sha256" )
 

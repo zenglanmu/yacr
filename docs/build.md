@@ -248,7 +248,7 @@ artifact，绝不谎称已签名（运行手册见 `docs/code-signing.md`）：
 | `scripts/package-windows-release.sh` | **可用（2026-11-01 重启）**——先构建 React 前端，再 `cargo build -p app-windows --features tauri/custom-protocol`（MSVC 静态 CRT），产出 `target/x86_64-pc-windows-msvc/release/dist/*.zip` + `.sha256`（exe 与 `.cer` 在包根目录，无 `bin/`）；PE 机器类型/图标/非系统 DLL 检查失败即中止。CI `windows-release` 在自签 PFX 存在时用 `signtool` 对 `yacr-windows.exe`、`cad-cli-tools.exe` 做 Authenticode 签名并附 `yacr-dev-codesign.cer`（artifact `yacr-windows-release`），否则上传 `yacr-windows-release-unsigned`；**打包/签名 ≠ 运行/视觉验收** |
 | `scripts/package-macos-release.sh` | **可用（2026-11-01 重启）**——先构建 React 前端，再 universal `cargo build -p app-macos --features tauri/custom-protocol` + `lipo`，产出 `Yacr.app` 的 `*.tar.gz` + `.sha256`；Mach-O 只允许系统库，`CFBundleIdentifier=io.github.zenglanmu.yacr`。**ad-hoc 签名（`MACOS_SIGN_IDENTITY` 可覆盖）/未公证** |
 | `scripts/build-ios-ui.sh` | 共享 chrome（`YACR_RUNTIME=ios`，无 `canvas/` wasm）→ `apps/app-ios/dist` + 字体包 → `apps/app-ios/font-assets`；`beforeBuildCommand` 同源 |
-| `scripts/build-ios.sh` | macOS 上 `tauri ios init --ci` + **禁用签名** `xcodebuild archive` → 未签名 `target/ios/Yacr-<version>-ios-release-unsigned.ipa`；不签名、不公证、不读 secret |
+| `scripts/build-ios.sh` | macOS 上 `tauri ios init --ci` + `tauri ios build --no-sign --ci --target aarch64`（内部禁用签名 `xcodebuild archive`）→ 未签名 `target/ios/Yacr-<version>-ios-release-unsigned.ipa`；校验无 `_CodeSignature`；不签名、不公证、不读 secret |
 | `scripts/build-android.sh` | **可用（2026-10-28 起；2026-11-01 起构建原生 `native-below` 载体）**——`tauri android build --apk`，先跑 `scripts/build-android-ui.sh`（`YACR_RUNTIME=android` chrome + 字体包 → `apps/app-android/font-assets`）再 Gradle；**本地 release APK 默认未签名**。CI 只保留 `android-release`（release；自持 keystore 签名 `zipalign` 后的 APK；keystore 缺失时 job 失败，不产出 unsigned）；debug APK 仅本地 `--debug` 构建 |
 
 平台包状态（源码级）：
@@ -313,8 +313,8 @@ bundle**，必须显式 `--directory <bundle-dir>`，且目录须含 `index.html
 `cad-platform` 抽象保留。**iOS 宿主已实现**（`apps/app-ios/src-tauri`，见 `docs/ios-app.md`）：
 Tauri 2 WKWebView + 原生 `native-below` `CadSession` + Metal 子 `UIView`（`UiKitWindowHandle`）。
 `scripts/build-ios-ui.sh` 构建 `YACR_RUNTIME=ios` chrome（无 wasm `canvas/`）与字体包；
-`scripts/build-ios.sh` 在 macOS 上生成 `gen/apple` 并**禁用签名** `xcodebuild archive` 打包
-未签名 `.ipa`（`target/ios/Yacr-<version>-ios-release-unsigned.ipa`）。CI `.github/workflows/ios.yml`
+`scripts/build-ios.sh` 在 macOS 上生成 `gen/apple` 并用 `tauri ios build --no-sign`（禁用签名
+`xcodebuild archive`）打包未签名 `.ipa`（`target/ios/Yacr-<version>-ios-release-unsigned.ipa`）。CI `.github/workflows/ios.yml`
 （`ios-ui` + `ios-unsigned`）每次 push/手动触发上传 artifact；不读 secret、不签名/不公证。
 **真机运行、Metal、选择器/Files、像素均 NOT VERIFIED**；`cargo test -p app-ios` 与
 `aarch64-apple-ios` fake-cc 类型检查是本机证据边界。

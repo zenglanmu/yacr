@@ -6,8 +6,10 @@
 > `dom-canvas` 会话不实例化，UI bundle 不携带 `canvas/` wasm。
 >
 > **验收上限 = 编译与打包流水线**：`.github/workflows/ios.yml` 在 GitHub `macos-latest`
-> 上用**禁用签名**的 `xcodebuild archive` 产出未签名 `.ipa`（`ios-ui` 在 ubuntu 构建共享
-> chrome + 字体包，`ios-unsigned` 在 macOS 生成 Xcode 工程并打包）。**真实设备运行、
+> 上用 Tauri CLI 2.12.3 的**禁用签名**模式 `tauri ios build --no-sign`（内部调用
+> `xcodebuild archive` 并传 `CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+> CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""`）产出未签名 `.ipa`（`ios-ui` 在 ubuntu
+> 构建共享 chrome + 字体包，`ios-unsigned` 在 macOS 生成 Xcode 工程并打包）。**真实设备运行、
 > Metal present、文档选择器、Files 落盘、透明合成、旋转/DPI、像素/性能全部 NOT VERIFIED**；
 > 未签名 IPA 不能直接装到未越狱设备，需要用户用自己的开发证书/侧载工具重签。
 
@@ -103,16 +105,21 @@ apps/app-ios/
 ```
 
 引擎工程由 `tauri ios init --ci` 生成到 `src-tauri/gen/apple`（**不提交**，CI 生成；忽略
-`gen/`），因此需要 `xcodegen` + CocoaPods。`tauri.conf.json` 的 `beforeBuildCommand`
-在本地 `tauri ios build` 时会重建 UI；`scripts/build-ios.sh` 不调用 `tauri ios build`
-（它要求签名/导出流程），而是直接调用禁用签名的 `xcodebuild archive`。
+`gen/`），因此需要 `xcodegen` + CocoaPods。`tauri.conf.json` **不设** `beforeBuildCommand`：
+`scripts/build-ios.sh` 在 `dist`/`font-assets` 缺失时先显式调用 `scripts/build-ios-ui.sh`，然后
+用 `tauri ios build --no-sign --ci --target aarch64`。之所以不能绕过 Tauri CLI 直接跑
+`xcodebuild`：tauri-cli 2.12.x 的生成工程 "Build Rust Code" 阶段会向正在运行的
+`tauri ios build` 的本地 options server（`gen/apple/.tauri/cli-options-server.json`，带 token）
+读取 CLI options；直接 `xcodebuild` 会因该 server 未运行为显式失败。`--no-sign` 是该版本的
+官方禁用签名模式（`cargo-mobile2` 的 `skip_codesign()` 传上面的 `CODE_SIGNING_*`，
+`tauri-cli` 再把归档 `.app` 打成 `Payload/<App>.app` 的 `.ipa`）。
 
 ### 本地 / CI 构建（未签名 IPA）
 
 ```bash
 # 前置（macOS）：Xcode + xcodegen + cocoapods + rustup target add aarch64-apple-ios
 bash scripts/build-ios-ui.sh           # 共享 chrome（YACR_RUNTIME=ios）+ 字体包
-bash scripts/build-ios.sh --release    # tauri ios init --ci + 无签名 xcodebuild archive
+bash scripts/build-ios.sh --release    # tauri ios init --ci + tauri ios build --no-sign --ci
 # 产物：target/ios/Yacr-<version>-ios-release-unsigned.ipa（+ .sha256）
 ```
 
@@ -124,9 +131,11 @@ CI 入口 `.github/workflows/ios.yml`（push 或手动 `workflow_dispatch`）：
   `brew install xcodegen cocoapods` → `bash scripts/build-ios.sh --release` → 上传
   `yacr-ios-release-unsigned`（`target/ios/*.ipa` + `.sha256`）。
 
-`xcodebuild` 显式传 `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""`；脚本断言归档 `.app` 不含 `_CodeSignature`
-目录与 `embedded.mobileprovision`，再把 `Payload/Yacr.app` 打包为 `.ipa`。
+`tauri ios build --no-sign` 会跑禁用签名的 `xcodebuild archive`（`CODE_SIGNING_REQUIRED=NO
+CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""`）并产出
+`Payload/Yacr.app` 的 `.ipa`；脚本再解包校验 `.ipa` 里 `Payload/*.app/Info.plist` 与可执行
+文件存在、且没有任何 `_CodeSignature`/`embedded.mobileprovision` 条目，然后复制到
+`target/ios/Yacr-<version>-ios-<profile>-unsigned.ipa` 并生成 `.sha256`。
 **流水线不读任何 secret/签名材料，不公证、不上传商店；产物是未签名（未加密）IPA，需自行
 重签/侧载后才能装到真实设备。**
 
@@ -139,7 +148,8 @@ CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""`；脚本断言归档 `.app` 不含 `_
   非 iOS 显式拒绝等）。
 - 本机**交叉类型检查**（无 Apple SDK，仅替代 `objc2-exception-helper` 的 C 步骤 + fake
   `xcrun`/`xcrun` SDK 路径；`cargo check` 不链接）：
-  `cargo check -p app-ios --target aarch64-apple-ios --lib --locked` 通过；它覆盖
+  `cargo check -p app-ios --target aarch64-apple-ios --lib --locked` 与
+  `cargo clippy -p app-ios --target aarch64-apple-ios --lib --locked -- -D warnings` 通过；它覆盖
   tauri/objc2/UIKit 调用的 Rust 类型，但**不是** Xcode 构建、链接、签名或运行证据。
 - **NOT RUN / NOT VERIFIED**：GitHub Actions `ios-unsigned` 本身未在本机运行（本机无
   macOS/Xcode）；真实设备安装/启动/触摸、WKWebView 透明合成、Metal adapter/present、
