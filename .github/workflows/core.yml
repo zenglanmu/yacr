@@ -165,6 +165,12 @@ jobs:
     # seed their own cache. 90 minutes covers the cold path; warm runs stay far
     # below it.
     timeout-minutes: 90
+    env:
+      # The `solidcore` kernel release unit (-C linker-plugin-lto,
+      # codegen-units=1) peaks at >6 GiB RSS per rustc; unbounded parallel jobs
+      # on a cold cache exhaust the hosted runner's memory and the step is
+      # killed with SIGTERM (exit 143). Two jobs keep the peak within budget.
+      CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@v4
         with:
