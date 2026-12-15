@@ -304,7 +304,7 @@ function framePair(): { schedule: OrbitSchedule; cancel: OrbitCancel } {
   // A WebView without rAF (or a test double) still gets coalescing, just on a
   // timer-based frame instead of a painted one.
   return {
-    schedule: callback => setTimeout(callback, 16),
+    schedule: callback => setTimeout(callback, 16) as unknown as number,
     cancel: handle => clearTimeout(handle),
   };
 }

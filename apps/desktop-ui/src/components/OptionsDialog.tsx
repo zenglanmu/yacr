@@ -132,7 +132,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const [busy, setBusy] = useState(false);
 
   const alive = useRef(true);
-  const retryTimer = useRef<number | undefined>(undefined);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const localeRef = useRef<Locale>(locale);
   // The host's latest `cad_status.error`, read only when an apply did not become
   // visible: a durable-store refusal is reported there (the queue acknowledgement
