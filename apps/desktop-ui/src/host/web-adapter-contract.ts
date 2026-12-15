@@ -98,6 +98,13 @@ export const WEB_FAILURE_COMMAND = 'canvas_runtime_failed';
 export const WEB_OPEN_RELEASE_COMMAND = 'cad_open_release_page';
 
 /**
+ * Local dsh model-route discovery. It belongs to the native shell's filesystem
+ * capability (like the plugin registry); a page carrier has no local dsh config
+ * to inspect and refuses by name instead of forwarding to the wasm session.
+ */
+export const WEB_AI_AGENT_DSH_CONFIG_COMMAND = 'cad_ai_agent_dsh_config';
+
+/**
  * The two recent-drawings commands.
  *
  * They are **host file capabilities**: a page cannot reopen a past file without

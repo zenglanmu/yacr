@@ -1,0 +1,160 @@
+// Shared types for the AI agent sidebar.
+//
+// The agent itself is a React-DOM feature, but everything that decides what the
+// model may do lives in plain data: a domain definition names its tool packs and
+// skills, and the registry assembles the active pi-ai tool list from those packs
+// on every model request. Nothing in this file imports React or pi-ai.
+
+import type { Invoke } from '../host/invoke.ts';
+
+/** Application domains the agent supports in this first cut. */
+export type AgentDomainId = 'cad2d' | 'concept';
+
+/** The model providers this build can drive through pi-ai today. */
+export type AgentApi = 'openai-completions';
+
+/** One configurable provider/model route. Nothing here has a compiled-in default. */
+export interface AgentModelSettings {
+  readonly providerId: string;
+  readonly displayName: string;
+  readonly api: AgentApi;
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly apiKey: string;
+  readonly contextWindow: number;
+  readonly maxTokens: number;
+  readonly input: readonly ('text' | 'image')[];
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+/** One model entry discovered from the local dsh deployment. */
+export interface DshModel {
+  readonly id: string;
+  readonly name?: string;
+  readonly contextWindow?: number;
+  readonly maxTokens?: number;
+  readonly input?: readonly ('text' | 'image')[];
+}
+
+/** One provider route discovered from the local dsh deployment. */
+export interface DshProvider {
+  readonly id: string;
+  readonly displayName?: string;
+  readonly api?: string;
+  readonly baseURL?: string;
+  readonly apiKeyEnv?: string;
+  /** Resolved locally by the host command; never logged or rendered. */
+  readonly apiKey?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly models: readonly DshModel[];
+}
+
+/** Answer of the native `cad_ai_agent_dsh_config` shell command. */
+export interface DshConfig {
+  readonly source: string;
+  readonly defaultModel: { readonly provider: string; readonly model: string } | null;
+  readonly providers: readonly DshProvider[];
+}
+
+/** A JSON Schema object accepted by pi-ai's tool declaration. */
+export type JsonSchema = Readonly<Record<string, unknown>>;
+
+/** One image block returned by a tool (raw base64, no data URL prefix). */
+export interface AgentImage {
+  readonly data: string;
+  readonly mimeType: string;
+}
+
+/** What a tool handler returns to the model and the chat projection. */
+export interface AgentToolResult {
+  readonly text: string;
+  readonly images?: readonly AgentImage[];
+  /** Optional machine-readable summary kept in the UI tool card. */
+  readonly details?: Readonly<Record<string, unknown>>;
+}
+
+/** The progressive-disclosure state of one domain conversation. */
+export interface AgentToolState {
+  /** Loaded tool packs; `core` is always present. */
+  readonly loadedPacks: Set<string>;
+  /** Skill names the model has read through `load_skill`. */
+  readonly loadedSkills: Set<string>;
+}
+
+/** Runtime services a tool handler may use. */
+export interface AgentToolContext {
+  readonly domain: AgentDomainId;
+  readonly invoke: Invoke;
+  readonly state: AgentToolState;
+  readonly signal?: AbortSignal;
+  /** Injectable delay for contract tests (no sleeps in production tests). */
+  readonly sleep?: (ms: number) => Promise<void>;
+  /** Injectable monotonic clock for contract tests. */
+  readonly now?: () => number;
+}
+
+/** One executable tool. */
+export interface AgentToolSpec {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: JsonSchema;
+  /** Host commands this tool needs; filtered out when the host lacks them. */
+  readonly requiresCommands?: readonly string[];
+  readonly handler: (
+    args: Record<string, unknown>,
+    context: AgentToolContext,
+  ) => Promise<AgentToolResult>;
+}
+
+/** A named group of tools revealed together. */
+export interface AgentToolPack {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string;
+  /** Extra guidance appended to the system prompt once the pack is loaded. */
+  readonly instructions?: string;
+  readonly tools: readonly AgentToolSpec[];
+  /** Large progress-style packs can be hidden until a host capability exists. */
+  readonly requiresCommands?: readonly string[];
+}
+
+/** One playbook disclosed through `load_skill`. */
+export interface AgentSkill {
+  /** Stable kebab-case name used by the `load_skill` tool. */
+  readonly name: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly body: string;
+  /** Optional command vocabulary this skill relies on. */
+  readonly requiresCommands?: readonly string[];
+}
+
+/** One application-domain profile exposed to the agent. */
+export interface AgentDomainDefinition {
+  readonly id: AgentDomainId;
+  /** Model-facing/domain title (English, stable). */
+  readonly title: string;
+  /** i18n key of the reader-facing domain name. */
+  readonly labelKey: string;
+  /** Domain contract: how its interfaces are called and what they guarantee. */
+  readonly instructions: string;
+  readonly packs: readonly AgentToolPack[];
+  readonly skills: readonly AgentSkill[];
+}
+
+/** Host vocabulary contributed by the runtime, used to auto-assemble packs. */
+export interface AgentHostCapabilities {
+  /** The host's `cad_commands` answer, or `null` when unavailable. */
+  readonly commands: readonly string[] | null;
+  /** The host's `cad_api_status` supported operations, or `null`. */
+  readonly apiOperations: readonly string[] | null;
+}
+
+/** One discovered model option for the settings form. */
+export interface AgentRouteOption {
+  readonly providerId: string;
+  readonly providerName: string;
+  readonly modelId: string;
+  readonly modelName: string;
+  readonly settings: AgentModelSettings;
+}

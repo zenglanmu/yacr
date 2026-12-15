@@ -61,6 +61,14 @@ pub mod directory;
     target_os = "ios",
     target_os = "android"
 ))]
+pub mod dsh_config;
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "android"
+))]
 pub mod events;
 #[cfg(any(
     target_os = "linux",
