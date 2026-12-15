@@ -158,3 +158,6 @@
   原始字体项目 osifont（<https://github.com/hikikomori82/osifont>），GNU GPL v3 附字体例外。
   下载日期 2026-10-09 经 jsDelivr；来源 URL、字节数与 SHA-256 见 `fonts/SOURCE.md`。
   本仓库为 AGPL-3，可与 GPL 组件组合；仅作为 CAD 文字默认轮廓回退面随发布包分发。
+- `@earendil-works/pi-ai` 1.10.0：AI Agent 侧栏的 LLM 协议/流式工具调用引擎，MIT，上游
+  <https://github.com/earendil-works/pi>（npm 包精确固定为 `1.10.0`，未修改；仅前端按需加载其
+  `models` 与懒加载 OpenAI-completions 适配器，传递依赖版本见 `apps/desktop-ui/package-lock.json`）。
