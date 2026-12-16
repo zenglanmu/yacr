@@ -81,15 +81,8 @@ pub enum CommandId {
     Select,
     /// Select visible model-space pick items without editing the drawing. Requires `CommandPayload::None`; incomplete picking is explicitly refused.
     SelectAll,
-    /// `SELECTSIMILAR`: add every visible pick item in the **active space** that matches a currently selected item to the existing selection.
-    /// Payload is [`crate::CommandPayload::None`] (default similarity set) or the typed [`crate::SelectSimilarSettings`] subset: layer, colour,
-    /// linetype, linetype scale, lineweight, plot style, name and object style (type is always required; default: type + layer + name, matching AutoCAD
-    /// `SELECTSIMILARMODE` 130). The `layer` dimension and plot style use the entity's **effective** layer: a layer-0 block member follows its containing
-    /// `INSERT`'s layer, chained through nested blocks. Plot style is resolved from the layer table only (entity-level plot style is not modelled).
-    /// Model and paper space are supported; every seed must be in the active space (`selectsimilar.space`) and matches only that space. A non-empty
-    /// selection is required (`selectsimilar.selection_required`); block-space objects are not addressable, and `selectsimilar.settings` reports the
-    /// accepted dimensions. The command is a union, never a replacement, and writes nothing: no database write, revision bump, `cad-history` entry or
-    /// `ChangeSet`, so Viewer and Work both allow it; enumeration reuses the SELECTALL preflight and visibility filter.
+    /// `SELECTSIMILAR`: add every visible active-space item matching a selected item to the selection.
+    /// Payload is `None` (default type+layer+name) or the typed `SelectSimilarSettings` subset; read-only.
     SelectSimilar,
     /// Select model-space items in a window/crossing rectangle without editing the drawing (ADR 0014 B). Allowed in Viewer and Work; requires
     /// `CommandPayload::BoxSelect`.
@@ -99,10 +92,8 @@ pub enum CommandId {
     ConfirmMeasurement,
     /// Cancel the active tool without committing anything.
     CancelMeasurement,
-    /// `AREA OBJECT`: the **exact area of one closed entity**, computed from that entity's own stored geometry (our selection-based form of AutoCAD's
-    /// `AREA` → `Object`). One selected entity is the whole input.
-    /// Full contract (accepted kinds, every refusal code, the result shape and the declared divergence from AutoCAD's pick prompt):
-    /// [`crate::command_id::area_object`].
+    /// `AREA OBJECT`: exact area of one selected closed entity, computed from its stored geometry.
+    /// Full contract: [`crate::command_id::area_object`].
     AreaObject,
     Undo,
     Redo,
@@ -133,10 +124,8 @@ pub enum CommandId {
     CreateLine,
     /// Draw a CIRCLE with a centre and an edge point. The radius is the exact centre→edge distance and must be positive. Work-only.
     CreateCircle,
-    /// `CIRCLE 2P`: draw a CIRCLE through two **diameter endpoints**.
-    /// Payload is `Points([first, second])`: the two clicks are the opposite ends of a diameter, so the stored centre is their midpoint and the radius
-    /// is half the distance between them. A non-finite pair or a zero distance is `circle2p.degenerate` and changes nothing. One entity / one
-    /// transaction / one undo step on the active layer. Work-only.
+    /// `CIRCLE 2P`: draw a CIRCLE through two diameter endpoints (`Points([first, second])`).
+    /// Degenerate input is `circle2p.degenerate`; one entity / one undo step. Work-only.
     CreateCircle2P,
     /// `CIRCLE 3P`: draw a CIRCLE through three points.
     /// Payload is `Points([first, second, third])`. The circumcircle comes from the **one** construction ARC already uses
@@ -590,27 +579,34 @@ pub enum CommandId {
     /// `ROOM` (Work-only): bind the selected closed boundary as a named room and
     /// write its area label.
     Room,
-    /// `ELEVATION` (Work-only): define one named elevation view of the model
-    /// bounds (`tables/views.json`).
+    /// `ELEVATION` (Work-only): define one named elevation view (`tables/views.json`).
     Elevation,
     /// `DOOR` (Work-only): one hosted opening cut into the selected wall body.
     Door,
-    /// `WINDOW` (Work-only): one hosted opening with a sill cut into the
-    /// selected wall body.
+    /// `WINDOW` (Work-only): one hosted opening with a sill cut into the selected wall body.
     Window,
     /// `FLOOR` (Work-only): the selected closed profile extruded down into a slab.
     Floor,
     /// `ROOF` (Work-only): the selected closed profile extruded up into a slab.
     Roof,
-    /// `BEAM` (Work-only): one straight rectangular member between two points
-    /// (or the selected LINE), tagged with BIM category `beam`.
+    /// `CEILING` (Work-only): the selected closed profile extruded down into a ceiling slab.
+    Ceiling,
+    /// `BEAM`/`BRACE` (Work-only): a straight rectangular member between two points or a selected LINE.
     Beam,
-    /// `BRACE` (Work-only): the same rectangular member construction as `BEAM`,
-    /// tagged with BIM category `brace`.
     Brace,
-    /// `COLUMN` (Work-only): the selected closed profile extruded up, tagged
-    /// with BIM category `column`.
+    /// `COLUMN` (Work-only): the selected closed profile extruded up, category `column`.
     Column,
+    /// `STAIR`/`RAMP`/`FOOTING`/`DUCT`/`CABLETRAY`/`PIPE`/`CONDUIT`/`BIMAREA`/`BIMSPACE`:
+    /// exact-solid/BIM elements sharing the architecture validation and undo path.
+    Stair,
+    Ramp,
+    Footing,
+    Duct,
+    CableTray,
+    Pipe,
+    Conduit,
+    BimArea,
+    BimSpace,
     /// `DATUMAXIS` (Work-only): a named reference axis parallel to a world axis,
     /// drawn as a persisted line.
     DatumAxis,

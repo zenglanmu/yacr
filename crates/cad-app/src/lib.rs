@@ -188,9 +188,9 @@ pub use app_weldment::{
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
     ArchCommand, AssemblyInsertComponent, ColumnInput, DatumAxisInput, DatumPlaneInput,
-    DraftCheckInput, ElevationInput, GridInput, HostedOpeningInput, LevelEditInput, LevelInput,
-    MemberInput, ReplaceComponentInput, RoomInput, SketchDimensionKind, SlabInput, WallInput,
-    WeldSymbolInput,
+    DraftCheckInput, DuctInput, ElevationInput, FootingInput, GridInput, HostedOpeningInput,
+    LevelEditInput, LevelInput, MemberInput, PipeInput, RampInput, ReplaceComponentInput,
+    RoomInput, SketchDimensionKind, SlabInput, StairInput, WallInput, WeldSymbolInput,
 };
 pub use command_payload::{
     BalloonInput, DatumFeatureInput, FeatureOrderInput, FeatureReorderInput, GeomTolInput,

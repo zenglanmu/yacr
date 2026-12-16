@@ -229,6 +229,46 @@ function isLevel(value: unknown): boolean {
     && typeof row.editable === 'boolean';
 }
 
+/** Whether `value` is a non-empty string (`cad_status` identifier/label). */
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/** Whether `value` is one well-formed imported family parameter row. */
+function isBimFamilyParameter(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.group === 'string'
+    && typeof row.name === 'string'
+    && typeof row.value === 'string';
+}
+
+/** Whether `value` is one well-formed imported family type row. */
+function isBimFamilyType(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return isNonEmptyString(row.id)
+    && isNonEmptyString(row.name)
+    && (row.category === null || typeof row.category === 'string')
+    && (row.class === null || typeof row.class === 'string')
+    && isNonEmptyString(row.source)
+    && nonNegativeInteger(row.instanceCount)
+    && nonNegativeInteger(row.parameterCount)
+    && Array.isArray(row.parameters)
+    && row.parameters.every(isBimFamilyParameter);
+}
+
+/** Whether `value` is one well-formed imported family group. */
+function isBimFamily(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const family = value as Record<string, unknown>;
+  return isNonEmptyString(family.name)
+    && (family.category === null || typeof family.category === 'string')
+    && isNonEmptyString(family.source)
+    && Array.isArray(family.types)
+    && family.types.every(isBimFamilyType);
+}
+
 /** Whether `value` is one well-formed image pixel pair. */
 function isPixelSize(value: unknown): boolean {
   return Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);
@@ -442,6 +482,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.levels !== undefined
     && (!Array.isArray(status.levels) || !status.levels.every(isLevel))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.bimFamilies !== undefined
+    && (!Array.isArray(status.bimFamilies) || !status.bimFamilies.every(isBimFamily))) {
     throw Error('CAD_STATUS_INVALID');
   }
   // Performance metrics are optional (an older host, or a carrier that publishes

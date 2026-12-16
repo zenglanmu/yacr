@@ -1,0 +1,22 @@
+.bim-families { display: flex; flex-direction: column; gap: 6px; }
+.bim-families__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bim-families__family { display: flex; flex-direction: column; gap: 4px; }
+.bim-families__family-head,
+.bim-families__type-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.bim-families__name { font-weight: 600; }
+.bim-families__meta { color: var(--text-muted); font-size: 11px; }
+.bim-families__types { list-style: none; margin: 0; padding: 0 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.bim-families__type { display: flex; flex-direction: column; gap: 3px; }
+.bim-families__type-name { font-weight: 500; }
+.bim-families__error { color: var(--error); }
+.bim-families__params { font-size: 11px; }
+.bim-families__params summary { cursor: pointer; }
+.bim-families__param-list { list-style: none; margin: 4px 0 0; padding: 0 0 0 8px; display: flex; flex-direction: column; gap: 2px; }
+.bim-families__param { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.bim-families__param-group { color: var(--text-muted); }
+.bim-families__param-value { overflow-wrap: anywhere; }

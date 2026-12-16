@@ -347,7 +347,18 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "ROOF",
             "BEAM",
             "BRACE",
-            "COLUMN"
+            "COLUMN",
+            // The 2026-12-16 BIM expansion typed lines.
+            "CEILING",
+            "STAIR",
+            "RAMP",
+            "FOOTING",
+            "DUCT",
+            "CABLETRAY",
+            "PIPE",
+            "CONDUIT",
+            "BIMAREA",
+            "BIMSPACE"
         ]
     );
     assert_eq!(

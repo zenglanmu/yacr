@@ -99,7 +99,7 @@ pub struct GlbScene {
     /// `TEXCOORD_*` attribute, plus one per document-level `images`/`textures`
     /// entry.
     ///
-    /// `rvt` 0.27.0 emits none of these (ADR-0038 D6), so a non-zero count means
+    /// `rvt` 0.29.0 emits none of these (ADR-0038 D6), so a non-zero count means
     /// the upstream writer changed. The importer reports it as
     /// `import.rvt.texture_not_imported` and imports no UVs/texture: decoding the
     /// images is out of phase-A scope and no texture patch is planned.
@@ -111,7 +111,7 @@ pub struct GlbScene {
     pub alpha_chosen: usize,
     /// Meshes that stored a `MeshPbr` from the intermediate glTF.
     ///
-    /// Reported once as `import.rvt.pbr_heuristic` (ADR-0039 D4): `rvt` 0.27.0
+    /// Reported once as `import.rvt.pbr_heuristic` (ADR-0039 D4): `rvt` 0.29.0
     /// derives `metallicFactor`/`roughnessFactor` heuristically from the
     /// material **name** (`rvt` `src/ifc/pbr.rs`), not from Revit-authored
     /// material data. That is a note about provenance, not a loss, so it does
@@ -164,7 +164,7 @@ pub fn read_glb(
     };
 
     let mut scene_out = GlbScene::default();
-    // ADR-0038 D6: `rvt` 0.27.0 writes no `images`/`textures`; seeing them means
+    // ADR-0038 D6: `rvt` 0.29.0 writes no `images`/`textures`; seeing them means
     // the upstream writer changed. Count them once per document and report the
     // loss instead of ignoring the entries.
     scene_out.texture_references += document.images().len() + document.textures().len();
@@ -232,7 +232,7 @@ pub(crate) fn visit_node(
         // material is used only when all of them agree on it. Differing
         // materials keep the layer colour and are counted (`conflicting`):
         // silently applying one primitive's colour to the others would invent
-        // a colour for geometry the source did not give it. `rvt` 0.27.0 emits
+        // a colour for geometry the source did not give it. `rvt` 0.29.0 emits
         // one primitive per mesh except a Revit 2024 door/window/lamp whose saved
         // parts name both glass and other materials (#2187), so a conflict can
         // come from upstream too; it still degrades explicitly.
@@ -242,7 +242,7 @@ pub(crate) fn visit_node(
             if cancelled() {
                 return Err(CadError::Cancelled);
             }
-            // ADR-0038 D6: no `TEXCOORD_*` is emitted by `rvt` 0.27.0 and none
+            // ADR-0038 D6: no `TEXCOORD_*` is emitted by `rvt` 0.29.0 and none
             // is imported here, so a present attribute is counted (once per
             // visited primitive instance) rather than silently ignored.
             if primitive
@@ -281,7 +281,7 @@ pub(crate) fn visit_node(
         if style.is_some_and(|style| style.alpha_chosen) {
             out.alpha_chosen += 1;
         }
-        // ADR-0039 D4: only the two scalars are filled in; `rvt` 0.27.0 emits no
+        // ADR-0039 D4: only the two scalars are filled in; `rvt` 0.29.0 emits no
         // emissive/occlusion data and no textures, so those stay at their
         // "source declared nothing" defaults. The provenance of the two values
         // (name-based heuristics inside `rvt`) is reported once per document by

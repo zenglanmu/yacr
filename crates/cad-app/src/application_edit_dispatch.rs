@@ -135,9 +135,19 @@ impl Application {
             | CommandId::Window
             | CommandId::Floor
             | CommandId::Roof
+            | CommandId::Ceiling
             | CommandId::Beam
             | CommandId::Brace
             | CommandId::Column
+            | CommandId::Stair
+            | CommandId::Ramp
+            | CommandId::Footing
+            | CommandId::Duct
+            | CommandId::CableTray
+            | CommandId::Pipe
+            | CommandId::Conduit
+            | CommandId::BimArea
+            | CommandId::BimSpace
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

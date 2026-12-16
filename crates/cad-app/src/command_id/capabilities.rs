@@ -167,9 +167,19 @@ impl CommandId {
                 | Self::Window
                 | Self::Floor
                 | Self::Roof
+                | Self::Ceiling
                 | Self::Beam
                 | Self::Brace
                 | Self::Column
+                | Self::Stair
+                | Self::Ramp
+                | Self::Footing
+                | Self::Duct
+                | Self::CableTray
+                | Self::Pipe
+                | Self::Conduit
+                | Self::BimArea
+                | Self::BimSpace
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

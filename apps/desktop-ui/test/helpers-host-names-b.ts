@@ -148,6 +148,9 @@ export const HOST_NAMES_TAIL: string[] = [
   // the named elevation view and the reference-plane datum.
   'WALL', 'LEVEL', 'GRIDLINE', 'ROOM', 'ELEVATION', 'DOOR', 'WINDOW', 'FLOOR', 'ROOF',
   'BEAM', 'BRACE', 'COLUMN', 'DATUMPLANE',
+  // BIM expansion: circulation, ceiling, foundation, MEP runs and named regions.
+  'CEILING', 'STAIR', 'RAMP', 'FOOTING', 'DUCT', 'CABLETRAY', 'PIPE', 'CONDUIT',
+  'BIMAREA', 'BIMSPACE',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

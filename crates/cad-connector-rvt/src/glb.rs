@@ -30,7 +30,7 @@
 //! converted back to the sRGB bytes `cad_db::EntityColor::Explicit` stores
 //! (the exact inverse of `rvt`'s own `colour_material` linearisation, `rvt`
 //! `src/ifc/gltf.rs`), and its alpha becomes
-//! `cad_db::EntityTransparency::Explicit` (opacity: `1.0` opaque). `rvt` 0.27.0
+//! `cad_db::EntityTransparency::Explicit` (opacity: `1.0` opaque). `rvt` 0.29.0
 //! emits **no textures at all** — no `images`/`textures`/`samplers`, no
 //! `TEXCOORD_*` — and this reader imports none (ADR-0038 D6 keeps RVT textures
 //! out of phase A because the patch ledger must not grow). A `TEXCOORD_*`
@@ -44,13 +44,13 @@
 //! materials inside one merged node) also keeps `ByLayer` and is counted, never
 //! guessed.
 //!
-//! **PBR scalars (ADR-0039 D4).** `rvt` 0.27.0 also writes
+//! **PBR scalars (ADR-0039 D4).** `rvt` 0.29.0 also writes
 //! `pbrMetallicRoughness.metallicFactor`/`roughnessFactor` for every material,
 //! but its own `src/ifc/pbr.rs` derives them **heuristically from the material
 //! name** — they are not Revit-authored values (`src/ifc/gltf.rs` says so
 //! itself: "Metallic and roughness are always rvt-rs's"). This reader imports
 //! them as [`MeshPbr`] with only those two scalars filled in (no emissive, no
-//! textures: `rvt` 0.27.0 emits none) and reports one document-level
+//! textures: `rvt` 0.29.0 emits none) and reports one document-level
 //! `import.rvt.pbr_heuristic` note so neither the import nor the renderer
 //! presents them as the file's own material data. A factor that is non-finite
 //! or outside glTF's `[0, 1]` range is **not** clamped: the primitive stores no

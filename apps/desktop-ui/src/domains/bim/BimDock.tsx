@@ -3,11 +3,12 @@
 //
 // The dock is presentation only. Properties reads the host's real
 // `cad_status.selection` rows (grouped by `row.group`), and the Project Browser
-// is built from the host's own layout/block/group/reference blocks. A tree row
-// may send `cad_select_entities` **only** when the host reported an exact entity
-// id (the group member leaves); every other row is informational. The schedule
-// leaf opens the live component schedule panel (the same `cad_bim_query`
-// answer), never an invented table.
+// is built from the host's own layout/block/group/reference/family blocks. A tree
+// row may send `cad_select_entities` only when the host reported an exact entity
+// id (the group member leaves), or through the imported-type query helper (the
+// family type children); every other row is informational. The schedule leaf
+// opens the live component schedule panel (the same `cad_bim_query` answer),
+// never an invented table.
 //
 // The two palettes own their title bars and collapse chevrons. Expand/collapse
 // state and the browser search are chrome-local `useState`; no geometry, no
@@ -20,6 +21,8 @@ import type { IconName } from '../../icons.tsx';
 import type { Translator } from '../../i18n.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectBimEntities } from '../../bim/selection.ts';
+import { selectBimFamilyType } from '../../bim/family-select.ts';
+import { familySelectErrorText } from './family-model.ts';
 import { clearFocusedTrayPanel, domainStoreSnapshot, focusTrayPanel, subscribeDomainStore, toggleTray } from '../store.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
@@ -74,8 +77,12 @@ function nodeMeta(node: BrowserNode, t: Translator): string {
   return t(node.metaKey, node.metaCount === undefined ? undefined : { count: node.metaCount });
 }
 
-/** The Type Selector row: a disabled field that names the missing system. */
-function TypeSelector() {
+/**
+ * The Type Selector row: a disabled field that shows the selected element's
+ * `bim_type` row when the host reported one, otherwise the pending placeholder.
+ * Switching a selected element's type is not implemented.
+ */
+function TypeSelector({ typeValue }: { readonly typeValue: string | null }) {
   const { t } = useI18n();
   const pending = t('bim.dock.properties.type_selector_pending');
   return (
@@ -87,7 +94,7 @@ function TypeSelector() {
         id="bim-dock-type-selector"
         className="bim-dock__type-field"
         type="text"
-        value={t('bim.dock.properties.type_selector_value')}
+        value={typeValue ?? t('bim.dock.properties.type_selector_value')}
         readOnly
         disabled
         title={pending}
@@ -104,9 +111,9 @@ function TypeSelector() {
  *
  * `cad_status.selection` is the only property source. Rows keep the host's own
  * `group`/`key`/`value` metadata; the browser labels them through the shared
- * property catalog. There is no family type model in this build, so the Type
- * Selector and the "Type Properties" lane are explicit pending rows rather than
- * invented values.
+ * property catalog. Imported family types are listed in the Families panel; the
+ * Type Selector shows the selected element's reported `bim_type` value read-only
+ * and the "Type Properties" lane stays an explicit pending sentence.
  */
 export function BimPropertiesBody() {
   const { t } = useI18n();
@@ -114,9 +121,16 @@ export function BimPropertiesBody() {
   const selection = (shell.status?.selection ?? null) as CadSelection | null;
   const empty = selection === null || selection.empty || selection.count === 0;
   const groups = empty ? [] : groupSelectionRows(selection.rows);
+  const typeRow = empty ? undefined : selection.rows.find(row => row.key === 'bim_type');
+  const typeValue = typeRow !== undefined
+    && !typeRow.mixed
+    && typeof typeRow.value === 'string'
+    && typeRow.value.trim() !== ''
+    ? typeRow.value
+    : null;
   return (
     <div className="bim-dock__properties">
-      <TypeSelector />
+      <TypeSelector typeValue={typeValue} />
 
       <h4 className="bim-dock__section-title">{t('bim.dock.properties.instance')}</h4>
       {empty ? (
@@ -351,6 +365,16 @@ export function BimBrowserBody() {
     }
     if (node.action === 'bimSchedule') {
       focusTrayPanel('bim.schedule_view');
+      return;
+    }
+    if (node.action === 'bimFamilyType') {
+      if (node.bimTypeId === undefined) return;
+      setSelectError('');
+      void selectBimFamilyType(invoke, node.bimTypeId).then(result => {
+        if (result.kind === 'error') {
+          setSelectError(familySelectErrorText(t, result.reason));
+        }
+      });
       return;
     }
     const ids = node.entityIds ?? [];

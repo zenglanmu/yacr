@@ -66,7 +66,7 @@ fn named(value: &str, fallback: impl FnOnce() -> String) -> String {
 /// One source 3D camera that can become a Yacr named view.
 ///
 /// Coordinates are converted from Revit feet to metres here; the projection is
-/// not stored because `rvt` 0.27.0 exposes only `m_projMethodType`/`m_projDist`,
+/// not stored because `rvt` 0.29.0 exposes only `m_projMethodType`/`m_projDist`,
 /// not a field of view. The importer uses a documented default FOV and records
 /// that fact in a diagnostic.
 #[derive(Debug, Clone, PartialEq)]
@@ -487,7 +487,7 @@ fn unique_name(base: &str, id: u64, used: &mut std::collections::BTreeSet<String
 /// Turn camera-bearing 3D source views into real Yacr named views.
 ///
 /// The source camera's eye/target/up are real (converted to metres). `rvt`
-/// 0.27.0 exposes only `m_projMethodType`/`m_projDist`, not a field of view, so
+/// 0.29.0 exposes only `m_projMethodType`/`m_projDist`, not a field of view, so
 /// the created camera uses the documented default 45° vertical FOV; the caller
 /// records that fact in a diagnostic. `saved_2d_camera` is a fitted top view
 /// used only when switching back to plan, not a claim about the Revit view.
@@ -585,7 +585,7 @@ pub fn named_views(
 mod tests {
     use super::*;
     use rvt::research::views::{
-        Camera, CropBox, Sheet, View, ViewKind, ViewPlane, Viewer, Viewport,
+        Camera, CropBox, CropSides, Sheet, View, ViewKind, ViewPlane, Viewer, Viewport,
     };
 
     fn view(id: u64, kind: ViewKind, name: &str, class: &str) -> View {
@@ -613,6 +613,7 @@ mod tests {
             crop_center: None,
             crop: None,
             reflected: None,
+            frame: None,
             camera: Some(Camera {
                 eye: [0.0, 0.0, 10.0],
                 target: Some([0.0, 0.0, 0.0]),
@@ -640,8 +641,17 @@ mod tests {
                 y_max: 5.0,
                 z_min: 0.0,
                 z_max: 3.0,
+                active: CropSides {
+                    x_min: true,
+                    x_max: true,
+                    y_min: true,
+                    y_max: true,
+                    z_min: true,
+                    z_max: true,
+                },
             }),
             reflected: None,
+            frame: None,
             camera: None,
         });
         catalog.views.push(plan);
@@ -661,6 +671,8 @@ mod tests {
             issue_date: None,
             scheduled: None,
             viewport_ids: vec![21],
+            revision_ids: Vec::new(),
+            parameters: std::collections::BTreeMap::new(),
         });
         catalog.viewports.push(Viewport {
             id: 21,
@@ -676,6 +688,7 @@ mod tests {
             crop: None,
             title_visible: None,
             extension_line: None,
+            title_family: None,
         });
 
         let mapped = map_catalog(&catalog).expect("map");

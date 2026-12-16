@@ -5,7 +5,7 @@
 //! state and never mutates the database, history or a preference.
 
 use super::*;
-use crate::session::status::{CadLevelStatus, CadSourceSurfaceStatus};
+use crate::session::status::{CadBimFamilyStatus, CadLevelStatus, CadSourceSurfaceStatus};
 use cad_domain::SpaceId;
 
 mod drawing_status;
@@ -202,6 +202,13 @@ impl CadSession {
                 });
                 rows
             })
+            .unwrap_or_default();
+        // The BIM family projection: `type:` definitions carrying a `Family/Name`
+        // text property, grouped by `(source connector, family)` with instance
+        // counts from the element table.
+        let bim_families: Vec<CadBimFamilyStatus> = drawing
+            .as_deref()
+            .map(CadBimFamilyStatus::from_database)
             .unwrap_or_default();
         let images: Vec<CadImageStatus> = drawing
             .as_deref()
@@ -483,6 +490,7 @@ impl CadSession {
         status.views = views;
         status.source_surfaces = source_surfaces;
         status.levels = levels;
+        status.bim_families = bim_families;
         status.images = images;
         // The real bounded command echo (observational only). Cleared by the host
         // on a verified document replacement, so this never mixes drawings.

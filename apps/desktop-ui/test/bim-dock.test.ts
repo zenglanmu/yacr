@@ -246,6 +246,50 @@ test('reference states map onto their stable catalog keys', () => {
   assert.equal(referenceStateKey('skipped-overlay'), 'bim.dock.ref.skipped_overlay');
 });
 
+test('imported family definitions append after block definitions with type selection children', () => {
+  const tree = buildBrowserTree({
+    ...STATUS,
+    bimFamilies: [
+      {
+        name: 'Door Family',
+        category: 'Doors',
+        source: 'rvt',
+        types: [
+          {
+            id: 'type-1',
+            name: '900 mm',
+            category: 'Doors',
+            class: 'FamilySymbol',
+            source: 'rvt',
+            instanceCount: 3,
+            parameterCount: 2,
+            parameters: [
+              { group: 'Dimensions', name: 'Width', value: '900' },
+              { group: 'Identity', name: 'Type', value: '900 mm' },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const families = tree.find(section => section.key === 'families');
+  assert.equal(families?.nodes.length, 3, 'block definitions come first, imported family appends');
+  const node = families?.nodes[2];
+  assert.equal(node.key, 'family:bim:rvt:Door Family');
+  assert.equal(node.label, 'Door Family');
+  assert.equal(node.kind, 'family');
+  assert.equal(node.metaKey, 'bim.dock.tree.types');
+  assert.equal(node.metaCount, 1);
+  const child = node.children?.[0];
+  assert.equal(child.key, 'family:bim-type:type-1');
+  assert.equal(child.label, '900 mm');
+  assert.equal(child.kind, 'family');
+  assert.equal(child.metaKey, 'bim.dock.tree.instances');
+  assert.equal(child.metaCount, 3);
+  assert.equal(child.action, 'bimFamilyType');
+  assert.equal(child.bimTypeId, 'type-1');
+});
+
 test('document named views are rows that restore through VIEW RESTORE', () => {
   const tree = buildBrowserTree({
     documentLabel: 'Project.rvt',

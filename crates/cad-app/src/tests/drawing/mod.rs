@@ -444,6 +444,8 @@ mod selection_reconcile;
 mod massprop_solid;
 // `DATUMPLANE`: named world-parallel reference planes.
 mod architecture;
+// `CEILING`, `STAIR`, `RAMP`, `FOOTING`, MEP runs, `BIMAREA`/`BIMSPACE`.
+mod bim_expansion;
 // `BEAM` / `BRACE` / `COLUMN`: exact rectangular members and profile columns.
 mod datum_plane;
 mod elevation_view;

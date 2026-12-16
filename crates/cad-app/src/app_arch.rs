@@ -34,13 +34,19 @@ use cad_kernel_adapter::{
     execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
 
+mod circulation;
+mod footing;
 mod framing;
 mod level_edit;
+mod mep;
 mod opening;
+mod region;
 mod slab;
 mod translate;
 pub(crate) use framing::MemberKind;
+pub(crate) use mep::MepKind;
 pub(crate) use opening::OpeningKind;
+pub(crate) use region::RegionKind;
 pub(crate) use slab::SlabKind;
 
 /// The unit token native-created BIM properties carry.
@@ -85,6 +91,21 @@ pub(crate) fn validate_length(code: &str, what: &str, value: f64) -> CadResult<f
         ));
     }
     Ok(value)
+}
+
+/// A finite point whose coordinates lie within the architecture extent bound.
+pub(crate) fn require_point(point: Point3, marker: &str, what: &str) -> CadResult<()> {
+    if !(point.x.is_finite() && point.y.is_finite() && point.z.is_finite()) {
+        return Err(invalid(marker, format!("the {what} point is not finite")));
+    }
+    let bound = MAX_ELEMENT_EXTENT;
+    if point.x.abs() > bound || point.y.abs() > bound || point.z.abs() > bound {
+        return Err(invalid(
+            marker,
+            format!("the {what} point is outside ±{bound}"),
+        ));
+    }
+    Ok(())
 }
 
 /// A non-empty, bounded, control-character-free name.
@@ -808,103 +829,6 @@ impl Application {
             object: outcome.objects.first().copied(),
             code: "grid.created".into(),
             message: format!("GRID: created `{name}` ({length} long)"),
-        }];
-        Ok(outcome)
-    }
-
-    /// `ROOM <name>`: bind the selected closed boundary as one room.
-    pub(crate) fn build_room(
-        &mut self,
-        session: &mut SessionState,
-        command: &Command,
-    ) -> CadResult<CommandOutcome> {
-        let name = match &command.payload {
-            CommandPayload::Architecture(ArchCommand::Room(input)) => {
-                validate_name("room.name", &input.name)?
-            }
-            CommandPayload::None => auto_name(self.drawing(command.document)?, "room", "Room"),
-            _ => return Err(invalid("room.payload", "ROOM takes <name> or no payload")),
-        };
-        let refs = session.selection.refs().to_vec();
-        if refs.is_empty() {
-            return Err(invalid(
-                "room.selection_empty",
-                "select the closed boundary rows of one room first",
-            ));
-        }
-        let profile = self.profile_from_refs(command.document, &refs)?;
-        let mut points: Vec<Point3> = Vec::with_capacity(profile.curves.len());
-        for curve in &profile.curves {
-            match curve {
-                BrepCurve::Line { start, .. } => points.push(*start),
-                other => {
-                    return Err(invalid(
-                        "room.unsupported_boundary",
-                        format!(
-                            "a room boundary must be straight; found {}",
-                            curve_name(other)
-                        ),
-                    ))
-                }
-            }
-        }
-        let area = cad_geometry::measure_polygon_area(&points, 1e-6)
-            .map_err(|error| invalid("room.boundary_invalid", format!("{error:?}")))?;
-        let perimeter: f64 = (0..points.len())
-            .map(|index| {
-                let a = points[index];
-                let b = points[(index + 1) % points.len()];
-                ((b.x - a.x).powi(2) + (b.y - a.y).powi(2) + (b.z - a.z).powi(2)).sqrt()
-            })
-            .sum();
-        let centroid = Point3 {
-            x: points.iter().map(|p| p.x).sum::<f64>() / points.len() as f64,
-            y: points.iter().map(|p| p.y).sum::<f64>() / points.len() as f64,
-            z: points.iter().map(|p| p.z).sum::<f64>() / points.len() as f64,
-        };
-        let mut psets = vec![pset(
-            "Room Data",
-            vec![
-                text_property("Name", &name),
-                text_property("Category", "room"),
-                real_property("Area", area),
-                real_property("Perimeter", perimeter),
-            ],
-        )];
-        if let Some(level) = level_pset_for_z(
-            self.drawing(command.document)?,
-            points.first().map_or(0.0, |point| point.z),
-        ) {
-            psets.push(level);
-        }
-        let element = native_element("room", &name, psets);
-        let boundary = SemanticGeometry::Polyline {
-            points: points.clone(),
-            bulges: Vec::new(),
-            closed: true,
-            width: 0.0,
-        };
-        let mut outcome = self.insert_with_bim(
-            session,
-            command,
-            vec![
-                ArchitectureEntry::new(boundary).with_element(element),
-                text_entry(
-                    Point3 {
-                        x: centroid.x,
-                        y: centroid.y,
-                        z: centroid.z,
-                    },
-                    format!("{name}\nArea: {area}"),
-                    2.5,
-                ),
-            ],
-            "room",
-        )?;
-        outcome.diagnostics = vec![Diagnostic {
-            object: outcome.objects.first().copied(),
-            code: "room.created".into(),
-            message: format!("ROOM: bound `{name}` with area {area} and perimeter {perimeter}"),
         }];
         Ok(outcome)
     }

@@ -1,6 +1,6 @@
 # rvt 补丁台账（已关闭：无补丁）
 
-> **当前状态（2026-12-03）：没有 `rvt` 补丁。** workspace 精确钉住 **0.27.0**（crates.io），
+> **当前状态（2026-12-16）：没有 `rvt` 补丁。** workspace 精确钉住 **0.29.0**（crates.io），
 > 根 `Cargo.toml` 不再有 `[patch.crates-io]`，`vendor/rvt` 与 `scripts/test-rvt-patch.sh`
 > 已删除。ADR-0035 保留为历史决策，`scripts/check-architecture.py` 的补丁策略仍然生效：
 > 将来若重新打补丁，只允许 `acadrust`/`rvt`，必须重新登记本文件并固定版本/路径。
@@ -29,6 +29,25 @@
   --all-targets` 与 `--target wasm32-unknown-unknown` 通过；连接器源码未因 0.27.0 改动。
   完整命令与 NOT RUN 项见 `docs/validation-rvt-2026-12-03.md`。
 
+## 1b. 0.27.0 → 0.29.0（2026-12-16）
+
+- 上游 **0.28.0 / 0.29.0** 无 `[patch]`；`Cargo.toml` 改为 `=0.29.0`，`Cargo.lock` 同步更新
+  （`rvt` 0.29.0 要求 `serde_json >= 1.0.157`）。
+- 0.29.0 新增 `rvt::research::symbol_graphics`（家族符号保存图形）、`research::geo_location`、
+  视图目录的 `ViewFrame`/`CropSides`/图纸参数与修订/视口标题族字段；`ExportOptions` 新增
+  `site`（仍默认关闭，连接器未开启）。`cad-connector-rvt` 在 `decode_to_glb` 中开启
+  `.with_family_extrusions(true)`，让上游在可复现保存网格时用家族自身拉伸取代保存网格。
+- 家族文件（`.rfa`/`.rft`）不再一律拒绝：连接器解析 `PartAtom` 的家族名/类别/taxonomy/
+  OmniClass/类型表与类型参数，映射为 `BimDefinition::Type`（`class = "FamilyType"`，pset
+  `Family` / `Revit Type Parameters` / `Revit Type Parameter Metadata`）；无几何时以真实的
+  零实体文档导入并记 `import.rvt.family_metadata` + `import.rvt.family_metadata_only`
+  （`Partial`，不伪造几何）；`PartAtom` 不可读仍按 `import.rvt.family_no_geometry` 拒绝。
+  `run_export` 仍对家族尝试（上游 0.29 仅覆盖独立 2020 革命体），失败记
+  `import.rvt.family_export_failed` 并继续元数据导入。家族路径的 release 状态统一记
+  `experimental`（上限 `Unverified`）。
+- 验证见 `docs/validation-bim-family-expansion-2026-12-16.md`（本轮）；真实 `.rfa` 样本仍
+  **NOT VERIFIED**。
+
 ## 2. 已知差异与后续工作
 
 - **混合材质的整块构件不再整块透明**。这是上游的有意选择；旧补丁的观感（整扇玻璃门透明）
@@ -39,9 +58,10 @@
   `import.rvt.material_ignored`。这是显式降级，不是静默成功；两个本地样本都没有触发。
   后续若要在预览里显示“玻璃 + 门框”，需要在 GLB reader 与 `cad-db` 的逐面材质（ADR-0081）
   之间增加映射。
-- **research API 已启用**：`rvt = { version = "=0.27.0", features = ["unstable-research"] }`
-  暴露 `rvt::research`（views/sheets/viewports）与 feature-gated `rvt-views`。它不在 RVT
-  导入链路里，也不产生 UI/命令；使用前需另立 seam 与契约测试。
+- **research API 已启用**：`rvt = { version = "=0.29.0", features = ["unstable-research"] }`
+  暴露 `rvt::research`（views/sheets/viewports、`symbol_graphics`、`geo_location` 等）与
+  feature-gated `rvt-views`。除 views 已在 `source_views` 使用外，其余新面未接线；使用前需
+  另立 seam 与契约测试。
 
 ## 3. 将来重新打补丁时
 

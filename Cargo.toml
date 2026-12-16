@@ -224,7 +224,7 @@ cadkit-core = { version = "=0.5.4" }
 # glTF is only its internal hand-off format (the crate has no gltf dependency);
 # `gltf` reads that single-buffer GLB. `default-features = false` drops the
 # `image` importer, which this lane never needs, and keeps `utils`/`names`.
-rvt = { version = "=0.27.0", features = ["unstable-research"] }
+rvt = { version = "=0.29.0", features = ["unstable-research"] }
 gltf = { version = "=1.4.1", default-features = false, features = ["utils", "names", "extras"] }
 # `KHR_draco_mesh_compression` decoder for the glTF importer: pure-Rust
 # (MIT OR Apache-2.0), wasm-safe, mesh-only (no encoder, no point-cloud tier).

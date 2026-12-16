@@ -93,6 +93,7 @@ pub(crate) fn assemble_status(
         views: Vec::new(),
         source_surfaces: Vec::new(),
         levels: Vec::new(),
+        bim_families: Vec::new(),
         images: Vec::new(),
         tool,
         hover_preview,

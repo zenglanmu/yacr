@@ -193,5 +193,16 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'BRACE', labelKey: 'bim.item.brace', icon: 'align', group: 'draw' },
   { id: 'COLUMN', labelKey: 'bim.item.column', icon: 'axes', group: 'draw' },
   { id: 'DATUMPLANE', labelKey: 'bim.item.reference_plane', icon: 'axes', group: 'draw' },
+  // BIM expansion: circulation, slabs, foundations, MEP runs and named regions.
+  { id: 'CEILING', labelKey: 'bim.item.ceiling', icon: 'grid', group: 'draw' },
+  { id: 'STAIR', labelKey: 'bim.item.stair', icon: 'arrayrect', group: 'draw' },
+  { id: 'RAMP', labelKey: 'bim.item.ramp', icon: 'align', group: 'draw' },
+  { id: 'FOOTING', labelKey: 'bim.item.isolated_foundation', icon: 'rectang', group: 'draw' },
+  { id: 'DUCT', labelKey: 'bim.item.duct', icon: 'polyline', group: 'draw' },
+  { id: 'CABLETRAY', labelKey: 'bim.item.cable_tray', icon: 'polyline', group: 'draw' },
+  { id: 'PIPE', labelKey: 'bim.item.pipe', icon: 'line', group: 'draw' },
+  { id: 'CONDUIT', labelKey: 'bim.item.conduit', icon: 'line', group: 'draw' },
+  { id: 'BIMAREA', labelKey: 'bim.item.area', icon: 'area', group: 'draw' },
+  { id: 'BIMSPACE', labelKey: 'bim.item.space', icon: 'area', group: 'draw' },
 
 ]);

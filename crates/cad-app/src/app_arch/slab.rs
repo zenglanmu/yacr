@@ -15,6 +15,7 @@ use cad_domain::{BrepCurve, ObjectId, Point3, SemanticGeometry};
 pub(crate) enum SlabKind {
     Floor,
     Roof,
+    Ceiling,
 }
 
 impl SlabKind {
@@ -22,6 +23,7 @@ impl SlabKind {
         match self {
             SlabKind::Floor => "floor",
             SlabKind::Roof => "roof",
+            SlabKind::Ceiling => "ceiling",
         }
     }
 
@@ -29,12 +31,13 @@ impl SlabKind {
         match self {
             SlabKind::Floor => "floor",
             SlabKind::Roof => "roof",
+            SlabKind::Ceiling => "ceiling",
         }
     }
 
     fn direction(self) -> Point3 {
         match self {
-            SlabKind::Floor => Point3 {
+            SlabKind::Floor | SlabKind::Ceiling => Point3 {
                 x: 0.0,
                 y: 0.0,
                 z: -1.0,
@@ -51,6 +54,7 @@ impl SlabKind {
         match self {
             SlabKind::Floor => 0.2,
             SlabKind::Roof => 0.3,
+            SlabKind::Ceiling => 0.1,
         }
     }
 
@@ -58,6 +62,7 @@ impl SlabKind {
         match self {
             SlabKind::Floor => "Floor",
             SlabKind::Roof => "Roof",
+            SlabKind::Ceiling => "Ceiling",
         }
     }
 }
@@ -72,7 +77,8 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let thickness = match &command.payload {
             CommandPayload::Architecture(ArchCommand::Floor(input))
-            | CommandPayload::Architecture(ArchCommand::Roof(input)) => input.thickness,
+            | CommandPayload::Architecture(ArchCommand::Roof(input))
+            | CommandPayload::Architecture(ArchCommand::Ceiling(input)) => input.thickness,
             CommandPayload::None => kind.default_thickness(),
             _ => {
                 return Err(invalid(

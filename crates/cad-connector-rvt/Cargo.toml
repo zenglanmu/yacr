@@ -27,6 +27,6 @@ serde_json.workspace = true
 web-time.workspace = true
 
 [dev-dependencies]
-# Builds a family-shaped OLE container in unit tests, so the `.rfa` refusal is
-# exercised by bytes rather than by a path extension.
+# Builds a family-shaped OLE container in unit tests, so family metadata import
+# and the unreadable-PartAtom refusal are exercised by bytes, not a path extension.
 cfb = "0.16"

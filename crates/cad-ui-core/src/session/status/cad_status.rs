@@ -161,6 +161,10 @@ pub struct CadStatus {
     /// One row per native `level` BIM element, sorted by elevation then name;
     /// always present, never `null`. The BIM level manager reads this block.
     pub levels: Vec<CadLevelStatus>,
+    /// One row per BIM family grouped from the `type:` definitions carrying a
+    /// `Family/Name` property; always present, never `null`. Families sort by
+    /// `(name, source)` and types by `(name, id)`.
+    pub bim_families: Vec<CadBimFamilyStatus>,
     /// One row per raster `IMAGE` entity in any space; always present, never `null`.
     pub images: Vec<CadImageStatus>,
     /// The active draw/measurement tool, or `null` when no capture is active.

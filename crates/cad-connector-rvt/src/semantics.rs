@@ -38,7 +38,7 @@
 //! # Status ceiling
 //!
 //! Everything here is **declared by the file but unverified as a whole**: the
-//! mapping is a code contract built on `rvt` 0.27.0's model, no real Revit
+//! mapping is a code contract built on `rvt` 0.29.0's model, no real Revit
 //! project has been validated, and `rvt` itself says its output must not be used
 //! for measurement or coordination. The importer reports
 //! [`crate::DIAG_BIM_UNVERIFIED`] once; `evidence` stays
@@ -65,12 +65,14 @@ use crate::{
 };
 
 mod connector;
+mod family;
 mod level_id;
 #[cfg(test)]
 #[path = "tests_semantics.rs"]
 mod tests_semantics;
 pub(crate) use connector::{map_entity, resolve_level, FEET_TO_METRES};
 pub use connector::{map_model, RvtSemantics, SemanticsCounts, CONNECTOR};
+pub(crate) use family::map_family;
 pub use level_id::normalize_ifc_category;
 pub(crate) use level_id::{
     bounded, bounded_opt, convert_pset, convert_psets, convert_value, finite, insert_definition,

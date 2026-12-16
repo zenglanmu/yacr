@@ -12,9 +12,11 @@
 //     `DOOR`/`WINDOW` (a hosted opening cut into the selected wall + a tagged
 //     leaf), `FLOOR`/`ROOF` (the selected profile extruded into a slab),
 //     `LEVEL`/`GRIDLINE` (named datums), `ROOM` (selected closed boundary with
-//     an area label) and `ELEVATION` (a named view). Stairs, structural framing,
-//     rebar, spaces, MEP systems, schedules, worksharing and coordination still
-//     have **no kernel operation** and stay
+//     an area label), `ELEVATION` (a named view), `CEILING`/`STAIR`/`RAMP`/
+//     `FOOTING` (exact solids), `BIMAREA`/`BIMSPACE` (named area/space labels)
+//     and the `DUCT`/`PIPE`/`CABLETRAY`/`CONDUIT` MEP runs. Railings, structural
+//     framing, rebar, MEP fittings/equipment/zones/system checks, schedules,
+//     worksharing and coordination still have **no kernel operation** and stay
 //     `RibbonPendingItem`s in their Revit position, disabled, naming the missing
 //     capability instead of pretending to run;
 //   * generic commands that do exist (`MOVE`, `EXTRUDE`, `DIST`, `XATTACH`,
@@ -68,8 +70,8 @@ const BUILD = panel('bim.build', 'bim.panel.build', [
 ]);
 
 const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
-  pending('bim.stair', 'bim.item.stair', 'arrayrect', true),
-  pending('bim.ramp', 'bim.item.ramp', 'align'),
+  { id: 'bim.stair', labelKey: 'bim.item.stair', icon: 'arrayrect', command: 'STAIR', large: true },
+  { id: 'bim.ramp', labelKey: 'bim.item.ramp', icon: 'align', command: 'RAMP' },
   pending('bim.railing', 'bim.item.railing', 'line'),
 ]);
 
@@ -79,7 +81,7 @@ const MODEL = panel('bim.model', 'bim.panel.model', [
   // view be authored without switching to the annotate tab first.
   { id: 'bim.model_line', labelKey: 'bim.item.model_line', icon: 'line', command: 'LINE', large: true },
   { id: 'bim.floor', labelKey: 'bim.item.floor', icon: 'drawing', command: 'FLOOR', large: true },
-  pending('bim.ceiling', 'bim.item.ceiling', 'grid'),
+  { id: 'bim.ceiling', labelKey: 'bim.item.ceiling', icon: 'grid', command: 'CEILING' },
   { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'home', command: 'ROOF' },
   pending('bim.opening', 'bim.item.opening', 'rectang'),
 ]);
@@ -88,7 +90,7 @@ const MODEL = panel('bim.model', 'bim.panel.model', [
 // BIM identity); the bare form auto-names the row.
 const ROOMS = panel('bim.rooms', 'bim.panel.rooms', [
   { id: 'bim.room', labelKey: 'bim.item.room', icon: 'area', command: 'ROOM', large: true },
-  pending('bim.area', 'bim.item.area', 'area'),
+  { id: 'bim.area', labelKey: 'bim.item.area', icon: 'area', command: 'BIMAREA' },
   pending('bim.color_scheme', 'bim.item.color_scheme', 'palette'),
 ]);
 
@@ -145,7 +147,7 @@ const FRAMING = panel('bim.framing', 'bim.panel.framing', [
 ]);
 
 const FOUNDATION = panel('bim.foundation', 'bim.panel.foundation', [
-  pending('bim.isolated_foundation', 'bim.item.isolated_foundation', 'rectang'),
+  { id: 'bim.isolated_foundation', labelKey: 'bim.item.isolated_foundation', icon: 'rectang', command: 'FOOTING' },
   pending('bim.wall_foundation', 'bim.item.wall_foundation', 'polyline'),
   pending('bim.pile_foundation', 'bim.item.pile_foundation', 'dot'),
 ]);
@@ -215,25 +217,26 @@ const SEGMENTATION = panel('bim.segmentation', 'bim.panel.segmentation', [
 // --- Systems (MEP) --------------------------------------------------------
 //
 // Revit's Systems tab is the MEP discipline: mechanical, plumbing and
-// electrical. This build has no MEP element kernel at all, so every row is an
-// explicit pending item under its own sentence instead of a dead live button.
+// electrical. The straight runs (`DUCT`, `PIPE`, `CABLETRAY`, `CONDUIT`) are
+// live exact solids; fittings, equipment, zones and system checks stay explicit
+// pending items under their own sentence instead of dead live buttons.
 
 const MECHANICAL = panel('bim.mechanical', 'bim.panel.mechanical', [
-  pending('bim.duct', 'bim.item.duct', 'polyline', true, 'bim.pending.mep'),
+  { id: 'bim.duct', labelKey: 'bim.item.duct', icon: 'polyline', command: 'DUCT', large: true },
   pending('bim.duct_fitting', 'bim.item.duct_fitting', 'offset', false, 'bim.pending.mep'),
   pending('bim.mechanical_equipment', 'bim.item.mechanical_equipment', 'rectang', false, 'bim.pending.mep'),
   pending('bim.hvac_zone', 'bim.item.hvac_zone', 'area', false, 'bim.pending.mep'),
 ]);
 
 const PLUMBING = panel('bim.plumbing', 'bim.panel.plumbing', [
-  pending('bim.pipe', 'bim.item.pipe', 'line', true, 'bim.pending.mep'),
+  { id: 'bim.pipe', labelKey: 'bim.item.pipe', icon: 'line', command: 'PIPE', large: true },
   pending('bim.pipe_fitting', 'bim.item.pipe_fitting', 'align', false, 'bim.pending.mep'),
   pending('bim.plumbing_fixture', 'bim.item.plumbing_fixture', 'dot', false, 'bim.pending.mep'),
 ]);
 
 const ELECTRICAL = panel('bim.electrical', 'bim.panel.electrical', [
-  pending('bim.cable_tray', 'bim.item.cable_tray', 'polyline', true, 'bim.pending.mep'),
-  pending('bim.conduit', 'bim.item.conduit', 'line', false, 'bim.pending.mep'),
+  { id: 'bim.cable_tray', labelKey: 'bim.item.cable_tray', icon: 'polyline', command: 'CABLETRAY', large: true },
+  { id: 'bim.conduit', labelKey: 'bim.item.conduit', icon: 'line', command: 'CONDUIT' },
   pending('bim.electrical_equipment', 'bim.item.electrical_equipment', 'rectang', false, 'bim.pending.mep'),
   pending('bim.lighting_fixture', 'bim.item.lighting_fixture', 'sun', false, 'bim.pending.mep'),
 ]);
@@ -321,7 +324,7 @@ const MEASURE = panel('bim.measure', 'bim.panel.measure', [
 ]);
 
 const SPACES = panel('bim.spaces', 'bim.panel.spaces', [
-  pending('bim.space', 'bim.item.space', 'area', true),
+  { id: 'bim.space', labelKey: 'bim.item.space', icon: 'area', command: 'BIMSPACE', large: true },
   pending('bim.zone', 'bim.item.zone', 'filter'),
 ]);
 

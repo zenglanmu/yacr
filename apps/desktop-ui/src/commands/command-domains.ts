@@ -34,6 +34,8 @@ const set = (names: readonly string[]): ReadonlySet<string> => new Set(names);
  */
 const BIM_COMMANDS = set([
   'WALL', 'DOOR', 'WINDOW', 'FLOOR', 'ROOF', 'ROOM',
+  'CEILING', 'STAIR', 'RAMP', 'FOOTING', 'BIMAREA', 'BIMSPACE',
+  'DUCT', 'PIPE', 'CABLETRAY', 'CONDUIT',
   'LEVEL', 'LEVELEDIT', 'GRIDLINE', 'ELEVATION',
   'BEAM', 'BRACE', 'COLUMN', 'DATUMPLANE',
   // The BIM plan view's cut plane (view state, not a CAD geometry command).

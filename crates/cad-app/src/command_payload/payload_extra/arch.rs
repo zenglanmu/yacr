@@ -21,11 +21,75 @@ pub enum ArchCommand {
     Window(HostedOpeningInput),
     Floor(SlabInput),
     Roof(SlabInput),
+    Ceiling(SlabInput),
     /// Structural framing: a straight rectangular member between two points.
     Beam(MemberInput),
     Brace(MemberInput),
     /// A column from one selected closed profile, extruded up.
     Column(ColumnInput),
+    /// Circulation elements: straight-run stair / ramp.
+    Stair(StairInput),
+    Ramp(RampInput),
+    /// Isolated rectangular footing.
+    Footing(FootingInput),
+    /// MEP straight runs.
+    Duct(DuctInput),
+    CableTray(DuctInput),
+    Pipe(PipeInput),
+    Conduit(PipeInput),
+    /// Region elements sharing the ROOM boundary path.
+    BimArea(RoomInput),
+    BimSpace(RoomInput),
+}
+
+/// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StairInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub width: f64,
+    pub risers: u32,
+    pub riser_height: f64,
+    pub name: Option<String>,
+}
+
+/// `RAMP <x1> <y1> <x2> <y2> <width> <rise> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RampInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub width: f64,
+    pub rise: f64,
+    pub name: Option<String>,
+}
+
+/// `FOOTING <x> <y> <width> <depth> <height> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FootingInput {
+    pub center: Point3,
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `DUCT|CABLETRAY <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DuctInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub width: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `PIPE|CONDUIT <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PipeInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub diameter: f64,
+    pub name: Option<String>,
 }
 
 /// `BEAM|BRACE <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.

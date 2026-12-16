@@ -79,7 +79,7 @@ fn cross(a: Point3, b: Point3) -> Point3 {
 }
 
 /// A finite, non-degenerate unit vector, or a named refusal.
-fn unit(value: Point3, marker: &str, what: &str) -> CadResult<Point3> {
+pub(crate) fn unit(value: Point3, marker: &str, what: &str) -> CadResult<Point3> {
     if !(value.x.is_finite() && value.y.is_finite() && value.z.is_finite()) {
         return Err(invalid(marker, format!("the {what} is not finite")));
     }
@@ -92,6 +92,33 @@ fn unit(value: Point3, marker: &str, what: &str) -> CadResult<Point3> {
         y: value.y / length,
         z: value.z / length,
     })
+}
+
+/// One unit vector perpendicular to the unit direction `dir`.
+///
+/// Vertical directions fall back to world X as the reference; every other
+/// direction uses world Z, matching the member section's in-plane axes.
+pub(crate) fn perpendicular(dir: Point3) -> Point3 {
+    let reference = if dir.z.abs() > 0.99 {
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        }
+    } else {
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        }
+    };
+    let side = cross(dir, reference);
+    let side_len = (side.x * side.x + side.y * side.y + side.z * side.z).sqrt();
+    Point3 {
+        x: side.x / side_len,
+        y: side.y / side_len,
+        z: side.z / side_len,
+    }
 }
 
 fn add(base: Point3, side: Point3, vertical: Point3, sx: f64, sz: f64) -> Point3 {
@@ -115,28 +142,9 @@ pub(crate) fn member_section(
     width: f64,
     height: f64,
 ) -> Vec<BrepCurve> {
-    let reference = if dir.z.abs() > 0.99 {
-        Point3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        }
-    } else {
-        Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: 1.0,
-        }
-    };
     // `side` and `vertical` are the section's two in-plane axes. `dir` is unit,
     // `reference` is unit and not parallel, so both cross products are non-zero.
-    let side = cross(dir, reference);
-    let side_len = (side.x * side.x + side.y * side.y + side.z * side.z).sqrt();
-    let side = Point3 {
-        x: side.x / side_len,
-        y: side.y / side_len,
-        z: side.z / side_len,
-    };
+    let side = perpendicular(dir);
     let vertical = cross(side, dir);
     let hw = width * 0.5;
     let hh = height * 0.5;

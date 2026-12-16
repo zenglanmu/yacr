@@ -18,6 +18,7 @@ import type {
 } from './cad-status-types.ts';
 import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-status.ts';
 import type {
+  CadBimFamilyStatus,
   CadBlockStatus,
   CadGroupStatus,
   CadLevelStatus,
@@ -172,6 +173,8 @@ export interface CadStatus {
   readonly sourceSurfaces?: readonly CadSourceSurfaceStatus[];
   /** Native levels (`LEVEL`/`LEVELEDIT`); absent means `[]`. */
   readonly levels?: readonly CadLevelStatus[];
+  /** Imported BIM family definitions (`bimFamilies`); absent means `[]`. */
+  readonly bimFamilies?: readonly CadBimFamilyStatus[];
   /** Raster IMAGE entities in every space; absent means `[]`. */
   readonly images?: readonly CadImageStatus[];
   /**
@@ -223,6 +226,13 @@ export function sourceSurfacesOf(
 /** The document's native levels; an omission is an empty list. */
 export function levelsOf(status: Partial<CadStatus> | null | undefined): readonly CadLevelStatus[] {
   return status?.levels ?? [];
+}
+
+/** The imported BIM family definitions; an omission is an empty list. */
+export function bimFamiliesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadBimFamilyStatus[] {
+  return status?.bimFamilies ?? [];
 }
 
 /** The drawing's raster IMAGE entities; an omission is an empty list. */

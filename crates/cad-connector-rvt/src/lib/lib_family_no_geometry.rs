@@ -1,12 +1,21 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-/// Stable refusal code: the file is a Revit family/family template, which has
-/// metadata, previews and types but no geometry.
+/// Stable refusal code: the file is a Revit family/family template whose
+/// `PartAtom` metadata / type table cannot be read (a readable family is
+/// imported as metadata, or metadata + experimental family geometry).
 pub const FAMILY_NO_GEOMETRY: &str = "import.rvt.family_no_geometry";
+/// Informational code: family `PartAtom` metadata was read (family name, type
+/// count, skipped unnamed entries).
+pub const DIAG_FAMILY_METADATA: &str = "import.rvt.family_metadata";
+/// Partial reason: a Revit family was imported as metadata only (no geometry).
+pub const DIAG_FAMILY_METADATA_ONLY: &str = "import.rvt.family_metadata_only";
+/// Partial/diagnostic code: `rvt`'s export pass failed on a family; the
+/// readable metadata was still imported.
+pub const DIAG_FAMILY_EXPORT_FAILED: &str = "import.rvt.family_export_failed";
 /// Stable refusal code: a compound file without the invariant Revit streams.
 pub const NOT_A_REVIT_FILE: &str = "import.rvt.not_a_revit_file";
-/// Stable refusal code: `rvt` 0.27.0 could not open or export the file.
+/// Stable refusal code: `rvt` 0.29.0 could not open or export the file.
 pub const DECODE_FAILED: &str = "import.rvt.decode_failed";
 /// Stable refusal code: a decodable project produced no drawable geometry.
 pub const NO_GEOMETRY: &str = "import.rvt.no_geometry";
@@ -52,7 +61,7 @@ pub const DIAG_ALPHA_CHOSEN: &str = "import.rvt.alpha_chosen";
 /// Partial reason: the intermediate GLB carries texture references
 /// (`TEXCOORD_*`, `images` or `textures`) that this importer does not import.
 ///
-/// `rvt` 0.27.0 emits no textures at all (ADR-0038 D6), so this code firing
+/// `rvt` 0.29.0 emits no textures at all (ADR-0038 D6), so this code firing
 /// means the upstream writer changed; decoding images is out of phase-A scope
 /// and no texture patch is planned.
 pub const DIAG_TEXTURE_NOT_IMPORTED: &str = "import.rvt.texture_not_imported";
@@ -169,8 +178,13 @@ impl Importer for RvtImporter {
             return Err(CadError::Cancelled);
         }
         if !decoded.has_geometry {
+            if decoded.family.is_some() {
+                return import_family_metadata_only(
+                    request, decoded, identity, started, progress, cancelled,
+                );
+            }
             return Err(CadError::Unsupported(format!(
-                "{NO_GEOMETRY}: rvt 0.27.0 decoded Revit {} with confidence level {:?} \
+                "{NO_GEOMETRY}: rvt 0.29.0 decoded Revit {} with confidence level {:?} \
                  ({} building element(s), {} with geometry) but produced no drawable body; \
                  this is a metadata/scaffold result, not an empty success",
                 decoded
@@ -188,6 +202,11 @@ impl Importer for RvtImporter {
             return Err(CadError::Cancelled);
         }
         if scene.meshes.is_empty() {
+            if decoded.family.is_some() {
+                return import_family_metadata_only(
+                    request, decoded, identity, started, progress, cancelled,
+                );
+            }
             return Err(CadError::Unsupported(format!(
                 "{NO_GEOMETRY}: rvt exported Revit {} as geometry ({} element(s) with a body), \
                  but the intermediate GLB has no drawable node/mesh instance",
@@ -207,18 +226,26 @@ impl Importer for RvtImporter {
             )));
         }
 
-        let ceiling = ceiling_for(&decoded.release_status);
+        let base_ceiling = ceiling_for(&decoded.release_status);
+        let ceiling = if decoded.family.is_some() {
+            // Family geometry is new in this adapter: never rate it above
+            // Unverified, whatever the export release matrix says.
+            weaker(base_ceiling, SupportStatus::Unverified)
+        } else {
+            base_ceiling
+        };
         if ceiling == SupportStatus::Unsupported {
             // `decode_to_glb` refuses the known `unsupported` value; this also
-            // covers a status word 0.27.0 did not document.
+            // covers a status word 0.29.0 did not document.
             return Err(CadError::Unsupported(format!(
-                "{RELEASE_UNSUPPORTED}: rvt 0.27.0 reports release status {:?}, which this \
+                "{RELEASE_UNSUPPORTED}: rvt 0.29.0 reports release status {:?}, which this \
                  adapter cannot rate above Unsupported",
                 decoded.release_status
             )));
         }
         let mut import = MeshImport::new(request, RVT_MESH_TYPE_KEY)?;
         record_decode(&mut import, &decoded);
+        record_family_diagnostics(&mut import, &decoded);
         record_scene(&mut import, &scene);
         // Source views/sheets/viewports are metadata from the same file. A
         // catalog failure is reported, never folded into "no views".
@@ -302,7 +329,7 @@ impl Importer for RvtImporter {
             Diagnostic {
                 object: None,
                 code: DIAG_UNITS_METRES.into(),
-                message: "rvt 0.27.0 writes glTF with one root matrix of 0.3048 that scales its \
+                message: "rvt 0.29.0 writes glTF with one root matrix of 0.3048 that scales its \
                           feet-based body coordinates to metres and swaps to +Y up; this adapter \
                           applies every node's world transform and maps the glTF +Y-up frame to \
                           CAD +Z up, so stored coordinates are metres"
@@ -358,7 +385,7 @@ impl Importer for RvtImporter {
         // always Partial for the reason below.
         let preview_reason = format!(
             "Revit bodies are preview geometry (bounding boxes on Revit 2008-2023, partial on \
-             2024/2025, experimental on 2026/2027); rvt 0.27.0's release status is {:?} and its \
+             2024/2025, experimental on 2026/2027); rvt 0.29.0's release status is {:?} and its \
              documentation says not to rely on the output for measurement or coordination",
             decoded.release_status
         );
@@ -416,7 +443,7 @@ impl Importer for RvtImporter {
                 object: None,
                 code: crate::source_views::DIAG_SOURCE_VIEWS_NAMED.into(),
                 message: format!(
-                    "created {named_count} named view(s) from source 3D cameras; {} camera(s) had no usable target and stay informational; the vertical FOV uses the documented 45° default (rvt 0.27.0 does not expose it) and the saved plan camera is a fitted fallback",
+                    "created {named_count} named view(s) from source 3D cameras; {} camera(s) had no usable target and stay informational; the vertical FOV uses the documented 45° default (rvt 0.29.0 does not expose it) and the saved plan camera is a fitted fallback",
                     skipped_cameras.len()
                 ),
             });
@@ -444,6 +471,99 @@ impl Importer for RvtImporter {
         })
     }
 }
+/// Emit the family metadata / export-failure diagnostics (none for a project).
+fn record_family_diagnostics(import: &mut MeshImport, decoded: &RvtDecode) {
+    let Some(family) = decoded.family.as_ref() else {
+        return;
+    };
+    import.record(
+        Diagnostic {
+            object: None,
+            code: DIAG_FAMILY_METADATA.into(),
+            message: format!(
+                "read Revit family {:?} from PartAtom: {} named type(s), {} skipped unnamed type(s), \
+                 {} skipped unnamed parameter(s), {} category term(s); installed as BIM FamilyType \
+                 definitions (family support ceiling is Unverified/experimental)",
+                family.name,
+                family.types.len(),
+                family.skipped_unnamed_types,
+                family.skipped_unnamed_parameters,
+                family.categories.len()
+            ),
+        },
+        None,
+    );
+    if let Some(error) = decoded.family_export_error.as_deref() {
+        import.record(
+            Diagnostic {
+                object: None,
+                code: DIAG_FAMILY_EXPORT_FAILED.into(),
+                message: format!(
+                    "rvt could not export this family's geometry; the import continues with \
+                     PartAtom metadata only: {error}"
+                ),
+            },
+            Some(DIAG_FAMILY_EXPORT_FAILED.to_string()),
+        );
+    }
+}
+
+/// Build a metadata-only document for a family: real BIM definitions, no
+/// entities, no fake mesh. Completeness is Partial for the named reasons.
+fn import_family_metadata_only(
+    request: &ImportRequest,
+    mut decoded: RvtDecode,
+    identity: cad_domain::DocumentIdentity,
+    started: web_time::Instant,
+    progress: &dyn ImportProgressSink,
+    cancelled: &dyn Fn() -> bool,
+) -> CadResult<ImportedDrawing> {
+    if cancelled() {
+        return Err(CadError::Cancelled);
+    }
+    let mut import = MeshImport::new(request, RVT_MESH_TYPE_KEY)?;
+    record_decode(&mut import, &decoded);
+    record_family_diagnostics(&mut import, &decoded);
+    import.record(
+        Diagnostic {
+            object: None,
+            code: DIAG_FAMILY_METADATA_ONLY.into(),
+            message: "the Revit family yielded no reproducible geometry; the document stores \
+                      its PartAtom family/type/parameter metadata with zero entities rather \
+                      than inventing geometry"
+                .into(),
+        },
+        None,
+    );
+    import.note_partial(DIAG_FAMILY_METADATA_ONLY);
+    let mut semantics = std::mem::take(&mut decoded.semantics);
+    // Record before taking the definitions: `is_empty` is false for rows that
+    // are still mapped, so a metadata-only family (no elements) still reports
+    // its BIM provenance and loss counters.
+    semantics.record(&mut import);
+    import.set_bim_definitions(semantics.take_definitions())?;
+
+    progress.report(ImportProgress::at(ImportPhase::Entities, 0, Some(0)));
+    progress.report(ImportProgress::at(ImportPhase::Finishing, 0, Some(0)));
+    let outcome = import.finish()?;
+    let report = ImportReport {
+        identity,
+        capabilities: outcome.capabilities,
+        completeness: outcome.completeness,
+        diagnostics: outcome.diagnostics,
+        connector: None,
+        parse_ms: Some(started.elapsed().as_secs_f64() * 1000.0),
+        object_xdata: Vec::new(),
+    };
+    Ok(ImportedDrawing {
+        database: outcome.database,
+        units: UnitContext::from_meter(),
+        report,
+        constraint_rows: Vec::new(),
+        vendor_records: Vec::new(),
+    })
+}
+
 /// Map `rvt`'s release status to the strongest status this import may claim.
 ///
 /// `verified` is the only value that maps to [`SupportStatus::Verified`];

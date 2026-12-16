@@ -45,7 +45,15 @@ impl Application {
             CommandId::Level => self.build_level(session, command),
             CommandId::LevelEdit => self.edit_level(session, command),
             CommandId::GridLine => self.build_grid(session, command),
-            CommandId::Room => self.build_room(session, command),
+            CommandId::Room => {
+                self.build_region(session, command, crate::app_arch::RegionKind::Room)
+            }
+            CommandId::BimArea => {
+                self.build_region(session, command, crate::app_arch::RegionKind::BimArea)
+            }
+            CommandId::BimSpace => {
+                self.build_region(session, command, crate::app_arch::RegionKind::BimSpace)
+            }
             CommandId::Door => {
                 self.host_opening(session, command, crate::app_arch::OpeningKind::Door)
             }
@@ -54,6 +62,9 @@ impl Application {
             }
             CommandId::Floor => self.build_slab(session, command, crate::app_arch::SlabKind::Floor),
             CommandId::Roof => self.build_slab(session, command, crate::app_arch::SlabKind::Roof),
+            CommandId::Ceiling => {
+                self.build_slab(session, command, crate::app_arch::SlabKind::Ceiling)
+            }
             CommandId::Beam => {
                 self.build_member(session, command, crate::app_arch::MemberKind::Beam)
             }
@@ -61,6 +72,17 @@ impl Application {
                 self.build_member(session, command, crate::app_arch::MemberKind::Brace)
             }
             CommandId::Column => self.build_column(session, command),
+            CommandId::Stair => self.build_stair(session, command),
+            CommandId::Ramp => self.build_ramp(session, command),
+            CommandId::Footing => self.build_footing(session, command),
+            CommandId::Duct => self.build_mep_run(session, command, crate::app_arch::MepKind::Duct),
+            CommandId::CableTray => {
+                self.build_mep_run(session, command, crate::app_arch::MepKind::CableTray)
+            }
+            CommandId::Pipe => self.build_mep_run(session, command, crate::app_arch::MepKind::Pipe),
+            CommandId::Conduit => {
+                self.build_mep_run(session, command, crate::app_arch::MepKind::Conduit)
+            }
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),

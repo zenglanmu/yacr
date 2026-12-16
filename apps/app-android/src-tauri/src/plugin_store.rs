@@ -54,6 +54,14 @@ impl PluginStore for AndroidPluginStore {
         self.with_store(|store| store.read_entry(id))?
     }
 
+    fn read_config(&self, id: &str) -> Result<Option<String>, String> {
+        self.with_store(|store| store.read_config(id))?
+    }
+
+    fn write_config(&self, id: &str, config_json: &str) -> Result<(), String> {
+        self.with_store(|store| store.write_config(id, config_json))?
+    }
+
     fn write_plugin(&self, id: &str, manifest_json: &str, entry: &[u8]) -> Result<(), String> {
         self.with_store(|store| store.write_plugin(id, manifest_json, entry))?
     }

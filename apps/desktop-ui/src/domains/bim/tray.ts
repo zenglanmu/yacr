@@ -6,18 +6,21 @@
 //
 // Only panels with a real body are live:
 //
-//   * Properties (`bimProperties`) reads the host's `cad_status.selection` rows
-//     and shows the Type Selector / Type Properties as explicit pending rows
-//     (this build has no family type system);
+//   * Properties (`bimProperties`) reads the host's `cad_status.selection` rows;
+//     the Type Selector shows a selected `bim_type` value read-only and points
+//     to the Families panel for imported family types;
 //   * Project Browser (`bimBrowser`) builds its tree from the host's own
-//     `layouts`, `blocks`, `groups` and `references` blocks; the schedule leaf
-//     only launches the existing BIM browse panel;
+//     `layouts`, `blocks`, `groups`, `references` and `bimFamilies` blocks; the
+//     schedule leaf only launches the existing BIM browse panel;
 //   * Visibility/Graphics opens the existing Layers palette, which owns the real
 //     visibility state;
 //   * BIM Browse opens the read-only component panel over `cad_bim_query`;
 //   * Schedules are a live report over the same `cad_bim_query` answer the
 //     browse panel reads: the host's facet summary is the group list and a
 //     drill-down selects that component's geometry;
+//   * Families lists the host's imported family definitions/types/parameters and
+//     selects a type's drawing instances through `cad_bim_query` +
+//     `cad_select_entities`;
 //   * Instructor names the active tool and its real next step.
 import type { TrayPanel } from '../ui/slots.ts';
 
@@ -29,5 +32,6 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.schedule_view', titleKey: 'bim.panel.schedules', kind: 'bimSchedule' },
   { id: 'bim.view_range', titleKey: 'bim.viewrange.title', kind: 'bimViewRange' },
   { id: 'bim.levels', titleKey: 'bim.panel.levels', kind: 'bimLevels' },
+  { id: 'bim.families', titleKey: 'bim.panel.families', kind: 'bimFamilies' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);

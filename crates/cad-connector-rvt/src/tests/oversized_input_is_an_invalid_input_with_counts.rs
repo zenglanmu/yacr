@@ -104,12 +104,38 @@ pub(crate) fn rebuild_glb(json: &Value, bin: &[u8]) -> Vec<u8> {
     out
 }
 /// A CFB with a family-shaped `PartAtom` and no `ProjectInformation` stream.
+///
+/// The Atom XML is the shape `rvt`'s `PartAtom` parser reads:
+/// `<A:part><A:title>Type</A:title>` per type plus parameter elements whose
+/// text is the printed value and whose attributes are the parameter metadata.
+/// It declares two named types, one unnamed type (which must be skipped, not
+/// invented) and a category/taxonomy/OmniClass.
 pub(crate) fn family_container() -> Vec<u8> {
     let atom = br#"<?xml version="1.0" encoding="utf-8"?>
 <entry xmlns="http://www.w3.org/2005/Atom" xmlns:A="urn:schemas-autodesk-com:partatom">
   <title>synthetic family</title>
-  <A:family><A:part><A:name>Type 1</A:name></A:part></A:family>
+  <A:taxonomy><A:term>Synthetic</A:term><A:label>Test Family</A:label></A:taxonomy>
+  <A:category scheme="Uniformat"><A:term>Doors</A:term></A:category>
+  <A:category><A:term>23.40.20.14.17</A:term></A:category>
+  <A:family>
+    <A:part>
+      <A:title>Type One</A:title>
+      <A:Width displayName="Width (mm)" type="system" typeOfParameter="Length" units="mm">600.00</A:Width>
+    </A:part>
+    <A:part>
+      <A:title>Type Two</A:title>
+      <A:Width displayName="Width (mm)" type="system" typeOfParameter="Length" units="mm">900.00</A:Width>
+      <A:Material displayName="Material" type="custom" typeOfParameter="Material">Steel</A:Material>
+    </A:part>
+    <A:part>
+      <A:Height typeOfParameter="Length" units="mm">2400.00</A:Height>
+    </A:part>
+  </A:family>
 </entry>"#;
+    family_container_with_atom(atom)
+}
+/// A CFB carrying the given raw `PartAtom` bytes and no `ProjectInformation`.
+pub(crate) fn family_container_with_atom(atom: &[u8]) -> Vec<u8> {
     cfb_with(&[
         ("BasicFileInfo", b""),
         ("Contents", b""),

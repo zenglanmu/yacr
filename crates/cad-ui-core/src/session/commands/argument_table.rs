@@ -49,6 +49,26 @@ pub const MAKE2D_SELECTOR: &str = "MAKE2D";
 pub const RECTANG_SELECTOR: &str = "RECTANG";
 /// `SCALE AXES <x> <y> <z>`: the per-axis scale of the current selection.
 pub const SCALE_SELECTOR: &str = "SCALE";
+/// `CEILING <thickness>`: one slab from the selected profile.
+pub const CEILING_SELECTOR: &str = "CEILING";
+/// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
+pub const STAIR_SELECTOR: &str = "STAIR";
+/// `RAMP <x1> <y1> <x2> <y2> <width> <rise> [name]`.
+pub const RAMP_SELECTOR: &str = "RAMP";
+/// `FOOTING <x> <y> <width> <depth> <height> [name]`.
+pub const FOOTING_SELECTOR: &str = "FOOTING";
+/// `DUCT <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
+pub const DUCT_SELECTOR: &str = "DUCT";
+/// `CABLETRAY <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
+pub const CABLETRAY_SELECTOR: &str = "CABLETRAY";
+/// `PIPE <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`.
+pub const PIPE_SELECTOR: &str = "PIPE";
+/// `CONDUIT <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`.
+pub const CONDUIT_SELECTOR: &str = "CONDUIT";
+/// `BIMAREA <name>`: bind the selected closed boundary as one area region.
+pub const BIMAREA_SELECTOR: &str = "BIMAREA";
+/// `BIMSPACE <name>`: bind the selected closed boundary as one space region.
+pub const BIMSPACE_SELECTOR: &str = "BIMSPACE";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -491,4 +511,15 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     BEAM_SELECTOR,
     BRACE_SELECTOR,
     COLUMN_SELECTOR,
+    // The 2026-12-16 BIM expansion typed lines.
+    CEILING_SELECTOR,
+    STAIR_SELECTOR,
+    RAMP_SELECTOR,
+    FOOTING_SELECTOR,
+    DUCT_SELECTOR,
+    CABLETRAY_SELECTOR,
+    PIPE_SELECTOR,
+    CONDUIT_SELECTOR,
+    BIMAREA_SELECTOR,
+    BIMSPACE_SELECTOR,
 ];

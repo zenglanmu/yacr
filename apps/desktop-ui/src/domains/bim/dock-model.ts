@@ -11,6 +11,7 @@
 // reported exact entity ids (a group member's `entityId`). Rows without a real
 // target stay informational; the dock never fabricates a "selected" row.
 import type {
+  CadBimFamilyStatus,
   CadBlockStatus,
   CadGroupStatus,
   CadReferenceStatus,
@@ -28,6 +29,7 @@ export interface BrowserHostStatus {
   readonly references?: readonly CadReferenceStatus[];
   readonly views?: readonly CadViewStatus[];
   readonly sourceSurfaces?: readonly CadSourceSurfaceStatus[];
+  readonly bimFamilies?: readonly CadBimFamilyStatus[];
 }
 
 /** The kind of a project-browser row; it only chooses the row's glyph. */
@@ -43,7 +45,7 @@ export type BrowserNodeKind =
   | 'source';
 
 /** The non-selection actions a tree row can carry today. */
-export type BrowserNodeAction = 'bimBrowse' | 'bimSchedule';
+export type BrowserNodeAction = 'bimBrowse' | 'bimSchedule' | 'bimFamilyType';
 
 /** One project-browser row, already shaped for rendering. */
 export interface BrowserNode {
@@ -64,6 +66,8 @@ export interface BrowserNode {
   readonly entityIds?: readonly number[];
   /** A non-selection action (the schedule leaf opens the BIM browse panel). */
   readonly action?: BrowserNodeAction;
+  /** The imported family type id a `bimFamilyType` row selects. */
+  readonly bimTypeId?: string;
   /** An exact command line this row dispatches (`VIEW RESTORE <name>`). */
   readonly command?: string;
   readonly children?: readonly BrowserNode[];
@@ -242,7 +246,7 @@ export function buildBrowserTree(
     ...layouts.map(layout => layoutNode(layout, 'layout')),
   ];
 
-  const families: BrowserNode[] = blocks.map((block, index) => ({
+  const blockFamilies: BrowserNode[] = blocks.map((block, index) => ({
     key: `family:${index}:${block.name ?? 'unnamed'}`,
     ...(block.name === null
       ? { labelKey: 'bim.dock.tree.unnamed_block' }
@@ -251,6 +255,26 @@ export function buildBrowserTree(
     metaKey: 'bim.dock.tree.members',
     metaCount: block.memberCount,
   }));
+  // Imported family definitions append after block definitions. Each family's
+  // type children carry the host type id; pressing one asks the host to select
+  // that type's drawing instances (there is no local selection mirror).
+  const importedFamilies: BrowserNode[] = (status?.bimFamilies ?? []).map(family => ({
+    key: `family:bim:${family.source}:${family.name}`,
+    label: family.name,
+    kind: 'family',
+    metaKey: 'bim.dock.tree.types',
+    metaCount: family.types.length,
+    children: family.types.map(type => ({
+      key: `family:bim-type:${type.id}`,
+      label: type.name,
+      kind: 'family',
+      metaKey: 'bim.dock.tree.instances',
+      metaCount: type.instanceCount,
+      action: 'bimFamilyType',
+      bimTypeId: type.id,
+    })),
+  }));
+  const families: BrowserNode[] = [...blockFamilies, ...importedFamilies];
 
   const groupNodes: BrowserNode[] = groups.map((group, index) => {
     const members: BrowserNode[] = [];

@@ -51,6 +51,7 @@ pub(crate) struct ExtrudeCall {
     pub(crate) curves: usize,
     pub(crate) direction: Point3,
     pub(crate) distance: f64,
+    pub(crate) profile: Vec<cad_domain::BrepCurve>,
 }
 pub(crate) struct FakeExtrudeModeler {
     calls: Arc<Mutex<Vec<ExtrudeCall>>>,
@@ -98,6 +99,7 @@ impl SolidModeler for FakeExtrudeModeler {
             curves: profile.len(),
             direction,
             distance,
+            profile: profile.to_vec(),
         });
         Ok(SolidResult {
             stamp: request.stamp.clone(),

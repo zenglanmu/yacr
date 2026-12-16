@@ -197,6 +197,37 @@ export interface CadLevelStatus {
   readonly editable: boolean;
 }
 
+/** One parameter row of an imported family type (`cad_status.bimFamilies`). */
+export interface CadBimFamilyParameterStatus {
+  readonly group: string;
+  readonly name: string;
+  readonly value: string;
+}
+
+/** One imported family type (`cad_status.bimFamilies[].types[]`). */
+export interface CadBimFamilyTypeStatus {
+  readonly id: string;
+  readonly name: string;
+  readonly category: string | null;
+  readonly class: string | null;
+  /** The source connector token (`rvt`, `ifc`, …). */
+  readonly source: string;
+  /** Number of drawing instances of this type reported by the host. */
+  readonly instanceCount: number;
+  /** Total parameter count (the `parameters` list may be capped at 128). */
+  readonly parameterCount: number;
+  readonly parameters: readonly CadBimFamilyParameterStatus[];
+}
+
+/** One imported family group (`cad_status.bimFamilies[]`). */
+export interface CadBimFamilyStatus {
+  readonly name: string;
+  readonly category: string | null;
+  /** The source connector token (`rvt`, `ifc`, …). */
+  readonly source: string;
+  readonly types: readonly CadBimFamilyTypeStatus[];
+}
+
 /** One document named view (`cad_status.views[]`). */
 export interface CadViewStatus {
   /** The stored view name (trimmed, non-empty). */

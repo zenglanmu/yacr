@@ -138,7 +138,7 @@ pub(crate) fn resolve_material(
     let Some((color, alpha)) = validate_factor(factor, losses) else {
         return PrimitiveMaterial::Unusable;
     };
-    // ADR-0039 D4: `rvt` 0.27.0 writes `metallicFactor`/`roughnessFactor` for
+    // ADR-0039 D4: `rvt` 0.29.0 writes `metallicFactor`/`roughnessFactor` for
     // every material, derived heuristically from the material **name** (its
     // `src/ifc/pbr.rs`), so they are read as PBR scalars and reported as a
     // heuristic. A material that declares neither keeps `pbr: None` — no glTF

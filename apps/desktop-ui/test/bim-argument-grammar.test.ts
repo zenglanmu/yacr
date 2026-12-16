@@ -66,3 +66,54 @@ test('BEAM/BRACE take eight decimals and COLUMN a height', () => {
   assert.equal(parse('COLUMN', '3 Column A'), true);
   assert.equal(parse('COLUMN', 'tall'), false);
 });
+
+test('CEILING takes exactly one signed decimal', () => {
+  assert.equal(parse('CEILING', '0.2'), true);
+  assert.equal(parse('CEILING', '-0.15'), true);
+  assert.equal(parse('CEILING', ''), false);
+  assert.equal(parse('CEILING', '0.2 0.3'), false);
+  assert.equal(parse('CEILING', 'thick'), false);
+});
+
+test('STAIR takes seven tokens with an integer riser count and optional name', () => {
+  assert.equal(parse('STAIR', '0 0 4 0 1.2 12 0.18'), true);
+  assert.equal(parse('STAIR', '0 0 4 0 1.2 12 0.18 Stair A'), true);
+  assert.equal(parse('STAIR', '0 0 4 0 1.2 12'), false, 'riser height is required');
+  assert.equal(parse('STAIR', '0 0 4 0 1.2 12.5 0.18'), false, 'risers must be digits');
+  assert.equal(parse('STAIR', '0 0 4 0 1.2 -3 0.18'), false);
+  assert.equal(parse('STAIR', '0 0 4 0 1.2 0 0.18'), true, 'zero is left to the host');
+});
+
+test('RAMP and FOOTING take decimal prefixes and optional names', () => {
+  assert.equal(parse('RAMP', '0 0 5 0 1.5 1.0'), true);
+  assert.equal(parse('RAMP', '0 0 5 0 1.5 1.0 Ramp A'), true);
+  assert.equal(parse('RAMP', '0 0 5 0 1.5 wide'), false);
+  assert.equal(parse('RAMP', '0 0 5 0 1.5'), false);
+  assert.equal(parse('FOOTING', '1 2 1.5 1.5 0.6'), true);
+  assert.equal(parse('FOOTING', '1 2 1.5 1.5 0.6 Footing A'), true);
+  assert.equal(parse('FOOTING', '1 2 1.5 1.5'), false);
+  assert.equal(parse('FOOTING', '1 2 1.5 1.5 wide'), false);
+});
+
+test('DUCT/CABLETRAY take eight decimals and PIPE/CONDUIT seven, with optional names', () => {
+  for (const selector of ['DUCT', 'CABLETRAY']) {
+    assert.equal(parse(selector, '0 0 0 4 0 2 0.6 0.4'), true);
+    assert.equal(parse(selector, '0 0 0 4 0 2 0.6 0.4 Run A'), true);
+    assert.equal(parse(selector, '0 0 0 4 0 2 0.6'), false);
+    assert.equal(parse(selector, '0 0 0 4 0 2 0.6 wide'), false);
+  }
+  for (const selector of ['PIPE', 'CONDUIT']) {
+    assert.equal(parse(selector, '0 0 0 4 0 2 0.1'), true);
+    assert.equal(parse(selector, '0 0 0 4 0 2 0.1 Run A'), true);
+    assert.equal(parse(selector, '0 0 0 4 0 2'), false);
+    assert.equal(parse(selector, '0 0 0 4 0 2 wide'), false);
+  }
+});
+
+test('BIMAREA and BIMSPACE need a trimmed non-empty name', () => {
+  for (const selector of ['BIMAREA', 'BIMSPACE']) {
+    assert.equal(parse(selector, 'Office 101'), true);
+    assert.equal(parse(selector, '   '), false);
+    assert.equal(parse(selector, ''), false);
+  }
+});

@@ -268,6 +268,202 @@ impl CadLevelStatus {
     }
 }
 
+/// One projected property of a BIM family type (`cad_status.bimFamilies[].types[].parameters[]`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadBimFamilyParameterStatus {
+    /// The property set name (everything except the synthetic `Family` set).
+    pub group: String,
+    /// The property name inside that set.
+    pub name: String,
+    /// The display string: text as stored, a real with its unit when declared,
+    /// an integer, or `true`/`false`. Explicit nulls are omitted.
+    pub value: String,
+}
+
+/// One type row of a BIM family (`cad_status.bimFamilies[].types[]`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadBimFamilyTypeStatus {
+    /// The `type:` definition id elements reference.
+    pub id: String,
+    /// The type display name.
+    pub name: String,
+    /// The element category the type applies to, when declared.
+    pub category: Option<String>,
+    /// The source class (`IfcWallType`, …), when declared.
+    pub class: Option<String>,
+    /// The connector token (or `"unknown"` when the source connector is empty).
+    pub source: String,
+    /// How many `bim_element` rows reference this type as their `element_type`.
+    pub instance_count: u64,
+    /// The total non-null property count across all psets except `Family`.
+    pub parameter_count: u64,
+    /// Non-null properties across all psets except `Family`, stored order,
+    /// capped at 128 entries.
+    pub parameters: Vec<CadBimFamilyParameterStatus>,
+}
+
+/// One BIM family row (`cad_status.bimFamilies[]`).
+///
+/// A family is the `Family/Name` text property of a `type:` definition, grouped
+/// by `(source connector, family name)`. Types without a non-empty
+/// `Family/Name` are excluded; nothing is invented.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadBimFamilyStatus {
+    pub name: String,
+    /// The first non-empty type category in definition-id order.
+    pub category: Option<String>,
+    /// The grouping connector token (or `"unknown"` when empty).
+    pub source: String,
+    /// Types of this family, sorted by `(name, id)`.
+    pub types: Vec<CadBimFamilyTypeStatus>,
+}
+
+/// Most parameters projected per BIM family type on the wire.
+const BIM_FAMILY_PARAMETER_CAP: usize = 128;
+
+impl CadBimFamilyStatus {
+    /// Project every `type:` definition carrying a `Family/Name` text property.
+    ///
+    /// Pure read of the authoritative definition and element tables: sorted by
+    /// `(name, source)`, types by `(name, id)`; no drawing is mutated.
+    pub(crate) fn from_database(database: &cad_db::DrawingDatabase) -> Vec<CadBimFamilyStatus> {
+        use std::collections::BTreeMap;
+        let mut instance_counts: BTreeMap<&str, u64> = BTreeMap::new();
+        for element in database.bim_elements().values() {
+            if let Some(id) = element.element_type.as_deref() {
+                *instance_counts.entry(id).or_default() += 1;
+            }
+        }
+        struct FamilyGroup {
+            name: String,
+            source: String,
+            category: Option<String>,
+            types: Vec<CadBimFamilyTypeStatus>,
+        }
+        let mut groups: BTreeMap<(String, String), FamilyGroup> = BTreeMap::new();
+        for definition in database.bim_definitions().iter() {
+            let cad_db::BimDefinition::Type {
+                id,
+                name,
+                class,
+                category,
+                psets,
+                source,
+                ..
+            } = definition
+            else {
+                continue;
+            };
+            let Some(family_name) = family_name(psets) else {
+                continue;
+            };
+            let connector = source.connector.trim();
+            let source_token = if connector.is_empty() {
+                "unknown"
+            } else {
+                connector
+            };
+            let mut parameters = Vec::new();
+            let mut parameter_count = 0u64;
+            for pset in psets {
+                if pset.name == "Family" {
+                    continue;
+                }
+                for property in &pset.properties {
+                    let Some(value) = family_parameter_value(&property.value) else {
+                        continue;
+                    };
+                    parameter_count += 1;
+                    if parameters.len() < BIM_FAMILY_PARAMETER_CAP {
+                        parameters.push(CadBimFamilyParameterStatus {
+                            group: pset.name.clone(),
+                            name: property.name.clone(),
+                            value,
+                        });
+                    }
+                }
+            }
+            let key = (source_token.to_string(), family_name.to_string());
+            let group = groups.entry(key).or_insert_with(|| FamilyGroup {
+                name: family_name.to_string(),
+                source: source_token.to_string(),
+                category: None,
+                types: Vec::new(),
+            });
+            if group.category.is_none() {
+                if let Some(category) = category.as_deref().filter(|value| !value.trim().is_empty())
+                {
+                    group.category = Some(category.to_string());
+                }
+            }
+            group.types.push(CadBimFamilyTypeStatus {
+                id: id.clone(),
+                name: name.clone(),
+                category: category.clone(),
+                class: class.clone(),
+                source: source_token.to_string(),
+                instance_count: instance_counts.get(id.as_str()).copied().unwrap_or(0),
+                parameter_count,
+                parameters,
+            });
+        }
+        let mut families: Vec<CadBimFamilyStatus> = groups
+            .into_values()
+            .map(|mut group| {
+                group
+                    .types
+                    .sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+                CadBimFamilyStatus {
+                    name: group.name,
+                    category: group.category,
+                    source: group.source,
+                    types: group.types,
+                }
+            })
+            .collect();
+        families.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.source.cmp(&b.source)));
+        families
+    }
+}
+
+/// The `Family/Name` text value of a type definition, when non-empty.
+fn family_name(psets: &[cad_db::BimPropertySet]) -> Option<&str> {
+    for set in psets.iter().filter(|set| set.name == "Family") {
+        for property in &set.properties {
+            if property.name != "Name" {
+                continue;
+            }
+            if let cad_db::BimValue::Text(text) = &property.value {
+                if !text.trim().is_empty() {
+                    return Some(text.as_str());
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Display string for one property value; `None` for an explicit null.
+fn family_parameter_value(value: &cad_db::BimValue) -> Option<String> {
+    match value {
+        cad_db::BimValue::Text(text) => Some(text.clone()),
+        cad_db::BimValue::Real { value, unit, .. } => {
+            let mut text = format!("{value}");
+            if let Some(unit) = unit.as_deref().filter(|unit| !unit.trim().is_empty()) {
+                text.push(' ');
+                text.push_str(unit);
+            }
+            Some(text)
+        }
+        cad_db::BimValue::Integer(value) => Some(value.to_string()),
+        cad_db::BimValue::Bool(value) => Some(value.to_string()),
+        cad_db::BimValue::Null => None,
+    }
+}
+
 fn pset_text<'a>(element: &'a cad_db::BimElement, set: &str, name: &str) -> Option<&'a str> {
     element
         .psets
@@ -381,5 +577,320 @@ mod tests {
             evidence: BimEvidence::Declared,
         };
         assert!(CadLevelStatus::from_definition(&no_elevation).is_none());
+    }
+
+    fn bim_source(connector: &str, id: &str) -> cad_db::BimSource {
+        cad_db::BimSource {
+            connector: connector.into(),
+            document_id: Some("doc".into()),
+            id: Some(id.into()),
+            native_id: None,
+        }
+    }
+
+    fn family_pset(name: &cad_db::BimValue) -> cad_db::BimPropertySet {
+        cad_db::BimPropertySet {
+            name: "Family".into(),
+            properties: vec![
+                cad_db::BimProperty {
+                    name: "Name".into(),
+                    value: name.clone(),
+                },
+                cad_db::BimProperty {
+                    name: "HiddenProp".into(),
+                    value: cad_db::BimValue::Text("ignored".into()),
+                },
+            ],
+        }
+    }
+
+    fn type_definition(
+        id: &str,
+        name: &str,
+        connector: &str,
+        category: Option<&str>,
+        class: Option<&str>,
+        psets: Vec<cad_db::BimPropertySet>,
+    ) -> cad_db::BimDefinition {
+        cad_db::BimDefinition::Type {
+            id: id.into(),
+            name: name.into(),
+            class: class.map(str::to_string),
+            category: category.map(str::to_string),
+            psets,
+            source: bim_source(connector, id),
+            evidence: cad_db::BimEvidence::Declared,
+        }
+    }
+
+    fn bim_line(id: u128) -> cad_db::DbEntity {
+        cad_db::DbEntity {
+            object: cad_db::DbObject {
+                id: cad_domain::ObjectId(id),
+                type_key: "AcDbLine".into(),
+                revision: cad_domain::Revision(0),
+                source_handle: None,
+            },
+            id: cad_domain::EntityId(id),
+            layer: cad_domain::LayerId(0),
+            space: cad_domain::SpaceId::Model,
+            geometry: cad_domain::SemanticGeometry::Line {
+                start: cad_domain::Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                end: cad_domain::Point3 {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            },
+            draw_order: id as i64,
+        }
+    }
+
+    fn family_database() -> cad_db::DrawingDatabase {
+        use cad_db::{
+            BimDefinition, BimDefinitions, BimElement, BimEvidence, BimProperty, BimPropertySet,
+            BimValue, DrawingDatabaseBuilder, Layer,
+        };
+        let mut builder = DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+        builder
+            .insert_layer(Layer {
+                id: cad_domain::LayerId(0),
+                name: "0".into(),
+                visible: true,
+            })
+            .expect("layer");
+        for id in [1u128, 2, 3] {
+            builder.insert_entity(bim_line(id)).expect("entity");
+        }
+        let mut definitions = BimDefinitions::new();
+        // Family "Doors" (`ifc`) with one rich type, one empty type, a cap type
+        // and a non-family type that must be excluded.
+        definitions
+            .insert(type_definition(
+                "type:ifc:doc:T1",
+                "A Door",
+                "ifc",
+                None,
+                Some("IfcDoorType"),
+                vec![
+                    family_pset(&BimValue::Text("Doors".into())),
+                    BimPropertySet {
+                        name: "Dimensions".into(),
+                        properties: vec![
+                            BimProperty {
+                                name: "Width".into(),
+                                value: BimValue::Real {
+                                    value: 1.0,
+                                    ifc_type: None,
+                                    unit: Some("m".into()),
+                                },
+                            },
+                            BimProperty {
+                                name: "Height".into(),
+                                value: BimValue::Real {
+                                    value: 2.1,
+                                    ifc_type: None,
+                                    unit: None,
+                                },
+                            },
+                            BimProperty {
+                                name: "NullProp".into(),
+                                value: BimValue::Null,
+                            },
+                            BimProperty {
+                                name: "Count".into(),
+                                value: BimValue::Integer(2),
+                            },
+                            BimProperty {
+                                name: "External".into(),
+                                value: BimValue::Bool(true),
+                            },
+                            BimProperty {
+                                name: "Label".into(),
+                                value: BimValue::Text("D-1".into()),
+                            },
+                        ],
+                    },
+                ],
+            ))
+            .expect("T1");
+        definitions
+            .insert(type_definition(
+                "type:ifc:doc:T2",
+                "B Door",
+                "ifc",
+                Some("IfcDoor"),
+                None,
+                vec![family_pset(&BimValue::Text("Doors".into()))],
+            ))
+            .expect("T2");
+        let mut bulk_properties: Vec<BimProperty> = (1..=130)
+            .map(|index| BimProperty {
+                name: format!("P{index}"),
+                value: BimValue::Text(format!("v{index}")),
+            })
+            .collect();
+        bulk_properties.push(BimProperty {
+            name: "P131".into(),
+            value: BimValue::Null,
+        });
+        bulk_properties.push(BimProperty {
+            name: "P132".into(),
+            value: BimValue::Null,
+        });
+        definitions
+            .insert(type_definition(
+                "type:ifc:doc:T5",
+                "C Bulk",
+                "ifc",
+                None,
+                None,
+                vec![
+                    family_pset(&BimValue::Text("Doors".into())),
+                    BimPropertySet {
+                        name: "Bulk".into(),
+                        properties: bulk_properties,
+                    },
+                ],
+            ))
+            .expect("T5");
+        definitions
+            .insert(type_definition(
+                "type:ifc:doc:T3",
+                "Not A Family",
+                "ifc",
+                Some("IfcWall"),
+                None,
+                vec![family_pset(&BimValue::Null)],
+            ))
+            .expect("T3");
+        // Another connector with the same family name: a distinct family row.
+        definitions
+            .insert(type_definition(
+                "type:rvt:doc:T4",
+                "R Door",
+                "rvt",
+                Some("IfcDoor"),
+                None,
+                vec![family_pset(&BimValue::Text("Doors".into()))],
+            ))
+            .expect("T4");
+        builder
+            .set_bim_definitions(definitions)
+            .expect("definitions");
+        for entity in [1u128, 2] {
+            builder
+                .set_entity_bim(
+                    cad_domain::EntityId(entity),
+                    BimElement {
+                        category: Some("IfcDoor".into()),
+                        name: Some(format!("Door {entity}")),
+                        source: bim_source("ifc", &format!("door-{entity}")),
+                        level: None,
+                        element_type: Some("type:ifc:doc:T2".into()),
+                        material: None,
+                        psets: Vec::new(),
+                        evidence: BimEvidence::Declared,
+                    },
+                )
+                .expect("element");
+        }
+        builder
+            .set_entity_bim(
+                cad_domain::EntityId(3),
+                BimElement {
+                    category: Some("IfcWall".into()),
+                    name: Some("Wall".into()),
+                    source: bim_source("ifc", "wall-3"),
+                    level: None,
+                    element_type: Some("type:ifc:doc:T3".into()),
+                    material: None,
+                    psets: Vec::new(),
+                    evidence: BimEvidence::Declared,
+                },
+            )
+            .expect("element");
+        builder.finish().expect("database")
+    }
+
+    #[test]
+    fn bim_families_group_sort_format_count_and_cap() {
+        let families = CadBimFamilyStatus::from_database(&family_database());
+        assert_eq!(families.len(), 2);
+        let doors = &families[0];
+        assert_eq!(doors.name, "Doors");
+        assert_eq!(doors.source, "ifc");
+        assert_eq!(doors.category.as_deref(), Some("IfcDoor"));
+        assert_eq!(
+            doors
+                .types
+                .iter()
+                .map(|row| row.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["A Door", "B Door", "C Bulk"]
+        );
+        let rich = &doors.types[0];
+        assert_eq!(rich.id, "type:ifc:doc:T1");
+        assert_eq!(rich.category, None);
+        assert_eq!(rich.class.as_deref(), Some("IfcDoorType"));
+        assert_eq!(rich.source, "ifc");
+        assert_eq!(rich.instance_count, 0);
+        assert_eq!(rich.parameter_count, 5);
+        assert_eq!(
+            rich.parameters,
+            vec![
+                CadBimFamilyParameterStatus {
+                    group: "Dimensions".into(),
+                    name: "Width".into(),
+                    value: "1 m".into(),
+                },
+                CadBimFamilyParameterStatus {
+                    group: "Dimensions".into(),
+                    name: "Height".into(),
+                    value: "2.1".into(),
+                },
+                CadBimFamilyParameterStatus {
+                    group: "Dimensions".into(),
+                    name: "Count".into(),
+                    value: "2".into(),
+                },
+                CadBimFamilyParameterStatus {
+                    group: "Dimensions".into(),
+                    name: "External".into(),
+                    value: "true".into(),
+                },
+                CadBimFamilyParameterStatus {
+                    group: "Dimensions".into(),
+                    name: "Label".into(),
+                    value: "D-1".into(),
+                },
+            ]
+        );
+        let counted = &doors.types[1];
+        assert_eq!(counted.id, "type:ifc:doc:T2");
+        assert_eq!(counted.instance_count, 2);
+        assert_eq!(counted.parameter_count, 0);
+        assert!(counted.parameters.is_empty());
+        let bulk = &doors.types[2];
+        assert_eq!(bulk.parameter_count, 130);
+        assert_eq!(bulk.parameters.len(), 128);
+        assert_eq!(bulk.parameters[0].name, "P1");
+        assert_eq!(bulk.parameters[0].value, "v1");
+        assert_eq!(bulk.parameters[127].name, "P128");
+        assert!(bulk.parameters.iter().all(|row| row.name != "P129"));
+        // Types without a non-empty Family/Name are not invented into a family.
+        assert!(families
+            .iter()
+            .flat_map(|family| family.types.iter())
+            .all(|row| row.id != "type:ifc:doc:T3"));
+        let other = &families[1];
+        assert_eq!(other.name, "Doors");
+        assert_eq!(other.source, "rvt");
+        assert_eq!(other.types.len(), 1);
+        assert_eq!(other.types[0].source, "rvt");
     }
 }

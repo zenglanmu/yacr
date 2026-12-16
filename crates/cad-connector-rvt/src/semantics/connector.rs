@@ -69,10 +69,24 @@ impl RvtSemantics {
         &self.counts
     }
 
-    /// Whether any element got a BIM block (and therefore the document holds
-    /// BIM data at all).
+    /// Whether the document holds no BIM data at all: no element got a BIM
+    /// block and no definition row exists (a family metadata import has
+    /// definitions but no elements, so it is not empty).
     pub fn is_empty(&self) -> bool {
-        !self.elements.iter().any(Option::is_some)
+        !self.elements.iter().any(Option::is_some) && self.definitions.is_empty()
+    }
+
+    /// Map family `PartAtom` metadata into definitions on this result
+    /// (keeping any element blocks already mapped from the project model).
+    pub(crate) fn add_family(&mut self, family: &crate::family::FamilyMetadata) {
+        super::family::map_family(&mut self.definitions, &mut self.counts, family);
+    }
+
+    /// Definitions only, from one family's `PartAtom` metadata.
+    pub fn from_family(family: &crate::family::FamilyMetadata) -> RvtSemantics {
+        let mut semantics = RvtSemantics::default();
+        semantics.add_family(family);
+        semantics
     }
 
     /// Write every reading loss, and the status-ceiling note, onto the import's
@@ -219,10 +233,10 @@ impl RvtSemantics {
                 object: None,
                 code: DIAG_BIM_UNVERIFIED.into(),
                 message: "RVT BIM semantics (category/name/source/level/type/material/property \
-                          sets) are read from rvt 0.27.0's IfcModel of the file, not from the \
-                          intermediate GLB; the mapping is a code contract — no real Revit \
-                          project has been verified, and rvt's own output must not be used for \
-                          measurement or coordination"
+                          sets) are read from rvt 0.29.0's IfcModel of the file (or, for a \
+                          family, its PartAtom type table), not from the intermediate GLB; the \
+                          mapping is a code contract — no real Revit project has been verified, \
+                          and rvt's own output must not be used for measurement or coordination"
                     .into(),
             },
             None,

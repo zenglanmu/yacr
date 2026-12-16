@@ -1,11 +1,12 @@
 //! Autodesk Revit (`.rvt` / `.rte`) **preview** import adapter.
 //!
-//! This is a preview path, not a measurement path. [`rvt`] 0.27.0 recovers
+//! This is a preview path, not a measurement path. [`rvt`] 0.29.0 recovers
 //! Revit element records and exports them as glTF; on Revit **2008–2023** an
 //! element's body is its **bounding box** (cut at readable joins), 2024/2025
 //! are `partial`, 2026/2027 are `experimental`, and `.rfa`/`.rft` family files
-//! carry **no family geometry at all**. Its own README says not to rely on the
-//! output for measurement or coordination, so:
+//! yield `PartAtom` metadata (family/types/parameters) while family geometry is
+//! still experimental (most families yield none). Its own README says not to
+//! rely on the output for measurement or coordination, so:
 //!
 //! * the GLB is an **implementation detail** (not a user-visible format and
 //!   never in detection or pickers);
@@ -29,6 +30,7 @@
 
 #![allow(unused_imports, unused_macros)]
 mod decode;
+pub mod family;
 mod glb;
 mod pbr;
 mod semantics;
@@ -40,6 +42,7 @@ mod tests;
 pub use decode::{
     classify_document, decode_to_glb, part_atom_declares_family_table, DocumentKind, RvtDecode,
 };
+pub use family::{read_family, FamilyMetadata, FamilyParameter, FamilyTaxonomy, FamilyType};
 pub use glb::{read_glb, GlbScene, MaterialLosses, PlacedMesh};
 pub use semantics::{map_model, normalize_ifc_category, RvtSemantics, SemanticsCounts};
 pub use source_views::{
@@ -65,6 +68,7 @@ pub use lib_family_no_geometry::{
     DIAG_BIM_PROPERTY_VALUE_UNSUPPORTED, DIAG_BIM_SOURCE_ID_MISSING, DIAG_BIM_STOREY_UNRESOLVED,
     DIAG_BIM_TYPE_NAME_MISSING, DIAG_BIM_UNVERIFIED, DIAG_CONFIDENCE, DIAG_COVERAGE,
     DIAG_DEGENERATE_TRIANGLE, DIAG_EMPTY_NODE, DIAG_EXPORT_NOTES, DIAG_EXPORT_WARNINGS,
+    DIAG_FAMILY_EXPORT_FAILED, DIAG_FAMILY_METADATA, DIAG_FAMILY_METADATA_ONLY,
     DIAG_MATERIAL_IGNORED, DIAG_NORMALS_DROPPED, DIAG_PBR_HEURISTIC, DIAG_PBR_IGNORED,
     DIAG_PREVIEW_GEOMETRY, DIAG_PRIMITIVE_MODE_SKIPPED, DIAG_RELEASE_STATUS, DIAG_SKIPPED_ELEMENTS,
     DIAG_TEXTURE_NOT_IMPORTED, DIAG_UNITS_METRES, DIAG_UNREAD_STREAMS, DIAG_UNSUPPORTED_FEATURES,

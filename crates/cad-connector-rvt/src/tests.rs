@@ -22,7 +22,8 @@ mod fixture;
 mod oversized_input_is_an_invalid_input_with_counts;
 mod pbr;
 pub(crate) use a_texture_reference_marks_the_import_partial_wit::{
-    a_family_shaped_container_is_refused_by_name,
+    a_family_shaped_container_imports_metadata_without_fake_geometry,
+    a_family_with_unreadable_part_atom_is_still_refused,
     a_glb_without_materials_keeps_every_entity_bylayer,
     a_non_finite_base_color_factor_keeps_bylayer,
     a_project_without_part_atom_is_readable_but_a_missing_elem_table_is_not,
@@ -50,7 +51,7 @@ pub(crate) use fixture::{
     two_nodes_keep_distinct_world_bounds,
 };
 pub(crate) use oversized_input_is_an_invalid_input_with_counts::{
-    a_verified_ceiling_still_never_claims_measurability, cfb_with, family_container, glb_parts,
-    oversized_input_is_an_invalid_input_with_counts, rebuild_glb,
-    release_status_is_the_capability_ceiling,
+    a_verified_ceiling_still_never_claims_measurability, cfb_with, family_container,
+    family_container_with_atom, glb_parts, oversized_input_is_an_invalid_input_with_counts,
+    rebuild_glb, release_status_is_the_capability_ceiling,
 };

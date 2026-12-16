@@ -17,12 +17,24 @@
 // * `ELEVATION <name> <FRONT|BACK|LEFT|RIGHT|TOP|PLAN>`
 // * `BEAM|BRACE <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`
 // * `COLUMN <height> [name]`
+// * `CEILING <thickness>`
+// * `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`
+// * `RAMP <x1> <y1> <x2> <y2> <width> <rise> [name]`
+// * `FOOTING <x> <y> <width> <depth> <height> [name]`
+// * `DUCT|CABLETRAY <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`
+// * `PIPE|CONDUIT <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`
+// * `BIMAREA|BIMSPACE <name>`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
 /** The first `count` tokens are all decimal shapes. */
 function numericPrefix(parts: readonly string[], count: number): boolean {
   return parts.length >= count && parts.slice(0, count).every(isSignedDecimal);
+}
+
+/** Whether one token is a non-negative digit run (host owns the zero/range check). */
+function isDigits(text: string): boolean {
+  return /^[0-9]+$/.test(text);
 }
 
 const ELEVATION_DIRECTIONS = new Set(['FRONT', 'BACK', 'LEFT', 'RIGHT', 'TOP', 'PLAN']);
@@ -89,4 +101,27 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   BEAM: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 8) }),
   BRACE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 8) }),
   COLUMN: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 1) }),
+  CEILING: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 1 && isSignedDecimal(parts[0]);
+    },
+  }),
+  STAIR: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 7
+        && parts.slice(0, 5).every(isSignedDecimal)
+        && isDigits(parts[5])
+        && isSignedDecimal(parts[6]);
+    },
+  }),
+  RAMP: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 6) }),
+  FOOTING: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  DUCT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 8) }),
+  CABLETRAY: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 8) }),
+  PIPE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
+  CONDUIT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
+  BIMAREA: Object.freeze({ parse: (argument: string) => argument.trim().length > 0 }),
+  BIMSPACE: Object.freeze({ parse: (argument: string) => argument.trim().length > 0 }),
 });

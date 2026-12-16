@@ -318,7 +318,10 @@ fn plugin_config_round_trips_and_stays_out_of_the_plugin_scan() {
         cad_plugin_config_write_impl(&shared, id.clone(), content.to_string()).expect("writes");
     assert_eq!(saved.bytes, content.len());
     let path = tree.root.join("plugins/ai-agent/config.json");
-    assert!(path.is_file(), "config file lives under the plugin directory");
+    assert!(
+        path.is_file(),
+        "config file lives under the plugin directory"
+    );
     assert_eq!(
         cad_plugin_config_read_impl(&shared, id.clone())
             .expect("reads")
@@ -335,7 +338,11 @@ fn plugin_config_round_trips_and_stays_out_of_the_plugin_scan() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&path).expect("metadata").permissions().mode() & 0o777;
+        let mode = std::fs::metadata(&path)
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
         assert_eq!(mode, 0o600, "plugin config may hold credentials");
     }
 

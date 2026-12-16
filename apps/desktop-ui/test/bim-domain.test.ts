@@ -98,8 +98,22 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
   const systems = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.systems');
   const systemsItems = systems?.panels.flatMap(panel => [...panel.items]) ?? [];
   assert.ok(systemsItems.length >= 10, 'the MEP tab keeps its tool rows');
-  assert.ok(systemsItems.every(item => item.pendingKey === 'bim.pending.mep'),
-    'every MEP tool names the missing MEP kernel');
+  const liveSystems: readonly (readonly [string, string])[] = [
+    ['bim.duct', 'DUCT'],
+    ['bim.pipe', 'PIPE'],
+    ['bim.cable_tray', 'CABLETRAY'],
+    ['bim.conduit', 'CONDUIT'],
+  ];
+  for (const [id, command] of liveSystems) {
+    const item = systemsItems.find(entry => entry.id === id);
+    assert.ok(item, `${id} is present`);
+    assert.equal(item.command, command, `${id} dispatches ${command}`);
+    assert.equal(item.pendingKey, undefined, `${id} is live, not pending`);
+  }
+  const pendingSystems = systemsItems.filter(item => item.command === undefined);
+  assert.ok(pendingSystems.length > 0, 'fittings/equipment/zones/system checks stay pending');
+  assert.ok(pendingSystems.every(item => item.pendingKey === 'bim.pending.mep'),
+    'every remaining pending MEP tool names the missing MEP pieces');
   const pendingTabs: readonly (readonly [string, string])[] = [
     ['bim.steel', 'bim.pending.steel'],
     ['bim.precast', 'bim.pending.precast'],
@@ -274,6 +288,16 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.beam', 'BEAM'],
     ['bim.brace', 'BRACE'],
     ['bim.column', 'COLUMN'],
+    ['bim.ceiling', 'CEILING'],
+    ['bim.stair', 'STAIR'],
+    ['bim.ramp', 'RAMP'],
+    ['bim.area', 'BIMAREA'],
+    ['bim.space', 'BIMSPACE'],
+    ['bim.isolated_foundation', 'FOOTING'],
+    ['bim.duct', 'DUCT'],
+    ['bim.pipe', 'PIPE'],
+    ['bim.cable_tray', 'CABLETRAY'],
+    ['bim.conduit', 'CONDUIT'],
   ];
   const items = allItems(BIM_RIBBON_TABS);
   for (const [id, command] of live) {

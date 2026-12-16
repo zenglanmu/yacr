@@ -18,7 +18,7 @@ use cad_db::BimDefinitionKind;
 
 use super::{map_model, normalize_ifc_category};
 use crate::tests::{fixture, glb_parts, rebuild_glb, request};
-use crate::{read_glb, RvtImporter};
+use crate::{read_glb, FamilyMetadata, FamilyType, RvtImporter, RvtSemantics};
 
 /// A minimal `BuildingElement` with the fields this lane reads; every other
 /// field is `None`.
@@ -341,6 +341,54 @@ fn categories_are_normalized_to_ifc_spelling() {
         Some("IfcWidget")
     );
     assert_eq!(normalize_ifc_category("  "), None);
+}
+
+#[test]
+fn family_duplicate_ids_are_suffixed_and_overlong_names_are_counted() {
+    let overlong = "x".repeat(cad_db::BIM_MAX_STRING_BYTES + 1);
+    let metadata = FamilyMetadata {
+        name: "Family A".into(),
+        id: None,
+        updated: None,
+        categories: vec!["Doors".into()],
+        taxonomies: Vec::new(),
+        omniclass: None,
+        types: vec![
+            FamilyType {
+                name: "600".into(),
+                parameters: Vec::new(),
+            },
+            FamilyType {
+                name: "600".into(),
+                parameters: Vec::new(),
+            },
+            FamilyType {
+                name: overlong,
+                parameters: Vec::new(),
+            },
+        ],
+        skipped_unnamed_types: 0,
+        skipped_unnamed_parameters: 0,
+    };
+    let semantics = RvtSemantics::from_family(&metadata);
+    assert!(semantics
+        .definitions()
+        .get("type:rvt-family:Family A:600")
+        .is_some());
+    assert!(
+        semantics
+            .definitions()
+            .get("type:rvt-family:Family A:600#1")
+            .is_some(),
+        "a duplicate id gets a deterministic #<index> suffix"
+    );
+    assert_eq!(semantics.definitions().len(), 2);
+    assert_eq!(
+        semantics.counts().budget_exceeded,
+        2,
+        "duplicate id and overlong type name are counted"
+    );
+    assert!(!semantics.is_empty(), "definitions alone are not empty BIM");
 }
 
 #[test]

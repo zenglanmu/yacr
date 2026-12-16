@@ -66,6 +66,27 @@ test('the domain tables name the reference-profile additions, and DATUMPLANE ove
   assert.ok(Object.isFrozen(DOMAIN_COMMANDS));
 });
 
+test('the BIM expansion selectors are BIM-owned while AREA/SPACE stay shared', () => {
+  const bim = [
+    'CEILING', 'STAIR', 'RAMP', 'FOOTING', 'DUCT', 'CABLETRAY', 'PIPE', 'CONDUIT',
+    'BIMAREA', 'BIMSPACE',
+  ];
+  for (const command of bim) {
+    assert.deepEqual(commandOwnerDomains(command), ['bim'], command);
+    assert.equal(commandAllowedInDomain(command, 'bim'), true, command);
+    for (const other of ['cad2d', 'concept', 'mechanical']) {
+      assert.equal(commandAllowedInDomain(command, other), false, `${command} must not run in ${other}`);
+    }
+  }
+  // The AutoCAD measurement/switch selectors keep their shared base meaning.
+  for (const shared of ['AREA', 'SPACE']) {
+    assert.deepEqual(commandOwnerDomains(shared), [], shared);
+    for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+      assert.equal(commandAllowedInDomain(shared, domain), true, `${shared} in ${domain}`);
+    }
+  }
+});
+
 test('every concept-owned selector is concept-only (WALK also belongs to BIM)', () => {
   // The table itself is the list; iterating it means a newly appended concept
   // command cannot ship without the domain gate noticing. `WALK` is the one

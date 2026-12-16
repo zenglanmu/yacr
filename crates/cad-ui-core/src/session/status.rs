@@ -28,8 +28,9 @@ mod tool;
 mod tool_params;
 mod units;
 pub use self::classic::{
-    CadBlockStatus, CadGroupMember, CadGroupStatus, CadImageClipStatus, CadImageStatus,
-    CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
+    CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,
+    CadGroupMember, CadGroupStatus, CadImageClipStatus, CadImageStatus, CadLevelStatus,
+    CadSourceSurfaceStatus, CadViewStatus,
 };
 pub(in crate::session) use self::tool::cad_tool;
 pub use self::tool_params::CadToolParams;
@@ -61,6 +62,14 @@ mod tests {
             text_multiline: false,
             empty: false,
         }
+    }
+
+    #[test]
+    fn an_empty_status_serializes_an_empty_bim_family_list() {
+        let status = unsupported_status(None);
+        assert!(status.bim_families.is_empty());
+        let value = serde_json::to_value(&status).expect("the status serializes");
+        assert_eq!(value["bimFamilies"], serde_json::json!([]));
     }
 
     #[test]
