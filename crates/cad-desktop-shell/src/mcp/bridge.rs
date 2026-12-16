@@ -17,8 +17,6 @@ use serde::Serialize;
 pub struct McpStatusFrame {
     pub supported: bool,
     pub url: Option<String>,
-    pub token: Option<String>,
-    pub discovery_path: Option<String>,
     pub diagnostics: Vec<String>,
 }
 
@@ -54,8 +52,6 @@ impl Default for Inner {
             status: McpStatusFrame {
                 supported: false,
                 url: None,
-                token: None,
-                discovery_path: None,
                 diagnostics: vec!["unsupported-runtime: mcp".to_string()],
             },
             plugin_connected: false,
@@ -79,12 +75,10 @@ impl McpBridge {
         self.inner.lock().unwrap().status.clone()
     }
 
-    /// Record a successful start (listener bound, discovery file written).
+    /// Record a successful start (listener bound).
     pub(crate) fn mark_ready(
         &self,
         url: String,
-        token: String,
-        discovery_path: String,
         diagnostics: Vec<String>,
         server_stop: Arc<AtomicBool>,
     ) {
@@ -92,8 +86,6 @@ impl McpBridge {
         inner.status = McpStatusFrame {
             supported: true,
             url: Some(url),
-            token: Some(token),
-            discovery_path: Some(discovery_path),
             diagnostics,
         };
         inner.server_stop = Some(server_stop);
@@ -106,8 +98,6 @@ impl McpBridge {
         inner.status = McpStatusFrame {
             supported: false,
             url: None,
-            token: None,
-            discovery_path: None,
             diagnostics: vec![reason],
         };
     }

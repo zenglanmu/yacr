@@ -1540,10 +1540,11 @@ AI Agent 是独立仓库 + git submodule 的 UI 插件（`plugins/ai-agent` ← 
 测试见 `docs/validation-ai-agent-2026-12-16.md`；Web 只读查看器不加载插件；Windows/macOS/Android/
 iOS 运行时 **NOT VERIFIED**。插件与 `tch` 一样随包内置，无 UI 插件外部安装/卸载/热重载。
 同一组 7 个工具也通过 Linux `native-below` 的本地 MCP Streamable HTTP 端点
-（`127.0.0.1:47653/mcp` 默认，Bearer token 存 `<config-dir>/mcp.json`，`0600`）暴露给第三方
-agent（OpenCode/Codex）；工具执行仍经插件长轮询复用同一 registry/script API，无第二套 CAD
-写路径。MCP 自动契约测试见 `docs/validation-ai-agent-mcp-2026-12-16.md`；真实第三方 agent
-连接与其它载体运行时 **NOT RUN / NOT VERIFIED**。AI Agent 在桌面端显示为可拖动、可双轴调整大小的
+（`127.0.0.1:47653/mcp` 默认，无 token/无发现文件，仅 loopback + Origin 拒绝）暴露给第三方
+agent（OpenCode/Codex），设置页直接显示端点和可复制配置；工具执行仍经插件长轮询复用同一
+registry/script API，无第二套 CAD 写路径。MCP 自动契约测试见
+`docs/validation-ai-agent-mcp-2026-12-16.md`；真实第三方 agent 连接与其它载体运行时
+**NOT RUN / NOT VERIFIED**。AI Agent 在桌面端显示为可拖动、可双轴调整大小的
 浮动窗口（共享 `FloatingWindow`），并在 设置 > 插件 的“界面插件”分组作为内置 UI 插件可见（与解码器单选
 分开）；内置插件列表（解码器 `plugins` 与 `uiPlugins`、保留 id、默认解码器）由各插件 `plugin.json`
 生成 manifest 自动派生，不再硬编码。真实 GUI 拖动/缩放与截图渲染证据 **NOT RUN**。

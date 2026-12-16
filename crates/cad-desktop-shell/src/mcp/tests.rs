@@ -1,22 +1,12 @@
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use cad_ui_core::launch::LaunchOptions;
 
 use super::*;
-use crate::state::{new_shared, Shared};
-
-fn temp_discovery(name: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    std::env::temp_dir()
-        .join(format!("yacr-mcp-test-{}-{nanos}", std::process::id()))
-        .join(name)
-}
+use crate::state::{lock, new_shared, Shared};
 
 fn http(
     port: u16,
@@ -51,25 +41,26 @@ fn http(
     (status, body)
 }
 
-fn start_test_server(name: &str) -> (std::sync::Arc<Mutex<Shared>>, PathBuf, u16, String) {
-    let path = temp_discovery(name);
+fn start_test_server() -> (Arc<Mutex<Shared>>, u16) {
     let shared = new_shared(LaunchOptions::default());
-    start_on_port(&shared, &path, 0).expect("server starts");
+    start_on_port(&shared, 0).expect("server starts");
     let status = cad_mcp_status_impl(&shared);
     assert!(
         status.supported,
         "status supported: {:?}",
         status.diagnostics
     );
+    assert!(status.diagnostics.is_empty());
     let url = status.url.expect("url");
+    assert!(url.starts_with("http://127.0.0.1:"));
+    assert!(url.ends_with("/mcp"));
     let port: u16 = url
         .rsplit(':')
         .next()
         .and_then(|tail| tail.split('/').next())
         .and_then(|value| value.parse().ok())
         .expect("port in url");
-    let token = status.token.expect("token");
-    (shared, path, port, token)
+    (shared, port)
 }
 
 #[test]
@@ -84,83 +75,49 @@ fn default_status_is_an_explicit_unsupported_refusal() {
     );
     let poll = cad_mcp_poll_impl(&shared, Some(0)).expect_err("poll refuses");
     assert_eq!(poll, "unsupported-runtime: mcp");
+    let value = serde_json::to_value(&status).expect("status json");
+    assert!(value.get("token").is_none(), "no token on the wire");
+    assert!(
+        value.get("discoveryPath").is_none(),
+        "no discovery file on the wire"
+    );
 }
 
 #[test]
-fn start_writes_a_private_discovery_file_and_enforces_auth_origin_and_method() {
-    let (shared, path, port, token) = start_test_server("http");
-    let discovery = std::fs::read_to_string(&path).expect("discovery file");
-    let value: serde_json::Value = serde_json::from_str(&discovery).expect("json");
-    assert_eq!(value["version"], 1);
-    assert_eq!(value["url"], format!("http://127.0.0.1:{port}/mcp"));
-    assert_eq!(value["token"], token.as_str());
-    assert_eq!(value["pid"], std::process::id());
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600, "token-bearing discovery is owner-only");
-    }
-
-    let body = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
-    assert_eq!(
-        http(port, "POST", "/mcp", &[], body).0,
-        401,
-        "missing bearer token"
+fn start_exposes_a_tokenless_loopback_endpoint_and_enforces_origin_and_method() {
+    let (shared, port) = start_test_server();
+    let request_body = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+    // No Authorization header is required: only loopback + Origin rejection.
+    let (status, response_body) = http(
+        port,
+        "POST",
+        "/mcp",
+        &[],
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
     );
+    assert_eq!(status, 202);
+    assert!(response_body.is_empty());
     assert_eq!(
         http(
             port,
             "POST",
             "/mcp",
-            &[("Authorization", "Bearer wrong")],
-            body
-        )
-        .0,
-        401
-    );
-    assert_eq!(
-        http(
-            port,
-            "POST",
-            "/mcp",
-            &[
-                ("Authorization", &format!("Bearer {token}")),
-                ("Origin", "http://evil.example"),
-            ],
-            body
+            &[("Origin", "http://evil.example")],
+            request_body,
         )
         .0,
         403,
         "browser Origin is rejected"
     );
-    assert_eq!(
-        http(
-            port,
-            "GET",
-            "/mcp",
-            &[("Authorization", &format!("Bearer {token}"))],
-            ""
-        )
-        .0,
-        405
-    );
-    let (status, body) = http(
-        port,
-        "POST",
-        "/mcp",
-        &[("Authorization", &format!("Bearer {token}"))],
-        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
-    );
-    assert_eq!(status, 202);
-    assert!(body.is_empty());
+    assert_eq!(http(port, "GET", "/mcp", &[], "").0, 405);
+    assert_eq!(http(port, "DELETE", "/mcp", &[], "").0, 204);
+    assert_eq!(http(port, "POST", "/other", &[], request_body).0, 404);
     shutdown(&shared);
-    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
 #[test]
 fn requests_round_trip_through_the_plugin_long_poll_and_respond() {
-    let (shared, path, port, token) = start_test_server("roundtrip");
+    let (shared, port) = start_test_server();
     let poller_shared = shared.clone();
     let poller = std::thread::spawn(move || {
         let pending = cad_mcp_poll_impl(&poller_shared, Some(5_000))
@@ -183,10 +140,7 @@ fn requests_round_trip_through_the_plugin_long_poll_and_respond() {
         port,
         "POST",
         "/mcp",
-        &[
-            ("Authorization", &format!("Bearer {token}")),
-            ("Content-Type", "application/json"),
-        ],
+        &[("Content-Type", "application/json")],
         r#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#,
     );
     poller.join().expect("poller joined");
@@ -205,17 +159,16 @@ fn requests_round_trip_through_the_plugin_long_poll_and_respond() {
     };
     assert!(invalid.starts_with("mcp.invalid_response:"), "{invalid}");
     shutdown(&shared);
-    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
 #[test]
 fn an_absent_plugin_is_an_explicit_bridge_unavailable_error() {
-    let (shared, path, port, token) = start_test_server("absent");
+    let (shared, port) = start_test_server();
     let (status, body) = http(
         port,
         "POST",
         "/mcp",
-        &[("Authorization", &format!("Bearer {token}"))],
+        &[],
         r#"{"jsonrpc":"2.0","id":3,"method":"ping"}"#,
     );
     assert_eq!(status, 200);
@@ -226,38 +179,29 @@ fn an_absent_plugin_is_an_explicit_bridge_unavailable_error() {
         .unwrap_or_default()
         .contains("mcp.bridge_unavailable"));
     shutdown(&shared);
-    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
 #[test]
-fn token_is_stable_across_restarts_and_port_conflicts_are_reported() {
-    let path = temp_discovery("restart");
-    let first_shared = new_shared(LaunchOptions::default());
-    start_on_port(&first_shared, &path, 0).expect("first start");
-    let first_token = cad_mcp_status_impl(&first_shared).token.expect("token");
-    shutdown(&first_shared);
-
-    // Occupy a concrete port, then ask the next start to prefer it.
+fn port_conflicts_fall_back_to_an_ephemeral_port_with_a_diagnostic() {
     let occupied = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("bind occupied");
     let occupied_port = occupied.local_addr().unwrap().port();
-    let second_shared = new_shared(LaunchOptions::default());
-    start_on_port(&second_shared, &path, occupied_port).expect("second start");
-    let second = cad_mcp_status_impl(&second_shared);
-    assert_eq!(second.token.as_deref(), Some(first_token.as_str()));
-    assert!(second
+    let shared = new_shared(LaunchOptions::default());
+    start_on_port(&shared, occupied_port).expect("start");
+    let status = cad_mcp_status_impl(&shared);
+    assert!(status.supported);
+    assert!(status
         .diagnostics
         .iter()
         .any(|line| line.starts_with("mcp.port_fallback:")));
-    let url = second.url.expect("url");
+    let url = status.url.expect("url");
     assert!(!url.ends_with(&format!(":{occupied_port}/mcp")));
     drop(occupied);
-    shutdown(&second_shared);
-    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    shutdown(&shared);
 }
 
 #[test]
 fn shutdown_wakes_waiters_and_reports_stopped() {
-    let (shared, path, _port, _token) = start_test_server("shutdown");
+    let (shared, _port) = start_test_server();
     let poller_shared = shared.clone();
     let poller = std::thread::spawn(move || {
         let bridge = { lock(&poller_shared).mcp.clone() };
@@ -266,5 +210,4 @@ fn shutdown_wakes_waiters_and_reports_stopped() {
     std::thread::sleep(Duration::from_millis(50));
     shutdown(&shared);
     assert!(poller.join().unwrap().is_none());
-    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }

@@ -184,8 +184,8 @@
 | `apps/desktop-ui/src/layout/agent-window.ts` | AI Agent 浮动窗口默认位置/尺寸与限值（右侧 420 宽、72% 高、最小 320×320） |
 | `apps/desktop-ui/src/components/OptionsPlugins.tsx`、`OptionsPluginRow.tsx` | 设置 > 插件页：解码器分组 + 独立“界面插件”分组（`uiPlugins` 只读行，不参与单选解码器） |
 | `crates/cad-desktop-shell/src/plugins.rs` | 原生插件管理 + `cad_plugin_config_read/write`；配置存储实现位于 `crates/cad-platform/src/plugins/` |
-| `crates/cad-desktop-shell/src/mcp.rs`、`mcp/bridge.rs`、`mcp/http.rs` | 本地 MCP Streamable HTTP 监听（127.0.0.1、Bearer、Origin 拒绝、`/mcp`）、发现文件 `mcp.json`、`cad_mcp_poll`/`cad_mcp_respond` 桥与三个 shell 命令 |
-| `apps/app-linux/src/host/mcp.rs` | Linux `native-below` 启动/退出时启动和停止 MCP 监听并选择 `<config-dir>/mcp.json` |
+| `crates/cad-desktop-shell/src/mcp.rs`、`mcp/bridge.rs`、`mcp/http.rs` | 本地 MCP Streamable HTTP 监听（127.0.0.1、无 token/无发现文件、Origin 拒绝、`/mcp`）、`cad_mcp_poll`/`cad_mcp_respond` 桥与三个 shell 命令 |
+| `apps/app-linux/src/host/mcp.rs` | Linux `native-below` 启动/退出时启动和停止 MCP 监听 |
 | 5 个 `tauri.conf.json` | `connect-src` 含 `https: http:` 以访问可配置模型端点；`worker-src 'self' blob:` 供脚本 Worker |
 
 ## 6. MCP（第三方 agent 接入）
@@ -196,40 +196,34 @@ OpenCode、Codex）。工具实现只有一份：宿主本地 loopback 监听器
 `createAgentRegistry` / `AgentToolContext` 执行 `select_domain`、相机/截图、`sql_query` 和
 `run_js_script`；没有第二套 CAD 写路径。
 
-- **端点与发现**：Linux `native-below` 启动时绑定 `127.0.0.1:47653`（`YACR_MCP_PORT` 可覆盖；
-  端口占用时回退临时端口并在诊断写 `mcp.port_fallback`），端点 `POST /mcp`，要求
-  `Authorization: Bearer <token>`；token 持久化在 `<config-dir>/mcp.json`（`0600`，跨重启复用；
-  `url`/`pid` 每次启动重写），文件示例：
-  `{"version":1,"url":"http://127.0.0.1:47653/mcp","token":"<64 hex>","pid":1234}`。
-  协议支持标准 `initialize`/`notifications/initialized`/`tools/list`/`tools/call`/`ping`；
-  `resources/list` 与 `prompts/list` 返回空表；通知 `202`，`GET /mcp` `405`，`DELETE /mcp`
-  `204`。拒绝带 `Origin` 头的浏览器来源（DNS rebinding 防护），未授权/未知路径/坏 JSON 都返回
-  稳定 JSON-RPC 错误，不伪造成功。
+- **端点**：Linux `native-below` 启动时在 `127.0.0.1:47653` 启动监听（`YACR_MCP_PORT` 可覆盖；
+  端口占用时回退临时端口并在诊断写 `mcp.port_fallback`，设置页显示实际 URL），端点
+  `POST /mcp`；**无 token、无发现文件**（只监听 loopback，端点信息直接显示在 AI 助手设置页，复制给
+  其它 agent 即可）。协议支持标准 `initialize`/`notifications/initialized`/`tools/list`/
+  `tools/call`/`ping`；`resources/list` 与 `prompts/list` 返回空表；通知 `202`，`GET /mcp`
+  `405`，`DELETE /mcp` `204`。拒绝带 `Origin` 头的浏览器来源（DNS rebinding 防护），未知路径/坏
+  JSON 都返回稳定 JSON-RPC 错误，不伪造成功。
 - **插件页面设置说明**：AI 助手侧栏的模型设置页顶部提供可折叠的 **Setup instructions / 设置说明**
   （`AgentSetupGuide.tsx` + `mcp-setup.ts`）：内置助手的分步模型提供方配置说明，以及外部 agent
-  的 MCP 端点/发现文件/令牌导出命令/Codex 与 OpenCode 配置片段（读取 `cad_mcp_status`；
-  unsupported 时显示明确不可用说明，不伪造端点）。未配置提供方时默认展开。
+  的 MCP 端点/Codex 与 OpenCode 配置片段（直接读取 `cad_mcp_status`；unsupported 时显示明确不可用
+  说明，不伪造端点）。未配置提供方时默认展开。
 - **外部 agent 配置**：
   - Codex（`~/.codex/config.toml`）：
     ```toml
     [mcp_servers.yacr]
     url = "http://127.0.0.1:47653/mcp"
-    bearer_token_env_var = "YACR_MCP_TOKEN"
     ```
-    `export YACR_MCP_TOKEN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "${XDG_CONFIG_HOME:-$HOME/.config}/yacr/mcp.json")"`。
   - OpenCode 2 (`opencode.json` 的 `mcp.servers`；OpenCode 1 直接放 `mcp.<name>`)：
     ```json
-    {"type":"remote","url":"http://127.0.0.1:47653/mcp","oauth":false,
-     "headers":{"Authorization":"Bearer {env:YACR_MCP_TOKEN}"}}
+    {"type":"remote","url":"http://127.0.0.1:47653/mcp","oauth":false}
     ```
-- **状态与限制**：`cad_mcp_status` 返回 `{supported,url,token,discoveryPath,diagnostics}`（token
-  仅给宿主 UI/插件读取，不写日志）；`cad_mcp_poll` 为 async + `spawn_blocking`（不阻塞 GTK 主线程），
-  超时/`cad_mcp_respond` 未知 id 均显式报错。`cad_mcp_*` 在 `SHELL_ONLY_COMMANDS` 与
-  `web-adapter` 里按名拒绝（Web 只读查看器不加载插件）。本轮只接线 Linux `native-below`；
-  Windows/macOS/Android 的 shell 命令存在但未启动监听（`supported:false`，
-  `unsupported-runtime: mcp`），运行时 **NOT VERIFIED**。未实现：stdio 传输（第三方 agent 需支持
-  Streamable HTTP）、MCP 请求取消/进度通知、resources/prompts 实体、多客户端独立 domain 状态
-  （同一进程共享一个 MCP domain 选择）。
+- **状态与限制**：`cad_mcp_status` 返回 `{supported,url,diagnostics}`；`cad_mcp_poll` 为 async +
+  `spawn_blocking`（不阻塞 GTK 主线程），超时/`cad_mcp_respond` 未知 id 均显式报错。
+  `cad_mcp_*` 在 `SHELL_ONLY_COMMANDS` 与 `web-adapter` 里按名拒绝（Web 只读查看器不加载插件）。
+  本轮只接线 Linux `native-below`；Windows/macOS/Android 的 shell 命令存在但未启动监听
+  （`supported:false`，`unsupported-runtime: mcp`），运行时 **NOT VERIFIED**。未实现：stdio 传输
+  （第三方 agent 需支持 Streamable HTTP）、MCP 请求取消/进度通知、resources/prompts 实体、
+  多客户端独立 domain 状态（同一进程共享一个 MCP domain 选择）。
 - **能力边界与证据**：工具集仍是 7 个：`select_domain`、`get_camera`、`set_camera`、
   `standard_view`、`capture_view`、`sql_query`、`run_js_script`；没有每 CAD 操作单独 MCP tool。
   自动测试与验证范围见 `docs/validation-ai-agent-mcp-2026-12-16.md`；真实 OpenCode/Codex 连接、

@@ -102,3 +102,21 @@
 
 **NOT RUN**：真实 GUI 设置页渲染；新增第三个插件目录的完整加载/构建链路（list manifest 会自动包含，但
 UI 插件加载器目前仍按打包路径加载已存在的 UI 插件）；其它载体运行时 **NOT VERIFIED**。
+
+
+## 6. 移除 token 与发现文件（2026-12-16）
+
+- 本地 MCP 端点改为**无 token、无发现文件**：仅绑定 `127.0.0.1`，默认
+  `http://127.0.0.1:47653/mcp`（`YACR_MCP_PORT` 覆盖，占用时回退临时端口并在
+  `cad_mcp_status.diagnostics` 记 `mcp.port_fallback`，设置页显示实际 URL）；仍拒绝浏览器
+  `Origin` 头（DNS rebinding 防护）。`McpStatusFrame` 改为 `{supported,url,diagnostics}`；
+  `cad-desktop-shell` 移除 uuid 依赖。
+- 插件设置页的 MCP 说明改为显示端点 URL 与无 token 的 Codex/OpenCode 配置片段，复制给其它
+  agent 即可；移除令牌导出/发现文件行。
+- 本轮重新运行：`cargo test -p cad-desktop-shell mcp:: --lib --locked`（6 passed，含无鉴权
+  通知 202、Origin 403、GET 405、DELETE 204、round-trip、无插件 unavailable、端口回退、shutdown）、
+  `cargo check -p app-linux --all-targets --locked`、`cd apps/desktop-ui && npm test`、
+  `cd plugins/ai-agent && npm run check`、插件构建与 `check-i18n.py`/`check-file-size.py`/
+  `check-file-naming.py`/`check-architecture.py`。
+- **NOT RUN**：真实 OpenCode/Codex 连接、真实 GUI 设置页渲染与屏幕截图；其它载体运行时
+  **NOT VERIFIED**。

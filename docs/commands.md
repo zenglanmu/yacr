@@ -481,14 +481,14 @@ the Web adapter.
 
 | Command | Arguments | Returns |
 |---|---|---|
-| `cad_mcp_status` | — | `{ supported, url, token, discoveryPath, diagnostics }` (`supported:false` with `unsupported-runtime: mcp` when no listener started) |
+| `cad_mcp_status` | — | `{ supported, url, diagnostics }` (`supported:false` with `unsupported-runtime: mcp` when no listener started) |
 | `cad_mcp_poll` | `{ waitMs?: number }` (default 20000, capped 30000) | `{ id: number, request: string }` or `null`; long-polls one JSON-RPC request; async + `spawn_blocking` |
 | `cad_mcp_respond` | `{ id: number, response: string }` | `{}`; rejects `mcp.invalid_response` / `mcp.unknown_request` |
 
-Discovery: `<config-dir>/mcp.json` (`0600` on Unix, `version`, `url`, `token`,
-`pid`; url `http://127.0.0.1:47653/mcp` by default, `YACR_MCP_PORT` overrides).
-Requests to `POST /mcp` require `Authorization: Bearer <token>`; browser
-`Origin` headers are refused `403`. Host-side protocol/transport tests live in
+No token and no discovery file: the listener is loopback-only at
+`http://127.0.0.1:47653/mcp` by default (`YACR_MCP_PORT` overrides; a busy port
+falls back to an ephemeral port and `cad_mcp_status.url` reports the actual
+endpoint). Browser `Origin` headers are refused `403`. Host-side protocol/transport tests live in
 `crates/cad-desktop-shell/src/mcp/tests.rs`; plugin MCP JSON-RPC contract tests
 are `apps/desktop-ui/test/agent-mcp.test.ts`; **NOT RUN**: real
 OpenCode/Codex connections and Windows/macOS/Android runtime.

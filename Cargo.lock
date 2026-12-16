@@ -965,7 +965,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "uuid",
 ]
 
 [[package]]

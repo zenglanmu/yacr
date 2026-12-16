@@ -31,4 +31,3 @@ cad-app.workspace = true
 cad-platform.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-uuid.workspace = true

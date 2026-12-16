@@ -1,8 +1,9 @@
 //! Minimal Streamable HTTP listener for the MCP bridge.
 //!
-//! One request per connection (`Connection: close`), loopback-bound, bearer
-//! authenticated, Origin-rejected. JSON-RPC is not interpreted beyond deciding
-//! request vs notification and extracting the request id for bridge failures.
+//! One request per connection (`Connection: close`), loopback-bound, no auth
+//! token, Origin-rejected (DNS rebinding). JSON-RPC is not interpreted beyond
+//! deciding request vs notification and extracting the request id for bridge
+//! failures.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -20,20 +21,15 @@ const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const BRIDGE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Spawn the accept loop on a background thread.
-pub(super) fn serve(
-    listener: TcpListener,
-    bridge: McpBridge,
-    token: String,
-    stop: Arc<AtomicBool>,
-) {
+pub(super) fn serve(listener: TcpListener, bridge: McpBridge, stop: Arc<AtomicBool>) {
     let _ = listener.set_nonblocking(true);
     std::thread::Builder::new()
         .name("yacr-mcp-http".to_string())
-        .spawn(move || accept_loop(listener, bridge, token, stop))
+        .spawn(move || accept_loop(listener, bridge, stop))
         .ok();
 }
 
-fn accept_loop(listener: TcpListener, bridge: McpBridge, token: String, stop: Arc<AtomicBool>) {
+fn accept_loop(listener: TcpListener, bridge: McpBridge, stop: Arc<AtomicBool>) {
     loop {
         if stop.load(Ordering::Relaxed) {
             return;
@@ -41,9 +37,8 @@ fn accept_loop(listener: TcpListener, bridge: McpBridge, token: String, stop: Ar
         match listener.accept() {
             Ok((stream, _)) => {
                 let bridge = bridge.clone();
-                let token = token.clone();
                 std::thread::spawn(move || {
-                    let _ = handle_connection(stream, &bridge, &token);
+                    let _ = handle_connection(stream, &bridge);
                 });
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -175,28 +170,7 @@ fn error_body(id: Value, code: i64, message: &str) -> Value {
     })
 }
 
-fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (a, b) in left.iter().zip(right.iter()) {
-        diff |= a ^ b;
-    }
-    diff == 0
-}
-
-fn authorized(headers: &std::collections::HashMap<String, String>, token: &str) -> bool {
-    let Some(value) = headers.get("authorization") else {
-        return false;
-    };
-    let Some(provided) = value.strip_prefix("Bearer ") else {
-        return false;
-    };
-    constant_time_eq(provided.trim().as_bytes(), token.as_bytes())
-}
-
-fn handle_connection(mut stream: TcpStream, bridge: &McpBridge, token: &str) -> Result<(), String> {
+fn handle_connection(mut stream: TcpStream, bridge: &McpBridge) -> Result<(), String> {
     let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
     let request = match read_request(&mut stream) {
         Ok(request) => request,
@@ -226,24 +200,6 @@ fn handle_connection(mut stream: TcpStream, bridge: &McpBridge, token: &str) -> 
             &mut stream,
             "404 Not Found",
             &error_body(Value::Null, -32004, "mcp.not_found: use /mcp"),
-        );
-        return Ok(());
-    }
-    if !authorized(&request.headers, token) {
-        write_response(
-            &mut stream,
-            "401 Unauthorized",
-            &[
-                ("Content-Type", "application/json"),
-                ("WWW-Authenticate", "Bearer"),
-            ],
-            serde_json::to_string(&error_body(
-                Value::Null,
-                -32001,
-                "mcp.unauthorized: missing or invalid bearer token",
-            ))
-            .unwrap_or_default()
-            .as_bytes(),
         );
         return Ok(());
     }
