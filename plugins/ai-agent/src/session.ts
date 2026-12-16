@@ -117,6 +117,9 @@ function titleFromText(text: string): string {
   return clean.length > 56 ? `${clean.slice(0, 55)}…` : clean;
 }
 
+/** Maximum model steps for one user turn (high enough for complex multi-script builds). */
+export const AGENT_MAX_STEPS = 128;
+
 /** One conversation/session. */
 export interface AgentConversation {
   readonly id: string;
@@ -361,7 +364,7 @@ export function createAgentConversation(options: {
         settings: currentSettings,
         context,
         signal,
-        maxSteps: 24,
+        maxSteps: AGENT_MAX_STEPS,
         beforeStep: () => {
           const current = ensureRegistry();
           context.systemPrompt = current.buildSystemPrompt();

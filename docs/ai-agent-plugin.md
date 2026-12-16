@@ -102,7 +102,7 @@
 - **引擎**：`plugins/ai-agent/src/pi-client.ts` 是唯一 import pi-ai 运行时的模块：使用
   `@earendil-works/pi-ai/models` + 懒加载的 `api/openai-completions.lazy`（插件单文件构建内联），
   一轮用户输入循环流式响应 → 校验工具参数 → 执行工具 → 回填 `toolResult`（可带 PNG image block）
-  → 直到模型不再请求工具（上限 24 步）；中止按钮用 `AbortController`，同时透过 `signal` 取消
+  → 直到模型不再请求工具（单轮上限 128 步，避免复杂建模被过早截断）；中止按钮用 `AbortController`，同时透过 `signal` 取消
   脚本 Worker 与工具轮询。
 - **工具执行与宿主交互**：仍在 `cad-driver.ts`（轮询 `cad_status` 直到可观察状态，检查
   `commandLog` error，用 `cad_outliner` 前后差集取新建 id）；脚本 API 只是包装既有工具 handler，
@@ -118,9 +118,13 @@
 - `cad` 脚本 API 与系统提示按已选 domain 生成：`cad2d` 暴露 2D 绘制/编辑/图层/读取/命令方法；
   `concept` 额外暴露 massing/presentation 方法；未选域时提示只描述两个域和选择规则，不暴露脚本
   API 签名。不支持的域方法不会出现在提示/对象中。
-- `cad.command` 强制复用宿主命令域归属镜像（`domains/command-ownership.ts` 与
-  `apps/desktop-ui/src/commands/command-domains.ts` 逐域集合相等的契约测试），并按宿主
-  `cad_commands` 词表（含 `cad_command_aliases` 别名解析）校验，跨域/未知命令显式拒绝。
+- **按域暴露工具清单**：选定 domain 后，系统提示只列出该域的 `cad` 脚本方法，`run_js_script`
+  构造的 `cad` 对象也只包含这些方法；跨域方法不存在，`cad.command` 也按域归属镜像拒绝。
+  只有 agent 明确需要完整目录时才在脚本里调用 `cad.listTools({ all: true })`，默认
+  `cad.listTools()` 只返回当前域清单。`cad.command` 强制复用宿主命令域归属镜像
+  （`domains/command-ownership.ts` 与 `apps/desktop-ui/src/commands/command-domains.ts` 逐域集合
+  相等的契约测试），并按 `cad_commands` 词表（含 `cad_command_aliases` 别名解析）校验，跨域/
+  未知命令显式拒绝。
 - **聊天工具形态**：模型选择下拉框、domain 状态 chip、历史会话面板（搜索/打开/删除/新建）、
   用户消息编辑重发（截断该条之后的消息与 pi-ai context）、图片附件、停止生成、工具调用卡片与
   截图预览。会话标题在首个用户消息时自动生成。

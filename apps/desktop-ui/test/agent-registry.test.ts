@@ -85,6 +85,9 @@ test('the system prompt documents the cad script API per domain instead of per-o
   assert.match(cadPrompt, /cad\.drawRectangle/);
   assert.match(cadPrompt, /cad\.createLayer/);
   assert.match(cadPrompt, /cad\.inspectScene/);
+  assert.match(cadPrompt, /exposed for cad2d \(only these methods are callable\)/);
+  assert.match(cadPrompt, /cad\.listTools\(\{ all: true \}\)/);
+  assert.match(cadPrompt, /`cad\.listTools\(\)` returns just the current domain/);
   assert.equal(cadPrompt.includes('cad.createBoxMass'), false);
   assert.equal(cadPrompt.includes('list_tool_packs'), false);
 

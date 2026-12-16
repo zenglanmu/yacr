@@ -8,6 +8,8 @@ import { runAgentScript } from '../../../plugins/ai-agent/src/script-runner.ts';
 import { createAgentRegistry } from '../../../plugins/ai-agent/src/registry.ts';
 import { createAgentScriptApi } from '../../../plugins/ai-agent/src/script-api.ts';
 import { agentDomainDefinition } from '../../../plugins/ai-agent/src/registry.ts';
+import { CAD2D_DOMAIN } from '../../../plugins/ai-agent/src/domains/cad2d.ts';
+import { CONCEPT_DOMAIN } from '../../../plugins/ai-agent/src/domains/concept.ts';
 
 class FakeWorker {
   constructor() {
@@ -184,6 +186,35 @@ test('sql_query caps result rows before sending them to the model', async () => 
   const payload = JSON.parse(result.text);
   assert.equal(payload.truncated, true);
   assert.equal(payload.results[0].rows.length, 500);
+});
+
+test('each domain script API exposes only its own tools; listTools reveals all only on request', async () => {
+  const context = { domain: 'cad2d', invoke: async () => { throw new Error('unexpected invoke'); }, state: { loadedPacks: new Set(), loadedSkills: new Set() } };
+  const cad2d = createAgentScriptApi(context, CAD2D_DOMAIN, { commands: null, apiOperations: null });
+  assert.equal(typeof cad2d.drawRectangle, 'function');
+  assert.equal('createBoxMass' in cad2d, false, 'concept-only method is absent from cad2d');
+
+  const local = await cad2d.listTools({});
+  assert.equal(local.scope, 'domain');
+  assert.equal(local.domain, 'cad2d');
+  assert.ok(local.tools.some(tool => tool.name === 'cad.drawRectangle'));
+  assert.equal(local.tools.some(tool => tool.name === 'cad.createBoxMass'), false);
+
+  const all = await cad2d.listTools({ all: true });
+  assert.equal(all.scope, 'all');
+  assert.deepEqual(all.domains.map(domain => domain.domain), ['cad2d', 'concept']);
+  const concept = all.domains.find(domain => domain.domain === 'concept');
+  assert.ok(concept.tools.some(tool => tool.name === 'cad.createBoxMass'));
+  assert.ok(concept.tools.some(tool => tool.name === 'cad.paintEntities'));
+
+  const conceptApi = createAgentScriptApi({ ...context, domain: 'concept' }, CONCEPT_DOMAIN, { commands: null, apiOperations: null });
+  assert.equal(typeof conceptApi.createBoxMass, 'function');
+  const conceptLocal = await conceptApi.listTools();
+  assert.equal(conceptLocal.scope, 'domain');
+  assert.equal(conceptLocal.domain, 'concept');
+  assert.ok(conceptLocal.tools.some(tool => tool.name === 'cad.createBoxMass'));
+
+  await assert.rejects(cad2d.listTools({ all: 'yes' }), /agent\.invalid_args: all must be a boolean/);
 });
 
 test('cad.command enforces the domain ownership and host vocabulary rules', async () => {

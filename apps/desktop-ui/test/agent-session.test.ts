@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createAgentConversation } from '../../../plugins/ai-agent/src/session.ts';
+import { AGENT_MAX_STEPS, createAgentConversation } from '../../../plugins/ai-agent/src/session.ts';
 import { parseAgentPluginConfig, serializeAgentPluginConfig, upsertAgentSession, emptyAgentPluginConfig } from '../../../plugins/ai-agent/src/config.ts';
 
 const SETTINGS = {
@@ -119,4 +119,22 @@ test('send persists messages and editAndResend truncates context from the edited
   assert.equal(users.length, 1, 'edited message replaces the old branch');
   assert.equal(users[0].content, 'edited');
   assert.ok(persisted.length >= 4);
+});
+
+
+test('a long-running complex build gets a high step ceiling instead of the old 24-step cutoff', async () => {
+  assert.ok(AGENT_MAX_STEPS >= 128);
+  let received = null;
+  const conversation = createAgentConversation({
+    id: 'session-long-build',
+    invoke: async () => { throw new Error('unexpected invoke'); },
+    capabilities,
+    settings: SETTINGS,
+    turnRunner: async function* turn(options) {
+      received = options.maxSteps;
+      yield { type: 'done', steps: 1, message: {} };
+    },
+  });
+  await conversation.send('build a complex bridge');
+  assert.equal(received, AGENT_MAX_STEPS);
 });

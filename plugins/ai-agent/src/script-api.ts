@@ -8,6 +8,8 @@
 // method still goes through the same `CadDriver`/host wire calls.
 
 import { driverFor } from './domains/primitives.ts';
+import { CAD2D_DOMAIN } from './domains/cad2d.ts';
+import { CONCEPT_DOMAIN } from './domains/concept.ts';
 import { commandAllowedInDomain, type CommandAliasMap } from './domains/command-ownership.ts';
 import { argsObject } from './domains/schema.ts';
 import type {
@@ -39,6 +41,21 @@ const INSPECT_SCENE_INFO: ScriptMethodInfo = {
     type: 'object',
     properties: {
       entityLimit: { type: 'integer', minimum: 1, maximum: 1024, description: 'Max outliner rows (default 120).' },
+    },
+    additionalProperties: false,
+  },
+};
+
+const LIST_TOOLS_INFO: ScriptMethodInfo = {
+  name: 'listTools',
+  description: 'List the script API methods exposed for the active domain (the same list the prompt shows). Pass { all: true } only when you explicitly need the complete cross-domain catalog.',
+  parameters: {
+    type: 'object',
+    properties: {
+      all: {
+        type: 'boolean',
+        description: 'Return every supported domain tool list instead of only the active domain.',
+      },
     },
     additionalProperties: false,
   },
@@ -183,6 +200,22 @@ function shortDescription(description: string): string {
   return first.length > 240 ? `${first.slice(0, 237)}...` : first;
 }
 
+function toolCatalog(domain: AgentDomainDefinition): {
+  readonly domain: string;
+  readonly title: string;
+  readonly tools: readonly { readonly name: string; readonly signature: string; readonly description: string }[];
+} {
+  return {
+    domain: domain.id,
+    title: domain.title,
+    tools: agentScriptMethodInfos(domain).map(info => ({
+      name: `cad.${info.name}`,
+      signature: schemaType(info.parameters),
+      description: shortDescription(info.description),
+    })),
+  };
+}
+
 /** Compact API reference for one application domain. */
 export function describeAgentScriptApi(domain: AgentDomainDefinition): string {
   return agentScriptMethodInfos(domain)
@@ -219,6 +252,22 @@ export function createAgentScriptApi(
       return await spec.run(context);
     };
   }
+  api['listTools'] = async (...args: unknown[]) => {
+    if (args.length > 1) throw new Error('agent.invalid_args: cad.listTools accepts one options object');
+    const input = argsObject(args[0] ?? {});
+    const all = input['all'];
+    if (all !== undefined && typeof all !== 'boolean') {
+      throw new Error('agent.invalid_args: all must be a boolean');
+    }
+    if (all === true) {
+      return {
+        scope: 'all',
+        domains: [toolCatalog(CAD2D_DOMAIN), toolCatalog(CONCEPT_DOMAIN)],
+      };
+    }
+    const catalog = toolCatalog(domain);
+    return { scope: 'domain', ...catalog };
+  };
   {
     const tool = CORE_PACK.tools.find(entry => entry.name === 'inspect_scene');
     api['inspectScene'] = async (...args: unknown[]) => {

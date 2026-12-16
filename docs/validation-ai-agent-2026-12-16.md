@@ -9,7 +9,7 @@
 
 | 命令 | 结果 |
 |---|---|
-| `cd apps/desktop-ui && npm test` | PASS（2558 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts`、`agent-plugin.test.ts`、`agent-script.test.ts`） |
+| `cd apps/desktop-ui && npm test` | PASS（2560 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts`、`agent-plugin.test.ts`、`agent-script.test.ts`） |
 | `cargo test -p cad-platform plugins:: --locked` | PASS（8 passed；含 config 原子读写、`config.json` 仅配置目录不进入安装插件扫描） |
 | `cargo test -p cad-desktop-shell plugins::tests --locked` | PASS（9 passed；含 `cad_plugin_config_read/write` 往返、`0600` 权限、超限/非法 id、`dom-canvas` 与无 store 拒绝） |
 | `cargo test -p app-linux --locked --lib every_plugin_command_is_host_owned_and_routed_on_both_carriers` | PASS（7 个插件命令在 Linux 双载体路由、不进入 `COMMAND_NAMES`/`WIRE_COMMAND_NAMES`） |
@@ -29,7 +29,8 @@
   upsert/remove、宿主+插件源码无硬编码模型路由与旧 localStorage 键、插件配置命令在 shell-only
   路由表中、Tauri CSP 包含 `https: http:`；
 - `agent-session.test.ts`：会话恢复/持久化回调、会话内 domain 选择、`editAndResend` 截断 UI 与
-  pi-ai context 后重发（离线 fake turn runner，无网络）；
+  pi-ai context 后重发、单轮 128 步上限（避免复杂建模在 24 步被截断）（离线 fake turn runner，
+  无网络）；
 - `agent-registry.test.ts` / `agent-cad-tools.test.ts` / `agent-pi-client.test.ts`：模型可调用工具为
   `select_domain` + 相机/截图 + `sql_query` + `run_js_script`；未选域时先引导用户确定域、不读取
   宿主 UI 域；按域脚本 API 文档；`cad` 包装后的绘制/概念捕获链；pi-ai 工具回路（离线 faux provider）；
