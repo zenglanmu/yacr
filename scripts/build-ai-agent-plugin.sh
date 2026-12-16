@@ -18,6 +18,7 @@ src="$plugin_dir/src/index.ts"
 css="$plugin_dir/src/agent.css"
 if [[ ! -f "$src" ]]; then
   echo "ai-agent plugin source missing at $src" >&2
+  echo "initialize the submodule: git submodule update --init --recursive" >&2
   exit 1
 fi
 if [[ ! -f "$css" ]]; then

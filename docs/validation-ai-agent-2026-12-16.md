@@ -87,3 +87,24 @@
     一个尾部 `#[cfg(test)]` 直接失败；本轮确认中英文目录键集/占位符一致且新增插件文案无硬编码 CJK。
   - `cargo test -p cad-desktop-shell --locked` 的 `wire_goldens.rs` 夹具缺失
     `dynMode`/`dynamicPrompt`（继承自此前记录），本轮未改夹具。
+
+## 4. 独立仓库 + submodule 迁移（2026-12-16 晚）
+
+AI Agent 源码从主仓库移出到独立仓库 `zenglanmu/ai-agent-ts`
+（<https://github.com/zenglanmu/ai-agent-ts>，初始提交 `60296bc`），主仓库以 git submodule
+`plugins/ai-agent` 引用（与 `plugins/tch` ↔ `tangent-ts` 相同模式）；仓库内容为 `src/`、
+`build.mjs`、`tsconfig.json`、`package.json`、`package-lock.json`、`README.md`、`LICENSE`
+与 `.gitignore`，主仓库契约测试仍在 `apps/desktop-ui/test/` 并通过相对路径读取子模块源码。
+
+本轮重新运行：
+
+| 命令 | 结果 |
+|---|---|
+| `cd apps/desktop-ui && npm test` | PASS（2560 passed；含 `plugins/ai-agent/tsconfig.json` 类型检查与 `agent-*.test.ts`） |
+| `bash scripts/build-ai-agent-plugin.sh` | PASS（单文件 bundle，`dist` 由子模块 `.gitignore` 忽略） |
+| `cd apps/desktop-ui && npm run build` | PASS（产出 `dist/plugins/ai-agent.js` + `.css`） |
+| `python3 scripts/check-file-size.py` / `check-file-naming.py` / `check-architecture.py` | PASS |
+| `python3 scripts/test-pre-push-submodules.py` / `test-package-linux-release.py` | PASS（7 / 23 tests） |
+| 独立仓库 `npm run check`（`tsc --noEmit` + `build.mjs`） | PASS；本轮以 symlink 到 `apps/desktop-ui/node_modules` 运行 |
+| 独立仓库 `npm ci` 全新安装 + `npm run check` | **NOT RUN** |
+| 推送 / CI checkout 验证 | **NOT RUN**（本地提交；pre-push 钩子要求 `ai-agent-ts` 远端已含 gitlink `60296bc`，该提交已推送到远端 `main`） |

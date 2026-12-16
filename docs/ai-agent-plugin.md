@@ -1,11 +1,13 @@
 # AI Agent 插件（pi-ai）
 
-状态：**插件式实现（2026-12-16）**。AI Agent 是一个独立构建的 UI 插件（`plugins/ai-agent` →
-`public/plugins/ai-agent.js` + `ai-agent.css`），与天正厂商插件相同的打包/加载方式：源码在
-`plugins/`，rolldown 产出单一 ES module，宿主以 `<script type="module">` 注入并通过稳定全局注册；
-`apps/desktop-ui` 只保留通用 UI 插件宿主与侧栏槽位，不 import Agent 实现源码。模型配置不写进源码
-或打包产物，只保存在插件自己的配置文件（运行时由宿主写入
-`<config-dir>/plugins/ai-agent/config.json`）。
+状态：**插件式实现（2026-12-16）**。AI Agent 是一个独立仓库 + 独立构建的 UI 插件：源码在
+`plugins/ai-agent`（git submodule → `ai-agent-ts`，<https://github.com/zenglanmu/ai-agent-ts>，
+与天正插件 `plugins/tch` ↔ `tangent-ts` 相同模式），构建为 `public/plugins/ai-agent.js` +
+`ai-agent.css`。rolldown 产出单一 ES module，宿主以 `<script type="module">` 注入并通过稳定全局
+注册；`apps/desktop-ui` 只保留通用 UI 插件宿主与侧栏槽位，不 import Agent 实现源码。模型配置不写进
+插件源码或打包产物，只保存在插件自己的配置文件（运行时由宿主写入
+`<config-dir>/plugins/ai-agent/config.json`）。克隆主仓库后需
+`git submodule update --init --recursive`。
 
 > 这不是产品验收。本轮验证与证据边界见
 > [`docs/validation-ai-agent-2026-12-16.md`](validation-ai-agent-2026-12-16.md)；
@@ -13,9 +15,12 @@
 
 ## 1. 插件形态与加载
 
-- **源码/构建**：`plugins/ai-agent/src/`（TypeScript/TSX + pi-ai）。
-  `scripts/build-ai-agent-plugin.sh` 调 `plugins/ai-agent/build.mjs`（rolldown，`codeSplitting:false`）
-  产出 `plugins/ai-agent/dist/index.js`，再复制到
+- **源码/构建**：独立仓库 `ai-agent-ts`（子模块 `plugins/ai-agent`）的 `src/`
+  （TypeScript/TSX + pi-ai）；仓库自有 `package.json`/`package-lock.json`/`README.md`，可独立
+  `npm ci && npm run check`。`scripts/build-ai-agent-plugin.sh` 调
+  `plugins/ai-agent/build.mjs`（rolldown，`codeSplitting:false`，依赖优先取插件自己的
+  `node_modules`、缺失时回退 `apps/desktop-ui/node_modules`）产出
+  `plugins/ai-agent/dist/index.js`，再复制到
   `apps/desktop-ui/public/plugins/ai-agent.js`，CSS 复制到同目录 `ai-agent.css`；生成物均被
   `.gitignore` 忽略。`npm run build:plugins` 同时构建 `tch` 与 `ai-agent`，因此桌面/Web/Android/iOS
   的 Vite 产物都内含插件文件。
@@ -149,7 +154,7 @@
 | `plugins/ai-agent/src/script-tool.ts` | `run_js_script` 工具定义与结果格式化 |
 | `plugins/ai-agent/src/sql-tool.ts` | `sql_query` 工具定义、绑定校验与 500 行/64 KiB 边界 |
 | `plugins/ai-agent/src/AgentSidebar.tsx` / `AgentChat.tsx` / `AgentHistory.tsx` / `AgentSettings.tsx` / `agent.css` | 插件 React 侧栏、聊天/编辑、历史会话、多 provider 设置与样式 |
-| `plugins/ai-agent/build.mjs`、`tsconfig.json` | rolldown 单文件构建配置与插件类型检查 |
+| `plugins/ai-agent/build.mjs`、`tsconfig.json`、`package.json` | rolldown 单文件构建配置、插件类型检查与独立仓库依赖声明（子模块 `ai-agent-ts`） |
 | `scripts/build-ai-agent-plugin.sh` | 构建 + 复制到 `public/plugins/` + 禁止旧 localStorage 配置键标记 |
 | `apps/desktop-ui/src/plugins/ui-plugins.ts`、`shared-react.ts` | 通用 UI 插件 loader、侧栏贡献 store、React 单实例桥、配置 wire 解析 |
 | `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*` |

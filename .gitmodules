@@ -1,3 +1,6 @@
 [submodule "plugins/tch"]
 	path = plugins/tch
 	url = https://github.com/zenglanmu/tangent-ts.git
+[submodule "plugins/ai-agent"]
+	path = plugins/ai-agent
+	url = https://github.com/zenglanmu/ai-agent-ts.git

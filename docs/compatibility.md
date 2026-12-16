@@ -1529,7 +1529,8 @@ Windows/macOS/Android 真机运行、真实 GUI/浏览器、GPU/像素均 **NOT 
 
 ### AI Agent UI 插件（2026-12-16，插件式）
 
-AI Agent 是独立构建的 UI 插件（`plugins/ai-agent` → `public/plugins/ai-agent.js` +
+AI Agent 是独立仓库 + git submodule 的 UI 插件（`plugins/ai-agent` ← `ai-agent-ts`，
+<https://github.com/zenglanmu/ai-agent-ts>，构建为 `public/plugins/ai-agent.js` +
 `ai-agent.css`），由宿主 `ui-plugins.ts` 以稳定全局 / ABI v1 注入并注册侧栏贡献；模型配置只在
 运行时写入 `<config-dir>/plugins/<id>/config.json`（`cad_plugin_config_read/write`，`0600`），
 源码与打包产物不含模型配置。模型可调用工具只有镜头/视角截图（`get_camera`/`set_camera`/

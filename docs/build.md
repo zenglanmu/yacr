@@ -4,9 +4,10 @@
 `$HOME/.cargo/bin`。
 
 `plugins/tch` 是天正插件（`tangent-ts`，<https://github.com/zenglanmu/tangent-ts>）的 git
-submodule；克隆后先 `git submodule update --init --recursive`。缺少插件源码时
-`scripts/build-vendor-plugin.sh` 与各打包脚本会显式失败，不会产出不含 `plugins/tch.js` 的
-bundle。
+submodule；`plugins/ai-agent` 是 AI Agent UI 插件（`ai-agent-ts`，
+<https://github.com/zenglanmu/ai-agent-ts>）的 git submodule。克隆后先
+`git submodule update --init --recursive`。缺少插件源码时 `scripts/build-vendor-plugin.sh`、
+`scripts/build-ai-agent-plugin.sh` 与各打包脚本会显式失败，不会产出不含插件 bundle 的产物。
 
 > **2026-10-16 迁移状态（2026-10-23 增补）**：桌面 UI 已迁移为 **React + Tauri 原生宿主**
 > （`apps/app-linux`，二进制 `yacr`）。旧 UI crate 与所有旧 UI 工具包依赖已删除；迁移时 macOS/Android/Web
