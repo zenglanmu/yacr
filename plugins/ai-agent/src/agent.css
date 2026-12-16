@@ -20,7 +20,7 @@
 /* When the agent sidebar is the rightmost column it reserves the navigation
    rail's overlay column itself; the concept right tray (if present) no longer
    needs its own reserve and shrinks to its content width. */
-.workspace--agent-open .concept-tray:not(.concept-tray--left) {
+.workspace--plugin-sidebar-open .concept-tray:not(.concept-tray--left) {
   flex: 0 0 286px;
   width: 286px;
   padding-right: 0;
@@ -699,7 +699,7 @@
   box-shadow: 0 0 28px rgba(0, 0, 0, .45);
 }
 
-:root[data-layout="mobile"] .workspace--agent-open .concept-tray:not(.concept-tray--left) {
+:root[data-layout="mobile"] .workspace--plugin-sidebar-open .concept-tray:not(.concept-tray--left) {
   flex: 0 0 286px;
   width: 286px;
 }

@@ -14,9 +14,9 @@ import {
   createAgentRegistry,
   createAgentToolState,
   isAgentDomain,
-} from '../src/agent/registry.ts';
-import { CORE_PACK, UNIVERSAL_TOOL_NAMES } from '../src/agent/universal-tools.ts';
-import { DRAWING_TOOLS } from '../src/agent/domains/primitives.ts';
+} from '../../../plugins/ai-agent/src/registry.ts';
+import { CORE_PACK, UNIVERSAL_TOOL_NAMES } from '../../../plugins/ai-agent/src/universal-tools.ts';
+import { DRAWING_TOOLS } from '../../../plugins/ai-agent/src/domains/primitives.ts';
 
 function contextFor(registry) {
   return {

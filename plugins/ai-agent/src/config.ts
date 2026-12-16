@@ -1,15 +1,13 @@
-// Model settings: storage, validation, and the mapping from dsh's active route.
+// Model settings: plugin config file shape, validation, and the mapping from
+// dsh's active route.
 //
 // There is deliberately no compiled-in provider, base URL, model id or API key.
-// A fresh install discovers the local dsh configuration through the native shell
-// command and saves the chosen route here; a carrier without that command (or a
-// machine without dsh) leaves the form empty for explicit manual entry.
-//
-// Storage is localStorage only, guarded like the theme/locale caches: a locked
-// WebView storage is a no-op, never a crash. The API key never reaches a log or
-// a UI label; it is a password input and the redacted route list.
+// The chosen route is stored in this plugin's config file
+// (`<config-dir>/plugins/ai-agent/config.json`), read/written by the host's
+// `cad_plugin_config_*` commands. The API key never reaches a log or a UI label;
+// it is a password input and the redacted route list.
 
-import type { Invoke } from '../host/invoke.ts';
+import type { AgentInvoke } from './types.ts';
 import type {
   AgentApi,
   AgentModelSettings,
@@ -19,8 +17,8 @@ import type {
   DshProvider,
 } from './types.ts';
 
-/** localStorage key for the chosen route. */
-export const AGENT_SETTINGS_KEY = 'yacr.agent.settings';
+/** Version of the plugin's model config file. */
+export const AGENT_PLUGIN_CONFIG_VERSION = 1;
 
 /** The shell-only command that reads local dsh's active model configuration. */
 export const AGENT_DSH_CONFIG_COMMAND = 'cad_ai_agent_dsh_config';
@@ -31,13 +29,6 @@ export const DEFAULT_MAX_TOKENS = 16384;
 
 /** The only wire protocol this build drives through pi-ai. */
 export const SUPPORTED_AGENT_API: AgentApi = 'openai-completions';
-
-/** Any storage-like object (localStorage or a test double). */
-export interface AgentKeyValueStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -139,49 +130,29 @@ export function validateAgentSettings(value: unknown): AgentSettingsValidation {
   };
 }
 
-/** The WebView's localStorage, or `null` when blocked/absent. */
-function defaultStorage(): AgentKeyValueStorage | null {
-  if (typeof window === 'undefined') return null;
+/** Serialize one route into the plugin config file JSON. */
+export function serializeAgentPluginConfig(settings: AgentModelSettings): string {
+  return JSON.stringify({
+    version: AGENT_PLUGIN_CONFIG_VERSION,
+    model: settings,
+  }, null, 2);
+}
+
+/**
+ * Parse the plugin config file. Absent, malformed or wrong-version content is
+ * `null` (the settings form asks for explicit entry), never a guessed route.
+ */
+export function parseAgentPluginConfig(content: string | null): AgentModelSettings | null {
+  if (content === null || content.trim() === '') return null;
+  let parsed: unknown;
   try {
-    return window.localStorage;
+    parsed = JSON.parse(content);
   } catch {
     return null;
   }
-}
-
-/** Load the saved route; absent/unreadable/invalid is `null`, never a guess. */
-export function loadStoredAgentSettings(
-  storage: AgentKeyValueStorage | null = defaultStorage(),
-): AgentModelSettings | null {
-  if (storage === null) return null;
-  try {
-    const raw = storage.getItem(AGENT_SETTINGS_KEY);
-    if (raw === null) return null;
-    const parsed: unknown = JSON.parse(raw);
-    const checked = validateAgentSettings(parsed);
-    return checked.ok ? checked.settings : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Persist one route to the WebView's localStorage. */
-export function persistAgentSettings(settings: AgentModelSettings): boolean {
-  return saveStoredAgentSettings(defaultStorage(), settings);
-}
-
-/** Persist one route. A failed write is reported, never silently claimed. */
-export function saveStoredAgentSettings(
-  storage: AgentKeyValueStorage | null,
-  settings: AgentModelSettings,
-): boolean {
-  if (storage === null) return false;
-  try {
-    storage.setItem(AGENT_SETTINGS_KEY, JSON.stringify(settings));
-    return true;
-  } catch {
-    return false;
-  }
+  if (!isRecord(parsed) || parsed['version'] !== AGENT_PLUGIN_CONFIG_VERSION) return null;
+  const checked = validateAgentSettings(parsed['model']);
+  return checked.ok ? checked.settings : null;
 }
 
 function parseModel(value: unknown): DshModel | null {
@@ -295,7 +266,7 @@ export function activeSettingsFromDsh(dsh: DshConfig): AgentModelSettings | null
 }
 
 /** Ask the native shell for local dsh's active route. */
-export async function discoverDshConfig(invoke: Invoke): Promise<DshConfig> {
+export async function discoverDshConfig(invoke: AgentInvoke): Promise<DshConfig> {
   const raw = await invoke(AGENT_DSH_CONFIG_COMMAND);
   return parseDshConfig(raw);
 }

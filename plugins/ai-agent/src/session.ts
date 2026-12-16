@@ -5,7 +5,7 @@
 // React (`useSyncExternalStore`). React never touches pi-ai directly.
 
 import type { Context, Message, Tool } from '@earendil-works/pi-ai';
-import type { Invoke } from '../host/invoke.ts';
+import type { AgentInvoke } from './types.ts';
 import { createAgentRegistry } from './registry.ts';
 import type { AgentRegistry } from './registry.ts';
 import { runPiAgentTurn, imageBlock } from './pi-client.ts';
@@ -47,9 +47,10 @@ export interface AgentConversationSnapshot {
 export interface AgentHostCapabilitiesInput {
   readonly commands: readonly string[] | null;
   readonly apiOperations: readonly string[] | null;
+  readonly aliases?: ReadonlyMap<string, string>;
 }
 
-async function readStringArray(invoke: Invoke, command: string): Promise<readonly string[] | null> {
+async function readStringArray(invoke: AgentInvoke, command: string): Promise<readonly string[] | null> {
   try {
     const raw = await invoke<unknown>(command);
     if (!Array.isArray(raw)) return null;
@@ -59,7 +60,26 @@ async function readStringArray(invoke: Invoke, command: string): Promise<readonl
   }
 }
 
-async function readApiOperations(invoke: Invoke): Promise<readonly string[] | null> {
+async function readCommandAliases(invoke: AgentInvoke): Promise<ReadonlyMap<string, string>> {
+  try {
+    const raw = await invoke<unknown>('cad_command_aliases');
+    if (!Array.isArray(raw)) return new Map();
+    const aliases = new Map<string, string>();
+    for (const item of raw) {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
+      const entry = item as Record<string, unknown>;
+      if (typeof entry['alias'] !== 'string' || typeof entry['command'] !== 'string') continue;
+      const alias = entry['alias'].trim().toUpperCase();
+      const command = entry['command'].trim().toUpperCase();
+      if (alias !== '' && command !== '' && !aliases.has(alias)) aliases.set(alias, command);
+    }
+    return aliases;
+  } catch {
+    return new Map();
+  }
+}
+
+async function readApiOperations(invoke: AgentInvoke): Promise<readonly string[] | null> {
   try {
     const raw = await invoke<Record<string, unknown>>('cad_api_status');
     if (!raw || !Array.isArray(raw['operations'])) return null;
@@ -79,12 +99,13 @@ async function readApiOperations(invoke: Invoke): Promise<readonly string[] | nu
 }
 
 /** Read the host's command/API capabilities once for registry assembly. */
-export async function discoverAgentCapabilities(invoke: Invoke): Promise<AgentHostCapabilitiesInput> {
-  const [commands, apiOperations] = await Promise.all([
+export async function discoverAgentCapabilities(invoke: AgentInvoke): Promise<AgentHostCapabilitiesInput> {
+  const [commands, apiOperations, aliases] = await Promise.all([
     readStringArray(invoke, 'cad_commands'),
     readApiOperations(invoke),
+    readCommandAliases(invoke),
   ]);
-  return { commands, apiOperations };
+  return { commands, apiOperations, aliases };
 }
 
 function modelLabel(settings: AgentModelSettings | null): string | null {
@@ -141,7 +162,7 @@ function replaceItem(
 /** Create one conversation for `domain`. */
 export function createAgentConversation(options: {
   readonly domain: AgentDomainId;
-  readonly invoke: Invoke;
+  readonly invoke: AgentInvoke;
   readonly capabilities?: AgentHostCapabilitiesInput;
   readonly settings?: AgentModelSettings | null;
 }): AgentConversation {

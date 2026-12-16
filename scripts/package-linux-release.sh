@@ -161,6 +161,10 @@ echo "==> building the React frontend (${UI_DIR})"
 [ -f "${UI_DIR}/dist/index.html" ] || die "${UI_DIR}/dist/index.html missing after 'npm run build'"
 [ -s "${UI_DIR}/dist/plugins/tch.js" ] \
     || die "${UI_DIR}/dist/plugins/tch.js missing after 'npm run build'; the Tianzheng vendor plugin would not be embedded (is the plugins/tch submodule initialized?)"
+[ -s "${UI_DIR}/dist/plugins/ai-agent.js" ] \
+    || die "${UI_DIR}/dist/plugins/ai-agent.js missing after 'npm run build'; the AI agent plugin would not be embedded"
+[ -s "${UI_DIR}/dist/plugins/ai-agent.css" ] \
+    || die "${UI_DIR}/dist/plugins/ai-agent.css missing after 'npm run build'; the AI agent plugin stylesheet would not be embedded"
 
 # --- 3. release binary -----------------------------------------------------
 # `tauri/custom-protocol` embeds ui/dist; a plain release build embeds the dev

@@ -121,7 +121,7 @@ export function createAgentRegistry(
     packs.push(filtered);
   };
   for (const pack of domain.packs) pushPack(pack);
-  const generated = createCommandPack(domainId, capabilities.commands);
+  const generated = createCommandPack(domainId, capabilities.commands, capabilities.aliases);
   if (generated !== null) pushPack(generated);
 
   const skills = domain.skills.filter(skill => skillAvailable(skill, commands));

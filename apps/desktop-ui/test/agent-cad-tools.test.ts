@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createAgentRegistry } from '../src/agent/registry.ts';
-import { createAgentToolState } from '../src/agent/registry.ts';
+import { createAgentRegistry } from '../../../plugins/ai-agent/src/registry.ts';
+import { createAgentToolState } from '../../../plugins/ai-agent/src/registry.ts';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));

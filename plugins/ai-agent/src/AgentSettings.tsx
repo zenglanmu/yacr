@@ -5,7 +5,7 @@
 // discovered route; choosing one fills the fields, which remain editable.
 
 import React, { useMemo, useState } from 'react';
-import { useI18n } from '../context.ts';
+import { useAgentHost } from './host.tsx';
 import {
   activeSettingsFromDsh,
   discoverDshConfig,
@@ -15,10 +15,10 @@ import {
 } from './config.ts';
 import type { AgentSettingsError } from './config.ts';
 import type { AgentRouteOption, AgentModelSettings, DshConfig } from './types.ts';
-import type { Invoke } from '../host/invoke.ts';
+import type { AgentInvoke } from './types.ts';
 
 export interface AgentSettingsProps {
-  readonly invoke: Invoke;
+  readonly invoke: AgentInvoke;
   readonly settings: AgentModelSettings | null;
   readonly onSave: (settings: AgentModelSettings) => void;
   readonly onCancel: () => void;
@@ -53,7 +53,7 @@ function routeValue(route: AgentRouteOption): string {
 }
 
 export function AgentSettings({ invoke, settings, onSave, onCancel }: AgentSettingsProps) {
-  const { t } = useI18n();
+  const { t } = useAgentHost();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(settings));
   const [routes, setRoutes] = useState<readonly AgentRouteOption[]>([]);
   const [source, setSource] = useState('');

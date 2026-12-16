@@ -62,8 +62,8 @@ import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
-import { AgentSidebar } from '../agent/AgentSidebar.tsx';
-import { useAgentPanelOpen } from '../agent/panel.ts';
+import { PluginSidebar } from './PluginSidebar.tsx';
+import { useActiveSidebarId } from '../plugins/ui-plugins.ts';
 
 export function Workspace() {
   const { t } = useI18n();
@@ -145,7 +145,7 @@ export function Workspace() {
   // slot renders `null` either way, so the value is inert for drafting/the
   // placeholder.
   const renderedDomainId = useRenderedDomain(shell.status);
-  const agentOpen = useAgentPanelOpen();
+  const activeSidebar = useActiveSidebarId();
   // A tool whose parameter set no longer fits the 26px status strip (three or
   // more rows: HATCH's ten fill settings, ARRAYRECT's four, MOVE's three, …) uses
   // this contextual panel instead. It exists exactly while that capture is
@@ -156,7 +156,7 @@ export function Workspace() {
   const traySide = DOMAIN_PROFILES[renderedDomainId].traySide;
   const slotsDesktop = !shell.mobile;
   return (
-    <div className={['region region--workspace workspace app-region', agentOpen && !viewer ? 'workspace--agent-open' : ''].filter(Boolean).join(' ')}>
+    <div className={['region region--workspace workspace app-region', activeSidebar !== null && !viewer ? 'workspace--plugin-sidebar-open' : ''].filter(Boolean).join(' ')}>
       <div className={['workspace__left', leftOpen ? 'is-open' : ''].filter(Boolean).join(' ')}>
         {showStart ? <StartPanel /> : null}
       </div>
@@ -267,7 +267,7 @@ export function Workspace() {
         </div>
       </div>
       {slotsDesktop && !viewer && traySide === 'right' ? <DomainTray side="right" /> : null}
-      {!viewer && agentOpen ? <AgentSidebar /> : null}
+      {!viewer && activeSidebar !== null ? <PluginSidebar /> : null}
       {/* The compact BIM sheet: the same panel as a bottom sheet, because the
           compact layout hides `.palette-layer`. Its backdrop is a real button
           (a press closes the sheet) and the panel owns Escape while focused. */}

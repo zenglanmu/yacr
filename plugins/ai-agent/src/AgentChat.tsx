@@ -1,10 +1,9 @@
 // Chat transcript, tool cards, image attachments and composer for one domain.
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useI18n } from '../context.ts';
+import { useAgentHost } from './host.tsx';
 import type { AgentConversation, AgentConversationSnapshot, UiChatItem, UiToolCall } from './session.ts';
-import type { AgentImage, AgentModelSettings } from './types.ts';
-import type { Translator } from '../i18n.ts';
+import type { AgentImage, AgentModelSettings, Translate } from './types.ts';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -54,7 +53,7 @@ function prettyArgs(args: unknown): string {
 }
 
 function ToolStatus({ call }: { readonly call: UiToolCall }): React.ReactElement {
-  const { t } = useI18n();
+  const { t } = useAgentHost();
   const label = call.status === 'running'
     ? t('agent.chat.tool.run')
     : call.status === 'ok' ? t('agent.chat.tool.ok') : t('agent.chat.tool.error');
@@ -64,7 +63,7 @@ function ToolStatus({ call }: { readonly call: UiToolCall }): React.ReactElement
 }
 
 function ToolCallCard({ call }: { readonly call: UiToolCall }): React.ReactElement {
-  const { t } = useI18n();
+  const { t } = useAgentHost();
   const images = call.images;
   return (
     <div className={`agent-tool agent-tool--${call.status}`} data-tool={call.name}>
@@ -102,7 +101,7 @@ function ToolCallCard({ call }: { readonly call: UiToolCall }): React.ReactEleme
   );
 }
 
-function errorText(error: string, t: Translator, onOpenSettings: () => void): React.ReactElement {
+function errorText(error: string, t: Translate, onOpenSettings: () => void): React.ReactElement {
   if (error === 'agent.aborted') return <p className="agent-message__error">{t('agent.chat.aborted')}</p>;
   if (error === 'agent.error.no_model') {
     return (
@@ -124,7 +123,7 @@ function MessageItem({
   readonly item: UiChatItem;
   readonly onOpenSettings: () => void;
 }): React.ReactElement {
-  const { t } = useI18n();
+  const { t } = useAgentHost();
   if (item.role === 'user') {
     return (
       <article className="agent-message agent-message--user">
@@ -162,7 +161,7 @@ function MessageItem({
 }
 
 export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatProps) {
-  const { t } = useI18n();
+  const { t } = useAgentHost();
   const snapshot: AgentConversationSnapshot = useSyncExternalStore(
     conversation.subscribe,
     conversation.getSnapshot,

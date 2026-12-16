@@ -4,15 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build:plugins": "bash ../../scripts/build-vendor-plugin.sh",
+    "build:plugins": "bash ../../scripts/build-vendor-plugin.sh && bash ../../scripts/build-ai-agent-plugin.sh",
     "dev": "npm run build:plugins && vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "npm run build:plugins && vite build",
     "build:web": "npm run build:plugins && YACR_RUNTIME=web vite build --outDir ../app-web/dist-ui --emptyOutDir",
     "build:android": "npm run build:plugins && YACR_RUNTIME=android vite build --outDir ../app-android/dist --emptyOutDir",
     "build:ios": "npm run build:plugins && YACR_RUNTIME=ios vite build --outDir ../app-ios/dist --emptyOutDir",
     "build:canvas-wasm": "bash ../../scripts/build-canvas-wasm.sh",
-    "test": "tsc --noEmit && tsc -p ../cad-plugin-api/tsconfig.json --noEmit && tsc -p ../../plugins/tch/tsconfig.json --noEmit && node --test test/*.test.ts test/plugin-api/*.test.ts ../cad-plugin-api/test/*.test.ts",
-    "typecheck": "tsc --noEmit && tsc -p ../../plugins/tch/tsconfig.json --noEmit"
+    "test": "node ../../scripts/link-plugin-deps.mjs && tsc --noEmit && tsc -p ../cad-plugin-api/tsconfig.json --noEmit && tsc -p ../../plugins/tch/tsconfig.json --noEmit && tsc -p ../../plugins/ai-agent/tsconfig.json --noEmit && node --test test/*.test.ts test/plugin-api/*.test.ts ../cad-plugin-api/test/*.test.ts",
+    "typecheck": "node ../../scripts/link-plugin-deps.mjs && tsc --noEmit && tsc -p ../../plugins/tch/tsconfig.json --noEmit && tsc -p ../../plugins/ai-agent/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.10.0",

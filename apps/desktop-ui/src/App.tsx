@@ -20,6 +20,7 @@ import type { CadCommandResult } from './cad/cad-command.ts';
 import { awaitingToolText } from './tools/text.ts';
 import type { ToolParameterPending } from './tools/tool-parameters.ts';
 import { requestProperties } from './plugins/host.ts';
+import { ensureBundledUiPlugins } from './plugins/ui-plugins.ts';
 import { openPopup, type PopupKind, type PopupPayload } from './popup/popup.ts';
 import { I18nContext, ShellContext, type I18nValue, type ShellValue } from './context.ts';
 import type { ContextMenuState } from './commands/context-menu.ts';
@@ -147,6 +148,14 @@ function Shell() {
   // The browser build is a read-only viewer: the host profile says so, and the
   // shared chrome keeps only open/navigation/properties for it.
   const viewerMode = readOnlyViewer(status);
+
+  // Load bundled UI plugins (AI agent) only after the host has reported a
+  // non-viewer carrier. The read-only Web viewer never evaluates them.
+  useEffect(() => {
+    if (status === null || viewerMode) return;
+    void ensureBundledUiPlugins();
+  }, [status, viewerMode]);
+
   // The validated payload of the **fresh** open (`cad_open_popup`'s additive
   // field). It is local UI state on purpose: the wire only carries the content
   // once, so an `existing: true` answer can never overwrite a rendered dialog.

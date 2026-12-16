@@ -11,7 +11,7 @@ import {
   fauxText,
   fauxToolCall,
 } from '@earendil-works/pi-ai/providers/faux';
-import { createPiClient, runPiAgentTurn } from '../src/agent/pi-client.ts';
+import { createPiClient, runPiAgentTurn } from '../../../plugins/ai-agent/src/pi-client.ts';
 
 const SETTINGS = {
   providerId: 'test-route',

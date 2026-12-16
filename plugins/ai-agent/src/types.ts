@@ -5,7 +5,18 @@
 // skills, and the registry assembles the active pi-ai tool list from those packs
 // on every model request. Nothing in this file imports React or pi-ai.
 
-import type { Invoke } from '../host/invoke.ts';
+
+/** The host transport handed to the plugin (routed invoke). */
+export type AgentInvoke = <T = unknown>(
+  command: string,
+  args?: Record<string, unknown>,
+) => Promise<T>;
+
+/** Translator slice the host passes to the plugin UI. */
+export type Translate = (
+  key: string,
+  params?: Readonly<Record<string, string | number>>,
+) => string;
 
 /** Application domains the agent supports in this first cut. */
 export type AgentDomainId = 'cad2d' | 'concept';
@@ -84,7 +95,7 @@ export interface AgentToolState {
 /** Runtime services a tool handler may use. */
 export interface AgentToolContext {
   readonly domain: AgentDomainId;
-  readonly invoke: Invoke;
+  readonly invoke: AgentInvoke;
   readonly state: AgentToolState;
   readonly signal?: AbortSignal;
   /** Injectable delay for contract tests (no sleeps in production tests). */
@@ -148,6 +159,8 @@ export interface AgentHostCapabilities {
   readonly commands: readonly string[] | null;
   /** The host's `cad_api_status` supported operations, or `null`. */
   readonly apiOperations: readonly string[] | null;
+  /** Alias → canonical command targets from `cad_command_aliases`, when available. */
+  readonly aliases?: ReadonlyMap<string, string>;
 }
 
 /** One discovered model option for the settings form. */

@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "rootDir": "src",
+    "paths": {
+      "react": ["../../apps/desktop-ui/node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["../../apps/desktop-ui/node_modules/@types/react/jsx-runtime.d.ts"],
+      "@earendil-works/pi-ai": ["../../apps/desktop-ui/node_modules/@earendil-works/pi-ai/dist/index.d.ts"],
+      "@earendil-works/pi-ai/*": ["../../apps/desktop-ui/node_modules/@earendil-works/pi-ai/dist/*"]
+    },
+    "types": []
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

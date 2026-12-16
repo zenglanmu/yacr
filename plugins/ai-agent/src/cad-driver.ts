@@ -9,7 +9,7 @@
 // It also owns the small normalizers the tools need (status/tool/selection/
 // outliner/capture/camera shapes). Nothing here imports React or pi-ai.
 
-import type { Invoke } from '../host/invoke.ts';
+import type { AgentInvoke } from './types.ts';
 
 interface RecordValue {
   readonly [key: string]: unknown;
@@ -106,7 +106,7 @@ export interface CadCapture {
 }
 
 export interface CadDriverOptions {
-  readonly invoke: Invoke;
+  readonly invoke: AgentInvoke;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
   readonly pollMs?: number;

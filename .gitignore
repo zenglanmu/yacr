@@ -89,6 +89,9 @@ apps/desktop-ui/public/plugins/
 
 # Vendor plugin build output (standalone package).
 plugins/tch/dist/
+# AI agent plugin build output (standalone package).
+plugins/ai-agent/dist/
+plugins/ai-agent/node_modules
 
 # Local-only validation screenshots/frames (never committed; see docs/validation*.md).
 docs/evidence/

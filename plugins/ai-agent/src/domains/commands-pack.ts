@@ -6,7 +6,7 @@
 // domain-ownership table, so adding a command to the host (or changing which
 // domain owns it) updates the agent's tool interface without touching a prompt.
 
-import { commandAllowedInDomain } from '../../commands/command-domains.ts';
+import { commandAllowedInDomain, type CommandAliasMap } from './command-ownership.ts';
 import type { AgentDomainId, AgentToolContext, AgentToolPack, AgentToolSpec } from '../types.ts';
 import type { CadStatusSnapshot } from '../cad-driver.ts';
 import { driverFor } from './primitives.ts';
@@ -23,10 +23,11 @@ function statusDelta(before: CadStatusSnapshot, after: CadStatusSnapshot): Recor
 export function createCommandPack(
   domain: AgentDomainId,
   vocabulary: readonly string[] | null,
+  aliases?: CommandAliasMap,
 ): AgentToolPack | null {
   if (vocabulary === null || vocabulary.length === 0) return null;
   const allowed = [...new Set(vocabulary)]
-    .filter(name => commandAllowedInDomain(name, domain))
+    .filter(name => commandAllowedInDomain(name, domain, aliases))
     .sort();
   if (allowed.length === 0) return null;
   const tool: AgentToolSpec = {

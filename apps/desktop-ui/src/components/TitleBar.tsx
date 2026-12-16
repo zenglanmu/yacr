@@ -8,7 +8,7 @@ import { ThemeToggle } from './ThemeToggle.tsx';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { Locale } from '../i18n.ts';
-import { toggleAgentPanel, useAgentPanelOpen } from '../agent/panel.ts';
+import { toggleSidebar, useActiveSidebarId, useSidebarContributions } from '../plugins/ui-plugins.ts';
 
 /** One Quick Access Toolbar entry: a router command with its own label key. */
 interface QatItem {
@@ -23,7 +23,8 @@ export function TitleBar() {
   const shell = useShell();
   const brand = t('app.title').split(' — ')[0];
   const viewer = shell.viewerMode;
-  const agentOpen = useAgentPanelOpen();
+  const sidebars = useSidebarContributions();
+  const activeSidebar = useActiveSidebarId();
 
   // `NEW`/`SAVE` carry real router actions now, exactly like `OPEN`: their
   // availability is the shared admission (`shell.canCommand` = host vocabulary +
@@ -91,16 +92,20 @@ export function TitleBar() {
 
       <div className="titlebar__spacer" />
 
-      {viewer ? null : (
-        <IconButton
-          icon="sparkles"
-          label={t('agent.toggle')}
-          title={t('agent.toggle')}
-          size="sm"
-          pressed={agentOpen}
-          onClick={toggleAgentPanel}
-        />
-      )}
+      {viewer ? null : sidebars.map(sidebar => {
+        const label = t(sidebar.labelKey);
+        return (
+          <IconButton
+            key={sidebar.id}
+            icon={sidebar.icon as IconName}
+            label={label}
+            title={label}
+            size="sm"
+            pressed={activeSidebar === sidebar.id}
+            onClick={() => toggleSidebar(sidebar.id)}
+          />
+        );
+      })}
 
       <ThemeToggle />
 

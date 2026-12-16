@@ -1,34 +1,34 @@
-// Contract tests for the AI agent's model settings and dsh discovery mapping.
-// No compiled-in provider/base URL/model is allowed; the route always comes from
-// settings or the host's read-only dsh discovery command.
+// Contract tests for the AI agent's plugin config file, validation and dsh
+// discovery mapping. No compiled-in provider/base URL/model is allowed; the route
+// lives in `<config-dir>/plugins/ai-agent/config.json`.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 import {
   activeSettingsFromDsh,
   AGENT_DSH_CONFIG_COMMAND,
-  AGENT_SETTINGS_KEY,
-  loadStoredAgentSettings,
+  AGENT_PLUGIN_CONFIG_VERSION,
+  parseAgentPluginConfig,
   parseDshConfig,
   parsePositiveIntegerText,
-  persistAgentSettings,
   routesFromDsh,
-  saveStoredAgentSettings,
+  serializeAgentPluginConfig,
   settingsFromDshRoute,
   validateAgentSettings,
-} from '../src/agent/config.ts';
+} from '../../../plugins/ai-agent/src/config.ts';
 import { SHELL_ONLY_COMMANDS } from '../src/host/invoke.ts';
 import { readAppSource } from './helpers.ts';
 
-function memoryStorage() {
-  const map = new Map();
-  return {
-    getItem: key => map.has(key) ? map.get(key) : null,
-    setItem: (key, value) => { map.set(key, String(value)); },
-    removeItem: key => { map.delete(key); },
-  };
+const PLUGIN_SRC = new URL('../../../plugins/ai-agent/src/', import.meta.url);
+
+async function readPluginSource() {
+  const names = (await readdir(PLUGIN_SRC, { recursive: true }))
+    .filter(name => /\.(ts|tsx)$/.test(name));
+  const parts = await Promise.all(names.map(name => readFile(new URL(name, PLUGIN_SRC), 'utf8')));
+  return parts.join('\n');
 }
 
 const VALID = {
@@ -72,13 +72,15 @@ const DSH_ANSWER = {
   ],
 };
 
-test('model settings are never compiled in; the agent source carries no route literal', async () => {
-  const source = await readAppSource();
-  for (const forbidden of ['llmproxy', 'snakeheartgo', 'deepseek-v4.1-flash', 'LLMPROXY_API_KEY']) {
-    assert.equal(source.includes(forbidden), false, `src must not hardcode ${forbidden}`);
+test('model settings are never compiled in; host and plugin source carry no route literal', async () => {
+  const source = `${await readAppSource()}\n${await readPluginSource()}`;
+  for (const forbidden of ['llmproxy', 'snakeheartgo', 'deepseek-v4.1-flash', 'LLMPROXY_API_KEY', 'yacr.agent.settings']) {
+    assert.equal(source.includes(forbidden), false, `source must not hardcode ${forbidden}`);
   }
   assert.equal(AGENT_DSH_CONFIG_COMMAND, 'cad_ai_agent_dsh_config');
   assert.ok(SHELL_ONLY_COMMANDS.includes(AGENT_DSH_CONFIG_COMMAND));
+  assert.ok(SHELL_ONLY_COMMANDS.includes('cad_plugin_config_read'));
+  assert.ok(SHELL_ONLY_COMMANDS.includes('cad_plugin_config_write'));
 });
 
 test('validateAgentSettings accepts a complete route and rejects bad fields by name', () => {
@@ -115,28 +117,25 @@ test('integer form fields are strict positive integers', () => {
   assert.equal(parsePositiveIntegerText('abc'), null);
 });
 
-test('settings round-trip through storage; corrupt or missing values are null', () => {
-  const storage = memoryStorage();
-  assert.equal(loadStoredAgentSettings(storage), null);
-  assert.equal(saveStoredAgentSettings(storage, validateAgentSettings(VALID).settings), true);
-  const loaded = loadStoredAgentSettings(storage);
+test('plugin config file round-trips; missing, corrupt or wrong-version values are null', () => {
+  const settings = validateAgentSettings(VALID).settings;
+  const content = serializeAgentPluginConfig(settings);
+  const parsed = JSON.parse(content);
+  assert.equal(parsed.version, AGENT_PLUGIN_CONFIG_VERSION);
+  assert.equal(parsed.model.providerId, VALID.providerId);
+  assert.equal(parsed.model.apiKey, VALID.apiKey);
+  const loaded = parseAgentPluginConfig(content);
   assert.equal(loaded.baseUrl, VALID.baseUrl);
   assert.equal(loaded.model, VALID.model);
   assert.equal(loaded.apiKey, VALID.apiKey);
-  storage.setItem(AGENT_SETTINGS_KEY, '{bad json');
-  assert.equal(loadStoredAgentSettings(storage), null);
-  storage.setItem(AGENT_SETTINGS_KEY, JSON.stringify({ ...VALID, baseUrl: 'nope' }));
-  assert.equal(loadStoredAgentSettings(storage), null);
-  assert.equal(loadStoredAgentSettings(null), null);
-  assert.equal(saveStoredAgentSettings(null, loaded), false);
-  const previousWindow = globalThis.window;
-  globalThis.window = { localStorage: storage };
-  try {
-    assert.equal(persistAgentSettings(loaded), true);
-  } finally {
-    if (previousWindow === undefined) delete globalThis.window;
-    else globalThis.window = previousWindow;
-  }
+  assert.equal(parseAgentPluginConfig(null), null);
+  assert.equal(parseAgentPluginConfig(''), null);
+  assert.equal(parseAgentPluginConfig('{bad json'), null);
+  assert.equal(parseAgentPluginConfig(JSON.stringify({ version: 2, model: VALID })), null);
+  assert.equal(
+    parseAgentPluginConfig(JSON.stringify({ version: AGENT_PLUGIN_CONFIG_VERSION, model: { ...VALID, baseUrl: 'nope' } })),
+    null,
+  );
 });
 
 test('dsh discovery maps providers, models, headers and the active route first', () => {
