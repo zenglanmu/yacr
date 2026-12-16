@@ -4,8 +4,8 @@
 `$HOME/.cargo/bin`。
 
 `plugins/tch` 是天正插件（`tangent-ts`，<https://github.com/zenglanmu/tangent-ts>）的 git
-submodule；`plugins/ai-agent` 是 AI Agent UI 插件（`ai-agent-ts`，
-<https://github.com/zenglanmu/ai-agent-ts>）的 git submodule。克隆后先
+submodule；`plugins/ai-agent` 是 AI Agent UI 插件（`yacr-ai-agent`，
+<https://github.com/zenglanmu/yacr-ai-agent>）的 git submodule。克隆后先
 `git submodule update --init --recursive`。缺少插件源码时 `scripts/build-vendor-plugin.sh`、
 `scripts/build-ai-agent-plugin.sh` 与各打包脚本会显式失败，不会产出不含插件 bundle 的产物。
 

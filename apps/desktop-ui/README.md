@@ -35,7 +35,7 @@ npm run dev     # http://127.0.0.1:1420
 | `src/popup/` | 弹窗状态、布局度量与文字编辑接线 |
 | `src/options/` | 选项模型 |
 | `src/plugins/ui-plugins.ts`、`src/plugins/shared-react.ts`、`src/components/PluginSidebar.tsx` | 内置 UI 插件宿主：加载 `plugins/ai-agent.js` 的 ABI v1 全局、保存侧栏贡献与开合状态、与插件共享 React 实例，并通过 `cad_plugin_config_read/write` 提供通用插件配置读写 |
-| `plugins/ai-agent/` | 独立仓库 `ai-agent-ts` 的 git submodule（`scripts/build-ai-agent-plugin.sh` → `public/plugins/ai-agent.js` + `agent.css`）：pi-ai 客户端/会话、模型工具（会话内 `select_domain`、相机/截图、`sql_query`、Worker 内运行的 `run_js_script`）、按域 `cad` 脚本 API（`script-api.ts`/`script-runner.ts`）、CAD 异步驱动、多 provider/模型设置与会话历史（插件配置，base URL 自动补 `/v1`）、聊天/历史/编辑重发/设置 React 组件；模型配置与历史只写运行时 `<config-dir>/plugins/ai-agent/config.json`，不随代码/包分发 |
+| `plugins/ai-agent/` | 独立仓库 `yacr-ai-agent` 的 git submodule（`scripts/build-ai-agent-plugin.sh` → `public/plugins/ai-agent.js` + `agent.css`）：pi-ai 客户端/会话、模型工具（会话内 `select_domain`、相机/截图、`sql_query`、Worker 内运行的 `run_js_script`）、按域 `cad` 脚本 API（`script-api.ts`/`script-runner.ts`）、CAD 异步驱动、多 provider/模型设置与会话历史（插件配置，base URL 自动补 `/v1`）、聊天/历史/编辑重发/设置 React 组件；模型配置与历史只写运行时 `<config-dir>/plugins/ai-agent/config.json`，不随代码/包分发 |
 | `src/plugin-api/` | 二次开发 API 的宿主侧适配：校验 `cad_api_status`、组装 `@yacr/plugin-api` 客户端、按名拒绝未实现的 wire 操作；自身不持有语义 |
 | `src/theme/` | 主题：`data-theme` 唯一写入、首帧缓存（`yacr.theme`）、跟随宿主 `cad_status.theme` 的 hook 与 `cad_set_setting` 写入 |
 | `src/components/` | 区域组件与共享控件（TSX） |

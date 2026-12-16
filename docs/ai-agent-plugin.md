@@ -1,7 +1,7 @@
 # AI Agent 插件（pi-ai）
 
 状态：**插件式实现（2026-12-16）**。AI Agent 是一个独立仓库 + 独立构建的 UI 插件：源码在
-`plugins/ai-agent`（git submodule → `ai-agent-ts`，<https://github.com/zenglanmu/ai-agent-ts>，
+`plugins/ai-agent`（git submodule → `yacr-ai-agent`，<https://github.com/zenglanmu/yacr-ai-agent>，
 与天正插件 `plugins/tch` ↔ `tangent-ts` 相同模式），构建为 `public/plugins/ai-agent.js` +
 `ai-agent.css`。rolldown 产出单一 ES module，宿主以 `<script type="module">` 注入并通过稳定全局
 注册；`apps/desktop-ui` 只保留通用 UI 插件宿主与侧栏槽位，不 import Agent 实现源码。模型配置不写进
@@ -15,7 +15,7 @@
 
 ## 1. 插件形态与加载
 
-- **源码/构建**：独立仓库 `ai-agent-ts`（子模块 `plugins/ai-agent`）的 `src/`
+- **源码/构建**：独立仓库 `yacr-ai-agent`（子模块 `plugins/ai-agent`）的 `src/`
   （TypeScript/TSX + pi-ai）；仓库自有 `package.json`/`package-lock.json`/`README.md`，可独立
   `npm ci && npm run check`。`scripts/build-ai-agent-plugin.sh` 调
   `plugins/ai-agent/build.mjs`（rolldown，`codeSplitting:false`，依赖优先取插件自己的
@@ -182,7 +182,7 @@
 | `plugins/ai-agent/src/script-tool.ts` | `run_js_script` 工具定义与结果格式化 |
 | `plugins/ai-agent/src/sql-tool.ts` | `sql_query` 工具定义、绑定校验与 500 行/64 KiB 边界 |
 | `plugins/ai-agent/src/AgentSidebar.tsx` / `AgentChat.tsx` / `AgentHistory.tsx` / `AgentSettings.tsx` / `AgentMcpPanel.tsx` / `agent.css` | 插件 React 侧栏（聊天/历史/模型设置/独立 MCP 面板）、多 provider 设置与样式 |
-| `plugins/ai-agent/build.mjs`、`tsconfig.json`、`package.json` | rolldown 单文件构建配置、插件类型检查与独立仓库依赖声明（子模块 `ai-agent-ts`） |
+| `plugins/ai-agent/build.mjs`、`tsconfig.json`、`package.json` | rolldown 单文件构建配置、插件类型检查与独立仓库依赖声明（子模块 `yacr-ai-agent`） |
 | `scripts/build-ai-agent-plugin.sh` | 构建 + 复制到 `public/plugins/` + 禁止旧 localStorage 配置键标记 |
 | `apps/desktop-ui/src/plugins/ui-plugins.ts`、`shared-react.ts` | 通用 UI 插件 loader、侧栏贡献 store、React 单实例桥、配置 wire 解析 |
 | `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*`；桌面用共享 `FloatingWindow` 承载（拖动/双轴调整大小） |

@@ -178,7 +178,7 @@ CLI 版本与 pin 一致——不依赖 runner 上恰好存在的工具。**本�
 
 ## 子模块推送契约（pre-push hook）
 
-`plugins/tch`（`tangent-ts`）与 `plugins/ai-agent`（`ai-agent-ts`）是 git submodule，
+`plugins/tch`（`tangent-ts`）与 `plugins/ai-agent`（`yacr-ai-agent`）是 git submodule，
 superproject 的 gitlink 必须指向子模块远端**已发布**的 commit。若只在本地提交插件改动而没推
 子模块，superproject 推送后**每个** job 都会在 `actions/checkout` 直接失败（不是门禁失败）：
 

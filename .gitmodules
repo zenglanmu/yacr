@@ -3,4 +3,4 @@
 	url = https://github.com/zenglanmu/tangent-ts.git
 [submodule "plugins/ai-agent"]
 	path = plugins/ai-agent
-	url = https://github.com/zenglanmu/ai-agent-ts.git
+	url = https://github.com/zenglanmu/yacr-ai-agent.git
