@@ -1,0 +1,48 @@
+# AI Agent MCP 验证记录（2026-12-16）
+
+实现说明见 [`docs/ai-agent-plugin.md`](ai-agent-plugin.md) §6 与
+[`docs/commands.md`](commands.md)（MCP bridge commands）。本轮实现的是把 AI Agent 现有 7 个工具
+（`select_domain`、`get_camera`、`set_camera`、`standard_view`、`capture_view`、`sql_query`、
+`run_js_script`）通过本地 **MCP Streamable HTTP** 端点暴露给第三方 agent（OpenCode、Codex 等）；
+宿主 loopback 监听器把 JSON-RPC 请求经 `cad_mcp_poll`/`cad_mcp_respond` 长轮询交给 WebView
+插件，插件复用同一 `AgentRegistry` / `AgentToolContext`，没有新增第二套 CAD 写路径。
+
+## 1. 自动化测试与构建
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test -p cad-desktop-shell mcp:: --lib --locked` | PASS（6 passed）：默认 unsupported 拒绝、`mcp.json` `0600` + token/url/pid、401/403(Origin)/405/202、长轮询 round-trip、无插件 `mcp.bridge_unavailable`、token 跨启动稳定与 `mcp.port_fallback`、shutdown 唤醒等待者 |
+| `cargo check -p app-linux --all-targets --locked` | PASS（`cad_mcp_poll` async + `spawn_blocking`；Linux `native-below` 启动/退出接线） |
+| `cd apps/desktop-ui && npm test` | PASS（2567 passed；含 `agent-mcp.test.ts` 6 项：initialize/协议协商、通知无响应/错误码、tools/list 7 工具、select_domain + sql_query + 未知工具、插件轮询 loop 响应 `tools/list`、unsupported 时不轮询；以及 `agent-plugin.test.ts` 激活期 `invoke`/`sql` 传递） |
+| `bash scripts/build-ai-agent-plugin.sh` | PASS（插件单文件 bundle 含 `mcp-server.ts`/`mcp-loop.ts`） |
+| `cd plugins/ai-agent && npm run check` | PASS（`tsc --noEmit` + `build.mjs`；`node_modules` 由 `scripts/link-plugin-deps.mjs` 链接 `apps/desktop-ui/node_modules`） |
+| `python3 scripts/check-file-size.py` / `check-file-naming.py` / `check-architecture.py` / `check-i18n.py` | PASS |
+
+契约边界（测试覆盖了什么）：
+
+- `crates/cad-desktop-shell/src/mcp/tests.rs`：HTTP 解析/鉴权/Origin 拒绝、通知 202、GET 405、
+  JSON-RPC 请求经 plugin poll/respond 返回、未知 id/非法响应拒绝、发现文件权限与内容、
+  端口冲突回退诊断、shutdown。
+- `apps/desktop-ui/test/agent-mcp.test.ts`：MCP JSON-RPC 处理（`initialize` 协商、
+  `notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list`、
+  `prompts/list`、未知方法/参数/工具错误）、与内置 registry 相同的 7 个工具名、
+  `select_domain` 会话域状态、`sql_query` 走共享 SQL lane、插件轮询循环只在
+  `supported:true` 时启动并回写 `cad_mcp_respond`。
+- `apps/desktop-ui/test/agent-plugin.test.ts`：ui 插件 loader 在 `activate(host)` 传入宿主
+  `invoke` 与共享 SQL lane。
+
+## 2. 未验证 / NOT RUN
+
+- **真实第三方 agent 连接：NOT RUN**。未在本机启动 OpenCode 或 Codex 连接
+  `http://127.0.0.1:47653/mcp`，也未做真实模型的 MCP 工具调用（`run_js_script`/截图回路）；
+  已运行的是 Rust 传输层与 TS JSON-RPC/工具契约测试。文档中的 Codex/OpenCode 配置片段来自
+  其公开文档，未在本地客户端实测。
+- **真实 GUI 下的插件启动与 MCP 长轮询：NOT RUN**。`npm run build` 未重新启动真实 `app-linux`
+  进程验证页面里的 WebView 插件确实启动 `cad_mcp_poll`（`cargo check` + 前端契约 + 插件构建已通过）；
+  本轮也未采集 DOM/截图/真实模型证据。
+- **其他载体**：Windows/macOS/Android 注册了 `cad_mcp_*` shell 命令但未启动监听（默认
+  `supported:false` / `unsupported-runtime: mcp`）；Web 只读查看器不加载插件、`web-adapter`
+  按名拒绝。均只做了静态/契约层面覆盖，运行时 **NOT VERIFIED**。
+- 未实现（明确边界）：stdio 传输（客户端需支持 Streamable HTTP）、MCP 取消/进度通知、
+  resources/prompts 实体、每客户端独立 domain 状态（同一应用进程共享一个 MCP domain 选择）、
+  MCP 工具结果与截图的大型 payload 分片。

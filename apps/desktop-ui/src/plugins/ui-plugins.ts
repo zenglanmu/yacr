@@ -14,8 +14,10 @@
 
 import { useSyncExternalStore } from 'react';
 import type { ComponentType } from 'react';
+import { invoke as hostInvoke } from '../host/invoke.ts';
 import type { Invoke } from '../host/invoke.ts';
 import type { Translator } from '../i18n.ts';
+import { runSql } from '../sql/client.ts';
 import type { SqlParameters, SqlResponse } from '../sql/client.ts';
 import { showPluginNotice } from './host.ts';
 import { exposeHostReactForPlugins } from './shared-react.ts';
@@ -67,9 +69,17 @@ export interface SidebarContribution {
   readonly component: ComponentType<{ readonly host: PluginSidebarHost }>;
 }
 
+/** Services available to a plugin at activation (before any sidebar mounts). */
+export interface UiPluginActivationServices {
+  readonly invoke: Invoke;
+  readonly sql: (sql: string, params?: SqlParameters) => Promise<SqlResponse>;
+}
+
 /** The activation host passed by the loader to `module.activate`. */
 export interface UiPluginActivationHost {
   registerSidebar(contribution: unknown): void;
+  readonly invoke?: Invoke;
+  readonly sql?: (sql: string, params?: SqlParameters) => Promise<SqlResponse>;
 }
 
 /** The module shape a bundled UI plugin registers on its global. */
@@ -223,6 +233,7 @@ export interface BundledUiPluginDeps {
   readonly injectStyle?: (url: string) => void;
   readonly injectScript?: (url: string) => Promise<void>;
   readonly registerSidebar?: (value: unknown) => unknown;
+  readonly services?: UiPluginActivationServices;
 }
 
 /** Inject one `<link rel="stylesheet">` once per document. */
@@ -263,6 +274,10 @@ export async function loadBundledUiPlugin(deps: BundledUiPluginDeps = {}): Promi
   const expose = deps.exposeReact ?? exposeHostReactForPlugins;
   const injectStyle = deps.injectStyle ?? ((url: string) => injectStylesheet(url, doc));
   const injectScript = deps.injectScript ?? ((url: string) => injectModuleScript(url, doc));
+  const services = deps.services ?? {
+    invoke: hostInvoke,
+    sql: (sql: string, params?: SqlParameters) => runSql(sql, params),
+  };
 
   if (readGlobal(AI_AGENT_PLUGIN_GLOBAL) === undefined) {
     expose();
@@ -272,6 +287,8 @@ export async function loadBundledUiPlugin(deps: BundledUiPluginDeps = {}): Promi
   const module = validateUiPluginModule(readGlobal(AI_AGENT_PLUGIN_GLOBAL), AI_AGENT_PLUGIN_ID);
   await module.activate({
     registerSidebar(value: unknown): void { register(value); },
+    invoke: services.invoke,
+    sql: services.sql,
   });
 }
 

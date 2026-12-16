@@ -261,11 +261,14 @@ pub fn register_commands_with_vendor<R: tauri::Runtime>(
     let shared = crate::commands::register_commands::<R>();
     let vendor = register_vendor_commands::<R>();
     let plugins = crate::plugins::register_plugin_commands::<R>();
+    let mcp = crate::mcp::register_mcp_commands::<R>();
     let release = crate::release::register_release_commands::<R>();
     move |invoke: Invoke<R>| {
         let command = invoke.message.command().to_string();
         if is_vendor_command(&command) {
             vendor(invoke)
+        } else if crate::mcp::is_mcp_command(&command) {
+            mcp(invoke)
         } else if crate::plugins::is_plugin_command(&command) {
             // The plugin registry is a shell capability too, but its five
             // commands are not part of the shared CAD wire registry.

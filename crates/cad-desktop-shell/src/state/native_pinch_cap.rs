@@ -337,6 +337,9 @@ pub struct Shared {
     /// The decoder enabled when this process launched. Mutations persist the
     /// policy but never change this; the status compares the two.
     pub plugins_session_active: Option<String>,
+    /// Local MCP bridge state (Streamable HTTP listener + WebView long-poll
+    /// queue). Disabled by default; a `native-below` host starts it explicitly.
+    pub mcp: crate::mcp::McpBridge,
     /// The owner-tick performance sampler behind `cad_status.performance`.
     ///
     /// Sampled at most once per second on the owner tick; the concrete host

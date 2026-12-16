@@ -148,6 +148,38 @@ test('bundled plugin loader injects style and module once and activates the side
   resetUiPluginsForTests();
 });
 
+test('bundled plugin activation receives the routed invoke and shared SQL lane', async () => {
+  resetUiPluginsForTests();
+  const globals = new Map();
+  const calls = [];
+  let captured = null;
+  const invokeStub = async (command, args) => { calls.push([command, args]); return {}; };
+  const sqlStub = async () => ({ results: [] });
+  const base = pluginModule();
+  globals.set(AI_AGENT_PLUGIN_GLOBAL, {
+    ...base,
+    async activate(host) {
+      captured = host;
+      host.registerSidebar({
+        id: AI_AGENT_PLUGIN_ID,
+        labelKey: 'agent.title',
+        icon: 'sparkles',
+        component: () => null,
+      });
+    },
+  });
+  await loadBundledUiPlugin({
+    readGlobal: name => globals.get(name),
+    injectStyle: () => {},
+    injectScript: async () => {},
+    services: { invoke: invokeStub, sql: sqlStub },
+  });
+  assert.equal(captured.invoke, invokeStub);
+  assert.equal(captured.sql, sqlStub);
+  assert.equal(sidebarContributions().length, 1);
+  resetUiPluginsForTests();
+});
+
 test('bundled plugin loader rejects malformed globals and failed activation', async () => {
   await assert.rejects(
     loadBundledUiPlugin({

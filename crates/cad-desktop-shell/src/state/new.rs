@@ -50,6 +50,7 @@ impl Shared {
             plugin_store: None,
             plugins_supported: false,
             plugins_session_active: None,
+            mcp: crate::mcp::McpBridge::default(),
             performance: Default::default(),
         }
     }

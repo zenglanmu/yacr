@@ -366,7 +366,10 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
         case 'cad_plugin_read_entry':
         case 'cad_plugin_config_read':
         case 'cad_plugin_config_write':
-          // The plugin registry is the native shell's; this carrier has no
+        case 'cad_mcp_status':
+        case 'cad_mcp_poll':
+        case 'cad_mcp_respond':
+          // The plugin registry and MCP bridge are the native shell's; this carrier has no
           // registry to read or mutate. The named refusal is the whole answer,
           // never an empty list or a fabricated mutation.
           throw new Error(`unsupported-runtime: ${command}`);

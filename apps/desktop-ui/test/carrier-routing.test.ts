@@ -187,6 +187,7 @@ test('every build x observed carrier x bridge x command class resolves the same 
   assert.deepEqual([...SHELL_ONLY_COMMANDS], [
     'canvas_runtime_failed', 'canvas_session_status',
     'cad_plugin_status', 'cad_plugin_install', 'cad_plugin_enable', 'cad_plugin_uninstall', 'cad_plugin_read_entry', 'cad_plugin_config_read', 'cad_plugin_config_write',
+    'cad_mcp_status', 'cad_mcp_poll', 'cad_mcp_respond',
     'cad_open_release_page',
   ]);
   for (const command of SHELL_ONLY_COMMANDS) {

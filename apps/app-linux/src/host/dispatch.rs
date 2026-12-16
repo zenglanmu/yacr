@@ -278,6 +278,9 @@ fn host_commands<R: tauri::Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Syn
         cad_desktop_shell::plugins::cad_plugin_read_entry,
         cad_desktop_shell::plugins::cad_plugin_config_read,
         cad_desktop_shell::plugins::cad_plugin_config_write,
+        cad_desktop_shell::mcp::cad_mcp_status,
+        cad_desktop_shell::mcp::cad_mcp_poll,
+        cad_desktop_shell::mcp::cad_mcp_respond,
         cad_desktop_shell::release::cad_open_release_page
     ]
 }
@@ -309,6 +312,11 @@ pub fn invoke_handler<R: tauri::Runtime>() -> impl Fn(Invoke<R>) -> bool + Send 
             // `supported:false` / `accepted:false` with the stable carrier reason
             // on `dom-canvas`, so the chrome gets the frontend wire shape rather
             // than a Tauri "command not found".
+            return host(invoke);
+        }
+        if cad_desktop_shell::mcp::is_mcp_command(&command) {
+            // Same shell-capability routing: `cad_mcp_status` stays
+            // `supported:false` with the named reason when no listener started.
             return host(invoke);
         }
         if cad_desktop_shell::release::is_release_command(&command) {

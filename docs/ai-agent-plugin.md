@@ -36,6 +36,9 @@
   `components/PluginSidebar.tsx` 挂载当前打开的贡献，并向插件组件传一个 `host` prop：
   `invoke`（宿主路由 transport）、`t`、当前应用域/标签、共享 `Icon`、`closeSidebar` 与通用插件配置
   `config.read/write`。只读 Web 查看器不触发插件加载，也不渲染入口。
+- **激活期服务**：UI 插件 ABI v1 的 `activate(host)` 现在还可选接收 `invoke` 与 `sql`（共享 SQL
+  lane），因此 MCP 桥可在侧栏未打开时运行；旧宿主只传 `registerSidebar` 时字段缺省，插件不启动
+  MCP 轮询。
 - **不是解码器插件**：`plugins/ai-agent` 不参与 `activeDecoder` 单选/厂商解码流程；宿主插件表只
   列内置解码器 `tch`。`ai-agent` 与 `tch` 同为**保留 id**，用户不能安装/覆盖同名解码器插件。
 
@@ -140,7 +143,9 @@
 
 | 路径 | 职责 |
 |---|---|
-| `plugins/ai-agent/src/index.ts`、`plugin-types.ts` | UI 插件入口与 ABI v1 全局注册 |
+| `plugins/ai-agent/src/index.ts`、`plugin-types.ts` | UI 插件入口与 ABI v1 全局注册（含激活期 `invoke`/`sql` 与 `deactivate`） |
+| `plugins/ai-agent/src/mcp-server.ts` | MCP JSON-RPC 处理（initialize/tools/list/tools/call/ping），复用 `AgentRegistry` 与全部工具 |
+| `plugins/ai-agent/src/mcp-loop.ts` | 插件侧 `cad_mcp_status`/`cad_mcp_poll`/`cad_mcp_respond` 长轮询桥；不支持时静默退出 |
 | `plugins/ai-agent/src/host.tsx` | 插件侧 `host` prop 类型与 React context（`useAgentHost`） |
 | `plugins/ai-agent/src/config.ts` | 插件配置 v2 序列化/解析校验、v1 迁移、base URL `/v1` 规范化、多 provider/会话 helper、无硬编码路由 |
 | `plugins/ai-agent/src/pi-client.ts` | pi-ai 模型构建、流式事件与工具循环 |
@@ -159,11 +164,56 @@
 | `apps/desktop-ui/src/plugins/ui-plugins.ts`、`shared-react.ts` | 通用 UI 插件 loader、侧栏贡献 store、React 单实例桥、配置 wire 解析 |
 | `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*` |
 | `crates/cad-desktop-shell/src/plugins.rs` | 原生插件管理 + `cad_plugin_config_read/write`；配置存储实现位于 `crates/cad-platform/src/plugins/` |
+| `crates/cad-desktop-shell/src/mcp.rs`、`mcp/bridge.rs`、`mcp/http.rs` | 本地 MCP Streamable HTTP 监听（127.0.0.1、Bearer、Origin 拒绝、`/mcp`）、发现文件 `mcp.json`、`cad_mcp_poll`/`cad_mcp_respond` 桥与三个 shell 命令 |
+| `apps/app-linux/src/host/mcp.rs` | Linux `native-below` 启动/退出时启动和停止 MCP 监听并选择 `<config-dir>/mcp.json` |
 | 5 个 `tauri.conf.json` | `connect-src` 含 `https: http:` 以访问可配置模型端点；`worker-src 'self' blob:` 供脚本 Worker |
 
-## 6. 明确未实现 / 后续
+## 6. MCP（第三方 agent 接入）
 
-- 没有 MCP、外部技能文件/技能渐进披露（当前改为按域系统提示 + `cad` 脚本 API 文档）、会话重命名/导入导出、成本/用量 UI；域定义中的旧 skill 文本不再作为工具暴露。会话持久化、历史查看与编辑重发已实现。
+除自带聊天侧栏外，AI Agent 的工具面也通过 **MCP Streamable HTTP** 暴露给外部 agent（如
+OpenCode、Codex）。工具实现只有一份：宿主本地 loopback 监听器把 JSON-RPC 请求经
+`cad_mcp_poll` / `cad_mcp_respond` 长轮询转给 WebView 插件，插件用同一个
+`createAgentRegistry` / `AgentToolContext` 执行 `select_domain`、相机/截图、`sql_query` 和
+`run_js_script`；没有第二套 CAD 写路径。
+
+- **端点与发现**：Linux `native-below` 启动时绑定 `127.0.0.1:47653`（`YACR_MCP_PORT` 可覆盖；
+  端口占用时回退临时端口并在诊断写 `mcp.port_fallback`），端点 `POST /mcp`，要求
+  `Authorization: Bearer <token>`；token 持久化在 `<config-dir>/mcp.json`（`0600`，跨重启复用；
+  `url`/`pid` 每次启动重写），文件示例：
+  `{"version":1,"url":"http://127.0.0.1:47653/mcp","token":"<64 hex>","pid":1234}`。
+  协议支持标准 `initialize`/`notifications/initialized`/`tools/list`/`tools/call`/`ping`；
+  `resources/list` 与 `prompts/list` 返回空表；通知 `202`，`GET /mcp` `405`，`DELETE /mcp`
+  `204`。拒绝带 `Origin` 头的浏览器来源（DNS rebinding 防护），未授权/未知路径/坏 JSON 都返回
+  稳定 JSON-RPC 错误，不伪造成功。
+- **外部 agent 配置**：
+  - Codex（`~/.codex/config.toml`）：
+    ```toml
+    [mcp_servers.yacr]
+    url = "http://127.0.0.1:47653/mcp"
+    bearer_token_env_var = "YACR_MCP_TOKEN"
+    ```
+    `export YACR_MCP_TOKEN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "${XDG_CONFIG_HOME:-$HOME/.config}/yacr/mcp.json")"`。
+  - OpenCode 2 (`opencode.json` 的 `mcp.servers`；OpenCode 1 直接放 `mcp.<name>`)：
+    ```json
+    {"type":"remote","url":"http://127.0.0.1:47653/mcp","oauth":false,
+     "headers":{"Authorization":"Bearer {env:YACR_MCP_TOKEN}"}}
+    ```
+- **状态与限制**：`cad_mcp_status` 返回 `{supported,url,token,discoveryPath,diagnostics}`（token
+  仅给宿主 UI/插件读取，不写日志）；`cad_mcp_poll` 为 async + `spawn_blocking`（不阻塞 GTK 主线程），
+  超时/`cad_mcp_respond` 未知 id 均显式报错。`cad_mcp_*` 在 `SHELL_ONLY_COMMANDS` 与
+  `web-adapter` 里按名拒绝（Web 只读查看器不加载插件）。本轮只接线 Linux `native-below`；
+  Windows/macOS/Android 的 shell 命令存在但未启动监听（`supported:false`，
+  `unsupported-runtime: mcp`），运行时 **NOT VERIFIED**。未实现：stdio 传输（第三方 agent 需支持
+  Streamable HTTP）、MCP 请求取消/进度通知、resources/prompts 实体、多客户端独立 domain 状态
+  （同一进程共享一个 MCP domain 选择）。
+- **能力边界与证据**：工具集仍是 7 个：`select_domain`、`get_camera`、`set_camera`、
+  `standard_view`、`capture_view`、`sql_query`、`run_js_script`；没有每 CAD 操作单独 MCP tool。
+  自动测试与验证范围见 `docs/validation-ai-agent-mcp-2026-12-16.md`；真实 OpenCode/Codex 连接、
+  真实 GUI 激活与截图回路 **NOT RUN**。
+
+## 7. 明确未实现 / 后续
+
+- 没有外部技能文件/技能渐进披露（当前改为按域系统提示 + `cad` 脚本 API 文档）、会话重命名/导入导出、成本/用量 UI；域定义中的旧 skill 文本不再作为工具暴露。会话持久化、历史查看与编辑重发已实现。
 - 浏览器 `app-web` 只读查看器不提供 Agent；Android/Windows/macOS/iOS 只有编译/契约，运行时
   **NOT VERIFIED**。
 - 插件仍是应用打包内置（与 `tch` 一样不能从外部安装 UI 插件），没有 UI 插件安装/卸载界面/热重载。

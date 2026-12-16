@@ -58,6 +58,7 @@ mod fonts;
 mod init;
 mod layers;
 mod locale;
+mod mcp;
 mod options;
 mod performance;
 mod pinch_intake;
@@ -118,6 +119,7 @@ pub use dispatch::invoke_handler;
 // `YACR_PROBE_CAPTURE_FULL` evidence driver. Main-thread only.
 pub(crate) use host_read::complete_capture_png;
 // Plugin startup composition (store + carrier gate + vendor enable).
+pub(crate) use mcp::start as start_mcp;
 pub(crate) use plugins::configure as configure_plugins;
 // What the resolved `surfaceMode` may construct on the native side (ADR 0024
 // D1/D2). One pure value, read by `init` and `tick`.

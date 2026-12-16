@@ -1539,6 +1539,11 @@ AI Agent 是独立仓库 + git submodule 的 UI 插件（`plugins/ai-agent` ← 
 `worker-src 'self' blob:`。Linux `native-below` 有界 GUI/真模型冒烟（含脚本 Worker + SQL）与契约
 测试见 `docs/validation-ai-agent-2026-12-16.md`；Web 只读查看器不加载插件；Windows/macOS/Android/
 iOS 运行时 **NOT VERIFIED**。插件与 `tch` 一样随包内置，无 UI 插件外部安装/卸载/热重载。
+同一组 7 个工具也通过 Linux `native-below` 的本地 MCP Streamable HTTP 端点
+（`127.0.0.1:47653/mcp` 默认，Bearer token 存 `<config-dir>/mcp.json`，`0600`）暴露给第三方
+agent（OpenCode/Codex）；工具执行仍经插件长轮询复用同一 registry/script API，无第二套 CAD
+写路径。MCP 自动契约测试见 `docs/validation-ai-agent-mcp-2026-12-16.md`；真实第三方 agent
+连接与其它载体运行时 **NOT RUN / NOT VERIFIED**。
 
 - 平台 I/O（文件、配置、表面度量、文件选择器）只存在于 `app-*`；共享层不含平台类型。
 - **单一 React UI**：`apps/desktop-ui`（两个桌面宿主共用）。DOM 侧“测试”是 node:test 的源码

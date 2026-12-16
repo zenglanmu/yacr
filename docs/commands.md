@@ -465,6 +465,28 @@ refusal is never an empty success:
 - A malformed policy is reported (`plugin.policy_invalid`) and status falls back
   to the built-in default, but mutations refuse rather than overwrite it.
 
+### MCP bridge commands (shell-only, `native-below`)
+
+The AI Agent plugin exposes its tools to external MCP agents over a local
+Streamable HTTP endpoint. These three shell commands are not CAD selectors and
+are not in `COMMAND_TABLE`; they use camelCase wire fields like the plugin
+commands above and are refused by name (`unsupported-runtime: cad_mcp_*`) on
+the Web adapter.
+
+| Command | Arguments | Returns |
+|---|---|---|
+| `cad_mcp_status` | — | `{ supported, url, token, discoveryPath, diagnostics }` (`supported:false` with `unsupported-runtime: mcp` when no listener started) |
+| `cad_mcp_poll` | `{ waitMs?: number }` (default 20000, capped 30000) | `{ id: number, request: string }` or `null`; long-polls one JSON-RPC request; async + `spawn_blocking` |
+| `cad_mcp_respond` | `{ id: number, response: string }` | `{}`; rejects `mcp.invalid_response` / `mcp.unknown_request` |
+
+Discovery: `<config-dir>/mcp.json` (`0600` on Unix, `version`, `url`, `token`,
+`pid`; url `http://127.0.0.1:47653/mcp` by default, `YACR_MCP_PORT` overrides).
+Requests to `POST /mcp` require `Authorization: Bearer <token>`; browser
+`Origin` headers are refused `403`. Host-side protocol/transport tests live in
+`crates/cad-desktop-shell/src/mcp/tests.rs`; plugin MCP JSON-RPC contract tests
+are `apps/desktop-ui/test/agent-mcp.test.ts`; **NOT RUN**: real
+OpenCode/Codex connections and Windows/macOS/Android runtime.
+
 **Evidence scope**: this is the implemented `native-below` contract
 (Linux contract tests plus shared-layer static wiring). Windows/macOS/Android
 runtime, device, real GUI/browser, GPU and pixel behaviour are
