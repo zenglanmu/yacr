@@ -37,7 +37,7 @@ export function AgentSidebar({ host }: { readonly host: AgentPluginHost }) {
 }
 
 function AgentSidebarBody() {
-  const { t, invoke, domain, domainLabel: hostDomainLabel, Icon, closeSidebar, config } = useAgentHost();
+  const { t, invoke, sql, domain, domainLabel: hostDomainLabel, Icon, closeSidebar, config } = useAgentHost();
   const [settings, setSettings] = useState<AgentModelSettings | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -91,6 +91,7 @@ function AgentSidebarBody() {
       current = createAgentConversation({
         domain,
         invoke,
+        sql,
         capabilities,
         settings,
       });
@@ -99,7 +100,7 @@ function AgentSidebarBody() {
       current.configure(settings);
     }
     setConversation(current);
-  }, [domain, capabilities, settings, invoke]);
+  }, [domain, capabilities, settings, invoke, sql]);
 
   const supported = KNOWN_DOMAINS.has(domain);
   const domainLabel = supported

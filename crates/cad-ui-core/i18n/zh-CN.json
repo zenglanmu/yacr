@@ -4599,7 +4599,7 @@
   "agent.chat.tool.ok": "完成",
   "agent.chat.tool.error": "失败",
   "agent.chat.tool.image": "工具截图",
-  "agent.chat.packs": "工具包：{packs}",
+  "agent.chat.packs": "模式：{packs}",
   "agent.chat.skills": "技能：{skills}",
   "agent.chat.error": "错误",
   "agent.chat.aborted": "已停止生成。",

@@ -1532,9 +1532,12 @@ Windows/macOS/Android 真机运行、真实 GUI/浏览器、GPU/像素均 **NOT 
 AI Agent 是独立构建的 UI 插件（`plugins/ai-agent` → `public/plugins/ai-agent.js` +
 `ai-agent.css`），由宿主 `ui-plugins.ts` 以稳定全局 / ABI v1 注入并注册侧栏贡献；模型配置只在
 运行时写入 `<config-dir>/plugins/<id>/config.json`（`cad_plugin_config_read/write`，`0600`），
-源码与打包产物不含模型配置。Linux `native-below` 有界 GUI/真模型冒烟与契约测试见
-`docs/validation-ai-agent-2026-12-16.md`；Web 只读查看器不加载插件；Windows/macOS/Android/iOS
-运行时 **NOT VERIFIED**。插件与 `tch` 一样随包内置，无 UI 插件外部安装/卸载/热重载。
+源码与打包产物不含模型配置。模型可调用工具只有镜头/视角截图（`get_camera`/`set_camera`/
+`standard_view`/`capture_view`）、`sql_query`（宿主 SQL lane）和 `run_js_script`（Blob Worker 中
+运行 JS，经 `cad` 脚本 API 驱动所有其他 2D/概念/图层/编辑操作）；硬件 CSP 增加
+`worker-src 'self' blob:`。Linux `native-below` 有界 GUI/真模型冒烟（含脚本 Worker + SQL）与契约
+测试见 `docs/validation-ai-agent-2026-12-16.md`；Web 只读查看器不加载插件；Windows/macOS/Android/
+iOS 运行时 **NOT VERIFIED**。插件与 `tch` 一样随包内置，无 UI 插件外部安装/卸载/热重载。
 
 - 平台 I/O（文件、配置、表面度量、文件选择器）只存在于 `app-*`；共享层不含平台类型。
 - **单一 React UI**：`apps/desktop-ui`（两个桌面宿主共用）。DOM 侧“测试”是 node:test 的源码

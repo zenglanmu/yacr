@@ -16,6 +16,7 @@ import { useSyncExternalStore } from 'react';
 import type { ComponentType } from 'react';
 import type { Invoke } from '../host/invoke.ts';
 import type { Translator } from '../i18n.ts';
+import type { SqlParameters, SqlResponse } from '../sql/client.ts';
 import { showPluginNotice } from './host.ts';
 import { exposeHostReactForPlugins } from './shared-react.ts';
 
@@ -49,6 +50,7 @@ export interface PluginSidebarHost {
   readonly domain: string;
   readonly domainLabel: string;
   readonly Icon: ComponentType<PluginHostIconProps>;
+  readonly sql: (sql: string, params?: SqlParameters) => Promise<SqlResponse>;
   readonly closeSidebar: () => void;
   readonly config: {
     readonly read: () => Promise<PluginConfigRead>;

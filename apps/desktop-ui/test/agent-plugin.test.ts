@@ -199,6 +199,10 @@ test('the host app no longer embeds agent implementation source', async () => {
   assert.ok(workspace.includes("from './PluginSidebar.tsx'"));
   const main = await readModule('main.tsx');
   assert.equal(main.includes('agent/agent.css'), false);
+  const sidebar = await readModule('components/PluginSidebar.tsx');
+  assert.ok(sidebar.includes('runSql'), 'host sidebar must share the SQL console lane');
+  const hostSpec = await readModule('plugins/ui-plugins.ts');
+  assert.ok(hostSpec.includes('readonly sql:'), 'plugin host API must expose SQL');
   const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.ok(packageJson.scripts['build:plugins'].includes('build-vendor-plugin.sh'));
   assert.ok(packageJson.scripts['build:plugins'].includes('build-ai-agent-plugin.sh'));

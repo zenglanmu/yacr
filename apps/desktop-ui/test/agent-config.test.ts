@@ -188,5 +188,6 @@ test('Tauri CSP allows configured HTTPS/HTTP model endpoints while retaining exi
     const csp = conf.app.security.csp;
     assert.ok(csp.includes("connect-src 'self' ipc: http://ipc.localhost"), file);
     assert.ok(csp.includes('https: http:'), `${file} must allow configured http(s) endpoints`);
+    assert.ok(csp.includes("worker-src 'self' blob:"), `${file} must allow the script worker`);
   }
 });

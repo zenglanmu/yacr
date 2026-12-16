@@ -56,39 +56,55 @@
 - 安全边界：原生载体 CSP `connect-src` 已含 `https: http:` 以访问用户配置的兼容端点；Web 只读
   查看器不加载本插件，也不加宽 CSP。API key 只存在于插件配置文件与内存，不以 UI 标签显示。
 
-## 3. 引擎与通用工具
+## 3. 引擎、模型可调用工具与 JS 脚本执行
 
-- `plugins/ai-agent/src/pi-client.ts` 是唯一 import pi-ai 运行时的模块：使用
-  `@earendil-works/pi-ai/models` + 懒加载的 `api/openai-completions.lazy`（插件单文件构建会内联），
-  避免官方 provider 目录与其它 SDK 进入宿主入口 chunk。
-- 一轮用户输入循环执行 pi-ai 流式响应 → 校验工具参数 → 执行工具 → 回填 `toolResult`（可带 PNG
-  image block）→ 直到模型不再请求工具（上限 24 步）；中止按钮用 `AbortController`。
-- 通用（域无关、固定命名）core 包：`get_camera`、`set_camera`、`standard_view`、`capture_view`、
-  `inspect_scene`。`capture_view` 走 `cad_capture` 返回无损 PNG + 尺寸 + 当前相机；`get_camera`/
-  `set_camera` 走 `EditorInput.editor.camera` 与 `cad_set_view`。
-- 工具执行与宿主交互全部在 `cad-driver.ts`：写入只返回“已入队”，驱动在每步后轮询 `cad_status`
-  直到可观察状态出现，并检查新的 `commandLog` error；新建实体 id 通过 `cad_outliner` 前后差集获得。
+模型可调用的工具只有三类（其余 CAD 能力不再是 per-operation 工具）：
 
-## 4. 按应用域暴露接口 + 渐进式披露
+1. **镜头/视角截图**：`get_camera`、`set_camera`、`standard_view`、`capture_view`（保留
+   `capture_view` 的 PNG image block 视觉反馈回路）。
+2. **SQL 查询工具**：`sql_query`（`yacr-sql/1`，经宿主共享的 `DatabaseServices.database.sql`
+   submit/poll 通道，`SELECT`/`SHOW TABLES`/`DESCRIBE` 与 `INSERT`/`UPDATE`/`DELETE`/`COMMIT`/
+   `ROLLBACK`；`COMMIT` 是文档提交/一步撤销，不是文件保存）。支持 `params`（`?`）或
+   `namedParams`（`:name`）绑定；单次返回行数上限 500，超出标记 `truncated`。
+3. **JS 脚本执行**：`run_js_script({ code })`。代码作为 async 函数体在一个 Blob Worker 中运行，
+   只拿到 `cad`（异步 CAD 操作对象）和 `console`（捕获的 log/info/warn/error），用 `return`
+   返回 JSON 可序列化结果；60 s 超时/中止会终止 Worker（同步死循环不会冻结 UI），结果超过 32 KiB
+   时截断为 preview。源码嵌入 Worker Blob 执行，不使用 `eval`/`new Function`；五个原生
+   `tauri.conf.json` 的 CSP 增加 `worker-src 'self' blob:`（Web 只读查看器不加载插件）。
 
-- 应用域来自宿主传给插件的 `domain`（`useRenderedDomain`），每个受支持域有独立会话（消息、pi
-  context、已加载包/技能）；`bim` / `mechanical` 当前是显式未启用提示，不伪造工具。
-- 三个披露元工具始终可用：`list_tool_packs`、`load_tool_pack`、`load_skill`。初始只激活 core 包
-  （相机/截图/场景读取）+ 三个元工具；域工具 schema 在 `load_tool_pack` 后进入**下一次**模型请求，
-  技能正文只在 `load_skill` 时返回。
-- 系统提示由注册表在运行时生成：只包含域说明、域规则、包/技能的一句话索引和已加载包指导，
-  **不列工具 JSON schema，也不写死具体域接口名**。
-- `commands` 包从宿主 `cad_commands` 按域归属过滤后自动生成 `run_command` 工具；插件内的
-  `domains/command-ownership.ts` 是宿主 `apps/desktop-ui/src/commands/command-domains.ts` 的镜像，
-  由桌面 UI 契约测试逐域比对集合相等，防止跨域命令泄漏给模型。
-- 首版域接口：
-  - `cad2d`：`draw`（直线/多段线/矩形/圆/弧/文字/线性标注）、`edit`（列表/选择/删除/移动/
-    复制/旋转/缩放/撤销/重做）、`layers`；技能 `cad2d-drawing`、`cad2d-editing`。
-  - `concept`：`sketch`、`massing`（`create_box_mass`、`extrude_profile`、`boolean_bodies`、
-    `create_pyramid`）、`presentation`（`make_2d`、材料/涂刷、场景）、`edit`、`layers`；
-    技能 `concept-massing-from-views`、`concept-materials-and-views`。
-- 概念建模路径基于当前既有宿主接口：`RECTANG` 捕获 → 选择轮廓 id → `EXTRUDE` 零拾取工具 +
-  `extrudeDistance` + `CONFIRM`；布尔走 `UNION/SUBTRACT/INTERSECT` 后台作业并等待实体数收敛。
+`cad` 对象由当前应用域的既有实现（`domains/primitives.ts`、`edit-tools.ts`、
+`concept-tools.ts`、`universal-tools.ts::inspect_scene`）自动包装为 camelCase 方法：
+`drawLine`/`drawRectangle`/`drawCircle`/`drawArc`/`drawText`/`drawLinearDimension`、
+`listEntities`/`selectEntities`/`eraseEntities`/`moveEntities`/`copyEntities`/`rotateEntities`/
+`scaleEntities`/`undo`/`redo`、`listLayers`/`createLayer`/`setActiveLayer`/`setLayerVisible`，
+`concept` 域额外有 `createBoxMass`/`extrudeProfile`/`booleanBodies`/`createPyramid`/`make2d`/
+`listMaterials`/`paintEntities`/`scene`；两域共同有读取辅助 `status`/`outliner`/`layers`/
+`selection`/`entityIds`/`inspectScene` 和 `command({ command })`。每个方法接受一个对象参数、
+返回 Promise；错误按 `agent.*` 稳定原因抛出，脚本可 try/catch。系统提示在运行时自动生成当前域
+的方法签名与说明（`describeAgentScriptApi`），不再向模型注册逐操作 JSON Schema，也不再暴露
+`load_tool_pack`/`load_skill` 之类元工具。
+
+- **引擎**：`plugins/ai-agent/src/pi-client.ts` 是唯一 import pi-ai 运行时的模块：使用
+  `@earendil-works/pi-ai/models` + 懒加载的 `api/openai-completions.lazy`（插件单文件构建内联），
+  一轮用户输入循环流式响应 → 校验工具参数 → 执行工具 → 回填 `toolResult`（可带 PNG image block）
+  → 直到模型不再请求工具（上限 24 步）；中止按钮用 `AbortController`，同时透过 `signal` 取消
+  脚本 Worker 与工具轮询。
+- **工具执行与宿主交互**：仍在 `cad-driver.ts`（轮询 `cad_status` 直到可观察状态，检查
+  `commandLog` error，用 `cad_outliner` 前后差集取新建 id）；脚本 API 只是包装既有工具 handler，
+  没有新增写入路径。`sql_query` 使用宿主注入的 `host.sql`，与 SQL 控制台共享同一 submit/poll
+  lane，避免并发 poll 争抢结果。
+
+## 4. 按应用域暴露接口（代码模式）
+
+- 应用域来自宿主传给插件的 `domain`（`useRenderedDomain`），每个受支持域有独立会话；`bim` /
+  `mechanical` 当前是显式未启用提示，不伪造接口。
+- `cad` 脚本 API 与系统提示按域生成：`cad2d` 暴露 2D 绘制/编辑/图层/读取/命令方法；`concept`
+  额外暴露 massing/presentation 方法；不支持的域方法不会出现在提示/对象中。
+- `cad.command` 强制复用宿主命令域归属镜像（`domains/command-ownership.ts` 与
+  `apps/desktop-ui/src/commands/command-domains.ts` 逐域集合相等的契约测试），并按宿主
+  `cad_commands` 词表（含 `cad_command_aliases` 别名解析）校验，跨域/未知命令显式拒绝。
+- 视觉反馈回路不变：模型写完脚本/修改几何后调用 `capture_view`（及相机工具）查看截图再迭代；
+  SQL 读写用 `sql_query`。
 
 ## 5. 代码地图
 
@@ -99,22 +115,26 @@
 | `plugins/ai-agent/src/config.ts` | 插件配置序列化/解析校验、dsh 发现结果映射、无硬编码路由 |
 | `plugins/ai-agent/src/pi-client.ts` | pi-ai 模型构建、流式事件与工具循环 |
 | `plugins/ai-agent/src/session.ts` | 单域会话、pi context、UI 快照/中止/重置 |
-| `plugins/ai-agent/src/registry.ts` | 包/技能装配、渐进式披露元工具、系统提示生成 |
-| `plugins/ai-agent/src/universal-tools.ts` | 固定 core 包（相机/截图/场景读取） |
+| `plugins/ai-agent/src/registry.ts` | 固定工具集（相机/截图 + `sql_query` + `run_js_script`）、按域系统提示与脚本 API 文档 |
+| `plugins/ai-agent/src/universal-tools.ts` | 相机/截图工具与 `inspect_scene`（`inspect_scene` 仅作为脚本 API 的 `inspectScene` 实现） |
 | `plugins/ai-agent/src/cad-driver.ts` | 异步 wire 驱动、状态轮询、错误处理 |
-| `plugins/ai-agent/src/domains/*` | schema helpers、2D/概念工具、域定义与技能、命令归属镜像 |
+| `plugins/ai-agent/src/domains/*` | 底层操作实现（2D/概念/编辑/图层）、域定义、命令归属镜像；不是模型逐项工具 |
+| `plugins/ai-agent/src/script-api.ts` | 把域操作包装成 `cad.*` 异步脚本 API，生成签名文档并校验 `cad.command` |
+| `plugins/ai-agent/src/script-runner.ts` | Blob Worker 执行、RPC 桥、console 捕获、超时/中止、结果边界 |
+| `plugins/ai-agent/src/script-tool.ts` | `run_js_script` 工具定义与结果格式化 |
+| `plugins/ai-agent/src/sql-tool.ts` | `sql_query` 工具定义、绑定校验与 500 行/64 KiB 边界 |
 | `plugins/ai-agent/src/AgentSidebar.tsx` / `AgentChat.tsx` / `AgentSettings.tsx` / `agent.css` | 插件 React 侧栏、聊天、设置与样式 |
 | `plugins/ai-agent/build.mjs`、`tsconfig.json` | rolldown 单文件构建配置与插件类型检查 |
 | `scripts/build-ai-agent-plugin.sh` | 构建 + 复制到 `public/plugins/` + 禁止旧 localStorage 配置键标记 |
 | `apps/desktop-ui/src/plugins/ui-plugins.ts`、`shared-react.ts` | 通用 UI 插件 loader、侧栏贡献 store、React 单实例桥、配置 wire 解析 |
-| `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop 并调用 `cad_plugin_config_*` |
+| `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*` |
 | `crates/cad-desktop-shell/src/plugins.rs` | 原生插件管理 + `cad_plugin_config_read/write`；配置存储实现位于 `crates/cad-platform/src/plugins/` |
 | `crates/cad-desktop-shell/src/dsh_config.rs` | 原生 `cad_ai_agent_dsh_config`（可选 dsh 导入，不自动保存） |
-| 5 个 `tauri.conf.json` | `connect-src` 含 `https: http:` 以访问可配置模型端点 |
+| 5 个 `tauri.conf.json` | `connect-src` 含 `https: http:` 以访问可配置模型端点；`worker-src 'self' blob:` 供脚本 Worker |
 
 ## 6. 明确未实现 / 后续
 
-- 没有 MCP、外部技能文件热加载、会话持久化、成本/用量 UI；技能正文内嵌在域定义中。
+- 没有 MCP、外部技能文件/技能渐进披露（当前改为按域系统提示 + `cad` 脚本 API 文档）、会话持久化、成本/用量 UI；域定义中的旧 skill 文本不再作为工具暴露。
 - 浏览器 `app-web` 只读查看器不提供 Agent；Android/Windows/macOS/iOS 只有编译/契约，运行时
   **NOT VERIFIED**。
 - 插件仍是应用打包内置（与 `tch` 一样不能从外部安装 UI 插件），没有 UI 插件安装/卸载界面/热重载。

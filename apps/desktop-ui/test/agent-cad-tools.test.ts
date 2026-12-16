@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createAgentRegistry } from '../../../plugins/ai-agent/src/registry.ts';
-import { createAgentToolState } from '../../../plugins/ai-agent/src/registry.ts';
+import { createAgentRegistry, createAgentToolState, agentDomainDefinition } from '../../../plugins/ai-agent/src/registry.ts';
+import { createAgentScriptApi } from '../../../plugins/ai-agent/src/script-api.ts';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -285,15 +285,15 @@ function contextFor(registry, host) {
   };
 }
 
+function scriptApi(registry, host, capabilities = { commands: null, apiOperations: null }) {
+  return createAgentScriptApi(contextFor(registry, host), registry.domain, capabilities);
+}
+
 test('draw_rectangle waits for both RECTANG points before CONFIRM and returns the created id', async () => {
   const host = createFakeHost('cad2d');
   const registry = createAgentRegistry('cad2d');
-  const ctx = contextFor(registry, host);
-  await registry.dispatch('load_tool_pack', { pack: 'draw' }, ctx);
-  const result = await registry.dispatch('draw_rectangle', {
-    origin: [1, 2], width: 10, height: 5,
-  }, ctx);
-  const payload = JSON.parse(result.text);
+  const api = scriptApi(registry, host);
+  const payload = await api.drawRectangle({ origin: [1, 2], width: 10, height: 5 });
   assert.deepEqual(payload.createdIds, [1]);
   assert.equal(payload.entityCount, 1);
   const nameArgs = host.calls.map(([name, args]) => [name, args]);
@@ -309,12 +309,8 @@ test('draw_rectangle waits for both RECTANG points before CONFIRM and returns th
 test('create_box_mass draws a rectangle, selects its id, extrudes it and returns the new body id', async () => {
   const host = createFakeHost('concept');
   const registry = createAgentRegistry('concept');
-  const ctx = contextFor(registry, host);
-  await registry.dispatch('load_tool_pack', { pack: 'massing' }, ctx);
-  const result = await registry.dispatch('create_box_mass', {
-    origin: [0, 0], width: 12, depth: 8, height: 20,
-  }, ctx);
-  const payload = JSON.parse(result.text);
+  const api = scriptApi(registry, host);
+  const payload = await api.createBoxMass({ origin: [0, 0], width: 12, depth: 8, height: 20 });
   assert.deepEqual(payload.profileIds, [1]);
   assert.deepEqual(payload.bodyIds, [2]);
   assert.equal(payload.entityCount, 2);
@@ -333,10 +329,8 @@ test('create_box_mass draws a rectangle, selects its id, extrudes it and returns
 test('draw_text sends the terminal text after awaiting_text and never sends CONFIRM', async () => {
   const host = createFakeHost('cad2d');
   const registry = createAgentRegistry('cad2d');
-  const ctx = contextFor(registry, host);
-  await registry.dispatch('load_tool_pack', { pack: 'draw' }, ctx);
-  const result = await registry.dispatch('draw_text', { position: [5, 6], text: 'Hello' }, ctx);
-  const payload = JSON.parse(result.text);
+  const api = scriptApi(registry, host);
+  const payload = await api.drawText({ position: [5, 6], text: 'Hello' });
   assert.deepEqual(payload.createdIds, [1]);
   const commands = host.calls.filter(([name]) => name === 'cad_command').map(([, args]) => args.command);
   assert.deepEqual(commands, ['TEXT']);
@@ -346,12 +340,8 @@ test('draw_text sends the terminal text after awaiting_text and never sends CONF
 test('draw_line with closed=true closes the capture back to the first point', async () => {
   const host = createFakeHost('cad2d');
   const registry = createAgentRegistry('cad2d');
-  const ctx = contextFor(registry, host);
-  await registry.dispatch('load_tool_pack', { pack: 'draw' }, ctx);
-  const result = await registry.dispatch('draw_line', {
-    points: [[0, 0], [10, 0], [10, 10]], closed: true,
-  }, ctx);
-  const payload = JSON.parse(result.text);
+  const api = scriptApi(registry, host);
+  const payload = await api.drawLine({ points: [[0, 0], [10, 0], [10, 10]], closed: true });
   assert.equal(payload.entityCount, 1);
   assert.ok(host.calls.some(([name, args]) => name === 'cad_tool_option' && args.option === 'close'));
   const commands = host.calls.filter(([name]) => name === 'cad_command').map(([, args]) => args.command);
@@ -382,15 +372,14 @@ test('universal capture_view returns an image and camera; set_camera round-trips
 test('unknown/invalid arguments are explicit errors, not silent coercion', async () => {
   const host = createFakeHost('cad2d');
   const registry = createAgentRegistry('cad2d');
-  const ctx = contextFor(registry, host);
-  await registry.dispatch('load_tool_pack', { pack: 'draw' }, ctx);
+  const api = scriptApi(registry, host);
   await assert.rejects(
-    registry.dispatch('draw_rectangle', { origin: [0, 0], width: 0, height: 5 }, ctx),
+    api.drawRectangle({ origin: [0, 0], width: 0, height: 5 }),
     /agent\.invalid_args: width and height must be non-zero/,
   );
   await assert.rejects(
-    registry.dispatch('draw_circle', { center: [0, 0], radius: 0 }, ctx),
+    api.drawCircle({ center: [0, 0], radius: 0 }),
     /agent\.invalid_args: radius must be > 0/,
   );
-  assert.deepEqual(createAgentToolState().loadedPacks.has('core'), true);
+  assert.deepEqual(createAgentToolState().loadedPacks.has('script'), true);
 });

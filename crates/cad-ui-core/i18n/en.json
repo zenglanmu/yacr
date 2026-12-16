@@ -4599,7 +4599,7 @@
   "agent.chat.tool.ok": "Done",
   "agent.chat.tool.error": "Failed",
   "agent.chat.tool.image": "Tool screenshot",
-  "agent.chat.packs": "Packs: {packs}",
+  "agent.chat.packs": "Mode: {packs}",
   "agent.chat.skills": "Skills: {skills}",
   "agent.chat.error": "Error",
   "agent.chat.aborted": "Generation stopped.",

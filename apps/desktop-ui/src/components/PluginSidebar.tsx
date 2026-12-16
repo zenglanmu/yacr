@@ -9,6 +9,7 @@ import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
+import { runSql } from '../sql/client.ts';
 import {
   closeSidebar,
   parsePluginConfigRead,
@@ -41,6 +42,7 @@ export function PluginSidebar() {
       domain,
       domainLabel,
       Icon: HostIcon,
+      sql: (query, params) => runSql(query, params),
       closeSidebar: () => { closeSidebar(id); },
       config: {
         read: async () => parsePluginConfigRead(await invoke('cad_plugin_config_read', { id })),

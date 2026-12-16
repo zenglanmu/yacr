@@ -9,7 +9,7 @@ import type { AgentInvoke } from './types.ts';
 import { createAgentRegistry } from './registry.ts';
 import type { AgentRegistry } from './registry.ts';
 import { runPiAgentTurn, imageBlock } from './pi-client.ts';
-import type { AgentImage, AgentModelSettings, AgentToolContext } from './types.ts';
+import type { AgentImage, AgentModelSettings, AgentSqlRunner, AgentToolContext } from './types.ts';
 import type { AgentDomainId } from './types.ts';
 
 /** One tool call shown in the chat transcript. */
@@ -165,8 +165,9 @@ export function createAgentConversation(options: {
   readonly invoke: AgentInvoke;
   readonly capabilities?: AgentHostCapabilitiesInput;
   readonly settings?: AgentModelSettings | null;
+  readonly sql?: AgentSqlRunner;
 }): AgentConversation {
-  const { domain, invoke } = options;
+  const { domain, invoke, sql } = options;
   const capabilities = options.capabilities ?? { commands: null, apiOperations: null };
   const registry = createAgentRegistry(domain, capabilities);
   const context: Context = { messages: [] };
@@ -268,6 +269,7 @@ export function createAgentConversation(options: {
     const toolContext: AgentToolContext = {
       domain,
       invoke,
+      sql,
       state: registry.state,
       signal,
     };
@@ -396,7 +398,7 @@ export function createAgentConversation(options: {
       running = false;
       context.messages = [] as Message[];
       registry.state.loadedPacks.clear();
-      registry.state.loadedPacks.add('core');
+      registry.state.loadedPacks.add('script');
       registry.state.loadedSkills.clear();
       items = Object.freeze([]);
       emit();

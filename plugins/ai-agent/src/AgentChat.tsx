@@ -220,7 +220,7 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
     <div className="agent-chat">
       <div className="agent-chat__chips">
         <span className="agent-chip">
-          {t('agent.chat.packs', { packs: snapshot.loadedPacks.join(', ') || 'core' })}
+          {t('agent.chat.packs', { packs: snapshot.loadedPacks.join(', ') || 'script' })}
         </span>
         {snapshot.loadedSkills.length > 0 ? (
           <span className="agent-chip">

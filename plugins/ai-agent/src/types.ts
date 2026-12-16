@@ -76,6 +76,39 @@ export interface AgentImage {
   readonly mimeType: string;
 }
 
+
+/** Scalar in a `yacr-sql/1` result row. */
+export type AgentSqlScalar = string | number | boolean | null;
+
+/** Bound values for `?` or `:name` SQL placeholders. */
+export type AgentSqlParameters =
+  | readonly AgentSqlScalar[]
+  | Readonly<Record<string, AgentSqlScalar>>;
+
+/** One SQL statement result (the frozen host wire shape). */
+export interface AgentSqlStatementResult {
+  readonly sql: string;
+  readonly status: 'read' | 'staged' | 'committed' | 'rolled_back' | 'begun';
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly AgentSqlScalar[])[];
+  readonly rowCount: number;
+  readonly rowsAffected: number;
+  readonly affectedIds: readonly number[];
+  readonly revision: number | null;
+  readonly message: string;
+}
+
+/** Answer of one SQL script call. */
+export interface AgentSqlResponse {
+  readonly results: readonly AgentSqlStatementResult[];
+}
+
+/** Host-owned SQL runner shared with the SQL console's submit/poll lane. */
+export type AgentSqlRunner = (
+  sql: string,
+  params?: AgentSqlParameters,
+) => Promise<AgentSqlResponse>;
+
 /** What a tool handler returns to the model and the chat projection. */
 export interface AgentToolResult {
   readonly text: string;
@@ -96,6 +129,7 @@ export interface AgentToolState {
 export interface AgentToolContext {
   readonly domain: AgentDomainId;
   readonly invoke: AgentInvoke;
+  readonly sql?: AgentSqlRunner;
   readonly state: AgentToolState;
   readonly signal?: AbortSignal;
   /** Injectable delay for contract tests (no sleeps in production tests). */

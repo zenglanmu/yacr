@@ -1,46 +1,34 @@
-// Domain registry and progressive-disclosure assembly.
+// Tool registry for one application domain.
 //
-// The prompt contains only domain guidance plus the runtime-generated index of
-// packs/skills. Concrete tool schemas are produced from pack definitions and are
-// passed to pi-ai as the active `tools` list for each request. Loading a pack
-// adds its tools to the next request; loading a skill returns its playbook text.
-// Adding a pack/tool/skill (or a host command for the generated command pack)
-// never requires editing a prompt string.
+// The model-facing tool surface is deliberately small: camera/view screenshot
+// tools, the dedicated `sql_query` tool, and one `run_js_script` code-execution
+// tool. Every other CAD operation is an async method on the script `cad` object
+// (see `script-api.ts`); no per-operation LLM tool schemas are registered.
 
-import { createCommandPack } from './domains/commands-pack.ts';
 import { CAD2D_DOMAIN } from './domains/cad2d.ts';
 import { CONCEPT_DOMAIN } from './domains/concept.ts';
+import { describeAgentScriptApi, agentScriptMethodNames } from './script-api.ts';
+import { createRunScriptTool } from './script-tool.ts';
+import { createSqlQueryTool } from './sql-tool.ts';
 import { CORE_PACK } from './universal-tools.ts';
 import type {
   AgentDomainDefinition,
   AgentDomainId,
   AgentHostCapabilities,
-  AgentSkill,
   AgentToolContext,
-  AgentToolPack,
   AgentToolResult,
   AgentToolSpec,
   AgentToolState,
 } from './types.ts';
-import {
-  argsObject,
-  objectSchema,
-  pretty,
-  requireString,
-  stringSchema,
-} from './domains/schema.ts';
 
 export interface AgentRegistry {
   readonly domain: AgentDomainDefinition;
-  readonly packs: readonly AgentToolPack[];
-  readonly skills: readonly AgentSkill[];
   readonly state: AgentToolState;
-  readonly corePack: AgentToolPack;
-  /** The current system prompt assembled from the registry and loaded state. */
+  /** The current system prompt assembled from the domain and script API. */
   buildSystemPrompt(): string;
-  /** Meta disclosure tools + every tool in the active packs. */
+  /** Active model-callable tools (camera/screenshot, SQL, JS script runner). */
   activeTools(): readonly AgentToolSpec[];
-  /** Execute one tool by name against its handler (meta tools included). */
+  /** Execute one active tool by name. */
   dispatch(
     name: string,
     args: Readonly<Record<string, unknown>>,
@@ -64,180 +52,46 @@ export function isAgentDomain(domain: unknown): domain is AgentDomainId {
   return domain === 'cad2d' || domain === 'concept';
 }
 
-function commandSet(capabilities: AgentHostCapabilities): ReadonlySet<string> | null {
-  return capabilities.commands === null ? null : new Set(capabilities.commands);
-}
-
-function toolAvailable(tool: AgentToolSpec, commands: ReadonlySet<string> | null): boolean {
-  if (commands === null || tool.requiresCommands === undefined) return true;
-  return tool.requiresCommands.every(command => commands.has(command));
-}
-
-function packAvailable(pack: AgentToolPack, commands: ReadonlySet<string> | null): boolean {
-  if (commands === null || pack.requiresCommands === undefined) return true;
-  return pack.requiresCommands.every(command => commands.has(command));
-}
-
-function skillAvailable(skill: AgentSkill, commands: ReadonlySet<string> | null): boolean {
-  if (commands === null || skill.requiresCommands === undefined) return true;
-  return skill.requiresCommands.every(command => commands.has(command));
-}
-
-function filterPack(pack: AgentToolPack, commands: ReadonlySet<string> | null): AgentToolPack {
-  if (pack.id === 'core' || commands === null) return pack;
-  const tools = pack.tools.filter(tool => toolAvailable(tool, commands));
-  return { ...pack, tools };
-}
-
-/** Create a fresh progressive-disclosure state with only the core pack loaded. */
+/** Fresh session state (kept for UI snapshot compatibility). */
 export function createAgentToolState(): AgentToolState {
   return {
-    loadedPacks: new Set(['core']),
+    loadedPacks: new Set(['script']),
     loadedSkills: new Set<string>(),
   };
+}
+
+const CAMERA_TOOL_NAMES: readonly string[] = Object.freeze([
+  'get_camera',
+  'set_camera',
+  'standard_view',
+  'capture_view',
+]);
+
+function cameraTools(): readonly AgentToolSpec[] {
+  return CORE_PACK.tools.filter(tool => CAMERA_TOOL_NAMES.includes(tool.name));
 }
 
 /**
  * Build the registry for one application domain.
  *
- * `capabilities.commands` is used to filter packs/tools and to generate the
- * optional `commands` pack; `null` means the host vocabulary was unavailable and
- * static packs remain visible (the host still refuses unsupported commands).
+ * The script API is domain-aware: `cad2d` exposes draw/edit/layer methods,
+ * `concept` additionally exposes massing/presentation methods. `cad.command`
+ * enforces the same host-vocabulary/domain ownership as the old generated
+ * command pack.
  */
 export function createAgentRegistry(
   domainId: AgentDomainId,
   capabilities: AgentHostCapabilities = { commands: null, apiOperations: null },
 ): AgentRegistry {
   const domain = agentDomainDefinition(domainId);
-  const commands = commandSet(capabilities);
-  const corePack = filterPack(CORE_PACK, commands);
-
-  const packs: AgentToolPack[] = [corePack];
-  const pushPack = (pack: AgentToolPack): void => {
-    if (!packAvailable(pack, commands)) return;
-    const filtered = filterPack(pack, commands);
-    if (filtered.id !== 'core' && filtered.tools.length === 0) return;
-    if (packs.some(entry => entry.id === filtered.id)) return;
-    packs.push(filtered);
-  };
-  for (const pack of domain.packs) pushPack(pack);
-  const generated = createCommandPack(domainId, capabilities.commands, capabilities.aliases);
-  if (generated !== null) pushPack(generated);
-
-  const skills = domain.skills.filter(skill => skillAvailable(skill, commands));
   const state = createAgentToolState();
+  const tools: readonly AgentToolSpec[] = Object.freeze([
+    ...cameraTools(),
+    createSqlQueryTool(),
+    createRunScriptTool(domain, capabilities),
+  ]);
 
-  const packById = (id: string): AgentToolPack | null =>
-    packs.find(pack => pack.id === id) ?? null;
-  const skillByName = (name: string): AgentSkill | null =>
-    skills.find(skill => skill.name === name) ?? null;
-
-  const loadedPacks = (): readonly AgentToolPack[] =>
-    packs.filter(pack => pack.id === 'core' || state.loadedPacks.has(pack.id));
-
-  const metaTools: readonly AgentToolSpec[] = [
-    {
-      name: 'list_tool_packs',
-      description:
-        'List the capability packs and skills available in this application domain, with their '
-        + 'one-line summaries and whether each is already loaded. Cheap discovery call; does '
-        + 'not load anything.',
-      parameters: objectSchema({}),
-      handler: async () => ({
-        text: pretty({
-          domain: { id: domain.id, title: domain.title },
-          loadedPacks: [...state.loadedPacks],
-          loadedSkills: [...state.loadedSkills],
-          packs: packs.map(pack => ({
-            id: pack.id,
-            title: pack.title,
-            summary: pack.summary,
-            loaded: pack.id === 'core' || state.loadedPacks.has(pack.id),
-            toolNames: pack.tools.map(tool => tool.name),
-          })),
-          skills: skills.map(skill => ({
-            name: skill.name,
-            title: skill.title,
-            summary: skill.summary,
-            loaded: state.loadedSkills.has(skill.name),
-          })),
-        }),
-      }),
-    },
-    {
-      name: 'load_tool_pack',
-      description:
-        'Activate one capability pack by id for the next model requests. The pack\'s tool '
-        + 'schemas become available immediately in the following request; call '
-        + 'list_tool_packs first if you do not know the pack id.',
-      parameters: objectSchema({
-        pack: stringSchema('Pack id from list_tool_packs (e.g. draw, edit, massing).', { minLength: 1 }),
-      }, ['pack']),
-      handler: async (rawArgs) => {
-        const args = argsObject(rawArgs);
-        const id = requireString(args, 'pack').trim();
-        const pack = packById(id);
-        if (pack === null) {
-          throw new Error(
-            `agent.unknown_pack: ${id}; available packs: ${packs.map(entry => entry.id).join(', ')}`,
-          );
-        }
-        const already = pack.id === 'core' || state.loadedPacks.has(pack.id);
-        state.loadedPacks.add(pack.id);
-        return {
-          text: pretty({
-            loaded: pack.id,
-            title: pack.title,
-            alreadyLoaded: already,
-            newlyAvailableTools: pack.tools.map(tool => ({
-              name: tool.name,
-              description: tool.description,
-            })),
-            ...(pack.instructions ? { instructions: pack.instructions } : {}),
-            note: 'The tool schemas are active in the next model request.',
-          }),
-        };
-      },
-    },
-    {
-      name: 'load_skill',
-      description:
-        'Read one skill playbook by name. Skills are disclosed progressively: summaries are in '
-        + 'the system prompt and the full step-by-step guidance is returned by this tool.',
-      parameters: objectSchema({
-        name: stringSchema('Skill name from the system prompt/list_tool_packs.', { minLength: 1 }),
-      }, ['name']),
-      handler: async (rawArgs) => {
-        const args = argsObject(rawArgs);
-        const name = requireString(args, 'name').trim();
-        const skill = skillByName(name);
-        if (skill === null) {
-          throw new Error(
-            `agent.unknown_skill: ${name}; available skills: ${skills.map(entry => entry.name).join(', ')}`,
-          );
-        }
-        state.loadedSkills.add(skill.name);
-        return {
-          text: `Skill loaded: ${skill.name} — ${skill.title}\n\n${skill.body}`,
-        };
-      },
-    },
-  ];
-
-  const activeTools = (): readonly AgentToolSpec[] => {
-    const seen = new Set<string>();
-    const tools: AgentToolSpec[] = [];
-    const add = (tool: AgentToolSpec): void => {
-      if (seen.has(tool.name)) return;
-      seen.add(tool.name);
-      tools.push(tool);
-    };
-    for (const tool of metaTools) add(tool);
-    for (const pack of loadedPacks()) {
-      for (const tool of pack.tools) add(tool);
-    }
-    return tools;
-  };
+  const activeTools = (): readonly AgentToolSpec[] => tools;
 
   const buildSystemPrompt = (): string => {
     const lines: string[] = [
@@ -245,33 +99,30 @@ export function createAgentRegistry(
       `Active application domain: ${domain.title} (${domain.id}).`,
       domain.instructions,
       '',
-      '## Progressive tool and skill disclosure',
-      'Only the tools declared in this request are active. Tool schemas are provided by the runtime, not listed in this prompt.',
-      'Use `list_tool_packs` to inspect capability packs and skills, `load_tool_pack` to activate a pack for the next request, and `load_skill` to read a specialized playbook before non-trivial work.',
+      '## Available tools',
+      'Only the tools declared in this request are callable. Camera/view screenshot tools:',
+      '- `get_camera` / `set_camera` / `standard_view` / `capture_view`: inspect and place the camera and view the drawing as PNG screenshots.',
+      '- `sql_query`: run `yacr-sql/1` SQL (SELECT, catalog discovery, and staged writes; COMMIT is a drawing commit/undo step, not file save).',
+      '- `run_js_script`: write and run JavaScript for every other CAD operation (drawing, editing, layers, concept massing/presentation, one-shot commands).',
       '',
-      '### Available tool packs',
-      ...packs.map(pack => {
-        const loaded = pack.id === 'core' || state.loadedPacks.has(pack.id);
-        return `- ${pack.id}${loaded ? ' [loaded]' : ''} — ${pack.title}: ${pack.summary}`;
-      }),
+      '## `cad` script API',
+      'Code passed to `run_js_script` runs as the body of an async function with `cad` and `console`; use `return` to return JSON-serializable data. Every `cad.*` method returns a Promise; object arguments are shown below (`key?` = optional).',
+      describeAgentScriptApi(domain),
       '',
-      '### Available skills',
-      ...(skills.length === 0
-        ? ['- (none)']
-        : skills.map(skill =>
-          `- ${skill.name}${state.loadedSkills.has(skill.name) ? ' [loaded]' : ''} — ${skill.title}: ${skill.summary}`)),
-      '',
-      '### Active pack guidance',
-      ...loadedPacks().flatMap(pack => pack.instructions
-        ? [`- ${pack.id}: ${pack.instructions}`]
-        : []),
+      'Example:',
+      '```js',
+      'const rect = await cad.drawRectangle({ origin: [0, 0], width: 10, height: 5 });',
+      'const snap = await cad.status();',
+      'return { rect, entityCount: snap.entityCount };',
+      '```',
       '',
       '## Working rules',
-      '- Work in the active application domain only; do not assume commands from other domains exist.',
+      '- Work in the active application domain only; `cad` exposes only methods for this domain and `cad.command` rejects other domains.',
+      '- Prefer one coherent script over many tiny calls; `await` each `cad.*` call, catch only expected failures, and return concise structured summaries (plus `console.log` lines when useful).',
+      '- Use `sql_query` for SQL reads/writes; bind values with `params`/`namedParams`; discover schema through `sql_tables`/`sql_columns`. Scene inspection can use `cad.inspectScene` or `cad.outliner`/`cad.layers` inside scripts.',
       '- After geometry or camera changes, call `capture_view` and inspect the screenshot before claiming success.',
-      '- Inspect tool results and host refusals; never claim an operation succeeded when a tool returned an error.',
-      '- Prefer explicit, verifiable steps over large blind command sequences. Undo or erase trial geometry instead of leaving duplicates.',
-      '- Keep final answers concise and answer in the user\'s language. State assumptions and approximations honestly.',
+      '- Inspect tool results and host refusals; never claim an operation succeeded when a tool or script returned an error.',
+      '- Undo or erase trial geometry instead of leaving duplicates; keep final answers concise and in the user\'s language, stating assumptions honestly.',
     ];
     return lines.join('\n');
   };
@@ -281,23 +132,23 @@ export function createAgentRegistry(
     args: Readonly<Record<string, unknown>>,
     context: AgentToolContext,
   ): Promise<AgentToolResult> => {
-    const tool = activeTools().find(entry => entry.name === name);
+    const tool = tools.find(entry => entry.name === name);
     if (tool === undefined) {
-      throw new Error(
-        `agent.tool_inactive: ${name} is not active; call list_tool_packs/load_tool_pack first`,
-      );
+      throw new Error(`agent.unknown_tool: ${name} is not an active tool`);
     }
     return tool.handler({ ...args }, context);
   };
 
   return {
     domain,
-    packs,
-    skills,
     state,
-    corePack,
     buildSystemPrompt,
     activeTools,
     dispatch,
   };
+}
+
+/** Script method names exposed for one domain (re-exported for contracts). */
+export function agentScriptMethodsFor(domain: AgentDomainDefinition): readonly string[] {
+  return agentScriptMethodNames(domain);
 }

@@ -7,7 +7,7 @@
 // icon component and the plugin's own config read/write commands.
 
 import React, { createContext, useContext } from 'react';
-import type { AgentInvoke, Translate } from './types.ts';
+import type { AgentInvoke, AgentSqlRunner, Translate } from './types.ts';
 
 export interface AgentHostIconProps {
   readonly name: string;
@@ -31,6 +31,7 @@ export interface AgentPluginHost {
   readonly domain: string;
   readonly domainLabel: string;
   readonly Icon: React.ComponentType<AgentHostIconProps>;
+  readonly sql: AgentSqlRunner;
   readonly closeSidebar: () => void;
   readonly config: {
     readonly read: () => Promise<AgentConfigReadAnswer>;

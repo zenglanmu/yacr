@@ -9,7 +9,7 @@
 
 | 命令 | 结果 |
 |---|---|
-| `cd apps/desktop-ui && npm test` | PASS（2550 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts` 与新增 `agent-plugin.test.ts`） |
+| `cd apps/desktop-ui && npm test` | PASS（2553 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts`、`agent-plugin.test.ts`、`agent-script.test.ts`） |
 | `cargo test -p cad-platform plugins:: --locked` | PASS（8 passed；含 config 原子读写、`config.json` 仅配置目录不进入安装插件扫描） |
 | `cargo test -p cad-desktop-shell plugins::tests --locked` | PASS（9 passed；含 `cad_plugin_config_read/write` 往返、`0600` 权限、超限/非法 id、`dom-canvas` 与无 store 拒绝） |
 | `cargo test -p app-linux --locked --lib every_plugin_command_is_host_owned_and_routed_on_both_carriers` | PASS（7 个插件命令在 Linux 双载体路由、不进入 `COMMAND_NAMES`/`WIRE_COMMAND_NAMES`） |
@@ -27,8 +27,12 @@
 - `agent-config.test.ts`：插件配置文件序列化/解析（缺省/损坏/版本不符为 `null`）、宿主+插件源码
   无硬编码模型路由与旧 localStorage 键、插件配置命令在 shell-only 路由表中；dsh 路由映射；
   Tauri CSP 包含 `https: http:`；
-- `agent-registry.test.ts` / `agent-cad-tools.test.ts` / `agent-pi-client.test.ts`：渐进式披露、
-  按域生成的命令包、工具捕获链与 pi-ai 工具回路（离线 faux provider）。
+- `agent-registry.test.ts` / `agent-cad-tools.test.ts` / `agent-pi-client.test.ts`：模型可调用工具仅为
+  相机/截图 + `sql_query` + `run_js_script`；按域脚本 API 文档；`cad` 包装后的绘制/概念捕获链；
+  pi-ai 工具回路（离线 faux provider）；
+- `agent-script.test.ts`：Worker RPC 桥（无 eval/new Function 源码）、未知/失败调用、超时/中止/
+  空代码拒绝、`sql_query` 参数转发/双绑定拒绝/500 行截断/无 SQL lane 拒绝、`cad.command`
+  域归属与宿主词表/别名校验。
 
 ## 2. 真实 GUI + 真实模型冒烟（合成 DOM/IPC）
 
@@ -49,7 +53,15 @@
    `<XDG_CONFIG_HOME>/yacr/plugins/ai-agent/config.json`，大小 401 B、权限 `0600`。
 3. **真实模型请求**：复用插件配置（不再使用 localStorage），发送“请只回复：插件已就绪”，
    收到助手回复“插件已就绪”，侧栏模型标签为 `llmproxy/deepseek-v4.1-flash`。
-4. **打包产物边界**：构建后的 `apps/desktop-ui/public/plugins/ai-agent.js`（以及 `dist` 内同文件）
+4. **代码模式（脚本 Worker + SQL 工具）**：使用已保存的插件配置打开侧栏，发送要求先用
+   `run_js_script` 调用 `cad.drawRectangle({origin:[0,0],width:6,height:4})`、再用 `sql_query`
+   查询 `SELECT name, domain, writable FROM sql_tables ORDER BY name LIMIT 5` 的消息。模型实际调用的
+   工具依次为 `run_js_script`（ok）→ `sql_query`（ok）→ `capture_view`（ok）；宿主最终
+   `entityCount=222`（新增 `AcDbPolyline #222`，`error: null`）；模型报告脚本返回
+   `createdIds=[222]`、`entityCount=222`、`revision=1`，SQL 返回 5 行目录行（`bim_definitions` 等，
+   `truncated:false`）。这验证了真实 WebKitGTK WebView 中 Blob Worker 脚本执行、`cad` RPC 桥、
+   `sql_query` 共享 lane 与真实模型调用；证据是合成 DOM 点击 + 有界 X11/XWayland 环境。
+5. **打包产物边界**：构建后的 `apps/desktop-ui/public/plugins/ai-agent.js`（以及 `dist` 内同文件）
    不含旧 `yacr.agent.settings` 标记；源码契约测试禁止宿主与插件源码出现模型路由/密钥字面量；
    模型配置只存在于运行时的插件配置文件。
 
@@ -57,11 +69,11 @@
 
 ## 3. 未验证 / 基线观察
 
-- **NOT RUN / NOT VERIFIED**：插件式重构后的完整 GUI 工具回路（画矩形/概念体块/截图自检）与视觉
-  截图——本轮真实模型冒烟只覆盖插件加载、配置读取/写入与一次文字回复；工具链路由离线契约测试覆盖，
-  重构前的完整工具回路证据不冒充本轮产品验收。`bim`/`mechanical` Agent 域；Windows/macOS/Android/
-  iOS/Web 运行时；真实物理鼠标/键盘、独立 Xorg、其它 WM/合成器、DPR/多显示器；Flatpak 安装运行；
-  全量 workspace 测试/门禁（本轮只运行上述范围）。
+- **NOT RUN / NOT VERIFIED**：`concept` 域经真实 GUI/真模型的脚本体块回路与视觉截图（本轮真实 GUI
+  只验证了 `cad2d` 的脚本矩形 + SQL 目录查询 + 截图工具调用，以及更早的插件配置/文字回复；概念/
+  工具全链路由离线契约测试覆盖）；`bim`/`mechanical` Agent 域；Windows/macOS/Android/iOS/Web 运行时；
+  真实物理鼠标/键盘、独立 Xorg、其它 WM/合成器、DPR/多显示器；Flatpak 安装运行；全量 workspace
+  测试/门禁（本轮只运行上述范围）。
 - 观察到两项**非本轮改动引起**的既有基线门禁问题（未在本轮修复）：
   - `scripts/check-i18n.py` 在 `apps/app-linux/src/gtk_bridge/stacking_regression.rs` 因文件内多于
     一个尾部 `#[cfg(test)]` 直接失败；本轮确认中英文目录键集/占位符一致且新增插件文案无硬编码 CJK。
