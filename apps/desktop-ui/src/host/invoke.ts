@@ -124,6 +124,8 @@ export const SHELL_ONLY_COMMANDS: readonly string[] = [
   'cad_plugin_config_read',
   'cad_plugin_config_write',
   'cad_mcp_status',
+  'cad_mcp_start',
+  'cad_mcp_stop',
   'cad_mcp_poll',
   'cad_mcp_respond',
   'cad_open_release_page',

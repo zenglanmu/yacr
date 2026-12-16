@@ -187,14 +187,6 @@ const MODES: readonly (readonly [QuickCalcMode, string])[] = Object.freeze([
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
-/**
- * The smallest height the window may be clamped to. The inline `max-height` is
- * the space below the header, so without a floor dragging the header to the
- * bottom edge would collapse the card to a few pixels. With the floor the body
- * scrolls instead, and the header stays a usable drag target.
- */
-const MIN_WINDOW_HEIGHT = 240;
-
 // --- Session placement store ---------------------------------------------
 // One QuickCalc window exists per document, so the store is a single value
 // rather than the palette layer's keyed map. `moved` distinguishes "the user
@@ -353,6 +345,14 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
     if (node?.hasPointerCapture?.(event.pointerId)) node.releasePointerCapture(event.pointerId);
   }
 
+  // Positioning is inline; the viewport cap lives in CSS (`vh` fallback then
+  // `dvh`) using the measured top edge, so a short viewport never overflows.
+  const windowStyle: React.CSSProperties & { readonly '--quickcalc-top': string } = {
+    left: view.left,
+    top: view.top,
+    '--quickcalc-top': `${view.top}px`,
+  };
+
   const body = (
     <div
       ref={panelRef}
@@ -361,13 +361,7 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
         scientific ? 'is-scientific' : 'is-basic',
         dragging ? 'is-dragging' : '',
       ].filter(Boolean).join(' ')}
-      style={{
-        left: view.left,
-        top: view.top,
-        // Never paint past the viewport bottom: the space below the header caps
-        // the card and the body takes the scroller (see MIN_WINDOW_HEIGHT).
-        maxHeight: `max(${MIN_WINDOW_HEIGHT}px, calc(100vh - ${view.top}px - ${QUICKCALC_EDGE_MARGIN}px))`,
-      }}
+      style={windowStyle}
       data-yacr-dialog="quickcalc"
       role="dialog"
       aria-label={t('quickcalc.title')}

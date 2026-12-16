@@ -126,7 +126,8 @@ export function ChoiceControl({
   const [focused, setFocused] = useState(false);
   const style: CSSProperties = {
     height: 24,
-    minWidth: 150,
+    minWidth: 0,
+    maxWidth: '100%',
     paddingRight: 4,
     fontFamily: 'var(--font-ui)',
   };

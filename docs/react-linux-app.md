@@ -353,7 +353,10 @@ bash scripts/collect-evidence.sh --backend wayland --stacking-regression \
 右侧导航栏）→ 模型/布局标签 → 命令行（含补全与 F2 历史）→ 状态栏。所有用户可见文案来自
 `crates/cad-ui-core/i18n/{zh-CN,en}.json`，组件内不写死文案。
 
-左侧栏只保留开始页；属性/图层/诊断/外部引用/字体五个面板由共享的
+无文档时，开始页（`StartPanel`）是覆盖整个工作区的**全幅不透明页面**（详见
+`docs/handoff-archive/2026-12.md` 2026-12-16 条目）：它压住其下的 CAD 分区，不在启动欢迎页上
+显示空白画布/十字光标；`.workspace__canvas` 仍保留在下面以维持宿主会话与 `OPEN`/`NEW` 能力，
+但视口层的导航坞/域工具栏/域托盘在开始页隐藏。属性/图层/诊断/外部引用/字体五个面板由共享的
 `apps/desktop-ui/src/components/PaletteWindow.tsx` 包成非模态浮窗，默认贴绘图区左缘、可拖动、
 可调宽。浮窗位于 `.native-input` 之后的绝对定位 `.palette-layer` 内，**不占布局空间**，因此
 开关/移动/调宽都不会改变 CAD 分区矩形，也不会触发宿主重排或重绘原生表面。

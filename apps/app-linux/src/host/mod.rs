@@ -118,8 +118,9 @@ pub use dispatch::invoke_handler;
 // The full-window composite shared by `cad_capture_full` and the
 // `YACR_PROBE_CAPTURE_FULL` evidence driver. Main-thread only.
 pub(crate) use host_read::complete_capture_png;
-// Plugin startup composition (store + carrier gate + vendor enable).
-pub(crate) use mcp::start as start_mcp;
+// MCP capability startup composition (marks native-below supported; the
+// listener only starts on an explicit `cad_mcp_start`).
+pub(crate) use mcp::configure as configure_mcp;
 pub(crate) use plugins::configure as configure_plugins;
 // What the resolved `surfaceMode` may construct on the native side (ADR 0024
 // D1/D2). One pure value, read by `init` and `tick`.

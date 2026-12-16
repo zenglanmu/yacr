@@ -87,10 +87,17 @@
    unmounted: `.workspace__canvas` (and the CAD session it carries) must keep its
    identity across a breakpoint crossing. The floating palette layer is part of
    that desktop chrome: the compact layout keeps its own bottom sheets
-   (`.references-layer` / `.fonts-layer`) instead of these windows. */
-:root[data-layout="mobile"] .workspace__left,
+   (`.references-layer` / `.fonts-layer`) instead of these windows. The start
+   page is not desktop-only chrome: with no drawing open it owns the whole
+   workspace on every width, so `.workspace__left` stays mounted and visible. */
 :root[data-layout="mobile"] .palette-layer {
   display: none;
+}
+/* The compact menu button floats over the workspace's top-left corner; the
+   start page clears it (and the status/cutout inset) so its first row is never
+   hidden under the button on a phone. */
+:root[data-layout="mobile"] .start-panel__body {
+  padding-top: calc(60px + env(safe-area-inset-top));
 }
 
 /* Navigation dock card ---------------------------------------------------- */
@@ -742,11 +749,17 @@
   width: 100% !important;
   max-width: 100% !important;
   max-height: 100dvh;
+  min-height: 0;
   border-radius: 0 !important;
   border-left: 0 !important;
   border-right: 0 !important;
   border-bottom: 0 !important;
   padding-bottom: env(safe-area-inset-bottom);
+}
+/* The compact sheet's variable height still never exceeds the visual viewport
+   (the `dvh` cap follows the on-screen keyboard/browser chrome). */
+:root[data-layout="mobile"] .popup-dialog--sized {
+  height: min(var(--popup-card-height, 360px), calc(100dvh - 32px));
 }
 /* The error report is a bottom sheet on a phone as well. Its content is the
    stack, so the card takes whatever height it needs up to the viewport and the

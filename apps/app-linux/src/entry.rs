@@ -131,9 +131,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         &shared,
         crate::backend::surface_mode() == SurfaceMode::NativeBelow,
     );
-    // Local MCP endpoint for external agents (native-below only; the plugin
-    // long-polls `cad_mcp_poll` to execute the same CAD tools).
-    crate::host::start_mcp(&shared);
+    // Local MCP capability for external agents (native-below only). This only
+    // marks the carrier supported; the listener starts on explicit
+    // `cad_mcp_start` from the plugin UI (never auto-started at launch).
+    crate::host::configure_mcp(&shared);
     let telemetry = crate::host::new_render_telemetry();
     let setup_shared = shared.clone();
     let setup_telemetry = telemetry.clone();

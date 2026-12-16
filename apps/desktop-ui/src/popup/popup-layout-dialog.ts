@@ -55,11 +55,14 @@ export const DIALOG_CARD: CSSProperties = Object.freeze({
   border: '1px solid var(--line-soft)',
   borderRadius: 'var(--radius)',
   overflow: 'hidden',
+  minWidth: 0,
+  minHeight: 0,
   animation: 'fade var(--t-med) both',
 });
 
 export const DIALOG_HEAD: CSSProperties = Object.freeze({
   flex: '0 0 auto',
+  minWidth: 0,
   height: 30,
   padding: `0 ${CLOSE_INSET}px 0 ${HEADER_INSET}px`,
 });
@@ -71,6 +74,11 @@ export const DIALOG_HEAD: CSSProperties = Object.freeze({
 // never a muted one: the header carries the dialog's title, not a subtitle.
 export const DIALOG_TITLE: CSSProperties = Object.freeze({
   margin: 0,
+  flex: '0 1 auto',
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
   fontSize: '13px',
   fontWeight: 600,
   letterSpacing: '.2px',
@@ -80,7 +88,9 @@ export const DIALOG_TITLE: CSSProperties = Object.freeze({
 export const DIALOG_BODY: CSSProperties = Object.freeze({
   flex: '1 1 auto',
   minHeight: 0,
+  minWidth: 0,
   overflow: 'auto',
+  overscrollBehavior: 'contain',
   display: 'flex',
   flexDirection: 'column',
   padding: `20px ${DIALOG_INSET}px 18px`,
@@ -93,6 +103,8 @@ export const DIALOG_CONTENT: CSSProperties = Object.freeze({
   flexDirection: 'column',
   gap: 14,
   minWidth: 0,
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
 });
 
 export const DIALOG_FOOT: CSSProperties = Object.freeze({
@@ -100,7 +112,9 @@ export const DIALOG_FOOT: CSSProperties = Object.freeze({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'flex-end',
+  flexWrap: 'wrap',
   gap: 10,
+  minWidth: 0,
   padding: `10px ${DIALOG_INSET}px`,
   background: 'var(--chrome-3)',
   borderTop: '1px solid var(--line)',
@@ -114,11 +128,12 @@ export const DIALOG_FOOT: CSSProperties = Object.freeze({
 // purpose — the field scrolls its own text, and a scrolling body around a
 // growing field would move the footer's buttons.
 
-/** The editor body: same inset, no centring, no outer scroll, no top padding. */
+/** The editor body: same inset, no centring, no top padding. It scrolls as a
+ *  fallback on a very short viewport; on a normal card the field fills it. */
 export const DIALOG_TEXT_BODY: CSSProperties = Object.freeze({
   ...DIALOG_BODY,
   padding: `0 ${DIALOG_INSET}px 12px`,
-  overflow: 'hidden',
+  overflow: 'auto',
   gap: 8,
 });
 
@@ -135,7 +150,9 @@ export const DIALOG_TEXT_BODY: CSSProperties = Object.freeze({
 export const TEXT_FIELD: CSSProperties = Object.freeze({
   flex: '1 1 auto',
   width: '100%',
+  maxWidth: '100%',
   height: 'auto',
+  minWidth: 0,
   minHeight: 96,
   padding: '6px 4px',
   lineHeight: 1.5,

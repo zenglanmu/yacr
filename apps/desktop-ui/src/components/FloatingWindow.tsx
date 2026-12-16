@@ -73,8 +73,6 @@ interface WindowState {
   readonly presetGroup?: string;
   /** The user moved or resized this window; its default is never reapplied. */
   readonly touched: boolean;
-  /** The first real layer measurement has already chosen the default. */
-  readonly sized: boolean;
 }
 
 /** What the store helpers need from the mounting window. */
@@ -118,7 +116,6 @@ function stateOf(ctx: WindowContext): WindowState {
     presetGroup: ctx.presetGroup,
     // A preset is an explicit width: the responsive default must not undo it.
     touched: preset !== undefined,
-    sized: preset !== undefined,
   };
   rememberStack(ctx);
   STATES.set(ctx.key, created);
@@ -129,24 +126,28 @@ function setGeometry(ctx: WindowContext, geometry: FloatingGeometry): void {
   const current = stateOf(ctx);
   // Any explicit geometry change is the user's: once touched, the measured
   // default must never overwrite the window again.
-  STATES.set(ctx.key, { ...current, geometry, touched: true, sized: true });
+  STATES.set(ctx.key, { ...current, geometry, touched: true });
   notify();
 }
 
 /**
- * Apply the first real measurement's default once, and only while the user has
- * done nothing to the window. `sized` makes it a one-time decision, so a later
- * layer resize does not rewrite a geometry the user never set either.
+ * Apply the measured layer's responsive default, and keep re-applying it while
+ * the user has done nothing to the window. A layer/viewport resize therefore
+ * reflows an untouched window (a palette width, an agent-window box) instead
+ * of leaving it stuck at the first measurement. Once the user drags or resizes
+ * the window (or a workspace preset applies), `touched` makes their geometry
+ * final.
  */
 function applyMeasuredDefault(ctx: WindowContext, geometry: FloatingGeometry): void {
   const current = stateOf(ctx);
-  if (current.touched || current.sized) return;
+  if (current.touched) return;
   const changed = current.geometry.left !== geometry.left
     || current.geometry.top !== geometry.top
     || current.geometry.width !== geometry.width
     || current.geometry.height !== geometry.height;
-  STATES.set(ctx.key, { ...current, geometry, sized: true });
-  if (changed) notify();
+  if (!changed) return;
+  STATES.set(ctx.key, { ...current, geometry });
+  notify();
 }
 
 function raise(ctx: WindowContext): void {
@@ -176,7 +177,6 @@ export function applyFloatingWidthPreset(group: string, width: number): void {
       ...state,
       geometry: { ...state.geometry, width: value },
       touched: true,
-      sized: true,
     });
   }
   notify();
@@ -268,15 +268,15 @@ export function FloatingWindow({
     return () => observer.disconnect();
   }, [container]);
 
-  // First real measurement chooses the default placement. It runs once per
-  // window (`sized`) and never while `touched`, so a drag/resize is final.
+  // Every real measurement refreshes the responsive default while the window
+  // is untouched; a drag/resize/preset sets `touched` and is never overwritten.
   const measuredWidth = layer?.width ?? 0;
   const measuredHeight = layer?.height ?? 0;
   useLayoutEffect(() => {
     if (measuredWidth <= 0 || measuredHeight <= 0) return;
     applyMeasuredDefault(ctx, defaultsRef.current({ width: measuredWidth, height: measuredHeight }));
     // `ctx` is rebuilt every render on purpose: only the measured size and key
-    // decide when the one-time default runs.
+    // decide when the default re-runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measuredWidth, measuredHeight, windowKey]);
 

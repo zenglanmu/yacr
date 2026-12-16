@@ -23,12 +23,15 @@ export const OPTIONS_BODY: CSSProperties = Object.freeze({
   minHeight: 0,
   minWidth: 0,
   display: 'flex',
+  overflow: 'hidden',
 });
 
 /** The tab rail: a fixed column on the deepest chrome surface. */
 export const OPTIONS_RAIL: CSSProperties = Object.freeze({
   flex: '0 0 auto',
   width: OPTIONS_RAIL_WIDTH,
+  minWidth: 0,
+  minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
   gap: 2,
@@ -42,6 +45,7 @@ export const OPTIONS_RAIL: CSSProperties = Object.freeze({
  * only makes it a full-width, left-aligned rail entry. */
 export const OPTIONS_TAB: CSSProperties = Object.freeze({
   width: '100%',
+  minWidth: 0,
   height: 28,
   justifyContent: 'flex-start',
   gap: 8,
@@ -59,7 +63,9 @@ export const OPTIONS_TAB_ACTIVE: CSSProperties = Object.freeze({
 export const OPTIONS_CONTENT: CSSProperties = Object.freeze({
   flex: '1 1 auto',
   minWidth: 0,
+  minHeight: 0,
   overflow: 'auto',
+  overscrollBehavior: 'contain',
   display: 'flex',
   flexDirection: 'column',
   padding: `16px ${DIALOG_INSET}px 18px`,
@@ -68,9 +74,12 @@ export const OPTIONS_CONTENT: CSSProperties = Object.freeze({
 /** One settings row: label column, control column, help under the control. */
 export const OPTIONS_ROW: CSSProperties = Object.freeze({
   display: 'grid',
-  gridTemplateColumns: '148px minmax(0, 1fr)',
+  // A label column that stays readable on a narrow desktop dialog without
+  // squeezing the control column into an unusable sliver.
+  gridTemplateColumns: 'minmax(120px, 28%) minmax(0, 1fr)',
   alignItems: 'start',
   gap: '3px 12px',
+  minWidth: 0,
   padding: '9px 0',
 });
 
@@ -80,9 +89,11 @@ export const OPTIONS_ROW_RULE: CSSProperties = Object.freeze({ borderTop: '1px s
 export const OPTIONS_LABEL: CSSProperties = Object.freeze({
   display: 'flex',
   alignItems: 'center',
+  minWidth: 0,
   minHeight: 24,
   fontSize: 12,
   lineHeight: 1.3,
+  overflowWrap: 'anywhere',
   color: 'var(--text)',
 });
 
@@ -92,8 +103,10 @@ export const OPTIONS_LABEL_INVALID: CSSProperties = Object.freeze({ color: 'var(
  * text (6.9:1 on the card), not the weaker muted step. */
 export const OPTIONS_HELP: CSSProperties = Object.freeze({
   margin: 0,
+  minWidth: 0,
   fontSize: 11,
   lineHeight: 1.45,
+  overflowWrap: 'anywhere',
   color: 'var(--text-dim)',
 });
 
@@ -126,6 +139,7 @@ export const OPTIONS_FIELD_INVALID: CSSProperties = Object.freeze({ borderColor:
 export const OPTIONS_CONTROL: CSSProperties = Object.freeze({
   display: 'flex',
   alignItems: 'center',
+  flexWrap: 'wrap',
   gap: 8,
   minWidth: 0,
 });
@@ -180,6 +194,7 @@ export const OPTIONS_CHECKBOX: CSSProperties = Object.freeze({
 /** Footer staging note (left of the button row), ellipsized like the editors'. */
 export const OPTIONS_FOOT_NOTE: CSSProperties = Object.freeze({
   margin: '0 auto 0 0',
+  minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -198,6 +213,7 @@ export const OPTIONS_FOOT_ERROR: CSSProperties = Object.freeze({
   maxWidth: '52ch',
   fontSize: 11,
   lineHeight: 1.45,
+  overflowWrap: 'anywhere',
   color: 'var(--danger)',
 });
 
@@ -208,6 +224,7 @@ export const OPTIONS_STATE: CSSProperties = Object.freeze({
   flexDirection: 'column',
   alignItems: 'center',
   gap: 10,
+  minWidth: 0,
   maxWidth: '46ch',
   textAlign: 'center',
 });

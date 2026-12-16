@@ -7,6 +7,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -16,7 +17,10 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub struct McpStatusFrame {
     pub supported: bool,
+    pub running: bool,
     pub url: Option<String>,
+    pub bind_addr: Option<String>,
+    pub port: Option<u16>,
     pub diagnostics: Vec<String>,
 }
 
@@ -41,6 +45,29 @@ struct Inner {
     plugin_connected: bool,
     stopped: bool,
     server_stop: Option<Arc<AtomicBool>>,
+    server_thread: Option<JoinHandle<()>>,
+}
+
+fn unsupported_status_frame() -> McpStatusFrame {
+    McpStatusFrame {
+        supported: false,
+        running: false,
+        url: None,
+        bind_addr: None,
+        port: None,
+        diagnostics: vec!["unsupported-runtime: mcp".to_string()],
+    }
+}
+
+fn stopped_status_frame() -> McpStatusFrame {
+    McpStatusFrame {
+        supported: true,
+        running: false,
+        url: None,
+        bind_addr: None,
+        port: None,
+        diagnostics: Vec::new(),
+    }
 }
 
 impl Default for Inner {
@@ -49,15 +76,41 @@ impl Default for Inner {
             queue: VecDeque::new(),
             replies: HashMap::new(),
             next_id: 1,
-            status: McpStatusFrame {
-                supported: false,
-                url: None,
-                diagnostics: vec!["unsupported-runtime: mcp".to_string()],
-            },
+            status: unsupported_status_frame(),
             plugin_connected: false,
-            stopped: false,
+            stopped: true,
             server_stop: None,
+            server_thread: None,
         }
+    }
+}
+
+impl Inner {
+    /// Halt the listener/bridge state: wake every waiter, clear pending work
+    /// and take ownership of the accept thread handle.
+    fn halt(&mut self) -> (Vec<Arc<ReplySlot>>, Option<JoinHandle<()>>) {
+        self.stopped = true;
+        self.plugin_connected = false;
+        if let Some(stop) = self.server_stop.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+        let thread = self.server_thread.take();
+        self.queue.clear();
+        let replies: Vec<Arc<ReplySlot>> = self.replies.drain().map(|(_, slot)| slot).collect();
+        if self.status.supported {
+            self.status = stopped_status_frame();
+        } else {
+            let diagnostics = std::mem::take(&mut self.status.diagnostics);
+            self.status = McpStatusFrame {
+                supported: false,
+                running: false,
+                url: None,
+                bind_addr: None,
+                port: None,
+                diagnostics,
+            };
+        }
+        (replies, thread)
     }
 }
 
@@ -67,6 +120,8 @@ pub struct McpBridge {
     inner: Arc<Mutex<Inner>>,
     request_ready: Arc<Condvar>,
     connect_ready: Arc<Condvar>,
+    /// Serializes start/stop/join so a restart cannot race the listener close.
+    lifecycle: Arc<Mutex<()>>,
 }
 
 impl McpBridge {
@@ -75,44 +130,66 @@ impl McpBridge {
         self.inner.lock().unwrap().status.clone()
     }
 
+    /// Capability lock held across listener start and stop.
+    pub(super) fn lifecycle_lock(&self) -> Arc<Mutex<()>> {
+        self.lifecycle.clone()
+    }
+
+    /// Mark this carrier as MCP-capable without starting the listener.
+    ///
+    /// The listener only starts on an explicit `cad_mcp_start` call.
+    pub fn mark_supported(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        if inner.status.running {
+            inner.status.supported = true;
+            return;
+        }
+        inner.status = stopped_status_frame();
+        inner.stopped = true;
+    }
+
     /// Record a successful start (listener bound).
     pub(crate) fn mark_ready(
         &self,
         url: String,
+        bind_addr: String,
+        port: u16,
         diagnostics: Vec<String>,
         server_stop: Arc<AtomicBool>,
+        server_thread: JoinHandle<()>,
     ) {
         let mut inner = self.inner.lock().unwrap();
         inner.status = McpStatusFrame {
             supported: true,
+            running: true,
             url: Some(url),
+            bind_addr: Some(bind_addr),
+            port: Some(port),
             diagnostics,
         };
         inner.server_stop = Some(server_stop);
+        inner.server_thread = Some(server_thread);
         inner.stopped = false;
+        inner.plugin_connected = false;
     }
 
-    /// Record a failed start: the capability stays explicitly unsupported.
+    /// Record a failed start: keep the carrier capability, report the reason.
     pub(crate) fn mark_failed(&self, reason: String) {
         let mut inner = self.inner.lock().unwrap();
+        let supported = inner.status.supported;
         inner.status = McpStatusFrame {
-            supported: false,
+            supported,
+            running: false,
             url: None,
+            bind_addr: None,
+            port: None,
             diagnostics: vec![reason],
         };
-    }
-
-    /// Stop accepting work (host exit).
-    pub fn shutdown(&self) {
-        let mut inner = self.inner.lock().unwrap();
         inner.stopped = true;
         inner.plugin_connected = false;
-        if let Some(stop) = inner.server_stop.as_ref() {
-            stop.store(true, Ordering::Relaxed);
-        }
-        inner.queue.clear();
-        let replies: Vec<Arc<ReplySlot>> = inner.replies.drain().map(|(_, slot)| slot).collect();
-        drop(inner);
+    }
+
+    fn notify_waiters(&self, replies: Vec<Arc<ReplySlot>>) {
         self.request_ready.notify_all();
         self.connect_ready.notify_all();
         for slot in replies {
@@ -120,25 +197,69 @@ impl McpBridge {
         }
     }
 
+    /// Stop accepting work and reset the status to "supported, not running".
+    ///
+    /// Returns the accept thread handle (already signalled to stop) so the
+    /// caller can join it before allowing a restart on the same port.
+    pub fn stop(&self) -> Option<JoinHandle<()>> {
+        let (replies, thread) = {
+            let mut inner = self.inner.lock().unwrap();
+            inner.halt()
+        };
+        self.notify_waiters(replies);
+        thread
+    }
+
+    /// Stop accepting work (host exit) and wait for the listener to close.
+    pub fn shutdown(&self) {
+        if let Some(thread) = self.stop() {
+            let _ = thread.join();
+        }
+    }
+
     /// Long-poll one queued request for the plugin (blocks up to `wait`).
-    pub fn poll(&self, wait: Duration) -> Option<McpPendingRequest> {
+    ///
+    /// Returns `Err("mcp.stopped")` when the listener is stopped, and the
+    /// carrier refusal when the capability is unsupported.
+    pub fn poll(&self, wait: Duration) -> Result<Option<McpPendingRequest>, String> {
         let deadline = Instant::now() + wait;
         let mut inner = self.inner.lock().unwrap();
-        if !inner.stopped {
-            inner.plugin_connected = true;
-            self.connect_ready.notify_all();
+        if !inner.status.supported {
+            return Err(inner
+                .status
+                .diagnostics
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "unsupported-runtime: mcp".to_string()));
         }
+        if inner.stopped || !inner.status.running {
+            return Err("mcp.stopped".to_string());
+        }
+        inner.plugin_connected = true;
+        self.connect_ready.notify_all();
         loop {
+            if !inner.status.supported {
+                return Err(inner
+                    .status
+                    .diagnostics
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| "unsupported-runtime: mcp".to_string()));
+            }
+            if inner.stopped || !inner.status.running {
+                return Err("mcp.stopped".to_string());
+            }
             if let Some(request) = inner.queue.pop_front() {
                 self.connect_ready.notify_all();
-                return Some(request);
+                return Ok(Some(request));
             }
-            if inner.stopped || Instant::now() >= deadline {
-                return None;
+            let now = Instant::now();
+            if now >= deadline {
+                return Ok(None);
             }
-            let remaining = deadline.saturating_duration_since(Instant::now());
+            let remaining = deadline.saturating_duration_since(now);
             if remaining.is_zero() {
-                return None;
+                return Ok(None);
             }
             let (guard, _) = self.request_ready.wait_timeout(inner, remaining).unwrap();
             inner = guard;
@@ -150,13 +271,16 @@ impl McpBridge {
         let slot = Arc::new(ReplySlot::default());
         let id = {
             let mut inner = self.inner.lock().unwrap();
-            if inner.stopped {
+            if inner.stopped || !inner.status.running {
                 return Err("mcp.bridge_unavailable: server stopped".to_string());
             }
             // Give a just-loading WebView plugin a short window to attach; an
             // absent plugin is an explicit refusal, not a 90 s hang.
             let attach_deadline = Instant::now() + Duration::from_secs(3);
             while !inner.plugin_connected {
+                if inner.stopped || !inner.status.running {
+                    return Err("mcp.bridge_unavailable: server stopped".to_string());
+                }
                 let now = Instant::now();
                 if now >= attach_deadline {
                     return Err(
@@ -185,8 +309,13 @@ impl McpBridge {
             if let Some(response) = guard.take() {
                 return Ok(response);
             }
+            if self.inner.lock().unwrap().stopped {
+                drop(guard);
+                self.drop_pending(id);
+                return Err("mcp.bridge_unavailable: server stopped".to_string());
+            }
             let now = Instant::now();
-            if now >= deadline || self.inner.lock().unwrap().stopped {
+            if now >= deadline {
                 break;
             }
             let (next, _) = slot
@@ -196,10 +325,14 @@ impl McpBridge {
             guard = next;
         }
         drop(guard);
+        self.drop_pending(id);
+        Err("mcp.bridge_timeout: the ai-agent plugin did not answer".to_string())
+    }
+
+    fn drop_pending(&self, id: u64) {
         let mut inner = self.inner.lock().unwrap();
         inner.replies.remove(&id);
         inner.queue.retain(|request| request.id != id);
-        Err("mcp.bridge_timeout: the ai-agent plugin did not answer".to_string())
     }
 
     /// Deliver the plugin's JSON-RPC response for `id`.

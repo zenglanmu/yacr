@@ -142,15 +142,20 @@ test('the header drag handle is chrome, never a control', () => {
   }
 });
 
-test('the responsive default is applied once and never overwrites a user resize', async () => {
+test('the responsive default follows the layer until the user touches the window', async () => {
   const wrapper = await readModule('components/PaletteWindow.tsx');
   assert.ok(wrapper.includes('defaultPaletteWidth(layer.width'), 'the first measurement reads the responsive width');
   const source = await readModule('components/FloatingWindow.tsx');
-  assert.ok(source.includes('if (current.touched || current.sized) return;'), 'a touched or already-sized window is left alone');
-  assert.ok(source.includes('touched: true, sized: true'), 'a drag/resize marks the window as user-owned');
+  assert.ok(source.includes('if (current.touched) return;'), 'only a touched window is left alone');
+  assert.ok(source.includes('touched: true'), 'a drag/resize marks the window as user-owned');
+  assert.equal(source.includes('sized:'), false, 'there is no one-time sized latch that freezes the default');
   assert.ok(
     source.includes('applyMeasuredDefault(ctx, defaultsRef.current('),
     'the measured layer is what chooses the default',
+  );
+  assert.ok(
+    source.includes('}, [measuredWidth, measuredHeight, windowKey]);'),
+    'every measured layer change reruns the default (responsive until touched)',
   );
   // The close/reopen restore contract is unchanged: the store is still keyed by
   // windowKey and the stored geometry is still what a reopen reads.

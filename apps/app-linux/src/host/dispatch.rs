@@ -279,6 +279,8 @@ fn host_commands<R: tauri::Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Syn
         cad_desktop_shell::plugins::cad_plugin_config_read,
         cad_desktop_shell::plugins::cad_plugin_config_write,
         cad_desktop_shell::mcp::cad_mcp_status,
+        cad_desktop_shell::mcp::cad_mcp_start,
+        cad_desktop_shell::mcp::cad_mcp_stop,
         cad_desktop_shell::mcp::cad_mcp_poll,
         cad_desktop_shell::mcp::cad_mcp_respond,
         cad_desktop_shell::release::cad_open_release_page

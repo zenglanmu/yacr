@@ -209,7 +209,8 @@ test('the stylesheet stacks the float above quick-view and below the popup layer
   assert.match(window, /position:\s*fixed/);
   assert.match(window, /z-index:\s*55/);
   assert.match(window, /width:\s*min\(384px, calc\(100vw - 16px\)\)/);
-  assert.match(window, /max-height:\s*calc\(100vh - 16px\)/);
+  assert.match(window, /max-height:\s*calc\(100vh - var\(--quickcalc-top\) - 16px\)/);
+  assert.match(window, /max-height:\s*calc\(100dvh - var\(--quickcalc-top\) - 16px\)/);
   // 55 is above `.quick-view` (50) and the palette layer (10), below `.popup-overlay` (60).
   const quickView = Number(/z-index:\s*(\d+)/.exec(rule('.quick-view'))[1]);
   const overlay = Number(/z-index:\s*(\d+)/.exec(rule('.popup-overlay'))[1]);
@@ -225,4 +226,9 @@ test('the stylesheet stacks the float above quick-view and below the popup layer
   // Coarse pointers get 40px touch targets.
   assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*?\.quickcalc__key \{ height: 40px; \}/);
   assert.match(rule('.quickcalc-window__head'), /cursor:\s*grab/);
+  // The top edge travels as a variable so the viewport cap never uses `max(240px, …)`
+  // to force overflow on a short screen.
+  const source = await readModule('components/QuickCalcDialog.tsx');
+  assert.ok(source.includes("'--quickcalc-top'"));
+  assert.equal(source.includes('max(${MIN_WINDOW_HEIGHT}px'), false);
 });

@@ -136,13 +136,13 @@ test('vendor_apply forwards token, generation and payload, and parses the ack', 
   );
 });
 
-test('the five shell plugin commands are refused by name on this carrier', async () => {
+test('the shell plugin and MCP commands are refused by name on this carrier', async () => {
   // The registry lives in the native shell; this page has none. A named refusal
   // is the whole answer: an empty plugin list would look like "nothing installed".
   assert.deepEqual([...WEB_PLUGIN_COMMANDS], [
     'cad_plugin_status', 'cad_plugin_install', 'cad_plugin_enable', 'cad_plugin_uninstall', 'cad_plugin_read_entry',
     'cad_plugin_config_read', 'cad_plugin_config_write',
-    'cad_mcp_status', 'cad_mcp_poll', 'cad_mcp_respond',
+    'cad_mcp_status', 'cad_mcp_start', 'cad_mcp_stop', 'cad_mcp_poll', 'cad_mcp_respond',
   ]);
   const calls = [];
   const module = {

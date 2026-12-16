@@ -76,12 +76,15 @@ test('the mobile stylesheets are guarded by the one layout attribute and fit a p
     'the command bar honours the host bottom inset',
   );
   assert.ok(css.includes('--yacr-safe-bottom'), 'the host variable is named in the stylesheet');
-  // The desktop chrome inside `<Workspace />` is hidden, not unmounted: the start
-  // column, the floating palette layer (the compact layout keeps its own sheets)
-  // and the nav rail.
-  assert.ok(css.includes(':root[data-layout="mobile"] .workspace__left'));
+  // The desktop chrome inside `<Workspace />` is hidden, not unmounted: the
+  // floating palette layer (the compact layout keeps its own sheets) and the
+  // nav rail. The full-workspace start page is not desktop-only chrome: it stays
+  // visible on the compact layout when no drawing is open.
+  assert.equal(css.includes(':root[data-layout="mobile"] .workspace__left'), false,
+    'the start page must not be hidden on the compact layout');
   assert.ok(css.includes(':root[data-layout="mobile"] .palette-layer'));
   assert.ok(css.includes(':root[data-layout="mobile"] .navrail'));
+  assert.ok(css.includes(':root[data-layout="mobile"] .start-panel__body'));
   // The properties inspector is the one palette the compact layout keeps, so its
   // sheet belongs to the compact bundle (layer, scrim, surface).
   assert.ok(css.includes(':root[data-layout="mobile"] .properties-layer'));

@@ -352,6 +352,8 @@ test('the dialog card size is UI-owned, not a mirror of a host window', async ()
   assert.ok(layout.includes('export const OPTIONS_WIDTH = 720;'));
   assert.ok(layout.includes('export const OPTIONS_HEIGHT = 560;'));
   assert.ok(layout.includes('export const POPUP_CARD_SIZE = Object.freeze({'));
+  // The label column is responsive inside the dialog instead of a fixed 148px.
+  assert.ok(layout.includes("gridTemplateColumns: 'minmax(120px, 28%) minmax(0, 1fr)'"));
   // No host window exists any more: the former Rust constants must be gone.
   const rust = await readFile(new URL('../../../crates/cad-ui-core/src/popup/mod.rs', import.meta.url), 'utf8');
   assert.equal(rust.includes('pub const OPTIONS_WIDTH'), false);

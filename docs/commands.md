@@ -474,21 +474,38 @@ refusal is never an empty success:
 ### MCP bridge commands (shell-only, `native-below`)
 
 The AI Agent plugin exposes its tools to external MCP agents over a local
-Streamable HTTP endpoint. These three shell commands are not CAD selectors and
+Streamable HTTP endpoint. These five shell commands are not CAD selectors and
 are not in `COMMAND_TABLE`; they use camelCase wire fields like the plugin
 commands above and are refused by name (`unsupported-runtime: cad_mcp_*`) on
 the Web adapter.
 
+The listener is **explicitly started/stopped at runtime** from the plugin UI:
+Linux native startup only marks the capability supported
+(`mcp::configure_supported`) and never auto-starts the listener. Non-Linux /
+unconfigured carriers stay `supported:false` with `unsupported-runtime: mcp`.
+
+Status wire shape (`cad_mcp_status` and the start/stop answers):
+`{ supported: bool, running: bool, url: string | null, bindAddr: string | null,
+port: number | null, diagnostics: string[] }`. Before start on Linux:
+`{ supported:true, running:false, url:null, bindAddr:null, port:null,
+diagnostics:[] }`. Default unconfigured: same with `supported:false` and
+`diagnostics:["unsupported-runtime: mcp"]`.
+
 | Command | Arguments | Returns |
 |---|---|---|
-| `cad_mcp_status` | — | `{ supported, url, diagnostics }` (`supported:false` with `unsupported-runtime: mcp` when no listener started) |
-| `cad_mcp_poll` | `{ waitMs?: number }` (default 20000, capped 30000) | `{ id: number, request: string }` or `null`; long-polls one JSON-RPC request; async + `spawn_blocking` |
+| `cad_mcp_status` | — | status frame (shape above) |
+| `cad_mcp_start` | `{ bindAddr?: string, port?: number }` | status frame with `running:true`, `url`, `bindAddr`, `port`; `bindAddr` defaults to `127.0.0.1`, `port` to `YACR_MCP_PORT` if set else `47653` (`0` picks an ephemeral port). Any valid IP is accepted (including `0.0.0.0` / `::`; UI warns, no backend auth). Rejects bad bind with `mcp.invalid_bind: ...`, already running with `mcp.already_running`, and unsupported carriers with `unsupported-runtime: mcp` |
+| `cad_mcp_stop` | — | status frame with `running:false`, `url:null`, `bindAddr:null`, `port:null`, `diagnostics:[]`; closes/joins the listener before returning so an immediate restart on the same port works |
+| `cad_mcp_poll` | `{ waitMs?: number }` (default 20000, capped 30000) | `{ id: number, request: string }` or `null`; long-polls one JSON-RPC request; async + `spawn_blocking`; returns `mcp.stopped` while the listener is stopped and the unsupported reason on unsupported carriers |
 | `cad_mcp_respond` | `{ id: number, response: string }` | `{}`; rejects `mcp.invalid_response` / `mcp.unknown_request` |
 
-No token and no discovery file: the listener is loopback-only at
-`http://127.0.0.1:47653/mcp` by default (`YACR_MCP_PORT` overrides; a busy port
-falls back to an ephemeral port and `cad_mcp_status.url` reports the actual
-endpoint). Browser `Origin` headers are refused `403`. Host-side protocol/transport tests live in
+No token and no discovery file. URLs bracket IPv6 hosts, e.g.
+`http://[::1]:47653/mcp`; a wildcard bind reports that IP string
+(`http://0.0.0.0:<port>/mcp`). A busy non-zero port falls back to an ephemeral
+port with `mcp.port_fallback` in `diagnostics` (the status `url`/`port` report
+the actual endpoint). Browser `Origin` headers are refused `403`. Stop wakes
+long-polls (`mcp.stopped`) and interrupts in-flight HTTP bridge calls promptly.
+Host-side protocol/transport tests live in
 `crates/cad-desktop-shell/src/mcp/tests.rs`; plugin MCP JSON-RPC contract tests
 are `apps/desktop-ui/test/agent-mcp.test.ts`; **NOT RUN**: real
 OpenCode/Codex connections and Windows/macOS/Android runtime.

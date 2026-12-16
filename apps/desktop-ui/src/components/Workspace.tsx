@@ -163,12 +163,12 @@ export function Workspace() {
       <div className={['workspace__left', leftOpen ? 'is-open' : ''].filter(Boolean).join(' ')}>
         {showStart ? <StartPanel /> : null}
       </div>
-      {slotsDesktop && !viewer ? <DomainToolbar /> : null}
+      {slotsDesktop && !viewer && !showStart ? <DomainToolbar /> : null}
       {/* The profile owns which edge the tray takes: `bim` renders it before the
           canvas (Revit's left dock), `concept` after it (SketchUp's right default
           tray). One component either way — only the flex order and the border
           edge differ. */}
-      {slotsDesktop && !viewer && traySide === 'left' ? <DomainTray side="left" /> : null}
+      {slotsDesktop && !viewer && !showStart && traySide === 'left' ? <DomainTray side="left" /> : null}
       <div className="workspace__canvas">
         {/* dom-canvas only: the in-DOM pixel carrier. It fills exactly the rect
             the host reports for `.native-input`, paints underneath it (later
@@ -269,7 +269,7 @@ export function Workspace() {
           ) : null}
         </div>
       </div>
-      {slotsDesktop && !viewer && traySide === 'right' ? <DomainTray side="right" /> : null}
+      {slotsDesktop && !viewer && !showStart && traySide === 'right' ? <DomainTray side="right" /> : null}
       {!viewer && activeSidebar !== null ? <PluginSidebar /> : null}
       {/* The compact BIM sheet: the same panel as a bottom sheet, because the
           compact layout hides `.palette-layer`. Its backdrop is a real button
@@ -301,7 +301,7 @@ export function Workspace() {
         </div>
       ) : null}
       {viewer ? null : <ConceptShortcuts />}
-      <NavigationDock />
+      {showStart ? null : <NavigationDock />}
       <PluginNoticeHost />
       <HostNoticeHost />
       <UpdateNoticeHost />

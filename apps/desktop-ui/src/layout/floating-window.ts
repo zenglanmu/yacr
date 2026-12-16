@@ -1,9 +1,9 @@
 // Pure geometry for every floating chrome window.
 //
 // One abstraction serves the left-column palettes (a width-only window inside
-// `.palette-layer`) and the viewport floats (the SQL console, resizable in both
-// axes). The container component in `components/FloatingWindow.tsx` owns the
-// pointer session and the per-window store; this module owns only the
+// `.palette-layer`) and the viewport floats (the SQL console, the agent sidebar,
+// resizable in both axes). The container component in `components/FloatingWindow.tsx`
+// owns the pointer session and the per-window store; this module owns only the
 // arithmetic, so tests can pin every edge without a DOM.
 //
 // Coordinates are relative to the measurement layer: the parent element for a
@@ -43,22 +43,33 @@ export function normalizeLayer(layer: FloatingLayerSize): FloatingLayerSize {
   return { width, height };
 }
 
-/** Clamp a width to `[minWidth, min(layerWidth, maxWidth)]`. */
-export function clampFloatingWidth(width: number, layerWidth: number, limits: FloatingLimits): number {
-  const limit = Number.isFinite(layerWidth)
-    ? Math.max(limits.minWidth, Math.round(layerWidth))
-    : limits.maxWidth;
-  const maximum = Math.min(limit, limits.maxWidth);
-  const requested = Number.isFinite(width) ? Math.round(width) : limits.minWidth;
-  return Math.max(limits.minWidth, Math.min(requested, maximum));
+/** A positive measured side, or `null` when the measurement is unknown. */
+function measuredSide(value: number): number | null {
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
 }
 
-/** Clamp a height to `[minHeight, layerHeight]`. */
+/**
+ * Clamp a width to `[minWidth, min(layerWidth, maxWidth)]`.
+ *
+ * A positive smaller layer wins over the declared minimum: a viewport shrink
+ * must never leave a window wider than the surface that hosts it. When the
+ * layer is unknown (0 / non-finite) the declared minimum is kept for
+ * pre-measurement renders and tests.
+ */
+export function clampFloatingWidth(width: number, layerWidth: number, limits: FloatingLimits): number {
+  const bound = measuredSide(layerWidth);
+  const maximum = Math.min(bound ?? limits.maxWidth, limits.maxWidth);
+  const minimum = bound === null ? limits.minWidth : Math.min(limits.minWidth, maximum);
+  const requested = Number.isFinite(width) ? Math.round(width) : minimum;
+  return Math.max(minimum, Math.min(requested, maximum));
+}
+
+/** Clamp a height to `[minHeight, layerHeight]`, letting a smaller layer win. */
 export function clampFloatingHeight(height: number, layerHeight: number, limits: FloatingLimits): number {
-  const minimum = limits.minHeight ?? 0;
-  const maximum = Number.isFinite(layerHeight)
-    ? Math.max(minimum, Math.round(layerHeight))
-    : minimum;
+  const declaredMin = limits.minHeight ?? 0;
+  const bound = measuredSide(layerHeight);
+  const maximum = bound ?? declaredMin;
+  const minimum = bound === null ? declaredMin : Math.min(declaredMin, maximum);
   const requested = Number.isFinite(height) ? Math.round(height) : minimum;
   return Math.max(minimum, Math.min(requested, maximum));
 }
@@ -107,9 +118,12 @@ export function clampFloatingGeometry(
   const top = desiredHeight === undefined
     ? clampFloatingTop(geometry.top, size.height)
     : clampFloatingWindowTop(geometry.top, size.height, desiredHeight);
+  const effectiveMinimum = size.height > 0
+    ? Math.min(minimumHeight, size.height)
+    : minimumHeight;
   const height = desiredHeight === undefined
     ? undefined
-    : Math.max(minimumHeight, Math.min(desiredHeight, Math.max(minimumHeight, size.height - top)));
+    : Math.max(0, Math.min(desiredHeight, Math.max(effectiveMinimum, size.height - top)));
   const clamped: FloatingGeometry = {
     left: clampFloatingLeft(geometry.left, width, size.width),
     top,

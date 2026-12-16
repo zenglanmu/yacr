@@ -367,6 +367,8 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
         case 'cad_plugin_config_read':
         case 'cad_plugin_config_write':
         case 'cad_mcp_status':
+        case 'cad_mcp_start':
+        case 'cad_mcp_stop':
         case 'cad_mcp_poll':
         case 'cad_mcp_respond':
           // The plugin registry and MCP bridge are the native shell's; this carrier has no

@@ -141,6 +141,8 @@ export const WEB_PLUGIN_COMMANDS: readonly string[] = [
   'cad_plugin_config_write',
   // The local MCP bridge is also native-shell state (loopback listener).
   'cad_mcp_status',
+  'cad_mcp_start',
+  'cad_mcp_stop',
   'cad_mcp_poll',
   'cad_mcp_respond',
 ];

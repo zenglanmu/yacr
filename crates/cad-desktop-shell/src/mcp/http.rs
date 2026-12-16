@@ -21,12 +21,18 @@ const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const BRIDGE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Spawn the accept loop on a background thread.
-pub(super) fn serve(listener: TcpListener, bridge: McpBridge, stop: Arc<AtomicBool>) {
+///
+/// The returned handle is stored by the bridge so `cad_mcp_stop` can join the
+/// loop (and therefore close the listening socket) before it returns.
+pub(super) fn serve(
+    listener: TcpListener,
+    bridge: McpBridge,
+    stop: Arc<AtomicBool>,
+) -> std::io::Result<std::thread::JoinHandle<()>> {
     let _ = listener.set_nonblocking(true);
     std::thread::Builder::new()
         .name("yacr-mcp-http".to_string())
         .spawn(move || accept_loop(listener, bridge, stop))
-        .ok();
 }
 
 fn accept_loop(listener: TcpListener, bridge: McpBridge, stop: Arc<AtomicBool>) {

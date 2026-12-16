@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cad_ui_core::launch::LaunchOptions;
 
@@ -43,6 +43,7 @@ fn http(
 
 fn start_test_server() -> (Arc<Mutex<Shared>>, u16) {
     let shared = new_shared(LaunchOptions::default());
+    configure_supported(&shared);
     start_on_port(&shared, 0).expect("server starts");
     let status = cad_mcp_status_impl(&shared);
     assert!(
@@ -50,17 +51,33 @@ fn start_test_server() -> (Arc<Mutex<Shared>>, u16) {
         "status supported: {:?}",
         status.diagnostics
     );
+    assert!(status.running);
     assert!(status.diagnostics.is_empty());
-    let url = status.url.expect("url");
+    assert_eq!(status.bind_addr.as_deref(), Some("127.0.0.1"));
+    let url = status.url.clone().expect("url");
+    let port = status.port.expect("port");
     assert!(url.starts_with("http://127.0.0.1:"));
-    assert!(url.ends_with("/mcp"));
-    let port: u16 = url
-        .rsplit(':')
-        .next()
-        .and_then(|tail| tail.split('/').next())
-        .and_then(|value| value.parse().ok())
-        .expect("port in url");
+    assert_eq!(url, format!("http://127.0.0.1:{port}/mcp"));
     (shared, port)
+}
+
+fn assert_status_shape(value: &serde_json::Value) {
+    let object = value.as_object().expect("status object");
+    for key in [
+        "supported",
+        "running",
+        "url",
+        "bindAddr",
+        "port",
+        "diagnostics",
+    ] {
+        assert!(object.contains_key(key), "missing key {key}: {value}");
+    }
+    assert!(value.get("token").is_none(), "no token on the wire");
+    assert!(
+        value.get("discoveryPath").is_none(),
+        "no discovery file on the wire"
+    );
 }
 
 #[test]
@@ -68,19 +85,47 @@ fn default_status_is_an_explicit_unsupported_refusal() {
     let shared = new_shared(LaunchOptions::default());
     let status = cad_mcp_status_impl(&shared);
     assert!(!status.supported);
+    assert!(!status.running);
     assert!(status.url.is_none());
+    assert!(status.bind_addr.is_none());
+    assert!(status.port.is_none());
     assert_eq!(
         status.diagnostics,
         vec!["unsupported-runtime: mcp".to_string()]
     );
     let poll = cad_mcp_poll_impl(&shared, Some(0)).expect_err("poll refuses");
     assert_eq!(poll, "unsupported-runtime: mcp");
+    let start = cad_mcp_start_impl(&shared, None, Some(0)).expect_err("start refuses");
+    assert_eq!(start, "unsupported-runtime: mcp");
+    let stop = cad_mcp_stop_impl(&shared).expect_err("stop refuses");
+    assert_eq!(stop, "unsupported-runtime: mcp");
+    assert!(!cad_mcp_status_impl(&shared).supported);
     let value = serde_json::to_value(&status).expect("status json");
-    assert!(value.get("token").is_none(), "no token on the wire");
-    assert!(
-        value.get("discoveryPath").is_none(),
-        "no discovery file on the wire"
-    );
+    assert_status_shape(&value);
+    assert_eq!(value["supported"], false);
+    assert_eq!(value["running"], false);
+    assert!(value["url"].is_null());
+    assert!(value["bindAddr"].is_null());
+    assert!(value["port"].is_null());
+}
+
+#[test]
+fn configure_supported_yields_supported_stopped_status_without_starting_a_listener() {
+    let shared = new_shared(LaunchOptions::default());
+    configure_supported(&shared);
+    let status = cad_mcp_status_impl(&shared);
+    assert!(status.supported);
+    assert!(!status.running);
+    assert!(status.url.is_none());
+    assert!(status.bind_addr.is_none());
+    assert!(status.port.is_none());
+    assert!(status.diagnostics.is_empty());
+    let poll = cad_mcp_poll_impl(&shared, Some(0)).expect_err("poll reports stopped");
+    assert_eq!(poll, "mcp.stopped");
+    let value = serde_json::to_value(&status).expect("status json");
+    assert_status_shape(&value);
+    assert_eq!(value["supported"], true);
+    assert_eq!(value["running"], false);
 }
 
 #[test]
@@ -186,9 +231,11 @@ fn port_conflicts_fall_back_to_an_ephemeral_port_with_a_diagnostic() {
     let occupied = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("bind occupied");
     let occupied_port = occupied.local_addr().unwrap().port();
     let shared = new_shared(LaunchOptions::default());
+    configure_supported(&shared);
     start_on_port(&shared, occupied_port).expect("start");
     let status = cad_mcp_status_impl(&shared);
     assert!(status.supported);
+    assert!(status.running);
     assert!(status
         .diagnostics
         .iter()
@@ -200,14 +247,141 @@ fn port_conflicts_fall_back_to_an_ephemeral_port_with_a_diagnostic() {
 }
 
 #[test]
+fn start_validates_bad_bind_and_rejects_already_running() {
+    let shared = new_shared(LaunchOptions::default());
+    configure_supported(&shared);
+    let bad = cad_mcp_start_impl(&shared, Some("not-an-ip".to_string()), Some(0))
+        .expect_err("bad bind is rejected");
+    assert!(bad.starts_with("mcp.invalid_bind:"), "{bad}");
+    let status = cad_mcp_status_impl(&shared);
+    assert!(status.supported);
+    assert!(!status.running);
+    assert!(status.url.is_none());
+
+    let started = cad_mcp_start_impl(&shared, None, Some(0)).expect("start");
+    assert!(started.supported);
+    assert!(started.running);
+    assert_eq!(started.bind_addr.as_deref(), Some("127.0.0.1"));
+    let port = started.port.expect("port");
+    assert_eq!(
+        started.url.as_deref(),
+        Some(format!("http://127.0.0.1:{port}/mcp").as_str())
+    );
+    let again = cad_mcp_start_impl(&shared, None, Some(0)).expect_err("already running");
+    assert!(again.starts_with("mcp.already_running"), "{again}");
+    let still = cad_mcp_status_impl(&shared);
+    assert!(still.running);
+    assert_eq!(still.port, Some(port));
+    assert_eq!(still.url, started.url);
+    shutdown(&shared);
+}
+
+#[test]
+fn stop_yields_stopped_status_and_poll_returns_stopped() {
+    let (shared, _port) = start_test_server();
+    let stopped = cad_mcp_stop_impl(&shared).expect("stop");
+    assert!(stopped.supported);
+    assert!(!stopped.running);
+    assert!(stopped.url.is_none());
+    assert!(stopped.bind_addr.is_none());
+    assert!(stopped.port.is_none());
+    assert!(stopped.diagnostics.is_empty());
+    let status = cad_mcp_status_impl(&shared);
+    assert_eq!(status.supported, stopped.supported);
+    assert_eq!(status.running, stopped.running);
+    assert_eq!(status.url, stopped.url);
+    assert_eq!(status.bind_addr, stopped.bind_addr);
+    assert_eq!(status.port, stopped.port);
+    assert_eq!(status.diagnostics, stopped.diagnostics);
+    let poll = cad_mcp_poll_impl(&shared, Some(0)).expect_err("poll reports stopped");
+    assert_eq!(poll, "mcp.stopped");
+    // Stopping an already stopped server is idempotent.
+    let again = cad_mcp_stop_impl(&shared).expect("second stop");
+    assert_eq!(again.running, false);
+    assert!(again.supported);
+}
+
+#[test]
+fn stop_then_immediate_restart_on_same_port_succeeds() {
+    let shared = new_shared(LaunchOptions::default());
+    configure_supported(&shared);
+    let first =
+        cad_mcp_start_impl(&shared, Some("127.0.0.1".to_string()), Some(0)).expect("first start");
+    let port = first.port.expect("port");
+    cad_mcp_stop_impl(&shared).expect("stop");
+    let restarted = cad_mcp_start_impl(&shared, Some("127.0.0.1".to_string()), Some(port))
+        .expect("immediate restart on same port");
+    assert!(restarted.running);
+    assert_eq!(restarted.port, Some(port));
+    assert_eq!(restarted.bind_addr.as_deref(), Some("127.0.0.1"));
+    assert!(
+        restarted.diagnostics.is_empty(),
+        "no fallback expected: {:?}",
+        restarted.diagnostics
+    );
+    cad_mcp_stop_impl(&shared).expect("stop after restart");
+}
+
+#[test]
+fn explicit_wildcard_bind_is_accepted() {
+    let shared = new_shared(LaunchOptions::default());
+    configure_supported(&shared);
+    let status = cad_mcp_start_impl(&shared, Some("0.0.0.0".to_string()), Some(0))
+        .expect("wildcard bind accepted");
+    assert!(status.supported);
+    assert!(status.running);
+    assert_eq!(status.bind_addr.as_deref(), Some("0.0.0.0"));
+    let port = status.port.expect("port");
+    assert_eq!(
+        status.url.as_deref(),
+        Some(format!("http://0.0.0.0:{port}/mcp").as_str())
+    );
+    cad_mcp_stop_impl(&shared).expect("stop");
+}
+
+#[test]
+fn endpoint_url_brackets_ipv6_addresses() {
+    let ipv6: IpAddr = "::1".parse().expect("ipv6");
+    assert_eq!(endpoint_url(ipv6, 47653), "http://[::1]:47653/mcp");
+    let wildcard: IpAddr = "::".parse().expect("wildcard ipv6");
+    assert_eq!(endpoint_url(wildcard, 1234), "http://[::]:1234/mcp");
+    let ipv4: IpAddr = "127.0.0.1".parse().expect("ipv4");
+    assert_eq!(endpoint_url(ipv4, 47653), "http://127.0.0.1:47653/mcp");
+    let wildcard4: IpAddr = "0.0.0.0".parse().expect("wildcard ipv4");
+    assert_eq!(endpoint_url(wildcard4, 47653), "http://0.0.0.0:47653/mcp");
+}
+
+#[test]
+fn stop_wakes_in_flight_bridge_calls_promptly() {
+    let (shared, _port) = start_test_server();
+    // Mark the plugin as attached without waiting long.
+    assert!(cad_mcp_poll_impl(&shared, Some(0)).expect("poll").is_none());
+    let caller_shared = shared.clone();
+    let caller = std::thread::spawn(move || {
+        let bridge = { lock(&caller_shared).mcp.clone() };
+        bridge.call(
+            r#"{"jsonrpc":"2.0","id":9,"method":"ping"}"#.to_string(),
+            Duration::from_secs(120),
+        )
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let started = Instant::now();
+    cad_mcp_stop_impl(&shared).expect("stop");
+    let result = caller.join().expect("caller joined");
+    assert!(result.is_err(), "in-flight call must fail on stop");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "stop interrupted the call promptly"
+    );
+}
+
+#[test]
 fn shutdown_wakes_waiters_and_reports_stopped() {
     let (shared, _port) = start_test_server();
     let poller_shared = shared.clone();
-    let poller = std::thread::spawn(move || {
-        let bridge = { lock(&poller_shared).mcp.clone() };
-        bridge.poll(Duration::from_secs(5))
-    });
+    let poller = std::thread::spawn(move || cad_mcp_poll_impl(&poller_shared, Some(5_000)));
     std::thread::sleep(Duration::from_millis(50));
     shutdown(&shared);
-    assert!(poller.join().unwrap().is_none());
+    let result = poller.join().unwrap();
+    assert_eq!(result.expect_err("stopped poll"), "mcp.stopped");
 }

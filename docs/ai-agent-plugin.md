@@ -41,7 +41,8 @@
   可拖动标题栏移动、拖动边缘/角（或角柄方向键）调整宽高，几何存于共享浮动窗口 store（关闭重开恢复；
   不做 localStorage 持久化），不再占用工作区 flex 列，因此不改变 `.native-input` 矩形；紧凑布局仍用
   右侧 overlay sheet。窗口尺寸限制与默认位置纯函数在 `layout/agent-window.ts`（最小 320×320，
-  最大宽 900，默认 420 宽 / 72% 高上限 820）。
+  最大宽 900；自适应默认宽为视口的 38%，下限 480、上限 760，默认高为视口的 86%，下限 520、
+  上限 900，并按视口可用空间钳制；未拖动/调整大小前随视口尺寸变化重算，用户拖动或调整后保持其几何）。
 - **设置 > 插件可见（按插件元数据自动生成）**：每个插件目录（`plugins/tch`、`plugins/ai-agent`）
   声明自己的 `plugin.json`（`id`/`name`/`version`/`abi`/`kind`（`decoder`|`ui`）/`entry`/可选
   `style`）；`scripts/sync-bundled-plugins.py` 扫描这些文件生成
@@ -53,9 +54,11 @@
   `sessionActive:true`、`status:"ok"`），保留 id 与默认解码器也来自 manifest。设置 > 插件页在解码器
   分组之外显示“界面插件 / UI plugins”分组；`unsupported` 帧不带 `uiPlugins`。新增插件只要加目录与
   `plugin.json` 并同步 manifest，列表即自动出现，无需改列表代码。
-- **激活期服务**：UI 插件 ABI v1 的 `activate(host)` 现在还可选接收 `invoke` 与 `sql`（共享 SQL
-  lane），因此 MCP 桥可在侧栏未打开时运行；旧宿主只传 `registerSidebar` 时字段缺省，插件不启动
-  MCP 轮询。
+- **激活期服务**：UI 插件 ABI v1 的 `activate(host)` 可选接收 `invoke` 与 `sql`（共享 SQL
+  lane）。插件级单例 `mcp-runtime.ts` 持有 MCP 长轮询桥，侧栏关闭后服务运行期间轮询继续；插件不会
+  自动启动 MCP 服务（只有 `cad_mcp_start` 成功或 `cad_mcp_status` 已报 `running: true` 时才开始轮询，
+  覆盖旧宿主自动启动的行为），`deactivate()` 停止轮询。旧宿主只传 `registerSidebar` 时字段缺省，
+  不启动 MCP 轮询。
 - **不是解码器插件**：`plugins/ai-agent` 不参与 `activeDecoder` 单选/厂商解码流程；宿主插件表只
   列内置解码器 `tch`。`ai-agent` 与 `tch` 同为**保留 id**，用户不能安装/覆盖同名解码器插件。
 
@@ -162,8 +165,10 @@
 |---|---|
 | `plugins/ai-agent/src/index.ts`、`plugin-types.ts` | UI 插件入口与 ABI v1 全局注册（含激活期 `invoke`/`sql` 与 `deactivate`） |
 | `plugins/ai-agent/src/mcp-server.ts` | MCP JSON-RPC 处理（initialize/tools/list/tools/call/ping），复用 `AgentRegistry` 与全部工具 |
-| `plugins/ai-agent/src/mcp-loop.ts` | 插件侧 `cad_mcp_status`/`cad_mcp_poll`/`cad_mcp_respond` 长轮询桥；不支持时静默退出 |
-| `plugins/ai-agent/src/AgentSetupGuide.tsx`、`mcp-setup.ts` | 设置页内置助手与 MCP 设置说明、`cad_mcp_status` 严格解析、Codex/OpenCode 配置片段生成 |
+| `plugins/ai-agent/src/mcp-loop.ts` | 插件侧 `cad_mcp_poll`/`cad_mcp_respond` 长轮询桥；只在服务运行时轮询，`mcp.stopped`/不支持时退出 |
+| `plugins/ai-agent/src/mcp-runtime.ts` | 插件级 MCP 运行时单例：`cad_mcp_status`/`cad_mcp_start`/`cad_mcp_stop`、忙碌/错误快照、循环启停（启动成功后才开始，停止或 `deactivate` 时停止） |
+| `plugins/ai-agent/src/AgentMcpPanel.tsx` | 独立 MCP 服务面板：状态/诊断、监听地址与端口、启动/停止、非回环危险警告与确认、复制一段配置提示给外部 AI 工具 |
+| `plugins/ai-agent/src/AgentSetupGuide.tsx`、`mcp-setup.ts` | 设置页仅保留内置模型提供方说明；`mcp-setup.ts` 提供 `cad_mcp_status` 解析、回环 Bind 判定、配置提示纯函数与剪贴板复制 helper |
 | `plugins/ai-agent/src/host.tsx` | 插件侧 `host` prop 类型与 React context（`useAgentHost`） |
 | `plugins/ai-agent/src/config.ts` | 插件配置 v2 序列化/解析校验、v1 迁移、base URL `/v1` 规范化、多 provider/会话 helper、无硬编码路由 |
 | `plugins/ai-agent/src/pi-client.ts` | pi-ai 模型构建、流式事件与工具循环 |
@@ -176,51 +181,67 @@
 | `plugins/ai-agent/src/script-runner.ts` | Blob Worker 执行、RPC 桥、console 捕获、超时/中止、结果边界 |
 | `plugins/ai-agent/src/script-tool.ts` | `run_js_script` 工具定义与结果格式化 |
 | `plugins/ai-agent/src/sql-tool.ts` | `sql_query` 工具定义、绑定校验与 500 行/64 KiB 边界 |
-| `plugins/ai-agent/src/AgentSidebar.tsx` / `AgentChat.tsx` / `AgentHistory.tsx` / `AgentSettings.tsx` / `agent.css` | 插件 React 侧栏、聊天/编辑、历史会话、多 provider 设置与样式 |
+| `plugins/ai-agent/src/AgentSidebar.tsx` / `AgentChat.tsx` / `AgentHistory.tsx` / `AgentSettings.tsx` / `AgentMcpPanel.tsx` / `agent.css` | 插件 React 侧栏（聊天/历史/模型设置/独立 MCP 面板）、多 provider 设置与样式 |
 | `plugins/ai-agent/build.mjs`、`tsconfig.json`、`package.json` | rolldown 单文件构建配置、插件类型检查与独立仓库依赖声明（子模块 `ai-agent-ts`） |
 | `scripts/build-ai-agent-plugin.sh` | 构建 + 复制到 `public/plugins/` + 禁止旧 localStorage 配置键标记 |
 | `apps/desktop-ui/src/plugins/ui-plugins.ts`、`shared-react.ts` | 通用 UI 插件 loader、侧栏贡献 store、React 单实例桥、配置 wire 解析 |
 | `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*`；桌面用共享 `FloatingWindow` 承载（拖动/双轴调整大小） |
-| `apps/desktop-ui/src/layout/agent-window.ts` | AI Agent 浮动窗口默认位置/尺寸与限值（右侧 420 宽、72% 高、最小 320×320） |
+| `apps/desktop-ui/src/layout/agent-window.ts` | AI Agent 浮动窗口默认位置/尺寸与限值（视口比例自适应，下限 480×520、上限 760×900，最小 320×320；未操作前随视口重算） |
 | `apps/desktop-ui/src/components/OptionsPlugins.tsx`、`OptionsPluginRow.tsx` | 设置 > 插件页：解码器分组 + 独立“界面插件”分组（`uiPlugins` 只读行，不参与单选解码器） |
 | `crates/cad-desktop-shell/src/plugins.rs` | 原生插件管理 + `cad_plugin_config_read/write`；配置存储实现位于 `crates/cad-platform/src/plugins/` |
-| `crates/cad-desktop-shell/src/mcp.rs`、`mcp/bridge.rs`、`mcp/http.rs` | 本地 MCP Streamable HTTP 监听（127.0.0.1、无 token/无发现文件、Origin 拒绝、`/mcp`）、`cad_mcp_poll`/`cad_mcp_respond` 桥与三个 shell 命令 |
-| `apps/app-linux/src/host/mcp.rs` | Linux `native-below` 启动/退出时启动和停止 MCP 监听 |
+| `crates/cad-desktop-shell/src/mcp.rs`、`mcp/bridge.rs`、`mcp/http.rs` | 本地 MCP Streamable HTTP 监听（默认 127.0.0.1:47653、无 token/无发现文件、Origin 拒绝、`/mcp`）、`cad_mcp_poll`/`cad_mcp_respond` 桥与 shell 命令（status/start/stop/poll/respond）；服务由 MCP 面板显式启动/停止，不自动启动 |
+| `apps/app-linux/src/host/mcp.rs` | Linux `native-below` 宿主 MCP 命令接线（`cad_mcp_status`/`start`/`stop`/`poll`/`respond`） |
 | 5 个 `tauri.conf.json` | `connect-src` 含 `https: http:` 以访问可配置模型端点；`worker-src 'self' blob:` 供脚本 Worker |
 
 ## 6. MCP（第三方 agent 接入）
 
 除自带聊天侧栏外，AI Agent 的工具面也通过 **MCP Streamable HTTP** 暴露给外部 agent（如
-OpenCode、Codex）。工具实现只有一份：宿主本地 loopback 监听器把 JSON-RPC 请求经
+OpenCode、Codex）。工具实现只有一份：宿主本地监听器把 JSON-RPC 请求经
 `cad_mcp_poll` / `cad_mcp_respond` 长轮询转给 WebView 插件，插件用同一个
 `createAgentRegistry` / `AgentToolContext` 执行 `select_domain`、相机/截图、`sql_query` 和
 `run_js_script`；没有第二套 CAD 写路径。
 
-- **端点**：Linux `native-below` 启动时在 `127.0.0.1:47653` 启动监听（`YACR_MCP_PORT` 可覆盖；
-  端口占用时回退临时端口并在诊断写 `mcp.port_fallback`，设置页显示实际 URL），端点
-  `POST /mcp`；**无 token、无发现文件**（只监听 loopback，端点信息直接显示在 AI 助手设置页，复制给
-  其它 agent 即可）。协议支持标准 `initialize`/`notifications/initialized`/`tools/list`/
-  `tools/call`/`ping`；`resources/list` 与 `prompts/list` 返回空表；通知 `202`，`GET /mcp`
-  `405`，`DELETE /mcp` `204`。拒绝带 `Origin` 头的浏览器来源（DNS rebinding 防护），未知路径/坏
-  JSON 都返回稳定 JSON-RPC 错误，不伪造成功。
-- **插件页面设置说明**：AI 助手侧栏的模型设置页顶部提供可折叠的 **Setup instructions / 设置说明**
-  （`AgentSetupGuide.tsx` + `mcp-setup.ts`）：内置助手的分步模型提供方配置说明，以及外部 agent
-  的 MCP 端点/Codex 与 OpenCode 配置片段（直接读取 `cad_mcp_status`；unsupported 时显示明确不可用
-  说明，不伪造端点）。未配置提供方时默认展开。
-- **外部 agent 配置**：
-  - Codex（`~/.codex/config.toml`）：
-    ```toml
-    [mcp_servers.yacr]
-    url = "http://127.0.0.1:47653/mcp"
-    ```
-  - OpenCode 2 (`opencode.json` 的 `mcp.servers`；OpenCode 1 直接放 `mcp.<name>`)：
-    ```json
-    {"type":"remote","url":"http://127.0.0.1:47653/mcp","oauth":false}
-    ```
-- **状态与限制**：`cad_mcp_status` 返回 `{supported,url,diagnostics}`；`cad_mcp_poll` 为 async +
+- **独立面板（与模型提供方分开）**：AI 助手标题栏的 **MCP 服务** 按钮（`plugins` 图标，键
+  `agent.mcp.title`）打开独立面板（`AgentSidebar` 的 `panel === 'mcp'` →
+  `AgentMcpPanel.tsx`）。模型设置页（`panel === 'settings'`）只负责模型提供方，不再显示 MCP
+  说明；`AgentSetupGuide.tsx` 仅保留内置模型提供方提示。MCP 面板使用固定头部 + 可滚动内容区 +
+  固定底部操作栏（与模型设置页相同的防重叠布局）。
+- **显式启动/停止**：服务不再由宿主自动启动。面板加载时调用 `cad_mcp_status`；支持时显示“已停止/
+  运行中”状态、诊断（如 `mcp.port_fallback`）、监听地址输入（默认 `127.0.0.1`）和端口输入（默认
+  `47653`）。停止状态显示“启动服务”（`cad_mcp_start { bindAddr, port }`），运行状态显示“停止服务”
+  （`cad_mcp_stop`）；请求进行中禁用按钮并显示繁忙文案，失败时显示宿主错误（`mcp.invalid_bind`、
+  `mcp.already_running`、`mcp.bind_failed` 等映射为本地化文案并保留原始细节），不伪造成功。运行时
+  地址/端口输入只读；不支持的载体显示明确的不可用说明，不显示假控件。`cad_mcp_start`/`cad_mcp_stop`
+  是新 shell-only 命令，宿主按名路由，Web 只读查看器不加载插件。
+- **长轮询循环生命周期**：`mcp-runtime.ts` 是插件级单例，`index.ts` 激活时配置并读取一次状态；
+  只有 `cad_mcp_start` 成功（或状态已报 `running: true`，兼容旧宿主自动启动的
+  `{supported,url}` 帧并推断 `running`）才开始 `mcp-loop` 长轮询，停止后停止轮询；侧栏关闭不影响
+  运行中服务的轮询；`deactivate()` 停止循环。循环收到 `mcp.stopped` 或 `unsupported-runtime` 时退出
+  并复核状态，不重试。
+- **非回环绑定警告与确认**：`isLoopbackBind` 识别 `localhost`、`::1`（含方括号/IPv4 映射）和
+  `127.0.0.0/8`；其它地址（如 `0.0.0.0`、LAN IP）在面板内显示醒目的危险提示（危险色、左侧粗边框）
+  并持续保留：服务没有认证，任何能访问该地址的人都可能控制 Yacr、读取图纸或运行 CAD 脚本，仅应
+  在可信网络使用，优先 `127.0.0.1`。启动非回环地址前用本地化警告调用 `window.confirm` 要求显式
+  确认。面板同时提示外部 AI 工具默认必须和 Yacr 在同一台机器上才能访问 `127.0.0.1`，改成非回环
+  监听地址才可能远程访问且伴随风险。
+- **复制一段配置提示**：服务运行后显示端点 URL 和连接提示，底部“复制配置提示”按钮用
+  `buildMcpAgentPrompt(status)` 生成**一段**可粘贴给任意支持 MCP 的 AI 工具的文字：包含端点 URL、
+  Streamable HTTP 传输（`POST /mcp`）、无 token/无认证、本机运行要求（非回环绑定则改为网络可达与
+  风险提示），要求 AI 工具添加名为 `yacr` 的 MCP 服务并调用 `tools/list` 验证，且不要暴露不必要的
+  本机绝对路径。复制走 `navigator.clipboard.writeText`，失败时回退临时 textarea +
+  `document.execCommand('copy')`；仍失败时给出失败提示并选中/保留可手动复制的文本。旧的
+  Codex/OpenCode 配置片段 helper（`buildMcpSetupGuide`）仅作为纯函数保留，不再占据面板主视图。
+- **端点与协议**：端点 `POST /mcp`；**无 token、无发现文件**。协议支持标准 `initialize`/
+  `notifications/initialized`/`tools/list`/`tools/call`/`ping`；`resources/list` 与
+  `prompts/list` 返回空表；通知 `202`，`GET /mcp` `405`，`DELETE /mcp` `204`。拒绝带 `Origin` 头
+  的浏览器来源（DNS rebinding 防护），未知路径/坏 JSON 都返回稳定 JSON-RPC 错误，不伪造成功。
+- **状态与限制**：`cad_mcp_status` 返回
+  `{supported, running, url, bindAddr, port, diagnostics}`（Linux 默认 `supported:true,
+  running:false, url:null, bindAddr:null, port:null, diagnostics:[]`；不支持载体
+  `supported:false` 且 `diagnostics:["unsupported-runtime: mcp"]`）。`cad_mcp_poll` 为 async +
   `spawn_blocking`（不阻塞 GTK 主线程），超时/`cad_mcp_respond` 未知 id 均显式报错。
   `cad_mcp_*` 在 `SHELL_ONLY_COMMANDS` 与 `web-adapter` 里按名拒绝（Web 只读查看器不加载插件）。
-  本轮只接线 Linux `native-below`；Windows/macOS/Android 的 shell 命令存在但未启动监听
+  本轮只接线 Linux `native-below`；Windows/macOS/Android 的 shell 命令存在但监听未启用
   （`supported:false`，`unsupported-runtime: mcp`），运行时 **NOT VERIFIED**。未实现：stdio 传输
   （第三方 agent 需支持 Streamable HTTP）、MCP 请求取消/进度通知、resources/prompts 实体、
   多客户端独立 domain 状态（同一进程共享一个 MCP domain 选择）。

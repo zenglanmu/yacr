@@ -464,7 +464,11 @@ test('the compact sheet keeps the inspector readable at 390px', async () => {
   assert.ok(fieldStart > 0, 'the sheet grows every value well in one rule');
   const fields = css.slice(fieldStart, css.indexOf('}', fieldStart));
   assert.ok(fields.includes('min-height: 30px'), 'values are tappable high');
-  // The desktop 96px label column is untouched by the compact sheet.
+  // The desktop label column is adaptive so a narrow floating window does not
+  // squash the value well, and a wide one is not mostly label column.
   const desktop = await readCss();
-  assert.ok(desktop.includes('grid-template-columns: 96px minmax(0, 1fr)'), 'the desktop grid is unchanged');
+  assert.ok(
+    desktop.includes('grid-template-columns: clamp(72px, 30%, 148px) minmax(0, 1fr)'),
+    'the desktop grid is adaptive within the window width',
+  );
 });

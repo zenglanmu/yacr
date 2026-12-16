@@ -39,12 +39,12 @@ import {
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 
+// Width and the vh/dvh max-height live in `.workspace-settings-dialog` so the
+// card can keep a `vh` fallback under the `dvh` cap.
 const DIALOG_CARD_WORKSPACE: React.CSSProperties = Object.freeze({
   ...DIALOG_CARD,
   display: 'flex',
   flexDirection: 'column',
-  width: 'min(520px, calc(100vw - 32px))',
-  maxHeight: 'calc(100vh - 32px)',
   boxShadow: '0 18px 48px rgba(0, 0, 0, .45)',
 });
 
@@ -185,7 +185,7 @@ export function WorkspaceSettingsDialog({ mode, onClose }: WorkspaceSettingsDial
     <div className="popup-overlay chrome-dialog-overlay" data-yacr-dialog="workspace-settings" data-mode={mode}>
       <div
         ref={dialogRef}
-        className="popup-dialog"
+        className="popup-dialog workspace-settings-dialog"
         role="dialog"
         aria-modal="true"
         aria-label={t('workspace.settings.title')}

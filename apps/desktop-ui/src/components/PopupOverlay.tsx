@@ -125,14 +125,20 @@ function iconFor(view: PopupView): IconName {
   return 'alert';
 }
 
-function cardStyle(view: PopupView): CSSProperties {
+type PopupCardStyle = CSSProperties & { readonly '--popup-card-height': string };
+
+function cardStyle(view: PopupView): PopupCardStyle {
   const size = POPUP_CARD_SIZE[view.kind] ?? POPUP_CARD_SIZE.about;
   return {
     ...DIALOG_CARD,
     display: 'flex',
     flexDirection: 'column',
     width: `min(${size.width}px, calc(100vw - 32px))`,
-    height: `min(${size.height}px, calc(100vh - 32px))`,
+    maxWidth: 'calc(100vw - 16px)',
+    // The height is applied by `.popup-dialog--sized` in style.css, where the
+    // `vh` declaration is followed by a `dvh` override: a viewport-resize-aware
+    // cap with a fallback. The variable carries the per-kind preferred size.
+    '--popup-card-height': `${size.height}px`,
     boxShadow: '0 18px 48px rgba(0, 0, 0, .45)',
   };
 }
@@ -202,10 +208,16 @@ export function PopupOverlay({ popup, payload }: PopupOverlayProps) {
     body = <UnknownDialog kind={view.requestedKind} failure={failure} />;
   }
 
+  const fillsHeight = view.kind === 'textEdit' || view.kind === 'options';
+  const dialogClass = [
+    'popup-dialog',
+    'popup-dialog--sized',
+    fillsHeight ? '' : 'popup-dialog--auto',
+  ].filter(Boolean).join(' ');
   const content = (
     <div className="popup-overlay" data-yacr-popup={view.requestedKind ?? 'unknown'}>
       <main
-        className="popup-dialog"
+        className={dialogClass}
         role="dialog"
         aria-modal={popup?.modal === true ? 'true' : undefined}
         aria-label={dialogTitle || undefined}

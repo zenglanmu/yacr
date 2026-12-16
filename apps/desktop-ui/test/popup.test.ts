@@ -427,7 +427,17 @@ test('the card size is UI-owned and clamped to the viewport', async () => {
   });
   const overlay = await readModule('components/PopupOverlay.tsx');
   assert.ok(overlay.includes('calc(100vw - 32px)'));
-  assert.ok(overlay.includes('calc(100vh - 32px)'));
+  assert.ok(overlay.includes("--popup-card-height"));
+  assert.ok(overlay.includes('popup-dialog--sized'));
+  const css = await readCss();
+  const sized = css.match(/\.popup-dialog--sized\s*\{([^}]*)\}/);
+  assert.ok(sized, 'the sized dialog rule exists');
+  assert.match(sized[1], /calc\(100vh - 32px\)/, 'a vh fallback is kept');
+  assert.match(sized[1], /calc\(100dvh - 32px\)/, 'the dvh cap follows the visual viewport');
+  const base = css.match(/\.popup-dialog\s*\{([^}]*)\}/);
+  assert.ok(base, 'the shared dialog base rule exists');
+  assert.match(base[1], /max-width:\s*calc\(100vw - 16px\)/);
+  assert.match(base[1], /max-height:\s*calc\(100dvh - 16px\)/);
   // No host-window constants survive in the UI layer.
   assert.equal(/POPUP_WIDTH|POPUP_HEIGHT|TEXT_EDIT_WIDTH|TEXT_EDIT_HEIGHT/.test(overlay), false);
 });
