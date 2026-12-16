@@ -4,6 +4,8 @@
 import { argsObject, objectSchema, pretty, requireString, stringSchema } from './domains/schema.ts';
 import { createAgentScriptApi } from './script-api.ts';
 import { runAgentScript } from './script-runner.ts';
+import { CAD2D_DOMAIN } from './domains/cad2d.ts';
+import { CONCEPT_DOMAIN } from './domains/concept.ts';
 import type {
   AgentDomainDefinition,
   AgentHostCapabilities,
@@ -23,13 +25,14 @@ function stringifyResult(value: unknown): string {
 }
 
 export function createRunScriptTool(
-  domain: AgentDomainDefinition,
+  domain: AgentDomainDefinition | null,
   capabilities: AgentHostCapabilities,
 ): AgentToolSpec {
   return {
     name: 'run_js_script',
     description:
-      'Write and run JavaScript against the `cad` script API for this application domain. '
+      'Write and run JavaScript against the `cad` script API for the active application domain '
+      + (domain === null ? '(call select_domain first). ' : `(${domain.id}). `)
       + 'The code body runs inside an async function with `cad` (awaitable CAD operations) '
       + 'and `console` (log/info/warn/error are captured); use `return` to return a '
       + 'JSON-serializable summary. All drawing, editing, layers, and concept operations are '
@@ -48,7 +51,12 @@ export function createRunScriptTool(
       if (code.length > MAX_SCRIPT_CHARS) {
         throw new Error(`agent.invalid_args: code exceeds ${MAX_SCRIPT_CHARS} characters`);
       }
-      const api = createAgentScriptApi(context, domain, capabilities);
+      const activeDomain = context.domain;
+      if (activeDomain === null) {
+        throw new Error('agent.domain_required: call select_domain to choose an application domain before running CAD scripts');
+      }
+      const activeDefinition = activeDomain === 'cad2d' ? CAD2D_DOMAIN : CONCEPT_DOMAIN;
+      const api = createAgentScriptApi(context, activeDefinition, capabilities);
       const outcome = await runAgentScript({
         code,
         api,

@@ -458,9 +458,10 @@ refusal is never an empty success:
   own URL.
 - `cad_plugin_config_read` / `cad_plugin_config_write` address
   `<config-dir>/plugins/<id>/config.json` (absent is `content: null`; write is
-  atomic and owner-only `0600`). The AI agent plugin stores its model route
-  there; the config file is outside the code and package payload. Config-only
-  directories are not listed as installed decoders.
+  atomic and owner-only `0600`, capped at 16 MiB). The AI agent plugin stores
+  its multi-provider model routes and chat sessions there; the config file is
+  outside the code and package payload. Config-only directories are not listed
+  as installed decoders.
 - A malformed policy is reported (`plugin.policy_invalid`) and status falls back
   to the built-in default, but mutations refuse rather than overwrite it.
 

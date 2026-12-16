@@ -22,11 +22,11 @@ import type {
 } from './types.ts';
 
 export interface AgentRegistry {
-  readonly domain: AgentDomainDefinition;
+  readonly domain: AgentDomainDefinition | null;
   readonly state: AgentToolState;
   /** The current system prompt assembled from the domain and script API. */
   buildSystemPrompt(): string;
-  /** Active model-callable tools (camera/screenshot, SQL, JS script runner). */
+  /** Active model-callable tools (domain selector, camera/screenshot, SQL, JS script runner). */
   activeTools(): readonly AgentToolSpec[];
   /** Execute one active tool by name. */
   dispatch(
@@ -34,6 +34,11 @@ export interface AgentRegistry {
     args: Readonly<Record<string, unknown>>,
     context: AgentToolContext,
   ): Promise<AgentToolResult>;
+}
+
+export interface AgentRegistryOptions {
+  /** Conversation callback used by the `select_domain` tool. */
+  readonly onSelectDomain?: (domain: AgentDomainId) => void | Promise<void>;
 }
 
 /** The static domain profile for an id. */
@@ -71,8 +76,54 @@ function cameraTools(): readonly AgentToolSpec[] {
   return CORE_PACK.tools.filter(tool => CAMERA_TOOL_NAMES.includes(tool.name));
 }
 
+function createSelectDomainTool(
+  onSelectDomain?: (domain: AgentDomainId) => void | Promise<void>,
+): AgentToolSpec {
+  return {
+    name: 'select_domain',
+    description:
+      'Select the active application domain for this conversation: `cad2d` for 2D CAD drafting '
+      + '(drawing/editing geometry, layers, dimensions) or `concept` for 3D concept modeling '
+      + '(massing, extrusions, booleans, materials, scenes). Determine the domain from the user\'s '
+      + 'request, not from the current application UI. If the request is ambiguous, ask the user '
+      + 'to choose between the two modes before calling this tool.',
+    parameters: {
+      type: 'object',
+      properties: {
+        domain: {
+          type: 'string',
+          enum: ['cad2d', 'concept'],
+          description: 'The application domain chosen for this conversation.',
+        },
+        reason: {
+          type: 'string',
+          description: 'Optional short reason for the choice, shown to the user.',
+        },
+      },
+      required: ['domain'],
+      additionalProperties: false,
+    },
+    handler: async (rawArgs) => {
+      const id = rawArgs['domain'];
+      if (id !== 'cad2d' && id !== 'concept') {
+        throw new Error('agent.invalid_args: domain must be "cad2d" or "concept"');
+      }
+      if (onSelectDomain === undefined) {
+        throw new Error('agent.domain_selector_unavailable: this registry has no domain switch');
+      }
+      await onSelectDomain(id);
+      const chosen = agentDomainDefinition(id);
+      return {
+        text: `Application domain selected: ${chosen.id} (${chosen.title}).`,
+        details: { domain: chosen.id, title: chosen.title },
+      };
+    },
+  };
+}
+
 /**
- * Build the registry for one application domain.
+ * Build the registry for one application domain, or for the undecided state
+ * (`null`) where the model guides the user to choose a domain from the request.
  *
  * The script API is domain-aware: `cad2d` exposes draw/edit/layer methods,
  * `concept` additionally exposes massing/presentation methods. `cad.command`
@@ -80,12 +131,14 @@ function cameraTools(): readonly AgentToolSpec[] {
  * command pack.
  */
 export function createAgentRegistry(
-  domainId: AgentDomainId,
+  domainId: AgentDomainId | null,
   capabilities: AgentHostCapabilities = { commands: null, apiOperations: null },
+  options: AgentRegistryOptions = {},
 ): AgentRegistry {
-  const domain = agentDomainDefinition(domainId);
+  const domain = domainId === null ? null : agentDomainDefinition(domainId);
   const state = createAgentToolState();
   const tools: readonly AgentToolSpec[] = Object.freeze([
+    createSelectDomainTool(options.onSelectDomain),
     ...cameraTools(),
     createSqlQueryTool(),
     createRunScriptTool(domain, capabilities),
@@ -96,11 +149,43 @@ export function createAgentRegistry(
   const buildSystemPrompt = (): string => {
     const lines: string[] = [
       'You are an AI CAD agent embedded in the Yacr application.',
+    ];
+    if (domain === null) {
+      lines.push(
+        'Active application domain: not selected yet.',
+        'Do not read or rely on the current application UI configuration or its domain; determine the domain from the user\'s request together with the user.',
+        '',
+        '## Application domains',
+        '- `cad2d` — 2D CAD drafting: draw/edit 2D geometry, layers, dimensions, annotations.',
+        '- `concept` — Concept modeling: simplified 3D massing, extrusions, booleans, materials and scenes.',
+        '',
+        '## How to choose',
+        '- If the user\'s request clearly fits one domain, call `select_domain` with that id, briefly tell the user which mode you selected, then continue. After `select_domain` the domain\'s `cad` script API becomes available in the system prompt on the next step.',
+        '- If the request is ambiguous or could fit both domains (for example "draw a house" could be a 2D plan or a 3D massing), do not guess and do not run CAD operations yet. Ask the user one concise question describing the two options and wait for their answer.',
+        '',
+        '## Available tools',
+        'Only the tools declared in this request are callable:',
+        '- `select_domain`: choose and switch the active application domain for this conversation.',
+        '- `get_camera` / `set_camera` / `standard_view` / `capture_view`: inspect and place the camera and view the drawing as PNG screenshots.',
+        '- `sql_query`: run `yacr-sql/1` SQL (SELECT, catalog discovery, and staged writes; COMMIT is a drawing commit/undo step, not file save).',
+        '- `run_js_script`: write and run JavaScript for CAD operations after a domain is selected.',
+        '',
+        '## Working rules',
+        '- Never infer the mode from the current application domain shown in the UI; ask or decide from the user\'s request.',
+        '- Use `select_domain` when the mode is clear; ask the user to choose when it is not.',
+        '- Inspect tool results and host refusals; never claim an operation succeeded when a tool or script returned an error.',
+        '- Keep final answers concise and in the user\'s language, stating assumptions honestly.',
+      );
+      return lines.join('\n');
+    }
+    lines.push(
       `Active application domain: ${domain.title} (${domain.id}).`,
+      'The domain was determined from this conversation, not from the current application UI configuration. If the user\'s request clearly belongs to the other domain (`cad2d` or `concept`), confirm with the user and call `select_domain` to switch.',
       domain.instructions,
       '',
       '## Available tools',
       'Only the tools declared in this request are callable. Camera/view screenshot tools:',
+      '- `select_domain`: switch the active application domain when the user asks for the other mode.',
       '- `get_camera` / `set_camera` / `standard_view` / `capture_view`: inspect and place the camera and view the drawing as PNG screenshots.',
       '- `sql_query`: run `yacr-sql/1` SQL (SELECT, catalog discovery, and staged writes; COMMIT is a drawing commit/undo step, not file save).',
       '- `run_js_script`: write and run JavaScript for every other CAD operation (drawing, editing, layers, concept massing/presentation, one-shot commands).',
@@ -123,7 +208,7 @@ export function createAgentRegistry(
       '- After geometry or camera changes, call `capture_view` and inspect the screenshot before claiming success.',
       '- Inspect tool results and host refusals; never claim an operation succeeded when a tool or script returned an error.',
       '- Undo or erase trial geometry instead of leaving duplicates; keep final answers concise and in the user\'s language, stating assumptions honestly.',
-    ];
+    );
     return lines.join('\n');
   };
 
@@ -149,6 +234,6 @@ export function createAgentRegistry(
 }
 
 /** Script method names exposed for one domain (re-exported for contracts). */
-export function agentScriptMethodsFor(domain: AgentDomainDefinition): readonly string[] {
-  return agentScriptMethodNames(domain);
+export function agentScriptMethodsFor(domain: AgentDomainDefinition | null): readonly string[] {
+  return domain === null ? [] : agentScriptMethodNames(domain);
 }

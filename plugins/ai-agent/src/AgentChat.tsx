@@ -1,9 +1,12 @@
-// Chat transcript, tool cards, image attachments and composer for one domain.
+// Chat transcript, tool cards, image attachments, model selector and composer.
+// User messages can be edited and resent (truncating that turn and everything
+// after it). Domain selection is conversation-driven, not read from the host.
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAgentHost } from './host.tsx';
-import type { AgentConversation, AgentConversationSnapshot, UiChatItem, UiToolCall } from './session.ts';
-import type { AgentImage, AgentModelSettings, Translate } from './types.ts';
+import { agentDomainDefinition } from './registry.ts';
+import type { AgentConversation, AgentConversationSnapshot } from './session.ts';
+import type { AgentChatItem, AgentImage, AgentModelSettings, AgentProviderSettings } from './types.ts';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -16,11 +19,17 @@ interface Attachment {
 export interface AgentChatProps {
   readonly conversation: AgentConversation;
   readonly settings: AgentModelSettings | null;
+  readonly providers: readonly AgentProviderSettings[];
+  readonly onSelectModel: (providerId: string, modelId: string) => void;
   readonly onOpenSettings: () => void;
 }
 
 function imageUrl(image: AgentImage): string {
   return `data:${image.mimeType};base64,${image.data}`;
+}
+
+function routeValue(providerId: string, modelId: string): string {
+  return JSON.stringify([providerId, modelId]);
 }
 
 function readAttachment(file: File): Promise<AgentImage | null> {
@@ -52,7 +61,7 @@ function prettyArgs(args: unknown): string {
   }
 }
 
-function ToolStatus({ call }: { readonly call: UiToolCall }): React.ReactElement {
+function ToolStatus({ call }: { readonly call: AgentChatItem['toolCalls'][number] }): React.ReactElement {
   const { t } = useAgentHost();
   const label = call.status === 'running'
     ? t('agent.chat.tool.run')
@@ -62,7 +71,7 @@ function ToolStatus({ call }: { readonly call: UiToolCall }): React.ReactElement
   );
 }
 
-function ToolCallCard({ call }: { readonly call: UiToolCall }): React.ReactElement {
+function ToolCallCard({ call }: { readonly call: AgentChatItem['toolCalls'][number] }): React.ReactElement {
   const { t } = useAgentHost();
   const images = call.images;
   return (
@@ -101,7 +110,7 @@ function ToolCallCard({ call }: { readonly call: UiToolCall }): React.ReactEleme
   );
 }
 
-function errorText(error: string, t: Translate, onOpenSettings: () => void): React.ReactElement {
+function errorText(error: string, t: (key: string, params?: Readonly<Record<string, string | number>>) => string, onOpenSettings: () => void): React.ReactElement {
   if (error === 'agent.aborted') return <p className="agent-message__error">{t('agent.chat.aborted')}</p>;
   if (error === 'agent.error.no_model') {
     return (
@@ -119,11 +128,15 @@ function errorText(error: string, t: Translate, onOpenSettings: () => void): Rea
 function MessageItem({
   item,
   onOpenSettings,
+  onEdit,
+  canEdit,
 }: {
-  readonly item: UiChatItem;
+  readonly item: AgentChatItem;
   readonly onOpenSettings: () => void;
+  readonly onEdit: (item: AgentChatItem) => void;
+  readonly canEdit: boolean;
 }): React.ReactElement {
-  const { t } = useAgentHost();
+  const { t, Icon } = useAgentHost();
   if (item.role === 'user') {
     return (
       <article className="agent-message agent-message--user">
@@ -141,6 +154,19 @@ function MessageItem({
           </div>
         ) : null}
         {item.text !== '' ? <div className="agent-message__text">{item.text}</div> : null}
+        <div className="agent-message__actions">
+          <button
+            type="button"
+            className="agent-message__action"
+            disabled={!canEdit}
+            title={t('agent.chat.edit')}
+            aria-label={t('agent.chat.edit')}
+            onClick={() => onEdit(item)}
+          >
+            <Icon name="pencil" size={11} />
+            <span>{t('agent.chat.edit')}</span>
+          </button>
+        </div>
       </article>
     );
   }
@@ -160,8 +186,14 @@ function MessageItem({
   );
 }
 
-export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatProps) {
-  const { t } = useAgentHost();
+export function AgentChat({
+  conversation,
+  settings,
+  providers,
+  onSelectModel,
+  onOpenSettings,
+}: AgentChatProps) {
+  const { t, Icon } = useAgentHost();
   const snapshot: AgentConversationSnapshot = useSyncExternalStore(
     conversation.subscribe,
     conversation.getSnapshot,
@@ -170,9 +202,17 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<readonly Attachment[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const nextAttachment = useRef(0);
+
+  useEffect(() => {
+    setInput('');
+    setAttachments([]);
+    setAttachError(null);
+    setEditingId(null);
+  }, [conversation.id]);
 
   useEffect(() => {
     const node = listRef.current;
@@ -181,6 +221,18 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
 
   const configured = settings !== null;
   const canSend = configured && !snapshot.running && (input.trim() !== '' || attachments.length > 0);
+  const allRoutes = providers.flatMap(provider =>
+    provider.models.map(model => ({
+      providerId: provider.providerId,
+      modelId: model.id,
+      label: `${provider.displayName || provider.providerId} / ${model.id}`,
+    })));
+  const selectedRoute = settings === null
+    ? ''
+    : routeValue(settings.providerId, settings.model);
+  const domainLabel = snapshot.domain === null
+    ? t('agent.domain.auto')
+    : t(agentDomainDefinition(snapshot.domain).labelKey);
 
   const addFiles = async (files: FileList | readonly File[] | null): Promise<void> => {
     if (files === null) return;
@@ -204,29 +256,83 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
     if (!canSend) return;
     const text = input;
     const images = attachments.map(attachment => attachment.image);
+    const target = editingId;
     setInput('');
     setAttachments([]);
     setAttachError(null);
-    void conversation.send(text, images);
+    setEditingId(null);
+    if (target !== null) {
+      void conversation.editAndResend(target, text, images);
+    } else {
+      void conversation.send(text, images);
+    }
+  };
+
+  const startEdit = (item: AgentChatItem): void => {
+    if (snapshot.running) return;
+    setEditingId(item.id);
+    setInput(item.text);
+    setAttachError(null);
+    setAttachments(item.images.map((image, index) => {
+      nextAttachment.current += 1;
+      return {
+        id: `att-${nextAttachment.current}`,
+        name: t('agent.chat.attached'),
+        image,
+      };
+    }));
+  };
+
+  const cancelEdit = (): void => {
+    setEditingId(null);
+    setInput('');
+    setAttachments([]);
+    setAttachError(null);
   };
 
   const removeAttachment = (id: string): void => {
     setAttachments(current => current.filter(entry => entry.id !== id));
   };
 
-  const domainLabel = t(conversation.registry.domain.labelKey);
-
   return (
     <div className="agent-chat">
-      <div className="agent-chat__chips">
-        <span className="agent-chip">
-          {t('agent.chat.packs', { packs: snapshot.loadedPacks.join(', ') || 'script' })}
-        </span>
-        {snapshot.loadedSkills.length > 0 ? (
-          <span className="agent-chip">
-            {t('agent.chat.skills', { skills: snapshot.loadedSkills.join(', ') })}
-          </span>
-        ) : null}
+      <div className="agent-chat__toolbar">
+        <span className="agent-chip agent-chat__domain" title={t('agent.status.domain')}>{domainLabel}</span>
+        {allRoutes.length > 0 ? (
+          <select
+            className="agent-model-select"
+            aria-label={t('agent.model.select')}
+            title={t('agent.model.select')}
+            value={selectedRoute}
+            onChange={event => {
+              try {
+                const parsed = JSON.parse(event.target.value) as unknown;
+                if (Array.isArray(parsed) && parsed.length === 2
+                  && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
+                  onSelectModel(parsed[0], parsed[1]);
+                }
+              } catch {
+                // Ignore a malformed option value; the selection stays unchanged.
+              }
+            }}
+          >
+            {settings === null || !allRoutes.some(route =>
+              routeValue(route.providerId, route.modelId) === selectedRoute) ? (
+              <option value="">{t('agent.model.none')}</option>
+            ) : null}
+            {providers.map(provider => (
+              <optgroup key={provider.providerId} label={provider.displayName || provider.providerId}>
+                {provider.models.map(model => (
+                  <option key={model.id} value={routeValue(provider.providerId, model.id)}>
+                    {provider.displayName || provider.providerId} / {model.id}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        ) : (
+          <span className="agent-chip">{t('agent.model.none')}</span>
+        )}
       </div>
 
       <div className="agent-chat__messages" ref={listRef} role="log" aria-live="polite">
@@ -234,7 +340,9 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
           <div className="agent-chat__empty">
             <div className="agent-chat__empty-title">{t('agent.chat.empty.title')}</div>
             <p className="agent-chat__empty-body">{t('agent.chat.empty.body')}</p>
-            <div className="agent-chat__empty-domain">{domainLabel}</div>
+            <div className="agent-chat__empty-domain">
+              {snapshot.domain === null ? t('agent.chat.empty.domain_auto') : domainLabel}
+            </div>
             {!configured ? (
               <button type="button" className="agent-button agent-button--primary" onClick={onOpenSettings}>
                 {t('agent.model.configure')}
@@ -243,7 +351,13 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
           </div>
         ) : (
           snapshot.items.map(item => (
-            <MessageItem key={item.id} item={item} onOpenSettings={onOpenSettings} />
+            <MessageItem
+              key={item.id}
+              item={item}
+              onOpenSettings={onOpenSettings}
+              onEdit={startEdit}
+              canEdit={!snapshot.running && configured}
+            />
           ))
         )}
       </div>
@@ -254,6 +368,14 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
             <span>{t('agent.chat.no_model')}</span>
             <button type="button" className="agent-button" onClick={onOpenSettings}>
               {t('agent.model.configure')}
+            </button>
+          </div>
+        ) : null}
+        {editingId !== null ? (
+          <div className="agent-composer__editing" role="status">
+            <span>{t('agent.chat.editing')}</span>
+            <button type="button" className="agent-button" onClick={cancelEdit}>
+              {t('agent.chat.edit_cancel')}
             </button>
           </div>
         ) : null}
@@ -319,7 +441,8 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
             title={t('agent.chat.attach')}
             onClick={() => fileInput.current?.click()}
           >
-            {t('agent.chat.attach')}
+            <Icon name="image" size={13} />
+            <span>{t('agent.chat.attach')}</span>
           </button>
           {snapshot.running ? (
             <button
@@ -336,7 +459,7 @@ export function AgentChat({ conversation, settings, onOpenSettings }: AgentChatP
               disabled={!canSend}
               onClick={submit}
             >
-              {t('agent.chat.send')}
+              {t(editingId !== null ? 'agent.chat.resend' : 'agent.chat.send')}
             </button>
           )}
         </div>

@@ -31,8 +31,12 @@ pub const PLUGIN_INVALID_FILENAME_REASON: &str = "plugin.invalid_filename";
 pub const PLUGIN_INVALID_BASE64_REASON: &str = "plugin.invalid_base64";
 /// The entry exceeds [`MAX_PLUGIN_BYTES`].
 pub const PLUGIN_PAYLOAD_TOO_LARGE_REASON: &str = "plugin.payload_too_large";
-/// Upper bound of one plugin config file (`config.json`). 256 KiB.
-pub const MAX_PLUGIN_CONFIG_BYTES: usize = 256 * 1024;
+/// Upper bound of one plugin config file (`config.json`). 16 MiB.
+///
+/// Plugin configs may hold credentials plus persisted plugin data such as the
+/// AI agent's multi-provider settings and chat sessions, so the bound leaves
+/// room for history while remaining a finite memory/disk guard.
+pub const MAX_PLUGIN_CONFIG_BYTES: usize = 16 * 1024 * 1024;
 /// Config file name inside a plugin directory (`<id>/config.json`).
 pub const PLUGIN_CONFIG_FILE: &str = "config.json";
 /// The plugin config exceeds [`MAX_PLUGIN_CONFIG_BYTES`].

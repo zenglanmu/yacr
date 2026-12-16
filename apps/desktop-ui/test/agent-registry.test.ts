@@ -23,18 +23,57 @@ function contextFor(registry) {
   };
 }
 
-test('only camera/screenshot, SQL and JS script tools are model-callable', () => {
+test('the model-callable surface is domain selection, camera/screenshot, SQL and JS scripts', () => {
   for (const domain of ['cad2d', 'concept']) {
     const registry = createAgentRegistry(domain);
     assert.deepEqual(
       registry.activeTools().map(tool => tool.name),
-      ['get_camera', 'set_camera', 'standard_view', 'capture_view', 'sql_query', 'run_js_script'],
+      ['select_domain', 'get_camera', 'set_camera', 'standard_view', 'capture_view', 'sql_query', 'run_js_script'],
     );
   }
   const registry = createAgentRegistry('cad2d');
   for (const old of ['draw_rectangle', 'draw_line', 'move_entities', 'list_layers', 'list_tool_packs', 'load_tool_pack', 'load_skill', 'inspect_scene']) {
     assert.equal(registry.activeTools().some(tool => tool.name === old), false, `${old} must not be a model tool`);
   }
+});
+
+test('an undecided conversation asks the user to choose a domain instead of reading host UI state', () => {
+  let selected = null;
+  const registry = createAgentRegistry(null, { commands: null, apiOperations: null }, {
+    onSelectDomain: domain => { selected = domain; },
+  });
+  assert.equal(registry.domain, null);
+  const prompt = registry.buildSystemPrompt();
+  assert.match(prompt, /not selected yet/i);
+  assert.match(prompt, /Do not read or rely on the current application UI configuration/i);
+  assert.match(prompt, /ask the user/i);
+  assert.match(prompt, /select_domain/);
+  assert.match(prompt, /`cad2d`/);
+  assert.match(prompt, /`concept`/);
+  assert.equal(prompt.includes('cad.drawRectangle'), false, 'no script API before a domain is selected');
+  assert.equal(prompt.includes('cad.createBoxMass'), false);
+
+  const context = {
+    domain: null,
+    invoke: async () => { throw new Error('unexpected invoke'); },
+    state: registry.state,
+  };
+  return registry.dispatch('select_domain', { domain: 'concept' }, context).then(result => {
+    assert.equal(selected, 'concept');
+    assert.match(result.text, /concept/);
+    return assert.rejects(
+      registry.dispatch('select_domain', { domain: 'bim' }, context),
+      /agent\.invalid_args: domain must be/,
+    );
+  });
+});
+
+test('a selected conversation prompt says the domain came from the conversation and can switch', () => {
+  const registry = createAgentRegistry('cad2d');
+  const prompt = registry.buildSystemPrompt();
+  assert.match(prompt, /determined from this conversation/i);
+  assert.match(prompt, /not from the current application UI configuration/i);
+  assert.match(prompt, /select_domain/);
 });
 
 test('the system prompt documents the cad script API per domain instead of per-operation tools', () => {

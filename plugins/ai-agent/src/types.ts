@@ -38,6 +38,67 @@ export interface AgentModelSettings {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
+/** One model entry inside a configured provider. */
+export interface AgentProviderModel {
+  readonly id: string;
+  readonly contextWindow: number;
+  readonly maxTokens: number;
+  readonly input: readonly ('text' | 'image')[];
+}
+
+/** One configured provider with its endpoint and model list. */
+export interface AgentProviderSettings {
+  readonly providerId: string;
+  readonly displayName: string;
+  readonly api: AgentApi;
+  readonly baseUrl: string;
+  readonly apiKey: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly models: readonly AgentProviderModel[];
+}
+
+/** One transcript row shown in chat and persisted in plugin config. */
+export interface AgentToolCallItem {
+  readonly id: string;
+  readonly name: string;
+  readonly args: unknown;
+  readonly status: 'running' | 'ok' | 'error';
+  readonly text: string | null;
+  readonly images: readonly AgentImage[];
+}
+
+/** One chat transcript row. */
+export interface AgentChatItem {
+  readonly id: string;
+  readonly role: 'user' | 'assistant';
+  readonly text: string;
+  readonly thinking: string;
+  readonly images: readonly AgentImage[];
+  readonly toolCalls: readonly AgentToolCallItem[];
+  readonly error: string | null;
+}
+
+/** One persisted chat session. `contextMessages` is pi-ai's JSON message list. */
+export interface AgentStoredSession {
+  readonly id: string;
+  readonly title: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly domain: AgentDomainId | null;
+  readonly items: readonly AgentChatItem[];
+  readonly contextMessages: readonly unknown[];
+}
+
+/** The complete plugin config file (v2): providers, active model and chat history. */
+export interface AgentPluginConfig {
+  readonly version: number;
+  readonly providers: readonly AgentProviderSettings[];
+  readonly activeProviderId: string | null;
+  readonly activeModelId: string | null;
+  readonly sessions: readonly AgentStoredSession[];
+  readonly activeSessionId: string | null;
+}
+
 /** A JSON Schema object accepted by pi-ai's tool declaration. */
 export type JsonSchema = Readonly<Record<string, unknown>>;
 
@@ -98,7 +159,7 @@ export interface AgentToolState {
 
 /** Runtime services a tool handler may use. */
 export interface AgentToolContext {
-  readonly domain: AgentDomainId;
+  readonly domain: AgentDomainId | null;
   readonly invoke: AgentInvoke;
   readonly sql?: AgentSqlRunner;
   readonly state: AgentToolState;

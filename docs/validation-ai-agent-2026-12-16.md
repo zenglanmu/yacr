@@ -9,7 +9,7 @@
 
 | 命令 | 结果 |
 |---|---|
-| `cd apps/desktop-ui && npm test` | PASS（2550 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts`、`agent-plugin.test.ts`、`agent-script.test.ts`） |
+| `cd apps/desktop-ui && npm test` | PASS（2558 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts`、`agent-plugin.test.ts`、`agent-script.test.ts`） |
 | `cargo test -p cad-platform plugins:: --locked` | PASS（8 passed；含 config 原子读写、`config.json` 仅配置目录不进入安装插件扫描） |
 | `cargo test -p cad-desktop-shell plugins::tests --locked` | PASS（9 passed；含 `cad_plugin_config_read/write` 往返、`0600` 权限、超限/非法 id、`dom-canvas` 与无 store 拒绝） |
 | `cargo test -p app-linux --locked --lib every_plugin_command_is_host_owned_and_routed_on_both_carriers` | PASS（7 个插件命令在 Linux 双载体路由、不进入 `COMMAND_NAMES`/`WIRE_COMMAND_NAMES`） |
@@ -24,12 +24,15 @@
 - `agent-plugin.test.ts`：UI 插件 ABI v1 校验、侧栏贡献 store 注册/重复拒绝/开合互斥、loader 注入
   style+module 一次并激活、非法全局/失败激活拒绝、插件配置 wire 解析、插件命令归属镜像与宿主
   `DOMAIN_COMMANDS` 逐域集合相等、宿主源码不再内嵌 Agent 侧栏实现；
-- `agent-config.test.ts`：插件配置文件序列化/解析（缺省/损坏/版本不符为 `null`）、宿主+插件源码
-  无硬编码模型路由与旧 localStorage 键、插件配置命令在 shell-only 路由表中；
-  Tauri CSP 包含 `https: http:`；
-- `agent-registry.test.ts` / `agent-cad-tools.test.ts` / `agent-pi-client.test.ts`：模型可调用工具仅为
-  相机/截图 + `sql_query` + `run_js_script`；按域脚本 API 文档；`cad` 包装后的绘制/概念捕获链；
-  pi-ai 工具回路（离线 faux provider）；
+- `agent-config.test.ts`：插件配置 v2 多 provider/多模型/会话序列化与解析（缺省/损坏/版本不符为
+  `null`，重复 provider 拒绝）、v1 单路由迁移、base URL `/v1` 规范化、active 路由回退、会话
+  upsert/remove、宿主+插件源码无硬编码模型路由与旧 localStorage 键、插件配置命令在 shell-only
+  路由表中、Tauri CSP 包含 `https: http:`；
+- `agent-session.test.ts`：会话恢复/持久化回调、会话内 domain 选择、`editAndResend` 截断 UI 与
+  pi-ai context 后重发（离线 fake turn runner，无网络）；
+- `agent-registry.test.ts` / `agent-cad-tools.test.ts` / `agent-pi-client.test.ts`：模型可调用工具为
+  `select_domain` + 相机/截图 + `sql_query` + `run_js_script`；未选域时先引导用户确定域、不读取
+  宿主 UI 域；按域脚本 API 文档；`cad` 包装后的绘制/概念捕获链；pi-ai 工具回路（离线 faux provider）；
 - `agent-script.test.ts`：Worker RPC 桥（无 eval/new Function 源码）、未知/失败调用、超时/中止/
   空代码拒绝、`sql_query` 参数转发/双绑定拒绝/500 行截断/无 SQL lane 拒绝、`cad.command`
   域归属与宿主词表/别名校验。
@@ -70,6 +73,9 @@
 
 ## 3. 未验证 / 基线观察
 
+- 后续新增的**多 provider/多模型设置、base URL `/v1` 规范化、历史会话、编辑重发、会话内 AI 选择
+  应用域**在本轮只运行了上述自动化契约测试；对应的真实 GUI/真模型冒烟 **NOT RUN**（第 2 节 GUI
+  证据仍属于此前单 route/v1 配置与宿主域形态，不能冒充新交互的 GUI 验收）。
 - **NOT RUN / NOT VERIFIED**：`concept` 域经真实 GUI/真模型的脚本体块回路与视觉截图（本轮真实 GUI
   只验证了 `cad2d` 的脚本矩形 + SQL 目录查询 + 截图工具调用，以及更早的插件配置/文字回复；概念/
   工具全链路由离线契约测试覆盖）；`bim`/`mechanical` Agent 域；Windows/macOS/Android/iOS/Web 运行时；

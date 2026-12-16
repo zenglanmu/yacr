@@ -1,32 +1,63 @@
-// The AI agent sidebar: header, domain-aware chat body, and settings switch.
+// The AI agent sidebar: header actions, history/settings panels and chat body.
 //
-// One React tree, one conversation per supported application domain. The host
-// renders this component as a plugin contribution: it passes one `host` prop
-// (translator, routed invoke, current domain, shared icon component) and owns
-// the open/closed panel state. Model configuration lives in the plugin config
-// file, read/written through `host.config`.
-//
-// The sidebar is opened from the title bar / navigation rail and stays out of
-// the read-only Web viewer (the host does not load this plugin there).
+// One conversation per session; sessions persist in the plugin config file.
+// The application domain is not read from the host configuration: the model
+// decides it from the conversation and can ask the user to choose via the
+// `select_domain` tool. Model configuration lives in the plugin config file,
+// read/written through `host.config`.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AgentHostProvider, useAgentHost, type AgentPluginHost } from './host.tsx';
 import { AgentChat } from './AgentChat.tsx';
-import { AgentSettings } from './AgentSettings.tsx';
+import { AgentHistory } from './AgentHistory.tsx';
+import { AgentSettings, type AgentSettingsResult } from './AgentSettings.tsx';
 import {
+  emptyAgentPluginConfig,
   parseAgentPluginConfig,
+  removeAgentSession,
+  resolveActiveAgentSettings,
   serializeAgentPluginConfig,
+  setActiveAgentModel,
+  upsertAgentSession,
 } from './config.ts';
 import {
   createAgentConversation,
   discoverAgentCapabilities,
   type AgentConversation,
+  type AgentConversationSnapshot,
   type AgentHostCapabilitiesInput,
 } from './session.ts';
-import { AGENT_DOMAINS, agentDomainDefinition, isAgentDomain } from './registry.ts';
-import type { AgentDomainId, AgentModelSettings } from './types.ts';
+import type {
+  AgentModelSettings,
+  AgentPluginConfig,
+  AgentStoredSession,
+} from './types.ts';
 
-const KNOWN_DOMAINS = new Set<string>(AGENT_DOMAINS.map(entry => entry.id));
+const EMPTY_SNAPSHOT: AgentConversationSnapshot = Object.freeze({
+  sessionId: '',
+  title: '',
+  domain: null,
+  items: Object.freeze([]),
+  running: false,
+  loadedPacks: Object.freeze([]),
+  loadedSkills: Object.freeze([]),
+  modelLabel: null,
+  updatedAt: 0,
+});
+
+function noopSubscribe(): () => void {
+  return () => {};
+}
+
+function useConversationSnapshot(conversation: AgentConversation | null): AgentConversationSnapshot {
+  return useSyncExternalStore(
+    conversation === null ? noopSubscribe : conversation.subscribe,
+    conversation === null ? () => EMPTY_SNAPSHOT : conversation.getSnapshot,
+    conversation === null ? () => EMPTY_SNAPSHOT : conversation.getSnapshot,
+  );
+}
+
+type Panel = 'chat' | 'settings' | 'history';
 
 export function AgentSidebar({ host }: { readonly host: AgentPluginHost }) {
   return (
@@ -37,17 +68,79 @@ export function AgentSidebar({ host }: { readonly host: AgentPluginHost }) {
 }
 
 function AgentSidebarBody() {
-  const { t, invoke, sql, domain, domainLabel: hostDomainLabel, Icon, closeSidebar, config } = useAgentHost();
-  const [settings, setSettings] = useState<AgentModelSettings | null>(null);
+  const { t, invoke, sql, Icon, closeSidebar, config } = useAgentHost();
+  const [pluginConfig, setPluginConfig] = useState<AgentPluginConfig>(() => emptyAgentPluginConfig());
   const [loadingConfig, setLoadingConfig] = useState(true);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>('chat');
   const [notice, setNotice] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<AgentHostCapabilitiesInput | null>(null);
   const [conversation, setConversation] = useState<AgentConversation | null>(null);
-  const conversations = useRef<Map<AgentDomainId, AgentConversation>>(new Map());
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const conversationRef = useRef<AgentConversation | null>(null);
+  const configRef = useRef<AgentPluginConfig>(pluginConfig);
+  const writeChain = useRef<Promise<void>>(Promise.resolve());
+  const initializedRef = useRef(false);
+  const sessionSeq = useRef(0);
+
+  const settings = useMemo(() => resolveActiveAgentSettings(pluginConfig), [pluginConfig]);
+  const settingsRef = useRef<AgentModelSettings | null>(settings);
+  settingsRef.current = settings;
+  const capabilitiesRef = useRef<AgentHostCapabilitiesInput | null>(capabilities);
+  capabilitiesRef.current = capabilities;
+  const invokeRef = useRef(invoke);
+  invokeRef.current = invoke;
+  const sqlRef = useRef(sql);
+  sqlRef.current = sql;
+
+  const persistRef = useRef<(next: AgentPluginConfig) => void>(() => {});
+  persistRef.current = (next: AgentPluginConfig): void => {
+    configRef.current = next;
+    setPluginConfig(next);
+    const content = serializeAgentPluginConfig(next);
+    writeChain.current = writeChain.current
+      .then(async () => {
+        await config.write(content);
+        setNotice(null);
+      })
+      .catch(() => {
+        setNotice(t('agent.settings.storage_unavailable'));
+      });
+  };
+  const persist = (next: AgentPluginConfig): void => {
+    persistRef.current(next);
+  };
+
+  const persistRecordRef = useRef<(record: AgentStoredSession) => void>(() => {});
+  persistRecordRef.current = (record: AgentStoredSession): void => {
+    const next = upsertAgentSession(configRef.current, record);
+    if (record.items.length > 0) setActiveSessionId(record.id);
+    persist(next);
+  };
+
+  const newSessionId = (): string => {
+    sessionSeq.current += 1;
+    return `session-${Date.now().toString(36)}-${sessionSeq.current}`;
+  };
+
+  const openConversation = (initial: AgentStoredSession | null, id: string): void => {
+    const caps = capabilitiesRef.current;
+    if (caps === null) return;
+    const next = createAgentConversation({
+      id,
+      initial,
+      invoke: invokeRef.current,
+      sql: sqlRef.current,
+      capabilities: caps,
+      settings: settingsRef.current,
+      onPersist: record => persistRecordRef.current(record),
+    });
+    conversationRef.current = next;
+    setConversation(next);
+    setActiveSessionId(initial?.id ?? null);
+  };
 
   // Load this plugin's own config file. Missing/invalid config opens the
-  // settings form for explicit entry; nothing is auto-discovered or bundled.
+  // settings form; nothing is auto-discovered or bundled.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -55,10 +148,17 @@ function AgentSidebarBody() {
         const answer = await config.read();
         const saved = parseAgentPluginConfig(answer.content);
         if (cancelled) return;
-        setSettings(saved);
-        if (saved === null) setSettingsOpen(true);
+        const next = saved ?? emptyAgentPluginConfig();
+        configRef.current = next;
+        setPluginConfig(next);
+        if (resolveActiveAgentSettings(next) === null) setPanel('settings');
       } catch {
-        if (!cancelled) setSettingsOpen(true);
+        if (!cancelled) {
+          const next = emptyAgentPluginConfig();
+          configRef.current = next;
+          setPluginConfig(next);
+          setPanel('settings');
+        }
       } finally {
         if (!cancelled) setLoadingConfig(false);
       }
@@ -68,8 +168,7 @@ function AgentSidebarBody() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Host vocabulary is read once to assemble domain registries (the generated
-  // command pack uses it; static packs stay available if the read fails).
+  // Host vocabulary is read once to assemble the generated command pack.
   useEffect(() => {
     let cancelled = false;
     void discoverAgentCapabilities(invoke).then(result => {
@@ -79,46 +178,75 @@ function AgentSidebarBody() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep one conversation per domain; changing settings reconfigures all
-  // existing conversations without discarding their message history.
+  // Create the first conversation once config + capabilities are ready.
   useEffect(() => {
-    if (capabilities === null || !isAgentDomain(domain)) {
-      setConversation(null);
+    if (loadingConfig || capabilities === null || initializedRef.current) return;
+    initializedRef.current = true;
+    const latest = configRef.current;
+    const stored = latest.sessions.find(session => session.id === latest.activeSessionId) ?? null;
+    openConversation(stored, stored?.id ?? newSessionId());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingConfig, capabilities]);
+
+  // Keep the active conversation's provider/model route in sync with config.
+  useEffect(() => {
+    conversationRef.current?.configure(settings);
+  }, [settings]);
+
+  const snapshot = useConversationSnapshot(conversation);
+  const running = snapshot.running;
+  const ready = !loadingConfig && capabilities !== null && conversation !== null;
+
+  const saveSettings = (result: AgentSettingsResult): void => {
+    persist({
+      ...configRef.current,
+      providers: result.providers,
+      activeProviderId: result.activeProviderId,
+      activeModelId: result.activeModelId,
+    });
+    setPanel('chat');
+  };
+
+  const selectModel = (providerId: string, modelId: string): void => {
+    const current = configRef.current;
+    const next = setActiveAgentModel(current, providerId, modelId);
+    if (next === current) return;
+    persist(next);
+  };
+
+  const newChat = (): void => {
+    if (!ready || running) return;
+    conversationRef.current?.stop();
+    const id = newSessionId();
+    openConversation(null, id);
+    persist({ ...configRef.current, activeSessionId: null });
+    setPanel('chat');
+  };
+
+  const openSession = (sessionId: string): void => {
+    if (!ready || running) return;
+    const session = configRef.current.sessions.find(entry => entry.id === sessionId);
+    if (session === undefined) return;
+    conversationRef.current?.stop();
+    openConversation(session, session.id);
+    persist({ ...configRef.current, activeSessionId: session.id });
+    setPanel('chat');
+  };
+
+  const deleteSession = (sessionId: string): void => {
+    if (!ready || running) return;
+    const confirmText = t('agent.history.delete_confirm');
+    if (typeof window !== 'undefined' && typeof window.confirm === 'function'
+      && !window.confirm(confirmText)) {
       return;
     }
-    let current = conversations.current.get(domain);
-    if (current === undefined) {
-      current = createAgentConversation({
-        domain,
-        invoke,
-        sql,
-        capabilities,
-        settings,
-      });
-      conversations.current.set(domain, current);
-    } else {
-      current.configure(settings);
+    const removedActive = activeSessionId === sessionId || configRef.current.activeSessionId === sessionId;
+    const next = removeAgentSession(configRef.current, sessionId);
+    persist(next);
+    if (removedActive) {
+      conversationRef.current?.stop();
+      openConversation(null, newSessionId());
     }
-    setConversation(current);
-  }, [domain, capabilities, settings, invoke, sql]);
-
-  const supported = KNOWN_DOMAINS.has(domain);
-  const domainLabel = supported
-    ? t(agentDomainDefinition(domain as AgentDomainId).labelKey)
-    : hostDomainLabel;
-  const modelLabel = settings === null ? t('agent.model.none') : `${settings.providerId}/${settings.model}`;
-
-  const saveSettings = async (next: AgentModelSettings): Promise<void> => {
-    const content = serializeAgentPluginConfig(next);
-    try {
-      await config.write(content);
-      setSettings(next);
-      setNotice(null);
-    } catch {
-      setSettings(next);
-      setNotice(t('agent.settings.storage_unavailable'));
-    }
-    setSettingsOpen(false);
   };
 
   return (
@@ -128,16 +256,25 @@ function AgentSidebarBody() {
           <Icon name="sparkles" size={16} />
           <span className="agent-sidebar__title">{t('agent.title')}</span>
         </div>
-        <span className="agent-sidebar__badge" title={t('agent.status.domain')}>{domainLabel}</span>
-        <span className="agent-sidebar__model" title={modelLabel}>{modelLabel}</span>
         <div className="agent-sidebar__actions">
           <button
             type="button"
-            className={['agent-icon-button', settingsOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+            className={['agent-icon-button', panel === 'history' ? 'is-on' : ''].filter(Boolean).join(' ')}
+            aria-label={t('agent.history.open')}
+            title={t('agent.history.open')}
+            aria-pressed={panel === 'history'}
+            disabled={!ready}
+            onClick={() => setPanel(current => current === 'history' ? 'chat' : 'history')}
+          >
+            <Icon name="list" size={15} />
+          </button>
+          <button
+            type="button"
+            className={['agent-icon-button', panel === 'settings' ? 'is-on' : ''].filter(Boolean).join(' ')}
             aria-label={t('agent.settings')}
             title={t('agent.settings')}
-            aria-pressed={settingsOpen}
-            onClick={() => setSettingsOpen(open => !open)}
+            aria-pressed={panel === 'settings'}
+            onClick={() => setPanel(current => current === 'settings' ? 'chat' : 'settings')}
           >
             <Icon name="settings" size={15} />
           </button>
@@ -146,8 +283,8 @@ function AgentSidebarBody() {
             className="agent-icon-button"
             aria-label={t('agent.new_chat')}
             title={t('agent.new_chat')}
-            disabled={conversation === null || settingsOpen}
-            onClick={() => conversation?.reset()}
+            disabled={!ready || running}
+            onClick={newChat}
           >
             <Icon name="plus" size={15} />
           </button>
@@ -166,18 +303,23 @@ function AgentSidebarBody() {
       {notice !== null ? <p className="agent-sidebar__notice" role="status">{notice}</p> : null}
 
       <div className="agent-sidebar__body">
-        {settingsOpen ? (
+        {panel === 'settings' ? (
           <AgentSettings
-            settings={settings}
-            onSave={next => { void saveSettings(next); }}
-            onCancel={() => setSettingsOpen(false)}
+            config={pluginConfig}
+            onSave={saveSettings}
+            onCancel={() => setPanel('chat')}
           />
-        ) : !supported ? (
-          <div className="agent-sidebar__unsupported" role="note">
-            <div className="agent-sidebar__unsupported-title">{domainLabel}</div>
-            <p>{t('agent.chat.unsupported_domain', { domain: domainLabel })}</p>
-          </div>
-        ) : loadingConfig && settings === null ? (
+        ) : panel === 'history' ? (
+          <AgentHistory
+            sessions={pluginConfig.sessions}
+            activeSessionId={activeSessionId}
+            running={running}
+            onOpen={openSession}
+            onDelete={deleteSession}
+            onNew={() => { newChat(); }}
+            onClose={() => setPanel('chat')}
+          />
+        ) : loadingConfig ? (
           <div className="agent-sidebar__loading" role="status">{t('agent.status.loading')}</div>
         ) : capabilities === null || conversation === null ? (
           <div className="agent-sidebar__loading" role="status">{t('agent.chat.starting')}</div>
@@ -185,7 +327,9 @@ function AgentSidebarBody() {
           <AgentChat
             conversation={conversation}
             settings={settings}
-            onOpenSettings={() => setSettingsOpen(true)}
+            providers={pluginConfig.providers}
+            onSelectModel={selectModel}
+            onOpenSettings={() => setPanel('settings')}
           />
         )}
       </div>
