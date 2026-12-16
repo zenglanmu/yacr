@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 
 import { createMcpServer } from '../../../plugins/ai-agent/src/mcp-server.ts';
 import { startMcpLoop } from '../../../plugins/ai-agent/src/mcp-loop.ts';
+import {
+  buildMcpSetupGuide,
+  parseMcpSetupStatus,
+} from '../../../plugins/ai-agent/src/mcp-setup.ts';
 
 function mcpServer(context = {}) {
   const calls = [];
@@ -176,6 +180,48 @@ test('the plugin MCP loop polls only when the host reports support and responds 
   assert.equal(parsed.result.tools.length, 7);
   assert.ok(calls.some(([command]) => command === 'cad_mcp_poll'));
   loop.stop();
+});
+
+test('setup guide status parsing is strict and snippets target the announced endpoint', () => {
+  assert.deepEqual(
+    parseMcpSetupStatus({
+      supported: true,
+      url: 'http://127.0.0.1:47653/mcp',
+      token: 'abc123',
+      discoveryPath: '/home/user/.config/yacr/mcp.json',
+      diagnostics: ['mcp.port_fallback: 1'],
+    }),
+    {
+      supported: true,
+      url: 'http://127.0.0.1:47653/mcp',
+      token: 'abc123',
+      discoveryPath: '/home/user/.config/yacr/mcp.json',
+      diagnostics: ['mcp.port_fallback: 1'],
+    },
+  );
+  assert.equal(parseMcpSetupStatus({
+    supported: true,
+    url: 'http://127.0.0.1:47653/mcp',
+  }), null, 'a supported endpoint without token is malformed');
+  assert.equal(parseMcpSetupStatus({ supported: false, diagnostics: ['unsupported-runtime: mcp'] })?.supported, false);
+  assert.equal(parseMcpSetupStatus({ url: 'http://127.0.0.1:47653/mcp' }), null);
+  assert.equal(parseMcpSetupStatus(null), null);
+
+  const guide = buildMcpSetupGuide({
+    supported: true,
+    url: 'http://127.0.0.1:47654/mcp',
+    token: 'abc123',
+    discoveryPath: '/tmp/dir with space/mcp.json',
+    diagnostics: [],
+  });
+  assert.match(guide.exportCommand, /YACR_MCP_TOKEN/);
+  assert.match(guide.exportCommand, /\/tmp\/dir with space\/mcp\.json/);
+  assert.match(guide.codexConfig, /http:\/\/127\.0\.0\.1:47654\/mcp/);
+  assert.match(guide.codexConfig, /bearer_token_env_var = "YACR_MCP_TOKEN"/);
+  const opencode = JSON.parse(guide.opencodeConfig);
+  assert.equal(opencode.mcp.servers.yacr.url, 'http://127.0.0.1:47654/mcp');
+  assert.equal(opencode.mcp.servers.yacr.oauth, false);
+  assert.equal(opencode.mcp.servers.yacr.headers.Authorization, 'Bearer {env:YACR_MCP_TOKEN}');
 });
 
 test('the plugin MCP loop does not poll when the host reports unsupported', async () => {

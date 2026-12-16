@@ -13,10 +13,10 @@
 |---|---|
 | `cargo test -p cad-desktop-shell mcp:: --lib --locked` | PASS（6 passed）：默认 unsupported 拒绝、`mcp.json` `0600` + token/url/pid、401/403(Origin)/405/202、长轮询 round-trip、无插件 `mcp.bridge_unavailable`、token 跨启动稳定与 `mcp.port_fallback`、shutdown 唤醒等待者 |
 | `cargo check -p app-linux --all-targets --locked` | PASS（`cad_mcp_poll` async + `spawn_blocking`；Linux `native-below` 启动/退出接线） |
-| `cd apps/desktop-ui && npm test` | PASS（2567 passed；含 `agent-mcp.test.ts` 6 项：initialize/协议协商、通知无响应/错误码、tools/list 7 工具、select_domain + sql_query + 未知工具、插件轮询 loop 响应 `tools/list`、unsupported 时不轮询；以及 `agent-plugin.test.ts` 激活期 `invoke`/`sql` 传递） |
+| `cd apps/desktop-ui && npm test` | PASS（2568 passed；含 `agent-mcp.test.ts` 7 项：initialize/协议协商、通知无响应/错误码、tools/list 7 工具、select_domain + sql_query + 未知工具、`cad_mcp_status` 解析与 Codex/OpenCode 配置片段、插件轮询 loop 响应 `tools/list`、unsupported 时不轮询；以及 `agent-plugin.test.ts` 激活期 `invoke`/`sql` 传递） |
 | `bash scripts/build-ai-agent-plugin.sh` | PASS（插件单文件 bundle 含 `mcp-server.ts`/`mcp-loop.ts`） |
 | `cd plugins/ai-agent && npm run check` | PASS（`tsc --noEmit` + `build.mjs`；`node_modules` 由 `scripts/link-plugin-deps.mjs` 链接 `apps/desktop-ui/node_modules`） |
-| `python3 scripts/check-file-size.py` / `check-file-naming.py` / `check-architecture.py` / `check-i18n.py` | PASS |
+| `python3 scripts/check-file-size.py` / `check-file-naming.py` / `check-architecture.py` / `check-i18n.py` | PASS（i18n 4647 keys，新增 `agent.settings.guide.*` 中英文键集一致；React 静态键引用通过） |
 
 契约边界（测试覆盖了什么）：
 
@@ -30,6 +30,9 @@
   `supported:true` 时启动并回写 `cad_mcp_respond`。
 - `apps/desktop-ui/test/agent-plugin.test.ts`：ui 插件 loader 在 `activate(host)` 传入宿主
   `invoke` 与共享 SQL lane。
+- 插件设置页 `AgentSetupGuide.tsx` 渲染内置助手设置步骤与 MCP 端点/发现文件/令牌导出/Codex/
+  OpenCode 配置片段（读取 `cad_mcp_status`，unsupported 时显式说明）；纯解析/片段生成由
+  `agent-mcp.test.ts` 覆盖，真实 UI 渲染仍属 NOT RUN。
 
 ## 2. 未验证 / NOT RUN
 

@@ -146,6 +146,7 @@
 | `plugins/ai-agent/src/index.ts`、`plugin-types.ts` | UI 插件入口与 ABI v1 全局注册（含激活期 `invoke`/`sql` 与 `deactivate`） |
 | `plugins/ai-agent/src/mcp-server.ts` | MCP JSON-RPC 处理（initialize/tools/list/tools/call/ping），复用 `AgentRegistry` 与全部工具 |
 | `plugins/ai-agent/src/mcp-loop.ts` | 插件侧 `cad_mcp_status`/`cad_mcp_poll`/`cad_mcp_respond` 长轮询桥；不支持时静默退出 |
+| `plugins/ai-agent/src/AgentSetupGuide.tsx`、`mcp-setup.ts` | 设置页内置助手与 MCP 设置说明、`cad_mcp_status` 严格解析、Codex/OpenCode 配置片段生成 |
 | `plugins/ai-agent/src/host.tsx` | 插件侧 `host` prop 类型与 React context（`useAgentHost`） |
 | `plugins/ai-agent/src/config.ts` | 插件配置 v2 序列化/解析校验、v1 迁移、base URL `/v1` 规范化、多 provider/会话 helper、无硬编码路由 |
 | `plugins/ai-agent/src/pi-client.ts` | pi-ai 模型构建、流式事件与工具循环 |
@@ -185,6 +186,10 @@ OpenCode、Codex）。工具实现只有一份：宿主本地 loopback 监听器
   `resources/list` 与 `prompts/list` 返回空表；通知 `202`，`GET /mcp` `405`，`DELETE /mcp`
   `204`。拒绝带 `Origin` 头的浏览器来源（DNS rebinding 防护），未授权/未知路径/坏 JSON 都返回
   稳定 JSON-RPC 错误，不伪造成功。
+- **插件页面设置说明**：AI 助手侧栏的模型设置页顶部提供可折叠的 **Setup instructions / 设置说明**
+  （`AgentSetupGuide.tsx` + `mcp-setup.ts`）：内置助手的分步模型提供方配置说明，以及外部 agent
+  的 MCP 端点/发现文件/令牌导出命令/Codex 与 OpenCode 配置片段（读取 `cad_mcp_status`；
+  unsupported 时显示明确不可用说明，不伪造端点）。未配置提供方时默认展开。
 - **外部 agent 配置**：
   - Codex（`~/.codex/config.toml`）：
     ```toml
