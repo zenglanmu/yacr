@@ -18,7 +18,9 @@ impl PluginStatusFrame {
             carrier: carrier.to_string(),
             plugins,
             ui_plugins: if supported {
-                vec![AI_AGENT_PLUGIN.row(true, true)]
+                super::bundled::bundled_ui_plugins()
+                    .map(|plugin| plugin.ui_row())
+                    .collect()
             } else {
                 Vec::new()
             },
@@ -32,12 +34,15 @@ impl PluginStatusFrame {
     /// The honest `dom-canvas` answer: unsupported, with the bundled decoder
     /// still listed as the always-on one.
     pub fn unsupported() -> Self {
+        let default_decoder = super::bundled::default_decoder_id().map(str::to_string);
         Self::new(
             false,
             "dom-canvas",
-            Some(BUILTIN_PLUGIN_ID.to_string()),
-            Some(BUILTIN_PLUGIN_ID.to_string()),
-            vec![BUILTIN_PLUGIN.row(true, true)],
+            default_decoder.clone(),
+            default_decoder,
+            super::bundled::bundled_decoders()
+                .map(|plugin| plugin.row(true, true))
+                .collect(),
             vec![PLUGIN_UNSUPPORTED_CARRIER_REASON.to_string()],
         )
     }

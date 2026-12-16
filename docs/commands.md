@@ -456,10 +456,12 @@ refusal is never an empty success:
 - `cad_plugin_read_entry` returns the installed bundle bytes for the vendor
   loader; the built-in refuses because its bundle comes from the application's
   own URL.
-- `cad_plugin_status` 在受支持的 native 载体上还带 `uiPlugins` 数组（内置 UI 插件，如
-  `ai-agent`：`{id,name,version,abi,source:"builtin",enabled:true,sessionActive:true,status:"ok"}`），
-  与解码器 `plugins` 分开、不参与 `activeDecoder` 单选；`supported:false` 帧省略该字段。设置 > 插件页
-  用独立“界面插件”分组只读展示。
+- `cad_plugin_status` 的内置插件行来自 `plugins/*/plugin.json` 经
+  `scripts/sync-bundled-plugins.py` 生成的 `crates/cad-ui-core/src/session/plugins/bundled.json`
+  （不硬编码）：`plugins` 列出 `kind:"decoder"` 的内置/已安装解码器，受 `activeDecoder` 单选控制；
+  受支持 native 载体还带 `uiPlugins` 数组列出 `kind:"ui"` 的内置插件（如 `ai-agent`：
+  `{id,name,version,abi,source:"builtin",enabled:true,sessionActive:true,status:"ok"}`），与解码器
+  分开、不参与单选；`supported:false` 帧省略该字段。设置 > 插件页用独立“界面插件”分组只读展示。
 - `cad_plugin_config_read` / `cad_plugin_config_write` address
   `<config-dir>/plugins/<id>/config.json` (absent is `content: null`; write is
   atomic and owner-only `0600`, capped at 16 MiB). The AI agent plugin stores

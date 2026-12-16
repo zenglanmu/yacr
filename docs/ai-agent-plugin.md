@@ -42,10 +42,17 @@
   不做 localStorage 持久化），不再占用工作区 flex 列，因此不改变 `.native-input` 矩形；紧凑布局仍用
   右侧 overlay sheet。窗口尺寸限制与默认位置纯函数在 `layout/agent-window.ts`（最小 320×320，
   最大宽 900，默认 420 宽 / 72% 高上限 820）。
-- **设置 > 插件可见**：`cad_plugin_status` 在受支持载体上带 `uiPlugins` 数组（内置 `ai-agent`：
-  `source:"builtin"`、`enabled:true`、`sessionActive:true`、`status:"ok"`），与解码器 `plugins`
-  列表分开；设置 > 插件页新增“界面插件 / UI plugins”分组，以只读行展示它（内置徽标、id/版本/ABI、
-  状态 pill），不进入单选解码器 radio，也没有启用/卸载动作；`unsupported` 帧不带 `uiPlugins`。
+- **设置 > 插件可见（按插件元数据自动生成）**：每个插件目录（`plugins/tch`、`plugins/ai-agent`）
+  声明自己的 `plugin.json`（`id`/`name`/`version`/`abi`/`kind`（`decoder`|`ui`）/`entry`/可选
+  `style`）；`scripts/sync-bundled-plugins.py` 扫描这些文件生成
+  `crates/cad-ui-core/src/session/plugins/bundled.json`（`npm run build:plugins` 会先运行同步，
+  提交该生成文件；`test/bundled-plugins.test.ts` 固定它与 `plugins/*/plugin.json` 一致且 Rust
+  插件管理不再硬编码 `tch`/`ai-agent` 名称与 id）。`cad_plugin_status` 在受支持载体上从该
+  manifest 自动派生：`plugins` 是 `kind:"decoder"` 的插件行（受 `activeDecoder` 单选控制），
+  `uiPlugins` 是 `kind:"ui"` 的只读内置行（`source:"builtin"`、`enabled:true`、
+  `sessionActive:true`、`status:"ok"`），保留 id 与默认解码器也来自 manifest。设置 > 插件页在解码器
+  分组之外显示“界面插件 / UI plugins”分组；`unsupported` 帧不带 `uiPlugins`。新增插件只要加目录与
+  `plugin.json` 并同步 manifest，列表即自动出现，无需改列表代码。
 - **激活期服务**：UI 插件 ABI v1 的 `activate(host)` 现在还可选接收 `invoke` 与 `sql`（共享 SQL
   lane），因此 MCP 桥可在侧栏未打开时运行；旧宿主只传 `registerSidebar` 时字段缺省，插件不启动
   MCP 轮询。

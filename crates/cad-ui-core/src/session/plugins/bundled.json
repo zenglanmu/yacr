@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "ai-agent",
+      "name": "AI Agent",
+      "version": "0.1.0",
+      "abi": 1,
+      "kind": "ui",
+      "entry": "ai-agent.js",
+      "style": "ai-agent.css"
+    },
+    {
+      "id": "tch",
+      "name": "Tianzheng TCH",
+      "version": "0.1.0",
+      "abi": 1,
+      "kind": "decoder",
+      "entry": "tch.js"
+    }
+  ]
+}

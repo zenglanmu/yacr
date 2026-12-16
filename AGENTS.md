@@ -104,7 +104,10 @@ submodule**；`plugins/ai-agent` 是 AI Agent UI 插件（`ai-agent-ts`，
 <https://github.com/zenglanmu/ai-agent-ts>）的 **git submodule**；克隆后必须
 `git submodule update --init --recursive`，否则前端构建会因插件源码/`plugins/tch.js`/
 `plugins/ai-agent.js` 缺失而显式失败。插件 bundle 会进入所有载体产物（桌面 `dist`、Web
-`dist-ui`、Android `dist`、Flatpak/zip/tar.gz/APK）。
+`dist-ui`、Android `dist`、Flatpak/zip/tar.gz/APK）。每个插件目录声明 `plugin.json`；
+`scripts/sync-bundled-plugins.py` 生成 `crates/cad-ui-core/src/session/plugins/bundled.json`
+（`npm run build:plugins` 自动运行，生成文件须提交；`apps/desktop-ui/test/bundled-plugins.test.ts`
+固定 manifest 与 `plugins/*/plugin.json` 一致），插件管理列表/保留 id/默认解码器均从该 manifest 派生。
 
 **日常只验证自己的改动范围**（改动 crate 的编译、自己的契约测试、自己文件的 fmt/clippy）。
 全量门禁与全量测试只在用户明确要求或发版/发布验收前运行；未运行必须写 **NOT RUN**（写进本轮

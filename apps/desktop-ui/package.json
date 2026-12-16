@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build:plugins": "bash ../../scripts/build-vendor-plugin.sh && bash ../../scripts/build-ai-agent-plugin.sh",
+    "build:plugins": "python3 ../../scripts/sync-bundled-plugins.py && bash ../../scripts/build-vendor-plugin.sh && bash ../../scripts/build-ai-agent-plugin.sh",
     "dev": "npm run build:plugins && vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "npm run build:plugins && vite build",
     "build:web": "npm run build:plugins && YACR_RUNTIME=web vite build --outDir ../app-web/dist-ui --emptyOutDir",

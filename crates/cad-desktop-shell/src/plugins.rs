@@ -27,12 +27,12 @@ use std::sync::{Arc, Mutex};
 
 use cad_platform::plugins::{PluginStore, PLUGIN_STORE_UNAVAILABLE_REASON};
 use cad_ui_core::session::plugins::{
-    decode_plugin_payload, format_installed_at, is_reserved_plugin_id, is_valid_plugin_id,
-    plugin_id_for_filename, PluginEntryFrame, PluginManifest, PluginMutationResult, PluginPolicy,
-    PluginStatusFrame, BUILTIN_PLUGIN_ID, PLUGIN_INVALID_ID_REASON, PLUGIN_MANIFEST_MISSING_REASON,
-    PLUGIN_NOT_INSTALLED_REASON, PLUGIN_POLICY_INVALID_REASON, PLUGIN_POLICY_VERSION,
-    PLUGIN_READ_ENTRY_BUILTIN_REASON, PLUGIN_RESERVED_ID_REASON, PLUGIN_UNINSTALL_BUILTIN_REASON,
-    PLUGIN_UNSUPPORTED_CARRIER_REASON,
+    decode_plugin_payload, default_decoder_id, format_installed_at, is_bundled_decoder,
+    is_bundled_plugin, is_reserved_plugin_id, is_valid_plugin_id, plugin_id_for_filename,
+    PluginEntryFrame, PluginManifest, PluginMutationResult, PluginPolicy, PluginStatusFrame,
+    PLUGIN_INVALID_ID_REASON, PLUGIN_MANIFEST_MISSING_REASON, PLUGIN_NOT_INSTALLED_REASON,
+    PLUGIN_POLICY_INVALID_REASON, PLUGIN_POLICY_VERSION, PLUGIN_READ_ENTRY_BUILTIN_REASON,
+    PLUGIN_RESERVED_ID_REASON, PLUGIN_UNINSTALL_BUILTIN_REASON, PLUGIN_UNSUPPORTED_CARRIER_REASON,
 };
 use serde::Deserialize;
 use tauri::ipc::Invoke;
@@ -101,7 +101,7 @@ pub fn configure_startup(
     } else {
         // `dom-canvas` keeps the bundled decoder on; the wasm session owns the
         // actual pass, so the native vendor store stays disabled.
-        Some(BUILTIN_PLUGIN_ID.to_string())
+        default_decoder_id().map(str::to_string)
     };
     state.plugins_session_active = session_active.clone();
     if supported && session_active.is_some() {
@@ -112,15 +112,15 @@ pub fn configure_startup(
 /// The decoder this launch enables, validated against the installed set.
 fn enabled_at_launch(store: Option<&dyn PluginStore>) -> Option<String> {
     let Some(store) = store else {
-        // The built-in ships with the application; no store is needed to run it.
-        return Some(BUILTIN_PLUGIN_ID.to_string());
+        // Bundled plugins ship with the application; no store is needed to run them.
+        return default_decoder_id().map(str::to_string);
     };
     let policy = match store.load_policy() {
         Ok(None) | Err(_) => PluginPolicy::builtin_default(),
         Ok(Some(text)) => PluginPolicy::parse(&text).unwrap_or_default(),
     };
     let active = policy.active_decoder?;
-    if active == BUILTIN_PLUGIN_ID {
+    if is_bundled_decoder(&active) {
         return Some(active);
     }
     let installed = store.scan().plugins.into_iter().any(|record| {
@@ -275,7 +275,7 @@ pub fn cad_plugin_enable_impl(
     let outcome = (|| -> Result<(), String> {
         require_supported(&state)?;
         let store = require_store(&state)?;
-        if id != BUILTIN_PLUGIN_ID {
+        if !is_bundled_decoder(&id) {
             let record = store
                 .scan()
                 .plugins
@@ -325,7 +325,7 @@ pub fn cad_plugin_uninstall_impl(shared: &Arc<Mutex<Shared>>, id: String) -> Plu
     let outcome = (|| -> Result<(), String> {
         require_supported(&state)?;
         let store = require_store(&state)?;
-        if id == BUILTIN_PLUGIN_ID {
+        if is_bundled_plugin(&id) {
             return Err(PLUGIN_UNINSTALL_BUILTIN_REASON.to_string());
         }
         // Load first: a malformed policy must not be silently rewritten after
@@ -364,7 +364,7 @@ pub fn cad_plugin_read_entry_impl(
 ) -> Result<PluginEntryFrame, String> {
     let state = lock(shared);
     require_supported(&state)?;
-    if id == BUILTIN_PLUGIN_ID {
+    if is_bundled_plugin(&id) {
         return Err(PLUGIN_READ_ENTRY_BUILTIN_REASON.to_string());
     }
     let store = require_store(&state)?;

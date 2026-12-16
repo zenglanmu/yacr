@@ -7,47 +7,8 @@ pub const PLUGIN_POLICY_VERSION: u32 = 1;
 pub const PLUGIN_MANIFEST_VERSION: u32 = 1;
 /// ABI version understood by the bundled/installed decoder bundles.
 pub const PLUGIN_ABI_VERSION: u32 = 1;
-/// Id of the bundled Tianzheng decoder.
-pub const BUILTIN_PLUGIN_ID: &str = "tch";
-/// Display name of the bundled decoder.
-pub const BUILTIN_PLUGIN_NAME: &str = "Tianzheng TCH";
-/// Version of the bundled decoder.
-pub const BUILTIN_PLUGIN_VERSION: &str = "0.1.0";
-/// ABI of the bundled decoder.
-pub const BUILTIN_PLUGIN_ABI: u32 = 1;
-/// Id of the bundled AI Agent UI plugin.
-pub const AI_AGENT_PLUGIN_ID: &str = "ai-agent";
-/// Display name of the bundled UI plugin.
-pub const AI_AGENT_PLUGIN_NAME: &str = "AI Agent";
-/// Version of the bundled UI plugin.
-pub const AI_AGENT_PLUGIN_VERSION: &str = "0.1.0";
-/// ABI of the bundled UI plugin (UI plugin ABI v1).
-pub const AI_AGENT_PLUGIN_ABI: u32 = 1;
 /// Entry file name inside every plugin directory.
 pub const PLUGIN_ENTRY: &str = PLUGIN_ENTRY_FILE;
-/// Metadata of the one bundled decoder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BuiltinPlugin {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub version: &'static str,
-    pub abi: u32,
-}
-/// The bundled decoder metadata.
-pub const BUILTIN_PLUGIN: BuiltinPlugin = BuiltinPlugin {
-    id: BUILTIN_PLUGIN_ID,
-    name: BUILTIN_PLUGIN_NAME,
-    version: BUILTIN_PLUGIN_VERSION,
-    abi: BUILTIN_PLUGIN_ABI,
-};
-/// The bundled AI Agent UI plugin metadata (not a decoder).
-pub const AI_AGENT_PLUGIN: BuiltinPlugin = BuiltinPlugin {
-    id: AI_AGENT_PLUGIN_ID,
-    name: AI_AGENT_PLUGIN_NAME,
-    version: AI_AGENT_PLUGIN_VERSION,
-    abi: AI_AGENT_PLUGIN_ABI,
-};
 /// Where one row came from (`source` on the wire).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -63,31 +24,9 @@ pub enum PluginRowStatus {
     ManifestMissing,
     ManifestInvalid,
 }
-impl BuiltinPlugin {
-    /// The row this built-in contributes to the status list.
-    pub fn row(&self, enabled: bool, session_active: bool) -> PluginRow {
-        PluginRow {
-            id: self.id.to_string(),
-            name: self.name.to_string(),
-            version: self.version.to_string(),
-            abi: self.abi,
-            source: PluginSource::Builtin,
-            enabled,
-            session_active,
-            status: PluginRowStatus::Ok,
-            installed_at: None,
-        }
-    }
-}
 /// Whether `id` is a valid plugin id (`[a-z0-9][a-z0-9_-]{0,63}`).
 pub fn is_valid_plugin_id(id: &str) -> bool {
     is_safe_plugin_id(id)
-}
-/// Whether `id` is reserved for a bundled plugin (`tch` decoder, `ai-agent` UI
-/// plugin). Both ship with the application and keep their config under the same
-/// `<config-dir>/plugins/<id>/` root, so neither can be replaced by a user file.
-pub fn is_reserved_plugin_id(id: &str) -> bool {
-    id == BUILTIN_PLUGIN_ID || id == AI_AGENT_PLUGIN_ID
 }
 /// The on-disk policy: one active decoder, or `null` when all are disabled.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,7 +47,7 @@ impl PluginPolicy {
     pub fn builtin_default() -> Self {
         Self {
             version: PLUGIN_POLICY_VERSION,
-            active_decoder: Some(BUILTIN_PLUGIN_ID.to_string()),
+            active_decoder: super::bundled::default_decoder_id().map(str::to_string),
         }
     }
 

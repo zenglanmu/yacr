@@ -46,17 +46,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builtin_metadata_is_frozen() {
-        assert_eq!(BUILTIN_PLUGIN.id, "tch");
-        assert_eq!(BUILTIN_PLUGIN.name, "Tianzheng TCH");
-        assert_eq!(BUILTIN_PLUGIN.version, "0.1.0");
-        assert_eq!(BUILTIN_PLUGIN.abi, 1);
-        let row = BUILTIN_PLUGIN.row(true, true);
+    fn bundled_metadata_comes_from_the_generated_manifest() {
+        assert!(!bundled_plugins().is_empty());
+        let ids: Vec<&str> = bundled_plugins()
+            .iter()
+            .map(|plugin| plugin.id.as_str())
+            .collect();
+        let tch = bundled_plugin("tch").expect("tch decoder in manifest");
+        assert_eq!(tch.name, "Tianzheng TCH");
+        assert_eq!(tch.version, "0.1.0");
+        assert_eq!(tch.abi, 1);
+        assert_eq!(tch.kind, BundledPluginKind::Decoder);
+        assert_eq!(default_decoder_id(), Some("tch"));
+        let row = tch.row(true, true);
         assert_eq!(row.source, PluginSource::Builtin);
-        assert!(row.enabled);
-        assert!(row.session_active);
+        assert!(row.enabled && row.session_active);
         assert_eq!(row.status, PluginRowStatus::Ok);
-        assert_eq!(row.id, "tch");
+        let ai = bundled_plugin("ai-agent").expect("ai-agent UI plugin in manifest");
+        assert_eq!(ai.kind, BundledPluginKind::Ui);
+        assert_eq!(ai.style.as_deref(), Some("ai-agent.css"));
+        assert!(bundled_ui_plugins().any(|plugin| plugin.id == "ai-agent"));
+        assert!(!bundled_decoders().any(|plugin| plugin.id == "ai-agent"));
+        assert_eq!(ids.len(), bundled_plugins().len());
     }
 
     #[test]
@@ -177,7 +188,7 @@ mod tests {
 
     #[test]
     fn status_restart_required_tracks_actual_and_session_active() {
-        let plugins = vec![BUILTIN_PLUGIN.row(true, true)];
+        let plugins = vec![bundled_plugin("tch").unwrap().row(true, true)];
         let current = PluginStatusFrame::new(
             true,
             "native-below",
@@ -216,9 +227,9 @@ mod tests {
         let frame = PluginStatusFrame::new(
             true,
             "native-below",
-            Some(BUILTIN_PLUGIN_ID.into()),
-            Some(BUILTIN_PLUGIN_ID.into()),
-            vec![BUILTIN_PLUGIN.row(true, true)],
+            Some(default_decoder_id().unwrap().into()),
+            Some(default_decoder_id().unwrap().into()),
+            vec![bundled_plugin("tch").unwrap().row(true, true)],
             Vec::new(),
         );
         assert_eq!(frame.plugins.len(), 1, "ui plugin is not a decoder row");
@@ -289,16 +300,18 @@ mod tests {
         assert_eq!(decode_base64(&frame.payload).expect("round trip"), bytes);
     }
 }
+mod bundled;
 pub(crate) mod new;
 mod plugin_policy_version;
+pub use bundled::{
+    bundled_decoders, bundled_plugin, bundled_plugins, bundled_ui_plugins, default_decoder_id,
+    is_bundled_decoder, is_bundled_plugin, is_reserved_plugin_id, BundledPlugin, BundledPluginKind,
+};
 pub use new::{PluginEntryFrame, PluginMutationResult};
 pub(crate) use plugin_policy_version::civil_from_days;
 pub use plugin_policy_version::{
-    decode_plugin_payload, encode_plugin_entry, format_installed_at, is_reserved_plugin_id,
-    is_valid_plugin_id, plugin_id_for_filename, plugin_slug, BuiltinPlugin, PluginManifest,
-    PluginPolicy, PluginRow, PluginRowStatus, PluginSource, PluginStatusFrame, AI_AGENT_PLUGIN,
-    AI_AGENT_PLUGIN_ABI, AI_AGENT_PLUGIN_ID, AI_AGENT_PLUGIN_NAME, AI_AGENT_PLUGIN_VERSION,
-    BUILTIN_PLUGIN, BUILTIN_PLUGIN_ABI, BUILTIN_PLUGIN_ID, BUILTIN_PLUGIN_NAME,
-    BUILTIN_PLUGIN_VERSION, PLUGIN_ABI_VERSION, PLUGIN_ENTRY, PLUGIN_MANIFEST_VERSION,
+    decode_plugin_payload, encode_plugin_entry, format_installed_at, is_valid_plugin_id,
+    plugin_id_for_filename, plugin_slug, PluginManifest, PluginPolicy, PluginRow, PluginRowStatus,
+    PluginSource, PluginStatusFrame, PLUGIN_ABI_VERSION, PLUGIN_ENTRY, PLUGIN_MANIFEST_VERSION,
     PLUGIN_POLICY_VERSION,
 };

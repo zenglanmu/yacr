@@ -7,8 +7,8 @@
 
 use cad_platform::plugins::{PluginStore, PLUGIN_STORE_UNAVAILABLE_REASON};
 use cad_ui_core::session::plugins::{
-    PluginManifest, PluginPolicy, PluginRow, PluginRowStatus, PluginStatusFrame, BUILTIN_PLUGIN,
-    BUILTIN_PLUGIN_ID,
+    bundled_decoders, default_decoder_id, is_bundled_decoder, PluginManifest, PluginPolicy,
+    PluginRow, PluginRowStatus, PluginStatusFrame,
 };
 
 use crate::state::Shared;
@@ -50,12 +50,11 @@ pub(super) fn status_from_state(state: &Shared) -> PluginStatusFrame {
         return PluginStatusFrame::new(
             true,
             carrier_name(true),
-            Some(BUILTIN_PLUGIN_ID.to_string()),
-            session,
-            vec![BUILTIN_PLUGIN.row(
-                true,
-                state.plugins_session_active.as_deref() == Some(BUILTIN_PLUGIN_ID),
-            )],
+            default_decoder_id().map(str::to_string),
+            session.clone(),
+            bundled_decoders()
+                .map(|plugin| plugin.row(true, session.as_deref() == Some(plugin.id.as_str())))
+                .collect(),
             vec![PLUGIN_STORE_UNAVAILABLE_REASON.to_string()],
         );
     };
@@ -94,7 +93,7 @@ pub(super) fn status_from_state(state: &Shared) -> PluginStatusFrame {
     // effective answer is "none" rather than pointing at bytes we did not find.
     let active = match policy.active_decoder.clone() {
         None => None,
-        Some(id) if id == BUILTIN_PLUGIN_ID => Some(id),
+        Some(id) if is_bundled_decoder(&id) => Some(id),
         Some(id)
             if parsed.iter().any(|entry| match entry {
                 Parsed::Healthy(manifest) => manifest.id == id,
@@ -109,11 +108,15 @@ pub(super) fn status_from_state(state: &Shared) -> PluginStatusFrame {
         }
     };
 
-    let mut plugins = Vec::with_capacity(parsed.len() + 1);
-    plugins.push(BUILTIN_PLUGIN.row(
-        active.as_deref() == Some(BUILTIN_PLUGIN_ID),
-        session.as_deref() == Some(BUILTIN_PLUGIN_ID),
-    ));
+    let bundled: Vec<_> = bundled_decoders().collect();
+    let mut plugins = Vec::with_capacity(parsed.len() + bundled.len());
+    for plugin in bundled {
+        let id = plugin.id.as_str();
+        plugins.push(plugin.row(
+            active.as_deref() == Some(id),
+            session.as_deref() == Some(id),
+        ));
+    }
     for entry in parsed {
         match entry {
             Parsed::Healthy(manifest) => {

@@ -75,3 +75,30 @@
 
 **NOT RUN**：真实 GUI 的窗口拖动/双轴缩放交互、关闭重开位置恢复、设置 > 插件页真实渲染与截图
 （本轮只有几何纯函数、源码接线断言与 i18n/构建验证）；Windows/macOS/Android/Web 运行时 **NOT VERIFIED**。
+
+
+## 5. 内置插件列表改为 manifest 自动派生（2026-12-16）
+
+- 每个插件目录声明 `plugin.json`（`plugins/tch/plugin.json`、`plugins/ai-agent/plugin.json`，
+  两个插件子模块各自提交并推送到远端）；`scripts/sync-bundled-plugins.py` 扫描
+  `plugins/*/plugin.json` 生成 `crates/cad-ui-core/src/session/plugins/bundled.json`，由
+  `cad-ui-core` `include_str!` 嵌入。
+- Rust 插件管理中移除 `BUILTIN_PLUGIN`/`AI_AGENT_PLUGIN` 名称/id 常量：默认解码器、保留 id、
+  内置解码器行、`uiPlugins` 行都由 manifest 生成；`cad-desktop-shell` 的 status/enable/uninstall/
+  read_entry 改用 `is_bundled_decoder` / `is_bundled_plugin`。
+- `apps/desktop-ui/package.json` 的 `build:plugins` 先运行同步脚本；新增
+  `test/bundled-plugins.test.ts` 校验生成文件与 `plugins/*/plugin.json` 一致，并断言 Rust 插件管理
+  不再硬编码 `tch`/`ai-agent` 元数据。
+
+本轮重新运行：
+
+| 命令 | 结果 |
+|---|---|
+| `python3 scripts/sync-bundled-plugins.py` / `--check` | PASS（2 plugins：ai-agent ui、tch decoder） |
+| `cargo test -p cad-ui-core plugins:: --locked` | PASS（12 passed） |
+| `cargo test -p cad-desktop-shell plugins:: --locked` | PASS（9 passed） |
+| `cd apps/desktop-ui && npm test` | PASS（含 `bundled-plugins.test.ts` 2 项） |
+| `python3 scripts/check-i18n.py` / `check-file-size.py` / `check-file-naming.py` / `check-architecture.py` | PASS |
+
+**NOT RUN**：真实 GUI 设置页渲染；新增第三个插件目录的完整加载/构建链路（list manifest 会自动包含，但
+UI 插件加载器目前仍按打包路径加载已存在的 UI 插件）；其它载体运行时 **NOT VERIFIED**。

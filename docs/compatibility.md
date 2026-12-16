@@ -1545,7 +1545,8 @@ agent（OpenCode/Codex）；工具执行仍经插件长轮询复用同一 regist
 写路径。MCP 自动契约测试见 `docs/validation-ai-agent-mcp-2026-12-16.md`；真实第三方 agent
 连接与其它载体运行时 **NOT RUN / NOT VERIFIED**。AI Agent 在桌面端显示为可拖动、可双轴调整大小的
 浮动窗口（共享 `FloatingWindow`），并在 设置 > 插件 的“界面插件”分组作为内置 UI 插件可见（与解码器单选
-分开）；真实 GUI 拖动/缩放与截图渲染证据 **NOT RUN**。
+分开）；内置插件列表（解码器 `plugins` 与 `uiPlugins`、保留 id、默认解码器）由各插件 `plugin.json`
+生成 manifest 自动派生，不再硬编码。真实 GUI 拖动/缩放与截图渲染证据 **NOT RUN**。
 
 - 平台 I/O（文件、配置、表面度量、文件选择器）只存在于 `app-*`；共享层不含平台类型。
 - **单一 React UI**：`apps/desktop-ui`（两个桌面宿主共用）。DOM 侧“测试”是 node:test 的源码
