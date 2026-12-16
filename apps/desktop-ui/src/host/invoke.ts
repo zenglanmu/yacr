@@ -121,6 +121,8 @@ export const SHELL_ONLY_COMMANDS: readonly string[] = [
   'cad_plugin_enable',
   'cad_plugin_uninstall',
   'cad_plugin_read_entry',
+  'cad_plugin_config_read',
+  'cad_plugin_config_write',
   'cad_open_release_page',
   'cad_ai_agent_dsh_config',
 ];

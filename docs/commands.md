@@ -362,9 +362,9 @@ the desktop framebuffer and does not need a system screenshot tool.
 - A missing WebView/snapshot/format is a stable `fullCapture.*` refusal, never a
   CAD-only image labelled as the full window.
 
-## `cad_plugin_*` (vendor plugin registry, native shell only)
+## `cad_plugin_*` (plugin registry + plugin config, native shell only)
 
-These five commands belong to the **shell**, not to a CAD document. They are not
+These seven commands belong to the **shell**, not to a CAD document. They are not
 `COMMAND_TABLE` selectors, so `scripts/check-command-docs.py` does not admit
 them as CAD command names; the contract below and
 `docs/vendor-plugin.md` §8 are their documentation. `host/invoke.ts` lists them
@@ -372,7 +372,7 @@ as shell-only. A carrier without the registry refuses them by name
 (`unsupported-runtime: cad_plugin_<name>`, Web) or answers a `supported: false`
 frame with `plugin.unsupported_carrier: dom-canvas` (Linux X11/XWayland).
 
-All five serve the same `native-below` registry. One decoder is active at a
+All seven serve the same `native-below` store. One decoder is active at a
 time; changes persist immediately but take effect on the next launch
 (`restartRequired = activeDecoder != sessionActiveDecoder`).
 
@@ -383,6 +383,8 @@ time; changes persist immediately but take effect on the next launch
 | `cad_plugin_enable` | `{ id: string, enabled: boolean }` | `PluginMutationResult` |
 | `cad_plugin_uninstall` | `{ id: string }` | `PluginMutationResult` |
 | `cad_plugin_read_entry` | `{ id: string }` | `{ payload: string (base64), entry: "plugin.js" }`; the built-in id is refused |
+| `cad_plugin_config_read` | `{ id: string }` | `{ id: string, content: string \| null }` |
+| `cad_plugin_config_write` | `{ id: string, content: string }` | `{ id: string, bytes: number }` |
 
 `PluginStatusFrame`:
 
@@ -441,8 +443,8 @@ refusal is never an empty success:
 ```
 
 - `payload`/`filename` install path: the id is the module-provided `id` when it
-  is valid, otherwise the basename derived slug (`.js`/`.mjs`). The reserved id
-  `tch` and an already-installed id are refused (`plugin.reserved_id` /
+  is valid, otherwise the basename derived slug (`.js`/`.mjs`). The reserved ids
+  `tch`/`ai-agent` and an already-installed id are refused (`plugin.reserved_id` /
   `plugin.already_installed`), and the entry is capped at 4 MiB. `name`/`version`
   default to the id and `0.0.0`.
 - `cad_plugin_enable` is radio semantics: `enabled: true` makes `id` the active
@@ -454,6 +456,11 @@ refusal is never an empty success:
 - `cad_plugin_read_entry` returns the installed bundle bytes for the vendor
   loader; the built-in refuses because its bundle comes from the application's
   own URL.
+- `cad_plugin_config_read` / `cad_plugin_config_write` address
+  `<config-dir>/plugins/<id>/config.json` (absent is `content: null`; write is
+  atomic and owner-only `0600`). The AI agent plugin stores its model route
+  there; the config file is outside the code and package payload. Config-only
+  directories are not listed as installed decoders.
 - A malformed policy is reported (`plugin.policy_invalid`) and status falls back
   to the built-in default, but mutations refuse rather than overwrite it.
 

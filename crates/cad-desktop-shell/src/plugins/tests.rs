@@ -289,17 +289,95 @@ fn restart_required_clears_only_when_the_launch_matches_the_policy() {
 }
 
 #[test]
-fn only_the_five_names_are_plugin_commands() {
+fn only_the_seven_names_are_plugin_commands() {
     for command in [
         CAD_PLUGIN_STATUS_COMMAND,
         CAD_PLUGIN_INSTALL_COMMAND,
         CAD_PLUGIN_ENABLE_COMMAND,
         CAD_PLUGIN_UNINSTALL_COMMAND,
         CAD_PLUGIN_READ_ENTRY_COMMAND,
+        CAD_PLUGIN_CONFIG_READ_COMMAND,
+        CAD_PLUGIN_CONFIG_WRITE_COMMAND,
     ] {
         assert!(is_plugin_command(command));
     }
     for command in ["cad_vendor_apply", "cad_status", "", "cad_plugin"] {
         assert!(!is_plugin_command(command));
     }
+}
+
+#[test]
+fn plugin_config_round_trips_and_stays_out_of_the_plugin_scan() {
+    let (tree, shared, _store) = shared_with_plugins("config");
+    let id = "ai-agent".to_string();
+    let missing = cad_plugin_config_read_impl(&shared, id.clone()).expect("absent config");
+    assert_eq!(missing.content, None);
+
+    let content = r#"{"version":1,"model":{"model":"demo"}}"#;
+    let saved =
+        cad_plugin_config_write_impl(&shared, id.clone(), content.to_string()).expect("writes");
+    assert_eq!(saved.bytes, content.len());
+    let path = tree.root.join("plugins/ai-agent/config.json");
+    assert!(path.is_file(), "config file lives under the plugin directory");
+    assert_eq!(
+        cad_plugin_config_read_impl(&shared, id.clone())
+            .expect("reads")
+            .content
+            .as_deref(),
+        Some(content)
+    );
+    // A config-only directory is not an installed decoder, so the plugin manager
+    // list stays the builtin `tch` row rather than showing a broken `ai-agent`.
+    let status = frame(&shared);
+    assert_eq!(status.plugins.len(), 1);
+    assert_eq!(status.plugins[0].id, "tch");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&path).expect("metadata").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "plugin config may hold credentials");
+    }
+
+    let invalid = cad_plugin_config_read_impl(&shared, "../escape".to_string())
+        .expect_err("invalid id refuses");
+    assert!(invalid.starts_with(PLUGIN_INVALID_ID_REASON), "{invalid}");
+    let too_large = cad_plugin_config_write_impl(
+        &shared,
+        "ai-agent".to_string(),
+        "x".repeat(cad_platform::plugins::MAX_PLUGIN_CONFIG_BYTES + 1),
+    )
+    .expect_err("oversized refuses");
+    assert_eq!(
+        too_large,
+        cad_platform::plugins::PLUGIN_CONFIG_TOO_LARGE_REASON
+    );
+}
+
+#[test]
+fn plugin_config_refuses_on_dom_canvas_and_without_a_store() {
+    let tree = TempTree::new("config-domcanvas");
+    let store = Arc::new(FsPluginStore::new(tree.root.join("plugins")));
+    let shared = Arc::new(Mutex::new(Shared::new(
+        cad_ui_core::launch::LaunchOptions::default(),
+    )));
+    configure_startup(&shared, Some(store), false);
+    assert_eq!(
+        cad_plugin_config_read_impl(&shared, "ai-agent".to_string()).expect_err("refuses"),
+        PLUGIN_UNSUPPORTED_CARRIER_REASON
+    );
+    assert_eq!(
+        cad_plugin_config_write_impl(&shared, "ai-agent".to_string(), "{}".to_string())
+            .expect_err("refuses"),
+        PLUGIN_UNSUPPORTED_CARRIER_REASON
+    );
+
+    let no_store = Arc::new(Mutex::new(Shared::new(
+        cad_ui_core::launch::LaunchOptions::default(),
+    )));
+    configure_startup(&no_store, None, true);
+    assert_eq!(
+        cad_plugin_config_read_impl(&no_store, "ai-agent".to_string()).expect_err("refuses"),
+        PLUGIN_STORE_UNAVAILABLE_REASON
+    );
 }

@@ -142,6 +142,7 @@ test('the five shell plugin commands are refused by name on this carrier', async
   // is the whole answer: an empty plugin list would look like "nothing installed".
   assert.deepEqual([...WEB_PLUGIN_COMMANDS], [
     'cad_plugin_status', 'cad_plugin_install', 'cad_plugin_enable', 'cad_plugin_uninstall', 'cad_plugin_read_entry',
+    'cad_plugin_config_read', 'cad_plugin_config_write',
   ]);
   const calls = [];
   const module = {

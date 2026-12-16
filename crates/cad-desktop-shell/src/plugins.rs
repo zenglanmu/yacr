@@ -2,7 +2,7 @@
 //!
 //! The carrier-neutral wire model and validation live in
 //! [`cad_ui_core::session::plugins`]; the durable bytes live behind
-//! [`cad_platform::plugins::PluginStore`]. This module owns only the five
+//! [`cad_platform::plugins::PluginStore`]. This module owns only the
 //! `#[tauri::command]` wrappers, the startup gating and the composed registration
 //! list.
 //!
@@ -52,6 +52,10 @@ pub const CAD_PLUGIN_ENABLE_COMMAND: &str = "cad_plugin_enable";
 pub const CAD_PLUGIN_UNINSTALL_COMMAND: &str = "cad_plugin_uninstall";
 /// Read one installed entry bundle (base64).
 pub const CAD_PLUGIN_READ_ENTRY_COMMAND: &str = "cad_plugin_read_entry";
+/// Read one plugin's durable config file (`plugins/<id>/config.json`).
+pub const CAD_PLUGIN_CONFIG_READ_COMMAND: &str = "cad_plugin_config_read";
+/// Write one plugin's durable config file (`plugins/<id>/config.json`).
+pub const CAD_PLUGIN_CONFIG_WRITE_COMMAND: &str = "cad_plugin_config_write";
 
 /// Optional manifest fields the frontend sends after validating the ES module.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -64,7 +68,7 @@ pub struct PluginMetaArgs {
     pub version: Option<String>,
 }
 
-/// Whether `name` is one of this module's five commands.
+/// Whether `name` is one of this module's seven commands.
 pub fn is_plugin_command(name: &str) -> bool {
     matches!(
         name,
@@ -73,6 +77,8 @@ pub fn is_plugin_command(name: &str) -> bool {
             | CAD_PLUGIN_ENABLE_COMMAND
             | CAD_PLUGIN_UNINSTALL_COMMAND
             | CAD_PLUGIN_READ_ENTRY_COMMAND
+            | CAD_PLUGIN_CONFIG_READ_COMMAND
+            | CAD_PLUGIN_CONFIG_WRITE_COMMAND
     )
 }
 
@@ -375,7 +381,82 @@ pub fn cad_plugin_read_entry(
     cad_plugin_read_entry_impl(&shared.0, id)
 }
 
-/// The five plugin commands as one typed handler.
+/// One plugin's config file as returned by `cad_plugin_config_read`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginConfigFrame {
+    pub id: String,
+    /// Raw config text, or `null` when the file does not exist yet.
+    pub content: Option<String>,
+}
+
+/// Result of `cad_plugin_config_write`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginConfigSaved {
+    pub id: String,
+    pub bytes: usize,
+}
+
+/// Validate the plugin id before any config path is derived from it.
+fn plugin_config_id(id: &str) -> Result<(), String> {
+    if is_valid_plugin_id(id) {
+        Ok(())
+    } else {
+        Err(format!("{PLUGIN_INVALID_ID_REASON}: {id}"))
+    }
+}
+
+/// `cad_plugin_config_read`: read `<config-dir>/plugins/<id>/config.json`.
+pub fn cad_plugin_config_read_impl(
+    shared: &Arc<Mutex<Shared>>,
+    id: String,
+) -> Result<PluginConfigFrame, String> {
+    let state = lock(shared);
+    require_supported(&state)?;
+    plugin_config_id(&id)?;
+    let store = require_store(&state)?;
+    let content = store.read_config(&id)?;
+    Ok(PluginConfigFrame { id, content })
+}
+
+/// `cad_plugin_config_read`: read one plugin config file.
+#[tauri::command]
+pub fn cad_plugin_config_read(
+    shared: tauri::State<'_, ProbeShared>,
+    id: String,
+) -> Result<PluginConfigFrame, String> {
+    cad_plugin_config_read_impl(&shared.0, id)
+}
+
+/// `cad_plugin_config_write`: persist `<config-dir>/plugins/<id>/config.json`.
+pub fn cad_plugin_config_write_impl(
+    shared: &Arc<Mutex<Shared>>,
+    id: String,
+    content: String,
+) -> Result<PluginConfigSaved, String> {
+    let state = lock(shared);
+    require_supported(&state)?;
+    plugin_config_id(&id)?;
+    let store = require_store(&state)?;
+    store.write_config(&id, &content)?;
+    Ok(PluginConfigSaved {
+        id,
+        bytes: content.len(),
+    })
+}
+
+/// `cad_plugin_config_write`: write one plugin config file.
+#[tauri::command]
+pub fn cad_plugin_config_write(
+    shared: tauri::State<'_, ProbeShared>,
+    id: String,
+    content: String,
+) -> Result<PluginConfigSaved, String> {
+    cad_plugin_config_write_impl(&shared.0, id, content)
+}
+
+/// The seven plugin commands as one typed handler.
 pub fn register_plugin_commands<R: tauri::Runtime>(
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -383,7 +464,9 @@ pub fn register_plugin_commands<R: tauri::Runtime>(
         cad_plugin_install,
         cad_plugin_enable,
         cad_plugin_uninstall,
-        cad_plugin_read_entry
+        cad_plugin_read_entry,
+        cad_plugin_config_read,
+        cad_plugin_config_write
     ]
 }
 

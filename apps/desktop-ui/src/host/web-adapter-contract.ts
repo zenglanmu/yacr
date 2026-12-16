@@ -131,7 +131,7 @@ export const WEB_VENDOR_APPLY_COMMAND = 'cad_vendor_apply';
 export const WEB_VENDOR_STATUS_COMMAND = 'cad_vendor_status';
 
 /**
- * The five shell plugin-registry commands.
+ * The shell plugin-registry commands.
  *
  * The registry belongs to the **native shell** (it owns the config directory
  * and the installed files), so a page carrier has nothing to forward them to.
@@ -144,6 +144,8 @@ export const WEB_PLUGIN_COMMANDS: readonly string[] = [
   'cad_plugin_enable',
   'cad_plugin_uninstall',
   'cad_plugin_read_entry',
+  'cad_plugin_config_read',
+  'cad_plugin_config_write',
 ];
 
 /**

@@ -523,7 +523,7 @@ Options 对话框新增 **Plugins / 插件** 页签；File 选项卡的 **Plugin
 - `apps/desktop-ui/src/plugins/plugin-manager.ts`：前端 wire 调用、Blob 导入校验、安装流程；
 - `crates/cad-platform/src/plugins.rs`：`PluginStore` 持久化契约；
 - `crates/cad-ui-core/src/session/plugins.rs`：纯 wire 模型/策略/manifest；
-- `crates/cad-desktop-shell/src/plugins.rs`：五个 Tauri 命令与启动时解码器选择。
+- `crates/cad-desktop-shell/src/plugins.rs`：七个 Tauri 命令与启动时解码器选择。
 
 插件管理器管理的是**离线解码器 bundle**，不是 CAD 文档状态：它不实例化第二份 `cad-db`，
 不改变当前会话的文档，也不把显示表示当数据源。
@@ -535,7 +535,7 @@ Options 对话框新增 **Plugins / 插件** 页签；File 选项卡的 **Plugin
 - 没有任何策略文件时（首次运行），内置 `tch` 是默认 active。
 - 安装一个用户插件会把它写成 active；启用另一个会替换当前 active；禁用**当前 active** 会把
   策略写成 `null`；禁用非 active 的插件是幂等 no-op（仍返回 `accepted:true`）。
-- `tch` 是保留 id：不能安装同名插件，不能卸载内置插件，`cad_plugin_read_entry("tch")` 拒绝
+- `tch` 与 `ai-agent` 是保留 id：不能安装同名插件，不能卸载内置插件，`cad_plugin_read_entry("tch")` 拒绝
   （内置 bundle 由应用自己的 URL 提供）。内置 `tch` **可以**被禁用（下次启动厂商解析关闭）。
 - 每行有两个独立事实：`enabled`（已保存的选择）与 `sessionActive`（本进程启动时实际加载的
   解码器）。两者不一致就是“需要重启”，不由计时器或刚发出的请求猜测。
@@ -548,6 +548,7 @@ Options 对话框新增 **Plugins / 插件** 页签；File 选项卡的 **Plugin
 <config-dir>/plugins.json                         # 策略
 <config-dir>/plugins/<id>/plugin.js               # 解码器 bundle（入口固定为 plugin.js）
 <config-dir>/plugins/<id>/manifest.json           # 宿主合成/校验的 manifest
+<config-dir>/plugins/<id>/config.json             # 插件配置（可选；owner-only 0600，不进扫描）
 ```
 
 策略（`version` 必须为 `1`；缺 `activeDecoder` 键是非法策略，不是静默禁用）：
@@ -604,7 +605,7 @@ Options 对话框新增 **Plugins / 插件** 页签；File 选项卡的 **Plugin
 - 卸载是真正的目录删除（不是隐藏/禁用）：删除 `<config-dir>/plugins/<id>/`；若它正是 active，
   策略同时写为 `null`。内置插件没有卸载路径。
 
-### 8.6 命令（五个，native shell only）
+### 8.6 命令（七个，native shell only）
 
 这些是 **shell IPC 命令**，不是 CAD 选择子，不进入 `COMMAND_TABLE`；同名表也记录在
 `docs/commands.md`。线格式为 camelCase。
@@ -616,6 +617,8 @@ Options 对话框新增 **Plugins / 插件** 页签；File 选项卡的 **Plugin
 | `cad_plugin_enable` | `{ id: string, enabled: boolean }` | `PluginMutationResult` |
 | `cad_plugin_uninstall` | `{ id: string }` | `PluginMutationResult` |
 | `cad_plugin_read_entry` | `{ id: string }` | `{ payload: string(base64), entry: "plugin.js" }`；内置 id 拒绝 |
+| `cad_plugin_config_read` | `{ id: string }` | `{ id, content: string \| null }`（缺文件为 `null`） |
+| `cad_plugin_config_write` | `{ id: string, content: string }` | `{ id, bytes: number }`（原子写 + `0600`） |
 
 `PluginMutationResult` = `{ accepted: boolean, reason?: string, restartRequired: boolean,
 status: PluginStatusFrame }`。拒绝不是异常也不是空成功：它带 `accepted:false`、稳定 `reason`
@@ -635,9 +638,9 @@ installedAt? }`。
 | Windows（`native-below`） | **契约支持** | `%APPDATA%\yacr\plugins.json` + `%APPDATA%\yacr\plugins\<id>\`；`APPDATA` 不可解析时用 `NonPersistentPluginStore`：`tch` 仍可用，安装/写入以 `unsupported-runtime: plugin-store-unavailable` 拒绝 |
 | macOS（`native-below`） | **契约支持** | `$HOME/Library/Application Support/yacr/plugins.json` + `plugins/<id>/`；`HOME` 不可解析时同上 |
 | Android（`native-below`） | **契约支持** | 应用私有 `filesDir` 下的 `plugins.json` + `plugins/<id>/`（当前包名 `/data/user/0/io.github.zenglanmu.yacr/files`）；路径在 `nativeAssetsReady` 后惰性解析，握手前返回 `unsupported-runtime: plugin-store-unavailable` |
-| Web（`dom-canvas`） | **不支持（无持久存储）** | `web-adapter` 对五个名字逐个抛 `unsupported-runtime: cad_plugin_<name>`；内置 `tch` 仍由打包的 `plugins/tch.js` 提供 |
+| Web（`dom-canvas`） | **不支持（无持久存储）** | `web-adapter` 对七个名字逐个抛 `unsupported-runtime: cad_plugin_<name>`；内置 `tch` 仍由打包的 `plugins/tch.js` 提供 |
 
-`cad-desktop-shell` 在 `native-below` 上注册五个命令；Linux 的 `dom-canvas` 仍把命令路由到
+`cad-desktop-shell` 在 `native-below` 上注册七个命令；Linux 的 `dom-canvas` 仍把命令路由到
 native handler，由 handler 给出上述**线格式拒绝**（避免 Tauri “command not found”）。纯 Web
 没有 Tauri bridge，由前端 adapter 按名拒绝。
 
@@ -657,7 +660,7 @@ native handler，由 handler 给出上述**线格式拒绝**（避免 Tauri “c
 - `npm test`：**1096/1096 pass**（含 `plugin-manager.test.ts`、`options-plugins.test.ts`、
   `web-adapter.test.ts` 的按名拒绝、`carrier-routing`/`host-adapter` 的 shell-only 路由）。
 - `cargo test -p cad-ui-core -p cad-platform -p cad-desktop-shell --locked`：通过（wire 模型/
-  manifest/policy、`FsPluginStore` 原子写/越界/symlink/超限、五个命令的 install→status→read→
+  manifest/policy、`FsPluginStore` 原子写/越界/symlink/超限、配置读写与七个命令的 install→status→read→
   uninstall、dom-canvas 拒绝、restart 语义）。
 - `cargo check -p app-linux --all-targets --locked`：通过。
 - `python3 scripts/check-architecture.py`、`scripts/check-file-size.py`、`scripts/check-i18n.py`：

@@ -137,6 +137,8 @@ fn every_decided_command_exists_in_the_shared_registry() {
         CAD_PLUGIN_ENABLE_COMMAND,
         CAD_PLUGIN_UNINSTALL_COMMAND,
         CAD_PLUGIN_READ_ENTRY_COMMAND,
+        cad_desktop_shell::plugins::CAD_PLUGIN_CONFIG_READ_COMMAND,
+        cad_desktop_shell::plugins::CAD_PLUGIN_CONFIG_WRITE_COMMAND,
     ] {
         let host_only = command == CANVAS_RUNTIME_FAILED_HOST_COMMAND
             || command == CANVAS_SESSION_STATUS_COMMAND
@@ -167,6 +169,8 @@ fn every_plugin_command_is_host_owned_and_routed_on_both_carriers() {
         CAD_PLUGIN_ENABLE_COMMAND,
         CAD_PLUGIN_UNINSTALL_COMMAND,
         CAD_PLUGIN_READ_ENTRY_COMMAND,
+        cad_desktop_shell::plugins::CAD_PLUGIN_CONFIG_READ_COMMAND,
+        cad_desktop_shell::plugins::CAD_PLUGIN_CONFIG_WRITE_COMMAND,
     ] {
         assert!(is_plugin_command(command));
         // Shell capability, not a CAD wire command: the shared registry must

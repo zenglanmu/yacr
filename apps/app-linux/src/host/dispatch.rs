@@ -276,6 +276,8 @@ fn host_commands<R: tauri::Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Syn
         cad_desktop_shell::plugins::cad_plugin_enable,
         cad_desktop_shell::plugins::cad_plugin_uninstall,
         cad_desktop_shell::plugins::cad_plugin_read_entry,
+        cad_desktop_shell::plugins::cad_plugin_config_read,
+        cad_desktop_shell::plugins::cad_plugin_config_write,
         cad_desktop_shell::release::cad_open_release_page,
         cad_desktop_shell::dsh_config::cad_ai_agent_dsh_config
     ]

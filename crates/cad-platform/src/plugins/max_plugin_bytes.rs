@@ -31,6 +31,12 @@ pub const PLUGIN_INVALID_FILENAME_REASON: &str = "plugin.invalid_filename";
 pub const PLUGIN_INVALID_BASE64_REASON: &str = "plugin.invalid_base64";
 /// The entry exceeds [`MAX_PLUGIN_BYTES`].
 pub const PLUGIN_PAYLOAD_TOO_LARGE_REASON: &str = "plugin.payload_too_large";
+/// Upper bound of one plugin config file (`config.json`). 256 KiB.
+pub const MAX_PLUGIN_CONFIG_BYTES: usize = 256 * 1024;
+/// Config file name inside a plugin directory (`<id>/config.json`).
+pub const PLUGIN_CONFIG_FILE: &str = "config.json";
+/// The plugin config exceeds [`MAX_PLUGIN_CONFIG_BYTES`].
+pub const PLUGIN_CONFIG_TOO_LARGE_REASON: &str = "plugin.config_too_large";
 /// A directory for the id already exists.
 pub const PLUGIN_ALREADY_INSTALLED_REASON: &str = "plugin.already_installed";
 /// No installed plugin has that id.
@@ -107,6 +113,13 @@ pub trait PluginStore: Send + Sync {
     /// Read `<root>/<id>/plugin.js` bytes.
     fn read_entry(&self, id: &str) -> Result<Vec<u8>, String>;
 
+    /// Read `<root>/<id>/config.json`. Absent is `Ok(None)`, never an empty
+    /// string; a config directory that exists without a file is still `Ok(None)`.
+    fn read_config(&self, id: &str) -> Result<Option<String>, String>;
+
+    /// Persist `<root>/<id>/config.json` atomically with owner-only permissions.
+    fn write_config(&self, id: &str, config_json: &str) -> Result<(), String>;
+
     /// Write a plugin directory atomically (temp directory + rename).
     fn write_plugin(&self, id: &str, manifest_json: &str, entry: &[u8]) -> Result<(), String>;
 
@@ -138,6 +151,14 @@ impl PluginStore for NonPersistentPluginStore {
     }
 
     fn read_entry(&self, _id: &str) -> Result<Vec<u8>, String> {
+        Err(PLUGIN_STORE_UNAVAILABLE_REASON.to_string())
+    }
+
+    fn read_config(&self, _id: &str) -> Result<Option<String>, String> {
+        Err(PLUGIN_STORE_UNAVAILABLE_REASON.to_string())
+    }
+
+    fn write_config(&self, _id: &str, _config_json: &str) -> Result<(), String> {
         Err(PLUGIN_STORE_UNAVAILABLE_REASON.to_string())
     }
 
@@ -289,6 +310,13 @@ impl PluginStore for FsPluginStore {
                 }
                 Ok(_) => {}
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    // A directory that holds only `config.json` is a bundled
+                    // plugin's config directory, not an installed decoder.
+                    let entry_path = entry.path().join(PLUGIN_ENTRY_FILE);
+                    let config_path = entry.path().join(PLUGIN_CONFIG_FILE);
+                    if !entry_path.exists() && config_path.is_file() {
+                        continue;
+                    }
                     scan.diagnostics
                         .push(format!("{PLUGIN_MANIFEST_MISSING_REASON}: {name}"));
                     scan.plugins.push(InstalledPluginRecord {
@@ -345,6 +373,101 @@ impl PluginStore for FsPluginStore {
             return Err(PLUGIN_PAYLOAD_TOO_LARGE_REASON.to_string());
         }
         Ok(bytes)
+    }
+
+    fn read_config(&self, id: &str) -> Result<Option<String>, String> {
+        let dir = self.plugin_dir(id)?;
+        match fs::symlink_metadata(&dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "{PLUGIN_UNSAFE_PATH_REASON}: {} is a symlink",
+                    dir.display()
+                ));
+            }
+            Ok(metadata) if !metadata.is_dir() => {
+                return Err(format!(
+                    "{PLUGIN_IO_REASON}: {} is not a directory",
+                    dir.display()
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(io_reason(&dir, error)),
+        }
+        let path = dir.join(PLUGIN_CONFIG_FILE);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "{PLUGIN_UNSAFE_PATH_REASON}: {} is a symlink",
+                    path.display()
+                ));
+            }
+            Ok(metadata) if metadata.len() > MAX_PLUGIN_CONFIG_BYTES as u64 => {
+                return Err(PLUGIN_CONFIG_TOO_LARGE_REASON.to_string());
+            }
+            Ok(metadata) if !metadata.is_file() => {
+                return Err(format!(
+                    "{PLUGIN_IO_REASON}: {} is not a file",
+                    path.display()
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(io_reason(&path, error)),
+        }
+        let bytes = fs::read(&path).map_err(|error| io_reason(&path, error))?;
+        if bytes.len() > MAX_PLUGIN_CONFIG_BYTES {
+            return Err(PLUGIN_CONFIG_TOO_LARGE_REASON.to_string());
+        }
+        let text = String::from_utf8(bytes)
+            .map_err(|error| format!("{PLUGIN_IO_REASON}: {}: {error}", path.display()))?;
+        Ok(Some(text))
+    }
+
+    fn write_config(&self, id: &str, config_json: &str) -> Result<(), String> {
+        let dir = self.plugin_dir(id)?;
+        if config_json.len() > MAX_PLUGIN_CONFIG_BYTES {
+            return Err(PLUGIN_CONFIG_TOO_LARGE_REASON.to_string());
+        }
+        fs::create_dir_all(&self.root).map_err(|error| io_reason(&self.root, error))?;
+        match fs::symlink_metadata(&dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "{PLUGIN_UNSAFE_PATH_REASON}: {} is a symlink",
+                    dir.display()
+                ));
+            }
+            Ok(metadata) if !metadata.is_dir() => {
+                return Err(format!(
+                    "{PLUGIN_IO_REASON}: {} is not a directory",
+                    dir.display()
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fs::create_dir(&dir).map_err(|error| io_reason(&dir, error))?;
+            }
+            Err(error) => return Err(io_reason(&dir, error)),
+        }
+        let path = dir.join(PLUGIN_CONFIG_FILE);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "{PLUGIN_UNSAFE_PATH_REASON}: {} is a symlink",
+                    path.display()
+                ));
+            }
+            Ok(metadata) if !metadata.is_file() => {
+                return Err(format!(
+                    "{PLUGIN_IO_REASON}: {} is not a file",
+                    path.display()
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_reason(&path, error)),
+        }
+        atomic_write_private(&path, config_json.as_bytes())
     }
 
     fn write_plugin(&self, id: &str, manifest_json: &str, entry: &[u8]) -> Result<(), String> {

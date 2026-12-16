@@ -178,6 +178,42 @@ mod tests {
     }
 
     #[test]
+    fn plugin_config_round_trips_and_config_only_dirs_are_not_plugins() {
+        let tree = TempTree::new("config");
+        let store = store(&tree);
+        assert_eq!(store.read_config("ai-agent").expect("absent"), None);
+        let content = r#"{"version":1,"model":{"providerId":"p"}}"#;
+        store
+            .write_config("ai-agent", content)
+            .expect("writes config");
+        assert_eq!(
+            store.read_config("ai-agent").expect("reads").as_deref(),
+            Some(content)
+        );
+        let config = tree
+            .root
+            .join(PLUGIN_DIRECTORY)
+            .join("ai-agent")
+            .join(PLUGIN_CONFIG_FILE);
+        assert_eq!(
+            fs::read_to_string(&config).expect("config"),
+            content.to_string()
+        );
+        assert!(
+            store.scan().plugins.is_empty(),
+            "config-only directory must not be listed as an installed plugin"
+        );
+        assert!(store.scan().diagnostics.is_empty());
+
+        store
+            .write_config("ai-agent", &"x".repeat(MAX_PLUGIN_CONFIG_BYTES + 1))
+            .expect_err("oversized config refuses");
+        store
+            .write_config("../escape", "{}")
+            .expect_err("invalid id refuses");
+    }
+
+    #[test]
     fn non_persistent_store_refuses_without_pretending() {
         let store = NonPersistentPluginStore;
         assert!(store
@@ -243,11 +279,12 @@ mod tests {
 }
 mod atomic_write;
 mod max_plugin_bytes;
-pub(crate) use atomic_write::atomic_write;
+pub(crate) use atomic_write::{atomic_write, atomic_write_private};
 pub(crate) use max_plugin_bytes::{io_reason, TEMP_SEQUENCE};
 pub use max_plugin_bytes::{
     is_safe_plugin_id, FsPluginStore, InstalledPluginRecord, NonPersistentPluginStore, PluginScan,
-    PluginStore, MAX_PLUGIN_BYTES, MAX_PLUGIN_ID_BYTES, PLUGIN_ALREADY_INSTALLED_REASON,
+    PluginStore, MAX_PLUGIN_BYTES, MAX_PLUGIN_CONFIG_BYTES, MAX_PLUGIN_ID_BYTES,
+    PLUGIN_ALREADY_INSTALLED_REASON, PLUGIN_CONFIG_FILE, PLUGIN_CONFIG_TOO_LARGE_REASON,
     PLUGIN_DIRECTORY, PLUGIN_ENTRY_FILE, PLUGIN_ENTRY_MISSING_REASON, PLUGIN_INVALID_BASE64_REASON,
     PLUGIN_INVALID_FILENAME_REASON, PLUGIN_INVALID_ID_REASON, PLUGIN_IO_REASON,
     PLUGIN_MANIFEST_FILE, PLUGIN_MANIFEST_INVALID_REASON, PLUGIN_MANIFEST_MISSING_REASON,

@@ -369,6 +369,8 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
         case 'cad_plugin_enable':
         case 'cad_plugin_uninstall':
         case 'cad_plugin_read_entry':
+        case 'cad_plugin_config_read':
+        case 'cad_plugin_config_write':
           // The plugin registry is the native shell's; this carrier has no
           // registry to read or mutate. The named refusal is the whole answer,
           // never an empty list or a fabricated mutation.

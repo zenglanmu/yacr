@@ -104,6 +104,7 @@ mod tests {
             assert!(!is_valid_plugin_id(id), "{id}");
         }
         assert!(is_reserved_plugin_id("tch"));
+        assert!(is_reserved_plugin_id("ai-agent"));
         assert!(!is_reserved_plugin_id("tch2"));
     }
 

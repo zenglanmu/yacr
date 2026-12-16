@@ -68,9 +68,11 @@ impl BuiltinPlugin {
 pub fn is_valid_plugin_id(id: &str) -> bool {
     is_safe_plugin_id(id)
 }
-/// Whether `id` is reserved for the bundled decoder.
+/// Whether `id` is reserved for a bundled plugin (`tch` decoder, `ai-agent` UI
+/// plugin). Both ship with the application and keep their config under the same
+/// `<config-dir>/plugins/<id>/` root, so neither can be replaced by a user file.
 pub fn is_reserved_plugin_id(id: &str) -> bool {
-    id == BUILTIN_PLUGIN_ID
+    id == BUILTIN_PLUGIN_ID || id == "ai-agent"
 }
 /// The on-disk policy: one active decoder, or `null` when all are disabled.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
