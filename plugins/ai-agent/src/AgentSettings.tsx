@@ -1,24 +1,18 @@
 // Model route settings form for the AI agent sidebar.
 //
-// The form is a staged editor: draft local state is only persisted on Save.
-// "Load from local dsh" calls the native discovery command and offers every
-// discovered route; choosing one fills the fields, which remain editable.
+// The form is a staged editor: draft local state is only persisted on Save into
+// the plugin's own config file. Every field is entered manually.
 
 import React, { useMemo, useState } from 'react';
 import { useAgentHost } from './host.tsx';
 import {
-  activeSettingsFromDsh,
-  discoverDshConfig,
   parsePositiveIntegerText,
-  routesFromDsh,
   validateAgentSettings,
 } from './config.ts';
 import type { AgentSettingsError } from './config.ts';
-import type { AgentRouteOption, AgentModelSettings, DshConfig } from './types.ts';
-import type { AgentInvoke } from './types.ts';
+import type { AgentModelSettings } from './types.ts';
 
 export interface AgentSettingsProps {
-  readonly invoke: AgentInvoke;
   readonly settings: AgentModelSettings | null;
   readonly onSave: (settings: AgentModelSettings) => void;
   readonly onCancel: () => void;
@@ -48,66 +42,16 @@ function draftFrom(settings: AgentModelSettings | null): Draft {
   };
 }
 
-function routeValue(route: AgentRouteOption): string {
-  return `${route.providerId}\u0000${route.modelId}`;
-}
-
-export function AgentSettings({ invoke, settings, onSave, onCancel }: AgentSettingsProps) {
+export function AgentSettings({ settings, onSave, onCancel }: AgentSettingsProps) {
   const { t } = useAgentHost();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(settings));
-  const [routes, setRoutes] = useState<readonly AgentRouteOption[]>([]);
-  const [source, setSource] = useState('');
-  const [routeKey, setRouteKey] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [errorKeys, setErrorKeys] = useState<readonly AgentSettingsError[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
   const invalid = useMemo(() => new Set(errorKeys), [errorKeys]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => {
     setDraft(current => ({ ...current, [key]: value }));
-  };
-
-  const loadFromDsh = async (): Promise<void> => {
-    setLoading(true);
-    setMessage(null);
-    try {
-      const config: DshConfig = await discoverDshConfig(invoke);
-      const discovered = routesFromDsh(config);
-      setRoutes(discovered);
-      setSource(config.source);
-      setLoaded(true);
-      const active = activeSettingsFromDsh(config);
-      if (active !== null) {
-        setDraft(draftFrom(active));
-        const route = discovered.find(entry =>
-          entry.providerId === active.providerId && entry.modelId === active.model);
-        setRouteKey(route ? routeValue(route) : '');
-      }
-      setMessage(t('agent.settings.loaded_dsh', {
-        count: discovered.length,
-        source: config.source,
-      }));
-    } catch (caught) {
-      setLoaded(false);
-      setRoutes([]);
-      setRouteKey('');
-      setMessage(t('agent.settings.dsh_error', {
-        error: caught instanceof Error ? caught.message : String(caught),
-      }));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const chooseRoute = (key: string): void => {
-    setRouteKey(key);
-    const route = routes.find(entry => routeValue(entry) === key);
-    if (route) {
-      setDraft(draftFrom(route.settings));
-      setErrorKeys([]);
-    }
   };
 
   const save = (): void => {
@@ -142,34 +86,8 @@ export function AgentSettings({ invoke, settings, onSave, onCancel }: AgentSetti
       </div>
       <p className="agent-settings__intro">{t('agent.settings.intro')}</p>
 
-      <div className="agent-settings__row">
-        <button type="button" className="agent-button" onClick={() => { void loadFromDsh(); }} disabled={loading}>
-          {loading ? t('agent.settings.loading_dsh') : t('agent.settings.load_dsh')}
-        </button>
-        {loaded ? <span className="agent-settings__source">{source}</span> : null}
-      </div>
       {message !== null ? (
         <p className="agent-settings__message" role="status">{message}</p>
-      ) : null}
-      {routes.length > 0 ? (
-        <label className="agent-settings__field">
-          <span>{t('agent.settings.route')}</span>
-          <select
-            className="select"
-            value={routeKey}
-            aria-label={t('agent.settings.route')}
-            onChange={event => chooseRoute(event.target.value)}
-          >
-            <option value="">{t('agent.settings.route.placeholder')}</option>
-            {routes.map(route => (
-              <option key={routeValue(route)} value={routeValue(route)}>
-                {route.providerName} / {route.modelName}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : loaded ? (
-        <p className="agent-settings__message">{t('agent.settings.route.none')}</p>
       ) : null}
 
       <label className="agent-settings__field">

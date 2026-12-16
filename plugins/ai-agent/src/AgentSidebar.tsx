@@ -168,7 +168,6 @@ function AgentSidebarBody() {
       <div className="agent-sidebar__body">
         {settingsOpen ? (
           <AgentSettings
-            invoke={invoke}
             settings={settings}
             onSave={next => { void saveSettings(next); }}
             onCancel={() => setSettingsOpen(false)}

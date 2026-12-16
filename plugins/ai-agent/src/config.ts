@@ -1,31 +1,15 @@
-// Model settings: plugin config file shape, validation, and the mapping from
-// dsh's active route.
+// Model settings: plugin config file shape, validation and serialization.
 //
 // There is deliberately no compiled-in provider, base URL, model id or API key.
 // The chosen route is stored in this plugin's config file
 // (`<config-dir>/plugins/ai-agent/config.json`), read/written by the host's
 // `cad_plugin_config_*` commands. The API key never reaches a log or a UI label;
-// it is a password input and the redacted route list.
+// it is a password input.
 
-import type { AgentInvoke } from './types.ts';
-import type {
-  AgentApi,
-  AgentModelSettings,
-  AgentRouteOption,
-  DshConfig,
-  DshModel,
-  DshProvider,
-} from './types.ts';
+import type { AgentApi, AgentModelSettings } from './types.ts';
 
 /** Version of the plugin's model config file. */
 export const AGENT_PLUGIN_CONFIG_VERSION = 1;
-
-/** The shell-only command that reads local dsh's active model configuration. */
-export const AGENT_DSH_CONFIG_COMMAND = 'cad_ai_agent_dsh_config';
-
-/** Fallback limits used only when a discovered entry omits them. */
-export const DEFAULT_CONTEXT_WINDOW = 128000;
-export const DEFAULT_MAX_TOKENS = 16384;
 
 /** The only wire protocol this build drives through pi-ai. */
 export const SUPPORTED_AGENT_API: AgentApi = 'openai-completions';
@@ -153,125 +137,4 @@ export function parseAgentPluginConfig(content: string | null): AgentModelSettin
   if (!isRecord(parsed) || parsed['version'] !== AGENT_PLUGIN_CONFIG_VERSION) return null;
   const checked = validateAgentSettings(parsed['model']);
   return checked.ok ? checked.settings : null;
-}
-
-function parseModel(value: unknown): DshModel | null {
-  if (!isRecord(value)) return null;
-  const id = nonEmptyString(value['id']);
-  if (id === null) return null;
-  const contextWindow = positiveInteger(value['contextWindow'], 0);
-  const maxTokens = positiveInteger(value['maxTokens'], 0);
-  return {
-    id,
-    ...(nonEmptyString(value['name']) === null ? {} : { name: nonEmptyString(value['name'])! }),
-    ...(contextWindow > 0 ? { contextWindow } : {}),
-    ...(maxTokens > 0 ? { maxTokens } : {}),
-    ...(Array.isArray(value['input']) ? { input: modalities(value['input']) } : {}),
-  };
-}
-
-function parseProvider(value: unknown): DshProvider | null {
-  if (!isRecord(value)) return null;
-  const id = nonEmptyString(value['id']);
-  if (id === null) return null;
-  const models = Array.isArray(value['models'])
-    ? value['models'].map(parseModel).filter((model): model is DshModel => model !== null)
-    : [];
-  const headers = isRecord(value['headers'])
-    ? Object.fromEntries(
-      Object.entries(value['headers']).filter(
-        (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '',
-      ),
-    )
-    : undefined;
-  return {
-    id,
-    ...(nonEmptyString(value['displayName']) === null ? {} : { displayName: nonEmptyString(value['displayName'])! }),
-    ...(nonEmptyString(value['api']) === null ? {} : { api: nonEmptyString(value['api'])! }),
-    ...(nonEmptyString(value['baseURL']) === null ? {} : { baseURL: nonEmptyString(value['baseURL'])! }),
-    ...(nonEmptyString(value['apiKeyEnv']) === null ? {} : { apiKeyEnv: nonEmptyString(value['apiKeyEnv'])! }),
-    ...(typeof value['apiKey'] === 'string' && value['apiKey'] !== '' ? { apiKey: value['apiKey'] } : {}),
-    ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
-    models,
-  };
-}
-
-/** Validate the native discovery answer; a malformed answer is a hard error. */
-export function parseDshConfig(value: unknown): DshConfig {
-  if (!isRecord(value)) throw new Error('agent.dsh.invalid: expected an object');
-  const source = nonEmptyString(value['source']) ?? 'dsh';
-  const providers = Array.isArray(value['providers'])
-    ? value['providers'].map(parseProvider).filter((provider): provider is DshProvider => provider !== null)
-    : [];
-  const rawDefault = isRecord(value['defaultModel']) ? value['defaultModel'] : null;
-  const provider = rawDefault === null ? null : nonEmptyString(rawDefault['provider']);
-  const model = rawDefault === null ? null : nonEmptyString(rawDefault['model']);
-  return {
-    source,
-    defaultModel: provider !== null && model !== null ? { provider, model } : null,
-    providers,
-  };
-}
-
-/** One route's settings from a discovered provider/model pair. */
-export function settingsFromDshRoute(
-  provider: DshProvider,
-  model: DshModel,
-): AgentModelSettings {
-  return {
-    providerId: provider.id,
-    displayName: provider.displayName ?? provider.id,
-    api: SUPPORTED_AGENT_API,
-    baseUrl: provider.baseURL ?? '',
-    model: model.id,
-    apiKey: provider.apiKey ?? '',
-    contextWindow: model.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
-    maxTokens: model.maxTokens ?? DEFAULT_MAX_TOKENS,
-    input: model.input ?? ['text'],
-    ...(provider.headers ? { headers: provider.headers } : {}),
-  };
-}
-
-/** Every route found in dsh, default first, with its provider's API key. */
-export function routesFromDsh(dsh: DshConfig): readonly AgentRouteOption[] {
-  const ordered = [...dsh.providers];
-  if (dsh.defaultModel !== null) {
-    const index = ordered.findIndex(provider => provider.id === dsh.defaultModel!.provider);
-    if (index > 0) ordered.unshift(...ordered.splice(index, 1));
-  }
-  const routes: AgentRouteOption[] = [];
-  for (const provider of ordered) {
-    const models = [...provider.models];
-    if (dsh.defaultModel !== null && dsh.defaultModel.provider === provider.id) {
-      const index = models.findIndex(model => model.id === dsh.defaultModel!.model);
-      if (index > 0) models.unshift(...models.splice(index, 1));
-    }
-    for (const model of models) {
-      routes.push({
-        providerId: provider.id,
-        providerName: provider.displayName ?? provider.id,
-        modelId: model.id,
-        modelName: model.name ?? model.id,
-        settings: settingsFromDshRoute(provider, model),
-      });
-    }
-  }
-  return routes;
-}
-
-/** The route dsh says is active, or the first discoverable route, or `null`. */
-export function activeSettingsFromDsh(dsh: DshConfig): AgentModelSettings | null {
-  const routes = routesFromDsh(dsh);
-  return routes[0]?.settings ?? null;
-}
-
-/** Ask the native shell for local dsh's active route. */
-export async function discoverDshConfig(invoke: AgentInvoke): Promise<DshConfig> {
-  const raw = await invoke(AGENT_DSH_CONFIG_COMMAND);
-  return parseDshConfig(raw);
-}
-
-/** Redact an API key for any diagnostic text. */
-export function redactApiKey(settings: AgentModelSettings): AgentModelSettings {
-  return settings.apiKey === '' ? settings : { ...settings, apiKey: '***' };
 }

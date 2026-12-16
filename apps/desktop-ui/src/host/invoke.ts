@@ -124,7 +124,6 @@ export const SHELL_ONLY_COMMANDS: readonly string[] = [
   'cad_plugin_config_read',
   'cad_plugin_config_write',
   'cad_open_release_page',
-  'cad_ai_agent_dsh_config',
 ];
 
 /** The Tauri callable this module routes to (injectable for tests). */

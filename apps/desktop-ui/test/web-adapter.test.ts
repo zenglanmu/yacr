@@ -14,7 +14,6 @@ import assert from 'node:assert/strict';
 import {
   WEB_PLUGIN_COMMANDS,
   WEB_POPUP_BLOCKED,
-  WEB_AI_AGENT_DSH_CONFIG_COMMAND,
   WEB_OPEN_RELEASE_COMMAND,
   WEB_VENDOR_APPLY_COMMAND,
   WEB_VENDOR_RECORDS_COMMAND,
@@ -215,16 +214,3 @@ test('a blocked popup and a page without window.open are named refusals', async 
   );
 });
 
-test('cad_ai_agent_dsh_config is refused on a page carrier without calling the session', async () => {
-  const calls = [];
-  const module = {
-    invoke(name) { calls.push(name); return JSON.stringify({ ok: true, value: null }); },
-  };
-  const adapter = createWebAdapter(module);
-  await assert.rejects(
-    adapter.invoke(WEB_AI_AGENT_DSH_CONFIG_COMMAND),
-    error => error instanceof Error
-      && error.message.startsWith(`unsupported-runtime: ${WEB_AI_AGENT_DSH_CONFIG_COMMAND}`),
-  );
-  assert.deepEqual(calls, [], 'the wasm session never sees the shell-only dsh discovery');
-});

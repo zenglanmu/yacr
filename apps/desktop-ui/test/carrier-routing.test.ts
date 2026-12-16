@@ -187,7 +187,7 @@ test('every build x observed carrier x bridge x command class resolves the same 
   assert.deepEqual([...SHELL_ONLY_COMMANDS], [
     'canvas_runtime_failed', 'canvas_session_status',
     'cad_plugin_status', 'cad_plugin_install', 'cad_plugin_enable', 'cad_plugin_uninstall', 'cad_plugin_read_entry', 'cad_plugin_config_read', 'cad_plugin_config_write',
-    'cad_open_release_page', 'cad_ai_agent_dsh_config',
+    'cad_open_release_page',
   ]);
   for (const command of SHELL_ONLY_COMMANDS) {
     // The two reports prefer an existing bridge on every carrier the adapter

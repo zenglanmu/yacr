@@ -262,7 +262,6 @@ pub fn register_commands_with_vendor<R: tauri::Runtime>(
     let vendor = register_vendor_commands::<R>();
     let plugins = crate::plugins::register_plugin_commands::<R>();
     let release = crate::release::register_release_commands::<R>();
-    let dsh_config = crate::dsh_config::register_dsh_config_commands::<R>();
     move |invoke: Invoke<R>| {
         let command = invoke.message.command().to_string();
         if is_vendor_command(&command) {
@@ -276,10 +275,6 @@ pub fn register_commands_with_vendor<R: tauri::Runtime>(
             // every native carrier registers it, and a carrier without an opener
             // refuses by name instead of falling through to the shared handler.
             release(invoke)
-        } else if crate::dsh_config::is_dsh_config_command(&command) {
-            // Local dsh route discovery is a shell filesystem capability, not a
-            // CAD wire command; it never enters the shared registry.
-            dsh_config(invoke)
         } else {
             shared(invoke)
         }

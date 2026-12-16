@@ -9,7 +9,7 @@
 
 | 命令 | 结果 |
 |---|---|
-| `cd apps/desktop-ui && npm test` | PASS（2553 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts`、`agent-plugin.test.ts`、`agent-script.test.ts`） |
+| `cd apps/desktop-ui && npm test` | PASS（2550 passed；含 tsc 宿主 + `plugins/tch` + `plugins/ai-agent` 类型检查，以及 `agent-*.test.ts`、`agent-plugin.test.ts`、`agent-script.test.ts`） |
 | `cargo test -p cad-platform plugins:: --locked` | PASS（8 passed；含 config 原子读写、`config.json` 仅配置目录不进入安装插件扫描） |
 | `cargo test -p cad-desktop-shell plugins::tests --locked` | PASS（9 passed；含 `cad_plugin_config_read/write` 往返、`0600` 权限、超限/非法 id、`dom-canvas` 与无 store 拒绝） |
 | `cargo test -p app-linux --locked --lib every_plugin_command_is_host_owned_and_routed_on_both_carriers` | PASS（7 个插件命令在 Linux 双载体路由、不进入 `COMMAND_NAMES`/`WIRE_COMMAND_NAMES`） |
@@ -25,7 +25,7 @@
   style+module 一次并激活、非法全局/失败激活拒绝、插件配置 wire 解析、插件命令归属镜像与宿主
   `DOMAIN_COMMANDS` 逐域集合相等、宿主源码不再内嵌 Agent 侧栏实现；
 - `agent-config.test.ts`：插件配置文件序列化/解析（缺省/损坏/版本不符为 `null`）、宿主+插件源码
-  无硬编码模型路由与旧 localStorage 键、插件配置命令在 shell-only 路由表中；dsh 路由映射；
+  无硬编码模型路由与旧 localStorage 键、插件配置命令在 shell-only 路由表中；
   Tauri CSP 包含 `https: http:`；
 - `agent-registry.test.ts` / `agent-cad-tools.test.ts` / `agent-pi-client.test.ts`：模型可调用工具仅为
   相机/截图 + `sql_query` + `run_js_script`；按域脚本 API 文档；`cad` 包装后的绘制/概念捕获链；
@@ -45,8 +45,9 @@
 1. **插件加载**：页面脚本列表包含 `plugins/tch.js` 与 `plugins/ai-agent.js`，样式表包含
    `plugins/ai-agent.css`；`globalThis.__YACR_UI_PLUGIN_AI_AGENT__` 为 object，
    `__YACR_REACT__`/`__YACR_JSX_RUNTIME__` 已由宿主暴露；标题栏/导航栏出现“AI 助手”开关。
-2. **设置与插件配置写入**：打开侧栏时因无配置文件自动进入设置页；点击“读取本机 dsh”后表单填入
-   本机 active route；点击“保存”关闭设置页并通过 `cad_plugin_config_read` 读回：
+2. **设置与插件配置写入**：打开侧栏时因无配置文件自动进入设置页（该轮验证使用当时仍存在的
+   “读取本机 dsh”按钮填充 active route；随后已按用户要求移除该按钮与原生发现命令，仅保留手动填写）；
+   点击“保存”关闭设置页并通过 `cad_plugin_config_read` 读回：
    `version: 1`，`model.providerId=llmproxy`、`baseUrl=https://llmproxy.snakeheartgo.top:18443/v1`、
    `model=deepseek-v4.1-flash`、`contextWindow=1048576`、`maxTokens=131072`、`input=["text","image"]`
    （key 以 `***` 脱敏打印）。文件实际位于

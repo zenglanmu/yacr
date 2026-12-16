@@ -87,7 +87,6 @@ import { RELEASE_PAGE_URL } from '../update/config.ts';
 import { withTransportCapabilities } from './transport-capabilities.ts';
 import { openThroughHost } from './web-adapter-open.ts';
 import {
-  WEB_AI_AGENT_DSH_CONFIG_COMMAND,
   WEB_ALIASES_COMMAND,
   WEB_COMMANDS_COMMAND,
   WEB_COMMAND_COMMAND,
@@ -342,10 +341,6 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
           // An action this transport performs (like `OPEN`), not a question for
           // the session: a page has no shell to hand the URL to.
           return openReleasePage(deps);
-        case WEB_AI_AGENT_DSH_CONFIG_COMMAND:
-          throw new Error(
-            `unsupported-runtime: ${WEB_AI_AGENT_DSH_CONFIG_COMMAND}: this carrier has no native shell configuration`,
-          );
         case WEB_RECENT_FILES_COMMAND:
           // A browser cannot reopen a past file without a fresh user gesture, so
           // this carrier tracks no recents. The contract's unsupported answer is

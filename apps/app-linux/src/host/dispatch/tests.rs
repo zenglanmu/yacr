@@ -211,27 +211,6 @@ fn the_release_command_is_host_owned_and_routed_on_both_carriers() {
 }
 
 #[test]
-fn the_dsh_config_command_is_host_owned_and_routed_on_both_carriers() {
-    let command = cad_desktop_shell::dsh_config::CAD_AI_AGENT_DSH_CONFIG_COMMAND;
-    assert!(cad_desktop_shell::dsh_config::is_dsh_config_command(
-        command
-    ));
-    // Shell capability, not a CAD wire command: no second registration in the
-    // shared registry, and no native-session refusal (it does no CAD work).
-    assert!(!COMMAND_NAMES.contains(&command));
-    assert!(!WIRE_COMMAND_NAMES.contains(&command));
-    assert_eq!(
-        native_session_refusal(command, SurfaceMode::DomCanvas),
-        None
-    );
-    // Source contract: the dispatcher forwards it to the host handler before
-    // the surface-mode branch, on every carrier.
-    let source = include_str!("../dispatch.rs");
-    assert!(source.contains("cad_desktop_shell::dsh_config::is_dsh_config_command(&command)"));
-    assert!(source.contains("cad_desktop_shell::dsh_config::cad_ai_agent_dsh_config"));
-}
-
-#[test]
 fn the_dom_canvas_status_uses_the_typed_host_profile() {
     let base = cad_ui_core::unsupported_status(None);
     let base_json = serde_json::to_value(&base).expect("status serializes");

@@ -278,8 +278,7 @@ fn host_commands<R: tauri::Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Syn
         cad_desktop_shell::plugins::cad_plugin_read_entry,
         cad_desktop_shell::plugins::cad_plugin_config_read,
         cad_desktop_shell::plugins::cad_plugin_config_write,
-        cad_desktop_shell::release::cad_open_release_page,
-        cad_desktop_shell::dsh_config::cad_ai_agent_dsh_config
+        cad_desktop_shell::release::cad_open_release_page
     ]
 }
 
@@ -316,11 +315,6 @@ pub fn invoke_handler<R: tauri::Runtime>() -> impl Fn(Invoke<R>) -> bool + Send 
             // Shell capability with a fixed URL and no arguments. Routed on every
             // carrier before the surface-mode branch: it performs no CAD work, so
             // neither carrier has a reason to refuse it.
-            return host(invoke);
-        }
-        if cad_desktop_shell::dsh_config::is_dsh_config_command(&command) {
-            // Local dsh route discovery is a shell filesystem capability; it
-            // performs no CAD work and stays out of the shared wire registry.
             return host(invoke);
         }
         if is_vendor_command(&command) {

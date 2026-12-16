@@ -47,12 +47,9 @@
 - 源码与构建/打包产物不含 provider、base URL、model id、API key 或默认路由；构建脚本拒绝旧的
   `localStorage` 设置键回到插件 bundle，源码扫描契约测试覆盖宿主源码与 `plugins/ai-agent/src`。
 - 设置页字段：提供方 ID、显示名称、Base URL、模型 ID、API key（password）、上下文窗口、最大输出
-  token、是否支持图像输入、从本机 dsh 读取。打开时读取插件配置；缺省/损坏/版本不符时打开设置页
+  token、是否支持图像输入。全部手动填写；打开时读取插件配置，缺省/损坏/版本不符时打开设置页
   要求显式填写。保存调用 `config.write` 写插件配置文件；写入失败时本次会话仍生效但给出明确提示。
-- 可选的本机 dsh 导入：设置页按钮调用只读原生命令 `cad_ai_agent_dsh_config` 读取
-  `$DSH_HOME`（缺省 `~/.dsh`）的 `patches/models.yml` + `.env`，把发现的候选路由填入表单；**不会
-  自动保存**，只有用户点击保存后才写入插件配置。解析失败/缺文件/未知激活模型有稳定
-  `dsh.*` 拒绝；key 只通过 `apiKey` 字段回给本地渲染进程，不写日志/诊断。
+  已移除“读取本机 dsh”按钮及对应的 `cad_ai_agent_dsh_config` 原生发现命令。
 - 安全边界：原生载体 CSP `connect-src` 已含 `https: http:` 以访问用户配置的兼容端点；Web 只读
   查看器不加载本插件，也不加宽 CSP。API key 只存在于插件配置文件与内存，不以 UI 标签显示。
 
@@ -112,7 +109,7 @@
 |---|---|
 | `plugins/ai-agent/src/index.ts`、`plugin-types.ts` | UI 插件入口与 ABI v1 全局注册 |
 | `plugins/ai-agent/src/host.tsx` | 插件侧 `host` prop 类型与 React context（`useAgentHost`） |
-| `plugins/ai-agent/src/config.ts` | 插件配置序列化/解析校验、dsh 发现结果映射、无硬编码路由 |
+| `plugins/ai-agent/src/config.ts` | 插件配置序列化/解析校验、无硬编码路由 |
 | `plugins/ai-agent/src/pi-client.ts` | pi-ai 模型构建、流式事件与工具循环 |
 | `plugins/ai-agent/src/session.ts` | 单域会话、pi context、UI 快照/中止/重置 |
 | `plugins/ai-agent/src/registry.ts` | 固定工具集（相机/截图 + `sql_query` + `run_js_script`）、按域系统提示与脚本 API 文档 |
@@ -129,7 +126,6 @@
 | `apps/desktop-ui/src/plugins/ui-plugins.ts`、`shared-react.ts` | 通用 UI 插件 loader、侧栏贡献 store、React 单实例桥、配置 wire 解析 |
 | `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*` |
 | `crates/cad-desktop-shell/src/plugins.rs` | 原生插件管理 + `cad_plugin_config_read/write`；配置存储实现位于 `crates/cad-platform/src/plugins/` |
-| `crates/cad-desktop-shell/src/dsh_config.rs` | 原生 `cad_ai_agent_dsh_config`（可选 dsh 导入，不自动保存） |
 | 5 个 `tauri.conf.json` | `connect-src` 含 `https: http:` 以访问可配置模型端点；`worker-src 'self' blob:` 供脚本 Worker |
 
 ## 6. 明确未实现 / 后续

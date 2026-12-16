@@ -38,35 +38,6 @@ export interface AgentModelSettings {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
-/** One model entry discovered from the local dsh deployment. */
-export interface DshModel {
-  readonly id: string;
-  readonly name?: string;
-  readonly contextWindow?: number;
-  readonly maxTokens?: number;
-  readonly input?: readonly ('text' | 'image')[];
-}
-
-/** One provider route discovered from the local dsh deployment. */
-export interface DshProvider {
-  readonly id: string;
-  readonly displayName?: string;
-  readonly api?: string;
-  readonly baseURL?: string;
-  readonly apiKeyEnv?: string;
-  /** Resolved locally by the host command; never logged or rendered. */
-  readonly apiKey?: string;
-  readonly headers?: Readonly<Record<string, string>>;
-  readonly models: readonly DshModel[];
-}
-
-/** Answer of the native `cad_ai_agent_dsh_config` shell command. */
-export interface DshConfig {
-  readonly source: string;
-  readonly defaultModel: { readonly provider: string; readonly model: string } | null;
-  readonly providers: readonly DshProvider[];
-}
-
 /** A JSON Schema object accepted by pi-ai's tool declaration. */
 export type JsonSchema = Readonly<Record<string, unknown>>;
 
@@ -195,13 +166,4 @@ export interface AgentHostCapabilities {
   readonly apiOperations: readonly string[] | null;
   /** Alias → canonical command targets from `cad_command_aliases`, when available. */
   readonly aliases?: ReadonlyMap<string, string>;
-}
-
-/** One discovered model option for the settings form. */
-export interface AgentRouteOption {
-  readonly providerId: string;
-  readonly providerName: string;
-  readonly modelId: string;
-  readonly modelName: string;
-  readonly settings: AgentModelSettings;
 }
