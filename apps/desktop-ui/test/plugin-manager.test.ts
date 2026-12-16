@@ -119,6 +119,28 @@ test('a real host failure is rethrown, not turned into "unsupported"', async () 
   await assert.rejects(readPluginStatus(invoke), /config directory unreadable/);
 });
 
+test('readPluginStatus keeps bundled UI plugins separately from decoders', async () => {
+  const raw = statusFrame({
+    uiPlugins: [row({
+      id: 'ai-agent',
+      name: 'AI Agent',
+      version: '0.1.0',
+      source: 'builtin',
+      enabled: true,
+      sessionActive: true,
+    })],
+  });
+  const { invoke } = recorder({ cad_plugin_status: raw });
+  const frame = await readPluginStatus(invoke);
+  assert.deepEqual(frame.uiPlugins, raw.uiPlugins);
+  assert.equal(frame.plugins[0].id, 'tch', 'decoder list is unchanged');
+  // Malformed uiPlugins are refused instead of silently dropped.
+  await assert.rejects(
+    readPluginStatus(async () => ({ ...raw, uiPlugins: [{ id: 'ai-agent' }] })),
+    /plugin\.status_invalid/,
+  );
+});
+
 test('setPluginEnabled and uninstallPlugin send the contract arguments', async () => {
   const calls = [];
   const invoke = async (command, args) => {

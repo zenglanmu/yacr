@@ -52,6 +52,11 @@ export interface PluginStatusFrame {
   readonly supported: boolean;
   readonly carrier: string;
   readonly plugins: readonly PluginRow[];
+  /**
+   * Bundled UI plugins (not decoders; no radio/enable selection). Optional for
+   * older hosts/fixtures; the Plugins tab lists them in their own section.
+   */
+  readonly uiPlugins?: readonly PluginRow[];
   readonly activeDecoder: string | null;
   readonly sessionActiveDecoder: string | null;
   readonly restartRequired: boolean;

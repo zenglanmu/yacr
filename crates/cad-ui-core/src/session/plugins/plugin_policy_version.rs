@@ -15,6 +15,14 @@ pub const BUILTIN_PLUGIN_NAME: &str = "Tianzheng TCH";
 pub const BUILTIN_PLUGIN_VERSION: &str = "0.1.0";
 /// ABI of the bundled decoder.
 pub const BUILTIN_PLUGIN_ABI: u32 = 1;
+/// Id of the bundled AI Agent UI plugin.
+pub const AI_AGENT_PLUGIN_ID: &str = "ai-agent";
+/// Display name of the bundled UI plugin.
+pub const AI_AGENT_PLUGIN_NAME: &str = "AI Agent";
+/// Version of the bundled UI plugin.
+pub const AI_AGENT_PLUGIN_VERSION: &str = "0.1.0";
+/// ABI of the bundled UI plugin (UI plugin ABI v1).
+pub const AI_AGENT_PLUGIN_ABI: u32 = 1;
 /// Entry file name inside every plugin directory.
 pub const PLUGIN_ENTRY: &str = PLUGIN_ENTRY_FILE;
 /// Metadata of the one bundled decoder.
@@ -32,6 +40,13 @@ pub const BUILTIN_PLUGIN: BuiltinPlugin = BuiltinPlugin {
     name: BUILTIN_PLUGIN_NAME,
     version: BUILTIN_PLUGIN_VERSION,
     abi: BUILTIN_PLUGIN_ABI,
+};
+/// The bundled AI Agent UI plugin metadata (not a decoder).
+pub const AI_AGENT_PLUGIN: BuiltinPlugin = BuiltinPlugin {
+    id: AI_AGENT_PLUGIN_ID,
+    name: AI_AGENT_PLUGIN_NAME,
+    version: AI_AGENT_PLUGIN_VERSION,
+    abi: AI_AGENT_PLUGIN_ABI,
 };
 /// Where one row came from (`source` on the wire).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -72,7 +87,7 @@ pub fn is_valid_plugin_id(id: &str) -> bool {
 /// plugin). Both ship with the application and keep their config under the same
 /// `<config-dir>/plugins/<id>/` root, so neither can be replaced by a user file.
 pub fn is_reserved_plugin_id(id: &str) -> bool {
-    id == BUILTIN_PLUGIN_ID || id == "ai-agent"
+    id == BUILTIN_PLUGIN_ID || id == AI_AGENT_PLUGIN_ID
 }
 /// The on-disk policy: one active decoder, or `null` when all are disabled.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -374,8 +389,11 @@ pub struct PluginStatusFrame {
     pub supported: bool,
     /// The carrier wire name (`native-below` / `dom-canvas`).
     pub carrier: String,
-    /// Built-in first, then installed plugins in id order.
+    /// Built-in decoder first, then installed decoders in id order.
     pub plugins: Vec<PluginRow>,
+    /// Bundled UI plugins (not part of the single-decoder selection).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ui_plugins: Vec<PluginRow>,
     /// The decoder the persisted policy selects.
     pub active_decoder: Option<String>,
     /// The decoder this process actually enabled at launch.

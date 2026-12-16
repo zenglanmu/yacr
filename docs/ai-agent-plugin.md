@@ -36,6 +36,16 @@
   `components/PluginSidebar.tsx` 挂载当前打开的贡献，并向插件组件传一个 `host` prop：
   `invoke`（宿主路由 transport）、`t`、当前应用域/标签、共享 `Icon`、`closeSidebar` 与通用插件配置
   `config.read/write`。只读 Web 查看器不触发插件加载，也不渲染入口。
+- **浮动窗口**：桌面宿主把插件侧栏放进共享 `FloatingWindow`（`container="viewport"`、
+  `frameClassName="agent-float"`、`axes="both"`、拖动手柄 `.agent-sidebar__head`），默认右侧打开，
+  可拖动标题栏移动、拖动边缘/角（或角柄方向键）调整宽高，几何存于共享浮动窗口 store（关闭重开恢复；
+  不做 localStorage 持久化），不再占用工作区 flex 列，因此不改变 `.native-input` 矩形；紧凑布局仍用
+  右侧 overlay sheet。窗口尺寸限制与默认位置纯函数在 `layout/agent-window.ts`（最小 320×320，
+  最大宽 900，默认 420 宽 / 72% 高上限 820）。
+- **设置 > 插件可见**：`cad_plugin_status` 在受支持载体上带 `uiPlugins` 数组（内置 `ai-agent`：
+  `source:"builtin"`、`enabled:true`、`sessionActive:true`、`status:"ok"`），与解码器 `plugins`
+  列表分开；设置 > 插件页新增“界面插件 / UI plugins”分组，以只读行展示它（内置徽标、id/版本/ABI、
+  状态 pill），不进入单选解码器 radio，也没有启用/卸载动作；`unsupported` 帧不带 `uiPlugins`。
 - **激活期服务**：UI 插件 ABI v1 的 `activate(host)` 现在还可选接收 `invoke` 与 `sql`（共享 SQL
   lane），因此 MCP 桥可在侧栏未打开时运行；旧宿主只传 `registerSidebar` 时字段缺省，插件不启动
   MCP 轮询。
@@ -163,7 +173,9 @@
 | `plugins/ai-agent/build.mjs`、`tsconfig.json`、`package.json` | rolldown 单文件构建配置、插件类型检查与独立仓库依赖声明（子模块 `ai-agent-ts`） |
 | `scripts/build-ai-agent-plugin.sh` | 构建 + 复制到 `public/plugins/` + 禁止旧 localStorage 配置键标记 |
 | `apps/desktop-ui/src/plugins/ui-plugins.ts`、`shared-react.ts` | 通用 UI 插件 loader、侧栏贡献 store、React 单实例桥、配置 wire 解析 |
-| `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*` |
+| `apps/desktop-ui/src/components/PluginSidebar.tsx` | 通用侧栏槽位，组装 `host` prop（含 `sql` = 共享 SQL 控制台 lane）并调用 `cad_plugin_config_*`；桌面用共享 `FloatingWindow` 承载（拖动/双轴调整大小） |
+| `apps/desktop-ui/src/layout/agent-window.ts` | AI Agent 浮动窗口默认位置/尺寸与限值（右侧 420 宽、72% 高、最小 320×320） |
+| `apps/desktop-ui/src/components/OptionsPlugins.tsx`、`OptionsPluginRow.tsx` | 设置 > 插件页：解码器分组 + 独立“界面插件”分组（`uiPlugins` 只读行，不参与单选解码器） |
 | `crates/cad-desktop-shell/src/plugins.rs` | 原生插件管理 + `cad_plugin_config_read/write`；配置存储实现位于 `crates/cad-platform/src/plugins/` |
 | `crates/cad-desktop-shell/src/mcp.rs`、`mcp/bridge.rs`、`mcp/http.rs` | 本地 MCP Streamable HTTP 监听（127.0.0.1、Bearer、Origin 拒绝、`/mcp`）、发现文件 `mcp.json`、`cad_mcp_poll`/`cad_mcp_respond` 桥与三个 shell 命令 |
 | `apps/app-linux/src/host/mcp.rs` | Linux `native-below` 启动/退出时启动和停止 MCP 监听并选择 `<config-dir>/mcp.json` |

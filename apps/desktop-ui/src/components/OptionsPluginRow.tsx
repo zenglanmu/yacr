@@ -53,6 +53,57 @@ function pillStyle(state: PluginState): CSSProperties {
   }
 }
 
+/** One bundled UI-plugin row: informational, no decoder radio or actions. */
+export function UiPluginRowItem({ row, index }: { readonly row: PluginRow; readonly index: number }) {
+  const { t } = useI18n();
+  const state = pluginState(row);
+  const ids = rowIds(row.id);
+  return (
+    <li
+      data-plugin-kind="ui"
+      style={{
+        ...OPTIONS_PLUGIN_ROW,
+        gridTemplateColumns: 'minmax(0, 1fr) auto',
+        ...(index === 0 ? {} : OPTIONS_PLUGIN_ROW_RULE),
+      }}
+    >
+      <div style={{ minWidth: 0 }}>
+        <div style={OPTIONS_PLUGIN_NAME}>
+          <span style={OPTIONS_PLUGIN_NAME_TEXT} title={row.name}>{row.name}</span>
+          <span
+            style={OPTIONS_BADGE}
+            title={`${t('plugins.source')}: ${t('plugins.builtinBadge')}`}
+          >
+            {t('plugins.builtinBadge')}
+          </span>
+        </div>
+        <div id={ids.meta} style={OPTIONS_PLUGIN_META}>
+          <span>
+            {t('plugins.id')}{' '}
+            <span style={OPTIONS_PLUGIN_META_VALUE}>{row.id}</span>
+          </span>
+          <span>
+            {t('plugins.version')}{' '}
+            <span style={OPTIONS_PLUGIN_META_VALUE}>{row.version}</span>
+          </span>
+          <span>
+            ABI <span style={OPTIONS_PLUGIN_META_VALUE}>{row.abi}</span>
+          </span>
+        </div>
+      </div>
+      <div style={OPTIONS_PLUGIN_ACTIONS}>
+        <span
+          id={ids.state}
+          style={{ ...OPTIONS_PILL, ...pillStyle(state) }}
+          title={t('plugins.uiPluginHint')}
+        >
+          {t(pluginStateKey(state))}
+        </span>
+      </div>
+    </li>
+  );
+}
+
 export interface PluginRowItemProps {
   readonly row: PluginRow;
   /** Position in the list: the first row drops the top rule. */

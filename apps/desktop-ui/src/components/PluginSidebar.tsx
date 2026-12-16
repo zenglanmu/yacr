@@ -5,6 +5,14 @@
 import React, { useMemo } from 'react';
 import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
+import { FloatingWindow } from './FloatingWindow.tsx';
+import {
+  AGENT_WINDOW_MAX_WIDTH,
+  AGENT_WINDOW_MIN_HEIGHT,
+  AGENT_WINDOW_MIN_WIDTH,
+  AGENT_WINDOW_RESIZE_STEP,
+  defaultAgentWindowGeometry,
+} from '../layout/agent-window.ts';
 import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
@@ -55,5 +63,29 @@ export function PluginSidebar() {
 
   if (shell.viewerMode || active === null || host === null) return null;
   const Component = active.component;
-  return <Component host={host} />;
+  // Compact layout keeps the right-side overlay sheet; desktop floats.
+  if (shell.mobile) return <Component host={host} />;
+  return (
+    <FloatingWindow
+      windowKey="agent-sidebar"
+      frameClassName="agent-float"
+      container="viewport"
+      dragHandle=".agent-sidebar__head"
+      axes="both"
+      minWidth={AGENT_WINDOW_MIN_WIDTH}
+      maxWidth={AGENT_WINDOW_MAX_WIDTH}
+      minHeight={AGENT_WINDOW_MIN_HEIGHT}
+      resizeStep={AGENT_WINDOW_RESIZE_STEP}
+      initialZ={35}
+      stackGroup="agent"
+      raiseOnPress={false}
+      defaultGeometry={defaultAgentWindowGeometry}
+      resizeLabel={t('agent.resize')}
+      role="complementary"
+      ariaLabel={t('agent.title')}
+      testId="agent-sidebar"
+    >
+      <Component host={host} />
+    </FloatingWindow>
+  );
 }

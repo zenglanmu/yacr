@@ -1543,7 +1543,9 @@ iOS 运行时 **NOT VERIFIED**。插件与 `tch` 一样随包内置，无 UI 插
 （`127.0.0.1:47653/mcp` 默认，Bearer token 存 `<config-dir>/mcp.json`，`0600`）暴露给第三方
 agent（OpenCode/Codex）；工具执行仍经插件长轮询复用同一 registry/script API，无第二套 CAD
 写路径。MCP 自动契约测试见 `docs/validation-ai-agent-mcp-2026-12-16.md`；真实第三方 agent
-连接与其它载体运行时 **NOT RUN / NOT VERIFIED**。
+连接与其它载体运行时 **NOT RUN / NOT VERIFIED**。AI Agent 在桌面端显示为可拖动、可双轴调整大小的
+浮动窗口（共享 `FloatingWindow`），并在 设置 > 插件 的“界面插件”分组作为内置 UI 插件可见（与解码器单选
+分开）；真实 GUI 拖动/缩放与截图渲染证据 **NOT RUN**。
 
 - 平台 I/O（文件、配置、表面度量、文件选择器）只存在于 `app-*`；共享层不含平台类型。
 - **单一 React UI**：`apps/desktop-ui`（两个桌面宿主共用）。DOM 侧“测试”是 node:test 的源码

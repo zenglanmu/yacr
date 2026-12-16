@@ -212,6 +212,33 @@ mod tests {
     }
 
     #[test]
+    fn supported_frame_lists_the_bundled_ui_plugin_outside_the_decoder_list() {
+        let frame = PluginStatusFrame::new(
+            true,
+            "native-below",
+            Some(BUILTIN_PLUGIN_ID.into()),
+            Some(BUILTIN_PLUGIN_ID.into()),
+            vec![BUILTIN_PLUGIN.row(true, true)],
+            Vec::new(),
+        );
+        assert_eq!(frame.plugins.len(), 1, "ui plugin is not a decoder row");
+        assert_eq!(frame.ui_plugins.len(), 1);
+        let ui = &frame.ui_plugins[0];
+        assert_eq!(ui.id, "ai-agent");
+        assert_eq!(ui.name, "AI Agent");
+        assert_eq!(ui.source, PluginSource::Builtin);
+        assert!(ui.enabled && ui.session_active);
+        assert_eq!(ui.status, PluginRowStatus::Ok);
+        let value = serde_json::to_value(&frame).expect("value");
+        assert_eq!(value["uiPlugins"][0]["id"], "ai-agent");
+        assert!(value.get("plugins").is_some());
+        let unsupported = PluginStatusFrame::unsupported();
+        assert!(unsupported.ui_plugins.is_empty());
+        let unsupported_value = serde_json::to_value(&unsupported).expect("value");
+        assert!(unsupported_value.get("uiPlugins").is_none());
+    }
+
+    #[test]
     fn unsupported_frame_keeps_the_builtin_always_on() {
         let frame = PluginStatusFrame::unsupported();
         assert!(!frame.supported);
@@ -269,7 +296,9 @@ pub(crate) use plugin_policy_version::civil_from_days;
 pub use plugin_policy_version::{
     decode_plugin_payload, encode_plugin_entry, format_installed_at, is_reserved_plugin_id,
     is_valid_plugin_id, plugin_id_for_filename, plugin_slug, BuiltinPlugin, PluginManifest,
-    PluginPolicy, PluginRow, PluginRowStatus, PluginSource, PluginStatusFrame, BUILTIN_PLUGIN,
-    BUILTIN_PLUGIN_ABI, BUILTIN_PLUGIN_ID, BUILTIN_PLUGIN_NAME, BUILTIN_PLUGIN_VERSION,
-    PLUGIN_ABI_VERSION, PLUGIN_ENTRY, PLUGIN_MANIFEST_VERSION, PLUGIN_POLICY_VERSION,
+    PluginPolicy, PluginRow, PluginRowStatus, PluginSource, PluginStatusFrame, AI_AGENT_PLUGIN,
+    AI_AGENT_PLUGIN_ABI, AI_AGENT_PLUGIN_ID, AI_AGENT_PLUGIN_NAME, AI_AGENT_PLUGIN_VERSION,
+    BUILTIN_PLUGIN, BUILTIN_PLUGIN_ABI, BUILTIN_PLUGIN_ID, BUILTIN_PLUGIN_NAME,
+    BUILTIN_PLUGIN_VERSION, PLUGIN_ABI_VERSION, PLUGIN_ENTRY, PLUGIN_MANIFEST_VERSION,
+    PLUGIN_POLICY_VERSION,
 };

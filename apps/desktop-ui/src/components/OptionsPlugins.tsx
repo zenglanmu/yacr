@@ -82,7 +82,7 @@ import {
   REFUSAL,
   ROOT,
 } from './options-plugins-styles.ts';
-import { PluginRowItem, rowIds } from './OptionsPluginRow.tsx';
+import { PluginRowItem, UiPluginRowItem, rowIds } from './OptionsPluginRow.tsx';
 import { PluginsStatusView } from './OptionsPluginsStates.tsx';
 
 /**
@@ -133,6 +133,10 @@ export function OptionsPlugins() {
   const frame = phase.kind === 'ready' ? phase.frame : null;
   const rows = useMemo(
     () => (frame && Array.isArray(frame.plugins) ? frame.plugins : []),
+    [frame],
+  );
+  const uiPlugins = useMemo(
+    () => (frame && Array.isArray(frame.uiPlugins) ? frame.uiPlugins : []),
     [frame],
   );
   const scan = useMemo(() => scanDiagnostics(frame), [frame]);
@@ -354,6 +358,22 @@ export function OptionsPlugins() {
           </ul>
         )}
       </fieldset>
+
+      {uiPlugins.length > 0 ? (
+        <fieldset
+          style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}
+        >
+          <legend style={{ ...OPTIONS_SECTION_LABEL, padding: 0 }}>{t('plugins.uiPlugins')}</legend>
+          <p style={{ margin: 0, fontSize: 11, lineHeight: 1.45, color: 'var(--text-dim)' }}>
+            {t('plugins.uiPluginsHint')}
+          </p>
+          <ul style={OPTIONS_PLUGIN_LIST}>
+            {uiPlugins.map((row, index) => (
+              <UiPluginRowItem key={`ui-${row.id}`} row={row} index={index} />
+            ))}
+          </ul>
+        </fieldset>
+      ) : null}
 
       <div style={INSTALL_ROW}>
         <Button

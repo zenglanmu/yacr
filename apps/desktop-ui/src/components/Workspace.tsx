@@ -146,6 +146,9 @@ export function Workspace() {
   // placeholder.
   const renderedDomainId = useRenderedDomain(shell.status);
   const activeSidebar = useActiveSidebarId();
+  // The floating desktop agent window takes no flex space; only the compact
+  // overlay keeps reserving the sidebar-open class for its tray rule.
+  const mobileSidebarOpen = !viewer && shell.mobile && activeSidebar !== null;
   // A tool whose parameter set no longer fits the 26px status strip (three or
   // more rows: HATCH's ten fill settings, ARRAYRECT's four, MOVE's three, …) uses
   // this contextual panel instead. It exists exactly while that capture is
@@ -156,7 +159,7 @@ export function Workspace() {
   const traySide = DOMAIN_PROFILES[renderedDomainId].traySide;
   const slotsDesktop = !shell.mobile;
   return (
-    <div className={['region region--workspace workspace app-region', activeSidebar !== null && !viewer ? 'workspace--plugin-sidebar-open' : ''].filter(Boolean).join(' ')}>
+    <div className={['region region--workspace workspace app-region', mobileSidebarOpen ? 'workspace--plugin-sidebar-open' : ''].filter(Boolean).join(' ')}>
       <div className={['workspace__left', leftOpen ? 'is-open' : ''].filter(Boolean).join(' ')}>
         {showStart ? <StartPanel /> : null}
       </div>

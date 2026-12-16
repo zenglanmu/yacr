@@ -168,6 +168,11 @@ function parseStatusFrame(value: unknown): PluginStatusFrame {
     throw new Error('plugin.status_invalid');
   }
   if (!Array.isArray(record.plugins)) throw new Error('plugin.status_invalid: plugins');
+  let uiPlugins: PluginRow[] | undefined;
+  if (record.uiPlugins !== undefined) {
+    if (!Array.isArray(record.uiPlugins)) throw new Error('plugin.status_invalid: uiPlugins');
+    uiPlugins = record.uiPlugins.map(parseRow);
+  }
   const diagnostics = record.diagnostics;
   if (!Array.isArray(diagnostics) || diagnostics.some(item => typeof item !== 'string')) {
     throw new Error('plugin.status_invalid: diagnostics');
@@ -182,6 +187,7 @@ function parseStatusFrame(value: unknown): PluginStatusFrame {
     supported: record.supported,
     carrier: record.carrier,
     plugins: record.plugins.map(parseRow),
+    ...(uiPlugins !== undefined ? { uiPlugins } : {}),
     activeDecoder: oneDecoder(record.activeDecoder),
     sessionActiveDecoder: oneDecoder(record.sessionActiveDecoder),
     restartRequired: record.restartRequired,

@@ -17,6 +17,11 @@ impl PluginStatusFrame {
             supported,
             carrier: carrier.to_string(),
             plugins,
+            ui_plugins: if supported {
+                vec![AI_AGENT_PLUGIN.row(true, true)]
+            } else {
+                Vec::new()
+            },
             active_decoder,
             session_active_decoder,
             restart_required,

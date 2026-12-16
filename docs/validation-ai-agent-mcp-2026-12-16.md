@@ -49,3 +49,29 @@
 - 未实现（明确边界）：stdio 传输（客户端需支持 Streamable HTTP）、MCP 取消/进度通知、
   resources/prompts 实体、每客户端独立 domain 状态（同一应用进程共享一个 MCP domain 选择）、
   MCP 工具结果与截图的大型 payload 分片。
+
+
+## 4. 插件设置页可见 + 浮动窗体（2026-12-16）
+
+- **设置 > 插件可见**：`PluginStatusFrame` 新增 `uiPlugins`（仅受支持载体填充内置 `ai-agent` 行，
+  与解码器 `plugins` 分开，不参与 `activeDecoder` 单选）；`OptionsPlugins.tsx` 增加独立“界面插件”
+  只读分组（`UiPluginRowItem`，无 radio/启用/卸载动作）；`plugin-manager.ts` 严格解析可选
+  `uiPlugins`（非法行拒绝 `plugin.status_invalid`）。
+- **浮动窗体**：`PluginSidebar.tsx` 桌面分支改用共享 `FloatingWindow`
+  （`container="viewport"`、`axes="both"`、`dragHandle=".agent-sidebar__head"`），插件
+  `agent.css` 提供 `.agent-float` 与 east/south/southeast 拖拽手势；`layout/agent-window.ts`
+  给出默认右侧位置与 320×320..900 宽限值；`Workspace` 桌面不再保留侧栏 flex 列
+  （`.native-input` 矩形不变），紧凑布局仍保留右侧 overlay sheet。
+
+本轮重新运行：
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test -p cad-ui-core plugins:: --locked` | PASS（12 passed；含 `supported_frame_lists_the_bundled_ui_plugin_outside_the_decoder_list`） |
+| `cargo test -p cad-desktop-shell plugins:: --locked` | PASS |
+| `cd apps/desktop-ui && npm test` | PASS（2572 passed；含 `agent-window.test.ts` 2 项与 `plugin-manager.test.ts` / `options-plugins.test.ts` 的 `uiPlugins` 契约） |
+| `bash scripts/build-ai-agent-plugin.sh` + `cd plugins/ai-agent && npm run check` | PASS |
+| `python3 scripts/check-i18n.py` / `check-file-size.py` / `check-file-naming.py` / `check-architecture.py` | PASS（4652 keys；新增 `plugins.uiPlugins*` 与 `agent.drag_hint`/`agent.resize` 中英文一致） |
+
+**NOT RUN**：真实 GUI 的窗口拖动/双轴缩放交互、关闭重开位置恢复、设置 > 插件页真实渲染与截图
+（本轮只有几何纯函数、源码接线断言与 i18n/构建验证）；Windows/macOS/Android/Web 运行时 **NOT VERIFIED**。

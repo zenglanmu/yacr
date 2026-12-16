@@ -177,6 +177,19 @@ test('a row reads as active / pending restart / disabled / invalid', () => {
   );
 });
 
+test('the tab lists bundled UI plugins in their own non-decoder section', async () => {
+  assert.equal(canUninstall(row({ id: 'ai-agent', source: 'builtin' })), false);
+  assert.equal(pluginState(row({ id: 'ai-agent', source: 'builtin' })), 'active');
+  const component = await readPluginsSource();
+  assert.ok(component.includes('UiPluginRowItem'));
+  assert.ok(component.includes('frame.uiPlugins'));
+  assert.ok(component.includes("t('plugins.uiPlugins')"));
+  assert.ok(component.includes("t('plugins.uiPluginsHint')"));
+  // The AI Agent row is not a decoder radio: it never joins the radio group.
+  const tab = await readModule('components/OptionsPlugins.tsx');
+  assert.ok(tab.includes('<UiPluginRowItem'));
+});
+
 test('only a user plugin offers uninstall, and only a saved-on row offers disable', async () => {
   assert.equal(canUninstall(row({ source: 'builtin' })), false);
   assert.equal(canUninstall(row({ source: 'user' })), true);
