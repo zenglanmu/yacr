@@ -170,16 +170,13 @@ pub(super) fn establish(widget: &gtk::Widget, parent: &gtk::Widget) {
 }
 
 #[cfg(test)]
-fn above(children: &[u64], web: u64, cad: u64) -> bool {
-    matches!(
-        (children.iter().position(|id| *id == web), children.iter().position(|id| *id == cad)),
-        (Some(web), Some(cad)) if web > cad
-    )
-}
-
-#[cfg(test)]
 mod tests {
-    use super::above;
+    fn above(children: &[u64], web: u64, cad: u64) -> bool {
+        matches!(
+            (children.iter().position(|id| *id == web), children.iter().position(|id| *id == cad)),
+            (Some(web), Some(cad)) if web > cad
+        )
+    }
 
     #[test]
     fn x11_root_stacking_order_helper_compares_positions() {
