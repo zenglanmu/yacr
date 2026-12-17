@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 import {
   DEFAULT_STATUS_BAR_ITEMS,
+  STATUS_BAR_ACTION_IDS,
   STATUS_BAR_ITEM_IDS,
   STATUS_BAR_ITEM_KEYS,
   STATUS_BAR_MENU_IDS,
@@ -56,16 +57,28 @@ test('status-bar item visibility defaults to all visible and toggles one item at
 test('the customization menu is checkable, keeps its order and disables unavailable chips', () => {
   const all = statusBarCustomizeMenu(DEFAULT_STATUS_BAR_ITEMS);
   assert.deepEqual(all.sections.map(section => section.id), [
-    'statusbar.display', 'statusbar.drafting', 'statusbar.utilities', 'statusbar.reset',
+    'statusbar.display', 'statusbar.drafting', 'statusbar.utilities', 'statusbar.actions', 'statusbar.reset',
   ]);
   const items = all.sections.flatMap(section => section.items);
   assert.deepEqual(items.map(item => item.id), STATUS_BAR_ITEM_IDS.map(id => STATUS_BAR_MENU_IDS[id])
-    .concat([STATUS_BAR_MENU_IDS.reset]));
+    .concat([STATUS_BAR_ACTION_IDS.draftingSettings, STATUS_BAR_ACTION_IDS.options, STATUS_BAR_MENU_IDS.reset]));
   for (const item of items.slice(0, STATUS_BAR_ITEM_IDS.length)) {
     assert.equal(item.checked, true);
     assert.equal(item.enabled, true);
     assert.equal(item.command, null);
   }
+  const drafting = items.find(item => item.id === STATUS_BAR_ACTION_IDS.draftingSettings);
+  const options = items.find(item => item.id === STATUS_BAR_ACTION_IDS.options);
+  assert.equal(drafting.command, 'DSETTINGS');
+  assert.equal(drafting.key, 'status.customize.drafting_settings');
+  assert.equal(drafting.enabled, true);
+  assert.equal(options.command, 'OPTIONS');
+  assert.equal(options.key, 'status.customize.options');
+  assert.equal(options.enabled, true);
+  const actionsOff = statusBarCustomizeMenu(DEFAULT_STATUS_BAR_ITEMS, {}, { draftingSettings: false, options: true });
+  const actionById = id => actionsOff.sections.flatMap(section => section.items).find(item => item.id === id);
+  assert.equal(actionById(STATUS_BAR_ACTION_IDS.draftingSettings).enabled, false);
+  assert.equal(actionById(STATUS_BAR_ACTION_IDS.options).enabled, true);
   assert.equal(items.at(-1).checked, undefined, 'Show all is an action, not a checkbox');
   assert.equal(items.at(-1).enabled, false, 'nothing hidden => Show all disabled');
   const hidden = statusBarCustomizeMenu({ ...DEFAULT_STATUS_BAR_ITEMS, grid: false, viewMode: false }, {
@@ -82,8 +95,10 @@ test('the customization menu is checkable, keeps its order and disables unavaila
     }
   }
   for (const catalog of [zh, en]) {
-    assert.equal(typeof catalog['status.customize.show_all'], 'string');
-    assert.ok(catalog['status.customize.show_all'].trim().length > 0);
+    for (const key of ['status.customize.show_all', 'status.customize.drafting_settings', 'status.customize.options']) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
   }
 });
 
@@ -111,6 +126,8 @@ test('StatusBar reads the visibility store and opens the shared menu on right-cl
   assert.ok(hook.includes('resetStatusBarItems()'));
   assert.ok(hook.includes('statusBarItemFromMenuId(item.id)'));
   assert.ok(hook.includes('toggleStatusBarItem(id)'));
+  assert.ok(hook.includes('if (item.command !== null) {'));
+  assert.ok(hook.includes('shell.runCommand(item.command)'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(hook), false, 'no hardcoded CJK');
 
   const component = await readModule('components/ContextMenu.tsx');

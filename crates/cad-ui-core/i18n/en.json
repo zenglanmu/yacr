@@ -4840,5 +4840,7 @@
   "layers.search_hint": "Filter layer names; supports wildcards (* any characters, ? one character)",
   "ribbon.close": "Close ribbon",
   "ribbon.contextual.solid": "3D Solid",
-  "ribbon.panel.solid": "Solid"
+  "ribbon.panel.solid": "Solid",
+  "status.customize.drafting_settings": "Drafting Settings…",
+  "status.customize.options": "Options…"
 }

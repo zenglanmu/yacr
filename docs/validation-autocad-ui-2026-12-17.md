@@ -1297,3 +1297,40 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：出图/导出仅派发既有真实宿主命令（`PLOT`/`EXPORT`），保存/出图文件对话框与写盘语义不变；
 截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍
 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 32. 第三十轮（同日）：状态栏右键菜单补全设置入口
+
+- **状态栏右键菜单新增草图设置/选项入口**：
+  - `chrome/statusbar-items.ts` 新增 `STATUS_BAR_ACTION_IDS`
+    （`statusbar.drafting_settings` / `statusbar.options`）与 `StatusBarActionId`；
+    `statusBarCustomizeMenu` 新增可选第 3 参数 `actions`（默认均启用），在 utilities 组与
+    “全部显示”之间新增 `statusbar.actions` 分组：
+    - **草图设置…** → 真实 `DSETTINGS` chrome-local selector（打开 Options 对话框）；
+    - **选项…** → 真实 `OPTIONS` chrome-local selector（同一 Options 对话框入口）。
+    可切换项仍全部为 checkbox，动作项无 `checked`；禁用时保持可见。
+  - `components/StatusBarContextMenu.tsx` 在 `onRun` 中优先处理
+    `item.command !== null`，经共享 `shell.runCommand(item.command)` 派发；其余保持
+    reset / status-item 切换路径。
+  - 中英各 +2 keys（`status.customize.drafting_settings`、`status.customize.options`，共
+    **4844**）；`statusbar-customize.test.ts` 更新分组顺序（5 组）、item id 列表、动作项
+    command/enabled/disabled 断言、双语文案与 hook 派发断言。
+  - 实机截图更新：`statusbar-menu-{dark,light}.png`（13 个勾选项 + 草图设置… + 选项… + 禁用
+    的全部显示，五组由分隔线区分）。端到端 `statusbar-actions-execution.json`：右键状态栏 →
+    点击“草图设置…”→ Options 对话框打开（6 个页签：显示/草图与选择/打印与发布/单位与文件/
+    用户偏好/插件）→ Escape 关闭 → 再右键点击“选项…”→ Options 再次打开，`error=null`。
+
+### 第三十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2751 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 状态栏设置入口端到端检查（`statusbar-actions-execution.json`） | 草图设置/选项均打开 Options、Escape 可关闭、`error=null` |
+| `check-i18n.py`（**4844 keys**）/ `check-file-size.py`（**5670 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：两个入口只派发既有 chrome-local `DSETTINGS`/`OPTIONS` selector（打开现有 Options
+对话框，Tab 内容由 Options 自身决定）；截图与端到端为合成 DOM 事件经真实 WebView（非真实
+鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

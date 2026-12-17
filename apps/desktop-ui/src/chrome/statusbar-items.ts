@@ -49,6 +49,13 @@ export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemVisibility = Object.freeze({
 });
 
 /** Stable menu item ids, one per toggleable item plus the show-all action. */
+export const STATUS_BAR_ACTION_IDS = Object.freeze({
+  draftingSettings: 'statusbar.drafting_settings',
+  options: 'statusbar.options',
+});
+
+export type StatusBarActionId = 'draftingSettings' | 'options';
+
 export const STATUS_BAR_MENU_IDS: Readonly<Record<StatusBarItemId, string>> & { readonly reset: string } = Object.freeze({
   coordinates: 'statusbar.coordinates',
   viewMode: 'statusbar.view_mode',
@@ -148,6 +155,7 @@ export function resetStatusBarItemsForTests(): void {
 export function statusBarCustomizeMenu(
   visible: StatusBarItemVisibility,
   available: Partial<Record<StatusBarItemId, boolean>> = {},
+  actions: Partial<Record<StatusBarActionId, boolean>> = {},
 ): ContextMenuModel {
   const toggleItem = (id: StatusBarItemId): ContextMenuItem => ({
     id: STATUS_BAR_MENU_IDS[id],
@@ -171,6 +179,23 @@ export function statusBarCustomizeMenu(
         id: 'statusbar.utilities',
         items: ['commandLine', 'dynamicPrompt', 'cleanScreen', 'properties', 'fileInfo', 'diagnostics']
           .map(id => toggleItem(id as StatusBarItemId)),
+      },
+      {
+        id: 'statusbar.actions',
+        items: [
+          {
+            id: STATUS_BAR_ACTION_IDS.draftingSettings,
+            key: 'status.customize.drafting_settings',
+            command: 'DSETTINGS',
+            enabled: actions.draftingSettings !== false,
+          },
+          {
+            id: STATUS_BAR_ACTION_IDS.options,
+            key: 'status.customize.options',
+            command: 'OPTIONS',
+            enabled: actions.options !== false,
+          },
+        ],
       },
       {
         id: 'statusbar.reset',
