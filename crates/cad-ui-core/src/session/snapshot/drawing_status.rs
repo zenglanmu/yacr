@@ -11,7 +11,7 @@ use cad_db::DrawingDatabase;
 
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
-    CadScaleStatus, CadUcs,
+    CadMultilineStyleStatus, CadScaleStatus, CadUcs,
 };
 use super::super::*;
 
@@ -36,6 +36,8 @@ pub(super) struct DrawingStatus {
     pub(super) scales: Vec<CadScaleStatus>,
     /// The drawing's active annotation scale (`CANNOSCALE`), when set.
     pub(super) active_scale: Option<CadActiveScaleStatus>,
+    /// The session-only multiline style store rows, with the current flag.
+    pub(super) multiline_styles: Vec<CadMultilineStyleStatus>,
 }
 
 impl CadSession {
@@ -303,6 +305,17 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.active_annotation_scale())
             .and_then(CadActiveScaleStatus::from_active);
+        let multiline_styles = if drawing.is_some() {
+            let current = c.session.ml_styles.current_name().to_string();
+            c.session
+                .ml_styles
+                .styles()
+                .iter()
+                .filter_map(|style| CadMultilineStyleStatus::from_style(style, &current))
+                .collect()
+        } else {
+            Vec::new()
+        };
         DrawingStatus {
             drawing,
             label,
@@ -317,6 +330,7 @@ impl CadSession {
             named_ucs,
             scales,
             active_scale,
+            multiline_styles,
         }
     }
 }

@@ -431,6 +431,12 @@ pub struct CadStatus {
     /// The drawing's active `CANNOSCALE` header value, omitted when unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_scale: Option<CadActiveScaleStatus>,
+    /// The session-only `MLSTYLE` store rows, omitted when empty.
+    ///
+    /// Additive optional projection for the Multiline Style dialog; the store
+    /// is session state (never persisted) and feeds `MLINE`'s spacing.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub multiline_styles: Vec<CadMultilineStyleStatus>,
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
     /// always present, never `null`.
     pub navigation: CadNavigation,

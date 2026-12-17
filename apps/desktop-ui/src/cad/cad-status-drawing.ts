@@ -158,6 +158,13 @@ export interface CadActiveScaleStatus {
   readonly named: boolean;
 }
 
+/** One session-only multiline style (`cad_status.multilineStyles[]`). */
+export interface CadMultilineStyleStatus {
+  readonly name: string;
+  readonly spacing: number;
+  readonly current: boolean;
+}
+
 /** One raster IMAGE entity (`cad_status.images[]`). */
 export interface CadImageStatus {
   /** The entity id as a decimal string. */

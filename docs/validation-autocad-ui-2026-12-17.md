@@ -2271,3 +2271,53 @@ AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windo
 “置为当前 CANNOSCALE”命令，对话框只读显示真实表头值；截图为合成 DOM 事件经真实 WebView
 （非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 54. 第五十二轮（2026-12-18）：Multiline Style（MLSTYLE）对话框
+
+- **AutoCAD 风格多线样式对话框（裸 `MLSTYLE`）**：
+  - 新增纯模型 `cad/multiline-style.ts`：裸 `MLSTYLE` 为对话框选择器；`MLSTYLE LIST` 与
+    `MLSTYLE SET <name> <spacing>` 保持真实参数命令。本地校验与键入语法一致（名称非空、单行、
+    无空格/控制字符、≤64 字符；新建时 16 项上限；更新已有名称不区分大小写合法；间距为普通正
+    小数）；`multilineStyleSetCommand` 生成真实 `MLSTYLE SET` 命令。
+  - 新增 `components/MultilineStyleDialog.tsx` + `ml-style.css`：两栏对话框，左侧当前会话
+    MLSTYLE 列表（名称、间距、当前徽标与 n/16 计数）、`New...` 本地重置与创建/更新表单
+    （样式名 + 间距 + Set current）；右侧只读所选样式与当前样式（说明 MLINE 默认使用当前
+    样式间距）。不伪造 Delete/Rename/单元表/端头/线型等宿主未建模功能，提示明确说明 16 项上限、
+    仅会话、不持久化到图纸，以及元素表/caps/joins/线型/DWG 记录 **NOT IMPLEMENTED**。
+  - `chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、`ChromeSurfaces.tsx` 接线；
+    `command-text.ts` 将 `MLSTYLE` 列入大小写保留参数尾；`draw.kind.mlstyle.hint` 更新为打开
+    对话框与读写边界；中英新增 `ml_style.*`，共 **5173 keys**。
+- **宿主状态投影**：新增 `CadMultilineStyleStatus`（`cad_status.multilineStyles[]`，可选、空时
+  省略）在 `drawing_status.rs` 从 `session.ml_styles.styles()` 与 `current_name()` 投影
+  （仅在有文档时投影）；前端 `cad-status-drawing.ts`/`shape.ts`/`parse.ts` 增加可选严格校验
+  字段与 `multilineStylesOf`。新增 Rust 投影测试
+  `classic_status::multiline_styles_project_the_session_store_and_current_flag` 与
+  `test/multiline-style.test.ts`（4 项）。
+- **实机证据**：
+  - `multiline-style-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸
+    `MLSTYLE` 打开对话框；初始 `STANDARD`（间距 1，当前）→ 创建 `WallTrim` 间距 `2.5`
+    并设为当前 → 以 `walltrim` 小写更新同名样式间距 `3`（保留存储拼写 `WallTrim` 且仍为当前）；
+    列表、所选卡与当前卡一致显示。
+  - `multiline-style-execution.json`：`initial=[STANDARD 1 current]`、
+    `afterCreate=[STANDARD 1 false, WallTrim 2.5 true]`、
+    `afterUpdate=[STANDARD 1 false, WallTrim 3 true]`、`formName="WallTrim"`、
+    `formSpacing="3"`、`error=null`。
+
+### 第五十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2813 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1132 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | light **9/9**；dark 首次运行 5/9（层已创建但 LAYER 面板未在探针时序内打开，环境性 flake），同命令重跑 **9/9**；`xvfb_left=0`/`ydotool_left=0` |
+| Multiline Style 创建/更新/大小写保留（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5173 keys**）/ `check-file-size.py`（5715 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：MLSTYLE 存储仅会话、上限 16、供 MLINE 默认间距使用，不写入图纸或 DWG；宿主未建模
+元素表、caps/joins、线型与 DWG 样式记录，对话框不伪造这些控件；截图为合成 DOM 事件经真实
+WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
+与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

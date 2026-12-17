@@ -525,3 +525,38 @@ fn text_styles_project_the_table_and_resource_keys() {
         "fonts/noto-bold.ttf"
     );
 }
+
+#[test]
+fn multiline_styles_project_the_session_store_and_current_flag() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: std::cell::RefCell::new(Vec::new()),
+    }));
+    session
+        .command("MLSTYLE SET Wall 2.5")
+        .expect("MLSTYLE SET stores a session style");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.multiline_styles.len(), 2);
+    let standard = status
+        .multiline_styles
+        .iter()
+        .find(|row| row.name == "STANDARD")
+        .expect("the default STANDARD row");
+    assert_eq!(standard.spacing, 1.0);
+    assert!(!standard.current);
+    let wall = status
+        .multiline_styles
+        .iter()
+        .find(|row| row.name == "Wall")
+        .expect("the named row keeps its spelling");
+    assert_eq!(wall.spacing, 2.5);
+    assert!(wall.current);
+
+    let value = serde_json::to_value(&status).unwrap();
+    let rows = value["multilineStyles"]
+        .as_array()
+        .expect("camelCase array");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1]["name"], "Wall");
+    assert_eq!(rows[1]["spacing"], 2.5);
+    assert_eq!(rows[1]["current"], true);
+}

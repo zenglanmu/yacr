@@ -52,6 +52,8 @@ export interface ChromeSurfaceState {
   readonly ucsManager: boolean;
   /** The Edit Drawing Scales dialog (bare SCALELISTEDIT). */
   readonly scaleList: boolean;
+  /** The Multiline Style dialog (bare MLSTYLE). */
+  readonly multilineStyle: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -96,6 +98,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   pageSetup: false,
   ucsManager: false,
   scaleList: false,
+  multilineStyle: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -280,6 +283,17 @@ export function openScaleListDialog(): void {
 export function closeScaleListDialog(): void {
   if (!state.scaleList) return;
   publish({ ...state, scaleList: false });
+}
+
+/** Open the Multiline Style dialog, closing other chrome floats. */
+export function openMultilineStyleDialog(): void {
+  publish({ ...CLOSED, multilineStyle: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Multiline Style dialog; already closed is a success. */
+export function closeMultilineStyleDialog(): void {
+  if (!state.multilineStyle) return;
+  publish({ ...state, multilineStyle: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

@@ -26,6 +26,7 @@ pub use super::scene_load::CadSceneLoad;
 
 mod classic;
 mod document_properties;
+mod multiline_style_status;
 mod scale_status;
 mod style_status;
 mod tool;
@@ -37,6 +38,7 @@ pub use self::classic::{
     CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
 };
 pub use self::document_properties::{CadCustomDocumentProperty, CadDocumentProperties};
+pub use self::multiline_style_status::CadMultilineStyleStatus;
 pub use self::scale_status::{CadActiveScaleStatus, CadScaleStatus};
 pub use self::style_status::{CadDimStyleStatus, CadMLeaderStyleStatus, CadTextStyleStatus};
 pub(in crate::session) use self::tool::cad_tool;

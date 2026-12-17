@@ -85,6 +85,7 @@ impl CadSession {
         let ucs_named = projected.named_ucs;
         let scales = projected.scales;
         let active_scale = projected.active_scale;
+        let multiline_styles = projected.multiline_styles;
         // The host's persisted theme and navigation switches, read from the one
         // settings projection (never a second derivation).
         let settings = self.core.settings();
@@ -507,6 +508,7 @@ impl CadSession {
         status.ucs_named = ucs_named;
         status.scales = scales;
         status.active_scale = active_scale;
+        status.multiline_styles = multiline_styles;
         status.dim_styles = drawing
             .as_deref()
             .map(|database| {

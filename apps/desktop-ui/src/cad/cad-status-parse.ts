@@ -416,6 +416,15 @@ function isActiveScaleStatus(value: unknown): boolean {
     && typeof active.named === 'boolean';
 }
 
+/** Whether `value` is one well-formed `multilineStyles[]` row. */
+function isMultilineStyleStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const style = value as Record<string, unknown>;
+  return typeof style.name === 'string' && style.name.trim().length > 0
+    && typeof style.spacing === 'number' && Number.isFinite(style.spacing) && style.spacing > 0
+    && typeof style.current === 'boolean';
+}
+
 /** Whether `value` is one well-formed `images[]` row. */
 function isImageStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -627,6 +636,11 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.activeScale !== undefined && status.activeScale !== null
     && !isActiveScaleStatus(status.activeScale)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.multilineStyles !== undefined
+    && (!Array.isArray(status.multilineStyles)
+      || !status.multilineStyles.every(isMultilineStyleStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.views !== undefined

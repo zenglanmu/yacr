@@ -49,6 +49,7 @@ import { isTextStyleDialogCommand } from '../properties/text-style.ts';
 import { isPageSetupDialogCommand } from '../cad/page-setup.ts';
 import { isUcsManagerDialogCommand } from '../cad/ucs-manager.ts';
 import { isScaleListDialogCommand } from '../cad/scale-list.ts';
+import { isMultilineStyleDialogCommand } from '../cad/multiline-style.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -114,6 +115,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'pageSetup' }
   | { readonly kind: 'ucsManager' }
   | { readonly kind: 'scaleList' }
+  | { readonly kind: 'multilineStyle' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
   | { readonly kind: 'layerWalk' }
@@ -249,6 +251,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isPageSetupDialogCommand(text)) return { kind: 'pageSetup' };
   if (isUcsManagerDialogCommand(text)) return { kind: 'ucsManager' };
   if (isScaleListDialogCommand(text)) return { kind: 'scaleList' };
+  if (isMultilineStyleDialogCommand(text)) return { kind: 'multilineStyle' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
@@ -362,6 +365,8 @@ export interface LocalSelectorHost {
   readonly openUcsManager: () => void;
   /** Open the Edit Drawing Scales dialog (bare SCALELISTEDIT). */
   readonly openScaleListDialog: () => void;
+  /** Open the Multiline Style dialog (bare MLSTYLE). */
+  readonly openMultilineStyleDialog: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
@@ -450,6 +455,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openPageSetup,
     openUcsManager,
     openScaleListDialog,
+    openMultilineStyleDialog,
     openImageAdjust,
     openQuickProperties,
     openLayerWalk,
@@ -512,6 +518,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'pageSetup': openPageSetup(); break;
       case 'ucsManager': openUcsManager(); break;
       case 'scaleList': openScaleListDialog(); break;
+      case 'multilineStyle': openMultilineStyleDialog(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;
