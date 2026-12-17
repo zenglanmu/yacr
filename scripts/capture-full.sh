@@ -22,6 +22,9 @@
 # Usage:
 #   scripts/capture-full.sh [--dwg <path>] [--out <png>] [--at <seconds>]
 #                           [--timeout <seconds>] [--no-build] [--no-maximize]
+#                           [--no-open]
+#
+# --no-open captures the document-less start page (WebView snapshot alone).
 set -euo pipefail
 
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -36,6 +39,7 @@ at=12
 timeout_s=180
 do_build=1
 maximize=1
+open_drawing=1
 
 usage() {
     sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
@@ -49,6 +53,7 @@ while [[ $# -gt 0 ]]; do
         --timeout) timeout_s="${2:-}"; shift 2 ;;
         --no-build) do_build=0; shift ;;
         --no-maximize) maximize=0; shift ;;
+        --no-open) open_drawing=0; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "error: unknown argument: $1" >&2; usage >&2; exit 64 ;;
     esac
@@ -62,7 +67,7 @@ if ! [[ "$timeout_s" =~ ^[0-9]+$ ]]; then
     echo "error: --timeout must be a non-negative whole number of seconds" >&2
     exit 64
 fi
-if [[ ! -f "$dwg" ]]; then
+if [[ "$open_drawing" == 1 && ! -f "$dwg" ]]; then
     echo "error: drawing not found: $dwg" >&2
     exit 64
 fi
@@ -95,10 +100,16 @@ else
     unset YACR_PROBE_NO_MAXIMIZE
 fi
 
-echo "[capture-full] dwg=$dwg out=$out at=${at}s timeout=${timeout_s}s"
+if [[ "$open_drawing" == 1 ]]; then
+    echo "[capture-full] dwg=$dwg out=$out at=${at}s timeout=${timeout_s}s"
+    run_args=(--open "$dwg")
+else
+    echo "[capture-full] no-open (start page) out=$out at=${at}s timeout=${timeout_s}s"
+    run_args=()
+fi
 set +e
 timeout "$timeout_s" cargo run --locked -p app-linux --bin yacr \
-    --features tauri/custom-protocol -- --open "$dwg" >"$log" 2>&1
+    --features tauri/custom-protocol -- "${run_args[@]}" >"$log" 2>&1
 status=$?
 set -e
 

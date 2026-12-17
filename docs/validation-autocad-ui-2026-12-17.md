@@ -140,3 +140,63 @@
   `layer-properties-manager-dark.png`（暗色图层特性管理器）。
 - 截图仍以 `YACR_PROBE_CAD_SCRIPT_FILE` 合成输入打开面板，不是真实鼠标；真实键鼠交互、
   标准视图点击/轨道拖拽像素与 Windows/macOS/Android/iOS/Web 运行时仍未截图验证。
+
+## 5. 第三轮（同日）：Start 页项目截图、图层交互、QAT 菜单与修复
+
+- **Start 页项目内截图路径**：`cad_capture_full`（Linux `native-below`）在存在 session 但无文档
+  （`capture.no_document`）时不再失败，改为返回 WebView-only 快照——Start 页整块不透明表面就是
+  完整应用内容区，绝不伪造 CAD 半层；其它 `capture.no_frame`/渲染错误仍原样拒绝。新增
+  `gtk_bridge::full_capture_ui_png`、`host_read::split_document_capture` 纯判定与单测；
+  `scripts/capture-full.sh` 新增 `--no-open` 选项；`scripts/test-capture-full.py` 契约同步；
+  `docs/commands.md` 更新 `cad_capture_full` 说明。实机抓图：`start-page.png`。
+- **真实缺陷修复（ColorChooser 被裁剪）**：交互截图发现 `.palette-window` 的 `animation: rise`
+  + `overflow: hidden` 让内部 `position: fixed` 的颜色选择器相对 palette 定位并被裁剪。
+  `ColorChooser` 现经 `createPortal(..., document.body)` 挂到 body，实机复测颜色选择器正常
+  显示在 DIMS 行下方（`layer-color-chooser-dark.png`），并补充 portal 契约测试。
+- **图层管理器交互**：
+  - 图层表头可排序：新增纯 `layers/layer-sort.ts`（`current/name/visible/frozen/locked/color/
+    linetype/lineweight/transparency/plot`，`unsorted → asc → desc → unsorted`，稳定保序、
+    空字符串始终在后、颜色 ACI/rgb 比较）；表头按钮带 `layers__sort`、活动列 `▲/▼` 与
+    i18n `layers.sort.*`；仅本地视图排序、零 IPC/零主机表修改。截图
+    `layer-sort-name-dark.png`（名称升序，表头 `名称 ▲`）。
+  - 图层行右键菜单：新增纯 `layers/layer-menu.ts` 复用 `ContextMenuModel`，通过
+    `createPortal`/共享 `ContextMenu` 打开，含设为当前（当前层/忙时禁用）、重命名、删除
+    （默认层 0 禁用）、隐藏/显示、冻结/解冻、锁定/解锁、不打印/打印、图层特性；支持
+    ContextMenu 键/Shift+F10、外部点击/Escape/滚动/窗口变化关闭与焦点归还。截图
+    `layer-context-menu-dark.png`。
+  - `LayerRowItem` 的 `onContextMenu` 在重命名输入框内不抢事件；右键菜单/详情/表单焦点
+    恢复与既有行焦点管理衔接。
+- **QAT 自定义菜单**：新增 `components/QatCustomizeMenu.tsx` + `qat-customize.css`，替换标题栏
+  原禁用下拉：真实“显示/隐藏快速访问工具栏”（`TOOLBAR` / `-TOOLBAR HIDE`，tooltip 标注恢复
+  命令）、折叠/展开功能区、命令行开关、全屏显示开关；portal 到 body、`placeContextMenu`
+  翻转/夹取、完整键盘（Up/Down/Home/End/Enter/Escape/Tab）与外部点击/失焦/滚动关闭；
+  触发按钮仍在 QAT 条内（隐藏 QAT 时一并隐藏，与 AutoCAD 一致；命令行 `TOOLBAR` 可恢复）。
+  截图 `qat-customize-menu-dark.png`。
+- **多行图层与交互截图**：在真实宿主机用合成 `-LAYER NEW/COLOR/LOCK/PLOT N/FREEZE` 命令
+  创建 `WALLS/DIMS/AXIS/HATCH/FURNITURE`，抓取
+  `layer-properties-manager-multi-dark.png`、`layer-color-chooser-dark.png`、
+  `layer-rename-dark.png`、`layer-delete-confirm-dark.png`。
+
+### 第三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2671 passed / 0 failed**（含新 `layer-manager-interactions`、`qat-customize`、`infocenter` 测试） |
+| `(cd apps/desktop-ui && npm run build)` | exit 0 |
+| `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0（11.94s） |
+| `cargo test -p app-linux --lib --locked host_read::tests` | exit 0；4 passed（含 start-page no-document 分支单测） |
+| `cargo test -p app-linux --lib --locked` | exit 0；**221 passed / 0 failed** |
+| `python3 scripts/check-i18n.py` | exit 0；**4723 keys, 2 catalogs** |
+| `python3 scripts/check-file-size.py` | exit 0；**5605 code files** ≤1000 lines |
+| `python3 scripts/check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `test-capture-full.py` / `git diff --check` | 全部 exit 0 |
+
+第三轮项目截图（`scripts/capture-full.sh` 同一实机 Wayland/真实 GPU 链路）：
+
+- `start-page.png`：`--no-open`，浅色主题，Start 页整窗（左命令面板 + 右恢复/最近卡片）。
+- `qat-customize-menu-dark.png`：QAT 自定义菜单打开（显示快速访问工具栏/折叠功能区/命令行/全屏显示）。
+- `layer-sort-name-dark.png`：6 行图层表按名称升序（`名称 ▲`）。
+- `layer-context-menu-dark.png`：DIMS 行右键菜单（设为当前/重命名/删除/隐藏/冻结/解锁/不打印/图层特性）。
+- `layer-color-chooser-dark.png`、`layer-rename-dark.png`、`layer-delete-confirm-dark.png`：
+  颜色选择器（portal 修复后可见）、行内重命名、删除确认。
+- 边界：这些交互仍由 `YACR_PROBE_CAD_SCRIPT_FILE` 合成 DOM 事件驱动，不是真实鼠标/键盘；
+  真实键鼠、标准视图点击/ViewCube 拖拽像素、Windows/macOS/Android/iOS/Web 运行时仍未验证。

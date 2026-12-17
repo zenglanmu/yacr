@@ -99,8 +99,9 @@
 .layers__skeleton span:nth-child(3) { width: 57%; animation-delay: .24s; }
 @keyframes layers-pulse { 0%, 100% { opacity: .42; } 50% { opacity: .88; } }
 
-/* Sticky column band: compact AutoCAD header, 1px grid lines, no sort caret
-   (the list keeps the host's order and is filtered, never re-sorted). */
+/* Sticky column band: compact AutoCAD header, 1px grid lines. Every sortable
+   column is a real button (see `.layers__sort` below); a caret appears only on
+   the active sort column, and the list otherwise keeps the host's order. */
 .layers__columns {
   position: sticky; top: 0; z-index: 1;
   display: grid;
@@ -127,6 +128,39 @@
 .layers__column--lock,
 .layers__column--plot { justify-content: center; padding: 0; }
 .layers__column--actions { border-right: 0; }
+/* Sortable column headers: the cell keeps the grid track and the right-hand
+   rule, while the button fills it so the whole header cell is the pointer and
+   keyboard target. The band itself stays sticky and aligned with the rows. */
+.layers__column--sortable { padding: 0; }
+.layers__column--sortable.is-active { background: var(--pressed); color: var(--text); }
+.layers__sort {
+  display: flex; align-items: center; gap: 2px;
+  width: 100%; height: 100%; min-width: 0; padding: 0 4px;
+  background: transparent; color: inherit;
+  border: 0; border-radius: 0;
+  font: inherit; letter-spacing: inherit; text-align: inherit;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.layers__sort:hover { background: var(--hover); color: var(--text); }
+.layers__sort:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus);
+  color: var(--text);
+}
+.layers__sort.is-active { color: var(--accent-text); }
+.layers__sort-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.layers__sort-caret {
+  flex: none;
+  color: var(--accent-text); font-size: 8px; line-height: 1;
+}
+.layers__column--status .layers__sort,
+.layers__column--visibility .layers__sort,
+.layers__column--freeze .layers__sort,
+.layers__column--lock .layers__sort,
+.layers__column--plot .layers__sort { justify-content: center; padding: 0; }
 
 /* Rows ------------------------------------------------------------------- */
 .layers__list {

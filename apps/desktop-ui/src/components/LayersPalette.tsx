@@ -59,13 +59,14 @@
 //    *does* is catalog copy (`layers.<flag>.hint`), never a claim only a comment
 //    makes.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { invoke } from '../host/invoke.ts';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { createLayersStore, filterLayers, nextFocusIndex } from '../layers/layers.ts';
 import type { LayerRow, LayersStore } from '../layers/layers.ts';
-import { colorPayload, EMPTY_MARK_SUMMARY, layerMarkSummary, layerSwatch } from '../layers/layer-attributes.ts';
+import { colorPayload, EMPTY_MARK_SUMMARY, flagPayload, layerMarkSummary, layerSwatch } from '../layers/layer-attributes.ts';
 import { LayerDetails } from './LayerDetails.tsx';
 import { layersPaletteMessage } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
@@ -74,6 +75,11 @@ import { LayersPaletteTools } from './LayersPaletteTools.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
 import type { ComposingKeyEvent } from './key-events.ts';
+import { ContextMenu } from './ContextMenu.tsx';
+import type { ContextMenuItem } from '../commands/context-menu.ts';
+import { nextSort, sortActionKey, sortLayers, sortStateKey } from '../layers/layer-sort.ts';
+import type { LayerSort, LayerSortKey } from '../layers/layer-sort.ts';
+import { LAYER_MENU_IDS, layerContextMenu } from '../layers/layer-menu.ts';
 
 export function LayersPalette() {
   const { t } = useI18n();
@@ -86,6 +92,10 @@ export function LayersPalette() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
 
   const [query, setQuery] = useState('');
+  // The local view sort: `null` keeps the host's own order. Sorting never writes
+  // the drawing and never sends an IPC request; it is applied after the search
+  // filter and only to the rows this panel renders.
+  const [sort, setSort] = useState<LayerSort | null>(null);
   // The roving keyboard cursor: an index into `rows`, or `-1` when no row has
   // focus yet. It is only a focus hint; the *current layer* is the host's own
   // `current` flag on a row.
@@ -110,6 +120,13 @@ export function LayersPalette() {
   // already applied) — the same "a stale address closes" rule the rename form
   // follows.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // The open right-click menu: which row (by name) and where the press was, in
+  // viewport CSS px. The menu itself is measured and placed by `ContextMenu`.
+  const [layerMenu, setLayerMenu] = useState<{
+    readonly layer: string;
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
   // Where focus goes when that line closes (the row's chevron), read **after** the
   // closing commit so the trigger is mounted again — the same seam the forms use.
   const restoreDetailsFocus = useRef<string | null>(null);
@@ -125,7 +142,8 @@ export function LayersPalette() {
   const deleteTriggers = useRef(new Map<string, HTMLButtonElement>());
   const detailsTriggers = useRef(new Map<string, HTMLButtonElement>());
 
-  const rows = useMemo(() => filterLayers(state.layers, query), [state.layers, query]);
+  const filteredRows = useMemo(() => filterLayers(state.layers, query), [state.layers, query]);
+  const rows = useMemo(() => sortLayers(filteredRows, sort), [filteredRows, sort]);
   const searching = query.trim().length > 0;
   const firstRead = state.phase === 'idle' || state.phase === 'loading';
   const controlsBusy = state.busy;
@@ -221,6 +239,20 @@ export function LayersPalette() {
     if (rows.some(layer => layer.name === detailsFor)) return;
     setDetailsFor(null);
   }, [rows, detailsFor]);
+
+  // The right-click menu addresses one row by name, so it closes on the same
+  // "that name is gone" signal. It also closes as soon as an inline form opens
+  // or a mutation starts: the menu's own items belong to the state it was built
+  // from, and a stale menu must not sit over a form or a busy panel.
+  useEffect(() => {
+    if (layerMenu === null) return;
+    if (form !== null || controlsBusy) {
+      setLayerMenu(null);
+      return;
+    }
+    if (rows.some(layer => layer.name === layerMenu.layer)) return;
+    setLayerMenu(null);
+  }, [layerMenu, rows, form, controlsBusy]);
 
   // Focus returns to the trigger that opened the details line, **after** the
   // closing commit (the trigger only exists once the panel is gone). A close this
@@ -399,9 +431,113 @@ export function LayersPalette() {
     setDetailsFor(null);
   };
 
+  // --- the row context menu ------------------------------------------------
+
+  /**
+   * Open the right-click menu for one row at a viewport point. The menu is
+   * portalled to `document.body` because the floating palette clips and offsets
+   * fixed children (the same reason the colour chooser portals).
+   */
+  const openLayerMenu = (layer: LayerRow, x: number, y: number) => {
+    setLayerMenu({ layer: layer.name, x, y });
+  };
+
+  /**
+   * Close the menu. A keyboard dismissal (`restoreFocus: true`) puts focus back
+   * on the row's first control — the eye toggle, the same target the list's
+   * roving cursor starts at — or on the search field when the row is gone.
+   */
+  const dismissLayerMenu = (restoreFocusRequested: boolean) => {
+    const open = layerMenu;
+    setLayerMenu(null);
+    if (!restoreFocusRequested || !open) return;
+    const index = rows.findIndex(layer => layer.name === open.layer);
+    focusFallback(index >= 0 ? eyeRefs.current[index] : null);
+  };
+
+  /**
+   * Run one context-menu item through the row handlers the cells already use.
+   * The menu closes first; a rename or delete form then takes focus through its
+   * own existing effect, and a flag toggle goes through the single-flight store.
+   */
+  const runLayerMenu = (item: ContextMenuItem, layer: LayerRow) => {
+    setLayerMenu(null);
+    switch (item.id) {
+      case LAYER_MENU_IDS.setCurrent:
+        makeCurrent(layer);
+        break;
+      case LAYER_MENU_IDS.rename:
+        openRename(layer);
+        break;
+      case LAYER_MENU_IDS.delete:
+        openDelete(layer);
+        break;
+      case LAYER_MENU_IDS.visibility:
+        toggleVisibility(layer);
+        break;
+      case LAYER_MENU_IDS.freeze:
+        toggleFlag(layer, 'frozen', flagPayload(!layer.frozen));
+        break;
+      case LAYER_MENU_IDS.lock:
+        toggleFlag(layer, 'locked', flagPayload(!layer.locked));
+        break;
+      case LAYER_MENU_IDS.plot:
+        toggleFlag(layer, 'plottable', flagPayload(!layer.plottable));
+        break;
+      case LAYER_MENU_IDS.attributes:
+        toggleDetails(layer);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const menuLayer = layerMenu === null
+    ? null
+    : rows.find(layer => layer.name === layerMenu.layer) ?? null;
+  const menuModel = useMemo(
+    () => (menuLayer ? layerContextMenu(menuLayer, controlsBusy) : null),
+    [menuLayer, controlsBusy],
+  );
+
+  /**
+   * One sortable column header button. The caret appears only on the active
+   * column; the accessible name states the column, its current sort state and
+   * what a press will do next. A press steps unsorted -> asc -> desc -> unsorted.
+   */
+  const sortButton = (key: LayerSortKey, label: string) => {
+    const direction = sort?.key === key ? sort.direction : null;
+    const active = direction !== null;
+    const stateKey = sortStateKey(sort, key);
+    const actionKey = sortActionKey(sort, key);
+    return (
+      <button
+        type="button"
+        className={['layers__sort', active ? 'is-active' : ''].filter(Boolean).join(' ')}
+        data-sort={direction ?? 'none'}
+        aria-label={t('layers.sort.aria', { column: label, state: t(stateKey), action: t(actionKey) })}
+        title={t(actionKey)}
+        onClick={() => setSort(current => nextSort(current, key))}
+      >
+        <span className="layers__sort-label">{label}</span>
+        {direction ? (
+          <span className="layers__sort-caret" aria-hidden="true">{direction === 'asc' ? '\u25b2' : '\u25bc'}</span>
+        ) : null}
+      </button>
+    );
+  };
+
+  const sortCellClass = (modifier: string, key: LayerSortKey) => [
+    'layers__column',
+    `layers__column--${modifier}`,
+    'layers__column--sortable',
+    sort?.key === key ? 'is-active' : '',
+  ].filter(Boolean).join(' ');
+
   const message = layersPaletteMessage(t, draftError, state.error);
 
   return (
+    <>
     <section className={['palette', 'layers', controlsBusy ? 'is-busy' : ''].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
       <LayersPaletteTools
         canCreate={canCreate}
@@ -439,72 +575,44 @@ export function LayersPalette() {
         {rows.length > 0 ? (
           <>
             {/* The column band labels the AutoCAD-style Layer Properties Manager
-                table. It is visual only (`aria-hidden`): every row control
-                already carries its own accessible name, so there is no second,
-                decorative thing to announce. Every label names a real column —
-                there is no sort caret, because this list is never re-sorted (it
-                keeps the host's order, filtered by the search field). The grid
-                template is shared with the rows in `layers-palette.css`. */}
-            <div className="layers__columns" aria-hidden="true">
-              <span
-                className="layers__column layers__column--status"
-                title={t('layers.column.status')}
-              >
-                {t('layers.column.status')}
+                table. Every sortable column is a real button (Enter/Space work
+                natively): a press steps unsorted -> ascending -> descending ->
+                unsorted, and the caret marks only the active column. Sorting is
+                a local view over the rows (see `layer-sort.ts`); it never writes
+                the drawing and never calls the host. The status cell sorts by
+                the current-layer flag; the trailing actions cell is not sortable
+                and stays a plain span. The grid template is shared with the rows
+                in `layers-palette.css`. */}
+            <div className="layers__columns" title={t('layers.sort.hint')}>
+              <span className={sortCellClass('status', 'current')}>
+                {sortButton('current', t('layers.column.status'))}
               </span>
-              <span
-                className="layers__column layers__column--name"
-                title={t('layers.column.name')}
-              >
-                {t('layers.column.name')}
+              <span className={sortCellClass('name', 'name')}>
+                {sortButton('name', t('layers.column.name'))}
               </span>
-              <span
-                className="layers__column layers__column--visibility"
-                title={t('layers.column.visibility')}
-              >
-                {t('layers.column.visibility')}
+              <span className={sortCellClass('visibility', 'visible')}>
+                {sortButton('visible', t('layers.column.visibility'))}
               </span>
-              <span
-                className="layers__column layers__column--freeze"
-                title={t('layers.column.freeze')}
-              >
-                {t('layers.column.freeze')}
+              <span className={sortCellClass('freeze', 'frozen')}>
+                {sortButton('frozen', t('layers.column.freeze'))}
               </span>
-              <span
-                className="layers__column layers__column--lock"
-                title={t('layers.column.lock')}
-              >
-                {t('layers.column.lock')}
+              <span className={sortCellClass('lock', 'locked')}>
+                {sortButton('locked', t('layers.column.lock'))}
               </span>
-              <span
-                className="layers__column layers__column--color"
-                title={t('layers.column.color')}
-              >
-                {t('layers.column.color')}
+              <span className={sortCellClass('color', 'color')}>
+                {sortButton('color', t('layers.column.color'))}
               </span>
-              <span
-                className="layers__column layers__column--linetype"
-                title={t('layers.column.linetype')}
-              >
-                {t('layers.column.linetype')}
+              <span className={sortCellClass('linetype', 'linetype')}>
+                {sortButton('linetype', t('layers.column.linetype'))}
               </span>
-              <span
-                className="layers__column layers__column--lineweight"
-                title={t('layers.column.lineweight')}
-              >
-                {t('layers.column.lineweight')}
+              <span className={sortCellClass('lineweight', 'lineweight')}>
+                {sortButton('lineweight', t('layers.column.lineweight'))}
               </span>
-              <span
-                className="layers__column layers__column--transparency"
-                title={t('layers.column.transparency')}
-              >
-                {t('layers.column.transparency')}
+              <span className={sortCellClass('transparency', 'transparency')}>
+                {sortButton('transparency', t('layers.column.transparency'))}
               </span>
-              <span
-                className="layers__column layers__column--plot"
-                title={t('layers.column.plot')}
-              >
-                {t('layers.column.plot')}
+              <span className={sortCellClass('plot', 'plot')}>
+                {sortButton('plot', t('layers.column.plot'))}
               </span>
               <span className="layers__column layers__column--actions" />
             </div>
@@ -535,6 +643,7 @@ export function LayersPalette() {
                   onPickColor={pickColor}
                   onToggleDetails={toggleDetails}
                   onCloseDetails={closeDetails}
+                  onOpenContextMenu={openLayerMenu}
                   onOpenRename={openRename}
                   onOpenDelete={openDelete}
                   onConfirmDelete={confirmDelete}
@@ -546,5 +655,15 @@ export function LayersPalette() {
         ) : null}
       </div>
     </section>
+    {layerMenu && menuLayer && menuModel ? createPortal(
+      <ContextMenu
+        menu={menuModel}
+        anchor={{ x: layerMenu.x, y: layerMenu.y }}
+        onRun={item => runLayerMenu(item, menuLayer)}
+        onDismiss={options => dismissLayerMenu(options.restoreFocus === true)}
+      />,
+      document.body,
+    ) : null}
+    </>
   );
 }

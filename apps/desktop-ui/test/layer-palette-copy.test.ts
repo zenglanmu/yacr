@@ -390,7 +390,7 @@ test('the palette styles reuse the chrome tokens and never float over the drawin
   assert.equal(block.includes('position: fixed'), false, 'placement belongs to PaletteWindow, never to the layers body');
 });
 
-test('the column band labels real columns and promises no sort the list cannot do', async () => {
+test('the column band labels real columns and sorts only the local view', async () => {
   const palette = await readPaletteSource();
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
@@ -422,15 +422,26 @@ test('the column band labels real columns and promises no sort the list cannot d
     assert.ok(zh[key].trim() && en[key].trim());
     assert.ok(palette.includes(`t('${key}')`), `the column band labels ${key}`);
   }
-  // The band is presentation only: every row control keeps its own accessible
-  // name, so there is nothing here for a screen reader to announce twice.
-  assert.ok(palette.includes('className="layers__columns" aria-hidden="true"'));
-  // The list keeps the host's order, filtered by the search field; it is never
-  // sorted, so no caret may claim it is. (The reference screenshot has one; ours
-  // has no sort to point at.)
-  assert.equal(palette.includes('\u25b2'), false, 'no sort caret without a sort');
-  assert.equal(palette.includes('\u25b4'), false, 'no sort caret without a sort');
-  assert.equal(palette.includes('sortLayers'), false, 'no invented sort helper');
+  // The band is interactive now: each sortable column is a real button with an
+  // accessible name and next-state title, and the band itself is no longer
+  // `aria-hidden` (a hidden container may not keep focusable buttons reachable).
+  assert.equal(palette.includes('className="layers__columns" aria-hidden="true"'), false,
+    'the interactive column band is not hidden from assistive tech');
+  assert.ok(paletteSource.includes("t('layers.sort.hint')"), 'the band explains that sorting is local');
+  assert.ok(paletteSource.includes("t('layers.sort.aria', { column: label, state: t(stateKey), action: t(actionKey) })"),
+    'each column button states its column, its state and what a press does next');
+  // The sort is the pure `layer-sort.ts` helper applied after the search filter:
+  // it never calls the store or the host, and the caret appears only when a
+  // column is the active sort (`direction` is null for every other column).
+  assert.ok(paletteSource.includes('sortLayers(filteredRows, sort)'), 'the local view is sorted after filtering');
+  assert.ok(paletteSource.includes('setSort(current => nextSort(current, key))'), 'a press steps the sort state');
+  assert.ok(paletteSource.includes("{direction ? ("), 'the caret renders only for the active column');
+  assert.ok(paletteSource.includes("direction === 'asc' ? '\\u25b2' : '\\u25bc'"),
+    'ascending and descending have distinct carets');
+  assert.ok(paletteSource.includes("'layers__column',"), 'the header cells keep their shared class');
+  assert.ok(paletteSource.includes("'layers__column--sortable'"), 'sortable columns carry the modifier class');
+  assert.ok(paletteSource.includes("'is-active'"), 'the active sort column carries the active modifier');
+  assert.ok(paletteSource.includes('className="layers__column layers__column--actions"'), 'the actions cell stays a plain span');
   // The band exists exactly while there are rows to label.
   const band = palette.indexOf('className="layers__columns"');
   assert.ok(band > palette.indexOf('{rows.length > 0 ? ('), 'the band sits behind the row guard');

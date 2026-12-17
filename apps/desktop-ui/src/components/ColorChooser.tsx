@@ -1,12 +1,15 @@
 // ColorChooser / ColorField: the in-DOM colour chooser both palettes open.
 //
 // One overlay inside this same React tree — no second Tauri window (superseded by
-// ADR 0023 for exactly this reason) and no portal. Like the CAD shortcut menu it is
-// `position: fixed`, measured against its trigger's rect and placed by
-// `placeContextMenu`'s flip-then-clamp rule, so it paints above the palette windows
-// and the CAD partition on both carriers. It is opaque chrome with no backdrop: a
-// press outside is not swallowed, it closes the chooser and still does whatever it
-// would have done (a CAD pick, a field, a drag).
+// ADR 0023 for exactly this reason). It is portalled to `document.body` because the
+// floating palette window animates with a transform and clips its children with
+// `overflow: hidden`; a `position: fixed` chooser inside that window would be
+// anchored to the palette and clipped away. From `body` it is fixed to the
+// viewport, measured against its trigger's rect and placed by `placeContextMenu`'s
+// flip-then-clamp rule, so it paints above the palette windows and the CAD
+// partition on both carriers. It is opaque chrome with no backdrop: a press
+// outside is not swallowed, it closes the chooser and still does whatever it would
+// have done (a CAD pick, a field, a drag).
 //
 // What it offers is exactly what the write path accepts, never more:
 //
@@ -31,6 +34,7 @@
 // is a single tab stop with a roving cursor — arrows, Home/End — the same rule the
 // layers list follows, so 255 swatches never become 255 tab stops.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { IconButton, Button } from './primitives.tsx';
 import { useI18n } from '../context.ts';
 import { placeContextMenu } from '../commands/context-menu.ts';
@@ -431,7 +435,7 @@ export function ColorField({
         onClick={toggle}
       />
       {children}
-      {open && anchorRect ? (
+      {open && anchorRect ? createPortal(
         <ColorChooser
           anchorRect={anchorRect}
           trigger={triggerRef.current}
@@ -440,7 +444,8 @@ export function ColorField({
           custom={custom}
           onPick={next => { onPick(next); close(true); }}
           onClose={({ restoreFocus }) => close(restoreFocus === true)}
-        />
+        />,
+        document.body,
       ) : null}
     </div>
   );

@@ -57,7 +57,7 @@ def main() -> int:
         require(token in capture, f"capture.rs: {token} is missing", mismatches)
 
     linux_host = read("apps/app-linux/src/host/host_read.rs")
-    for token in ("HostReadRequest::FullCapture", "complete_capture_png", "gtk_bridge::full_capture_png"):
+    for token in ("HostReadRequest::FullCapture", "complete_capture_png", "gtk_bridge::full_capture_png", "gtk_bridge::full_capture_ui_png"):
         require(token in linux_host, f"app-linux host_read.rs: {token} is missing", mismatches)
 
     gtk_capture = read("apps/app-linux/src/gtk_bridge/capture.rs")
@@ -66,6 +66,7 @@ def main() -> int:
         "SnapshotRegion::Visible",
         "SnapshotOptions::TRANSPARENT_BACKGROUND",
         "composite_over",
+        "full_capture_ui_png",
     ):
         require(token in gtk_capture, f"gtk_bridge/capture.rs: {token} is missing", mismatches)
 
@@ -84,6 +85,7 @@ def main() -> int:
             "cad_capture_full",
             "native Wayland",
             "89504e470d0a1a0a",
+            "--no-open",
         ):
             require(token in text, f"capture-full.sh: {token} is missing", mismatches)
 

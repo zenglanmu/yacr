@@ -37,6 +37,19 @@ pub(crate) fn full_capture_png(
     Ok((composed.width, composed.height, png))
 }
 
+/// Capture the WebView alone (the document-less start page).
+///
+/// There is no CAD layer to composite when no drawing is open: the start page
+/// owns the whole workspace with its own opaque surface, so the visible WebView
+/// snapshot *is* the full window. The image still goes through the same
+/// WebKitGTK `snapshot(Visible, TRANSPARENT_BACKGROUND)` path as the composite,
+/// never a system screenshot or desktop framebuffer read.
+pub(crate) fn full_capture_ui_png() -> Result<(u32, u32, Vec<u8>), String> {
+    let ui = snapshot_visible_rgba()?;
+    let png = encode_png(&ui).map_err(|error| format!("fullCapture.encode_failed: {error}"))?;
+    Ok((ui.width, ui.height, png))
+}
+
 /// Snapshot the visible WebView into straight-alpha RGBA.
 fn snapshot_visible_rgba() -> Result<RgbaImage, String> {
     let widget =

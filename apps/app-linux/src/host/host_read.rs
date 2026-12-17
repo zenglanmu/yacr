@@ -61,6 +61,23 @@ fn full_capture(shared: &Arc<std::sync::Mutex<super::Shared>>) -> Result<HostRea
     )))
 }
 
+/// Decide whether a full capture has a CAD half.
+///
+/// A live session with no open drawing answers `capture.no_document`: that is
+/// the start page, where the opaque full-workspace start surface is the whole
+/// image and the WebView snapshot alone is the honest full-window capture. Any
+/// other failure (`capture.no_frame`, a render failure) is still a refusal and
+/// is never downgraded to a UI-only image.
+fn split_document_capture(
+    cad: Result<CaptureResponse, String>,
+) -> Result<Option<CaptureResponse>, String> {
+    match cad {
+        Ok(cad) => Ok(Some(cad)),
+        Err(error) if error.starts_with("capture.no_document") => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// The shared Linux implementation of the full-window composite.
 ///
 /// Called by both the `cad_capture_full` host-read and the
@@ -74,7 +91,13 @@ pub(crate) fn complete_capture_png(
     }
     let cad = CAD
         .with(|cad| cad.borrow().as_ref().map(|session| session.capture_frame()))
-        .ok_or_else(|| FULL_CAPTURE_UNSUPPORTED.to_string())??;
+        .ok_or_else(|| FULL_CAPTURE_UNSUPPORTED.to_string())?;
+    let Some(cad) = split_document_capture(cad)? else {
+        // The start page has a live session but no document: its opaque
+        // full-workspace surface is the whole image, so the WebView snapshot is
+        // the honest full-window capture (never an invented CAD half).
+        return crate::gtk_bridge::full_capture_ui_png();
+    };
     let cad_png = cad.png_bytes()?;
     // The CAD viewport is a rect inside the WebView, not necessarily its
     // top-left: the desktop layout insets it below the ribbon. `CadMetrics` is
@@ -145,6 +168,20 @@ mod tests {
         let error = with_session(&HostReadRequest::FullCapture, |_| Ok::<(), String>(()))
             .expect_err("a fresh thread has no CAD session");
         assert_eq!(error, cad_ui_core::capture::FULL_CAPTURE_UNSUPPORTED);
+    }
+
+    #[test]
+    fn the_start_page_uses_the_webview_only_while_other_capture_errors_refuse() {
+        assert_eq!(
+            split_document_capture(Err("capture.no_document".to_string())),
+            Ok(None)
+        );
+        assert_eq!(
+            split_document_capture(Err("capture.no_frame: not ready".to_string())),
+            Err("capture.no_frame: not ready".to_string())
+        );
+        let captured = CaptureResponse::from_png(1, 1, &[1, 2, 3]);
+        assert_eq!(split_document_capture(Ok(captured.clone())), Ok(Some(captured)));
     }
 
     /// Each request kind keeps its own word: a parameter list is not BIM.

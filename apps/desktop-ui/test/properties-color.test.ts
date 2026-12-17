@@ -389,6 +389,9 @@ test('the new modules carry no hardcoded CJK and no direct IPC', async () => {
 // --- styles -------------------------------------------------------------
 
 test('the popover reuses the chrome surface and is never clipped by the dock', async () => {
+  const chooserSource = await readModule('components/ColorChooser.tsx');
+  assert.ok(chooserSource.includes("import { createPortal } from 'react-dom';"), 'the chooser portals out of the clipping palette');
+  assert.ok(chooserSource.includes('createPortal(') && chooserSource.includes('document.body'), 'mounted on body so palette overflow/transform cannot clip it');
   const css = await readCss();
   const start = css.indexOf('/* Color chooser');
   assert.ok(start > 0, 'the chooser has its own block');

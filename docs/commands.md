@@ -352,7 +352,11 @@ the desktop framebuffer and does not need a system screenshot tool.
 
 - Same `CaptureResponse` shape and physical-pixel units as `cad_capture`.
 - Linux `native-below` composites the native CAD readback with the transparent
-  WebView snapshot (pointer cursor excluded from the CAD half).
+  WebView snapshot (pointer cursor excluded from the CAD half). With no drawing
+  open (the start page) there is no CAD layer to composite: the visible WebView
+  snapshot alone is returned as the full app-content image, never an invented or
+  empty CAD frame. `capture.no_document` remains the refusal of the CAD-only
+  `cad_capture`/`CAPTURE` lane.
 - Frontend/test call: `await invoke('cad_capture_full')` returns the object above;
   decode `pngBase64` to bytes. This is the intended headless/test path: no system
   screenshot tool and no desktop framebuffer read.

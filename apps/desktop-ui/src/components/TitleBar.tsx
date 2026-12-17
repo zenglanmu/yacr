@@ -6,6 +6,7 @@ import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 import { InfoCenter } from './InfoCenter.tsx';
+import { QatCustomizeMenu } from './QatCustomizeMenu.tsx';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { Locale } from '../i18n.ts';
@@ -97,7 +98,7 @@ export function TitleBar() {
           {viewer ? null : (
             <>
               <span className="qat__rule" aria-hidden="true" />
-              <IconButton icon="chevronDown" label={t('qat.customize')} size="sm" disabled />
+              <QatCustomizeMenu />
             </>
           )}
         </div>

@@ -47,6 +47,8 @@ export interface LayerRowItemProps {
   readonly onPickColor: (layer: LayerRow, value: string) => void;
   readonly onToggleDetails: (layer: LayerRow) => void;
   readonly onCloseDetails: () => void;
+  /** Open the row's right-click menu at a viewport point (CSS px). */
+  readonly onOpenContextMenu: (layer: LayerRow, x: number, y: number) => void;
   readonly onOpenRename: (layer: LayerRow) => void;
   readonly onOpenDelete: (layer: LayerRow) => void;
   readonly onConfirmDelete: (layer: LayerRow, index: number) => void;
@@ -77,6 +79,7 @@ export function LayerRowItem({
   onPickColor,
   onToggleDetails,
   onCloseDetails,
+  onOpenContextMenu,
   onOpenRename,
   onOpenDelete,
   onConfirmDelete,
@@ -105,9 +108,25 @@ export function LayerRowItem({
       className={rowClass(layer, editing)}
       aria-current={layer.current ? 'true' : undefined}
       onFocus={() => onCursor(index)}
+      // Right-click opens the row's shortcut menu at the pointer. An open rename
+      // field keeps its native text menu, so the row does not steal that press.
+      onContextMenu={event => {
+        if (event.target instanceof HTMLElement && event.target.tagName === 'INPUT') return;
+        event.preventDefault();
+        onOpenContextMenu(layer, event.clientX, event.clientY);
+      }}
       // Escape closes whatever this row has open. The rename field
       // stops its own Escape first, so a field never closes twice.
+      // The keyboard context-menu key (or Shift+F10) opens the same menu near
+      // the row's own box.
       onKeyDown={event => {
+        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+          if (event.target instanceof HTMLElement && event.target.tagName === 'INPUT') return;
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onOpenContextMenu(layer, rect.left + 12, rect.bottom);
+          return;
+        }
         if (!editing || event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();

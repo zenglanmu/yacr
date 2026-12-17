@@ -57,7 +57,7 @@ mod x11_surface;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use capture::full_capture_png;
+pub(crate) use capture::{full_capture_png, full_capture_ui_png};
 pub(crate) use native::wayland_aligned_buffer_size;
 
 // Unchanged external surface (`crate::gtk_bridge::…` still resolves).
