@@ -9,6 +9,19 @@ export interface CadLayoutTab {
   readonly reason: string | null;
   readonly viewportCount: number;
   readonly titleFields?: readonly CadTitleField[];
+  /** The layout's stored page setup; absent on an older host. */
+  readonly paper?: CadLayoutPaperStatus | null;
+}
+
+/** The stored page setup of one paper layout (`cad_status.layouts[].paper`). */
+export interface CadLayoutPaperStatus {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+  readonly scaleNumerator: number;
+  readonly scaleDenominator: number;
+  readonly rotation: number;
+  readonly provenance: 'imported' | 'authored' | 'default';
 }
 
 export interface CadTitleField {
@@ -31,6 +44,22 @@ function isTitleField(value: unknown): boolean {
     && typeof fields['value'] === 'string';
 }
 
+function isFiniteNumber(raw: unknown): boolean {
+  return typeof raw === 'number' && Number.isFinite(raw);
+}
+
+function isLayoutPaper(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const paper = value as Record<string, unknown>;
+  return typeof paper.name === 'string'
+    && isFiniteNumber(paper.width) && (paper.width as number) >= 0
+    && isFiniteNumber(paper.height) && (paper.height as number) >= 0
+    && isFiniteNumber(paper.scaleNumerator) && (paper.scaleNumerator as number) > 0
+    && isFiniteNumber(paper.scaleDenominator) && (paper.scaleDenominator as number) > 0
+    && (paper.rotation === 0 || paper.rotation === 90 || paper.rotation === 180 || paper.rotation === 270)
+    && (paper.provenance === 'imported' || paper.provenance === 'authored' || paper.provenance === 'default');
+}
+
 export function isLayoutTab(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const tab = value as Record<string, unknown>;
@@ -40,7 +69,8 @@ export function isLayoutTab(value: unknown): boolean {
     && (tab.reason === null || typeof tab.reason === 'string')
     && nonNegativeInteger(tab.viewportCount)
     && (tab.titleFields === undefined
-      || (Array.isArray(tab.titleFields) && tab.titleFields.every(isTitleField)));
+      || (Array.isArray(tab.titleFields) && tab.titleFields.every(isTitleField)))
+    && (tab.paper === undefined || tab.paper === null || isLayoutPaper(tab.paper));
 }
 
 export function isActiveSpace(value: unknown): boolean {

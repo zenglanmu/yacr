@@ -115,3 +115,39 @@ fn the_synthetic_model_layout_is_not_selectable_as_a_paper_name() {
         vec![2]
     );
 }
+
+#[test]
+fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
+    let session = session_with_layouts(&[(0, "Model", None), (4, "Sheet1", None)]);
+    let before = session.snapshot(None, None, 0);
+    let paper = before.layouts[0]
+        .paper
+        .as_ref()
+        .expect("default page setup is reported");
+    assert_eq!(paper.name, "ISO_A4_(210.00_x_297.00_MM)");
+    assert_eq!(paper.width, 210.0);
+    assert_eq!(paper.height, 297.0);
+    assert_eq!(paper.scale_numerator, 1.0);
+    assert_eq!(paper.scale_denominator, 1.0);
+    assert_eq!(paper.rotation, 0);
+    assert_eq!(paper.provenance, "default");
+
+    session
+        .command("PAGESETUP Sheet1 A3 420 297 1:2 90")
+        .expect("PAGESETUP writes the authored page setup");
+    let after = session.snapshot(None, None, 0);
+    let paper = after.layouts[0]
+        .paper
+        .as_ref()
+        .expect("authored page setup is reported");
+    assert_eq!(paper.name, "A3");
+    assert_eq!(paper.width, 420.0);
+    assert_eq!(paper.height, 297.0);
+    assert_eq!(paper.scale_numerator, 1.0);
+    assert_eq!(paper.scale_denominator, 2.0);
+    assert_eq!(paper.rotation, 90);
+    assert_eq!(paper.provenance, "authored");
+    let value = serde_json::to_value(&after).unwrap();
+    assert_eq!(value["layouts"][0]["paper"]["name"], "A3");
+    assert_eq!(value["layouts"][0]["paper"]["rotation"], 90);
+}

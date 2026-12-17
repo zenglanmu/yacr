@@ -46,6 +46,8 @@ export interface ChromeSurfaceState {
   readonly multileaderStyle: boolean;
   /** The Text Style Manager dialog (bare STYLE). */
   readonly textStyle: boolean;
+  /** The Page Setup dialog (bare PAGESETUP). */
+  readonly pageSetup: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -87,6 +89,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   dimensionStyle: false,
   multileaderStyle: false,
   textStyle: false,
+  pageSetup: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -238,6 +241,17 @@ export function openTextStyle(): void {
 export function closeTextStyle(): void {
   if (!state.textStyle) return;
   publish({ ...state, textStyle: false });
+}
+
+/** Open the Page Setup dialog, closing other chrome floats. */
+export function openPageSetup(): void {
+  publish({ ...CLOSED, pageSetup: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Page Setup dialog; already closed is a success. */
+export function closePageSetup(): void {
+  if (!state.pageSetup) return;
+  publish({ ...state, pageSetup: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

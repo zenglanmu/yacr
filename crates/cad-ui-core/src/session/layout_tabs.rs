@@ -32,6 +32,29 @@ pub struct CadLayoutTab {
     /// The drawing title block's editable text fields present in this layout,
     /// in `title`/`sheet`/`scale` order (empty when the sheet has no title block).
     pub title_fields: Vec<CadTitleField>,
+    /// The layout's stored page setup (`PLOTSETTINGS`), omitted when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paper: Option<CadLayoutPaperStatus>,
+}
+
+/// The stored page setup of one paper layout (`cad_status.layouts[].paper`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadLayoutPaperStatus {
+    /// Stored paper-size name.
+    pub name: String,
+    /// Physical paper width in paper units.
+    pub width: f64,
+    /// Physical paper height in paper units.
+    pub height: f64,
+    /// Custom scale numerator.
+    pub scale_numerator: f64,
+    /// Custom scale denominator.
+    pub scale_denominator: f64,
+    /// Rotation in degrees (`0`, `90`, `180`, `270`).
+    pub rotation: u16,
+    /// `imported`, `authored` or `default`.
+    pub provenance: String,
 }
 
 /// One title-block text field on the status wire.
@@ -63,12 +86,19 @@ impl CadLayoutTab {
             reason: (!reason.is_empty()).then_some(reason),
             viewport_count: viewport_count as u64,
             title_fields: Vec::new(),
+            paper: None,
         }
     }
 
     /// Attach the real title-block values read from the layout.
     pub(super) fn with_title_fields(mut self, fields: Vec<CadTitleField>) -> Self {
         self.title_fields = fields;
+        self
+    }
+
+    /// Attach the layout's real page setup record.
+    pub(super) fn with_paper(mut self, paper: CadLayoutPaperStatus) -> Self {
+        self.paper = Some(paper);
         self
     }
 }

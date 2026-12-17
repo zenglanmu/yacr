@@ -267,11 +267,11 @@ use self::status::{assemble_status, cad_tool, document_capabilities};
 pub use self::status::{
     unsupported_status, CadActiveSpace, CadBlockStatus, CadCamera, CadCustomDocumentProperty,
     CadDimStyleStatus, CadDocumentProperties, CadGroupMember, CadGroupStatus, CadGuideStyle,
-    CadImageAdjustStatus, CadImageClipStatus, CadImageStatus, CadImportProgress, CadLayoutTab,
-    CadMLeaderStyleStatus, CadNavigation, CadPopup, CadReferenceStatus, CadSelection,
-    CadSelectionRow, CadSpecVisibility, CadStatus, CadTextStyleStatus, CadTitleField, CadTool,
-    CadToolParams, CadUcs, CadUnits, CadViewCrop, CadViewOrientation, CadViewRange, CadViewStatus,
-    OpenedSource,
+    CadImageAdjustStatus, CadImageClipStatus, CadImageStatus, CadImportProgress,
+    CadLayoutPaperStatus, CadLayoutTab, CadMLeaderStyleStatus, CadNavigation, CadPopup,
+    CadReferenceStatus, CadSelection, CadSelectionRow, CadSpecVisibility, CadStatus,
+    CadTextStyleStatus, CadTitleField, CadTool, CadToolParams, CadUcs, CadUnits, CadViewCrop,
+    CadViewOrientation, CadViewRange, CadViewStatus, OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

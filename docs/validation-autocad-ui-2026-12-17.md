@@ -2092,3 +2092,36 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 `DIMSTYLE MODIFY` 写入）；MLEADERSTYLE 仍无外观预览；截图为合成 DOM 事件经真实 WebView
 （非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 50. 第四十八轮（2026-12-18）：Page Setup（页面设置）对话框
+
+- **AutoCAD 风格 Page Setup 对话框（裸 `PAGESETUP`）**：
+  - 新增纯模型 `cad/page-setup.ts`：
+    - 裸 `PAGESETUP` 作为对话框选择器；带参数的 `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 继续走参数命令（`-PAGESETUP` 保持命令行形式）。
+    - `pageSetupLayouts` / `initialPageSetupLayout` 从 `cad_status.layouts` 读取纸空间布局并优先选择当前活动纸布局；`pageSetupDraft` 将存储的 paper/width/height/scale/rotation 转为草稿。
+    - `pageSetupFieldErrorKey` / `pageSetupLayoutErrorKey` / `pageSetupChanged` / `pageSetupCommand` 校验单 token 纸张名、正宽高、`num:den` 正比例、四个旋转角与单 token 布局名，并生成完整 `PAGESETUP <layout> ...` 命令。
+  - 新增 `components/PageSetupDialog.tsx` + `page-setup.css`：左侧纸布局列表（活动徽标），右侧纸张名、宽/高、比例、旋转、来源徽标与重置/应用；应用经 `shell.submitCommand` 发真实 `PAGESETUP` 命令。
+  - `chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、`ChromeSurfaces.tsx` 接线；`draw.kind.pagesetup.hint` 更新为打开页面设置对话框；中英新增 `page_setup.*` key，共 **5077 keys**。
+  - **宿主状态投影**：`layout_tabs.rs` 新增 `CadLayoutPaperStatus`（name/width/height/scaleNumerator/scaleDenominator/rotation/provenance）并作为 `CadLayoutTab.paper`（可选、缺省省略）投影；`snapshot/drawing_status.rs` 从 `database.plot_settings_for(layout_id)` 复制并映射旋转与 provenance（imported/authored/default）；前端 `drawing-status.ts` 的 `isLayoutTab` 增加可选 `paper` 严格校验。
+- **测试**：
+  - Rust 新增 `layout_status::layout_paper_status_projects_pagesetup_defaults_and_authored_writes`（默认 A4 与 PAGESETUP 写入后 A3/420/297/1:2/90/authored）。
+  - 前端新增 `test/page-setup.test.ts`（4 项）：裸/参数选择器、布局选择/字段校验/命令构建/变化判断、paper 状态解析与旧宿主缺省/非法值拒绝、对话框挂载与文案键。
+- **实机证据**：
+  - `page-setup-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸 `PAGESETUP` 打开对话框（布局 `Layout1`/`Layout2`，选中 `Layout1`），设置纸张 `A3`、宽 420、高 297、比例 `1:2`、旋转 90° 并应用；对话框保持打开，来源徽标更新为“已写入”；
+    `page-setup-execution.json`：`paperAfter={"name":"A3","width":420,"height":297,"scaleNumerator":1,"scaleDenominator":2,"rotation":90,"provenance":"authored"}`、`error=null`。
+
+### 第四十八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2800 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1129 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Page Setup 对话框写入（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5077 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：Page Setup 只编辑本构建 `PAGESETUP` 语法建模的纸张名称/宽高/比例/旋转（页边距、出图设备、打印样式表未建模，界面不伪造）；布局/纸张名必须是单 token（含空格布局名由 `PAGESETUP` 自身限制并显式提示）；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

@@ -68,6 +68,18 @@ impl CadSession {
                                     value: value.value,
                                 })
                                 .collect();
+                        let plot = database.plot_settings_for(descriptor.id);
+                        let rotation = match plot.rotation {
+                            cad_db::PlotRotation::None => 0,
+                            cad_db::PlotRotation::Degrees90 => 90,
+                            cad_db::PlotRotation::Degrees180 => 180,
+                            cad_db::PlotRotation::Degrees270 => 270,
+                        };
+                        let provenance = match plot.provenance {
+                            cad_db::PlotProvenance::Imported => "imported",
+                            cad_db::PlotProvenance::Authored => "authored",
+                            cad_db::PlotProvenance::DefaultPage { .. } => "default",
+                        };
                         CadLayoutTab::new(
                             descriptor.id.0,
                             descriptor.name,
@@ -76,6 +88,15 @@ impl CadSession {
                             descriptor.viewport_count,
                         )
                         .with_title_fields(title_fields)
+                        .with_paper(CadLayoutPaperStatus {
+                            name: plot.paper_size_name,
+                            width: plot.paper_width,
+                            height: plot.paper_height,
+                            scale_numerator: plot.scale_numerator,
+                            scale_denominator: plot.scale_denominator,
+                            rotation,
+                            provenance: provenance.to_string(),
+                        })
                     })
                     .collect()
             })
