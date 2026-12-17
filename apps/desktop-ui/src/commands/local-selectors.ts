@@ -39,6 +39,7 @@ import { isActionManagerOpenCommand } from '../recorder/recorder.ts';
 import { isOptionsCommand } from '../options/options.ts';
 import { isFindReplaceDialogCommand } from '../search/find-replace.ts';
 import { isNamedViewsDialogCommand } from '../cad/named-views.ts';
+import { isQuickSelectDialogCommand } from '../properties/quick-select.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
 import { isResourcesCommand } from '../references/references.ts';
 import { isFontsCommand } from '../fonts/fonts.ts';
@@ -94,6 +95,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'options' }
   | { readonly kind: 'findReplace' }
   | { readonly kind: 'namedViews' }
+  | { readonly kind: 'quickSelect' }
   /** Open the domain switcher (`domain: null`) or apply one domain. */
   | { readonly kind: 'domain'; readonly domain: DomainId | null }
   /** A typed `DOMAIN <token>` this build does not know; `token` is verbatim. */
@@ -218,6 +220,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isOptionsCommand(text)) return { kind: 'options' };
   if (isFindReplaceDialogCommand(text)) return { kind: 'findReplace' };
   if (isNamedViewsDialogCommand(text)) return { kind: 'namedViews' };
+  if (isQuickSelectDialogCommand(text)) return { kind: 'quickSelect' };
   if (isDSettingsCommand(text)) return { kind: 'options' };
   if (isCommandLineCommand(text)) return { kind: 'commandLine', value: true };
   if (isCommandLineHideCommand(text)) return { kind: 'commandLine', value: false };
@@ -311,6 +314,8 @@ export interface LocalSelectorHost {
   readonly openFindReplace: () => void;
   /** Open the Named Views manager (bare `VIEW`). */
   readonly openNamedViews: () => void;
+  /** Open the Quick Select dialog (bare `QSELECT`, Properties header, CAD menu). */
+  readonly openQuickSelect: () => void;
   readonly openResources: () => void;
   readonly openProperties: () => void;
   /** Open the layers palette and take the keyboard (a repeat `LAYER` re-reads). */
@@ -385,6 +390,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     requestOptions,
     openFindReplace,
     openNamedViews,
+    openQuickSelect,
     openResources,
     openProperties,
     openLayers,
@@ -436,6 +442,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'options': requestOptions(); break;
       case 'findReplace': openFindReplace(); break;
       case 'namedViews': openNamedViews(); break;
+      case 'quickSelect': openQuickSelect(); break;
       case 'domain': {
         // Bare `DOMAIN` opens the one switcher surface; a token writes the
         // document (when one is open) or previews the profile with no document.

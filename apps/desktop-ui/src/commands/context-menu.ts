@@ -211,6 +211,9 @@ export function buildContextMenu({
           // type. It needs at least one selected object to be the source, and a
           // capturing tool must never be overridden (`editable` covers both).
           { id: 'selection.similar', key: 'menu.selection.similar', command: 'SELECTSIMILAR', enabled: editable },
+          // Quick Select is the chrome-local dialog selector: a bare QSELECT opens
+          // the dialog, never a structured host query.
+          { id: 'selection.quickselect', key: 'menu.selection.quickselect', command: 'QSELECT', enabled: true },
           { id: 'selection.erase', key: 'menu.selection.erase', command: 'ERASE', enabled: editable },
           // A chrome-local selector, like the command line's own intercept: the
           // run path resolves it to the floating palette, never to the router.

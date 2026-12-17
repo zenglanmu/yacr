@@ -1375,3 +1375,39 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 由宿主决定；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考
 截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
 **NOT VERIFIED**。
+
+## 34. 第三十二轮（2026-12-18）：Quick Select 共享表面与 CAD 右键菜单入口
+
+- **Quick Select 提升为共享 Chrome 表面**：
+  - `properties/quick-select.ts` 新增 `isQuickSelectDialogCommand`（仅匹配裸 `QSELECT`；
+    `QSELECT TYPE = INSERT` 等结构化行仍走参数命令）。
+  - `chrome/surfaces.ts` 新增 `quickSelect` 状态与 `openQuickSelect`/`closeQuickSelect`；
+    `components/PropertiesPalette.tsx` 头部按钮改为直接调用 `openQuickSelect`（移除局部
+    `quickSelectOpen` 状态与内嵌对话框），`components/ChromeSurfaces.tsx` 统一挂载
+    `QuickSelectDialog`，`commands/local-selectors.ts`（`quickSelect` 结果 + host 回调）与
+    `App.tsx` 接线裸 `QSELECT`。
+  - `commands/context-menu.ts` 的 selection 分组在“选择类似对象”后新增
+    `selection.quickselect`（`menu.selection.quickselect`，命令 `QSELECT`，始终可见且启用），
+    右键选择菜单可直接打开快速选择对话框。
+  - 中英各 +1 key（`menu.selection.quickselect`，共 **4862**）；更新 `quick-select.test.ts`
+    （共享表面与裸 QSELECT selector 断言）、`context-menu.test.ts`（选择分组/命令/17 项计数）、
+    `named-views.test.ts`（App 接线断言）。
+  - 实机截图：`quick-select-menu-{dark,light}.png`（example01.dxf 在绘图区右键，selection
+    分组显示“快速选择…”；暗/浅主题均正确）。端到端 `quick-select-menu-execution.json`：
+    右键画布 → 点击“快速选择…” → 对话框打开（标题“快速选择”）→ Escape 关闭 → 通过
+    `PROPERTIES` 打开属性面板并点击头部按钮 → 同一对话框再次打开，`error=null`。
+
+### 第三十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2755 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 快速选择右键端到端检查（`quick-select-menu-execution.json`） | 菜单点击/对话框打开/Escape 关闭/属性面板入口均正确、`error=null` |
+| `check-i18n.py`（**4862 keys**）/ `check-file-size.py`（**5673 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：Quick Select 仍只派发宿主结构化 `QSELECT` 语法（无独立对象类型字段）；截图与端到端为
+合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
+Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

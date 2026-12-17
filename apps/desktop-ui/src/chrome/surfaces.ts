@@ -34,6 +34,8 @@ export interface ChromeSurfaceState {
   readonly findReplace: boolean;
   /** The Named Views manager (bare `VIEW`). */
   readonly namedViews: boolean;
+  /** The Quick Select dialog (bare `QSELECT` / Properties header / CAD menu). */
+  readonly quickSelect: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -67,6 +69,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   quickCalc: false,
   findReplace: false,
   namedViews: false,
+  quickSelect: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -151,6 +154,17 @@ export function openNamedViews(): void {
 export function closeNamedViews(): void {
   if (!state.namedViews) return;
   publish({ ...state, namedViews: false });
+}
+
+/** Open the Quick Select dialog, closing other chrome floats. */
+export function openQuickSelect(): void {
+  publish({ ...CLOSED, quickSelect: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Quick Select dialog; already closed is a success. */
+export function closeQuickSelect(): void {
+  if (!state.quickSelect) return;
+  publish({ ...state, quickSelect: false });
 }
 
 /** Close the Find and Replace Text dialog; already closed is a success. */

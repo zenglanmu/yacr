@@ -4859,5 +4859,6 @@
   "named_views.error.name_required": "Enter a view name.",
   "named_views.error.name_invalid": "The view name cannot contain control characters.",
   "named_views.error.name_reserved": "A view name cannot start with WINDOW.",
-  "named_views.error.failed": "Named view request failed: {reason}"
+  "named_views.error.failed": "Named view request failed: {reason}",
+  "menu.selection.quickselect": "Quick Select…"
 }

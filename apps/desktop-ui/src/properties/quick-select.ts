@@ -6,6 +6,11 @@
 // unit-tested directly. The host remains the authority for every match and
 // refusal; this module only refuses the client-shaped mistakes (empty value,
 // an embedded double quote the host's tokenizer cannot express).
+/** Whether typed text is the bare `QSELECT` dialog selector (never `QSELECT PROP OP VALUE`). */
+export function isQuickSelectDialogCommand(text: unknown): boolean {
+  return String(text ?? '').trim().toUpperCase() === 'QSELECT';
+}
+
 export type QuickSelectProperty =
   | 'TYPE'
   | 'LAYER'

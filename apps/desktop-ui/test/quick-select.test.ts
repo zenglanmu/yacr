@@ -5,6 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
+import { isQuickSelectDialogCommand } from '../src/properties/quick-select.ts';
+import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import {
   DEFAULT_QUICK_SELECT_DRAFT,
   QUICK_SELECT_APPLY,
@@ -132,10 +134,12 @@ test('the dialog portals a modal form and submits through the shared funnel', as
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
 
   const palette = await readModule('components/PropertiesPalette.tsx');
-  assert.ok(palette.includes("import { QuickSelectDialog } from './QuickSelectDialog.tsx'"));
-  assert.ok(palette.includes('setQuickSelectOpen(true)'));
+  assert.ok(palette.includes("import { openQuickSelect } from '../chrome/surfaces.ts'"));
+  assert.ok(palette.includes('onClick={openQuickSelect}'));
   assert.ok(palette.includes("label={t('draw.kind.qselect')}"));
-  assert.ok(palette.includes('{quickSelectOpen ? <QuickSelectDialog'));
+  assert.equal(palette.includes('quickSelectOpen'), false, 'the dialog is a shared chrome surface');
+  const surfaces = await readModule('components/ChromeSurfaces.tsx');
+  assert.ok(surfaces.includes('{state.quickSelect ? <QuickSelectDialog onClose={closeQuickSelect} /> : null}'));
 });
 
 test('the dialog styling uses shared tokens and keeps its two-column form', async () => {
@@ -146,4 +150,14 @@ test('the dialog styling uses shared tokens and keeps its two-column form', asyn
   assert.match(css, /\.quick-select__control\s*\{[^}]*background:\s*var\(--field\)/);
   assert.match(css, /\.quick-select__error\s*\{[^}]*color:\s*var\(--danger\)/);
   assert.match(css, /\.properties__head-actions\s*\{[^}]*display:\s*inline-flex/);
+});
+
+test('bare QSELECT opens the dialog while structured lines stay argument commands', () => {
+  assert.equal(isQuickSelectDialogCommand('QSELECT'), true);
+  assert.equal(isQuickSelectDialogCommand(' qselect '), true);
+  assert.equal(isQuickSelectDialogCommand('QSELECT TYPE = INSERT'), false);
+  assert.deepEqual(localSelectorFor('QSELECT', 'desktop'), { kind: 'quickSelect' });
+  assert.deepEqual(localSelectorFor('qselect', 'mobile'), { kind: 'quickSelect' });
+  assert.equal(localSelectorFor('QSELECT TYPE = INSERT', 'desktop'), null);
+  assert.equal(localSelectorFor('QSELECT LAYER = 0 APPEND', 'desktop'), null);
 });

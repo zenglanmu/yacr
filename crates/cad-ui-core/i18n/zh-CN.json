@@ -4859,5 +4859,6 @@
   "named_views.error.name_required": "请输入视图名称。",
   "named_views.error.name_invalid": "视图名称不能包含控制字符。",
   "named_views.error.name_reserved": "视图名称不能以 WINDOW 开头。",
-  "named_views.error.failed": "命名视图请求失败：{reason}"
+  "named_views.error.failed": "命名视图请求失败：{reason}",
+  "menu.selection.quickselect": "快速选择…"
 }

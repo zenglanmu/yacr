@@ -45,7 +45,7 @@ test('sections in a fixed order, stable ids and i18n keys', () => {
   assert.deepEqual(menu.sections.map(section => section.items.map(item => item.id)), [
     ['repeat.last'],
     ['clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase', 'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock'],
-    ['selection.all', 'selection.similar', 'selection.erase', 'selection.properties'],
+    ['selection.all', 'selection.similar', 'selection.quickselect', 'selection.erase', 'selection.properties'],
     ['view.fit', 'view.pan'],
     ['edit.undo', 'edit.redo'],
   ]);
@@ -53,11 +53,11 @@ test('sections in a fixed order, stable ids and i18n keys', () => {
     'menu.repeat',
     'menu.clipboard.cut', 'menu.clipboard.cutbase', 'menu.clipboard.copy', 'menu.clipboard.copybase',
     'menu.clipboard.paste', 'menu.clipboard.pasteorig', 'menu.clipboard.pasteblock',
-    'menu.selection.all', 'menu.selection.similar', 'menu.selection.erase', 'menu.selection.properties',
+    'menu.selection.all', 'menu.selection.similar', 'menu.selection.quickselect', 'menu.selection.erase', 'menu.selection.properties',
     'menu.view.fit', 'menu.view.pan',
     'menu.edit.undo', 'menu.edit.redo',
   ]);
-  assert.equal(menuItems(menu).length, 16);
+  assert.equal(menuItems(menu).length, 17);
 });
 
 test('every item carries the command the shared funnel would run', () => {
@@ -73,6 +73,7 @@ test('every item carries the command the shared funnel would run', () => {
     'clipboard.pasteblock': 'PASTEBLOCK',
     'selection.all': 'SELECTALL',
     'selection.similar': 'SELECTSIMILAR',
+    'selection.quickselect': 'QSELECT',
     'selection.erase': 'ERASE',
     // The chrome-local selector: the app's run path intercepts it exactly like a
     // typed PROPERTIES and opens the docked palette; no router command is sent.

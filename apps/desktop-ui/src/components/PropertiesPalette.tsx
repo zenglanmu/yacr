@@ -35,11 +35,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
-import { QuickSelectDialog } from './QuickSelectDialog.tsx';
 import { SelectionTextEditor } from './SelectionTextEditor.tsx';
 import { EMPTY_ENTRY, RowEditor } from './PropertiesRowEditor.tsx';
 import type { EditEntry } from './PropertiesRowEditor.tsx';
 import { useI18n, useShell } from '../context.ts';
+import { openQuickSelect } from '../chrome/surfaces.ts';
 import { propertiesView } from '../properties/properties-view.ts';
 import type { PropertyRowView } from '../properties/properties-view.ts';
 import type { CadSelectionRow } from '../cad/cad-status.ts';
@@ -83,7 +83,6 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
   // the host's rows depends on it. Editors that unmount keep their drafts in
   // `edits` (keyed by row), so folding never loses what was typed.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [quickSelectOpen, setQuickSelectOpen] = useState(false);
   // The edit map is also read synchronously by event handlers and the status
   // reconciler, so the ref is the source the state mirrors (never a stale render
   // closure, never a second commit while one is queued).
@@ -267,7 +266,7 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
             size="xs"
             label={t('draw.kind.qselect')}
             title={t('draw.kind.qselect')}
-            onClick={() => setQuickSelectOpen(true)}
+            onClick={openQuickSelect}
           />
           <IconButton
             icon="close"
@@ -381,7 +380,6 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
             draft exists. */}
         <SelectionTextEditor />
       </div>
-      {quickSelectOpen ? <QuickSelectDialog onClose={() => setQuickSelectOpen(false)} /> : null}
     </section>
   );
 }

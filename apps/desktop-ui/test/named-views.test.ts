@@ -62,7 +62,8 @@ test('the Named Views dialog reads status.views and dispatches real host command
   assert.ok(surfaces.includes('{state.namedViews ? <NamedViewsDialog onClose={closeNamedViews} /> : null}'));
   const app = await readModule('App.tsx');
   assert.ok(app.includes('openNamedViews,'));
-  assert.ok(app.includes('openNamedViews,\n    openResources:'));
+  assert.ok(app.includes('openQuickSelect,'));
+  assert.ok(app.includes('openResources:'));
   for (const catalog of [zh, en]) {
     for (const key of ['draw.kind.view', 'named_views.hint', 'named_views.save',
       'named_views.restore', 'named_views.delete', 'named_views.delete_confirm',
