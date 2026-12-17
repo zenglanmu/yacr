@@ -4837,5 +4837,6 @@
   "ribbon.panel.dimension_style": "样式",
   "ribbon.contextual.table": "表格",
   "status.customize.show_all": "全部显示",
-  "layers.search_hint": "按图层名筛选；支持通配符（* 任意字符，? 单个字符）"
+  "layers.search_hint": "按图层名筛选；支持通配符（* 任意字符，? 单个字符）",
+  "ribbon.close": "关闭功能区"
 }

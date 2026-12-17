@@ -41,6 +41,7 @@ import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
 import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
 import { contextualTableTab } from '../ribbon/contextual-table.ts';
+import { useRibbonTabContextMenu } from './RibbonTabContextMenu.tsx';
 import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
 import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
@@ -429,6 +430,7 @@ export function Ribbon() {
   // document tabs and the workspace (which are later siblings in the column)
   // without any `:has()` on the region.
   const [menubarOpen, setMenubarOpen] = useState(false);
+  const ribbonTabMenu = useRibbonTabContextMenu(false);
   const panelsRef = useRef<HTMLDivElement | null>(null);
   const textContextual = contextualTextTab(shell.status?.selection);
   const hatchContextual = textContextual === null ? contextualHatchTab(shell.status?.selection) : null;
@@ -524,6 +526,7 @@ export function Ribbon() {
                 entry.id === shell.ribbonTab ? 'is-active' : '',
               ].filter(Boolean).join(' ')}
               onClick={() => { setOpenMenu(null); shell.setRibbonTab(entry.id); }}
+              onContextMenu={ribbonTabMenu.onContextMenu}
             >
               {tabLabel(t, entry)}
             </button>
@@ -555,6 +558,7 @@ export function Ribbon() {
           {overflow.end ? <OverflowCue side="end" onPage={() => pageRibbon(panelsRef.current, 'end')} /> : null}
         </div>
       )}
+      {ribbonTabMenu.menu}
     </div>
   );
 }

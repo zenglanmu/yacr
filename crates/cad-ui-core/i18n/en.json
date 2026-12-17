@@ -4837,5 +4837,6 @@
   "ribbon.panel.dimension_style": "Style",
   "ribbon.contextual.table": "Table",
   "status.customize.show_all": "Show all",
-  "layers.search_hint": "Filter layer names; supports wildcards (* any characters, ? one character)"
+  "layers.search_hint": "Filter layer names; supports wildcards (* any characters, ? one character)",
+  "ribbon.close": "Close ribbon"
 }

@@ -1114,3 +1114,41 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：过滤仍是本地视图（不改图层表、不发 IPC）；截图与端到端为合成 DOM 事件经真实
 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
 与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 27. 第二十五轮（同日）：功能区页签右键菜单
+
+- **AutoCAD 风格 Ribbon 页签右键菜单**：
+  - 新增纯数据 `ribbon/ribbon-tab-menu.ts`：`ribbonTabMenu(collapsed, canClose)` 生成
+    “折叠功能区/展开功能区”（随当前显示状态切换文案）与“关闭功能区”两项；关闭项命令为真实
+    `RIBBONCLOSE`，由 `canClose` 决定启用，未准入时保持可见但禁用；`RIBBON_TAB_MENU_IDS`
+    固定稳定 id。
+  - 新增 `components/RibbonTabContextMenu.tsx`（`useRibbonTabContextMenu`）：只在 React 状态
+    持有菜单锚点，复用共享 `ContextMenu`；折叠/展开项更新唯一所有者
+    `shell.setRibbonCollapsed(value => !value)`，关闭项把 `item.command` 交给共享
+    `shell.runCommand` 漏斗。
+  - `components/Ribbon.tsx` 给展开态每个 `.ribbon-tab` 接 `onContextMenu`；
+    `components/RibbonMenuBar.tsx` 在折叠态（`showExpand` 为真）给每个菜单栏触发器接同一
+    `onContextMenu`，因此折叠态右键可再次展开；概念域用其作为真实菜单栏时（`showExpand=false`）
+    不启用该菜单。
+  - 中英各 +1 key（`ribbon.close`，共 **4840**）；新增 `ribbon-tab-context-menu.test.ts`
+    （2 项）覆盖菜单模型、折叠/展开文案、RBAC 可用性与 band/menubar 接线。
+  - 实机截图：`ribbon-tab-menu-{dark,light}.png`（example01.dxf 右键“常用”页签显示
+    “折叠功能区/关闭功能区”）。端到端 `ribbon-tab-menu-execution.json`：右键折叠 → 折叠态
+    `ribbon__menubar` 出现；右键菜单栏项 → 菜单含“展开功能区/关闭功能区” → 点击展开回到
+    9 个页签；再次右键关闭 → `RIBBON` 区域消失；键入 `RIBBON` → 恢复 9 个页签，`error=null`。
+
+### 第二十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2744 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 功能区页签右键端到端检查（`ribbon-tab-menu-execution.json`） | 折叠/展开/关闭/命令恢复全部正确、`error=null` |
+| `check-i18n.py`（**4840 keys**）/ `check-file-size.py`（**5661 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：菜单只操作既有 ribbon 显示状态/真实 `RIBBONCLOSE` 命令；`RIBBONCLOSE` 隐藏后无菜单
+入口，恢复依赖命令/界面入口（与既有 chrome 契约一致）；截图与端到端为合成 DOM 事件经真实
+WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

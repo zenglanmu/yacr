@@ -46,6 +46,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
+import { useRibbonTabContextMenu } from './RibbonTabContextMenu.tsx';
 import { itemEnabled, runItem } from './Ribbon.tsx';
 import { MenuSurface } from './RibbonMenuSurface.tsx';
 import { itemView, levelViews, rectOf, tabViews } from './ribbon-menu-views.ts';
@@ -89,6 +90,7 @@ export function RibbonMenuBar({
   const shell = useShell();
   const triggers = useRef<(HTMLButtonElement | null)[]>([]);
   const [state, setState] = useState<MenubarState | null>(null);
+  const ribbonTabMenu = useRibbonTabContextMenu(showExpand);
 
   const levels = state ? levelViews(shell, tabs, state.tab, state.path) : [];
   // The keyboard listener is registered once per open state change; this ref is
@@ -399,6 +401,7 @@ export function RibbonMenuBar({
                 if (expanded) closeAll(false);
                 else openTab(index, event.currentTarget, false);
               }}
+              onContextMenu={showExpand ? ribbonTabMenu.onContextMenu : undefined}
               onPointerEnter={() => {
                 // AutoCAD behaviour: once a menu is open, sliding along the bar
                 // switches to that tab's menu without another click.
@@ -439,6 +442,7 @@ export function RibbonMenuBar({
           />
         ) : null}
       </div>
+      {showExpand ? ribbonTabMenu.menu : null}
       {state && activeTab ? levels.map((rows, depth) => {
         const activeIndex = state.active[depth] ?? -1;
         const parent = depth > 0 ? levels[depth - 1]?.[state.path[depth - 1]] : undefined;
