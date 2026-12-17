@@ -12,6 +12,22 @@
 .layers .palette__head { border-bottom: 1px solid var(--line); }
 .layers__head-actions { display: inline-flex; align-items: center; gap: 1px; }
 
+/* Current layer line (AutoCAD's "Current layer: ..." header) --------------- */
+.layers__current-line {
+  display: flex; align-items: baseline; gap: 4px;
+  min-width: 0;
+  padding: 0 1px;
+  color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 10.5px;
+  line-height: 1.25;
+}
+.layers__current-label::after { content: ':'; }
+.layers__current-label { flex: none; color: var(--text-dim); }
+.layers__current-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text); font-family: var(--font-mono); font-size: 10.5px;
+}
+
 /* Toolbar strip ---------------------------------------------------------- */
 .layers__tools {
   flex: 0 0 auto;
@@ -105,6 +121,17 @@
 .layers__override-count {
   flex: none; color: var(--text-muted);
   font-family: var(--font-ui); font-size: 10.5px; font-variant-numeric: tabular-nums;
+}
+
+/* Bottom status line (AutoCAD's "All: n layers displayed of m total layers"). */
+.layers__statusline {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--chrome-2);
+  color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 10.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 /* Body + table grid ------------------------------------------------------ */

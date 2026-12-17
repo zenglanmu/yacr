@@ -21,6 +21,8 @@ export interface LayersPaletteToolsProps {
   readonly busy: boolean;
   readonly query: string;
   readonly rowCount: number;
+  /** The host's current layer name, or `null` before the first read. */
+  readonly currentLayer: string | null;
   readonly searchRef: React.RefObject<HTMLInputElement | null>;
   readonly newTriggerRef: React.RefObject<HTMLButtonElement | null>;
   readonly newFieldRef: React.RefObject<HTMLInputElement | null>;
@@ -52,6 +54,7 @@ export function LayersPaletteTools({
   busy,
   query,
   rowCount,
+  currentLayer,
   searchRef,
   newTriggerRef,
   newFieldRef,
@@ -90,6 +93,12 @@ export function LayersPaletteTools({
       </header>
 
       <div className="layers__tools">
+        <div className="layers__current-line">
+          <span className="layers__current-label">{t('layers.current_layer')}</span>
+          <span className="layers__current-name" data-testid="layers-current-layer">
+            {currentLayer ?? '\u2014'}
+          </span>
+        </div>
         {/* AutoCAD-style toolbar strip: the real actions (New Layer, and Restore
             only while a temporary override exists) on the left, search on the
             right. No filter/state-manager buttons are drawn because this build

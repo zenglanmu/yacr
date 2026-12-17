@@ -5342,5 +5342,7 @@
   "table_style.error.text_style_required": "请输入文字样式名称。",
   "table_style.error.text_style_invalid": "行文字样式名称必须为单个词元，不能含空格或控制字符。",
   "table_style.error.alignment_invalid": "请选择九个对齐代码之一。",
-  "table_style.error.failed": "TABLESTYLE 命令失败：{reason}"
+  "table_style.error.failed": "TABLESTYLE 命令失败：{reason}",
+  "layers.current_layer": "当前图层",
+  "layers.status_line": "{filter}：显示 {shown} 个图层，共 {total} 个图层"
 }

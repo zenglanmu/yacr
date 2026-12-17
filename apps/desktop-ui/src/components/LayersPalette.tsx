@@ -74,7 +74,7 @@ import { layerWriteHandlers } from '../layers/layer-writes.ts';
 import { LayersPaletteTools } from './LayersPaletteTools.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayerStatesDialog } from './LayerStatesDialog.tsx';
-import { filterLayersByState } from '../layers/layer-filter.ts';
+import { filterLayersByState, layerFilterLabelKey } from '../layers/layer-filter.ts';
 import type { LayerFilterKey } from '../layers/layer-filter.ts';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
 import type { ComposingKeyEvent } from './key-events.ts';
@@ -151,6 +151,7 @@ export function LayersPalette() {
   const stateRows = useMemo(() => filterLayersByState(filteredRows, stateFilter), [filteredRows, stateFilter]);
   const rows = useMemo(() => sortLayers(stateRows, sort), [stateRows, sort]);
   const searching = query.trim().length > 0;
+  const currentLayer = state.layers.find(layer => layer.current)?.name ?? null;
   const firstRead = state.phase === 'idle' || state.phase === 'loading';
   const controlsBusy = state.busy;
   // A create can only be written into a layer table the host actually answered, so
@@ -556,6 +557,7 @@ export function LayersPalette() {
         busy={controlsBusy}
         query={query}
         rowCount={rows.length}
+        currentLayer={currentLayer}
         searchRef={searchRef}
         newTriggerRef={newTriggerRef}
         newFieldRef={newFieldRef}
@@ -670,6 +672,13 @@ export function LayersPalette() {
           </>
         ) : null}
       </div>
+      <footer className="layers__statusline" data-testid="layers-statusline">
+        {t('layers.status_line', {
+          filter: t(layerFilterLabelKey(stateFilter)),
+          shown: rows.length,
+          total: state.layers.length,
+        })}
+      </footer>
     </section>
     {layerMenu && menuLayer && menuModel ? createPortal(
       <ContextMenu

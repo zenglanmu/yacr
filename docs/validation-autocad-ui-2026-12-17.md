@@ -2643,3 +2643,34 @@ Web 运行时仍 **NOT VERIFIED**。
 含空格的文字样式名无法通过单 token 键入式地址选择；截图为合成 DOM 事件经真实 WebView（非真实
 鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 61. 第五十九轮（2026-12-18）：按 AutoCAD 2024 官方文档对齐图层管理器头部/状态行
+
+- **官方 2024 参考**：查阅 Autodesk AutoCAD 2024 Help 官方文档：
+  - 《Layer Properties Manager》`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-B297EBD9-D68C-47E1-87CE-1B3798496599.htm`
+    与其官方 511×294 截图（`GUID-8DFB9596-AD14-49C6-8D12-2BFB704073FB.png`）；
+  - 《About the Ribbon》`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-D20EF1D7-4135-48A7-B68E-65BF3BFF3D70.htm`
+    与层级面板/上下文页签官方截图；
+  - 《Manage and Customize Your Workspace》`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DidYouKnow/files/GUID-1D87D5C3-21BC-499E-A560-79592348D47E.htm`。
+  官方截图仅保存在仓库外 `/tmp/opencode/autocad-2024-ref/` 作对照，**未提交**进仓库。
+- **按官方图层管理器截图修正的布局元素**：
+  - 在图层面板工具条上方增加 `Current layer: <name>`（`layers.current_layer` +
+    `data-testid="layers-current-layer"`），读取宿主真实 `current` 图层名，未读到时显示 `—`。
+  - 在图层面板底部增加状态行（`layers.status_line` + `data-testid="layers-statusline"`）：
+    `{filter}: {shown} layers displayed of {total} total layers`，使用当前搜索/状态过滤后的
+    显示行数与宿主总行数，例如 `All layers: 7 layers displayed of 7 total layers`。
+  - `LayersPaletteTools.tsx` 增加 `currentLayer` 属性；`LayersPalette.tsx` 从 `state.layers`
+    计算 `currentLayer` 并传入，状态行调用 `layerFilterLabelKey(stateFilter)`；`layers-palette.css`
+    增加 `.layers__current-line` 与 `.layers__statusline` 样式，继续复用 chrome tokens。
+  - 中英新增 `layers.current_layer` / `layers.status_line`（共 **5346 keys**），并更新
+    `test/layer-palette-copy.test.ts` 断言。
+- **验证（按用户要求降低重复探针开销）**：本轮只改图层面板内部布局/文案，未改 Ribbon/命令栏/
+  输入路由，**不**重复运行 DOM 19 项 / OS 9 项探针；仅运行 tsc、全量前端单测、生产构建与静态门禁：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2837 passed / 0 failed**
+  - `npm run build` → exit 0
+  - `check-i18n.py`（**5346 keys**）/ `check-file-size.py`（5734 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过
+  - DOM/OS 实机探针、Rust 编译/测试：本轮 **NOT RUN**（未改 Rust 或主壳输入路径）
+- 边界：官方 2024 截图仅辅助确认 `Current layer` 与底部计数行的存在和措辞；未做许可本地
+  AutoCAD 截图逐像素 baseline 对照（仍 **NOT RUN**）。

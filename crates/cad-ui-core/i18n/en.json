@@ -5342,5 +5342,7 @@
   "table_style.error.text_style_required": "Enter a text style name.",
   "table_style.error.text_style_invalid": "A row text style name must be one token without spaces or control characters.",
   "table_style.error.alignment_invalid": "Choose one of the nine alignment codes.",
-  "table_style.error.failed": "TABLESTYLE command failed: {reason}"
+  "table_style.error.failed": "TABLESTYLE command failed: {reason}",
+  "layers.current_layer": "Current layer",
+  "layers.status_line": "{filter}: {shown} layers displayed of {total} total layers"
 }

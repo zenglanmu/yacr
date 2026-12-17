@@ -403,6 +403,16 @@ test('the column band labels real columns and sorts only the local view', async 
   assert.ok(tools.includes("t('layers.manager_title')"), 'the header title uses the manager copy');
   const paletteSource = await readModule('components/LayersPalette.tsx');
   assert.ok(paletteSource.includes("t('layers.panel')"), 'the palette keeps the short panel name');
+  // AutoCAD 2024's Layer Properties Manager pairs a "Current layer" header with
+  // a bottom "All: n layers displayed of m total layers" status line.
+  assert.ok(tools.includes("t('layers.current_layer')"), 'the current-layer header line names the host current layer');
+  assert.ok(tools.includes('data-testid="layers-current-layer"'), 'the current-layer value is addressable');
+  assert.ok(paletteSource.includes("t('layers.status_line'"), 'the bottom status line reports the filtered/total counts');
+  assert.ok(paletteSource.includes("data-testid=\"layers-statusline\""), 'the status line has a stable test hook');
+  for (const locale of [zh, en]) {
+    assert.ok(typeof locale['layers.current_layer'] === 'string' && locale['layers.current_layer'].trim());
+    assert.ok(typeof locale['layers.status_line'] === 'string' && locale['layers.status_line'].trim());
+  }
   // Every header cell names a real table column and comes from the catalog.
   const columnKeys = [
     'layers.column.status',
