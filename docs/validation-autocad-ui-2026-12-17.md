@@ -133,5 +133,9 @@
   结果（LAYCUR/LAYDEL/LAYER…），显示图标、命令名、中文标签与高亮行。
 - `docs/evidence/autocad-ui-2026-12-17/layer-properties-manager.png`、
   `properties-palette.png` 已按最终构建重抓（图层面板 1 行；特性面板 `SELECTALL` 后
-  13 行、上下文条“已选 4”）。截图仍以 `YACR_PROBE_CAD_SCRIPT_FILE` 合成输入打开面板，
-  不是真实鼠标；暗色主题、真实键鼠与其它载体仍未截图验证。
+  13 行、上下文条“已选 4”）。
+- **暗色主题**（`XDG_CONFIG_HOME=/tmp/opencode/yacr-dark-config` 临时偏好，不改用户配置）：
+  `desktop-home-dark.png`（Ribbon/ViewCube/浮动 NavBar/InfoCenter 暗色）、
+  `layer-properties-manager-dark.png`（暗色图层特性管理器）。
+- 截图仍以 `YACR_PROBE_CAD_SCRIPT_FILE` 合成输入打开面板，不是真实鼠标；真实键鼠交互、
+  标准视图点击/轨道拖拽像素与 Windows/macOS/Android/iOS/Web 运行时仍未截图验证。
