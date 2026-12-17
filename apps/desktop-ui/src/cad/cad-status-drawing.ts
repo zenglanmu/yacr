@@ -77,6 +77,23 @@ export interface CadImageAdjustStatus {
   readonly monochrome: boolean;
 }
 
+/** One stored `DIMSTYLE` table row (`cad_status.dimStyles[]`). */
+export interface CadDimStyleStatus {
+  readonly name: string;
+  readonly current: boolean;
+  readonly textHeight: number;
+  readonly arrowSize: number;
+  readonly extOffset: number;
+  readonly extBeyond: number;
+  readonly textGap: number;
+  readonly scale: number;
+  readonly decimals: number;
+  readonly centerMark: number;
+  readonly linearFactor: number;
+  readonly rounding: number;
+  readonly textStyleName: string;
+}
+
 /** One raster IMAGE entity (`cad_status.images[]`). */
 export interface CadImageStatus {
   /** The entity id as a decimal string. */

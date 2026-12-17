@@ -384,6 +384,14 @@ pub struct CadStatus {
     /// it. Older hosts omit it, which the chrome treats as "unchanged".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dim_style: Option<String>,
+    /// The drawing's stored `DIMSTYLE` table rows, omitted when empty.
+    ///
+    /// Additive optional projection for the Dimension Style Manager: each row
+    /// carries the common display variables and whether the session's current
+    /// style resolves to it. Older hosts omit it, which the chrome treats as an
+    /// empty list (never an invented `Standard` row).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dim_styles: Vec<CadDimStyleStatus>,
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
     /// always present, never `null`.
     pub navigation: CadNavigation,

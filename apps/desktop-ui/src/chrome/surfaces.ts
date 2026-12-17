@@ -40,6 +40,8 @@ export interface ChromeSurfaceState {
   readonly drawingProperties: boolean;
   /** The Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly imageAdjust: boolean;
+  /** The Dimension Style Manager dialog (bare `DIMSTYLE`). */
+  readonly dimensionStyle: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -78,6 +80,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   quickSelect: false,
   drawingProperties: false,
   imageAdjust: false,
+  dimensionStyle: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -196,6 +199,17 @@ export function openImageAdjust(): void {
 export function closeImageAdjust(): void {
   if (!state.imageAdjust) return;
   publish({ ...state, imageAdjust: false });
+}
+
+/** Open the Dimension Style Manager, closing other chrome floats. */
+export function openDimensionStyle(): void {
+  publish({ ...CLOSED, dimensionStyle: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Dimension Style Manager; already closed is a success. */
+export function closeDimensionStyle(): void {
+  if (!state.dimensionStyle) return;
+  publish({ ...state, dimensionStyle: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

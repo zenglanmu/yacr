@@ -31,8 +31,8 @@ mod tool_params;
 mod units;
 pub use self::classic::{
     CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,
-    CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,
-    CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
+    CadDimStyleStatus, CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus,
+    CadImageStatus, CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
 };
 pub use self::document_properties::{CadCustomDocumentProperty, CadDocumentProperties};
 pub(in crate::session) use self::tool::cad_tool;

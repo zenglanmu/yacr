@@ -1862,3 +1862,64 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 仍把 `QUICKPROPERTIES` 映射到完整 Properties 底部表单；截图与 execution 为合成 DOM 事件经
 真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/
 物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 46. 第四十四轮（2026-12-18）：Dimension Style Manager（标注样式管理器）
+
+- **AutoCAD 风格标注样式管理器（裸 `DIMSTYLE`）**：
+  - 新增纯模型 `properties/dimension-style.ts`：
+    - `isDimensionStyleDialogCommand` 只认裸 `DIMSTYLE`；参数形式（`SET/NEW/RENAME/DELETE/MODIFY`）继续走参数命令；
+    - `dimensionStyleRows` / `currentDimensionStyle` 读取 `cad_status.dimStyles[]`（旧宿主缺省为空）；
+    - `dimStyleNameErrorKey`（空名/引号/控制字符/重名，重命名允许原名）与 `dimStyleNewCommand` /
+      `dimStyleRenameCommand` / `dimStyleDeleteCommand` / `dimStyleSetCommand` /
+      `dimStyleModifyCommand`（含空格名称的双引号 token）；
+    - `dimStyleDraft` / `dimStyleFieldErrorKey` / `dimStyleModifyPlan` 覆盖 10 个常用变量
+      （DIMTXT/DIMASZ/DIMSCALE/DIMDEC/DIMEXO/DIMEXE/DIMGAP/DIMRND/DIMCEN/DIMLFAC）的本地校验与
+      diff 生成；`dimStyleIsStandard` 保护默认 `Standard` 行。
+  - 新增 `components/DimensionStyleDialog.tsx` + `dimension-style.css`：模态两栏管理器，左侧样式
+    列表（当前徽标、置为当前/新建/重命名/删除内联表单与确认），右侧常用变量表单（文字样式只读、
+    10 个可编辑输入、重置/应用）；所有写入经 `shell.submitCommand` 发真实 `DIMSTYLE` 命令。
+  - `commands/argument-command-predicates.ts` 的 `isDimStyleArgument` 补全 `NEW`/`RENAME`/
+    `DELETE`/`MODIFY` 的带引号语法（与宿主 `parse_dimstyle_argument` 对齐）；
+    `commands/command-text.ts` 将 `DIMSTYLE`/`-DIMSTYLE` 列入保留大小写的参数尾，创建/重命名时
+    不再把 `Detail` 变成 `DETAIL`。
+  - `chrome/surfaces.ts` 增加 `dimensionStyle` 打开/关闭，`local-selectors.ts` 接入
+    `dimensionStyle` 选择器，`App.tsx`/`ChromeSurfaces.tsx` 挂载；`draw.kind.dimstyle.hint`
+    与本轮 41 个 `dim_style.*` key 中英同步，共 **4956 keys**。
+  - **宿主状态投影**：`crates/cad-ui-core/src/session/status/classic.rs` 新增
+    `CadDimStyleStatus`（name/current + textHeight/arrowSize/extOffset/extBeyond/textGap/scale/
+    decimals/centerMark/linearFactor/rounding/textStyleName），`CadStatus.dim_styles`
+    （`skip_serializing_if = "Vec::is_empty"`）；`snapshot.rs` 从 `drawing.dim_styles()` 投影并用
+    session 当前样式名标记 `current`；`lib.rs`/`session/mod.rs`/`status.rs` 导出；前端
+    `cad-status-drawing.ts`/`cad-status-shape.ts`/`cad-status-parse.ts` 增加可选严格校验字段。
+- **测试**：
+  - Rust 新增 `classic_status::dim_styles_project_the_table_and_the_session_current_flag`。
+  - 前端新增 `test/dimension-style.test.ts`（5 项）：裸/参数选择器与大小写保留、名称与命令构建、
+    modify plan 与字段错误、状态解析（含旧宿主缺省与非法行拒绝）、对话框挂载与全部文案键。
+- **实机证据**：
+  - `dimension-style-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸
+    `DIMSTYLE` 打开管理器；新建 `Detail`（以 `Standard` 为基础）、修改文字高度 4.5/箭头 3/
+    小数位 2 并应用后，列表选中 `Detail` 并标“当前”，右侧显示 DIMTXT=4.5、DIMASZ=3、
+    DIMDEC=2 等值；`dimension-style-execution.json`：`listAfter=["Standard","QCADDimStyle","Detail"]`、
+    `detail.current=true`、`textHeight=4.5`、`arrowSize=3`、`decimals=2`、`error=null`。
+  - `dimension-style-ops-execution.json`：先选 `QCADDimStyle` 置为当前 → 新建 `Temp` → 重命名
+    `TempRenamed` → 确认删除；记录 `setCurrentName=["QCADDimStyle"]`、`renamedPresent=true`、
+    `finalList=["Standard","QCADDimStyle"]`、`finalCurrent=["Standard"]`、`error=null`。
+
+### 第四十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2786 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1126 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Dimension Style Manager 创建+修改 / 置当前+重命名+删除（两份 execution JSON） | 均通过，`error=null` |
+| `check-i18n.py`（**4956 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：管理器只编辑 10 个常用 DIMSTYLE 变量（其余存储变量仍可通过命令行 `DIMSTYLE MODIFY` 写入），
+未实现 AutoCAD 的“替代/比较/预览”标签页；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；
+许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web
+运行时仍 **NOT VERIFIED**。

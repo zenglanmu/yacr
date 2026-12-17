@@ -18,6 +18,7 @@ import {
   closeQuickCalc,
   closeQuickSelect,
   closeDrawingProperties,
+  closeDimensionStyle,
   closeImageAdjust,
   closeLayerWalk,
   closeQuickView,
@@ -38,6 +39,7 @@ import { PerformanceAnalyzerPanel } from './PerformanceAnalyzerPanel.tsx';
 import { QuickCalcDialog } from './QuickCalcDialog.tsx';
 import { QuickSelectDialog } from './QuickSelectDialog.tsx';
 import { DrawingPropertiesDialog } from './DrawingPropertiesDialog.tsx';
+import { DimensionStyleDialog } from './DimensionStyleDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
@@ -68,6 +70,7 @@ export function ChromeSurfaces() {
       {state.quickCalc ? <QuickCalcDialog onClose={closeQuickCalc} /> : null}
       {state.quickSelect ? <QuickSelectDialog onClose={closeQuickSelect} /> : null}
       {state.drawingProperties ? <DrawingPropertiesDialog onClose={closeDrawingProperties} /> : null}
+      {state.dimensionStyle ? <DimensionStyleDialog onClose={closeDimensionStyle} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}

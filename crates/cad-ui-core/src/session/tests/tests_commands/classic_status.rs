@@ -306,3 +306,63 @@ fn classic_rows_serialize_as_camel_case_and_are_never_omitted() {
     assert_eq!(empty["groups"], serde_json::json!([]));
     assert_eq!(empty["images"], serde_json::json!([]));
 }
+
+#[test]
+fn dim_styles_project_the_table_and_the_session_current_flag() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    let standard = cad_db::DimStyle::standard_metric(cad_domain::DimStyleId(0));
+    let mut detail = standard.clone();
+    detail.id = cad_domain::DimStyleId(1);
+    detail.name = "Detail".into();
+    detail.text_height = 3.5;
+    detail.arrow_size = 4.0;
+    detail.ext_offset = 0.75;
+    detail.ext_beyond = 1.5;
+    detail.text_gap = 0.5;
+    detail.scale = 10.0;
+    detail.decimals = 2;
+    detail.center_mark = 1.25;
+    detail.linear_factor = 2.0;
+    detail.rounding = 0.01;
+    detail.text_style_name = "Standard".into();
+    builder.insert_dim_style(standard).unwrap();
+    builder.insert_dim_style(detail).unwrap();
+    let drawing = builder.finish().expect("dimstyle fixture builds");
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let document = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document)
+            .expect("the session's document")
+            .drawing = std::sync::Arc::new(drawing);
+        controller.session.current_dim_style = "Detail".into();
+    }
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.dim_style.as_deref(), Some("Detail"));
+    assert_eq!(status.dim_styles.len(), 2, "one row per DIMSTYLE entry");
+    assert_eq!(status.dim_styles[0].name, "Standard");
+    assert!(!status.dim_styles[0].current);
+    assert_eq!(status.dim_styles[1].name, "Detail");
+    assert!(status.dim_styles[1].current);
+    assert_eq!(status.dim_styles[1].text_height, 3.5);
+    assert_eq!(status.dim_styles[1].arrow_size, 4.0);
+    assert_eq!(status.dim_styles[1].scale, 10.0);
+    assert_eq!(status.dim_styles[1].decimals, 2);
+    assert_eq!(status.dim_styles[1].text_style_name, "Standard");
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["dimStyles"][1]["textHeight"], 3.5);
+    assert_eq!(value["dimStyles"][1]["current"], true);
+}

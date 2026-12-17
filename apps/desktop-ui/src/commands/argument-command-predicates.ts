@@ -49,12 +49,28 @@ export function isPositiveSignedDecimal(text: string): boolean {
   const value = Number(text);
   return Number.isFinite(value) && value > 0;
 }
-/** `DIMSTYLE`/`-DIMSTYLE`: `LIST`, `CURRENT` or `SET <name>` (name may have spaces). */
+/**
+ * `DIMSTYLE`/`-DIMSTYLE`: `LIST`, `CURRENT`, `SET <name>` (rest of line), or the
+ * quoted-token forms `NEW <name> [<base>]`, `RENAME <old> <new>`,
+ * `DELETE <name>` and `MODIFY <name> <field> <value> …`.
+ */
 export function isDimStyleArgument(argument: string): boolean {
-  const parts = tokens(argument);
-  const word = (parts[0] ?? '').toUpperCase();
+  const trimmed = argument.trim();
+  if (trimmed.length === 0) return false;
+  // SET keeps the rest of the line as the name (spaces included), exactly like
+  // the host's dedicated SET branch.
+  if (/^SET\s/i.test(trimmed)) return trimmed.slice(4).trim().length > 0;
+  const parts = splitQuotedTokens(trimmed);
+  if (parts === null || parts.length === 0) return false;
+  const word = parts[0].toUpperCase();
   if (word === 'LIST' || word === 'CURRENT') return parts.length === 1;
-  return word === 'SET' && parts.length >= 2;
+  if (word === 'NEW') return parts.length === 2 || parts.length === 3;
+  if (word === 'RENAME') return parts.length === 3;
+  if (word === 'DELETE' || word === 'DEL') return parts.length === 2;
+  if (word === 'MODIFY' || word === 'SETVAR') {
+    return parts.length >= 4 && (parts.length - 2) % 2 === 0;
+  }
+  return false;
 }
 
 /** `DIMTEDIT`: `MOVE <x> <y>`, `ROTATE <degrees>` or `RESET`. */

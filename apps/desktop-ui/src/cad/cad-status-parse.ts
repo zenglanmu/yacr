@@ -320,6 +320,22 @@ function isImageAdjust(value: unknown): boolean {
     && typeof adjust.monochrome === 'boolean';
 }
 
+/** Whether `value` is one well-formed `dimStyles[]` row. */
+function isDimStyleStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const style = value as Record<string, unknown>;
+  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
+  return typeof style.name === 'string' && style.name.trim().length > 0
+    && typeof style.current === 'boolean'
+    && finite(style.textHeight) && finite(style.arrowSize)
+    && finite(style.extOffset) && finite(style.extBeyond)
+    && finite(style.textGap) && finite(style.scale)
+    && nonNegativeInteger(style.decimals)
+    && finite(style.centerMark) && finite(style.linearFactor)
+    && finite(style.rounding)
+    && typeof style.textStyleName === 'string';
+}
+
 /** Whether `value` is one well-formed `images[]` row. */
 function isImageStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -510,6 +526,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.images !== undefined
     && (!Array.isArray(status.images) || !status.images.every(isImageStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.dimStyles !== undefined
+    && (!Array.isArray(status.dimStyles) || !status.dimStyles.every(isDimStyleStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.views !== undefined

@@ -22,6 +22,7 @@ import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-stat
 import type {
   CadBimFamilyStatus,
   CadBlockStatus,
+  CadDimStyleStatus,
   CadGroupStatus,
   CadLevelStatus,
   CadSourceSurfaceStatus,
@@ -202,6 +203,8 @@ export interface CadStatus {
   readonly bimFamilies?: readonly CadBimFamilyStatus[];
   /** Raster IMAGE entities in every space; absent means `[]`. */
   readonly images?: readonly CadImageStatus[];
+  /** Stored DIMSTYLE table rows; absent means `[]` (older host). */
+  readonly dimStyles?: readonly CadDimStyleStatus[];
   /**
    * Host-reported performance metrics, or `null`/absent when the host does not
    * publish them. Absence is an explicit "not measured", never a fabricated
@@ -265,6 +268,13 @@ export function bimFamiliesOf(
 /** The drawing's raster IMAGE entities; an omission is an empty list. */
 export function imagesOf(status: Partial<CadStatus> | null | undefined): readonly CadImageStatus[] {
   return status?.images ?? [];
+}
+
+/** The drawing's stored DIMSTYLE rows; an omission is an empty list. */
+export function dimStylesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadDimStyleStatus[] {
+  return status?.dimStyles ?? [];
 }
 
 /**

@@ -485,17 +485,32 @@ impl CadSession {
             .as_deref()
             .map(|database| CadDocumentProperties::from_metadata(database.document_metadata()))
             .unwrap_or_default();
-        // The session's current DIMSTYLE, or absent without a document.
-        if drawing.is_some() {
-            status.dim_style = Some(
-                self.core
-                    .controller
-                    .borrow()
-                    .session
-                    .current_dim_style_name()
-                    .to_string(),
-            );
-        }
+        // The session's current DIMSTYLE, or absent without a document. The
+        // stored table rows are projected against that current name so the
+        // Dimension Style Manager can flag the current row without guessing.
+        let current_dim_style = if drawing.is_some() {
+            let current = self
+                .core
+                .controller
+                .borrow()
+                .session
+                .current_dim_style_name()
+                .to_string();
+            status.dim_style = Some(current.clone());
+            Some(current)
+        } else {
+            None
+        };
+        status.dim_styles = drawing
+            .as_deref()
+            .map(|database| {
+                let current = current_dim_style.as_deref().unwrap_or("");
+                database
+                    .dim_styles()
+                    .map(|style| CadDimStyleStatus::from_style(style, current))
+                    .collect()
+            })
+            .unwrap_or_default();
         // The authoritative xref rows projected above: always carried, never
         // omitted, and empty for a document that declares none.
         status.references = references;
