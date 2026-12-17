@@ -8,6 +8,8 @@
 import React from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { useI18n, useShell } from '../context.ts';
+import { useHostTheme } from '../theme/theme.ts';
+import { reportedSurfaceMode } from '../cad/surface.ts';
 import { TitleBar } from '../components/TitleBar.tsx';
 import { DomainCommandLine, DomainMobileCommandSurface, DomainRibbon } from '../domains/chrome.tsx';
 import { DocTabs } from '../components/DocTabs.tsx';
@@ -76,6 +78,11 @@ export function ShellChrome({
 }: ShellChromeProps) {
   const { t } = useI18n();
   const shell = useShell();
+  // The host theme applies at the shell root, not only inside ThemeToggle: the
+  // compact start page hides both the title row and the navigation dock, so
+  // mounting the sync inside a toggle would leave that page on the stale
+  // first-paint cache. `ThemeToggle` keeps the same hook for its icon target.
+  useHostTheme(shell.status?.theme, reportedSurfaceMode(shell));
   const viewer = shell.viewerMode;
   return (
     <>

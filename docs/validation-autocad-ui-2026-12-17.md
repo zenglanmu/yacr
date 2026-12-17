@@ -200,3 +200,58 @@
   颜色选择器（portal 修复后可见）、行内重命名、删除确认。
 - 边界：这些交互仍由 `YACR_PROBE_CAD_SCRIPT_FILE` 合成 DOM 事件驱动，不是真实鼠标/键盘；
   真实键鼠、标准视图点击/ViewCube 拖拽像素、Windows/macOS/Android/iOS/Web 运行时仍未验证。
+
+## 6. 第四轮（同日）：可复现指针/键盘探针、布局基线与主题同步修复
+
+- **项目内可复现指针/键盘探针**：新增 `scripts/lib/autocad-ui-probe/scenario.js` 与
+  `scripts/autocad-ui-probe.cjs`。通过真实 Linux `native-below` 宿主 +
+  `YACR_PROBE_CAD_SCRIPT_FILE` 注入场景，向真实 React 控件派发合成的
+  `PointerEvent` / `MouseEvent` / `KeyboardEvent`（**不是 OS 设备输入**），并把真实宿主
+  `cad_status` / `cad_layers` 读回做断言；同时由 `scripts/capture-full.sh` 写出
+  `cad_capture_full` 截图。场景覆盖 14 项：
+  - Home ribbon 图层按钮真实指针点击 → 打开图层特性管理器；
+  - 名称列头点击排序（`data-sort=asc`，行序 `0, PROBE_A, PROBE_B`）；
+  - 行右键 `contextmenu` 打开 portal 菜单 → 点击“设为当前” → 宿主 `cad_layers.active=PROBE_A`；
+  - 颜色 swatch 触发 `ColorChooser`（rect 在视窗内可见）→ 点击 ACI 5 色块 → 宿主颜色 `aci:5/#0000ff`；
+  - QAT 自定义菜单打开 → 点击“命令行”隐藏并再次恢复；
+  - InfoCenter 输入 `FIT` + Enter → 宿主 `commandLog` 出现 `FIT`；
+  - ViewCube：`SWITCH2D3D` 后拖拽 canvas 指针 → `cad_status.view.eye/up` 改变；点击 Home
+    → 回到等轴测标准视图；点击立方体面 → 相机切换为 2D 顶视正交。
+- **实测**：`node scripts/autocad-ui-probe.cjs --theme dark` **14/14 PASS**（elapsed ~18.9s）；
+  `--theme light` **14/14 PASS**。结果 JSON 与截图复制到
+  `docs/evidence/autocad-ui-2026-12-17/ui-probe-result-{dark,light}.json` 与
+  `ui-probe-final-dark.png`。边界：合成 DOM 事件，不是真实 OS 鼠标/键盘；但输入经过真实
+  WebView、真实 React chrome 与真实宿主 IPC，可重复执行。
+- **可重复 AutoCAD 参考布局/颜色基线**：新增
+  `apps/desktop-ui/test/fixtures/autocad-ui-layout.json`（依据 AutoCAD 2024 桌面解剖
+  翻译的几何/颜色目标：titlebar 30、ribbon 92/bar 26、doc tabs 26、command row 26、
+  palette head 26、layer header 22/row 24、properties row 22、navrail 56、ViewCube 128、
+  palette 280–720、layers default 640、NavBar 14/8/6、深/浅主题 token、属性 42% 网格、
+  图层 11 列模板）与 `test/autocad-ui-layout.test.ts`（4 项测试，锁定 CSS token、网格、
+  居中标题/launcher、立方体 ViewCube 与列存在）。这是**我们自己的目标基线**，不是许可
+  AutoCAD 截图的逐像素 diff。
+- **主题同步真实缺陷修复**：移动布局 Start 页既不挂 `TitleBar` 也不挂导航坞，原
+  `useHostTheme` 只在 `ThemeToggle` 里调用，导致宿主 `theme=light` 不生效、页面停留在
+  首次绘制缓存（暗色）。`ShellChrome` 现在在最外层调用
+  `useHostTheme(shell.status?.theme, reportedSurfaceMode(shell))`，主题在桌面/移动/Start
+  页都按宿主值应用；`theme.test.ts` 增加回归断言。实机复测移动 Start 页浅色背景
+  `rgb(221,227,234)`，并抓取 `start-page-mobile-light.png` / `start-page-mobile-dark.png`。
+- **Start 页浅/暗/移动截图**：`start-page.png`（浅色桌面）、`start-page-dark.png`
+  （暗色桌面）、`start-page-mobile-light.png`、`start-page-mobile-dark.png` 均由
+  `scripts/capture-full.sh --no-open`（无文档 WebView-only 分支）实机抓取。
+
+### 第四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `node scripts/autocad-ui-probe.cjs --theme dark` | exit 0；**14/14 checks passed** |
+| `node scripts/autocad-ui-probe.cjs --theme light` | exit 0；**14/14 checks passed** |
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2676 passed / 0 failed** |
+| `(cd apps/desktop-ui && npm run build)` | exit 0 |
+| `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `cargo test -p app-linux --lib --locked` | exit 0；**221 passed / 0 failed** |
+| `python3 scripts/check-i18n.py` / `check-file-size.py`（5610 files） / `check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `test-capture-full.py` / `git diff --check` | 全部 exit 0 |
+| `node --check scripts/autocad-ui-probe.cjs` / `node --check scripts/lib/autocad-ui-probe/scenario.js` | exit 0 |
+
+边界：未取得许可 AutoCAD 参考截图逐像素 diff；`autocad-ui-probe` 为可复现的合成 DOM
+指针/键盘事件（非 OS 设备）；其它载体 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

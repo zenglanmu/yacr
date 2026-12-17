@@ -71,6 +71,18 @@ test('main applies the cached theme before React mounts', async () => {
   assert.ok(mount > apply, 'before the first render');
 });
 
+test('the shell applies the host theme even when the toggle is not mounted', async () => {
+  const chrome = await readModule('shell/ShellChrome.tsx');
+  assert.ok(chrome.includes("import { useHostTheme } from '../theme/theme.ts';"));
+  assert.ok(chrome.includes('useHostTheme(shell.status?.theme, reportedSurfaceMode(shell))'));
+  // The compact start page mounts neither TitleBar nor NavigationDock; the
+  // shell-level sync is what still applies `cad_status.theme` there.
+  const shell = await readModule('shell/ShellChrome.tsx');
+  const syncAt = shell.indexOf('useHostTheme(shell.status?.theme');
+  const titleAt = shell.indexOf('<TitleBar />');
+  assert.ok(syncAt > 0 && titleAt > syncAt, 'the sync runs before the layout-gated regions');
+});
+
 test('the toggle never applies a theme locally, and each layout mounts it exactly once', async () => {
   const toggle = await readModule('components/ThemeToggle.tsx');
   assert.equal(toggle.includes('applyTheme('), false, 'the component does not write the attribute');
