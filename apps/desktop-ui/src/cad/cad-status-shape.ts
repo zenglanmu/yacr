@@ -32,6 +32,22 @@ import type {
   CadReferenceStatus,
 } from './cad-status-drawing.ts';
 
+/** One custom document property (`DWGPROPS CUSTOM <name> <value>`). */
+export interface CadCustomDocumentProperty {
+  readonly name: string;
+  readonly value: string;
+}
+
+/** Stored document summary metadata (`cad_status.documentProperties`). */
+export interface CadDocumentProperties {
+  readonly title?: string | null;
+  readonly author?: string | null;
+  readonly subject?: string | null;
+  readonly keywords?: string | null;
+  readonly comments?: string | null;
+  readonly custom?: readonly CadCustomDocumentProperty[];
+}
+
 /**
  * The `cad_status` snapshot consumed by the chrome.
  *
@@ -193,6 +209,8 @@ export interface CadStatus {
    */
   readonly performance?: CadPerformance | null;
   /** Stored `UNITS` readout settings, or `null`/absent. */ readonly units?: ReturnType<typeof parseCadUnits>;
+  /** Stored summary metadata (`DWGPROPS`), absent when the document stores none. */
+  readonly documentProperties?: CadDocumentProperties | null;
 }
 
 /** The open drawing's layout tabs; an older host's omission is an empty list. */

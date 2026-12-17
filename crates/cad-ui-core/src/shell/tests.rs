@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::session::CadDocumentProperties;
 
 use super::*;
 use crate::protocol::InputKind;
@@ -136,6 +137,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         view_range: None,
         ucs: None,
         units: None,
+        document_properties: CadDocumentProperties::default(),
         dim_style: None,
         navigation: crate::session::CadNavigation::default(),
         pending_prompt: None,

@@ -36,6 +36,8 @@ export interface ChromeSurfaceState {
   readonly namedViews: boolean;
   /** The Quick Select dialog (bare `QSELECT` / Properties header / CAD menu). */
   readonly quickSelect: boolean;
+  /** The Drawing Properties dialog (bare `DWGPROPS`). */
+  readonly drawingProperties: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -70,6 +72,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   findReplace: false,
   namedViews: false,
   quickSelect: false,
+  drawingProperties: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -165,6 +168,17 @@ export function openQuickSelect(): void {
 export function closeQuickSelect(): void {
   if (!state.quickSelect) return;
   publish({ ...state, quickSelect: false });
+}
+
+/** Open the Drawing Properties dialog, closing other chrome floats. */
+export function openDrawingProperties(): void {
+  publish({ ...CLOSED, drawingProperties: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Drawing Properties dialog; already closed is a success. */
+export function closeDrawingProperties(): void {
+  if (!state.drawingProperties) return;
+  publish({ ...state, drawingProperties: false });
 }
 
 /** Close the Find and Replace Text dialog; already closed is a success. */

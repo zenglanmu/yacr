@@ -35,6 +35,7 @@ import { CONCEPT_ARGUMENT_COMMANDS } from './argument-concept-grammar.ts';
 import { isSsxArgument } from './argument-selection-grammar.ts';
 import { UCS_ARGUMENT_COMMANDS } from './argument-ucs-grammar.ts';
 import { POINTCLOUD_ATTACH_ARGUMENT_COMMANDS } from './argument-pointcloud-grammar.ts';
+import { isDwgPropsArgument } from './argument-drawing-properties-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
 import {
@@ -582,4 +583,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   ...UCS_ARGUMENT_COMMANDS,
   // `POINTCLOUDATTACH <path> [x y z [scale]]` and its dashed spelling.
   ...POINTCLOUD_ATTACH_ARGUMENT_COMMANDS,
+  // `DWGPROPS TITLE <text>` / `DWGPROPS CUSTOM <name> <text>`: the persisted
+  // document summary metadata write (bare DWGPROPS is the dialog selector).
+  DWGPROPS: Object.freeze({ parse: isDwgPropsArgument }),
 });

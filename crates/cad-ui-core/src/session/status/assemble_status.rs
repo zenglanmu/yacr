@@ -140,6 +140,7 @@ pub(crate) fn assemble_status(
         view_range: None,
         ucs,
         units: None,
+        document_properties: CadDocumentProperties::default(),
         dim_style: None,
         navigation,
         pending_prompt,

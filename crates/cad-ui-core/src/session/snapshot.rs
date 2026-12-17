@@ -479,6 +479,10 @@ impl CadSession {
             .borrow()
             .document_units()
             .map(|(units, display)| CadUnits::from_parts(&units, &display));
+        status.document_properties = drawing
+            .as_deref()
+            .map(|database| CadDocumentProperties::from_metadata(database.document_metadata()))
+            .unwrap_or_default();
         // The session's current DIMSTYLE, or absent without a document.
         if drawing.is_some() {
             status.dim_style = Some(

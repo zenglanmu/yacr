@@ -108,6 +108,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         view_range: None,
         ucs: None,
         units: None,
+        document_properties: CadDocumentProperties::default(),
         dim_style: None,
         navigation: CadNavigation::default(),
         make2d_progress: None,

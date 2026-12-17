@@ -1571,3 +1571,58 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：复制布局只派发宿主既有 `LAYOUT COPY` 命令（复制页签/内容/页面设置由宿主决定）；
 截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 40. 第三十八轮（2026-12-18）：图形特性（Drawing Properties）对话框与结构化状态投影
+
+- **结构化读**：
+  - 新增 `cad-ui-core/src/session/status/document_properties.rs`：`CadDocumentProperties`
+    （title/author/subject/keywords/comments + 有序 `custom` 行）由
+    `cad_db::DocumentMetadata` 原样投影；`default()` 为全空，`is_empty()` 控制
+    `#[serde(skip_serializing_if = "CadDocumentProperties::is_empty")]`，无元数据的文档
+    status wire 保持逐字节不变。
+  - `CadStatus` 新增 `document_properties` 字段；`assemble_status` / `status_unsupported` /
+    shell 测试构造器补默认值；`session/snapshot.rs` 从打开数据库的
+    `document_metadata()` 投影真实字段；`cad-ui-core/src/session/mod.rs` 重导出
+    `CadDocumentProperties`/`CadCustomDocumentProperty`；新增 Rust 单测 2 项。
+  - 前端 `cad-status-shape.ts` 新增可选 `documentProperties` 类型（旧宿主缺省为空）。
+- **DWGPROPS 命令链**：
+  - 新增 `commands/argument-drawing-properties-grammar.ts`（`TITLE/AUTHOR/SUBJECT/KEYWORDS/
+    COMMENTS <text>`、`CUSTOM <name> <value>`、引号/空值 token 规则与宿主一致）并接入
+    `ARGUMENT_COMMANDS.DWGPROPS`；`commands/command-text.ts` 将 `DWGPROPS` 加入
+    `CASE_PRESERVING_ARGUMENTS`，保证标题/作者/自定义值保留大小写（修复了首测被统一大写的
+    实际缺陷）。
+  - `commands/local-selectors.ts` 新增裸 `DWGPROPS` → `drawingProperties` chrome-local
+    selector；`chrome/surfaces.ts` 新增 `drawingProperties` 表面（open/close）；`App.tsx` 与
+    `ChromeSurfaces.tsx` 接线。
+- **对话框**：
+  - 新增 `properties/drawing-properties.ts` 纯模型（快照归一化、5 字段摘要、`DWGPROPS` 命令构造、
+    自定义名校验、仅按变更生成命令计划）与 `components/DrawingPropertiesDialog.tsx` +
+    `drawing-properties.css`：portalled 模态对话框，Summary 五字段 + Custom properties 列表
+    （现值编辑、移除、新增 Name/Value），确定时逐条经共享 `shell.submitCommand` 提交，空字段用
+    `""` 清除，Escape/遮罩关闭；引号/控制字符与重名在本地显式拒绝。
+  - 中英各 +20 keys（`drawing_properties.*`，共 **4885**）；新增 `drawing-properties.test.ts`
+    （4 项）覆盖 grammar/selection、命令构造、快照/计划、对话框与共享表面接线；更新 3 个
+    `ARGUMENT_COMMANDS` key 快照测试追加 `DWGPROPS`。
+  - 实机截图：`drawing-properties-{dark,light}.png`（example01.dxf 键入 `DWGPROPS` 打开
+    “图形特性”对话框，填写并重开后显示 Title `QA Plan`/Author `A. Drafter`/自定义 `Project=North`）。
+    端到端 `drawing-properties-execution.json`：保存后 `cad_status.documentProperties` 精确回读
+    `title="QA Plan"`、`author="A. Drafter"`、`custom=[{"name":"Project","value":"North"}]`，
+    对话框关闭；重开后字段与自定义行一致，`error=null`。
+
+### 第三十八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2763 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `cargo check --workspace --all-targets --locked` / `cargo test -p cad-ui-core --lib --locked` | exit 0 / **1125 passed, 1 ignored** |
+| `cargo fmt --all -- --check` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 图形特性端到端检查（`drawing-properties-execution.json`） | 保存回读/重开/自定义属性均正确、`error=null` |
+| `check-i18n.py`（**4885 keys**）/ `check-file-size.py`（**5675 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：保存会为每个变更字段发一条 `DWGPROPS` 命令（宿主按字段各记一次修订、无撤销步骤，
+无批量事务）；值的首尾空白会被 host tokenizer 规范化，双引号/控制字符在本地明确拒绝；截图与
+端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
+**NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

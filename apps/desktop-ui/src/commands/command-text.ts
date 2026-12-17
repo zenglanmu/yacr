@@ -76,6 +76,8 @@ export function splitCommandText(text: unknown): SplitCommandText {
  * * `-PARAMETERS …`: the whole tail is data. Parameter names are compared
  *   **exactly** by the parameter table and an expression may reference a
  *   name, so upper-casing it would address a different (or no) row.
+ * * `DWGPROPS <FIELD> <text>` / `CUSTOM <name> <value>`: summary metadata text
+ *   is stored verbatim and displayed as typed, so its case is content.
  */
 const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => boolean>> = Object.freeze({
   IMAGEATTACH: () => true,
@@ -89,6 +91,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   LINETYPE: linetypeCreateCarriesDescription,
   '-LINETYPE': linetypeCreateCarriesDescription,
   '-PARAMETERS': () => true,
+  DWGPROPS: () => true,
   // ADR-0056: a macro name/path and a user message are opaque content tails
   // (a path keeps its case; a message must keep its exact words).
   ACTRECORD: () => true,

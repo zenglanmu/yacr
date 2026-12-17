@@ -372,6 +372,11 @@ pub struct CadStatus {
     /// angle format/precision/base/direction), never a UI-side default.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub units: Option<CadUnits>,
+    /// The document's stored summary metadata (`DWGPROPS` title/author/… plus
+    /// custom properties). Additive and omitted when empty, so documents with no
+    /// metadata keep the byte-identical pre-metadata status wire.
+    #[serde(skip_serializing_if = "CadDocumentProperties::is_empty")]
+    pub document_properties: CadDocumentProperties,
     /// The current `DIMSTYLE` name, or **absent** without a document.
     ///
     /// Additive optional key: `DIMSTYLE SET`/`NEW`/`RENAME` write the session's
