@@ -1,10 +1,11 @@
 // Title / Quick Access Toolbar row: the application mark, the QAT, the brand
-// label and the language switch.
-import React from 'react';
+// label, the InfoCenter command search and the utilities cluster.
+import React, { useState } from 'react';
 import { Button, IconButton } from './primitives.tsx';
 import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
+import { InfoCenter } from './InfoCenter.tsx';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { Locale } from '../i18n.ts';
@@ -27,6 +28,14 @@ export function TitleBar() {
   const viewer = shell.viewerMode;
   const sidebars = useSidebarContributions();
   const activeSidebar = useActiveSidebarId();
+  const [infoCenterOpen, setInfoCenterOpen] = useState(false);
+  const titlebarClass = [
+    'region',
+    'region--title',
+    'titlebar',
+    'app-region',
+    infoCenterOpen ? 'is-menu-open' : '',
+  ].filter(Boolean).join(' ');
 
   // `NEW`/`SAVE` carry real router actions now, exactly like `OPEN`: their
   // availability is the shared admission (`shell.canCommand` = host vocabulary +
@@ -51,7 +60,7 @@ export function TitleBar() {
   );
 
   return (
-    <div className="region region--title titlebar app-region" role="banner">
+    <div className={titlebarClass} role="banner">
       {viewer ? null : (
         <button
           type="button"
@@ -97,6 +106,8 @@ export function TitleBar() {
       <span className="titlebar__brand">{brand}</span>
 
       <div className="titlebar__spacer" />
+
+      {shell.mobile ? null : <InfoCenter onOpenChange={setInfoCenterOpen} />}
 
       <div className="titlebar__utilities">
         {viewer ? null : sidebars.map(sidebar => {

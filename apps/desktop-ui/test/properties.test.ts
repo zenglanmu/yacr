@@ -327,8 +327,11 @@ test('the selection strip is a read-only status output, not a fake dropdown', as
   assert.ok(source.includes('view.contextLabel'));
   assert.ok(source.includes("aria-label={t('properties.panel')}"));
   assert.ok(source.includes('properties__context-label'));
-  // The empty state's own copy still lives in the strip when nothing is selected.
-  assert.ok(source.includes("view.contextLabel ?? t('properties.empty')"));
+  // The empty state's own copy still lives in the strip when nothing is selected;
+  // a multi-selection's count comes from `countLabel` there and is not printed a
+  // second time in the band below.
+  assert.ok(source.includes("view.contextLabel ?? view.countLabel ?? t('properties.empty')"));
+  assert.equal(source.includes('properties__count'), false, 'the count is not duplicated under the strip');
   // No fake combobox/listbox role, click handler or dropdown chevron on it.
   const strip = source.slice(source.indexOf('<output'), source.indexOf('</output>'));
   assert.ok(!strip.includes('role="combobox"'));

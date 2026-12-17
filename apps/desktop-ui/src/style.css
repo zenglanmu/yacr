@@ -12,17 +12,14 @@
  * `.native-input` must be transparent inside the partition rect: the renderer's
  * own clear colour is the drawing backdrop. `.native-input` therefore paints
  * nothing and holds no children; the chrome regions carry their own opaque
- * fills, and the one opaque region painted *over* the partition is the
- * right-edge navigation dock (`.navdock`: an absolute overlay with its own fill
- * and left border, so the drawing stays visible everywhere it does not cover).
- * The floating orientation ball is a small shadowed circle cut out of that
- * region's column (`.viewball-layer`), so it is chrome over the drawing without
- * taking a card-sized bite out of it.
+ * fills, and the opaque surfaces painted *over* the partition are the floating
+ * AutoCAD-style NavBar card (`.navdock`: an absolute top-right card with its own
+ * frame and fill) and the ViewCube overlay (`.viewball-layer`), so the drawing
+ * stays visible everywhere they do not cover.
  * The dock sits below `.palette-layer`, so a floating palette window still
- * paints over it; on the compact layout (<= 1024 CSS px) the same dock is a
- * content-sized card at the drawing's top-right corner rather than a full-height
- * strip (`mobile.css` owns that geometry). Consequence: the partition is
- * unpainted by the webview, so
+ * paints over it; on the compact layout (<= 1024 CSS px) the same dock becomes a
+ * content-sized card at the drawing's top-right corner (`mobile.css` owns that
+ * geometry). Consequence: the partition is unpainted by the webview, so
  * between window map and the first native CAD frame the desktop may briefly show
  * through. That is accepted on purpose - the renderer's own clear colour is the
  * intended backdrop, and re-adding a DOM fill here would hide the surface again.
@@ -1460,42 +1457,82 @@ button, input, select { font: inherit; color: inherit; }
 
 /* @yacr-import properties-palette.css */
 /* Full-workspace welcome page. It owns the whole partition (below the chrome)
-   with one centred measure: the lead/actions on the left, recovery and recent
-   lists on the right, stacking to one column on narrow layouts. */
+   with one centred measure: a left command panel (brand, intro and actions) and
+   a right content panel (recovery then recent), split by a quiet vertical
+   divider and stacking to one column on narrow layouts. The backdrop is a
+   two-step chrome gradient so the page reads as its own surface, not a blank
+   sheet; every colour still comes from the shared theme tokens. */
 .start-panel {
   display: flex; flex: 1 1 auto; flex-direction: column;
   width: 100%; height: 100%; min-width: 0; min-height: 0;
-  background: var(--chrome-3);
+  background: linear-gradient(180deg, var(--chrome-2) 0%, var(--chrome-3) 46%);
   animation: fade var(--t-med) both;
 }
 .start-panel__body {
   flex: 1 1 auto; min-height: 0; overflow: auto;
   width: 100%; max-width: 1120px; margin: 0 auto;
-  padding: 56px 32px 40px;
-  display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: 40px 64px; align-items: start;
+  padding: 48px 32px 40px;
+  display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 0; align-items: start;
 }
 .start-panel__body--viewer { grid-template-columns: minmax(0, 560px); justify-content: center; }
-.start-panel__lead { display: flex; flex-direction: column; min-width: 0; }
-.start-panel__lists { display: flex; flex-direction: column; min-width: 0; }
+.start-panel__lead {
+  display: flex; flex-direction: column; min-width: 0;
+  padding: 4px 32px 4px 0;
+  border-right: 1px solid var(--line-soft);
+}
+.start-panel__body--viewer .start-panel__lead {
+  padding: 28px 28px 26px;
+  border: 1px solid var(--line-soft); border-radius: 6px;
+  background: var(--chrome-3);
+  box-shadow: 0 12px 32px -18px rgba(var(--shadow-rgb), .55);
+}
+.start-panel__lists {
+  display: flex; flex-direction: column; gap: 20px; min-width: 0;
+  padding: 0 0 0 32px;
+}
 /* The welcome block: one token-coloured mark, the product name and its line.
    It is the only place the start screen raises its voice; everything below is
    quiet supporting copy. */
-.start-panel__hero { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; }
+.start-panel__hero { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; }
 .start-panel__mark {
   display: grid; place-items: center;
-  width: 48px; height: 48px; flex: 0 0 auto;
-  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  width: 46px; height: 46px; flex: 0 0 auto;
+  border: 1px solid var(--line-soft); border-radius: 6px;
   background: var(--field); color: var(--accent-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
 }
 .start-panel__identity { min-width: 0; }
-.start-panel__brand { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: .3px; color: var(--text); }
+.start-panel__brand { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: .2px; color: var(--text); }
 .start-panel__tagline { margin: 4px 0 0; font-size: 12px; color: var(--accent-text); }
-.start-panel__intro { margin: 0 0 22px; font-size: 13px; color: var(--text-dim); line-height: 1.6; }
-.start-panel__actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; max-width: 280px; }
+.start-panel__intro { margin: 0 0 24px; font-size: 12.5px; color: var(--text-dim); line-height: 1.65; }
+.start-panel__actions {
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  max-width: 260px; padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+}
 .start-panel__actions .ui-button { justify-content: flex-start; width: 100%; }
-.start-panel__section { margin: 0 0 10px; font-size: 10.5px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted); }
-.start-panel__lists .recent-files + .recent-files { margin-top: 28px; }
+/* Uppercase section labels with one accent tick, then a hairline that separates
+   the heading from its list. */
+.start-panel__section {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 10px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 10.5px; font-weight: 600; letter-spacing: .8px;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.start-panel__section::before {
+  content: ''; flex: none;
+  width: 3px; height: 10px; border-radius: 1px; background: var(--accent);
+}
+.start-panel__lists .recent-files {
+  display: flex; flex-direction: column; min-width: 0;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--line-soft); border-radius: 6px;
+  background: var(--chrome-3);
+  box-shadow: 0 10px 26px -20px rgba(var(--shadow-rgb), .55);
+}
+.start-panel__lists .recent-files + .recent-files { margin-top: 0; }
 .start-panel__empty {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 18px 12px; text-align: center;
@@ -1505,42 +1542,51 @@ button, input, select { font: inherit; color: inherit; }
 .start-panel__note { font-size: 11px; color: var(--text-muted); }
 /* @yacr-import layers-palette.css */
 /* Navigation dock -------------------------------------------------------- */
-/* A floating dock at the right edge of `.workspace`. Top to bottom: the head
-   (the compact theme switch, then the one collapse/expand control directly under
-   it), then the icon rail. The head is the part that survives both rail states,
-   so the toggle is a real control in both — it is not the rail's first item.
-   The orientation ball is a **separate** overlay inside `.workspace__canvas`
-   (`.viewball-layer`, `z-index: 6`), offset left of this rail; the dock no longer
-   carries it.
-   The column is absolutely positioned and out of flow, so it reserves no width —
+/* A compact floating NavBar card at the right edge of `.workspace`. Top to
+   bottom: the head (the compact theme switch, then the one collapse/expand
+   control directly under it), then the icon rail. The head is the part that
+   survives both rail states, so the toggle is a real control in both — it is
+   not the rail's first item. The orientation ball is a **separate** overlay
+   inside `.workspace__canvas` (`.viewball-layer`, `z-index: 6`), offset left of
+   this card; the dock no longer carries it.
+   The card is absolutely positioned and out of flow, so it reserves no width —
    the CAD partition rect (`.workspace__canvas` → `.native-input`) spans the
-   whole row and the host's native surface is sized from that. It is opaque chrome
-   painted over the drawing, with the left border as its edge. `z-index: 5` puts
-   it above the CAD carriers (`.native-input`, the `dom-canvas` node) but below
-   the ball (`6`), `.palette-layer` (`10`) and the update banner layer (`9`) — a
-   floating palette can still be dragged or resized over the dock, exactly as
-   before, so its right-edge grip is never hidden. The whole column — its empty
-   background included — is hit-testable DOM: no `pointer-events: none`, so a
-   press there lands on the dock rather than falling through to the CAD surface.
-   The compact layout turns this same element into a content-sized card pinned to
-   the drawing's top-right corner (`mobile.css`); that is the one place where the
-   dock is *not* a full-height strip. */
+   whole row and the host's native surface is sized from that. It anchors 14px
+   down and 8px in from the right, capped to the row's height minus both
+   margins, with a full 1px frame and a rounded corner so it reads as a floating
+   tool card over the drawing rather than an opaque edge strip. `z-index: 5`
+   puts it above the CAD carriers (`.native-input`, the `dom-canvas` node) but
+   below the ball (`6`), `.palette-layer` (`10`) and the update banner layer
+   (`9`) — a floating palette can still be dragged or resized over the dock,
+   exactly as before, so its right-edge grip is never hidden. The whole card —
+   its empty background included — is hit-testable DOM: no `pointer-events:
+   none`, so a press there lands on the dock rather than falling through to the
+   CAD surface. `overflow: hidden` keeps the rail's hover fills inside the
+   radius, and the rail below the head is the only scroller. The compact layout
+   turns this same element into a content-sized card pinned to the drawing's
+   top-right corner (`mobile.css`), with its own smaller inset and radius. */
 .navdock {
-  position: absolute; top: 0; right: 0; bottom: 0;
+  position: absolute; top: 14px; right: 8px; bottom: auto;
   width: var(--navrail-w);
+  max-height: calc(100% - 28px);
   z-index: 5;
   display: flex; flex-direction: column;
   min-height: 0;
-  background: var(--chrome-3); border-left: 1px solid var(--line);
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 8px 20px -8px rgba(var(--shadow-rgb), .45);
+  overflow: hidden;
 }
 /* The head: the compact theme switch (when the layout supplies it) and the one
    collapse control. On the desktop it therefore holds only the toggle; the
    orientation ball is not a dock child. It adds no divider of its own — a second
-   hairline 30px lower would read as a toolbar seam in a 56px column. */
+   hairline 30px lower would read as a toolbar seam in a 56px card. It is the
+   lighter top strip of the card; the rail below carries the deeper chrome. */
 .navdock__head {
   flex: 0 0 auto;
   display: flex; flex-direction: column; align-items: center;
-  gap: 2px; min-width: 0; padding: 0 0 4px;
+  gap: 2px; min-width: 0; padding: 4px 0;
 }
 /* The collapse affordance: the one control present in **both** rail states. It
    wears the rail's normal button face but never the ON fill, because it is a
@@ -1563,6 +1609,7 @@ button, input, select { font: inherit; color: inherit; }
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   flex: 1 1 auto; width: 100%; min-height: 0; padding: 4px 0 6px;
   background: var(--chrome-3);
+  border-top: 1px solid var(--line-soft);
   overflow-y: auto; overflow-x: hidden;
   scrollbar-width: none;
 }
@@ -1725,11 +1772,18 @@ button, input, select { font: inherit; color: inherit; }
 .layout-tab__reason { flex: 0 0 auto; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); }
 
 /* Command line ----------------------------------------------------------- */
+/* The docked command window: one compact recessed band above the status bar.
+   Its height is the single input row (26px) plus the same 4/5px padding as
+   before — the prompt row is the only optional in-flow child — so the CAD
+   partition above keeps its exact rect. The surface is a shallow top-to-bottom
+   gradient with a soft inner shadow and a visible top edge, reading as a well
+   cut into the chrome rather than a second toolbar. */
 .commandline {
   display: flex; flex-direction: column;
   padding: 4px 8px 5px;
-  background: var(--chrome-2); border-top: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  background: linear-gradient(180deg, var(--chrome-3) 0%, var(--chrome-2) 100%);
+  border-top: 1px solid var(--line-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), inset 0 2px 5px rgba(var(--shadow-rgb), .16);
 }
 /* The region is the containing block for **both** overlays: the suggestion list
    and the history popup. Neither is a row of the region, so opening a list or the
@@ -1741,18 +1795,27 @@ button, input, select { font: inherit; color: inherit; }
    live inside the band, which these cannot reach. */
 .region--cmdline { position: relative; z-index: 30; }
 .commandline__row { display: flex; align-items: center; gap: 6px; }
-.commandline__prompt { color: var(--accent-text); flex: none; }
+/* The prompt glyph is the row's affordance: muted accent at rest, full focus
+   colour while the field owns the keyboard. It keeps its 15px box, so the
+   overlay anchor (`left: 24px`) still clears it exactly. */
+.commandline__prompt {
+  color: var(--accent-text); flex: none;
+  transition: color var(--t-fast);
+}
+.commandline:focus-within .commandline__prompt { color: var(--focus); }
 .commandline__input {
   flex: 1 1 auto; min-width: 80px; height: 26px; padding: 0 10px;
   background: var(--field); color: var(--text);
-  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  border: 1px solid var(--line); border-radius: var(--radius);
   font-family: var(--font-mono); font-size: 12px;
+  caret-color: var(--accent);
+  box-shadow: inset 0 1px 2px rgba(var(--shadow-rgb), .22);
   transition: border-color var(--t-fast), box-shadow var(--t-fast);
 }
 .commandline__input:hover:not(:disabled) { border-color: var(--text-muted); }
 .commandline__input:focus-visible {
   outline: none; border-color: var(--focus);
-  box-shadow: 0 0 0 1px var(--focus);
+  box-shadow: 0 0 0 1px var(--focus), inset 0 1px 2px rgba(var(--shadow-rgb), .18);
 }
 .commandline__input::placeholder { color: var(--text-muted); opacity: 1; }
 .commandline__input:disabled { color: var(--text-disabled); }
@@ -2417,7 +2480,10 @@ button, input, select { font: inherit; color: inherit; }
 /* Narrow windows: only the start column steps down here. Floating palettes are
    clamped by `layout/palette-window.ts` against the drawing area instead. */
 @media (max-width: 900px) {
-  .start-panel__body { grid-template-columns: minmax(0, 1fr); max-width: 720px; padding: 32px 24px 28px; gap: 28px; }
+  .start-panel__body { grid-template-columns: minmax(0, 1fr); max-width: 720px; padding: 32px 24px 28px; gap: 24px; }
+  .start-panel__lead { padding: 0 0 22px; border-right: 0; border-bottom: 1px solid var(--line-soft); }
+  .start-panel__body--viewer .start-panel__lead { padding: 22px; }
+  .start-panel__lists { padding: 0; }
   .titlebar__brand { display: none; }
   .import-progress__detail { display: none; }
   /* The named-pattern chooser keeps all three names (they are the whole point of
@@ -2431,6 +2497,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 640px) {
   .field-inline__label { display: none; }
   .start-panel__body { padding: 24px 16px 20px; }
+  .start-panel__lists .recent-files { padding: 12px 10px 10px; }
   /* The fixed state cell is the first thing a phone-wide bar drops: the drafting
      chips (the left anchor) and the readout keep the row. */
   .statusbar__state { display: none; }
@@ -4324,9 +4391,14 @@ button, input, select { font: inherit; color: inherit; }
    carried remain in the View/Tools tabs and the heads-up toolbar; nothing is
    removed from the command set. */
 :root[data-domain="mechanical"] .navdock {
+  top: 8px;
   width: 44px;
+  max-height: none;
   background: transparent;
-  border-left: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
   pointer-events: none;
 }
 :root[data-domain="mechanical"] .navdock__head {

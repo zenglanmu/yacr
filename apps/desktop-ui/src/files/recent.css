@@ -35,10 +35,13 @@
   margin: 0; padding: 0;
   list-style: none;
 }
+/* A structured row: a small framed icon tile on the left, the name and its
+   path stacked on the right. Hover and focus light the tile's edge and the
+   row fill together; the 44px minimum keeps the touch target in every layout. */
 .recent-files__row {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center; gap: 8px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center; gap: 10px;
   width: 100%; min-height: 44px;
   padding: 6px 8px;
   border: 1px solid transparent; border-radius: var(--radius);
@@ -53,9 +56,19 @@
 .recent-files__row:active:not(:disabled) { background: var(--pressed); }
 .recent-files__row:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .recent-files__row:disabled { color: var(--text-disabled); cursor: not-allowed; }
-.recent-files__icon { display: grid; place-items: center; color: var(--text-muted); }
-.recent-files__row:hover:not(:disabled) .recent-files__icon { color: var(--accent-text); }
-.recent-files__row:disabled .recent-files__icon { color: var(--text-disabled); }
+.recent-files__icon {
+  display: grid; place-items: center;
+  width: 28px; height: 28px;
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  background: var(--field); color: var(--text-muted);
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.recent-files__row:hover:not(:disabled) .recent-files__icon {
+  color: var(--accent-text); border-color: var(--accent-strong);
+}
+.recent-files__row:disabled .recent-files__icon {
+  color: var(--text-disabled); border-color: var(--line); background: transparent;
+}
 .recent-files__text {
   display: flex; flex-direction: column; gap: 1px;
   justify-content: center;

@@ -176,18 +176,30 @@ test('the desktop dock floats over the right edge and takes no width from the pa
   assert.ok(css.includes('--navrail-w: 56px'), 'one dock width token');
   const dockRule = ruleFor(css, '.navdock');
   assert.ok(dockRule.includes('position: absolute'), 'out of flow: the dock takes no flex width');
-  assert.ok(dockRule.includes('top: 0; right: 0; bottom: 0;'), 'pinned to the row\'s right edge, full height');
-  assert.ok(dockRule.includes('width: var(--navrail-w)'), 'the one width token sizes the column');
+  assert.ok(
+    dockRule.includes('top: 14px; right: 8px; bottom: auto;'),
+    'a floating card anchored to the top-right corner, not a full-height edge strip',
+  );
+  assert.ok(dockRule.includes('width: var(--navrail-w)'), 'the one width token sizes the card');
+  assert.ok(dockRule.includes('max-height: calc(100% - 28px)'), 'capped to the row minus both insets');
   assert.equal(dockRule.includes('flex:'), false, 'no flex basis/width reservation survives');
-  assert.equal(dockRule.includes('pointer-events'), false, 'the whole column hits normally (clicks never fall through)');
-  assert.ok(dockRule.includes('background: var(--chrome-3)'), 'the dock keeps an opaque fill');
-  assert.ok(dockRule.includes('border-left: 1px solid var(--line)'), 'opaque chrome keeps its edge over the drawing');
-  assert.equal(dockRule.includes('border-radius'), false, 'the desktop column is not a card');
+  assert.equal(dockRule.includes('pointer-events'), false, 'the whole card hits normally (clicks never fall through)');
+  assert.ok(dockRule.includes('background: var(--chrome-2)'), 'the card keeps an opaque fill');
+  assert.ok(dockRule.includes('border: 1px solid var(--line-soft)'), 'the card carries a full frame over the drawing');
+  assert.ok(dockRule.includes('border-radius: 6px'), 'a rounded floating card');
+  assert.ok(
+    dockRule.includes('box-shadow: 0 8px 20px -8px rgba(var(--shadow-rgb), .45)'),
+    'the card floats with one token-driven shadow',
+  );
+  assert.ok(dockRule.includes('overflow: hidden'), 'hover fills and the rail stay inside the radius');
+  assert.equal(dockRule.includes('border-left:'), false, 'no edge-strip border survives');
+  assert.equal(zOf(dockRule), 5, 'the stacking level stays 5 (above CAD, below ball and palettes)');
 
   // The head is ordinary flow inside the dock and holds only the compact theme
   // switch and the toggle; the orientation ball is a separate overlay.
   const headRule = ruleFor(css, '.navdock__head');
   assert.ok(headRule.includes('flex-direction: column'));
+  assert.ok(headRule.includes('flex: 0 0 auto'), 'the head keeps its height above the rail');
   assert.equal(headRule.includes('position:'), false, 'the head is ordinary flow inside the dock');
   const toggleRule = ruleFor(css, '.navdock__toggle');
   assert.match(toggleRule, /width:\s*32px/, 'a compact desktop control');
@@ -222,11 +234,22 @@ test('the desktop dock floats over the right edge and takes no width from the pa
   assert.ok(zOf(ruleFor(css, '.update-notice-layer')) > dockZ, 'the update banner layer paints above the dock');
   assert.ok(dockZ < zOf(ruleFor(css, '.host-notice-overlay')), 'host notices still paint above the dock');
 
-  // `metrics.test.ts` pins the rail's own fill; the desktop column keeps it.
-  assert.ok(ruleFor(css, '.navrail').includes('background: var(--chrome-3)'));
-  assert.equal(ruleFor(css, '.navrail').includes('position: fixed'), false);
+  // `metrics.test.ts` pins the rail's own fill; the desktop card keeps it as the
+  // deeper strip below the lighter head, with a hairline between them.
+  const railRule = ruleFor(css, '.navrail');
+  assert.ok(railRule.includes('background: var(--chrome-3)'));
+  assert.ok(railRule.includes('border-top: 1px solid var(--line-soft)'), 'the rail reads as a recessed strip under the head');
+  assert.ok(railRule.includes('overflow-y: auto'), 'the rail stays the card\'s only scroller');
+  assert.equal(railRule.includes('position: fixed'), false);
   // The update banner stays inside the drawing area: the same token moved.
   assert.ok(css.includes('inset: 0 var(--navrail-w) 0 0;'));
+  // The mechanical profile folds the rail away and turns the dock into a bare
+  // transparent slot for its head chip: the card frame/shadow must not linger.
+  const mech = ruleFor(css, ':root[data-domain="mechanical"] .navdock');
+  assert.ok(mech.includes('background: transparent'));
+  assert.ok(mech.includes('border: 0'), 'no card frame in the mechanical profile');
+  assert.ok(mech.includes('box-shadow: none'), 'no floating-card shadow in the mechanical profile');
+  assert.ok(mech.includes('overflow: visible'), 'the head chip is not clipped');
 });
 
 test('the compact dock is a content-sized card, never a full-height strip', async () => {

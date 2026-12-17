@@ -1,22 +1,25 @@
-// ViewCube: the orientation ball, a floating overlay over the drawing area's
-// top-right corner (left of the navigation rail), never part of the dock column.
+// ViewCube: the orientation cube with compass, a floating overlay over the
+// drawing area's top-right corner (left of the navigation rail), never part of
+// the dock column.
 //
 // It is DOM chrome painted over the CAD surface, but it is its own layer
 // (`.viewball-layer`, `z-index: 6`): above the CAD carriers and the dock (`5`),
 // below the floating palettes (`10`) and the notice layers. The 56px rail is
-// unchanged, so the ball never takes drawing width or widens the dock; on the
+// unchanged, so the cube never takes drawing width or widens the dock; on the
 // compact layout it moves to the drawing's top-left corner, away from the dock
 // card at the top-right.
 //
-// The ball itself is a **2D canvas**: six standard-view caps on an opaque sphere,
-// drawn from the host's own camera basis (`cad_status.view` through the volatile
-// store, so a free orbit re-renders only this leaf and never the shell). A new
-// `Vec3` basis per host frame is the only redraw trigger; there is no animation
-// loop and no invented camera.
+// The cube itself is a **2D canvas**: six labelled faces, a decorative compass
+// ring and a highlighted face, drawn from the host's own camera basis
+// (`cad_status.view` through the volatile store, so a free orbit re-renders only
+// this leaf and never the shell). Every application domain uses the same
+// AutoCAD-style cube — there is no domain-dependent shape branch. A new `Vec3`
+// basis per host frame is the only redraw trigger; there is no animation loop
+// and no invented camera.
 //
 // Interaction is split in two, like AutoCAD's own cube:
 //
-//   * a click on a visible cap (a pointer movement under `CLICK_SLOP_PX`) is the
+//   * a click on a visible face (a pointer movement under `CLICK_SLOP_PX`) is the
 //     corresponding **standard view**, sent through `runStandardView` with the
 //     same admission rules as the ribbon;
 //   * a primary-button drag is a real **orbit** (`cad_orbit`), coalesced to one
@@ -27,7 +30,7 @@
 // The canvas is decoration (`aria-hidden`): the six directions stay real,
 // focusable buttons in an `sr-only` list, so keyboard and screen-reader users get
 // the same labels, titles and disabled reasons as before, and focusing one
-// highlights its cap on the canvas. A `null`/degenerate basis, or a canvas that
+// highlights its face on the canvas. A `null`/degenerate basis, or a canvas that
 // cannot get a 2D context, renders an explicit unavailable state — never a blank
 // box.
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -35,11 +38,10 @@ import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
 import { navigationSettings, viewCubeBasis, viewCubeVisible } from '../cad/viewcube.ts';
-import { currentDomain } from '../domains/store.ts';
 import type { ViewCubeBasis } from '../cad/viewcube.ts';
 import type { CadViewOrientation } from '../cad/cad-status.ts';
-import { drawCube, drawSphere, pickCube, pickSphere, readSpherePalette, SPHERE_DIRECTIONS } from '../cad/viewcube-canvas.ts';
-import type { SphereDirectionId, SpherePalette, SpherePoint } from '../cad/viewcube-canvas.ts';
+import { drawCube, pickCube, readCubePalette, SPHERE_DIRECTIONS } from '../cad/viewcube-canvas.ts';
+import type { CubePalette, SphereDirectionId, SpherePoint } from '../cad/viewcube-canvas.ts';
 import { OrbitDrag, orbitAvailable, orbitDelta, orbitRadiansPerPixel, orbitUnavailableReasonKey, ORBIT_NEEDS_3D_KEY } from '../cad/orbit.ts';
 import { standardViewAvailable, standardViewUnavailableReasonKey } from '../cad/view3d.ts';
 import { THEME_ATTRIBUTE } from '../theme/theme.ts';
@@ -75,7 +77,7 @@ interface PointerGesture {
   readonly orbit: OrbitDrag | null;
 }
 
-/** The Home/isometric target, clickable in both ball states. */
+/** The Home/isometric target, clickable in both cube states. */
 function HomeButton() {
   const { t } = useI18n();
   const shell = useShell();
@@ -106,12 +108,12 @@ function Fallback({ message }: { readonly message: string }) {
 }
 
 /**
- * The floating orientation ball.
+ * The floating orientation cube.
  *
  * Visibility is host truth: `NAVVCUBEDISPLAY`'s class bit plus the matching
  * `DISPLAYVIEWCUBEIN2D/3D` gate. Hidden means **nothing** is rendered (no empty
- * frame, no fake sphere). Before the first status answer there is no host truth
- * to apply, so the ball is not rendered either.
+ * frame, no fake cube). Before the first status answer there is no host truth
+ * to apply, so the cube is not rendered either.
  */
 export function ViewCube() {
   const { t } = useI18n();
@@ -124,7 +126,7 @@ export function ViewCube() {
   );
   if (!shell.status) return null;
   // The start page has no drawing and therefore no authoritative viewport;
-  // there is nothing for the ball to orient. The rail still renders beside it.
+  // there is nothing for the cube to orient. The rail still renders beside it.
   if (!shell.documentVisible) return null;
   if (!viewCubeVisible(view, navigationSettings(shell.status.navigation))) return null;
   const title = t('viewcube.title');
@@ -137,29 +139,25 @@ export function ViewCube() {
       </div>
     );
   }
-  // SolidWorks shows a labelled cube; the drafting/BIM/concept profiles keep
-  // the AutoCAD-style orientation ball. Both use the same standard-view IPC.
-  const shape = currentDomain(shell.status) === 'mechanical' ? 'cube' : 'ball';
-  return <SphereStage basis={basis} view={view} shape={shape} />;
+  return <CubeStage basis={basis} view={view} />;
 }
 
 /**
- * The live ball: canvas, hidden direction buttons and Home.
+ * The live cube: canvas, hidden direction buttons and Home.
  *
  * A separate component so the render/resize/theme hooks always run in the same
  * order: the parent returns early for the unavailable states.
  */
-function SphereStage({ basis, view, shape }: {
+function CubeStage({ basis, view }: {
   readonly basis: ViewCubeBasis;
   readonly view: CadViewOrientation;
-  readonly shape: 'ball' | 'cube';
 }) {
   const { t } = useI18n();
   const shell = useShell();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gestureRef = useRef<PointerGesture | null>(null);
   const [size, setSize] = useState(0);
-  const [palette, setPalette] = useState<SpherePalette | null>(null);
+  const [palette, setPalette] = useState<CubePalette | null>(null);
   const [fontFamily, setFontFamily] = useState('');
   const [themeRead, setThemeRead] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -175,7 +173,7 @@ function SphereStage({ basis, view, shape }: {
   const orbitRate = orbitRadiansPerPixel(
     shell.status?.navigation?.orbitSensitivityPercent ?? 100,
   );
-  // The ball's own 3D sentence is more useful here than the shared ribbon one;
+  // The cube's own 3D sentence is more useful here than the shared ribbon one;
   // every other reason (no document, carrier refusal) is already cube-neutral.
   const orbitHint = orbitEnabled
     ? t('viewcube.orbit_hint')
@@ -188,7 +186,7 @@ function SphereStage({ basis, view, shape }: {
     .map(direction => direction.id);
   const disabledKey = disabled.join(',');
 
-  // The canvas' CSS size is the drawing's coordinate space: `projectSphere` and a
+  // The canvas' CSS size is the drawing's coordinate space: `projectCube` and a
   // pointer position both use CSS px inside this square. Reading it once on
   // mount covers a canvas that is already laid out; the observer covers a layout
   // change (desktop <-> compact) and a window/DOM zoom.
@@ -216,7 +214,7 @@ function SphereStage({ basis, view, shape }: {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const read = (): void => {
       const style = window.getComputedStyle(document.documentElement);
-      setPalette(readSpherePalette(token => style.getPropertyValue(token)));
+      setPalette(readCubePalette(token => style.getPropertyValue(token)));
       setFontFamily(style.getPropertyValue('--font-ui').trim());
       setThemeRead(true);
     };
@@ -225,15 +223,15 @@ function SphereStage({ basis, view, shape }: {
     const observer = new MutationObserver(read);
     observer.observe(document.documentElement, {
       attributes: true,
-      // The mechanical domain supplies its own ball/cube palette; a domain switch
-      // is a colour change the canvas must read, exactly like a theme switch.
+      // The application-domain presets can change the accent the cube reads; a
+      // domain switch is a colour change the canvas must read, like a theme switch.
       attributeFilter: [THEME_ATTRIBUTE, 'data-domain'],
     });
     return () => observer.disconnect();
   }, []);
 
   // One paint per changed input (host basis, box size, hover/focus, theme,
-  // admission). No rAF loop: an idle ball costs nothing.
+  // admission). No rAF loop: an idle cube costs nothing.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || size <= 0 || !palette) return;
@@ -254,14 +252,10 @@ function SphereStage({ basis, view, shape }: {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (shape === 'cube') {
-      drawCube(ctx, basis, size, palette, { hover, focus, disabled, fontFamily });
-    } else {
-      drawSphere(ctx, basis, size, palette, { hover, focus, disabled, fontFamily });
-    }
-  }, [basis, size, palette, fontFamily, hover, focus, disabledKey, shape]);
+    drawCube(ctx, basis, size, palette, { hover, focus, disabled, fontFamily });
+  }, [basis, size, palette, fontFamily, hover, focus, disabledKey]);
 
-  // An unmount mid-drag (the layer hides the ball, the view switches to 2D) must
+  // An unmount mid-drag (the layer hides the cube, the view switches to 2D) must
   // stop the coalescer: no queued frame may fire against a gone canvas.
   useLayoutEffect(() => () => {
     gestureRef.current?.orbit?.end();
@@ -299,9 +293,7 @@ function SphereStage({ basis, view, shape }: {
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) {
-      const next = shape === 'cube'
-        ? pickCube(basis, localPoint(event), size)
-        : pickSphere(basis, localPoint(event), size);
+      const next = pickCube(basis, localPoint(event), size);
       setHover(current => (current === next ? current : next));
       return;
     }
@@ -338,9 +330,7 @@ function SphereStage({ basis, view, shape }: {
       if (!gesture.orbit) shell.reportError(orbitHint);
       return;
     }
-    const id = shape === 'cube'
-      ? pickCube(basis, localPoint(event), size)
-      : pickSphere(basis, localPoint(event), size);
+    const id = pickCube(basis, localPoint(event), size);
     if (!id) return;
     const direction = DIRECTION_BY_ID.get(id);
     if (!direction) return;
@@ -357,7 +347,7 @@ function SphereStage({ basis, view, shape }: {
   };
 
   return (
-    <div className="viewcube" role="group" aria-label={title} title={groupTitle} data-shape={shape}>
+    <div className="viewcube" role="group" aria-label={title} title={groupTitle} data-shape="cube">
       {failed || (themeRead && !palette) ? (
         <Fallback message={t('viewcube.render_unavailable')} />
       ) : (
@@ -376,7 +366,7 @@ function SphereStage({ basis, view, shape }: {
         </div>
       )}
       {/* Real, focusable directions for keyboard and AT users. They are visually
-          hidden; focusing one highlights its cap on the canvas, so focus stays
+          hidden; focusing one highlights its face on the canvas, so focus stays
           visible. */}
       <div className="sr-only">
         {SPHERE_DIRECTIONS.map(direction => {

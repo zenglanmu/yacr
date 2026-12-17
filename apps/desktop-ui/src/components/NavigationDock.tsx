@@ -33,13 +33,14 @@
 // `flex: 0 0 auto`, no overflow), and the switch is one 44px row because every
 // head row costs rail height on a short viewport.
 //
-// Desktop: an absolute, full-height 56px (`--navrail-w`) opaque column pinned to
-// the right edge of the already-relative `<Workspace />`. It takes no flex space,
-// so the CAD partition rect spans the whole row and the column is chrome painted
-// over the drawing instead of width taken from it; collapsing the rail changes
-// what the column *shows*, never how much drawing the user gets, and the host is
-// never asked to resize its surface. The whole column, empty background
-// included, is ordinary hit-testable DOM.
+// Desktop: an absolute, compact 56px (`--navrail-w`) floating card anchored to
+// the top-right corner of the already-relative `<Workspace />` (14px down, 8px
+// in, rounded, framed and shadowed, capped to the row's height minus both
+// insets). It takes no flex space, so the CAD partition rect spans the whole row
+// and the card is chrome painted over the drawing instead of width taken from
+// it; collapsing the rail changes what the card *shows*, never how much drawing
+// the user gets, and the host is never asked to resize its surface. The whole
+// card, empty background included, is ordinary hit-testable DOM.
 //
 // Compact: the same element is a content-sized floating card at the drawing's
 // top-right corner (see `mobile.css`), so a phone loses a card the width of one

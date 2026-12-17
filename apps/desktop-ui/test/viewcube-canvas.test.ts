@@ -8,14 +8,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  COMPASS_LABEL_RATIO,
+  COMPASS_RADIUS_RATIO,
   drawCube,
   drawSphere,
   FRONT_DEPTH_EPSILON,
   pickCube,
   pickSphere,
+  projectCompass,
   projectCube,
   projectSphere,
   projectSphereGrid,
+  readCubePalette,
   readSpherePalette,
   SPHERE_DIRECTIONS,
   SPHERE_RADIUS_RATIO,
@@ -29,6 +33,12 @@ const palette = {
   surface: '#surface', highlight: '#highlight', rim: '#rim', grid: '#grid',
   cap: '#cap', capEdge: '#cap-edge', text: '#text', textDisabled: '#text-disabled',
   accent: '#accent', hover: '#hover',
+};
+const cubePalette = {
+  face: '#cube-face', faceTop: '#cube-face-top', faceSide: '#cube-face-side',
+  faceHover: '#cube-face-hover', bevel: '#cube-bevel', edge: '#cube-edge',
+  text: '#cube-text', textDisabled: '#cube-text-disabled', accent: '#accent',
+  compass: '#cube-compass', compassLabel: '#cube-compass-label',
 };
 
 const ortho = axes => ({ axes, projection: 'orthographic' });
@@ -49,6 +59,7 @@ function recorder() {
   const labels = [];
   const fills = [];
   const strokes = [];
+  const arcs = [];
   const stack = [];
   let matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   let dash = [];
@@ -71,7 +82,9 @@ function recorder() {
     restore() { matrix = stack.pop() ?? { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; },
     translate(x, y) { multiply({ a: 1, b: 0, c: 0, d: 1, e: x, f: y }); },
     transform(a, b, c, d, e, f) { multiply({ a, b, c, d, e, f }); },
-    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc() {}, clip() {},
+    beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, closePath() {},
+    arc(x, y, radius) { arcs.push({ x, y, radius }); },
+    clip() {},
     createRadialGradient: gradient,
     setLineDash(next) { dash = next; },
     setTransform() {}, clearRect() {},
@@ -86,7 +99,7 @@ function recorder() {
     set textAlign(value) {},
     set textBaseline(value) {},
   };
-  return { ctx, labels, fills, strokes };
+  return { ctx, labels, fills, strokes, arcs };
 }
 
 test('the canonical front basis puts the front cap at the centre and the back is not a front cap', () => {
@@ -284,13 +297,116 @@ test('a point inside a projected face picks that face; outside the cube picks no
   assert.equal(pickCube(SKEW, { x: Number.NaN, y: HALF }, SIZE), null);
 });
 
-test('the cube painter fills every visible face and paints upright labels', () => {
-  const { ctx, fills, labels } = recorder();
-  drawCube(ctx, SKEW, SIZE, palette, { fontFamily: 'sans-serif' });
-  assert.ok(fills.length >= 3, 'three visible faces are filled');
+test('the cube painter fills and shades visible faces, bevels edges and paints upright labels', () => {
+  const { ctx, fills, labels, strokes, arcs } = recorder();
+  drawCube(ctx, SKEW, SIZE, cubePalette, { fontFamily: 'sans-serif' });
+  // The compass ring is centred and uses the documented radius.
+  assert.ok(
+    arcs.some(arc => Math.abs(arc.x - HALF) < 1e-9 && Math.abs(arc.y - HALF) < 1e-9
+      && Math.abs(arc.radius - COMPASS_RADIUS_RATIO * SIZE) < 1e-9),
+    'the compass ring is centred and sized',
+  );
+  // The three visible faces read distinctly from the three face tones.
+  for (const tone of [cubePalette.faceSide, cubePalette.face, cubePalette.faceTop]) {
+    assert.ok(fills.includes(tone), `face shading uses ${tone}`);
+  }
+  assert.ok(strokes.some(stroke => stroke.stroke === cubePalette.bevel), 'an inner bevel stroke');
+  assert.ok(strokes.some(stroke => stroke.stroke === cubePalette.edge), 'crisp dark edges');
+  // Compass letters paint first, so the ring stays behind the cube.
+  assert.deepEqual(
+    labels.slice(0, 4).map(entry => entry.text),
+    ['N', 'E', 'S', 'W'],
+    'all four cardinal letters are visible in the skew view and paint behind the faces',
+  );
   for (const text of ['FRONT', 'RIGHT', 'TOP']) {
     const label = labels.find(entry => entry.text === text);
     assert.ok(label, `${text} label`);
     assert.deepEqual(label.matrix, { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, 'upright screen space');
+    assert.equal(label.fill, cubePalette.text);
   }
+  // One label per face: the back faces are never painted.
+  for (const hidden of ['BACK', 'LEFT', 'BOTTOM']) {
+    assert.equal(labels.some(entry => entry.text === hidden), false, `${hidden} is culled`);
+  }
+});
+
+test('the cube compass projects N/E/S/W from the host basis and omits foreshortened directions', () => {
+  const top = projectCompass(TOP, SIZE);
+  assert.deepEqual(top.map(marker => marker.id), ['N', 'E', 'S', 'W']);
+  for (const marker of top) assert.equal(marker.visible, true, `${marker.id} is near the ring plane in top view`);
+  const topOf = id => top.find(marker => marker.id === id);
+  assert.ok(topOf('N').center.y < HALF, 'N points up in the top view');
+  assert.ok(topOf('S').center.y > HALF, 'S points down in the top view');
+  assert.ok(topOf('E').center.x > HALF, 'E points right in the top view');
+  assert.ok(topOf('W').center.x < HALF, 'W points left in the top view');
+  const labelRadius = COMPASS_LABEL_RATIO * SIZE;
+  for (const marker of top) {
+    assert.ok(Math.abs(Math.hypot(marker.center.x - HALF, marker.center.y - HALF) - labelRadius) < 1e-9);
+  }
+
+  // Front view: N/S point at/away from the viewer, so they are omitted; E/W stay.
+  const front = projectCompass(FRONT, SIZE);
+  const frontOf = id => front.find(marker => marker.id === id);
+  assert.equal(frontOf('N').visible, false);
+  assert.equal(frontOf('S').visible, false);
+  assert.equal(frontOf('E').visible, true);
+  assert.equal(frontOf('W').visible, true);
+  assert.ok(frontOf('E').center.x > HALF);
+  assert.ok(frontOf('W').center.x < HALF);
+  // The label angles rotate with the camera.
+  const skew = projectCompass(SKEW, SIZE);
+  assert.ok(Math.abs(skew.find(marker => marker.id === 'E').angle) > 0.2, 'E rotates with the skew view');
+  assert.ok(Math.abs(frontOf('E').angle) < 1e-9, 'E stays right in the canonical front view');
+  assert.deepEqual(projectCompass(FRONT, 0), []);
+});
+
+test('the cube painter omits a foreshortened compass label and draws the enabled paint', () => {
+  const { ctx, labels, strokes } = recorder();
+  drawCube(ctx, FRONT, SIZE, cubePalette, {});
+  assert.deepEqual(
+    labels.map(entry => entry.text),
+    ['E', 'W', 'FRONT'],
+    'N/S are omitted in the front view; the face label follows the compass',
+  );
+  const faceLabel = labels.find(entry => entry.text === 'FRONT');
+  assert.equal(faceLabel.fill, cubePalette.text);
+  assert.ok(strokes.some(stroke => stroke.stroke === cubePalette.edge), 'the face has a crisp edge');
+});
+
+test('cube hover and disabled styling are visible on the canvas', () => {
+  const hovered = recorder();
+  drawCube(hovered.ctx, FRONT, SIZE, cubePalette, { hover: 'front' });
+  assert.ok(hovered.fills.includes(cubePalette.faceHover), 'the hovered face takes the highlighted fill');
+  assert.ok(
+    hovered.strokes.some(stroke => stroke.stroke === cubePalette.accent),
+    'the hovered face gets the accent edge',
+  );
+
+  const disabled = recorder();
+  drawCube(disabled.ctx, FRONT, SIZE, cubePalette, { disabled: ['front'] });
+  assert.ok(
+    disabled.strokes.some(stroke => stroke.dash.length === 2 && stroke.dash[0] === 3 && stroke.dash[1] === 2),
+    'a disabled face gets a dashed edge',
+  );
+  const faceLabel = disabled.labels.find(entry => entry.text === 'FRONT');
+  assert.equal(faceLabel.fill, cubePalette.textDisabled, 'and disabled ink');
+});
+
+test('the cube palette is read from its dedicated tokens, and a missing token is not guessed', () => {
+  const tokens = {
+    '--cube-face': ' #edf2f8 ', '--cube-face-top': '#ffffff', '--cube-face-side': '#b9c5d6',
+    '--cube-face-hover': '#cfe3fb', '--cube-bevel': 'rgba(255,255,255,.78)',
+    '--cube-edge': '#2d3847', '--cube-text': '#1f2935', '--cube-text-disabled': '#6c7787',
+    '--accent': '#4a9eff', '--cube-compass': '#b7c2d1', '--cube-compass-label': '#dbe3ee',
+  };
+  const read = readCubePalette(token => tokens[token] ?? '');
+  assert.equal(read.face, '#edf2f8', 'token values are trimmed');
+  assert.equal(read.faceTop, '#ffffff');
+  assert.equal(read.faceSide, '#b9c5d6');
+  assert.equal(read.bevel, 'rgba(255,255,255,.78)');
+  assert.equal(read.edge, '#2d3847');
+  assert.equal(read.textDisabled, '#6c7787');
+  assert.equal(read.accent, '#4a9eff');
+  assert.equal(read.compassLabel, '#dbe3ee');
+  assert.equal(readCubePalette(token => (token === '--cube-compass' ? '' : '#000')), null);
 });

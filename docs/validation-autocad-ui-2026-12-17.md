@@ -87,3 +87,51 @@
   未截图。
 - 视觉对照基于 AutoCAD 布局解剖（`.slim/deepwork/replace-slint-ui/autocad-anatomy.md`），
   未取得许可的 AutoCAD 截图做逐像素 diff；因此“像素级复刻”仍是目标方向，不是像素差结论。
+
+## 4. 第二轮（同日）：ViewCube 立方体/罗盘、浮动 NavBar、InfoCenter 搜索
+
+- **ViewCube（`ViewCube.tsx`、`viewcube-cube.ts`、`viewcube.css`）**：所有应用域改为
+  AutoCAD 2024 风格 ViewCube 立方体（不再按域区分球体/立方体）；按面法向三档明暗着色、
+  圆角/内高光/清晰边线，悬停/聚焦高亮，禁用面虚线；`TOP/FRONT/RIGHT...` 标签居中且随窄面
+  缩字号；新增投影罗盘环（N/E/S/W 从世界坐标轴投影，过度透视缩短时省略）；新增 `:root`
+  与浅色主题 `--cube-*` token。保留标准视图点击、轨道拖拽、Home、隐藏方向按钮、不可用
+  状态、ResizeObserver/主题观察器、无动画循环与无 localStorage 契约。
+- **浮动 NavBar（`style.css`、`NavigationDock.tsx`）**：`.navdock` 从满高不透明右栏改为
+  右上角浮动圆角卡片（`top:14px; right:8px; bottom:auto; max-height:calc(100% - 28px)`，
+  `--chrome-2` 底、完整 1px 边框、6px 圆角、阴影、`overflow:hidden`）；head 固定、rail 为
+  唯一滚动区；`--navrail-w: 56px` 与绝对定位不改，CAD 分区矩形不变；机械域覆盖同步中和
+  新边框/阴影；`navigation-dock.test.ts` 更新为新卡片契约。
+- **欢迎页/命令行（`style.css`、`recent.css`）**：欢迎页改为左侧命令面板 + 右分隔线 +
+  右侧恢复/最近卡片，窄屏单列；最近文件行加图标框与统一悬停/焦点；命令行改为浅渐变凹槽
+  表面、焦点色提示符、内阴影与 `--focus` 环，保持 26px 行高与既有覆盖层锚点。
+- **InfoCenter 命令搜索（`TitleBar.tsx`、`InfoCenter.tsx`、`commands/infocenter.ts`、
+  `infocenter.css`、i18n 中英各 5 键）**：标题栏右上真实搜索命令/别名，复用
+  `filterCommandSuggestions`（历史频率、宿主别名、当前渲染域），下拉列表显示图标/命令/
+  别名目标/本地化标签；支持 ArrowUp/Down、Enter、Escape（阻止冒泡，不误触 CANCEL）、Tab、
+  外部点击/失焦/窗口变化关闭；禁用行给出共享 reasonKey 且不可点击；别名行派发 canonical
+  `target`，仅对启用行调用 `shell.runCommand`；移动布局隐藏（由移动命令栏承担）；搜索
+  弹层绝对定位，打开时标题行仅在 `is-menu-open` 下提升 z-index，不改变 30px 标题行高度。
+- **特性面板清理**：多选计数只在上方上下文条显示一次，下方仅保留“应用到全部 N 个选中
+  对象”提示。
+
+### 第二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；`tsc --noEmit` + 插件 tsconfig + Node 测试 **2649 passed / 0 failed** |
+| `(cd apps/desktop-ui && npm run build)` | exit 0（Vite 产出 `dist`） |
+| `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0（8.67s） |
+| `python3 scripts/check-i18n.py` | exit 0；**4715 keys, 2 catalogs** |
+| `python3 scripts/check-file-size.py` | exit 0；5602 code files ≤1000 lines |
+| `python3 scripts/check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `git diff --check` | 全部 exit 0 |
+
+第二轮项目截图（`scripts/capture-full.sh` 同一实机 Wayland/真实 GPU 链路，浅色主题偏好）：
+
+- `docs/evidence/autocad-ui-2026-12-17/desktop-home.png` 已更新：右上 ViewCube 立方体 +
+  N/E/S/W 罗盘、浮动 NavBar 卡片、标题栏 InfoCenter 搜索框。
+- `docs/evidence/autocad-ui-2026-12-17/infocenter-search.png`：合成输入 `l` 打开 9 条命令
+  结果（LAYCUR/LAYDEL/LAYER…），显示图标、命令名、中文标签与高亮行。
+- `docs/evidence/autocad-ui-2026-12-17/layer-properties-manager.png`、
+  `properties-palette.png` 已按最终构建重抓（图层面板 1 行；特性面板 `SELECTALL` 后
+  13 行、上下文条“已选 4”）。截图仍以 `YACR_PROBE_CAD_SCRIPT_FILE` 合成输入打开面板，
+  不是真实鼠标；暗色主题、真实键鼠与其它载体仍未截图验证。

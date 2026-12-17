@@ -1,0 +1,229 @@
+/* InfoCenter — AutoCAD-style command search in the title row.
+ *
+ * The control sits in the right half of the 30px title row (after the spacer,
+ * before the utility cluster). Its own box is 22px tall inside the row's 4px
+ * vertical padding, so it never changes the title row's height or the CAD
+ * partition rect. The popover is an absolute overlay anchored to this wrapper;
+ * while it is open the title row gains `is-menu-open`, which only adds a
+ * positioned stacking context (z-index 30) so the panel paints above the ribbon
+ * and workspace without lifting the title row into a fixed layer. */
+
+.infocenter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The recessed search field: a quiet well with the magnifier at the left and a
+   clear button at the right only while there is text to clear. */
+.infocenter__field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: clamp(180px, 22vw, 240px);
+  max-width: 100%;
+  height: 22px;
+  padding: 0 3px 0 6px;
+  color: var(--text);
+  background: var(--well);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px 2px rgba(var(--shadow-rgb), .28);
+  transition: border-color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast);
+}
+
+.infocenter__field:hover {
+  background: var(--well-hi);
+}
+
+.infocenter__field:focus-within {
+  background: var(--well);
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 2px rgba(var(--shadow-rgb), .28), 0 0 0 1px var(--focus);
+}
+
+.infocenter__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.infocenter__field:focus-within .infocenter__icon {
+  color: var(--accent-text);
+}
+
+.infocenter__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.infocenter__input::placeholder {
+  color: var(--text-disabled);
+  opacity: 1;
+}
+
+.infocenter__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.infocenter__clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.infocenter__clear:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The results panel. `right: 0` + the viewport-bounded width keeps the right
+   edge on the field and the left edge inside the window on narrow desktops; the
+   panel scrolls internally so it can never grow the title row. */
+.infocenter__panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(60vh, 320px);
+  padding: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--chrome-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 28px rgba(var(--shadow-rgb), .45);
+  animation: infocenter-drop var(--t-fast) both;
+}
+
+@keyframes infocenter-drop {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .infocenter__panel { animation: none; }
+}
+
+.infocenter__empty {
+  padding: 7px 8px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.infocenter__row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.infocenter__row:hover:not(:disabled),
+.infocenter__row.is-active:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.infocenter__row:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.infocenter__row:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.infocenter__row.is-active:disabled {
+  background: var(--pressed);
+}
+
+.infocenter__row-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.infocenter__row.is-supported .infocenter__row-icon,
+.infocenter__row.is-supported .infocenter__id {
+  color: var(--accent-text);
+}
+
+.infocenter__row.is-active:not(:disabled) .infocenter__id {
+  color: var(--text);
+}
+
+.infocenter__id {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.infocenter__target {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.infocenter__label {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.infocenter__row.is-active:not(:disabled) .infocenter__label,
+.infocenter__row.is-active:not(:disabled) .infocenter__target {
+  color: var(--text-dim);
+}
+
+/* Lift the title row above the ribbon and workspace only while the popover is
+   open. No size/offset is added, so the 30px title row and the CAD partition
+   rect are unchanged. */
+.titlebar.is-menu-open {
+  position: relative;
+  z-index: 30;
+}
+
+/* The compact layout hides the search box: the title row keeps only the
+   floating menu trigger, and the command bar already owns the small screen. */
+:root[data-layout="mobile"] .infocenter {
+  display: none;
+}

@@ -1,28 +1,55 @@
-/* ViewCube — the floating sphere orientation control (its own CSS only; the
- * dock frame lives in `style.css` and the compact placement in `mobile.css`).
+/* ViewCube — the floating AutoCAD-style orientation cube with compass (its own
+ * CSS only; the dock frame lives in `style.css` and the compact placement in
+ * `mobile.css`).
  *
  * It is **not** part of the navigation rail: `.viewball-layer` is an absolute
  * overlay inside `.workspace__canvas`, pointer-transparent everywhere outside the
  * control, at `z-index: 6` — above the CAD carriers and the dock (`5`), below the
- * floating palettes (`10`) and the notice layers. On the desktop the ball sits
+ * floating palettes (`10`) and the notice layers. On the desktop the cube sits
  * at the drawing's top-right, offset left of the 56px rail
  * (`right: calc(var(--navrail-w) + 14px)`); the rail keeps its width and its
  * other buttons. The compact layout keeps the same corner and the same idea —
- * the ball sits left of the dock **card** — with the offset recomputed for the
+ * the cube sits left of the dock **card** — with the offset recomputed for the
  * card's 8px inset and frame (`mobile.css`); the top-left corner belongs to the
  * floating menu button there.
  *
- * Geometry: a square canvas whose size is owned by `--viewball-size` (112px).
- * `cad/viewcube-canvas.ts` draws an opaque sphere that fills 92 % of that box
- * (≈ 103px visible diameter) and fits every cap inside it. The canvas is clipped
- * to a circle, so the transparent corners never block the drawing and the
- * painted sphere never spills. The device-pixel transform is the component's;
- * this file only fixes the box.
+ * Geometry: a square canvas whose size is owned by `--viewball-size` (128px).
+ * `cad/viewcube-canvas.ts` draws the cube faces and the decorative compass ring
+ * inside that box; the canvas is clipped to a circle so the transparent corners
+ * never block the drawing and the painted compass never spills. The
+ * device-pixel transform is the component's; this file only fixes the box.
  *
- * Colour is drawn from the shared tokens by the canvas (`--ball-*`, `--line-soft`,
- * `--text`, `--text-disabled`, `--accent`, `--hover`), so a theme switch re-reads
- * them instead of leaving stale fills. Nothing here paints the sphere.
+ * Colour is drawn from the cube tokens below by the canvas (`--cube-*`,
+ * `--accent`), so a theme switch re-reads them instead of leaving stale fills.
+ * Nothing here paints the cube. The legacy `--ball-*` tokens in `style.css`
+ * stay for the unused sphere helpers/tests.
  */
+:root {
+  --cube-face: #edf2f8;
+  --cube-face-top: #ffffff;
+  --cube-face-side: #b9c5d6;
+  --cube-face-hover: #cfe3fb;
+  --cube-bevel: rgba(255, 255, 255, .78);
+  --cube-edge: #2d3847;
+  --cube-text: #1f2935;
+  --cube-text-disabled: #6c7787;
+  --cube-compass: #b7c2d1;
+  --cube-compass-label: #dbe3ee;
+}
+
+:root[data-theme="light"] {
+  --cube-face: #f6f9fd;
+  --cube-face-top: #ffffff;
+  --cube-face-side: #cfd9e6;
+  --cube-face-hover: #d8e8fb;
+  --cube-bevel: rgba(255, 255, 255, .9);
+  --cube-edge: #5b6879;
+  --cube-text: #1b2532;
+  --cube-text-disabled: #8b95a4;
+  --cube-compass: #8492a5;
+  --cube-compass-label: #4a5666;
+}
+
 .viewball-layer {
   position: absolute;
   inset: 0;
@@ -32,7 +59,7 @@
 }
 
 .viewcube {
-  --viewball-size: 112px;
+  --viewball-size: 128px;
   position: absolute;
   top: 14px;
   right: calc(var(--navrail-w) + 14px);
@@ -41,14 +68,14 @@
   align-items: flex-end;
   gap: 3px;
   width: var(--viewball-size);
-  /* Only the ball and Home take input; the rest of the layer lets the drawing
-     through. */
+  /* Only the cube canvas and Home take input; the rest of the layer lets the
+     drawing through. */
   pointer-events: none;
 }
 
-/* Exactly the ball box. The drop shadow lives on the stage, not the canvas: a
- * CSS filter is clipped by the element's own `clip-path`, while this wrapper's
- * content (the clipped circle) still casts the floating shadow. */
+/* Exactly the cube+compass box. The drop shadow lives on the stage, not the
+ * canvas: a CSS filter is clipped by the element's own `clip-path`, while this
+ * wrapper's content (the clipped circle) still casts the floating shadow. */
 .viewcube__stage {
   position: relative;
   flex: none;
@@ -62,34 +89,22 @@
   height: 100%;
   aspect-ratio: 1;
   display: block;
-  /* The sphere is the pointer surface: no scrolling, no double-tap zoom, no
+  /* The cube is the pointer surface: no scrolling, no double-tap zoom, no
    * text selection while dragging an orbit. `clip-path` matches the painted
-   * sphere (47 % > its 46 % radius) so the transparent corners never intercept
-   * clicks meant for the drawing. */
+   * compass silhouette (47 % > its 44 % ring radius) so the transparent corners
+   * never intercept clicks meant for the drawing. */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  cursor: pointer;
+  cursor: grab;
   pointer-events: auto;
   clip-path: circle(47%);
   border-radius: 50%;
 }
 
-/* Home/isometric target at the card's bottom-right, below the sphere (never over
- * a cap). A real button, 24px on the desktop; the compact stylesheet grows it to
- * the 44px touch minimum. */
-/* The mechanical profile paints SolidWorks' cube instead of the ball. The
-   square canvas is only clipped near its corners so the cube's projected
-   corners are never cut; the remaining transparent margin still gets pointer
-   input (the cube is the larger target). */
-.viewcube[data-shape="cube"] { --viewball-size: 128px; }
-
-.viewcube[data-shape="cube"] .viewcube__canvas {
-  clip-path: inset(4% round 8px);
-  border-radius: 0;
-  cursor: grab;
-}
-
+/* Home/isometric target at the card's bottom-right, below the cube (never over
+ * a face). A real button, 24px on the desktop; the compact stylesheet grows it
+ * to the 44px touch minimum. */
 .viewcube__home {
   display: grid;
   place-items: center;
@@ -112,7 +127,7 @@
 
 /* The two honest states: no authoritative camera basis, and a canvas that could
  * not get a 2D context (or a theme whose tokens are missing). Both are a static
- * dashed circle with the explicit sentence as title/accessible name — never a
+ * dashed frame with the explicit sentence as title/accessible name — never a
  * blank box and never a guessed orientation. */
 .viewcube--unavailable {
   top: 14px;

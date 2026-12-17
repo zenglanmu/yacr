@@ -248,7 +248,7 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
 
   // The strip names the current selection without inventing a type: the view
   // already chose the host's `type` row, the multi count, or `null` for empty.
-  const contextLabel = view.contextLabel ?? t('properties.empty');
+  const contextLabel = view.contextLabel ?? view.countLabel ?? t('properties.empty');
 
   return (
     <section
@@ -287,7 +287,8 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
           <>
             {view.kind === 'multi' ? (
               <div className="properties__multi">
-                <p className="properties__count">{view.countLabel}</p>
+                {/* The context strip already names the count (AutoCAD's combo);
+                    this band carries only the write-scope note below it. */}
                 {view.mixedHelp ? <p className="properties__hint">{view.mixedHelp}</p> : null}
               </div>
             ) : null}
