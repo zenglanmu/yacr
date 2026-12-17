@@ -1661,3 +1661,38 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 `MLEADERALIGN`/`MLEADEREDIT`/`MLEADERCOLLECT`（宿主具名拒绝）按钮；截图与端到端为合成 DOM
 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland
 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 42. 第四十轮（2026-12-18）：Ribbon 入口补全（Drawing Properties / Named Views）
+
+- **File 实用工具面板新增 Drawing Properties 按钮**：
+  - `ribbon/panel-items.ts` 的 `FILE_UTILITIES_PANEL` 在 `recover` 后新增
+    `{ id:'DWGPROPS', labelKey:'drawing_properties.title', icon:'properties', command:'DWGPROPS',
+    hintKey:'drawing_properties.hint' }`；裸 `DWGPROPS` 经 chrome-local selector 打开共享图形特性
+    对话框（文字键全部复用既有 `drawing_properties.*`，无新增 i18n key）。
+  - 更新 `audit-command.test.ts`、`bim-domain.test.ts`、`mechanical-domain.test.ts`、
+    `mobile-layout.test.ts` 的 File 实用工具项清单断言。
+- **View 页签 View state 面板新增 Named Views 按钮**：
+  - `VIEW_STATE_PANEL` 在 `REGENALL` 与 `VIEWBACK` 间新增
+    `{ id:'VIEW', labelKey:'draw.kind.view', icon:'view', command:'VIEW',
+    hintKey:'named_views.hint' }`；点击经裸 `VIEW` selector 打开共享命名视图对话框。
+  - `view-batch.test.ts` 更新面板项列表，并将 `VIEW` 从“无按钮的参数选择器”清单移除
+    （`VIEWGO`/`VPOINT` 仍无按钮）。
+- 实机截图：`ribbon-drawing-properties-{dark,light}.png`（File 实用工具面板含 Drawing Properties
+  按钮并打开“图形特性”对话框）、`ribbon-named-views-{dark,light}.png`（View 页签 View state
+  面板含 Named Views 按钮并打开“命名视图”对话框）。端到端 `ribbon-dialog-entries-execution.json`：
+  两按钮均找到、点击后对应对话框打开（`title` 为“图形特性”/“命名视图”）、`error=null`。
+
+### 第四十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2766 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Ribbon 对话框入口端到端检查（`ribbon-dialog-entries-execution.json`） | 两按钮打开各自对话框、`error=null` |
+| `check-i18n.py`（**4886 keys**）/ `check-file-size.py`（**5682 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：两个按钮只挂接既有真实对话框 selector（不新增伪造功能）；截图与端到端为合成 DOM 事件经
+真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理
+输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

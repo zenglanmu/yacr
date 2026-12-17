@@ -76,6 +76,7 @@ export const FILE_UTILITIES_PANEL = panel('utilities', 'ribbon.panel.utilities',
   { id: 'diagnostics', labelKey: 'diagnostics.title', icon: 'diagnostics', action: 'diagnostics' },
   { id: 'audit', labelKey: 'audit.title', icon: 'audit', command: 'AUDIT' },
   { id: 'recover', labelKey: 'draw.kind.recover', icon: 'recover', command: 'RECOVER' },
+  { id: 'DWGPROPS', labelKey: 'drawing_properties.title', icon: 'properties', command: 'DWGPROPS', hintKey: 'drawing_properties.hint' },
   {
     id: 'clean',
     labelKey: 'status.clean_screen',
@@ -293,6 +294,7 @@ export const VIEW_STATE_PANEL = panel('viewstate', 'ribbon.panel.viewstate', [
   { id: 'REDRAWALL', labelKey: 'draw.kind.redrawall', icon: 'view', command: 'REDRAWALL', hintKey: 'draw.kind.redrawall.hint' },
   { id: 'REGEN', labelKey: 'draw.kind.regen', icon: 'view', command: 'REGEN', hintKey: 'draw.kind.regen.hint' },
   { id: 'REGENALL', labelKey: 'draw.kind.regenall', icon: 'view', command: 'REGENALL', hintKey: 'draw.kind.regenall.hint' },
+  { id: 'VIEW', labelKey: 'draw.kind.view', icon: 'view', command: 'VIEW', hintKey: 'named_views.hint' },
   { id: 'VIEWBACK', labelKey: 'draw.kind.viewback', icon: 'zoomPrevious', command: 'VIEWBACK', hintKey: 'draw.kind.viewback.hint' },
   { id: 'VIEWFORWARD', labelKey: 'draw.kind.viewforward', icon: 'view', command: 'VIEWFORWARD', hintKey: 'draw.kind.viewforward.hint' },
 ]);

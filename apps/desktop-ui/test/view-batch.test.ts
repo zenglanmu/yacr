@@ -62,7 +62,7 @@ test('the View tab exposes only payload-free refresh and stack buttons', () => {
   assert.ok(panel, 'the View tab must carry the view-state panel');
   assert.deepEqual(
     panel.items.map(item => item.id),
-    ['REDRAW', 'REDRAWALL', 'REGEN', 'REGENALL', 'VIEWBACK', 'VIEWFORWARD'],
+    ['REDRAW', 'REDRAWALL', 'REGEN', 'REGENALL', 'VIEW', 'VIEWBACK', 'VIEWFORWARD'],
   );
   for (const item of panel.items) {
     assert.equal(item.action, undefined, `${item.id} reaches the router`);
@@ -70,9 +70,10 @@ test('the View tab exposes only payload-free refresh and stack buttons', () => {
     assert.equal(typeof item.hintKey, 'string', `${item.id} states its limit`);
   }
   // The argument-taking selectors intentionally have no button: a click cannot
-  // invent a view name or a direction.
+  // invent a view name or a direction. VIEW is the dialog selector (the bare
+  // word opens Named Views), so it is the one entry with a button.
   const ids = tab.panels.flatMap(entry => entry.items.map(item => item.id));
-  for (const typed of ['VIEW', 'VIEWGO', 'VPOINT']) {
+  for (const typed of ['VIEWGO', 'VPOINT']) {
     assert.equal(ids.includes(typed), false, `${typed} has no button`);
   }
 });
