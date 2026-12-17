@@ -42,6 +42,7 @@ import { isNamedViewsDialogCommand } from '../cad/named-views.ts';
 import { isQuickSelectDialogCommand } from '../properties/quick-select.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
+import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
 import { isResourcesCommand } from '../references/references.ts';
 import { isFontsCommand } from '../fonts/fonts.ts';
@@ -100,6 +101,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'quickSelect' }
   | { readonly kind: 'drawingProperties' }
   | { readonly kind: 'imageAdjust' }
+  | { readonly kind: 'layerWalk' }
   /** Open the domain switcher (`domain: null`) or apply one domain. */
   | { readonly kind: 'domain'; readonly domain: DomainId | null }
   /** A typed `DOMAIN <token>` this build does not know; `token` is verbatim. */
@@ -227,6 +229,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isQuickSelectDialogCommand(text)) return { kind: 'quickSelect' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
+  if (isLayerWalkDialogCommand(text)) return { kind: 'layerWalk' };
   if (isDSettingsCommand(text)) return { kind: 'options', tab: 'drafting' };
   if (isCommandLineCommand(text)) return { kind: 'commandLine', value: true };
   if (isCommandLineHideCommand(text)) return { kind: 'commandLine', value: false };
@@ -326,6 +329,8 @@ export interface LocalSelectorHost {
   readonly openDrawingProperties: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
+  /** Open the Layer Walk dialog (bare `LAYWALK`). */
+  readonly openLayerWalk: () => void;
   readonly openResources: () => void;
   readonly openProperties: () => void;
   /** Open the layers palette and take the keyboard (a repeat `LAYER` re-reads). */
@@ -403,6 +408,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openQuickSelect,
     openDrawingProperties,
     openImageAdjust,
+    openLayerWalk,
     openResources,
     openProperties,
     openLayers,
@@ -457,6 +463,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'quickSelect': openQuickSelect(); break;
       case 'drawingProperties': openDrawingProperties(); break;
       case 'imageAdjust': openImageAdjust(); break;
+      case 'layerWalk': openLayerWalk(); break;
       case 'domain': {
         // Bare `DOMAIN` opens the one switcher surface; a token writes the
         // document (when one is open) or previews the profile with no document.

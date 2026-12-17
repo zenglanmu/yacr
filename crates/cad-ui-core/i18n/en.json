@@ -4898,5 +4898,18 @@
   "image_adjust.field.brightness": "Brightness",
   "image_adjust.field.contrast": "Contrast",
   "image_adjust.field.fade": "Fade",
-  "image_adjust.error.failed": "IMAGEADJUST failed: {reason}"
+  "image_adjust.error.failed": "IMAGEADJUST failed: {reason}",
+  "layer_walk.title": "Layer Walk",
+  "layer_walk.hint": "Check the layers to keep visible. Apply runs LAYWALK and hides the rest with session overrides; the current layer always stays visible. Restore clears every temporary override.",
+  "layer_walk.current_layer": "Current layer: {name}",
+  "layer_walk.override_count": "Temporary overrides: {count}",
+  "layer_walk.hidden": "Hidden",
+  "layer_walk.select_all": "Select All",
+  "layer_walk.clear_all": "Clear All",
+  "layer_walk.apply": "Apply",
+  "layer_walk.restore": "Restore All",
+  "layer_walk.error.none": "Select at least one layer to keep visible.",
+  "layer_walk.error.name": "A layer name cannot contain commas or control characters in LAYWALK.",
+  "layer_walk.error.failed": "Layer Walk failed: {reason}",
+  "draw.kind.laywalk.hint": "Opens the Layer Walk dialog; LAYWALK <name>[,<name>...] shows only the named layers plus the current layer (session overrides only; LAYUNISO/RESTORELAYERS clears it)."
 }

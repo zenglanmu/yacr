@@ -40,6 +40,8 @@ export interface ChromeSurfaceState {
   readonly drawingProperties: boolean;
   /** The Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly imageAdjust: boolean;
+  /** The Layer Walk dialog (bare `LAYWALK`). */
+  readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -76,6 +78,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   quickSelect: false,
   drawingProperties: false,
   imageAdjust: false,
+  layerWalk: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -193,6 +196,17 @@ export function openImageAdjust(): void {
 export function closeImageAdjust(): void {
   if (!state.imageAdjust) return;
   publish({ ...state, imageAdjust: false });
+}
+
+/** Open the Layer Walk dialog, closing other chrome floats. */
+export function openLayerWalk(): void {
+  publish({ ...CLOSED, layerWalk: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Layer Walk dialog; already closed is a success. */
+export function closeLayerWalk(): void {
+  if (!state.layerWalk) return;
+  publish({ ...state, layerWalk: false });
 }
 
 /** Close the Find and Replace Text dialog; already closed is a success. */

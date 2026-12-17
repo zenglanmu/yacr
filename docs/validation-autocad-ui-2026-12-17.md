@@ -1765,3 +1765,49 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 禁用确定。截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考
 截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
 **NOT VERIFIED**。
+
+## 44. 第四十二轮（2026-12-18）：Layer Walk（图层漫游）对话框
+
+- **裸 `LAYWALK` 打开 AutoCAD 风格图层漫游对话框**：
+  - 新增 `layers/layer-walk.ts`：`isLayerWalkDialogCommand` 只认裸词 `LAYWALK`；
+    `layerWalkInitialSelection` 以当前有效可见图层 + 当前图层作为初始保留集；
+    `layerWalkSelectedNames` 按图层表顺序取选中名；`layerWalkCommand` 生成
+    `LAYWALK <name>[,<name>...]` 并拒绝空列表/逗号/控制字符；
+    `LAYER_WALK_RESTORE_COMMAND = 'LAYUNISO'` 清除全部临时覆盖。
+  - 新增 `components/LayerWalkDialog.tsx` + `layer-walk.css`：模态对话框经
+    `sharedLayersStore`（`cad_layers`）列出图层，带搜索、全选/清除其他（当前图层始终
+    锁定勾选并标“当前”）、图层色块、隐藏/临时覆盖徽标、临时覆盖计数、重置恢复、关闭、
+    应用；应用/恢复后按层存储的两帧窗口重新读取，保证界面显示宿主的新状态。
+  - `commands/local-selectors.ts` 增加 `layerWalk` chrome-local 选择器（带参数的
+    `LAYWALK WALLS,DIMS` 仍走参数命令与宿主）；`chrome/surfaces.ts` 增加
+    `openLayerWalk`/`closeLayerWalk`，`App.tsx`/`ChromeSurfaces.tsx` 接线。
+  - `draw.kind.laywalk.hint` 中英同步说明双击/点击按钮打开对话框及代码参数形式；新增中英各
+    13 个 `layer_walk.*` key，共 **4913 keys**。
+- **测试**：新增 `test/layer-walk.test.ts`（4 项）：裸/带参数选择器与语法、初始保留集、
+  `LAYWALK`/`LAYUNISO` 构建与拒绝、共享表面挂载与文案键。
+- **实机证据**：
+  - `layer-walk-{dark,light}.png`：`--open fixtures/dxf/qcad-examples/example01.dxf` 后经
+    命令输入裸 `LAYWALK` 打开对话框；取消勾选 `contour` 并应用后，对话框显示“临时覆盖: 2”、
+    `contour`/`construction` 带“隐藏/临时”徽标，当前图层 `0` 保持勾选与“当前”徽标；
+    `layer-walk-execution.json`：`layerCount=8`、`overriddenAfter=2`、
+    `hiddenAfter=[\"contour\",\"construction\"]`、`activeVisible=true`、`error=null`。
+  - `layer-walk-restore-execution.json`：同一路径点击“全部恢复”后 `overriddenAfterRestore=0`，
+    仅数据库隐藏图层 `construction` 仍隐藏，对话框保持打开，`error=null`。
+
+### 第四十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2777 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1125 passed / 1 ignored** |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 图层漫游应用 / 全部恢复（两份 execution JSON） | 均通过，`error=null` |
+| `check-i18n.py`（**4913 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：图层漫游行只更改会话临时覆盖（不写图层表/不产生撤销步骤，与宿主 `LAYWALK` 一致）；
+不提供 `LAYWALK` 的 AutoCAD 附加选项（如图层选择集持久化）。截图为合成 DOM 事件经真实
+WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
+与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

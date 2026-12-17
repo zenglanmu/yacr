@@ -4898,5 +4898,18 @@
   "image_adjust.field.brightness": "亮度",
   "image_adjust.field.contrast": "对比度",
   "image_adjust.field.fade": "淡出",
-  "image_adjust.error.failed": "IMAGEADJUST 失败：{reason}"
+  "image_adjust.error.failed": "IMAGEADJUST 失败：{reason}",
+  "layer_walk.title": "图层漫游",
+  "layer_walk.hint": "勾选要保持可见的图层。应用会执行 LAYWALK 并以临时覆盖隐藏其余图层；当前图层始终保持可见。恢复会清除全部临时覆盖。",
+  "layer_walk.current_layer": "当前图层：{name}",
+  "layer_walk.override_count": "临时覆盖：{count}",
+  "layer_walk.hidden": "隐藏",
+  "layer_walk.select_all": "全选",
+  "layer_walk.clear_all": "全部清除",
+  "layer_walk.apply": "应用",
+  "layer_walk.restore": "全部恢复",
+  "layer_walk.error.none": "请至少选择一个要保持可见的图层。",
+  "layer_walk.error.name": "LAYWALK 中图层名不能包含逗号或控制字符。",
+  "layer_walk.error.failed": "图层漫游失败：{reason}",
+  "draw.kind.laywalk.hint": "打开图层漫游对话框；LAYWALK <名称>[,<名称>...] 只显示指定图层与当前图层（仅会话覆盖；LAYUNISO/RESTORELAYERS 清除）。"
 }
