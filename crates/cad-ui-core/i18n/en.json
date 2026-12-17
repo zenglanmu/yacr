@@ -4770,5 +4770,8 @@
   "view.gallery.visual_styles.xray": "X-Ray",
   "view.gallery.visual_styles.pending": "{style} is not implemented in this build: only Wireframe and Shaded are available.",
   "options.tab.modified": "Has unapplied changes",
-  "options.tab.modified_aria": "{tab} (has unapplied changes)"
+  "options.tab.modified_aria": "{tab} (has unapplied changes)",
+  "ribbon.contextual.hatch": "Hatch Editor",
+  "ribbon.panel.hatch_pattern": "Pattern",
+  "ribbon.panel.hatch_boundary": "Boundary"
 }

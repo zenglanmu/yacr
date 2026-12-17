@@ -85,7 +85,8 @@ test('Ribbon appends the contextual tab at the tail, styles it and restores the 
   const ribbon = await readModule('components/Ribbon.tsx');
   assert.ok(ribbon.includes("from '../ribbon/contextual-text.ts'"));
   assert.ok(ribbon.includes('contextualTextTab(shell.status?.selection)'));
-  assert.ok(ribbon.includes('[...RIBBON_TABS, CONTEXTUAL_TEXT_TAB]'));
+  assert.ok(ribbon.includes('[...RIBBON_TABS, contextualTab]'), 'the selected contextual tab is appended at the tail');
+  assert.ok(ribbon.includes('contextualHatchTab(shell.status?.selection)'), 'the hatch family shares the one contextual slot');
   assert.ok(ribbon.includes('tabs={tabs}'), 'the collapsed menu bar sees the same tabs');
   assert.ok(ribbon.includes('{tabs.map(entry => ('), 'the strip renders the computed tab list');
   assert.ok(ribbon.includes("entry.contextual ? 'is-contextual' : ''"));

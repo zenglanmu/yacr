@@ -36,11 +36,8 @@ import type { ShellValue } from '../context.ts';
 import type { RibbonItem, RibbonPanel } from '../ribbon/ribbon-model.ts';
 import type { Translator } from '../i18n.ts';
 import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitle, RIBBON_TABS, ribbonTab, tabLabel } from '../ribbon/ribbon-model.ts';
-import {
-  CONTEXTUAL_TEXT_TAB,
-  CONTEXTUAL_TEXT_TAB_ID,
-  contextualTextTab,
-} from '../ribbon/contextual-text.ts';
+import { contextualTextTab } from '../ribbon/contextual-text.ts';
+import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
 import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
 import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
@@ -430,31 +427,35 @@ export function Ribbon() {
   // without any `:has()` on the region.
   const [menubarOpen, setMenubarOpen] = useState(false);
   const panelsRef = useRef<HTMLDivElement | null>(null);
-  const contextual = contextualTextTab(shell.status?.selection) !== null;
+  const textContextual = contextualTextTab(shell.status?.selection);
+  const hatchContextual = textContextual === null ? contextualHatchTab(shell.status?.selection) : null;
+  const contextualTab = textContextual ?? hatchContextual;
+  const contextualId = contextualTab?.id ?? null;
   const tabs = useMemo(
-    () => (contextual ? [...RIBBON_TABS, CONTEXTUAL_TEXT_TAB] : RIBBON_TABS),
-    [contextual],
+    () => (contextualTab ? [...RIBBON_TABS, contextualTab] : RIBBON_TABS),
+    [contextualTab],
   );
   const tab = ribbonTab(shell.ribbonTab, tabs);
-  const wasContextual = useRef(false);
+  const wasContextual = useRef<string | null>(null);
   const lastPermanentTab = useRef('home');
-  // Remember the permanent tab the reader was on so the contextual tab can
-  // hand the strip back when the text selection ends. A manual tab switch while
-  // the contextual tab is visible is left alone (AutoCAD lets you leave it).
+  // Remember the permanent tab the reader was on so a contextual tab can hand
+  // the strip back when the selection ends. A manual tab switch while a
+  // contextual tab is visible is left alone (AutoCAD lets you leave it).
   useEffect(() => {
-    if (shell.ribbonTab !== CONTEXTUAL_TEXT_TAB_ID) lastPermanentTab.current = shell.ribbonTab;
-  }, [shell.ribbonTab]);
-  // Selection-time contextual tab: appear with a text selection, select itself
-  // once, and fall back to the previous permanent tab when the selection ends.
+    if (shell.ribbonTab !== contextualId) lastPermanentTab.current = shell.ribbonTab;
+  }, [contextualId, shell.ribbonTab]);
+  // Selection-time contextual tab (Text Editor or Hatch Editor): appear with a
+  // matching selection, select itself once, and fall back to the previous
+  // permanent tab when the selection ends or changes family.
   useEffect(() => {
-    if (contextual && !wasContextual.current && shell.ribbonTab !== CONTEXTUAL_TEXT_TAB_ID) {
-      shell.setRibbonTab(CONTEXTUAL_TEXT_TAB_ID);
-    } else if (!contextual && wasContextual.current && shell.ribbonTab === CONTEXTUAL_TEXT_TAB_ID) {
+    if (contextualId !== null && shell.ribbonTab !== contextualId) {
+      shell.setRibbonTab(contextualId);
+    } else if (contextualId === null && wasContextual.current !== null && shell.ribbonTab === wasContextual.current) {
       const previous = lastPermanentTab.current;
-      shell.setRibbonTab(previous === CONTEXTUAL_TEXT_TAB_ID ? 'home' : previous);
+      shell.setRibbonTab(previous === wasContextual.current || !previous ? 'home' : previous);
     }
-    wasContextual.current = contextual;
-  }, [contextual, shell.ribbonTab, shell.setRibbonTab]);
+    wasContextual.current = contextualId;
+  }, [contextualId, shell.ribbonTab, shell.setRibbonTab]);
   // A tab switch or a language switch renders different panel widths, so both
   // re-measure (and re-home) the strip.
   const overflow = useRibbonOverflow(panelsRef, `${shell.ribbonTab}/${locale}`);

@@ -4770,5 +4770,8 @@
   "view.gallery.visual_styles.xray": "X 射线",
   "view.gallery.visual_styles.pending": "本构建未实现“{style}”：仅支持“线框”和“着色”。",
   "options.tab.modified": "有未应用的更改",
-  "options.tab.modified_aria": "{tab}（有未应用的更改）"
+  "options.tab.modified_aria": "{tab}（有未应用的更改）",
+  "ribbon.contextual.hatch": "图案填充编辑器",
+  "ribbon.panel.hatch_pattern": "图案",
+  "ribbon.panel.hatch_boundary": "边界"
 }

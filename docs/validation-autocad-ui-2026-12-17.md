@@ -565,3 +565,44 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：参考对照模式仅以合成帧自测，**许可 AutoCAD 截图对照 NOT RUN**；Wayland 原生输入
 尝试因合成器协议/权限受阻，**NOT VERIFIED**；OS 探针仍为 Xvfb + X11 XTEST 虚拟显示输入；
 物理键鼠与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 13. 第十一轮（同日）：Hatch Editor 上下文选项卡
+
+- **上下文 Hatch Editor 选项卡**：新增 `apps/desktop-ui/src/ribbon/contextual-hatch.ts`：
+  - `hatchSelectionType(selection)` / `contextualHatchTab(selection)` 只在非空、单一未混合
+    `type` 行为 `AcDbHatch`（大小写不敏感）时打开；缺失/混合/空/其它类型不猜测。
+  - `CONTEXTUAL_HATCH_TAB` 为冻结的 `contextual: true` 尾随选项卡（不在 `RIBBON_TABS` 中），
+    三个面板：Pattern（`HATCHEDIT` 大按钮 + 既有 SOLID/GRADIENT 变体、`HATCHTOBACK`）、
+    Boundary（`HATCHGENERATEBOUNDARY`、`HATCHSETBOUNDARY`）、Properties（`PROPERTIES`
+    shell action）。全部条目都是已有真实命令/shell action，无 `pendingKey`/假按钮；裸
+    `HATCHEDIT` 仍保持既有 `hatchedit.needs_option` 明确拒绝，不伪造编辑对话框。
+  - `Ribbon.tsx` 将原 Text Editor 专用逻辑泛化为**单一上下文槽**：`textContextual ??
+    hatchContextual` 计算 `contextualTab/contextualId`，动态追加到 `RIBBON_TABS` 尾部，
+    自动选中并在选区结束/切换家族时恢复上一个永久页签；手动切走仍保留（AutoCAD 行为）。
+  - 中英各新增 3 keys（共 **4775**）：`ribbon.contextual.hatch`、
+    `ribbon.panel.hatch_pattern`、`ribbon.panel.hatch_boundary`。新增
+    `contextual-hatch.test.ts`（3 项），更新 `contextual-ribbon.test.ts` 的通用尾随槽断言。
+  - 本轮未新增 Hatch Editor 实机截图：脚本化创建 HATCH 选区时 `HATCH` 工具仍需确认
+    边界捕获，未在截图中展示；该页签由纯检测测试、词表/目录测试与 Ribbon 源码契约覆盖。
+- **前端完整验证**：`(cd apps/desktop-ui && npx tsc --noEmit && npm test)` →
+  **2706 passed / 0 failed**；`npm run build` / `cargo build --locked -p app-linux --bin yacr
+  --features tauri/custom-protocol` exit 0；DOM 探针暗/浅均 **19/19**；OS 探针暗/浅均
+  **9/9**（运行前后 `xvfb_left=0`/`ydotool_left=0`）。
+
+### 第十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2706 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| `cargo test -p cad-ui-core --lib --locked` | **1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | **566 passed** |
+| `cargo test -p app-linux --lib --locked` | **221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `check-i18n.py`（**4775 keys**）/ `check-file-size.py`（**5637 files**）/ naming / test-check-file-naming / architecture / command-docs / test-check-command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` / `node --check`（4 脚本） | 全部通过 |
+
+边界：Hatch Editor 页签仅按宿主 `type` 行检测，未实机截图；许可 AutoCAD 截图对照仍
+**NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
+**NOT VERIFIED**。
