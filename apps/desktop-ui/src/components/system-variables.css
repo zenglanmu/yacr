@@ -119,6 +119,16 @@
   border-color: var(--focus);
   box-shadow: 0 0 0 1px var(--focus);
 }
+.sysvar__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: pointer;
+}
+.sysvar__check input { margin: 0; accent-color: var(--accent); }
 .sysvar__list {
   display: flex;
   flex-direction: column;

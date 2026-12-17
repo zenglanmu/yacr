@@ -1720,7 +1720,7 @@
   "draw.kind.revcloudproperties": "修订云线特性（REVCLOUDPROPERTIES）",
   "draw.kind.revcloudproperties.hint": "REVCLOUDPROPERTIES 报告会话弧长令牌（默认 15）；REVCLOUDPROPERTIES <length> 写入该令牌，REVCLOUD 会消费它（显式 ARC <n> 优先）。",
   "draw.kind.sysvarmonitor": "系统变量监视（SYSVARMONITOR）",
-  "draw.kind.sysvarmonitor.hint": "键入式监视器：ADD/REMOVE 已建模系统变量，或 LIST 列出被监视值。仅会话状态、永不持久化、没有后台通知，仅在被查询时检测变化。",
+  "draw.kind.sysvarmonitor.hint": "打开系统变量监视界面，显示仅会话级的监视集合；键入式 SYSVARMONITOR ADD/REMOVE/LIST 仍可用，永不持久化、没有后台通知，仅在被查询时检测变化。",
   "draw.kind.sysvdlg": "系统变量（SYSVDLG）",
   "draw.kind.sysvdlg.hint": "打开系统变量对话框，浏览 17 个已建模 SETVAR 变量；SYSVDLG <名称> <值> 通过宿主设置器应用，SAVE/RESTORE 仍为键入式 .json 命令（从不支持 .svf），此集合之外的变量未实现。",
   "draw.kind.vtoptions": "视图过渡选项（VTOPTIONS）",
@@ -5299,5 +5299,9 @@
   "point_style.error.size_required": "请输入大小。",
   "point_style.error.size_number": "大小请输入普通正小数，例如 2.5。",
   "point_style.error.size_positive": "大小必须大于零。",
-  "point_style.error.failed": "PTYPE 命令失败：{reason}"
+  "point_style.error.failed": "PTYPE 命令失败：{reason}",
+  "system_variable_monitor.title": "系统变量监视",
+  "system_variable_monitor.hint": "显示仅会话级的 SYSVARMONITOR 监视列表。默认只列出被监视变量；取消勾选“仅监视”可查看其它变量。仅当查询 SYSVARMONITOR LIST 时检测变化；从不后台通知，也不持久化。",
+  "system_variable_monitor.no_watched": "当前没有监视任何变量。可使用 SYSVDLG 或 SYSVARMONITOR ADD <名称> 添加监视。",
+  "system_variables.watched_only": "仅监视"
 }

@@ -15,11 +15,23 @@ export function isSystemVariablesDialogCommand(text: unknown): boolean {
   return String(text ?? '').trim().toUpperCase() === 'SYSVDLG';
 }
 
+/** Whether typed text is the bare `SYSVARMONITOR` monitor-dialog selector. */
+export function isSystemVariableMonitorDialogCommand(text: unknown): boolean {
+  return String(text ?? '').trim().toUpperCase() === 'SYSVARMONITOR';
+}
+
 /** The modelled system-variable rows, tolerating an older host's omission. */
 export function systemVariableRows(
   status: Partial<CadStatus> | null | undefined,
 ): readonly CadSystemVariableStatus[] {
   return Array.isArray(status?.systemVariables) ? status.systemVariables : [];
+}
+
+/** The watched rows only (the monitor's default scope). */
+export function watchedSystemVariableRows(
+  rows: readonly CadSystemVariableStatus[],
+): readonly CadSystemVariableStatus[] {
+  return rows.filter(row => row.watched);
 }
 
 /** Case-insensitive local filter over name, kind, value and absent reason. */

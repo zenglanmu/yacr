@@ -62,6 +62,8 @@ export interface ChromeSurfaceState {
   readonly systemVariables: boolean;
   /** The Point Style dialog (bare PTYPE). */
   readonly pointStyle: boolean;
+  /** The System Variable Monitor surface (bare SYSVARMONITOR). */
+  readonly systemVariableMonitor: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -111,6 +113,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   aliasEditor: false,
   systemVariables: false,
   pointStyle: false,
+  systemVariableMonitor: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -350,6 +353,17 @@ export function openPointStyleDialog(): void {
 export function closePointStyleDialog(): void {
   if (!state.pointStyle) return;
   publish({ ...state, pointStyle: false });
+}
+
+/** Open the System Variable Monitor surface, closing other chrome floats. */
+export function openSystemVariableMonitor(): void {
+  publish({ ...CLOSED, systemVariableMonitor: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the System Variable Monitor surface; already closed is a success. */
+export function closeSystemVariableMonitor(): void {
+  if (!state.systemVariableMonitor) return;
+  publish({ ...state, systemVariableMonitor: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

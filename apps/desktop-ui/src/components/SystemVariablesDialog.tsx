@@ -14,6 +14,7 @@ import { useI18n, useShell } from '../context.ts';
 import {
   filterSystemVariables,
   systemVariableRows,
+  watchedSystemVariableRows,
   systemVariableSetCommand,
   systemVariableValueErrorKey,
   systemVariableWatchCommand,
@@ -22,21 +23,33 @@ import './system-variables.css';
 
 export interface SystemVariablesDialogProps {
   readonly onClose: () => void;
+  /** Open as the System Variable Monitor surface, defaulting to watched rows. */
+  readonly monitor?: boolean;
 }
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
-export function SystemVariablesDialog({ onClose }: SystemVariablesDialogProps) {
+export function SystemVariablesDialog({ onClose, monitor = false }: SystemVariablesDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
   const rows = useMemo(() => systemVariableRows(shell.status), [shell.status?.systemVariables]);
   const [query, setQuery] = useState('');
-  const filtered = useMemo(() => filterSystemVariables(rows, query), [rows, query]);
+  const [watchedOnly, setWatchedOnly] = useState(monitor);
+  const candidates = useMemo(
+    () => (watchedOnly ? watchedSystemVariableRows(rows) : rows),
+    [rows, watchedOnly],
+  );
+  const filtered = useMemo(() => filterSystemVariables(candidates, query), [candidates, query]);
   const [selected, setSelected] = useState<string | null>(() => {
     const list = systemVariableRows(shell.status);
-    return list.find(row => row.name === 'PDMODE')?.name ?? list[0]?.name ?? null;
+    const scoped = monitor ? watchedSystemVariableRows(list) : list;
+    return scoped.find(row => row.name === 'PDMODE')?.name
+      ?? scoped[0]?.name
+      ?? list.find(row => row.name === 'PDMODE')?.name
+      ?? list[0]?.name
+      ?? null;
   });
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,10 +58,16 @@ export function SystemVariablesDialog({ onClose }: SystemVariablesDialogProps) {
   const selectedRow = rows.find(row => row.name === selected) ?? null;
 
   useEffect(() => {
-    if (selected !== null && rows.some(row => row.name === selected)) return;
-    const fallback = rows[0]?.name ?? null;
+    if (selected !== null && rows.some(row => row.name === selected)) {
+      if (watchedOnly && selectedRow !== null && !selectedRow.watched) {
+        const first = rows.find(row => row.watched);
+        if (first) setSelected(first.name);
+      }
+      return;
+    }
+    const fallback = (watchedOnly ? rows.find(row => row.watched) : rows[0])?.name ?? null;
     if (selected !== fallback) setSelected(fallback);
-  }, [rows, selected]);
+  }, [rows, selected, selectedRow, watchedOnly]);
 
   useEffect(() => {
     setDraft(null);
@@ -116,14 +135,19 @@ export function SystemVariablesDialog({ onClose }: SystemVariablesDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="sysvar-heading"
-        data-testid="system-variables"
+        data-testid={monitor ? 'system-variable-monitor' : 'system-variables'}
       >
         <header className="sysvar__head">
-          <h2 id="sysvar-heading"><Icon name="settings" size={15} />{t('system_variables.title')}</h2>
+          <h2 id="sysvar-heading">
+            <Icon name="settings" size={15} />
+            {t(monitor ? 'system_variable_monitor.title' : 'system_variables.title')}
+          </h2>
           <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
         </header>
         <div className="sysvar__body">
-          <p className="sysvar__hint">{t('system_variables.hint')}</p>
+          <p className="sysvar__hint">
+            {t(monitor ? 'system_variable_monitor.hint' : 'system_variables.hint')}
+          </p>
           {!hasDocument ? (
             <p className="sysvar__notice" role="status">{t('system_variables.no_document')}</p>
           ) : rows.length === 0 ? (
@@ -148,7 +172,21 @@ export function SystemVariablesDialog({ onClose }: SystemVariablesDialogProps) {
                     onChange={event => setQuery(event.target.value)}
                   />
                 </label>
-                {filtered.length === 0 ? (
+                <label className="sysvar__check">
+                  <input
+                    id="sysvar-watched-only"
+                    type="checkbox"
+                    checked={watchedOnly}
+                    disabled={busy}
+                    onChange={event => setWatchedOnly(event.target.checked)}
+                  />
+                  <span>{t('system_variables.watched_only')}</span>
+                </label>
+                {candidates.length === 0 ? (
+                  <p className="sysvar__notice">
+                    {t(monitor ? 'system_variable_monitor.no_watched' : 'system_variables.empty')}
+                  </p>
+                ) : filtered.length === 0 ? (
                   <p className="sysvar__notice">{t('system_variables.no_match')}</p>
                 ) : (
                   <ul className="sysvar__list" role="list">

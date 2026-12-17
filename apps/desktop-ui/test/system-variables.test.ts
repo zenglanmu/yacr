@@ -10,11 +10,13 @@ import { commandTextForHost, splitCommandText } from '../src/commands/command-te
 import { isSysvdlgArgument } from '../src/commands/argument-command-predicates.ts';
 import {
   filterSystemVariables,
+  isSystemVariableMonitorDialogCommand,
   isSystemVariablesDialogCommand,
   systemVariableRows,
   systemVariableSetCommand,
   systemVariableValueErrorKey,
   systemVariableWatchCommand,
+  watchedSystemVariableRows,
 } from '../src/cad/system-variables.ts';
 
 setCommandCatalog([...HOST_NAMES]);
@@ -45,6 +47,17 @@ test('bare SYSVDLG opens the dialog while typed forms stay argument commands', (
   assert.deepEqual(localSelectorFor(' sysvdlg ', 'mobile'), { kind: 'systemVariables' });
   assert.equal(localSelectorFor('SYSVDLG PDMODE 3', 'desktop'), null);
   assert.equal(localSelectorFor('SYSVARMONITOR LIST', 'desktop'), null);
+});
+
+test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
+  assert.equal(isSystemVariableMonitorDialogCommand('SYSVARMONITOR'), true);
+  assert.equal(isSystemVariableMonitorDialogCommand(' sysvarmonitor '), true);
+  assert.equal(isSystemVariableMonitorDialogCommand('SYSVARMONITOR ADD PDMODE'), false);
+  assert.equal(isSystemVariableMonitorDialogCommand('SYSVARMONITOR LIST'), false);
+  assert.deepEqual(localSelectorFor('SYSVARMONITOR', 'desktop'), { kind: 'systemVariableMonitor' });
+  assert.deepEqual(localSelectorFor(' sysvarmonitor ', 'mobile'), { kind: 'systemVariableMonitor' });
+  assert.equal(localSelectorFor('SYSVARMONITOR ADD PDMODE', 'desktop'), null);
+  assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
 test('the local SYSVDLG grammar admits reads, edits and case-preserving files', () => {
@@ -107,12 +120,18 @@ test('the System Variables dialog mounts through the shared chrome surface and k
   assert.ok(surfaces.includes('readonly systemVariables: boolean'));
   assert.ok(surfaces.includes('export function openSystemVariablesDialog()'));
   assert.ok(surfaces.includes('export function closeSystemVariablesDialog()'));
+  assert.ok(surfaces.includes('readonly systemVariableMonitor: boolean'));
+  assert.ok(surfaces.includes('export function openSystemVariableMonitor()'));
+  assert.ok(surfaces.includes('export function closeSystemVariableMonitor()'));
   const chrome = await readModule('components/ChromeSurfaces.tsx');
   assert.ok(chrome.includes('{state.systemVariables ? <SystemVariablesDialog onClose={closeSystemVariablesDialog} /> : null}'));
+  assert.ok(chrome.includes('{state.systemVariableMonitor ? <SystemVariablesDialog monitor onClose={closeSystemVariableMonitor} /> : null}'));
   const app = await readModule('App.tsx');
   assert.ok(app.includes('openSystemVariablesDialog,'));
+  assert.ok(app.includes('openSystemVariableMonitor,'));
   const selectors = await readModule('commands/local-selectors.ts');
   assert.ok(selectors.includes("case 'systemVariables': openSystemVariablesDialog(); break;"));
+  assert.ok(selectors.includes("case 'systemVariableMonitor': openSystemVariableMonitor(); break;"));
   for (const catalog of [zh, en]) {
     for (const key of ['system_variables.title', 'system_variables.hint',
       'system_variables.no_document', 'system_variables.variables', 'system_variables.filter',
@@ -123,7 +142,9 @@ test('the System Variables dialog mounts through the shared chrome surface and k
       'system_variables.value_label', 'system_variables.apply', 'system_variables.reset',
       'system_variables.watch', 'system_variables.unwatch', 'system_variables.monitor_note',
       'system_variables.error.value_required', 'system_variables.error.value_invalid',
-      'system_variables.error.failed', 'draw.kind.sysvdlg', 'draw.kind.sysvdlg.hint',
+      'system_variables.error.failed', 'system_variables.watched_only',
+      'system_variable_monitor.title', 'system_variable_monitor.hint',
+      'system_variable_monitor.no_watched', 'draw.kind.sysvdlg', 'draw.kind.sysvdlg.hint',
       'draw.kind.sysvarmonitor', 'draw.kind.sysvarmonitor.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
@@ -132,4 +153,6 @@ test('the System Variables dialog mounts through the shared chrome surface and k
   assert.match(en['draw.kind.sysvdlg.hint'], /System Variables dialog/i);
   assert.match(en['draw.kind.sysvdlg.hint'], /never \.svf/i);
   assert.match(en['draw.kind.sysvdlg.hint'], /NOT IMPLEMENTED/i);
+  assert.match(en['draw.kind.sysvarmonitor.hint'], /System Variable Monitor surface/i);
+  assert.match(en['draw.kind.sysvarmonitor.hint'], /never persisted/i);
 });

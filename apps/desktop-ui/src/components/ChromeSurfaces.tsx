@@ -28,6 +28,7 @@ import {
   closeUnitsDialog,
   closeAliasEditor,
   closeSystemVariablesDialog,
+  closeSystemVariableMonitor,
   closePointStyleDialog,
   closeImageAdjust,
   closeLayerWalk,
@@ -100,6 +101,7 @@ export function ChromeSurfaces() {
       {state.unitsDialog ? <UnitsDialog onClose={closeUnitsDialog} /> : null}
       {state.aliasEditor ? <AliasEditorDialog onClose={closeAliasEditor} /> : null}
       {state.systemVariables ? <SystemVariablesDialog onClose={closeSystemVariablesDialog} /> : null}
+      {state.systemVariableMonitor ? <SystemVariablesDialog monitor onClose={closeSystemVariableMonitor} /> : null}
       {state.pointStyle ? <PointStyleDialog onClose={closePointStyleDialog} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}

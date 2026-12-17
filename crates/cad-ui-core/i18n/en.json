@@ -1719,8 +1719,8 @@
   "draw.kind.findmatch.hint": "FINDMATCH switches how -FIND/FIND compare: on means case-sensitive, off means ASCII case-insensitive; the report and the replacement read the same flag.",
   "draw.kind.revcloudproperties": "Revision cloud properties (REVCLOUDPROPERTIES)",
   "draw.kind.revcloudproperties.hint": "REVCLOUDPROPERTIES reports the session arc-length token (default 15); REVCLOUDPROPERTIES <length> sets it and REVCLOUD consumes it (an explicit ARC <n> wins).",
-  "draw.kind.sysvarmonitor": "System variable monitor (SYSVARMONITOR)",
-  "draw.kind.sysvarmonitor.hint": "Typed monitor: ADD or REMOVE a modelled system variable, or LIST the watched values. Session-only state is never persisted, has no background notification, and changes are detected only when the monitor is queried.",
+  "draw.kind.sysvarmonitor": "System Variable Monitor (SYSVARMONITOR)",
+  "draw.kind.sysvarmonitor.hint": "Opens the System Variable Monitor surface over the session-only watch set; typed SYSVARMONITOR ADD/REMOVE/LIST stay available, never persisted, with no background notification and changes detected only when queried.",
   "draw.kind.sysvdlg": "System Variables (SYSVDLG)",
   "draw.kind.sysvdlg.hint": "Opens the System Variables dialog over the 17 modelled SETVAR variables; SYSVDLG <name> <value> applies through the host setter, SAVE/RESTORE stay typed .json commands (never .svf), and variables outside the modelled set are NOT IMPLEMENTED.",
   "draw.kind.vtoptions": "View transition options (VTOPTIONS)",
@@ -5299,5 +5299,9 @@
   "point_style.error.size_required": "Enter a size.",
   "point_style.error.size_number": "Enter a plain positive decimal size such as 2.5.",
   "point_style.error.size_positive": "Size must be greater than zero.",
-  "point_style.error.failed": "PTYPE command failed: {reason}"
+  "point_style.error.failed": "PTYPE command failed: {reason}",
+  "system_variable_monitor.title": "System Variable Monitor",
+  "system_variable_monitor.hint": "Shows the session-only SYSVARMONITOR watch list. Only watched variables are listed by default; uncheck Watched only to inspect others. Changes are detected only when SYSVARMONITOR LIST is queried; there is never a background notification and nothing is persisted.",
+  "system_variable_monitor.no_watched": "No variables are watched. Use SYSVDLG or SYSVARMONITOR ADD <name> to watch one.",
+  "system_variables.watched_only": "Watched only"
 }

@@ -52,7 +52,7 @@ import { isScaleListDialogCommand } from '../cad/scale-list.ts';
 import { isMultilineStyleDialogCommand } from '../cad/multiline-style.ts';
 import { isUnitsDialogCommand } from '../cad/units-dialog.ts';
 import { isAliasEditorDialogCommand } from '../cad/alias-editor.ts';
-import { isSystemVariablesDialogCommand } from '../cad/system-variables.ts';
+import { isSystemVariablesDialogCommand, isSystemVariableMonitorDialogCommand } from '../cad/system-variables.ts';
 import { isPointStyleDialogCommand } from '../cad/point-style.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
@@ -123,6 +123,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'unitsDialog' }
   | { readonly kind: 'aliasEditor' }
   | { readonly kind: 'systemVariables' }
+  | { readonly kind: 'systemVariableMonitor' }
   | { readonly kind: 'pointStyle' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
@@ -263,6 +264,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isUnitsDialogCommand(text)) return { kind: 'unitsDialog' };
   if (isAliasEditorDialogCommand(text)) return { kind: 'aliasEditor' };
   if (isSystemVariablesDialogCommand(text)) return { kind: 'systemVariables' };
+  if (isSystemVariableMonitorDialogCommand(text)) return { kind: 'systemVariableMonitor' };
   if (isPointStyleDialogCommand(text)) return { kind: 'pointStyle' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
@@ -385,6 +387,8 @@ export interface LocalSelectorHost {
   readonly openAliasEditor: () => void;
   /** Open the System Variables dialog (bare SYSVDLG). */
   readonly openSystemVariablesDialog: () => void;
+  /** Open the System Variable Monitor surface (bare SYSVARMONITOR). */
+  readonly openSystemVariableMonitor: () => void;
   /** Open the Point Style dialog (bare PTYPE). */
   readonly openPointStyleDialog: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
@@ -479,6 +483,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openUnitsDialog,
     openAliasEditor,
     openSystemVariablesDialog,
+    openSystemVariableMonitor,
     openPointStyleDialog,
     openImageAdjust,
     openQuickProperties,
@@ -546,6 +551,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'unitsDialog': openUnitsDialog(); break;
       case 'aliasEditor': openAliasEditor(); break;
       case 'systemVariables': openSystemVariablesDialog(); break;
+      case 'systemVariableMonitor': openSystemVariableMonitor(); break;
       case 'pointStyle': openPointStyleDialog(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;

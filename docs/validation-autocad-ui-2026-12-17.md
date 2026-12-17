@@ -2535,3 +2535,50 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 写入且不支持撤销；对话框不创建/缩放对象；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；
 许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/
 Web 运行时仍 **NOT VERIFIED**。
+
+## 59. 第五十七轮（2026-12-18）：System Variable Monitor（SYSVARMONITOR）界面
+
+- **AutoCAD 风格系统变量监视界面（裸 `SYSVARMONITOR`）**：
+  - 复用上一轮 `SystemVariablesDialog`，新增 `monitor` 属性：监视模式使用独立标题/提示与
+    `data-testid="system-variable-monitor"`，并默认勾选新增的 **Watched only** 复选框
+    （`#sysvar-watched-only`）；取消勾选可查看全部 17 个已建模变量。列表在监视模式下只显示
+    `cad_status.systemVariables[]` 中 `watched=true` 的行，仍可编辑值（`SYSVDLG`）与取消监视
+    （`SYSVARMONITOR REMOVE`）；无监视变量时显示明确空态。
+  - 模型 `cad/system-variables.ts` 新增 `isSystemVariableMonitorDialogCommand`（裸
+    `SYSVARMONITOR`）与 `watchedSystemVariableRows`；`SYSVARMONITOR ADD/REMOVE/LIST` 保持真实
+    键入式命令。
+  - `chrome/surfaces.ts` 新增独立 `systemVariableMonitor` surface 与
+    `openSystemVariableMonitor`/`closeSystemVariableMonitor`；`local-selectors.ts`、`App.tsx`、
+    `ChromeSurfaces.tsx` 接线；`draw.kind.sysvarmonitor` 标签/hint 更新为打开监视界面；中英新增
+    `system_variable_monitor.*` 与 `system_variables.watched_only`，共 **5305 keys**。
+- **测试**：`test/system-variables.test.ts` 新增裸 `SYSVARMONITOR` 选择器与 watched 过滤测试，
+  并更新 surface/keys 断言（共 5 项）。无 Rust 改动，复用现有 `systemVariables` 投影。
+- **实机证据**：
+  - `system-variable-monitor-{dark,light}.png`：打开 `example01.dxf`，先键入
+    `SYSVARMONITOR ADD PDMODE` 将 PDMODE 加入会话监视，再裸 `SYSVARMONITOR` 打开监视界面；
+    “仅监视”默认勾选、列表仅 1 行 `PDMODE`（初始值 0、监控中）；编辑值为 3 并 Apply
+    （`SYSVDLG PDMODE 3`），最终 `PDMODE=3`、`watched=true`。
+  - `system-variable-monitor-execution.json`：`watchedOnlyChecked=true`、
+    `initialVisibleRows=1`、`visibleRowNames=["PDMODE"]`、
+    `initialPdmode={value:"0",watched:true}`、`afterPdmode={value:"3",watched:true}`、
+    `formValue="3"`、`error=null`。
+
+### 第五十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2832 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1135 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Monitor 仅监视过滤 + PDMODE 编辑（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5305 keys**）/ `check-file-size.py`（5731 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：监视仅会话状态，不持久化；没有后台通知，仅当宿主 `SYSVARMONITOR LIST` 被查询时检测
+变化；监视界面把 `SYSVARMONITOR LIST` 保持为键入式命令，界面上不显示 expected snapshot 差异；
+无 `SYSVARMONITOR` 文件对话框；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；
+许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/
+Web 运行时仍 **NOT VERIFIED**。
