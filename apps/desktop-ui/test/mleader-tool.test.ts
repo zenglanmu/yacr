@@ -268,11 +268,14 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     .map(([, path]) => path.split('/').pop())
     .sort();
   assert.deepEqual(owners, [
+    // The Ribbon imports the contextual Multileader tab module.
+    'Ribbon.tsx',
     // The argument grammars of the separate MLEDIT/MLEADER* commands.
     'argument-commands.ts', 'argument-mleader-grammar.ts',
     // The display catalog, split by group (`MLEADER` in draw, `MLEADERSTYLE` in
     // the read-only table reports) and the document-scoped capability list.
     'catalog-draw-annotate.ts', 'catalog-extended.ts', 'catalog-view-file.ts',
+    'contextual-mleader.ts',
     'gating-document-scoped.ts',
     'icons.tsx', 'panel-items.ts',
     // The BIM domain ribbon lists the generic MLEADER/QLEADER commands in its

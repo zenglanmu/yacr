@@ -1626,3 +1626,38 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 无批量事务）；值的首尾空白会被 host tokenizer 规范化，双引号/控制字符在本地明确拒绝；截图与
 端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 41. 第三十九轮（2026-12-18）：上下文 Multileader（多重引线）页签
+
+- **AutoCAD 风格多重引线上下文页签**：
+  - 新增 `ribbon/contextual-mleader.ts`：`mleaderSelectionType(selection)` 只在非空、单一未混合
+    `type` 行为 `AcDbMultiLeader` 时命中；`CONTEXTUAL_MLEADER_TAB` 为冻结 `contextual: true`
+    尾随页签（不在 `RIBBON_TABS`），含“引线”（`ribbon.panel.leader`）面板的 `MLEADERSTYLE`
+    （大按钮，带既有 hint）与“修改”（`ribbon.panel.modify`）面板的 `PROPERTIES`（大按钮）、
+    `COPY`/`MOVE`/`ROTATE`/`SCALE`/`MIRROR`/`ERASE`。
+  - `ribbon/contextual-text.ts` 的 `TEXT_SELECTION_TYPES` 移除 `AcDbMultiLeader`（文字页签不再
+    吞掉多重引线）；`Ribbon.tsx` 在 solid 级联后追加 `mleaderContextual` 尾随槽。
+  - 全部条目均为真实命令/共享 action，无 `pendingKey`；中英各 +1 key
+    （`ribbon.contextual.mleader`，共 **4886**）；新增 `contextual-mleader.test.ts`（3 项），
+    更新既有 contextual cascade 断言与 `mleader-tool.test.ts` 的 chrome 提及清单。
+  - 实机截图：`mleader-contextual-{dark,light}.png`（从无文档启动 `NEW` → `QLEADER 1,2 3,4 Note`
+    → `SELECTALL`，选中 1 个 `AcDbMultiLeader`，页签条尾部出现“多重引线”上下文页签并显示
+    “引线/修改”面板）。端到端 `mleader-contextual-execution.json`：`selectionCount=1`、
+    `typeRow.value="AcDbMultiLeader"`、`contextualTab="多重引线"`、`panels=["引线","修改"]`、
+    `error=null`。
+
+### 第三十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2766 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 多重引线上下文页签端到端检查（`mleader-contextual-execution.json`） | 1 个 `AcDbMultiLeader`、上下文页签/面板正确、`error=null` |
+| `check-i18n.py`（**4886 keys**）/ `check-file-size.py`（**5680 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：多重引线页签只呈现 `MLEADERSTYLE`（宿主只读报告）与通用修改命令/属性面板，未实现
+`MLEADERALIGN`/`MLEADEREDIT`/`MLEADERCOLLECT`（宿主具名拒绝）按钮；截图与端到端为合成 DOM
+事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland
+原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

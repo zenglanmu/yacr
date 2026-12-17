@@ -4883,5 +4883,6 @@
   "drawing_properties.error.name_invalid": "自定义特性名称不能包含引号或控制字符。",
   "drawing_properties.error.quotes": "值不能包含引号或控制字符。",
   "drawing_properties.error.duplicate": "已存在同名自定义特性。",
-  "drawing_properties.error.failed": "图形特性请求失败：{reason}"
+  "drawing_properties.error.failed": "图形特性请求失败：{reason}",
+  "ribbon.contextual.mleader": "多重引线"
 }

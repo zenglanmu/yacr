@@ -42,6 +42,7 @@ import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
 import { contextualTableTab } from '../ribbon/contextual-table.ts';
 import { contextualSolidTab } from '../ribbon/contextual-solid.ts';
+import { contextualMLeaderTab } from '../ribbon/contextual-mleader.ts';
 import { useRibbonTabContextMenu } from './RibbonTabContextMenu.tsx';
 import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
@@ -456,12 +457,21 @@ export function Ribbon() {
     && tableContextual === null
     ? contextualSolidTab(shell.status?.selection)
     : null;
+  const mleaderContextual = textContextual === null
+    && hatchContextual === null
+    && blockContextual === null
+    && dimensionContextual === null
+    && tableContextual === null
+    && solidContextual === null
+    ? contextualMLeaderTab(shell.status?.selection)
+    : null;
   const contextualTab = textContextual
     ?? hatchContextual
     ?? blockContextual
     ?? dimensionContextual
     ?? tableContextual
-    ?? solidContextual;
+    ?? solidContextual
+    ?? mleaderContextual;
   const contextualId = contextualTab?.id ?? null;
   const tabs = useMemo(
     () => (contextualTab ? [...RIBBON_TABS, contextualTab] : RIBBON_TABS),
@@ -476,7 +486,7 @@ export function Ribbon() {
   useEffect(() => {
     if (shell.ribbonTab !== contextualId) lastPermanentTab.current = shell.ribbonTab;
   }, [contextualId, shell.ribbonTab]);
-  // Selection-time contextual tab (Text/Hatch/Block/Dimension/Table/Solid): appear with a
+  // Selection-time contextual tab (Text/Hatch/Block/Dimension/Table/Solid/MLeader): appear with a
   // matching selection, select itself once, and fall back to the previous
   // permanent tab when the selection ends or changes family.
   useEffect(() => {

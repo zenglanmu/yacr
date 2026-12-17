@@ -4883,5 +4883,6 @@
   "drawing_properties.error.name_invalid": "Custom property names cannot contain quotes or control characters.",
   "drawing_properties.error.quotes": "Values cannot contain quotes or control characters.",
   "drawing_properties.error.duplicate": "A custom property with that name already exists.",
-  "drawing_properties.error.failed": "Drawing properties request failed: {reason}"
+  "drawing_properties.error.failed": "Drawing properties request failed: {reason}",
+  "ribbon.contextual.mleader": "Multileader"
 }

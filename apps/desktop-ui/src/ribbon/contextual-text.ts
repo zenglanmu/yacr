@@ -9,7 +9,7 @@
 //
 // Detection is deliberately narrow and host-truth only: the selection must be
 // non-empty and carry a single, unmixed `type` row whose value names a text
-// object family (`AcDbText` / `AcDbMText` / `AcDbMultiLeader`). A mixed or
+// object family (`AcDbText` / `AcDbMText`); multileaders open their own tab. A mixed or
 // unknown selection shows nothing rather than guessing "some text is selected".
 import type { CadSelection } from '../cad/cad-status-types.ts';
 import type { RibbonTab } from './ribbon-model.ts';
@@ -21,7 +21,6 @@ export const CONTEXTUAL_TEXT_TAB_ID = 'contextual-text';
 export const TEXT_SELECTION_TYPES = Object.freeze([
   'AcDbText',
   'AcDbMText',
-  'AcDbMultiLeader',
 ]);
 
 /**

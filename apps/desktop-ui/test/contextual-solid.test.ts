@@ -82,6 +82,7 @@ test('Ribbon cascades solid after table through one tail slot', async () => {
   assert.ok(ribbon.includes("from '../ribbon/contextual-solid.ts'"));
   assert.ok(ribbon.includes('const solidContextual = textContextual === null'));
   assert.ok(ribbon.includes('? contextualSolidTab(shell.status?.selection)'));
-  assert.ok(ribbon.includes('?? solidContextual;'));
+  assert.ok(ribbon.includes('?? solidContextual'));
+  assert.ok(ribbon.includes('?? mleaderContextual;'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(await readModule('ribbon/contextual-solid.ts')), false);
 });

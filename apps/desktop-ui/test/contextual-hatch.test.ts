@@ -89,7 +89,8 @@ test('Ribbon chooses text or hatch contextual tab through one tail slot', async 
   assert.ok(ribbon.includes('const contextualTab = textContextual'));
   assert.ok(ribbon.includes('?? dimensionContextual'));
   assert.ok(ribbon.includes('?? tableContextual'));
-  assert.ok(ribbon.includes('?? solidContextual;'));
+  assert.ok(ribbon.includes('?? solidContextual'));
+  assert.ok(ribbon.includes('?? mleaderContextual;'));
   assert.ok(ribbon.includes('contextualTab ? [...RIBBON_TABS, contextualTab] : RIBBON_TABS'));
   assert.ok(ribbon.includes('wasContextual.current = contextualId;'));
   assert.ok(ribbon.includes("previous === wasContextual.current || !previous ? 'home' : previous"));
