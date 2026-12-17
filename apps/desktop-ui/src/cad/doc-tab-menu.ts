@@ -12,6 +12,8 @@ export const DOC_TAB_MENU_IDS = Object.freeze({
   new: 'doc.new',
   open: 'doc.open',
   save: 'doc.save',
+  plot: 'doc.plot',
+  export: 'doc.export',
   close: 'doc.close',
 });
 
@@ -19,7 +21,7 @@ function item(id: string, key: string, command: string, enabled: boolean): Conte
   return { id, key, command, enabled };
 }
 
-/** Main drawing-tab context menu (New / Open / Save / Close). */
+/** Main drawing-tab context menu (New / Open / Save / Plot / Export / Close). */
 export function docTabMenu(can: (command: string) => boolean): ContextMenuModel {
   return {
     sections: [
@@ -29,6 +31,13 @@ export function docTabMenu(can: (command: string) => boolean): ContextMenuModel 
           item(DOC_TAB_MENU_IDS.new, 'qat.new', 'NEW', can('NEW')),
           item(DOC_TAB_MENU_IDS.open, 'file.open', 'OPEN', can('OPEN')),
           item(DOC_TAB_MENU_IDS.save, 'qat.save', 'SAVE', can('SAVE')),
+        ],
+      },
+      {
+        id: 'doc.output',
+        items: [
+          item(DOC_TAB_MENU_IDS.plot, 'file.plot', 'PLOT', can('PLOT')),
+          item(DOC_TAB_MENU_IDS.export, 'file.export', 'EXPORT', can('EXPORT')),
         ],
       },
       {

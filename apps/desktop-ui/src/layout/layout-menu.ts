@@ -14,16 +14,27 @@ export const LAYOUT_MENU_IDS = Object.freeze({
   rename: 'layout.rename',
   delete: 'layout.delete',
   create: 'layout.create',
+  plot: 'layout.plot',
+  export: 'layout.export',
   deleteYes: 'layout.delete_yes',
   deleteNo: 'layout.delete_no',
 });
 
-function item(id: string, key: string, enabled: boolean): ContextMenuItem {
-  return { id, key, command: null, enabled };
+function item(id: string, key: string, enabled: boolean, command: string | null = null): ContextMenuItem {
+  return { id, key, command, enabled };
 }
 
-/** Main layout-tab context menu (Activate / Rename / Delete / New). */
-export function layoutTabMenu(tab: LayoutTabView, canCreate: boolean): ContextMenuModel {
+export interface LayoutOutputAdmission {
+  readonly plot: boolean;
+  readonly export: boolean;
+}
+
+/** Main layout-tab context menu (Activate / Rename / Delete / New / Plot / Export). */
+export function layoutTabMenu(
+  tab: LayoutTabView,
+  canCreate: boolean,
+  output: LayoutOutputAdmission = { plot: true, export: true },
+): ContextMenuModel {
   const paper = tab.id !== null && tab.supported;
   return {
     sections: [
@@ -33,6 +44,13 @@ export function layoutTabMenu(tab: LayoutTabView, canCreate: boolean): ContextMe
           item(LAYOUT_MENU_IDS.activate, 'layout.menu.activate', tab.supported && tab.command !== null),
           item(LAYOUT_MENU_IDS.rename, 'layout.menu.rename', paper),
           item(LAYOUT_MENU_IDS.delete, 'layout.menu.delete', paper),
+        ],
+      },
+      {
+        id: 'layout.output',
+        items: [
+          item(LAYOUT_MENU_IDS.plot, 'file.plot', output.plot, 'PLOT'),
+          item(LAYOUT_MENU_IDS.export, 'file.export', output.export, 'EXPORT'),
         ],
       },
       {

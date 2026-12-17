@@ -104,6 +104,14 @@ export function LayoutTabs() {
         setDraft('');
         setCreating(true);
         break;
+      case LAYOUT_MENU_IDS.plot:
+        setMenu(null);
+        shell.runCommand('PLOT');
+        break;
+      case LAYOUT_MENU_IDS.export:
+        setMenu(null);
+        shell.runCommand('EXPORT');
+        break;
       default:
         setMenu(null);
         break;
@@ -113,7 +121,10 @@ export function LayoutTabs() {
     ? null
     : menu.phase === 'confirmDelete'
       ? layoutDeleteConfirmMenu()
-      : layoutTabMenu(menu.tab, canCreate);
+      : layoutTabMenu(menu.tab, canCreate, {
+        plot: shell.canCommand('PLOT'),
+        export: shell.canCommand('EXPORT'),
+      });
   return (
     <div className="region region--layouttabs layouttabs app-region" aria-label={t('layout.panel')}>
       <div className="layouttabs__list" role="tablist" aria-label={t('layout.panel')}>

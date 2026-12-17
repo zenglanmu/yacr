@@ -9,12 +9,14 @@ const en = await readCatalog('en');
 
 test('the drawing-tab menu lists real New/Open/Save/Close commands in one fixed order', () => {
   const all = docTabMenu(() => true);
-  assert.deepEqual(all.sections.map(section => section.id), ['doc.file', 'doc.close']);
+  assert.deepEqual(all.sections.map(section => section.id), ['doc.file', 'doc.output', 'doc.close']);
   const items = all.sections.flatMap(section => section.items);
   assert.deepEqual(items.map(item => [item.id, item.key, item.command, item.enabled]), [
     [DOC_TAB_MENU_IDS.new, 'qat.new', 'NEW', true],
     [DOC_TAB_MENU_IDS.open, 'file.open', 'OPEN', true],
     [DOC_TAB_MENU_IDS.save, 'qat.save', 'SAVE', true],
+    [DOC_TAB_MENU_IDS.plot, 'file.plot', 'PLOT', true],
+    [DOC_TAB_MENU_IDS.export, 'file.export', 'EXPORT', true],
     [DOC_TAB_MENU_IDS.close, 'doctabs.close', 'CLOSE', true],
   ]);
   const denied = docTabMenu(command => command !== 'SAVE' && command !== 'CLOSE');
@@ -36,7 +38,7 @@ test('DocTabs wires right-click through the shared menu and command funnel', asy
   assert.ok(component.includes('if (item.command !== null) shell.runCommand(item.command);'));
   assert.ok(component.includes('onDismiss={() => setMenu(null)}'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(component), false, 'no hardcoded CJK');
-  for (const key of ['qat.new', 'file.open', 'qat.save', 'doctabs.close']) {
+  for (const key of ['qat.new', 'file.open', 'qat.save', 'file.plot', 'file.export', 'doctabs.close']) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
     assert.ok(zh[key].trim() && en[key].trim(), key);

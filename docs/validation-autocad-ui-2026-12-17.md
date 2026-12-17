@@ -1264,3 +1264,36 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：菜单只派发既有标准视图/宿主命令，具体显示语义仍由宿主决定（例如 Projection 的 2D/3D
 投影切换）；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图
 对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 31. 第二十九轮（同日）：布局/图纸页签菜单补全出图与导出
+
+- **布局页签与图纸页签右键菜单新增输出项**：
+  - `layout/layout-menu.ts` 新增 `plot` / `export` 两个稳定 id（`layout.plot` / `layout.export`）与
+    `LayoutOutputAdmission` 参数（默认 `plot/export` 均 true 保持旧调用兼容）；菜单新增
+    `layout.output` 分组（出图 → `PLOT`、导出… → `EXPORT`），位于管理组与新建组之间。
+  - `components/LayoutTabs.tsx` 调 `layoutTabMenu(menu.tab, canCreate, { plot:
+    shell.canCommand('PLOT'), export: shell.canCommand('EXPORT') })`；`runMenu` 新增
+    `plot`/`export` 分支经共享 `shell.runCommand('PLOT'/'EXPORT')` 派发。
+  - `cad/doc-tab-menu.ts` 新增 `plot` / `export` 稳定 id 与 `doc.output` 分组（位于文件组与关闭组
+    之间），命令为 `PLOT` / `EXPORT`，按 `docTabMenu(can)` 的共享准入禁用。
+  - 复用既有文案键 `file.plot`（出图/Plot）与 `file.export`（导出…/Export…），无新增 i18n key
+    （保持 **4842**）。
+  - `layout-context-menu.test.ts` / `doc-tab-menu.test.ts` 更新分组/顺序/命令/准入断言。
+  - 实机截图更新：`layout-context-menu-{dark,light}.png`（激活/重命名/删除/出图/导出/新建布局）、
+    `doc-tab-menu-{dark,light}.png`（新建/打开图纸/保存/出图/导出/关闭图纸）；端到端
+    `tab-output-menus-execution.json` 记录两菜单六项全部启用、`error=null`。
+
+### 第二十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2751 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 布局/图纸页签输出菜单检查（`tab-output-menus-execution.json`） | 两菜单均含出图/导出且启用、`error=null` |
+| `check-i18n.py`（**4842 keys**）/ `check-file-size.py`（**5670 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：出图/导出仅派发既有真实宿主命令（`PLOT`/`EXPORT`），保存/出图文件对话框与写盘语义不变；
+截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍
+**NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
