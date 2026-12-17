@@ -2428,3 +2428,61 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 `ALIASEDIT` 为准；宿主拒绝不会在对话框内显示（与现有对话框同一模式）；截图为合成 DOM 事件经
 真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理
 输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 57. 第五十五轮（2026-12-18）：System Variables（SYSVDLG）对话框
+
+- **AutoCAD 风格系统变量对话框（裸 `SYSVDLG`）**：
+  - 新增纯模型 `cad/system-variables.ts`：裸 `SYSVDLG` 为对话框选择器；`SYSVDLG <name>`、
+    `SYSVDLG <name> <value>`、`SYSVDLG SAVE/RESTORE <file.json>` 保持真实参数命令。
+    `systemVariableRows` 读取可选 `cad_status.systemVariables[]`；`filterSystemVariables`
+    按名称/类型/值/缺失原因做本地筛选；`systemVariableValueErrorKey` 校验非空单行；
+    `systemVariableSetCommand` 生成 `SYSVDLG <NAME> <value>`；`systemVariableWatchCommand`
+    在 `SYSVARMONITOR ADD/REMOVE <NAME>` 间切换。
+  - 新增 `components/SystemVariablesDialog.tsx` + `system-variables.css`：左侧已建模变量列表
+    （名称、值/未存储、监控徽标、计数 17/17 与筛选框），右侧所选变量卡片（类型/值/缺失原因 +
+    监视开关）与编辑卡片（新值 + 重置/应用）。提示明确仅 17 个封闭 SETVAR 变量、集合外
+    **NOT IMPLEMENTED**、SAVE/RESTORE 仍是键入式 `.json` 命令（**never `.svf`**）、监视仅会话且
+    无后台通知。
+  - **补齐真实命令准入缺口**：`ARGUMENT_COMMANDS` 之前没有 `SYSVDLG`；新增
+    `isSysvdlgArgument` 并注册 `SYSVDLG`（`<name> [<value…>]` 与 `SAVE|RESTORE <file.json>`，
+    镜像宿主 token 形状），把 `SYSVDLG` 加入大小写保留参数尾（`.json` 路径不丢失大小写），
+    同步 3 个 `ARGUMENT_COMMANDS` 键序快照测试。`chrome/surfaces.ts`、`local-selectors.ts`、
+    `App.tsx`、`ChromeSurfaces.tsx` 接线；更新过期的 `draw.kind.sysvdlg(.hint)` /
+    `draw.kind.sysvarmonitor(.hint)`；中英新增 `system_variables.*`，共 **5265 keys**。
+- **宿主投影与诊断**：新增 `CadSystemVariableStatus`（`cad_status.systemVariables[]`，可选、
+  无文档时省略）在 `drawing_status.rs` 从 `cad_app::modelled_system_variable` 与
+  `SessionState::sysvar_monitor.contains` 投影（value/kind 或 absent 原因 + watched，二者不
+  同时伪造）；前端 `cad-status-drawing.ts`/`shape.ts`/`parse.ts` 增加可选严格校验字段与
+  `systemVariablesOf`。宿主 SYSVDLG 报告诊断从 `sysvdlg.dialog_not_implemented` 更新为
+  `sysvdlg.chrome_dialog`（说明桌面 chrome 从裸 `SYSVDLG` 打开对话框），同步 `cad-app` 测试与
+  `sysvdlg_dialog.rs` 注释。新增 Rust 投影测试与 `test/system-variables.test.ts`（4 项）。
+- **实机证据**：
+  - `system-variables-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，
+    裸 `SYSVDLG` 打开对话框，17 行已建模变量；`PDMODE` 初始 `0`（integer，未监视）→ 输入 `3`
+    并 Apply（`SYSVDLG PDMODE 3`）→ 点击监视（`SYSVARMONITOR ADD PDMODE`）；最终行与右侧卡显示
+    `PDMODE = 3`、监控徽标与“取消监视”，`CVPORT` 行显示 `未存储`。
+  - `system-variables-execution.json`：`rowCount=17`、`initialPdmode={value:"0",watched:false}`、
+    `afterApplyPdmode={value:"3",watched:false}`、`afterWatchPdmode={value:"3",watched:true}`、
+    `cvportAbsent=true`、`selected="PDMODE"`、`formValue="3"`、`watchedBadge=true`、`error=null`。
+
+### 第五十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2827 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1135 passed / 1 ignored** |
+| `cargo test -p cad-app --lib sysvar_dialog --locked` | exit 0；**6 passed / 0 failed** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| System Variables 编辑 PDMODE + 监视切换（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5265 keys**）/ `check-file-size.py`（5725 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：仅编辑 `MODELLED_SYSTEM_VARIABLES` 的 17 个已建模变量；其它 AutoCAD 系统变量
+**NOT IMPLEMENTED**；`SYSVDLG SAVE/RESTORE` 只有键入式 `.json` 路径（无文件对话框、无 `.svf`
+编解码）；监视仅会话状态，仅在被查询时检测变化；宿主拒绝值范围不会在对话框内显示（沿用现有
+对话框模式）；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图
+对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
+**NOT VERIFIED**。

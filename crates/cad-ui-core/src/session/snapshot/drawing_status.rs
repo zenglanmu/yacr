@@ -11,7 +11,8 @@ use cad_db::DrawingDatabase;
 
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
-    CadMultilineStyleStatus, CadRuntimeAliasStatus, CadScaleStatus, CadUcs,
+    CadMultilineStyleStatus, CadRuntimeAliasStatus, CadScaleStatus, CadSystemVariableStatus,
+    CadUcs,
 };
 use super::super::*;
 
@@ -40,6 +41,8 @@ pub(super) struct DrawingStatus {
     pub(super) multiline_styles: Vec<CadMultilineStyleStatus>,
     /// The durable runtime command aliases (`ALIASEDIT ADD`).
     pub(super) runtime_aliases: Vec<CadRuntimeAliasStatus>,
+    /// The closed modelled system-variable set with live values/absent reasons.
+    pub(super) system_variables: Vec<CadSystemVariableStatus>,
 }
 
 impl CadSession {
@@ -323,6 +326,34 @@ impl CadSession {
             .into_iter()
             .map(|(alias, command)| CadRuntimeAliasStatus { alias, command })
             .collect();
+        let system_variables = drawing
+            .as_deref()
+            .map(|database| {
+                let session = &c.session;
+                cad_app::MODELLED_SYSTEM_VARIABLES
+                    .iter()
+                    .filter_map(|name| {
+                        let watched = session.sysvar_monitor.contains(name);
+                        let (value, kind, absent) =
+                            match cad_app::modelled_system_variable(database, session, name)? {
+                                cad_app::ModelledValue::Value(value, kind) => {
+                                    (Some(value), Some(kind.to_string()), None)
+                                }
+                                cad_app::ModelledValue::Absent(reason) => {
+                                    (None, None, Some(reason))
+                                }
+                            };
+                        Some(CadSystemVariableStatus {
+                            name: (*name).to_string(),
+                            value,
+                            kind,
+                            absent,
+                            watched,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         DrawingStatus {
             drawing,
             label,
@@ -339,6 +370,7 @@ impl CadSession {
             active_scale,
             multiline_styles,
             runtime_aliases,
+            system_variables,
         }
     }
 }

@@ -29,6 +29,7 @@ import type {
   CadActiveScaleStatus,
   CadMLeaderStyleStatus,
   CadMultilineStyleStatus,
+  CadSystemVariableStatus,
   CadLevelStatus,
   CadSourceSurfaceStatus,
   CadTextStyleStatus,
@@ -226,6 +227,8 @@ export interface CadStatus {
   readonly activeScale?: CadActiveScaleStatus | null;
   /** Session-only MLSTYLE rows; absent means `[]` (older host). */
   readonly multilineStyles?: readonly CadMultilineStyleStatus[];
+  /** Modelled system variables; absent means `[]` (older host). */
+  readonly systemVariables?: readonly CadSystemVariableStatus[];
   /**
    * Host-reported performance metrics, or `null`/absent when the host does not
    * publish them. Absence is an explicit "not measured", never a fabricated
@@ -337,6 +340,13 @@ export function activeScaleOf(
   status: Partial<CadStatus> | null | undefined,
 ): CadActiveScaleStatus | null {
   return status?.activeScale ?? null;
+}
+
+/** The modelled system variable rows; an omission is an empty list. */
+export function systemVariablesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadSystemVariableStatus[] {
+  return status?.systemVariables ?? [];
 }
 
 /** The session-only multiline style rows; an omission is an empty list. */

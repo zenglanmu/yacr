@@ -588,3 +588,48 @@ fn runtime_aliases_project_the_validated_runtime_table_into_cad_status() {
         "empty list is omitted"
     );
 }
+
+#[test]
+fn system_variables_project_live_values_absent_reasons_and_watch_flags() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: std::cell::RefCell::new(Vec::new()),
+    }));
+    session.command("PDMODE 3").expect("PDMODE write");
+    session
+        .command("SYSVARMONITOR ADD PDMODE")
+        .expect("watch PDMODE");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(
+        status.system_variables.len(),
+        cad_app::MODELLED_SYSTEM_VARIABLES.len()
+    );
+    let pdmode = status
+        .system_variables
+        .iter()
+        .find(|row| row.name == "PDMODE")
+        .expect("PDMODE row");
+    assert_eq!(pdmode.value.as_deref(), Some("3"));
+    assert_eq!(pdmode.kind.as_deref(), Some("integer"));
+    assert!(pdmode.absent.is_none());
+    assert!(pdmode.watched);
+    let cvport = status
+        .system_variables
+        .iter()
+        .find(|row| row.name == "CVPORT")
+        .expect("CVPORT row");
+    assert!(cvport.value.is_none());
+    assert!(cvport
+        .absent
+        .as_deref()
+        .is_some_and(|reason| reason.contains("not_stored")));
+    let value = serde_json::to_value(&status).unwrap();
+    let rows = value["systemVariables"]
+        .as_array()
+        .expect("camelCase array");
+    assert!(rows
+        .iter()
+        .any(|row| row["name"] == "PDMODE" && row["value"] == "3" && row["watched"] == true));
+    assert!(rows
+        .iter()
+        .any(|row| row["name"] == "CVPORT" && row["value"].is_null()));
+}

@@ -158,6 +158,15 @@ export interface CadActiveScaleStatus {
   readonly named: boolean;
 }
 
+/** One modelled system variable (`cad_status.systemVariables[]`). */
+export interface CadSystemVariableStatus {
+  readonly name: string;
+  readonly value: string | null;
+  readonly kind: string | null;
+  readonly absent: string | null;
+  readonly watched: boolean;
+}
+
 /** One session-only multiline style (`cad_status.multilineStyles[]`). */
 export interface CadMultilineStyleStatus {
   readonly name: string;

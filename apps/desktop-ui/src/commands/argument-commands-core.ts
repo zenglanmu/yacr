@@ -15,7 +15,7 @@ import { isRevCloudArgument } from './argument-revcloud.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import {
   isCoordinatePair, isDecimalNumber, isFindArgument, isOneName, isPositiveSignedDecimal,
-  isPropertyFilter, isQSelectArgument, isRenameArgument, isZoomArgument,
+  isPropertyFilter, isQSelectArgument, isRenameArgument, isSysvdlgArgument, isZoomArgument,
 } from './argument-command-predicates.ts';
 
 export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Object.freeze({
@@ -279,6 +279,10 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
       if (word !== 'ADD' && word !== 'REMOVE') return false;
       return parts.length === 2;
     },
+  }),
+  /** `SYSVDLG <name> [<value…>]` or `SYSVDLG SAVE|RESTORE <file.json>`. */
+  SYSVDLG: Object.freeze({
+    parse: isSysvdlgArgument,
   }),
   /** `SPACETRANS <distance>`: one positive plain decimal model distance. */
   SPACETRANS: Object.freeze({

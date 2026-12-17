@@ -1,8 +1,9 @@
 //! `SYSVDLG`: report, read one modelled variable, or apply a validated set.
 //!
 //! AutoCAD's `SYSVDLG` dialog views, edits, saves and restores system-variable
-//! settings. This build has no interactive dialog, but the representable
-//! behaviour is real:
+//! settings. The desktop React chrome opens the interactive System Variables
+//! dialog from bare `SYSVDLG` over the projected modelled set; this host module
+//! owns the representable forms:
 //!
 //! * the bare command reports every modelled variable (the existing read);
 //! * `SYSVDLG <name>` reports one modelled variable and refuses an unmodelled
@@ -239,10 +240,11 @@ fn sysvdlg_report(drawing: &cad_db::DrawingDatabase, session: &SessionState) -> 
             .into(),
     ));
     diagnostics.push(diagnostic(
-        "sysvdlg.dialog_not_implemented",
-        "SYSVDLG: there is no interactive dialog; the representable forms are `SYSVDLG <name>` \
-         (read), `SYSVDLG <name> <value>` (edit), `SYSVDLG SAVE <file.json>` and `SYSVDLG \
-         RESTORE <file.json>` (session settings file)"
+        "sysvdlg.chrome_dialog",
+        "SYSVDLG: the desktop chrome opens the interactive System Variables dialog from bare \
+         SYSVDLG over the projected modelled set; the host representable forms are `SYSVDLG \
+         <name>` (read), `SYSVDLG <name> <value>` (edit), `SYSVDLG SAVE <file.json>` and \
+         `SYSVDLG RESTORE <file.json>` (session settings file)"
             .into(),
     ));
     diagnostics

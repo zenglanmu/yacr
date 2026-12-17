@@ -24,7 +24,8 @@
 //! with no stored value at save time (for example `CVPORT` in model space) are
 //! omitted; a restore leaves those values alone instead of inventing a clear.
 //!
-//! The interactive dialog itself is not implemented (a global UI decision); the
+//! Bare `SYSVDLG` opens the desktop React chrome's System Variables dialog over
+//! the projected modelled set; this host module owns the typed forms above. The
 //! editable domain is the `cad-app` closed set and every name outside it is
 //! refused by name, never skipped.
 

@@ -58,6 +58,8 @@ export interface ChromeSurfaceState {
   readonly unitsDialog: boolean;
   /** The Alias Editor dialog (bare ALIASEDIT). */
   readonly aliasEditor: boolean;
+  /** The System Variables dialog (bare SYSVDLG). */
+  readonly systemVariables: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -105,6 +107,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   multilineStyle: false,
   unitsDialog: false,
   aliasEditor: false,
+  systemVariables: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -322,6 +325,17 @@ export function openAliasEditor(): void {
 export function closeAliasEditor(): void {
   if (!state.aliasEditor) return;
   publish({ ...state, aliasEditor: false });
+}
+
+/** Open the System Variables dialog, closing other chrome floats. */
+export function openSystemVariablesDialog(): void {
+  publish({ ...CLOSED, systemVariables: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the System Variables dialog; already closed is a success. */
+export function closeSystemVariablesDialog(): void {
+  if (!state.systemVariables) return;
+  publish({ ...state, systemVariables: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

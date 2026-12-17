@@ -38,6 +38,27 @@ pub struct CadRuntimeAliasStatus {
     pub command: String,
 }
 
+/// One modelled system variable (`cad_status.systemVariables[]`).
+///
+/// Mirrors `cad_app::modelled_system_variable` for the closed
+/// `MODELLED_SYSTEM_VARIABLES` set: a live value plus its kind word, or an
+/// explicit absent reason when this drawing/session stores no value. `watched`
+/// is the session-only `SYSVARMONITOR` membership flag.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadSystemVariableStatus {
+    /// The modelled variable name (for example `PDMODE`).
+    pub name: String,
+    /// The live value string, or `null` when [`Self::absent`] carries the reason.
+    pub value: Option<String>,
+    /// `integer` | `real` | `boolean` | `point`, or `null` when absent.
+    pub kind: Option<String>,
+    /// The stable absent reason, or `null` when a value is present.
+    pub absent: Option<String>,
+    /// Whether the session-only `SYSVARMONITOR` watch set contains this name.
+    pub watched: bool,
+}
+
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
@@ -399,6 +420,12 @@ pub struct CadStatus {
     /// shipped alias table.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub runtime_aliases: Vec<CadRuntimeAliasStatus>,
+    /// The closed set of modelled system variables, omitted without a drawing.
+    ///
+    /// Additive optional projection for the System Variables dialog: each row is
+    /// the live `modelled_system_variable` answer plus the session watch flag.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub system_variables: Vec<CadSystemVariableStatus>,
     /// The document's stored `UNITS` readout settings, or **absent**.
     ///
     /// Additive optional block: no document and older hosts omit it, and the

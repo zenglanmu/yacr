@@ -159,9 +159,9 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
     assert!(diagnostic(&outcome, "sysvdlg.not_tracked")
         .message
         .contains("not tracked"));
-    assert!(diagnostic(&outcome, "sysvdlg.dialog_not_implemented")
+    assert!(diagnostic(&outcome, "sysvdlg.chrome_dialog")
         .message
-        .contains("no interactive dialog"));
+        .contains("interactive System Variables dialog"));
     assert_eq!(revision(&app), before);
 }
 #[test]

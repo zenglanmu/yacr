@@ -517,3 +517,20 @@ function isUnitsAngleArgument(tokens: string[]): boolean {
   ].includes(tokens[0].toLowerCase());
   return format && /^\d+$/.test(tokens[1]) && Number(tokens[1]) <= 8;
 }
+
+/**
+ * `SYSVDLG` typed grammar: `<name>` (read), `<name> <value…>` (edit) or
+ * `SAVE|RESTORE <file.json>`. Mirrors the host parser's token shape; the
+ * modelled name set, value validation and `.json` extension belong to the host.
+ */
+export function isSysvdlgArgument(argument: string): boolean {
+  const trimmed = argument.trim();
+  if (trimmed.length === 0) return false;
+  const tokens = splitQuotedTokens(trimmed);
+  if (tokens === null || tokens.length === 0) return false;
+  const first = tokens[0].toUpperCase();
+  if (first === 'SAVE' || first === 'RESTORE') {
+    return tokens.length === 2 && tokens[1].trim().length > 0;
+  }
+  return tokens[0].trim().length > 0;
+}

@@ -52,6 +52,7 @@ import { isScaleListDialogCommand } from '../cad/scale-list.ts';
 import { isMultilineStyleDialogCommand } from '../cad/multiline-style.ts';
 import { isUnitsDialogCommand } from '../cad/units-dialog.ts';
 import { isAliasEditorDialogCommand } from '../cad/alias-editor.ts';
+import { isSystemVariablesDialogCommand } from '../cad/system-variables.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -120,6 +121,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'multilineStyle' }
   | { readonly kind: 'unitsDialog' }
   | { readonly kind: 'aliasEditor' }
+  | { readonly kind: 'systemVariables' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
   | { readonly kind: 'layerWalk' }
@@ -258,6 +260,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isMultilineStyleDialogCommand(text)) return { kind: 'multilineStyle' };
   if (isUnitsDialogCommand(text)) return { kind: 'unitsDialog' };
   if (isAliasEditorDialogCommand(text)) return { kind: 'aliasEditor' };
+  if (isSystemVariablesDialogCommand(text)) return { kind: 'systemVariables' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
@@ -377,6 +380,8 @@ export interface LocalSelectorHost {
   readonly openUnitsDialog: () => void;
   /** Open the Alias Editor dialog (bare ALIASEDIT). */
   readonly openAliasEditor: () => void;
+  /** Open the System Variables dialog (bare SYSVDLG). */
+  readonly openSystemVariablesDialog: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
@@ -468,6 +473,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openMultilineStyleDialog,
     openUnitsDialog,
     openAliasEditor,
+    openSystemVariablesDialog,
     openImageAdjust,
     openQuickProperties,
     openLayerWalk,
@@ -533,6 +539,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'multilineStyle': openMultilineStyleDialog(); break;
       case 'unitsDialog': openUnitsDialog(); break;
       case 'aliasEditor': openAliasEditor(); break;
+      case 'systemVariables': openSystemVariablesDialog(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;

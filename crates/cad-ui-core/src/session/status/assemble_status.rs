@@ -141,6 +141,7 @@ pub(crate) fn assemble_status(
         ucs,
         ucs_named: Vec::new(),
         runtime_aliases: Vec::new(),
+        system_variables: Vec::new(),
         units: None,
         document_properties: CadDocumentProperties::default(),
         dim_style: None,

@@ -423,6 +423,18 @@ function isActiveScaleStatus(value: unknown): boolean {
     && typeof active.named === 'boolean';
 }
 
+/** Whether `value` is one well-formed `systemVariables[]` row. */
+function isSystemVariableStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  const nullableString = (raw: unknown): boolean => raw === null || typeof raw === 'string';
+  return typeof row.name === 'string' && row.name.trim().length > 0
+    && nullableString(row.value) && nullableString(row.kind) && nullableString(row.absent)
+    && typeof row.watched === 'boolean'
+    && ((row.value === null) !== (row.absent === null))
+    && (row.value === null ? row.kind === null : typeof row.kind === 'string');
+}
+
 /** Whether `value` is one well-formed `multilineStyles[]` row. */
 function isMultilineStyleStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -648,6 +660,11 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.multilineStyles !== undefined
     && (!Array.isArray(status.multilineStyles)
       || !status.multilineStyles.every(isMultilineStyleStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.systemVariables !== undefined
+    && (!Array.isArray(status.systemVariables)
+      || !status.systemVariables.every(isSystemVariableStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.views !== undefined
