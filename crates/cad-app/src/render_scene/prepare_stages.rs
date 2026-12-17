@@ -73,6 +73,10 @@ impl CadSceneController {
                 .images
                 .as_ref()
                 .map_or(0, |cache| Arc::as_ptr(cache) as usize),
+            point_clouds: self
+                .point_clouds
+                .as_ref()
+                .map_or(0, |cache| Arc::as_ptr(cache) as usize),
             vendor: self.vendor.as_ref().map(|store| store.revision()),
             vendor_identity: self
                 .vendor
@@ -154,6 +158,7 @@ impl CadSceneController {
                 stamp.clone(),
                 fonts.clone(),
                 self.images.clone(),
+                self.point_clouds.clone(),
                 layers,
                 self.vendor.as_deref(),
                 self.display,
@@ -242,6 +247,7 @@ impl CadSceneController {
                     layers,
                     self.vendor.as_deref(),
                     self.display,
+                    self.point_clouds.clone(),
                 )?;
                 if appendable_delta(&delta) {
                     // O(changed): keep the predecessor's prefix `Arc` and push the

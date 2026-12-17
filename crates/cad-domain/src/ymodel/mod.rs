@@ -206,7 +206,12 @@ pub const FORMAT_WRITE: u32 = 2;
 /// `61` adds a session-hidden entity snapshot (`hidden`) to a named view, so a
 /// 3D view restores its own component visibility; a pre-61 reader refuses the
 /// unknown field instead of restoring the wrong hidden set.
-pub const FORMAT_MINOR: u32 = 61;
+///
+/// `62` adds the point-cloud entity (`cad:PointCloud`) and the `pointcloud`
+/// bundled-resource kind. A pre-62 reader refuses the unknown element class or
+/// resource token instead of dropping the cloud, so any document carrying one is
+/// stamped `62`.
+pub const FORMAT_MINOR: u32 = 62;
 
 /// Stable failure markers.
 ///

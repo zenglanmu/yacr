@@ -34,6 +34,7 @@ mod mesh;
 mod multiple;
 mod navigation;
 mod open_import;
+mod point_cloud;
 mod properties;
 mod render_edit;
 mod report_json;
@@ -41,6 +42,7 @@ pub mod resources;
 mod snapshot;
 mod solids;
 mod tolerance;
+mod ucs;
 mod vendor_properties;
 mod vendor_semantics;
 
@@ -68,6 +70,7 @@ pub use databases::{
 pub use export_options::{AcisVersion, DxfTarget, ExportOptions};
 pub use make2d::Make2DJobPoll;
 pub use mesh::MeshJobPoll;
+pub use point_cloud::PointCloudAttachPoll;
 /// The background solid boolean and mesh job poll results (ADR-0036 / ADR-0061).
 pub use solids::SolidBooleanPoll;
 

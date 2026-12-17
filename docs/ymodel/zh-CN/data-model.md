@@ -200,6 +200,7 @@ Mask, AttributeDefinition
 - `Insert.attributes` 是块属性值数组；`cad:AttributeDefinition` 是块成员实体。
 - `Mesh` 带 `uvs`/`texture`（minor 3）与 `pbr`（minor 4）；`texture` 是文档自有纹理键。
 - `Body3d` 可有 `kernel_record` sidecar（minor 57），保存内核精确 pcurve。
+- `PointCloud`（minor 62）存储本地到世界的 `transform`、可选的 `pointcloud` 内容寻址资源键、包围盒、`point_count` 与 `visible`；点字节位于 `resources/pointcloud/<key>`，不在元素内重复。
 
 ## 类注册表
 
@@ -295,6 +296,7 @@ Code 当前没有独立的持久化行（也没有 `IdKind::Code`）。设计目
 | `font` | `shx`、`ttf`、`otf`、`ttc` |
 | `xref` | `dwg`、`dxf` |
 | `image` | `png`、`jpg`、`jpeg`、`tif`、`tiff`、`bmp`、`webp`、`gif` |
+| `pointcloud` | `las`、`ply`、`xyz`、`asc`、`pts`、`ptx`、`pcd`、`csv` |
 
 键同样是内容寻址：`resources/<kind>/<32 位小写 hex>.<ext>`，写入与读取都断言 hex 前缀等于
 payload 的 SHA-256 前 32 位。逻辑名在 `tables/resources.json`；字节只存一份（同字节同键）。

@@ -255,7 +255,9 @@ pub(crate) fn decode_rows(rows: &[Value]) -> Result<ResourceTables, StoreError> 
         let kind = BundledKind::parse(&token).ok_or_else(|| {
             malformed(
                 TABLE,
-                format!("kind: unknown resource kind {token:?} (expected font, xref or image)"),
+                format!(
+                    "kind: unknown resource kind {token:?} (expected font, xref, image or pointcloud)"
+                ),
             )
         })?;
         if !is_valid_bundled_key(kind, &key) {

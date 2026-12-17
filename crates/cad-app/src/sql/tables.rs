@@ -503,6 +503,7 @@ pub fn geometry_kind(geometry: &SemanticGeometry) -> &'static str {
         SemanticGeometry::Image { .. } => "image",
         SemanticGeometry::Mask { .. } => "mask",
         SemanticGeometry::AttributeDefinition(_) => "attributedefinition",
+        SemanticGeometry::PointCloud { .. } => "pointcloud",
     }
 }
 

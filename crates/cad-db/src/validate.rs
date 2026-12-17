@@ -108,6 +108,20 @@ pub const REASON_BODY_WIRE_WITHOUT_GEOMETRY: &str = "body.wire_without_geometry"
 /// and would make the kernel's geometry checks meaningless.
 pub const REASON_BODY_BREP_TOLERANCE: &str = "body.brep_tolerance";
 
+/// Stable reason code: a point cloud's `transform` is not a finite affine
+/// invertible matrix.
+pub const REASON_POINTCLOUD_TRANSFORM: &str = "pointcloud.geometry.transform";
+
+/// Stable reason code: a point cloud's local bounds are non-finite or inverted.
+pub const REASON_POINTCLOUD_BOUNDS: &str = "pointcloud.geometry.bounds";
+
+/// Stable reason code: a point cloud's resource key is not a canonical
+/// `pointcloud` bundled-resource key.
+pub const REASON_POINTCLOUD_RESOURCE: &str = "pointcloud.geometry.resource";
+
+/// Stable reason code: a point cloud's `point_count` is zero.
+pub const REASON_POINTCLOUD_POINT_COUNT: &str = "pointcloud.geometry.point_count";
+
 /// Validate a [`SemanticGeometry`] before it is written.
 ///
 /// Rejects non-finite coordinates and degenerate/unsupported-for-write cases:
@@ -227,6 +241,17 @@ pub fn validate_geometry(geometry: &SemanticGeometry) -> CadResult<()> {
             validate_attribute_text(&definition.text, &definition.tag)
         }
         SemanticGeometry::Hatch(hatch) => geometry::validate_hatch(hatch),
+        SemanticGeometry::PointCloud {
+            resource,
+            transform,
+            bounds_min,
+            bounds_max,
+            point_count,
+            // The visibility flag is plain display state; both values are valid.
+            visible: _,
+        } => {
+            geometry::validate_pointcloud(resource, transform, bounds_min, bounds_max, *point_count)
+        }
     }
 }
 

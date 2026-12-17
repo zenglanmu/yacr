@@ -201,9 +201,9 @@ pub(crate) fn apply_qtext(representation: &mut DisplayRepresentation, object: u1
     };
     for fragment in &representation.fragments {
         let points: Vec<Point3> = match &fragment.primitive {
-            DisplayPrimitive::Lines(points) | DisplayPrimitive::LineSegments(points) => {
-                points.to_vec()
-            }
+            DisplayPrimitive::Lines(points)
+            | DisplayPrimitive::LineSegments(points)
+            | DisplayPrimitive::Points(points) => points.to_vec(),
             DisplayPrimitive::Mesh(mesh) | DisplayPrimitive::MeshWithoutEdgeOverlay(mesh) => {
                 mesh.vertices.clone()
             }

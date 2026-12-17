@@ -53,6 +53,7 @@ mod p4_origin_dispatch;
 mod p4_trace;
 mod panels;
 mod param_list;
+mod point_cloud_attach;
 mod point_style;
 mod position_camera;
 mod press_pull_repeat;

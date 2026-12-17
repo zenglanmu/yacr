@@ -62,6 +62,9 @@ pub struct SessionState {
     pub drafting_extras: DraftingExtras,
     /// Session-only stored MIRROR/OFFSET capture options (`MIRRTEXT`, erase, OFFSET distance/layer). Defaults keep the legacy payloads exactly.
     pub modify_options: ModifyOptions,
+    /// Session-only named UCS table, `UCS Previous` stack and active UCS display
+    /// name. The active plane itself is `Viewport::work_plane`.
+    pub ucs: UcsState,
     /// Whether the last PressPull face pick was made with Ctrl (copy the face).
     /// Set at the pick, consumed by the command, and reset on the next pick.
     pub press_pull_copy: bool,

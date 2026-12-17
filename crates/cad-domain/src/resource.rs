@@ -1,17 +1,17 @@
-//! Document-bundled external resources: fonts, xref sources and `IMAGE` rasters
-//! (ADR-0040 D1/D2/D3).
+//! Document-bundled external resources: fonts, xref sources, `IMAGE` rasters and
+//! point-cloud payloads (ADR-0040 D1/D2/D3).
 //!
-//! Three kinds of external asset can be packed into a `.ymodel` archive so one
+//! Four kinds of external asset can be packed into a `.ymodel` archive so one
 //! file is self-contained: shaper fonts, the source bytes of an external
-//! reference, and the raster bytes of an `IMAGE` entity. Mesh base-colour
-//! textures are **not** part of this set — they already live in
-//! `textures/<key>` ([`crate::is_valid_texture_key`]) and ADR-0040 leaves that
-//! naming untouched.
+//! reference, the raster bytes of an `IMAGE` entity, and the decoded source
+//! bytes of a point-cloud entity. Mesh base-colour textures are **not** part of
+//! this set — they already live in `textures/<key>` ([`crate::is_valid_texture_key`])
+//! and ADR-0040 leaves that naming untouched.
 //!
 //! This module owns the two things every layer has to agree on:
 //!
 //! * [`BundledKind`] — the closed set of kinds, spelled `"font"`, `"xref"`,
-//!   `"image"` in `tables/resources.json` and in the
+//!   `"image"` and `"pointcloud"` in `tables/resources.json` and in the
 //!   `resources/<kind>/<key>` entry name;
 //! * [`is_valid_bundled_key`] — the only accepted key form, which is
 //!   content-addressed and therefore contains no path component at all.
@@ -19,8 +19,9 @@
 //! # The one accepted key form
 //!
 //! `<32 lowercase hex>.<ext>`, where `<ext>` is in the kind's allowlist and is
-//! **lowercase**: `font` takes `shx|ttf|otf|ttc`, `xref` takes `dwg|dxf`, and
-//! `image` takes `png|jpg|jpeg|tif|tiff|bmp|webp|gif`. The hex prefix is the
+//! **lowercase**: `font` takes `shx|ttf|otf|ttc`, `xref` takes `dwg|dxf`,
+//! `image` takes `png|jpg|jpeg|tif|tiff|bmp|webp|gif`, and `pointcloud` takes
+//! `las|ply|xyz|asc|pts|ptx|pcd|csv`. The hex prefix is the
 //! first 32 characters of the payload's SHA-256, so identical bytes always name
 //! one asset.
 //!
@@ -60,8 +61,9 @@ pub const RESOURCE_KEY_MAX_LEN: usize = 80;
 const FONT_EXTENSIONS: &[&str] = &["shx", "ttf", "otf", "ttc"];
 const XREF_EXTENSIONS: &[&str] = &["dwg", "dxf"];
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp", "gif"];
+const POINTCLOUD_EXTENSIONS: &[&str] = &["las", "ply", "xyz", "asc", "pts", "ptx", "pcd", "csv"];
 
-/// The three kinds of asset a document may carry in `resources/<kind>/<key>`.
+/// The four kinds of asset a document may carry in `resources/<kind>/<key>`.
 ///
 /// Deliberately **not** `cad_resources::ResourceKind`: `cad-db`/`cad-domain`
 /// cannot depend on that crate (layering), and its enum also carries
@@ -75,11 +77,18 @@ pub enum BundledKind {
     Xref,
     /// A raster referenced by an `IMAGE` entity.
     Image,
+    /// A decoded point-cloud payload referenced by a point-cloud entity.
+    PointCloud,
 }
 
 impl BundledKind {
     /// Every kind, in the order this module documents them.
-    pub const ALL: [BundledKind; 3] = [BundledKind::Font, BundledKind::Xref, BundledKind::Image];
+    pub const ALL: [BundledKind; 4] = [
+        BundledKind::Font,
+        BundledKind::Xref,
+        BundledKind::Image,
+        BundledKind::PointCloud,
+    ];
 
     /// The persisted spelling: the `kind` field of a `tables/resources.json`
     /// entry and the `resources/<kind>/` path component.
@@ -88,6 +97,7 @@ impl BundledKind {
             BundledKind::Font => "font",
             BundledKind::Xref => "xref",
             BundledKind::Image => "image",
+            BundledKind::PointCloud => "pointcloud",
         }
     }
 
@@ -97,6 +107,7 @@ impl BundledKind {
             BundledKind::Font => FONT_EXTENSIONS,
             BundledKind::Xref => XREF_EXTENSIONS,
             BundledKind::Image => IMAGE_EXTENSIONS,
+            BundledKind::PointCloud => POINTCLOUD_EXTENSIONS,
         }
     }
 
@@ -115,6 +126,7 @@ impl BundledKind {
             "font" => Some(BundledKind::Font),
             "xref" => Some(BundledKind::Xref),
             "image" => Some(BundledKind::Image),
+            "pointcloud" => Some(BundledKind::PointCloud),
             _ => None,
         }
     }
@@ -137,7 +149,7 @@ impl fmt::Display for UnknownBundledKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unknown resource kind {:?} (expected font, xref or image)",
+            "unknown resource kind {:?} (expected font, xref, image or pointcloud)",
             self.value
         )
     }
@@ -231,6 +243,12 @@ mod tests {
         // A `.shx` font is not an image and a `.dxf` reference is not a font.
         assert!(!is_valid_bundled_key(BundledKind::Image, &key("shx")));
         assert!(!is_valid_bundled_key(BundledKind::Font, &key("dxf")));
+        // A point-cloud source is its own kind, not an image or an xref.
+        assert!(is_valid_bundled_key(BundledKind::PointCloud, &key("las")));
+        assert!(!is_valid_bundled_key(BundledKind::Image, &key("las")));
+        assert!(!is_valid_bundled_key(BundledKind::Xref, &key("ply")));
+        assert!(!is_valid_bundled_key(BundledKind::PointCloud, &key("png")));
+        assert!(!is_valid_bundled_key(BundledKind::PointCloud, &key("dwg")));
     }
 
     #[test]
@@ -264,6 +282,7 @@ mod tests {
         assert!(!is_valid_bundled_key(BundledKind::Font, &key("TTF")));
         assert!(!is_valid_bundled_key(BundledKind::Font, &key("Ttf")));
         assert!(!is_valid_bundled_key(BundledKind::Image, &key("PNG")));
+        assert!(!is_valid_bundled_key(BundledKind::PointCloud, &key("LAS")));
         // Uppercase hex: one asset would get two names.
         assert!(!is_valid_bundled_key(
             BundledKind::Font,
@@ -308,6 +327,7 @@ mod tests {
             (BundledKind::Font, "font"),
             (BundledKind::Xref, "xref"),
             (BundledKind::Image, "image"),
+            (BundledKind::PointCloud, "pointcloud"),
         ] {
             assert_eq!(kind.as_str(), token);
             assert_eq!(BundledKind::parse(token), Some(kind));
@@ -325,7 +345,7 @@ mod tests {
         }
         assert_eq!(
             BundledKind::try_from("Font").unwrap_err().to_string(),
-            "unknown resource kind \"Font\" (expected font, xref or image)"
+            "unknown resource kind \"Font\" (expected font, xref, image or pointcloud)"
         );
     }
 }

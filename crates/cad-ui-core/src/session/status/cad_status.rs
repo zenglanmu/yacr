@@ -1,6 +1,21 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+/// The active user-coordinate-system block on [`CadStatus`].
+///
+/// Projected from the active viewport's authoritative `work_plane`, the
+/// session's current UCS display name and its `UCSICON` visibility flag.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadUcs {
+    pub name: String,
+    pub origin: [f64; 3],
+    pub x_axis: [f64; 3],
+    pub y_axis: [f64; 3],
+    pub z_axis: [f64; 3],
+    pub icon_visible: bool,
+}
+
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
@@ -344,6 +359,11 @@ pub struct CadStatus {
     /// View Control Bar reads it and sends `VIEWRANGE CUT <height>` / `OFF`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view_range: Option<CadViewRange>,
+    /// The active user-coordinate system (origin, orthonormal axes, display name
+    /// and icon visibility), or **absent** without a document/viewport or when
+    /// the plane basis is not finite.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ucs: Option<CadUcs>,
     /// The document's stored `UNITS` readout settings, or **absent**.
     ///
     /// Additive optional block: no document and older hosts omit it, and the
@@ -376,6 +396,14 @@ pub struct CadStatus {
     /// wire unchanged; a present block always carries the worker's own counts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub make2d_progress: Option<CadMake2DProgress>,
+    /// Live `POINTCLOUDATTACH` progress, or **absent** when no job is current.
+    ///
+    /// Additive wire block: the decode runs on a background worker, so the
+    /// chrome can show the real phase while it runs. The decoder has no
+    /// measured total, so `done`/`total` stay `0` (indeterminate), never a
+    /// fabricated percentage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub point_cloud_attach_progress: Option<CadPointCloudAttachProgress>,
     /// Live background recovery-snapshot progress, or **absent** when idle.
     ///
     /// Additive: the writer runs on a worker while a document is dirty. The

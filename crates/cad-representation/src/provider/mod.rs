@@ -11,6 +11,7 @@ mod expand_instance;
 mod face_paint;
 mod image;
 mod mesh_texture;
+pub(crate) mod point_cloud;
 mod registry;
 mod stroke;
 

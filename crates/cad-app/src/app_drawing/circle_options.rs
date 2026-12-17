@@ -53,6 +53,10 @@ impl Application {
                 "circle2p.degenerate: both diameter endpoints must be finite".into(),
             ));
         }
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, &[first, second]);
+        let first = local[0];
+        let second = local[1];
         let diameter = distance(first, second);
         if !diameter.is_finite() || diameter <= 0.0 {
             return Err(CadError::InvalidInput(
@@ -65,7 +69,8 @@ impl Application {
             z: (first.z + second.z) / 2.0,
         };
         let radius = diameter / 2.0;
-        let geometry = circle_geometry(center, radius);
+        let geometry = Self::ucs_world_geometry(&plane, circle_geometry(center, radius))?;
+        let center = plane.world_point(center);
         self.commit_circle(
             session,
             command,
@@ -109,14 +114,17 @@ impl Application {
                 "circle3p.degenerate: all three points must be finite".into(),
             ));
         }
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, &[first, second, third]);
         // One circumcircle implementation for ARC and CIRCLE 3P; the shared
         // collinear/coincident/non-coplanar refusals are re-labelled with this
         // command's stable token while keeping the helper's own sentence.
-        let parameters = crate::draw_tool::arc_parameters(first, second, third)
+        let parameters = crate::draw_tool::arc_parameters(local[0], local[1], local[2])
             .map_err(|error| CadError::InvalidInput(format!("circle3p.degenerate: {error}")))?;
         let center = parameters.center;
         let radius = parameters.radius;
-        let geometry = circle_geometry(center, radius);
+        let geometry = Self::ucs_world_geometry(&plane, circle_geometry(center, radius))?;
+        let center = plane.world_point(center);
         self.commit_circle(
             session,
             command,
@@ -157,6 +165,10 @@ impl Application {
                     .into(),
             ));
         }
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, &[center, diameter_point]);
+        let center = local[0];
+        let diameter_point = local[1];
         let diameter = distance(center, diameter_point);
         if !diameter.is_finite() || diameter <= 0.0 {
             return Err(CadError::InvalidInput(
@@ -165,7 +177,8 @@ impl Application {
             ));
         }
         let radius = diameter / 2.0;
-        let geometry = circle_geometry(center, radius);
+        let geometry = Self::ucs_world_geometry(&plane, circle_geometry(center, radius))?;
+        let center = plane.world_point(center);
         self.commit_circle(
             session,
             command,

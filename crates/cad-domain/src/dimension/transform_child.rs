@@ -139,5 +139,7 @@ pub(crate) fn child_kind(geometry: &SemanticGeometry) -> &'static str {
         SemanticGeometry::Table(_) => "Table",
         // A dimension's display never contains a block attribute definition.
         SemanticGeometry::AttributeDefinition(_) => "AttributeDefinition",
+        // A dimension's display never contains a point cloud.
+        SemanticGeometry::PointCloud { .. } => "PointCloud",
     }
 }

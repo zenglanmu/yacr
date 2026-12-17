@@ -269,6 +269,19 @@ pub(crate) fn image_is_reported_not_dropped() {
     );
 }
 #[test]
+pub(crate) fn points_are_reported_not_dropped() {
+    let representation = representation(vec![fragment(DisplayPrimitive::Points(Arc::from(
+        vec![paper(0.0, 0.0), paper(10.0, 10.0)].into_boxed_slice(),
+    )))]);
+    let document = build_vector_document(&representation, &simple_page()).unwrap();
+    assert!(document.paths.is_empty());
+    assert_eq!(
+        document.diagnostics[0].code,
+        vector_diagnostic::POINTS_UNSUPPORTED
+    );
+    assert!(matches!(document.completeness, Completeness::Partial(_)));
+}
+#[test]
 pub(crate) fn mask_fill_is_the_page_background_emitted_after_every_other_path() {
     // A `WIPEOUTFRAME 0` mask (no frame) still masks: its fill is a closed
     // page-background polygon, and because the raster mask pass paints last, the

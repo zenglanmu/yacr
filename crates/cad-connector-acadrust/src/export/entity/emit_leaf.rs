@@ -436,6 +436,17 @@ pub(crate) fn emit_leaf(
                 ]),
             );
         }
+        // Point clouds are a native document resource with no DXF/DWG writer;
+        // report the object-level drop instead of silently omitting the entity.
+        SemanticGeometry::PointCloud { .. } => {
+            acc.record(
+                object,
+                "pointcloud",
+                MappingOutcome::Dropped(vec![
+                    "point clouds have no DXF/DWG export model in this build".into(),
+                ]),
+            );
+        }
     }
     Ok(())
 }

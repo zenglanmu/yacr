@@ -206,6 +206,7 @@ fn primitive_kind(primitive: &DisplayPrimitive) -> &'static str {
     match primitive {
         DisplayPrimitive::Lines(_) => "Lines",
         DisplayPrimitive::LineSegments(_) => "LineSegments",
+        DisplayPrimitive::Points(_) => "Points",
         DisplayPrimitive::Conic(_) => "Conic",
         DisplayPrimitive::Mesh(_) => "Mesh",
         DisplayPrimitive::MeshWithoutEdgeOverlay(_) => "MeshWithoutEdgeOverlay",

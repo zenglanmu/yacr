@@ -224,6 +224,16 @@ pub fn geometry_is_finite(geometry: &SemanticGeometry) -> bool {
             ..
         } => finite(*position) && size.is_finite() && rotation.is_finite(),
         G::Opaque { .. } => true,
+        G::PointCloud {
+            transform,
+            bounds_min,
+            bounds_max,
+            ..
+        } => {
+            transform.matrix.iter().flatten().all(|v| v.is_finite())
+                && finite(*bounds_min)
+                && finite(*bounds_max)
+        }
         G::Image {
             origin,
             u,

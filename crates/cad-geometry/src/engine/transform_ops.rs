@@ -401,6 +401,23 @@ pub(super) fn transform_geometry(
         // non-uniform scale or a mirror is refused. Both transform surfaces
         // share that method.
         G::Table(table) => G::Table(Box::new(table.transformed(t)?)),
+        // A point cloud composes the outer transform onto its placement matrix;
+        // the local AABB and content-addressed resource stay unchanged.
+        G::PointCloud {
+            resource,
+            transform,
+            bounds_min,
+            bounds_max,
+            point_count,
+            visible,
+        } => G::PointCloud {
+            resource: resource.clone(),
+            transform: t.matrix_mul(transform),
+            bounds_min: *bounds_min,
+            bounds_max: *bounds_max,
+            point_count: *point_count,
+            visible: *visible,
+        },
     };
     // A transform that maps a finite source to a non-finite point is not a
     // usable result; report it instead of returning poisoned geometry

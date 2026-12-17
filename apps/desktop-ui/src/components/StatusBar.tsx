@@ -32,6 +32,7 @@ import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { importProgressView } from '../cad/cad-status.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
+import { pointCloudAttachProgressView } from '../cad/pointcloud-progress.ts';
 import { recoveryProgressView } from '../cad/recovery-progress.ts';
 import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
@@ -87,6 +88,8 @@ export function StatusBar() {
   const scene = sceneLoadView((shell.status?.sceneLoad ?? null) as CadSceneLoad | null, t);
   // The live background Make 2D job, shown while a large model is projected.
   const make2d = make2dProgressView(shell.status?.make2dProgress, t);
+  // The background point-cloud attach decode is a low-key chip while running.
+  const pointCloudAttach = pointCloudAttachProgressView(shell.status?.pointCloudAttachProgress, t);
   // The background recovery writer is a low-key maintenance chip: it appears
   // only while the worker runs, and the completion is the host status line.
   const recovery = recoveryProgressView(shell.status?.recoveryProgress, t);
@@ -191,7 +194,8 @@ export function StatusBar() {
   const stateLabel = shell.error && bannerTone(shell.error) === 'error' ? t('diagnostics.severity.error')
     : shell.pollError ? t('diagnostics.severity.error')
       : make2d ? make2d.phaseLabel
-        : progress ? progress.phase
+        : pointCloudAttach ? pointCloudAttach.label
+          : progress ? progress.phase
           : scene ? scene.phase
             : shell.loading ? t('import.panel')
               : shell.documentVisible
@@ -209,6 +213,9 @@ export function StatusBar() {
 
       {make2d === null ? null : (
         <span className="statusbar__make2d" title={make2d.label}>{make2d.label}</span>
+      )}
+      {pointCloudAttach === null ? null : (
+        <span className="statusbar__make2d" title={pointCloudAttach.label}>{pointCloudAttach.label}</span>
       )}
 
       {recovery === null ? null : (

@@ -2,7 +2,7 @@
 //!
 //! Two contracts are asserted here:
 //!
-//! 1. **The fixed point.** For every one of the 20 semantic geometry variants,
+//! 1. **The fixed point.** For every one of the 22 semantic geometry variants,
 //!    `encode → JSON text → parse → decode → encode` produces an equal JSON
 //!    value. That is the L1 round-trip at the payload level: a decoded payload
 //!    re-encodes to the same bytes, including the derived display caches Phase 1
@@ -47,7 +47,7 @@ pub(crate) use a_hand_written_minor_three_mesh_payload_decodes::{
 };
 pub(crate) use texture_key::{
     a_mesh_without_uvs_texture_or_pbr_decodes_to_the_bare_state,
-    all_twenty_one_variants_are_a_payload_fixed_point, assert_keys_match, assert_round_trips,
+    all_twenty_two_variants_are_a_payload_fixed_point, assert_keys_match, assert_round_trips,
     insert_attributes_round_trip_and_absent_means_empty, missing_and_extra_fields_are_refused,
     mleader_with_content, nested_alternatives_round_trip, origin, p, samples,
     unknown_class_is_refused, z_axis, TEXTURE_KEY,

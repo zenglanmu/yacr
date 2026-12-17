@@ -445,7 +445,7 @@
 | `-PLOT` | 部分实现 | 具名拒绝（`-plot.unsupported`）：请用 PLOT；本构建只有一条矢量出图路径；命令行拼写。 |
 | `-PLOTSTAMP` | 部分实现 | 具名拒绝（`-plotstamp.unsupported`）：本构建无打印戳记模型；命令行拼写。 |
 | `-PLOTSTYLE` | 部分实现 | 具名拒绝（`-plotstyle.unsupported`）：打印样式列表的命令行拼写。 |
-| `-POINTCLOUDATTACH` | 部分实现 | 具名拒绝（`-pointcloudattach.unsupported: no point-cloud attachment/crop/style model`）。 |
+| `-POINTCLOUDATTACH` | 部分实现 | 真实后台附件：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝）；仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED。 |
 | `-POINTCLOUDMANAGER` | 部分实现 | 具名拒绝（`-pointcloudmanager.unsupported: no point-cloud attachment/crop/style model`）。 |
 | `-PSETUPIN` | 部分实现 | `PSETUPIN` 的命令行拼写：同一实现臂（`page_setup_write`），一次 revision 复制**同一图纸内**源布局已存 `PLOTSETTINGS` 的纸张/尺寸/比例/旋转；跨文件导入未实现（无源文档页面设置提取路径） |
 | `-PUBLISH` | 部分实现 | 具名拒绝（`-publish.unsupported`）：本构建无批量发布模型；命令行拼写。 |
@@ -1045,7 +1045,7 @@
 | `PERFANALYZER` | 部分实现 | chrome 本地选择子：非模态性能面板，只读显示宿主 `cad_status.performance` 与文档/会话计数；缺失指标显示 N/A（不伪造 0），无命令录制/采样。 |
 | `PERFANALYZERCLOSE` | 已实现 | chrome 本地选择子：关闭性能分析浮窗（幂等成功）。 |
 | `PFACE` | 部分实现 | 具名拒绝（`pface.unsupported: no 3DFACE/mesh entity model`）。 |
-| `PLAN` | 部分实现 | payload-free 选择子：Top/plan 2D 视图；无 UCS/World/Current 选项（本构建无 UCS 模型） |
+| `PLAN` | 部分实现 | `PLAN`/`PLAN CURRENT|UCS` 显示活动 UCS 的 XY 平面，`PLAN WORLD` 显示世界 XY；世界朝向走既有 2D top/plan 路径，倾斜/旋转 UCS 用对齐 UCS 法向的 3D 透视相机并报告 `plan.perspective_fallback`（渲染器 3D 路径仅透视，不冒充正交像素）；会话/视图状态，不写库 |
 | `PLANESURF` | 部分实现 | 具名拒绝（`planesurf.unsupported: no planar-surface entity model`）。 |
 |  `PLINE` | 已实现 | `Geometry(Polyline)` 接受 bulge 弧段与 Close；**统一宽度**由 `polylineWidth` 工具参数或 `Geometry(Polyline)` 自带 `width` 写入（0=细线），表示层按 ±w/2 实心带宽绘制；逐段 start/end 锥形宽度未建模；交互逐顶点 Undo 未建模 |
 | `PLOT` | 部分实现 | 仅矢量 SVG/PDF；无 CTB/STB、无批量多布局 |
@@ -1055,7 +1055,7 @@
 | `PLT2DWG` | 部分实现 | 具名拒绝（`plt2dwg.unsupported: HPGL (PLT) import is not implemented`）。 |
 | `PNGOUT` | 部分实现 | 具名拒绝（`pngout.unsupported: raster PNG export is not implemented; use PLOT for vector SVG/PDF`）。 |
 | `POINT` | 已实现 | 单点 + **payload 多点 `Multiple`**（n 个 `AcDbPoint`，一条事务/一步撤销）；交互重复捕获（Exact(1)）未接线 |
-| `POINTCLOUDATTACH` | 部分实现 | 具名拒绝（`pointcloudattach.unsupported: no point-cloud attachment/crop/style model`）。 |
+| `POINTCLOUDATTACH` | 部分实现 | 真实后台附件：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝）；仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED。 |
 | `POINTCLOUDCOLORMAP` | 部分实现 | 具名拒绝（`pointcloudcolormap.unsupported: no point-cloud attachment/crop/style model`）。 |
 | `POINTCLOUDCROP` | 部分实现 | 具名拒绝（`pointcloudcrop.unsupported: no point-cloud attachment/crop/style model`）。 |
 | `POINTCLOUDCROPSTATE` | 部分实现 | 具名拒绝（`pointcloudcropstate.unsupported: no point-cloud attachment/crop/style model`）。 |
@@ -1268,9 +1268,9 @@
 | `TXT2MTXT` | 完整实现 | COMBINE/SEPARATE/ORDER/word-wrap；**每个源文字高度以 `\H` 保留**、保留首个已存 wrap 宽度；**`UNIFORM <factor>` 已实现**：MTEXT 新增 `TextLineSpacing { factor, style }`（DXF 组 44/73 导入导出往返，`AtLeast`/`Exactly`），UNIFORM 写入该 factor 且样式置 `Exactly`，factor 非有限或不在 0.25–4.0 按 `txt2mtxt.uniform_line_spacing_factor` 拒绝且不写；表示层按 `1.2 × factor × 行高` 排布（默认 1.0 与旧行为逐位一致） |
 | `TXTEXP` | 已实现 | 字体轮廓→每个轮廓一条 `LWPOLYLINE`（闭合 sfnt 环闭合、SHX 笔画开放），删除源 TEXT/MTEXT，一条事务/一步撤销；字体引擎由宿主安装；MTEXT 宽度换行未应用（声明） |
 | `U` | 已实现 | — |
-| `UCS` | 部分实现 | 具名拒绝（`ucs.unsupported`）：本构建无 UCS 模型。 |
-| `UCSICON` | 部分实现 | 会话开关（默认关）：翻转 `ucsicon`；不渲染任何 UCS 图标。 |
-| `UCSMAN` | 部分实现 | 具名拒绝（`ucsman.unsupported`）：本构建无 UCS 模型。 |
+| `UCS` | 部分实现 | 真实活动 UCS（视口 `work_plane`）：`WORLD`、`ORIGIN <x> <y> [z]`、`X|Y|Z <deg>`（本地轴旋转）、`3POINT <9 数字>`、`SAVE/RESTORE/DELETE/LIST`、`PREVIOUS`；`cad_status.ucs` 向 UI 投影名称/原点/轴/图标开关；会话/视图状态，不写库/不升修订/不入历史，具名 UCS 暂未持久化到 `.ymodel` |
+| `UCSICON` | 部分实现 | 会话开关（默认关）：`ON|OFF|TOGGLE` 写入 `ucsicon`；`cad_status.ucs` 同时投影轴向与图标开关，桌面 UI 左下角绘制实时 UCS SVG 坐标轴叠加（2D 屏幕投影，无拖拽/定位交互）；不写库/不升修订 |
+| `UCSMAN` | 部分实现 | 具名 UCS 管理：裸 `UCSMAN`/`LIST` 报告活动平面与保存名，`RESTORE <name>`/`DELETE <name>` 按名（大小写不敏感）恢复/删除；名称表仅会话内（暂未持久化到 `.ymodel`），无对话框/正交视图管理 |
 | `ULAYERS` | 部分实现 | 具名拒绝（`ulayers.unsupported: no DWF/PDF/DGN underlay layer-display model`）。 |
 | `UNDO` | 已实现 | — |
 | `UNGROUP` | 完整实现 | 移除一个持久编组行并保留全部实体；未知组名拒绝；一条事务/一步撤销；不写实体几何 |
@@ -2007,7 +2007,7 @@
 | 638 | `PERFANALYZER` | 部分实现 | Opens the Performance Analyzer palette from which you can diagnose operations in AutoCAD that seem slow or unresponsive. | chrome 本地选择子：非模态性能面板，只读显示宿主 `cad_status.performance` 与文档/会话计数；缺失指标显示 N/A（不伪造 0），无命令录制/采样。 |
 | 639 | `PERFANALYZERCLOSE` | 已实现 | Closes the Performance Analyzer palette. | chrome 本地选择子：关闭性能分析浮窗（幂等成功）。 |
 | 640 | `PFACE` | 部分实现 | Creates a 3D polyface mesh, vertex by vertex. | 具名拒绝（`pface.unsupported: no 3DFACE/mesh entity model`）。 |
-| 641 | `PLAN` | 部分实现 | Displays an orthographic view of the XY plane of a specified user coordinate system. | payload-free 选择子：Top/plan 2D 视图；无 UCS/World/Current 选项（本构建无 UCS 模型） |
+| 641 | `PLAN` | 部分实现 | Displays an orthographic view of the XY plane of a specified user coordinate system. | `PLAN`/`PLAN CURRENT|UCS`/`PLAN WORLD`；世界朝向保留 2D top/plan，倾斜 UCS 用对齐法向的透视相机并报告 `plan.perspective_fallback`（非正交像素承诺）；不写库 |
 | 642 | `PLANESURF` | 部分实现 | Creates a planar surface. | 具名拒绝（`planesurf.unsupported: no planar-surface entity model`）。 |
 |  643 | `PLINE` | 已实现 | Creates a 2D polyline, a single object that is composed of line and arc segments. | `Geometry(Polyline)` 接受 bulge 弧段与 Close；**统一宽度**由 `polylineWidth` 工具参数或 `Geometry(Polyline)` 自带 `width` 写入（0=细线），表示层按 ±w/2 实心带宽绘制；逐段 start/end 锥形宽度未建模；交互逐顶点 Undo 未建模 |
 | 644 | `-PLOT` | 部分实现 | Plots a drawing to a plotter, printer, or file in the command line. | 具名拒绝（`-plot.unsupported`）：请用 PLOT；本构建只有一条矢量出图路径；命令行拼写。 |
@@ -2021,8 +2021,8 @@
 | 652 | `PMTOGGLE` | 已实现 | Controls whether the Performance Recorder is turned on or off. | chrome 本地选择子：切换与 HIDEPALETTES/SHOWPALETTES 相同的选项板可见性状态（幂等；关闭打开的选项板） |
 | 653 | `PNGOUT` | 部分实现 | Saves selected objects to a file in a Portable Network Graphics format. | 具名拒绝（`pngout.unsupported: raster PNG export is not implemented; use PLOT for vector SVG/PDF`）。 |
 | 654 | `POINT` | 已实现 | Creates a point object. | 单点 + **payload 多点 `Multiple`**（n 个 `AcDbPoint`，一条事务/一步撤销）；交互重复捕获（Exact(1)）未接线 |
-| 655 | `-POINTCLOUDATTACH` | 部分实现 | Inserts a point cloud file into the current drawing from the Command prompt. | 具名拒绝（`-pointcloudattach.unsupported: no point-cloud attachment/crop/style model`）。 |
-| 656 | `POINTCLOUDATTACH` | 部分实现 | Inserts a point cloud scan (RCS) or project file (RCP) into the current drawing. | 具名拒绝（`pointcloudattach.unsupported: no point-cloud attachment/crop/style model`）。 |
+| 655 | `-POINTCLOUDATTACH` | 部分实现 | Inserts a point cloud file into the current drawing from the Command prompt. | 真实后台附件：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝）；仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED。 |
+| 656 | `POINTCLOUDATTACH` | 部分实现 | Inserts a point cloud scan (RCS) or project file (RCP) into the current drawing. | 真实后台附件：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝）；仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED。 |
 | 657 | `POINTCLOUDCOLORMAP` | 部分实现 | Displays the Point Cloud Color Map dialog box, used to define settings for Intensity, Elevation, and Classification point cloud stylizations. | 具名拒绝（`pointcloudcolormap.unsupported: no point-cloud attachment/crop/style model`）。 |
 | 658 | `POINTCLOUDCROP` | 部分实现 | Crops a selected point cloud to a specified polygonal, rectangular, or circular boundary. | 具名拒绝（`pointcloudcrop.unsupported: no point-cloud attachment/crop/style model`）。 |
 | 659 | `POINTCLOUDCROPSTATE` | 部分实现 | Saves, restores, and deletes point cloud crop states. | 具名拒绝（`pointcloudcropstate.unsupported: no point-cloud attachment/crop/style model`）。 |
@@ -2258,9 +2258,9 @@
 | 889 | `TXT2MTXT` | 完整实现 | Converts or combines single-line or multiline text objects into one or more multiline text objects. | COMBINE/SEPARATE/ORDER/word-wrap；`UNIFORM <factor>` 写入 `TextLineSpacing`（DXF 44/73 往返，样式 `Exactly`），越界按名拒绝；表示层按 1.2×factor×行高排布，默认值与旧行为一致。 |
 | 890 | `TXTEXP` | 已实现 | Explodes text or mtext objects into polyline objects. | 字体轮廓→每个轮廓一条 `LWPOLYLINE`（闭合 sfnt 环闭合、SHX 笔画开放），删除源 TEXT/MTEXT，一条事务/一步撤销；字体引擎由宿主安装；MTEXT 宽度换行未应用（声明） |
 | 891 | `U` | 已实现 | Reverses the most recent operation. | — |
-| 892 | `UCS` | 部分实现 | Sets the origin and orientation of the current user coordinate system (UCS). | 具名拒绝（`ucs.unsupported`）：本构建无 UCS 模型。 |
-| 893 | `UCSICON` | 部分实现 | Controls the visibility, placement, appearance, and selectability of the UCS icon. | 会话开关（默认关）：翻转 `ucsicon`；不渲染任何 UCS 图标。 |
-| 894 | `UCSMAN` | 部分实现 | Manages UCS definitions. | 具名拒绝（`ucsman.unsupported`）：本构建无 UCS 模型。 |
+| 892 | `UCS` | 部分实现 | Sets the origin and orientation of the current user coordinate system (UCS). | `WORLD`/`ORIGIN`/`X|Y|Z`/`3POINT`/`SAVE|RESTORE|DELETE|LIST`/`PREVIOUS` 驱动活动视口的 `WorkPlane`；键入坐标与指针拾取经 UCS 转换；具名 UCS 仅会话内（未写 `.ymodel`），无 `ucs.*` 矩形/对象 UCS 子选项 |
+| 893 | `UCSICON` | 部分实现 | Controls the visibility, placement, appearance, and selectability of the UCS icon. | `ON|OFF|TOGGLE` 开关会话图标旗标；UI 由 `cad_status.ucs` 绘制左下角轴叠加；图标仅显示开关，无位置/外观/可选性编辑；不写库 |
+| 894 | `UCSMAN` | 部分实现 | Manages UCS definitions. | `LIST`/`RESTORE|R <name>`/`DELETE|D|DEL <name>`；`UCSMAN` 不接受 `SAVE`（走 `UCS SAVE`），名称表仅会话内未持久化；无管理器对话框 |
 | 895 | `ULAYERS` | 部分实现 | Controls the display of layers in a DWF, DWFx, PDF, or DGN underlay. | 具名拒绝（`ulayers.unsupported: no DWF/PDF/DGN underlay layer-display model`）。 |
 | 896 | `UNDEFINE` | 已实现 | Allows an application-defined command to override an internal command. | `UNDEFINE <name>` 会话内禁用内建命令；被禁用名按 `command.undefined: <NAME>` 拒绝且不派发；静态/运行时别名指向禁用目标时同样禁用；不写图 |
 | 897 | `UNDO` | 已实现 | Reverses the effect of commands. | — |
@@ -2509,7 +2509,7 @@
 | `PDSIZE` | 实现 | `>0` 绝对尺寸 / `0` 视口比例 / `<0` 视口高度百分比；非有限/超限回退 `0` 行为 + 诊断 |
 
 | `MODEL` | 实现 | **payload-free（2026-11-07）**：等价于 `SPACE MODEL`，复用同一校验 + 自动取景；会话状态 only，无数据库写/历史/revision。Model 标签页现在直接派发 `MODEL`（图纸标签仍派发 `SPACE #<id>`） |
-| `PLAN` | 部分 | **Top/plan 2D 视图（2026-11-07）**：payload-free，等价于 `StandardView::Top`；已在 2D 时是具名 no-op，不记 `ZOOM PREVIOUS`。**未实现**：UCS/World/Current 选项（本构建无 UCS 模型） |
+| `PLAN` | 部分 | **UCS 平面视图（2026-12-17）**：`PLAN`/`PLAN CURRENT|UCS` 按活动 UCS 对齐视图，`PLAN WORLD` 回到世界 XY；世界朝向走既有 `StandardView::Top` 2D 路径（已在 2D 时具名 no-op，不记 `ZOOM PREVIOUS`），倾斜/旋转 UCS 用与平面法向对齐的 3D 透视相机并报告 `plan.perspective_fallback`（无正交投影路径）；不写库 |
 
 #### 4.6 剪贴板 / 视图 / 文件
 

@@ -95,6 +95,7 @@ manifest 增加 `codec`/`len_c`/`sha256_c`，`crc` 重新定义为存储 payload
 | 59 | 源视图派生相机/工作平面：`tables/source-views.json` 行的 `view` 块 | 通过 `VIEWSOURCE` 打开 canonical 平面源视图 |
 | 60 | 命名视图/场景的平面视图范围：可选 `view_range` 块（top/cut/bottom/depth + crop） | `VIEW RESTORE` / `SCENE RESTORE` 恢复视图范围；旧读取器拒绝未知字段 |
 | 61 | 命名视图隐藏实体快照：`tables/views.json` 行可选 `hidden` id 列表 | `VIEW RESTORE` 恢复视图的顶层隐藏集；旧读取器拒绝未知字段 |
+| 62 | 点云实体（`cad:PointCloud`）或 `pointcloud` 内嵌资源（`resources/pointcloud/<key>`） | `cad:PointCloud` 几何与内嵌点云字节；旧读取器拒绝未知 class/资源 kind |
 
 规则：
 

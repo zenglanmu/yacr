@@ -299,6 +299,18 @@ pub(crate) fn index_local_bounds(geometry: &SemanticGeometry) -> Option<(Point3,
                 });
             }
         }
+        SemanticGeometry::PointCloud {
+            transform,
+            bounds_min,
+            bounds_max,
+            ..
+        } => {
+            bounds = Some(super::transformed_box_corners(
+                transform,
+                *bounds_min,
+                *bounds_max,
+            )?);
+        }
         // A bare insert is expanded by the caller, never offered as an item; an
         // opaque payload cannot be bounded (and must stay a candidate so its
         // `skipped` entry survives).

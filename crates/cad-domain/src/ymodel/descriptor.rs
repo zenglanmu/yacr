@@ -17,7 +17,8 @@
 //!    kind [`FieldKind::Point3`] or [`FieldKind::DimensionDefinition`] is one
 //!    JSON value whose internal shape `super::payload` defines; the registry
 //!    names the value, it does not expand it. That is why the kind list contains
-//!    no `I16`/`I32`/`U64`: no *top-level* element field is one.
+//!    no `I16`/`I32`: no *top-level* element field is one. `U64` exists for a
+//!    point-cloud's `point_count`, which can exceed a `u32`.
 //!
 //! Two schema ids are in use:
 //!
@@ -68,6 +69,7 @@ mod tests {
             SemanticGeometry::Image { .. } => "cad:Image",
             SemanticGeometry::Mask { .. } => "cad:Mask",
             SemanticGeometry::AttributeDefinition(_) => "cad:AttributeDefinition",
+            SemanticGeometry::PointCloud { .. } => "cad:PointCloud",
         }
     }
 
@@ -186,13 +188,21 @@ mod tests {
                     source_handle: None,
                 }))
             }
+            "cad:PointCloud" => SemanticGeometry::PointCloud {
+                resource: Some("9f3a1c0d5e7b2468ace013579bdf2468.las".to_string()),
+                transform: crate::Transform3::identity(),
+                bounds_min: p(0.0),
+                bounds_max: p(1.0),
+                point_count: 42,
+                visible: true,
+            },
             other => panic!("no sample for {other}"),
         }
     }
 
     /// One sample per non-recursive variant; the recursive families build their
     /// own samples in `payload::tests`.
-    const SAMPLE_KEYS: [&str; 17] = [
+    const SAMPLE_KEYS: [&str; 18] = [
         "cad:Line",
         "cad:Polyline",
         "cad:Circle",
@@ -210,6 +220,7 @@ mod tests {
         "cad:Image",
         "cad:Mask",
         "cad:AttributeDefinition",
+        "cad:PointCloud",
     ];
 
     #[test]
@@ -218,7 +229,7 @@ mod tests {
             .iter()
             .filter(|class| class.id.schema() == GEOMETRY_SCHEMA)
             .collect();
-        assert_eq!(geometry_classes.len(), 21);
+        assert_eq!(geometry_classes.len(), 22);
         for (index, class) in geometry_classes.iter().enumerate() {
             assert_eq!(
                 class.id.ordinal(),
@@ -269,7 +280,7 @@ mod tests {
             assert_eq!(by_type_key(class.type_key), Some(class));
         }
         assert_eq!(by_type_key("cad:Nope"), None);
-        assert_eq!(by_class_id(ClassId::new(GEOMETRY_SCHEMA, 22)), None);
+        assert_eq!(by_class_id(ClassId::new(GEOMETRY_SCHEMA, 23)), None);
         assert_eq!(CAD_ELEMENT.id.schema(), ELEMENT_SCHEMA);
         assert_eq!(CAD_ELEMENT.id.ordinal(), 1);
     }
@@ -297,6 +308,7 @@ mod tests {
                 FieldKind::F64
                 | FieldKind::OptF64
                 | FieldKind::U32
+                | FieldKind::U64
                 | FieldKind::Bool
                 | FieldKind::String
                 | FieldKind::OptString
@@ -356,6 +368,7 @@ mod tests {
             FieldKind::F64,
             FieldKind::OptF64,
             FieldKind::U32,
+            FieldKind::U64,
             FieldKind::Bool,
             FieldKind::String,
             FieldKind::OptString,

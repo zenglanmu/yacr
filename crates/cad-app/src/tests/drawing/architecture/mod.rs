@@ -649,6 +649,7 @@ fn a_native_door_draws_a_plan_symbol_at_the_cut() {
             plan_cut_micrometres: Some(500_000),
             ..crate::render_scene::DisplaySettings::default()
         },
+        None,
     )
     .expect("scene");
     assert!(

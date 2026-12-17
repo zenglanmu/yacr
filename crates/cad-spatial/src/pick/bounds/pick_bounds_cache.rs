@@ -39,6 +39,18 @@ pub(crate) fn local_pick_bounds(geometry: &SemanticGeometry) -> Option<(Point3, 
         // tessellation keeps the triangle predicate's slack), even when it also
         // carries edge polylines.
         SemanticGeometry::Mesh(_) | SemanticGeometry::Body3d(_) => return None,
+        SemanticGeometry::PointCloud {
+            transform,
+            bounds_min,
+            bounds_max,
+            ..
+        } => {
+            bounds = Some(super::transformed_box_corners(
+                transform,
+                *bounds_min,
+                *bounds_max,
+            )?);
+        }
         SemanticGeometry::Polyline {
             points: vertices,
             bulges,

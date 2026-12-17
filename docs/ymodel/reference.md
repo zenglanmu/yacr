@@ -12,7 +12,7 @@ kinds and stable markers. Semantics are explained on the other pages.
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | same |
 | `FORMAT_WRITE` | `2` | same |
-| `FORMAT_MINOR` | `58` | same |
+| `FORMAT_MINOR` | `62` | same |
 | `SEQ_BITS` | `45` | same |
 | `MAX_SEQ` | `2^45 - 1` | same |
 | `MAX_ID` | `2^53 - 1` | same |
@@ -57,7 +57,7 @@ with the `elements/` entries.
 | PlotSettings | `tables/plot-settings.json` | `cad-db` | 4 |
 | ExternalReferences | `tables/xrefs.json` | `cad-db` | 4 |
 | Blocks | `tables/blocks.json` | `cad-db` | 4 |
-| Resources | `tables/resources.json` | `cad-db` | 5 |
+| Resources | `tables/resources.json` | `cad-db` | 5 (point-cloud kind 62) |
 | Sources | `tables/sources.json` | `cad-app` | 2 (current minimum write is 4) |
 | Compat | `tables/compat.json` | `cad-app` | 2 (current minimum write is 4) |
 | BimDefinitions | `tables/bim-definitions.json` | `cad-db` | 7 (6 is read-only) |
@@ -158,6 +158,7 @@ is invalid.
 | 19 | `cad:Image` |
 | 20 | `cad:Mask` |
 | 21 | `cad:AttributeDefinition` |
+| 22 | `cad:PointCloud` |
 
 The element envelope is a different schema (`ELEMENT_SCHEMA = 2`, ordinal 1) with
 `type_key` `cad:Element`.

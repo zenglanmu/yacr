@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (309 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (308 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
 //! (`CAMERA`, `XCLIP`, `XEDGES`, the refedit set) and ADR-0056's seven
 //! action-recorder names: `REFEDIT`, `-REFEDIT`, `REFSET` and `REFCLOSE` are now the bounded
@@ -29,10 +29,9 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (197 existing + 91 Wave 27 + 39 Wave 28 − 4
-        /// in-place refedit names − 3 Parameter Manager names − `XCLIP` −
-        /// `XEDGES` − the seven ADR-0056 action-recorder names − `MATERIALS`
-        /// (now a real report) = 310).
+        /// One named-refusal command (308 names: the numbered batches minus the
+        /// names that graduated to real commands, including
+        /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`).
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum RefusalId {
             $($variant),+
@@ -265,8 +264,6 @@ refusal_names! {
     Solprof => "SOLPROF" => "solprof.unsupported: no 3D solid-to-2D drawing view model",
     Solview => "SOLVIEW" => "solview.unsupported: no 3D solid-to-2D drawing view model",
     Soldraw => "SOLDRAW" => "soldraw.unsupported: no 3D solid-to-2D drawing view model",
-    DashPointcloudattach => "-POINTCLOUDATTACH" => "-pointcloudattach.unsupported: no point-cloud attachment/crop/style model",
-    Pointcloudattach => "POINTCLOUDATTACH" => "pointcloudattach.unsupported: no point-cloud attachment/crop/style model",
     Pointcloudcolormap => "POINTCLOUDCOLORMAP" => "pointcloudcolormap.unsupported: no point-cloud attachment/crop/style model",
     Pointcloudcrop => "POINTCLOUDCROP" => "pointcloudcrop.unsupported: no point-cloud attachment/crop/style model",
     Pointcloudcropstate => "POINTCLOUDCROPSTATE" => "pointcloudcropstate.unsupported: no point-cloud attachment/crop/style model",

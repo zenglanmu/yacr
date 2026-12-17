@@ -45,6 +45,10 @@ pub(super) const ROWS: &[Row] = &[
     ),
     ("ATTIN", CommandId::Extended(ExtendedCommandId::AttIn)),
     ("ATTOUT", CommandId::Extended(ExtendedCommandId::AttOut)),
+    // POINTCLOUDATTACH / -POINTCLOUDATTACH: attach one point-cloud file as a
+    // content-addressed resource plus one AcDbPointCloud entity (Work-only).
+    ("POINTCLOUDATTACH", CommandId::Extended(ExtendedCommandId::PointCloudAttach)),
+    ("-POINTCLOUDATTACH", CommandId::Extended(ExtendedCommandId::DashPointCloudAttach)),
     ("ATTEXT", CommandId::Extended(ExtendedCommandId::AttExt)),
     (
         "-ATTEXT",
@@ -266,9 +270,10 @@ pub(super) const ROWS: &[Row] = &[
     ("DCLINEAR", CommandId::Extended(ExtendedCommandId::DcLinear)),
     // Wave 8 (2026-11-09): session tokens and stable named refusals. `ELEV` is
     // the session elevation new objects are created at (report + `ELEV <height>`),
-    // `FSMODE ON|OFF` is the `FS` chain mode (report + setter) and UCSICON flips a
-    // session flag; the rest refuse the absent UCS/tablet/menu models and
-    // host-owned chrome. All Viewer-legal — none writes the drawing.
+    // `FSMODE ON|OFF` is the `FS` chain mode (report + setter), `UCSICON` controls
+    // the UCS icon and `UCS`/`UCSMAN` drive the session work plane and named table;
+    // the rest refuse the absent tablet/menu models and host-owned chrome. All
+    // Viewer-legal — none writes the drawing.
     ("ELEV", CommandId::Extended(ExtendedCommandId::Elev)),
     ("FSMODE", CommandId::Extended(ExtendedCommandId::FsMode)),
     ("UCSICON", CommandId::Extended(ExtendedCommandId::UcsIcon)),

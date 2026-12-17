@@ -46,6 +46,8 @@ pub enum FieldKind {
     OptF64,
     /// A `u32` JSON number.
     U32,
+    /// A non-negative integer JSON number that may exceed `u32` (a point count).
+    U64,
     /// A JSON boolean.
     Bool,
     /// A JSON string.

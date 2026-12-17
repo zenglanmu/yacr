@@ -219,8 +219,6 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("SOLPROF", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Solprof))),
     ("SOLVIEW", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Solview))),
     ("SOLDRAW", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Soldraw))),
-    ("-POINTCLOUDATTACH", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::DashPointcloudattach))),
-    ("POINTCLOUDATTACH", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Pointcloudattach))),
     ("POINTCLOUDCOLORMAP", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Pointcloudcolormap))),
     ("POINTCLOUDCROP", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Pointcloudcrop))),
     ("POINTCLOUDCROPSTATE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Pointcloudcropstate))),

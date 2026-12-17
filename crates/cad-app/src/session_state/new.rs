@@ -37,6 +37,7 @@ impl SessionState {
             view_extras: ViewExtras::default(),
             drafting_extras: DraftingExtras::default(),
             modify_options: ModifyOptions::default(),
+            ucs: UcsState::default(),
             press_pull_copy: false,
             last_press_pull_distance: None,
 

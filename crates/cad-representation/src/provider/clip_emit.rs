@@ -192,6 +192,37 @@ pub(super) fn emit_clipped(
                 }
             }
         }
+        DisplayPrimitive::Points(points) => {
+            // An isolated point is inside or outside the region: keep the
+            // points the region contains and drop the rest. A non-finite
+            // point cannot be classified, so keep the whole primitive and
+            // report rather than guessing.
+            if points
+                .iter()
+                .any(|p| !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite())
+            {
+                report_xclip(
+                    out,
+                    entity,
+                    "representation.xclip_points_unclippable",
+                    "point coordinates are not finite, so the block-clip region is not applied and \
+                     the points are kept",
+                );
+                emit(DisplayPrimitive::Points(points), out);
+            } else {
+                let kept: Vec<Point3> = points
+                    .iter()
+                    .copied()
+                    .filter(|p| region.contains([p.x, p.y]))
+                    .collect();
+                if !kept.is_empty() {
+                    emit(
+                        DisplayPrimitive::Points(Arc::from(kept.into_boxed_slice())),
+                        out,
+                    );
+                }
+            }
+        }
         // Text needs a shaped font outline and a mask is an erase region with
         // its own fill rule; neither has an exact region cut here.
         other => {

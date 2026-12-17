@@ -183,6 +183,38 @@ impl BoundsAccumulator {
             }
             // A mask is a closed world-space polygon: every boundary point is
             // part of its extent.
+            // A point cloud's extent is its local AABB mapped through the
+            // stored local->world transform and then through the caller's
+            // transform (which is identity for a top-level entity and the
+            // instance placement for a block member).
+            SemanticGeometry::PointCloud {
+                transform: stored,
+                bounds_min,
+                bounds_max,
+                ..
+            } => {
+                let world = transform.matrix_mul(stored);
+                for index in 0..8u8 {
+                    let corner = Point3 {
+                        x: if index & 1 == 0 {
+                            bounds_min.x
+                        } else {
+                            bounds_max.x
+                        },
+                        y: if index & 2 == 0 {
+                            bounds_min.y
+                        } else {
+                            bounds_max.y
+                        },
+                        z: if index & 4 == 0 {
+                            bounds_min.z
+                        } else {
+                            bounds_max.z
+                        },
+                    };
+                    self.add_point(world.apply_point(corner));
+                }
+            }
             SemanticGeometry::Mask { boundary, .. } => {
                 for p in boundary {
                     self.add_point(transform.apply_point(*p));

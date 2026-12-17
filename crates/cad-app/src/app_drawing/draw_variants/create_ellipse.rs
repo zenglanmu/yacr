@@ -46,6 +46,7 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
+        let mut ucs_plane: Option<WorkPlane> = None;
         let geometry = match &command.payload {
             CommandPayload::Points(points) => {
                 let p1 = *points
@@ -66,11 +67,12 @@ impl Application {
                         points.len()
                     )));
                 }
-                let frame = crate::draw_tool::ellipse_parameters(p1, p2, p3)?;
+                let plane = self.command_work_plane(command);
+                let local = Self::ucs_local_points(&plane, &[p1, p2, p3]);
+                let frame = crate::draw_tool::ellipse_parameters(local[0], local[1], local[2])?;
+                ucs_plane = Some(plane);
                 SemanticGeometry::Ellipse {
                     center: frame.center,
-                    // The axis-endpoint method is a work-plane construction; a full
-                    // ellipse uses +Z, never a fabricated tilt.
                     normal: Point3 {
                         x: 0.0,
                         y: 0.0,
@@ -112,6 +114,10 @@ impl Application {
                 ));
             }
         };
+        let geometry = match ucs_plane {
+            Some(plane) => Self::ucs_world_geometry(&plane, geometry)?,
+            None => geometry,
+        };
         self.commit_new_entity(session, command, geometry, "create ellipse")
     }
 
@@ -152,10 +158,14 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
+        let mut ucs_plane: Option<WorkPlane> = None;
         let geometry = match &command.payload {
             CommandPayload::Points(fit_points) => {
-                let (knots, control_points) = crate::draw_tool::spline_control_points(fit_points)?;
+                let plane = self.command_work_plane(command);
+                let local = Self::ucs_local_points(&plane, fit_points);
+                let (knots, control_points) = crate::draw_tool::spline_control_points(&local)?;
                 let weights = vec![1.0; control_points.len()];
+                ucs_plane = Some(plane);
                 SemanticGeometry::Spline {
                     degree: cad_geometry::FIT_SPLINE_DEGREE,
                     knots,
@@ -192,6 +202,10 @@ impl Application {
                     "CreateSpline needs a Points(fit_points) or Geometry(Spline) payload".into(),
                 ));
             }
+        };
+        let geometry = match ucs_plane {
+            Some(plane) => Self::ucs_world_geometry(&plane, geometry)?,
+            None => geometry,
         };
         self.commit_new_entity(session, command, geometry, "create spline")
     }

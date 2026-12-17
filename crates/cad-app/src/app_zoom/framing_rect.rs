@@ -222,18 +222,6 @@ impl Application {
     /// plan camera is the camera on screen: that is the documented no-op and
     /// records no step. No database write, no revision bump, no `cad-history`
     /// entry and no `ChangeSet`, so Viewer mode allows it.
-    pub(crate) fn plan_view(
-        &mut self,
-        session: &mut SessionState,
-        command: &Command,
-    ) -> CadResult<CommandOutcome> {
-        if !self.view_state_is_2d(&command.viewport) {
-            self.push_view_snapshot(&command.viewport)?;
-        }
-        self.apply_standard_view(session, command, StandardView::Top)?;
-        Ok(CommandOutcome::none())
-    }
-
     /// `ZOOM WINDOW`: frame the picked two-corner rectangle **exactly**.
     ///
     /// Two-corner capture semantics: the payload carries the two opposite

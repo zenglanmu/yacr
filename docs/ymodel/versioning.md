@@ -101,6 +101,7 @@ wins.
 | 59 | Derived source-view camera/work plane: the `view` block in a `tables/source-views.json` row | Open a canonical world-XY plan source view through `VIEWSOURCE` |
 | 60 | A named view/scene plan range: the optional `view_range` block (top/cut/bottom/depth + crop) | A saved plan range restores with `VIEW RESTORE` / `SCENE RESTORE`; older readers refuse the unknown field |
 | 61 | A named-view session-hidden snapshot: the optional `hidden` id list in `tables/views.json` | `VIEW RESTORE` replaces the view's top-level hidden set; older readers refuse the unknown field |
+| 62 | A point-cloud entity (`cad:PointCloud`) or a `pointcloud` bundled resource (`resources/pointcloud/<key>`) | The `cad:PointCloud` geometry and the embedded point-cloud bytes; older readers refuse the unknown class/resource kind |
 
 Rules:
 

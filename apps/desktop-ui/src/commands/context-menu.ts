@@ -17,9 +17,10 @@
 //   * **A capturing tool is never overridden.** While a draw/measure tool owns
 //     the picks (`tool != null`), the clipboard and destructive items are shown
 //     but disabled: a right-click must not silently cut, copy, paste or erase
-//     while the tool is collecting points. The tool's own confirm/cancel path
-//     (Enter/Escape in the command line) is untouched, and there is deliberately
-//     no "Cancel tool" item here — Escape already owns that.
+//     while the tool is collecting points. The capture menu gains one contextual
+//     leading section with a **Confirm** row that dispatches the very same
+//     `CONFIRM` command Enter sends through the shared command funnel. Cancel is
+//     still owned by Escape; no second cancel path is mirrored here.
 //
 // Everything here is DOM-free and deterministic (no clock, no randomness), so
 // the menu contract is testable with plain Node.
@@ -96,8 +97,14 @@ export interface MenuPlacement {
   readonly top: number;
 }
 
-/** Section ids, in rendering order. Stable: tests and CSS may key on them. */
+/**
+ * Section ids, in rendering order. Stable: tests and CSS may key on them.
+ *
+ * `capture` is contextual: it appears only while a draw/measurement tool holds
+ * picks (right-clicking during a command is exactly where AutoCAD shows Enter).
+ */
 export const CONTEXT_MENU_SECTIONS: readonly string[] = Object.freeze([
+  'capture',
   'repeat',
   'clipboard',
   'selection',
@@ -144,8 +151,18 @@ export function buildContextMenu({
   // Fit needs both facts, exactly like the command-line admission rule.
   const canFitNow = hasDocument === true && canFit === true;
 
-  return {
-    sections: [
+  const sections: ContextMenuSection[] = [];
+  if (capturing) {
+    // Right-click during a command: the same `CONFIRM` Enter dispatches. It is
+    // only present while a capture owns the picks, so an idle menu is unchanged.
+    sections.push({
+      id: 'capture',
+      items: [
+        { id: 'capture.confirm', key: 'menu.capture.confirm', command: 'CONFIRM', enabled: true },
+      ],
+    });
+  }
+  sections.push(
       {
         id: 'repeat',
         items: [
@@ -212,8 +229,8 @@ export function buildContextMenu({
           { id: 'edit.redo', key: 'menu.edit.redo', command: 'REDO', enabled: true },
         ],
       },
-    ],
-  };
+  );
+  return { sections };
 }
 
 /** Every item of the menu, section after section (the overlay's flat order). */

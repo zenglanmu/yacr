@@ -45,12 +45,19 @@ use cad_platform::CancellationToken;
 use crate::host::HostController;
 
 mod mesh;
+mod point_cloud;
 mod solid;
 
 pub use mesh::MESH_JOB_WORKER_PANICKED;
 pub(crate) use mesh::{
     is_mesh_operand, mesh_geometry, MeshJobKind, MeshJobManager, MeshJobOperand, MeshJobPlan,
     MeshJobTake,
+};
+pub(crate) use point_cloud::{
+    PointCloudAttachManager, PointCloudAttachPlan, PointCloudAttachProduct, PointCloudAttachTake,
+};
+pub use point_cloud::{
+    PointCloudAttachPhase, PointCloudAttachProgressSnapshot, POINT_CLOUD_ATTACH_WORKER_PANICKED,
 };
 pub use solid::SOLID_BOOLEAN_WORKER_PANICKED;
 pub(crate) use solid::{

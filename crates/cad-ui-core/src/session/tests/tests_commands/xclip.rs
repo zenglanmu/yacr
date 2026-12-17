@@ -109,7 +109,7 @@ fn xclip_is_an_argument_selector_of_the_real_extended_command() {
     // The refusal registry no longer owns the name (XCLIP, XEDGES, CAMERA and
     // SECTIONPLANE graduated to real commands), so the count tracks it.
     assert!(!RefusalId::ALL.iter().any(|name| name.selector() == "XCLIP"));
-    assert_eq!(RefusalId::ALL.len(), 308);
+    assert_eq!(RefusalId::ALL.len(), 306);
 }
 
 #[test]

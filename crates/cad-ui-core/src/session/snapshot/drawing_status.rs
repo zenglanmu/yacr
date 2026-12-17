@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use cad_db::DrawingDatabase;
 
-use super::super::status::{CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom};
+use super::super::status::{CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom, CadUcs};
 use super::super::*;
 
 /// Everything the status snapshot reads from the controller in one borrow.
@@ -24,6 +24,9 @@ pub(super) struct DrawingStatus {
     pub(super) view: Option<CadViewOrientation>,
     /// The active 2D viewport's plan range, or `None`.
     pub(super) view_range: Option<cad_domain::ViewRange>,
+    /// The active UCS (work plane + display name + icon flag), or `None` without
+    /// a document/viewport or when any basis component is non-finite.
+    pub(super) ucs: Option<CadUcs>,
 }
 
 impl CadSession {
@@ -195,6 +198,29 @@ impl CadSession {
                     .then_some(viewport.view_range)
                     .flatten()
             });
+        // The active UCS: projected from the active viewport's authoritative
+        // work plane plus the session's current name and icon flag. No
+        // document/viewport or a non-finite basis reports `None` (never a
+        // fabricated default).
+        let ucs = drawing.as_ref().and_then(|_| {
+            let viewport = c.application.workspace.viewports.get(&c.viewport_id)?;
+            let plane = viewport.work_plane;
+            let finite = |point: cad_domain::Point3| {
+                point.x.is_finite() && point.y.is_finite() && point.z.is_finite()
+            };
+            let normal = plane.normal()?;
+            if !(finite(plane.origin) && finite(plane.u) && finite(plane.v) && finite(normal)) {
+                return None;
+            }
+            Some(CadUcs {
+                name: c.session.ucs.current_name().to_string(),
+                origin: [plane.origin.x, plane.origin.y, plane.origin.z],
+                x_axis: [plane.u.x, plane.u.y, plane.u.z],
+                y_axis: [plane.v.x, plane.v.y, plane.v.z],
+                z_axis: [normal.x, normal.y, normal.z],
+                icon_visible: c.session.drafting_extras.ucsicon(),
+            })
+        });
         DrawingStatus {
             drawing,
             label,
@@ -205,6 +231,7 @@ impl CadSession {
             drawing_bom,
             view,
             view_range,
+            ucs,
         }
     }
 }

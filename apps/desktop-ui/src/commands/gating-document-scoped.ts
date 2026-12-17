@@ -127,10 +127,10 @@ export const DOCUMENT_SCOPED_COMMANDS_HEAD: readonly string[] = Object.freeze([
   'DIMCONSTRAINT', 'GEOMCONSTRAINT', 'DCALIGNED', 'DCANGULAR', 'DCCONVERT',
   'DCDIAMETER', 'DCDISPLAY', 'DCFORM', 'DCHORIZONTAL', 'DCLINEAR',
 
-  // The 2026-11-09 Wave 8 batch: two session tokens (ELEV/UCSICON) and eight
-  // stable refusals (UCS through MENU). They are payload-free and read only
-  // the session or answer, so the start page disables them with the catalog's
-  // own "no drawing is open" sentence; none takes a capability gate.
+  // The 2026-11-09 Wave 8 batch: ELEV/UCSICON are session tokens and UCS/UCSMAN
+  // now drive the real active work plane and named-UCS table; TABLET through
+  // MENU remain stable named refusals. The start page disables them with the
+  // catalog's own "no drawing is open" sentence; none takes a capability gate.
   // RIBBON is deliberately absent: it is chrome-local now (`RIBBON` shows the
   // ribbon), so it is answered before the router and never document-scoped.
   'ELEV', 'UCSICON', 'UCS', 'UCSMAN', 'TABLET', 'TASKBAR', 'REINIT',

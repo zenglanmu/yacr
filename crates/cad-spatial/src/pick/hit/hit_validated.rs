@@ -406,6 +406,38 @@ pub(crate) fn hit_validated(
                 None => PickOutcome::Miss,
             }
         }
+        // Point clouds are display-only in this build: pick their transformed
+        // AABB conservatively so an attached cloud can be selected/moved/scaled
+        // without pretending individual points were tested.
+        SemanticGeometry::PointCloud {
+            visible,
+            transform: cloud_transform,
+            bounds_min,
+            bounds_max,
+            ..
+        } => {
+            if !*visible {
+                PickOutcome::Miss
+            } else {
+                let combined = transform.matrix_mul(cloud_transform);
+                match crate::pick::bounds::transformed_box_corners(&combined, *bounds_min, *bounds_max)
+                {
+                    Some((min, max)) => {
+                        match ray_box_entry(ray, min, max, options.tolerance) {
+                            Some((t, point)) => hit(
+                                t,
+                                0.0,
+                                point,
+                                Precision::Approximate { error_bound: None },
+                                GeometrySource::UserPoints,
+                            ),
+                            None => PickOutcome::Miss,
+                        }
+                    }
+                    None => PickOutcome::Miss,
+                }
+            }
+        }
         SemanticGeometry::Opaque { .. } => PickOutcome::Unsupported("opaque"),
     };
     if let Some(started) = narrow_started {
@@ -414,4 +446,53 @@ pub(crate) fn hit_validated(
         }
     }
     Ok(outcome)
+}
+
+/// Entry point of a ray into a tolerance-expanded axis-aligned box. Returns
+/// `(parameter, point)` or `None` when the ray misses or the box is degenerate.
+fn ray_box_entry(ray: &Ray3, min: Point3, max: Point3, tolerance: f64) -> Option<(f64, Point3)> {
+    let mut near = 0.0f64;
+    let mut far = f64::INFINITY;
+    for (origin, direction, low, high) in [
+        (
+            ray.origin.x,
+            ray.direction.x,
+            min.x - tolerance,
+            max.x + tolerance,
+        ),
+        (
+            ray.origin.y,
+            ray.direction.y,
+            min.y - tolerance,
+            max.y + tolerance,
+        ),
+        (
+            ray.origin.z,
+            ray.direction.z,
+            min.z - tolerance,
+            max.z + tolerance,
+        ),
+    ] {
+        if !origin.is_finite() || !direction.is_finite() || !low.is_finite() || !high.is_finite() {
+            return None;
+        }
+        if direction == 0.0 {
+            if origin < low || origin > high {
+                return None;
+            }
+        } else {
+            let a = (low - origin) / direction;
+            let b = (high - origin) / direction;
+            near = near.max(a.min(b));
+            far = far.min(a.max(b));
+            if near > far {
+                return None;
+            }
+        }
+    }
+    if far < 0.0 {
+        return None;
+    }
+    let t = near.max(0.0);
+    Some((t, add(ray.origin, scale3(ray.direction, t))))
 }

@@ -547,10 +547,12 @@ impl Application {
                 "CreateCircle needs a Points([center, edge]) payload".into(),
             ));
         };
-        let center = *points
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, points);
+        let center = *local
             .first()
             .ok_or_else(|| CadError::InvalidInput("CreateCircle needs a center point".into()))?;
-        let edge = *points
+        let edge = *local
             .get(1)
             .ok_or_else(|| CadError::InvalidInput("CreateCircle needs an edge point".into()))?;
         let radius = distance(center, edge);
@@ -576,13 +578,11 @@ impl Application {
                 closed: true,
                 width: 0.0,
             };
+            let geometry = Self::ucs_world_geometry(&plane, geometry)?;
             return self.commit_new_entity(session, command, geometry, "create segmented circle");
         }
         let geometry = SemanticGeometry::Circle {
             center,
-            // The zero-radius guard above, plus the finite-radius check, means
-            // the normal is only a documented plane hint; a flat circle uses the
-            // work-plane +Z normal, never a fabricated tilt.
             normal: Point3 {
                 x: 0.0,
                 y: 0.0,
@@ -590,6 +590,8 @@ impl Application {
             },
             radius,
         };
+        // A tilted UCS maps the local +Z circle normal onto the plane normal.
+        let geometry = Self::ucs_world_geometry(&plane, geometry)?;
         self.commit_new_entity(session, command, geometry, "create circle")
     }
 }

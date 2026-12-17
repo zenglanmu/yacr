@@ -161,12 +161,22 @@ impl Viewport {
         logical: [f64; 2],
         canvas_logical_size: [f64; 2],
     ) -> Option<Point3> {
-        self.camera
-            .screen_to_plan_world(logical, canvas_logical_size)
-            .map(|p| Point3 {
-                z: self.work_plane.origin.z,
-                ..p
-            })
+        if self.work_plane.is_world_xy() {
+            // Preserve the exact historical 2D plan mapping for the canonical
+            // world XY orientation (all existing fixtures and pixel tests).
+            return self
+                .camera
+                .screen_to_plan_world(logical, canvas_logical_size)
+                .map(|p| Point3 {
+                    z: self.work_plane.origin.z,
+                    ..p
+                });
+        }
+        // A tilted/rotated UCS: intersect the camera ray with the active plane.
+        // In a 3D perspective view this is the true pick; a camera looking
+        // edge-on at the plane has no defined pick (None, never a guess).
+        let ray = self.camera.screen_to_ray(logical, canvas_logical_size)?;
+        cad_domain::ray_work_plane(ray, &self.work_plane)
     }
 
     /// Switch the observation mode, preserving the 2D camera on a round trip.
@@ -296,6 +306,12 @@ pub struct Application {
     /// flat polylines only when that snapshot is still current. One slot per
     /// controller: starting another MAKE2D supersedes the old job.
     pub(crate) make2d_jobs: crate::app_make2d::Make2DManager,
+    /// The single current background `POINTCLOUDATTACH` decode job.
+    ///
+    /// The worker owns the host-read bytes and a frozen UCS/drawing identity;
+    /// the host embeds the resource and creates the entity only when that
+    /// identity is still current.
+    pub(crate) point_cloud_attach_jobs: crate::tasks::PointCloudAttachManager,
 }
 impl Default for Application {
     fn default() -> Self {

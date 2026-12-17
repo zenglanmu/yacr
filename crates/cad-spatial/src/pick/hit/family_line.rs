@@ -17,9 +17,25 @@ pub(crate) const FAMILY_SHAPE: usize = 12;
 pub(crate) const FAMILY_MASK: usize = 13;
 pub(crate) const FAMILY_IMAGE: usize = 14;
 pub(crate) const FAMILY_BODY: usize = 15;
-pub(crate) const PICK_FAMILIES: [&str; 16] = [
-    "line", "polyline", "circle", "arc", "ellipse", "spline", "point", "mesh", "insert", "opaque",
-    "compound", "text", "shape", "mask", "image", "body",
+pub(crate) const FAMILY_POINTCLOUD: usize = 16;
+pub(crate) const PICK_FAMILIES: [&str; 17] = [
+    "line",
+    "polyline",
+    "circle",
+    "arc",
+    "ellipse",
+    "spline",
+    "point",
+    "mesh",
+    "insert",
+    "opaque",
+    "compound",
+    "text",
+    "shape",
+    "mask",
+    "image",
+    "body",
+    "pointcloud",
 ];
 pub(crate) struct PickProfile {
     visits: [usize; PICK_FAMILIES.len()],
@@ -133,6 +149,7 @@ pub(crate) fn geometry_family(geometry: &SemanticGeometry) -> usize {
         // exact B-rep is what the body *is*, and the display cache is only a
         // tessellation of it.
         SemanticGeometry::Body3d(_) => FAMILY_BODY,
+        SemanticGeometry::PointCloud { .. } => FAMILY_POINTCLOUD,
     }
 }
 /// Test one geometry item at its accumulated world transform.

@@ -43,6 +43,8 @@ pub(super) struct SceneVersion {
     /// new pointer, so an image cache installed after the base was built still
     /// rebuilds the image batches.
     pub(super) images: usize,
+    /// Identity of the decoded point-cloud cache fed to the base build.
+    pub(super) point_clouds: usize,
     /// Revision of the vendor derived-representation snapshot. A new plugin pass
     /// rebuilds the base so its primitives become visible without touching
     /// `cad-db`.

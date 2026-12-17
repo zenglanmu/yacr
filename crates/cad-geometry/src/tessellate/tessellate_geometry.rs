@@ -149,7 +149,8 @@ pub fn tessellate_geometry(geometry: &SemanticGeometry, params: TessellationPara
         | G::Insert { .. }
         | G::Opaque { .. }
         | G::Shape { .. }
-        | G::Image { .. } => Vec::new(),
+        | G::Image { .. }
+        | G::PointCloud { .. } => Vec::new(),
         // A dimension is drawn from its derived display children, which the
         // representation layer handles one primitive at a time.
         G::Dimension(_) => Vec::new(),

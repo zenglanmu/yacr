@@ -65,16 +65,11 @@ impl Application {
                 }
             }
             CommandId::PlanView => {
-                // `PLAN` is AutoCAD 2026's "display an orthographic view of the
-                // XY plane". v1 is the **top/plan 2D view only**: this build has
-                // no UCS model, so AutoCAD's UCS/World/Current orientation
-                // choices are NOT IMPLEMENTED and `PLAN` takes no payload. A
-                // caller that supplies one is refused by name rather than having
-                // its value ignored or mapped onto the world plan.
-                if !matches!(&command.payload, CommandPayload::None) {
-                    return Err(CadError::InvalidInput("PLAN needs no payload".into()));
-                }
-                self.plan_view(session, command)
+                // `PLAN [CURRENT|UCS|WORLD]`: display the XY plan of the current
+                // UCS (bare / CURRENT / UCS) or world XY (WORLD). World-oriented
+                // horizontal planes keep the exact 2D plan path; a tilted/rotated
+                // UCS uses the camera aligned with its normal.
+                self.plan_aligned_view(session, command)
             }
             // The 2026-11-07 view/space batch: every arm is session view state
             // only (no database write, revision bump or undo entry), so Viewer

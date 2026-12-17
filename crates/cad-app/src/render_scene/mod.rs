@@ -60,6 +60,7 @@ pub use resident::ResidentScene;
 
 /// Decoded raster-image cache fed to the base scene build, re-exported so the UI
 /// bridge can name the type carried by [`PreparedScene::images`].
+pub use cad_resources::pointcloud::DecodedPointCloudCache;
 pub use cad_resources::DecodedImageCache;
 /// The batch type carried by [`PreparedScene::overwrites`], re-exported so the
 /// engine can name an in-place overwrite without a direct `cad-scene` dependency.
@@ -138,6 +139,12 @@ pub struct CadSceneController {
     /// Decoded raster-image cache fed to the base build, stored so a later
     /// [`PreparedScene`] carries it to the renderer. `None` = no image context.
     images: Option<Arc<DecodedImageCache>>,
+    /// Decoded point clouds referenced by the drawing, keyed by resource key.
+    /// Recomputed only when the referenced key set changes, so ordinary edits
+    /// reuse the decoded point buffers and the same `Arc` pointer keeps
+    /// [`SceneVersion`] stable.
+    point_clouds: Option<Arc<DecodedPointCloudCache>>,
+    point_cloud_keys: BTreeSet<String>,
     /// Derived vendor display snapshot (display-only; never `cad-db` state).
     vendor: Option<Arc<VendorRepresentationStore>>,
     /// Session display tokens (`WIPEOUTFRAME`/`FILL`/`QTEXT`/`VIEWRES`) that
@@ -290,6 +297,33 @@ impl CadSceneController {
         self.prepare_with_overlays_doc(doc, document, fonts, layers, space, overlays)
     }
 
+    /// Rebuild the decoded point-cloud cache only when the referenced resource
+    /// key set changes. A decoded cloud is keyed by its content-addressed
+    /// resource name, so an unchanged key guarantees identical bytes.
+    fn install_point_cloud_cache(&mut self, doc: Option<&DrawingDatabase>) {
+        let keys: BTreeSet<String> = doc
+            .map(|database| {
+                database
+                    .entities()
+                    .filter_map(|entity| match &entity.geometry {
+                        cad_domain::SemanticGeometry::PointCloud {
+                            resource: Some(key),
+                            ..
+                        } => Some(key.clone()),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if keys == self.point_cloud_keys && (keys.is_empty() || self.point_clouds.is_some()) {
+            return;
+        }
+        self.point_cloud_keys = keys;
+        self.point_clouds = doc
+            .filter(|_| !self.point_cloud_keys.is_empty())
+            .map(|database| Arc::new(crate::point_cloud::point_cloud_cache_for_database(database)));
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn prepare_with_overlays_doc(
         &mut self,
@@ -300,6 +334,7 @@ impl CadSceneController {
         space: SpaceSelection,
         overlays: &OverlayInputs,
     ) -> CadResult<()> {
+        self.install_point_cloud_cache(doc);
         let result = self.prepare_inner(doc, document, fonts, layers, space, overlays);
         self.diagnostic = result.as_ref().err().map(ToString::to_string);
         result

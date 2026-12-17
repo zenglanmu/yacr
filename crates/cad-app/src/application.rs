@@ -28,6 +28,10 @@ impl Application {
             // snapshot and writes ordinary rows), so no kernel injection decides
             // whether the command exists.
             make2d_jobs: crate::app_make2d::Make2DManager::new(cad_domain::DocumentId(0)),
+            // One background point-cloud decode/validate job for POINTCLOUDATTACH.
+            point_cloud_attach_jobs: crate::tasks::PointCloudAttachManager::new(
+                cad_domain::DocumentId(0),
+            ),
         }
     }
 

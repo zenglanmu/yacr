@@ -163,6 +163,22 @@ pub(crate) fn geometry_property_rows(geometry: &SemanticGeometry) -> Vec<Propert
             PropertyRow::new("file", file.clone().unwrap_or_else(|| "none".to_string())),
             PropertyRow::new("visible", visible.to_string()),
         ],
+        // Reuse the existing `vertices` / `file` / `visible` rows so the
+        // property panel needs no new copy: these are the stored point count,
+        // content-addressed resource key and visibility flag.
+        SemanticGeometry::PointCloud {
+            resource,
+            point_count,
+            visible,
+            ..
+        } => vec![
+            PropertyRow::new("vertices", point_count.to_string()),
+            PropertyRow::new(
+                "file",
+                resource.clone().unwrap_or_else(|| "none".to_string()),
+            ),
+            PropertyRow::new("visible", visible.to_string()),
+        ],
         SemanticGeometry::Mask { boundary, inverted } => vec![
             PropertyRow::new("boundary", boundary.len().to_string()),
             PropertyRow::new("inverted", inverted.to_string()),

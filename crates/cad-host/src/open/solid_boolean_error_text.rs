@@ -29,6 +29,23 @@ pub(crate) fn mesh_job_error_text(error: &CadError) -> String {
         other => error_text(other),
     }
 }
+/// How a failed point-cloud attach is shown: the decode's `pointcloud.*`
+/// marker is kept verbatim (the stable refusal the model/diagnostics key on),
+/// and a worker panic becomes the same generic sentence as the other jobs.
+pub(crate) fn point_cloud_attach_error_text(error: &CadError) -> String {
+    match error {
+        CadError::Invariant(reason)
+            if reason.starts_with(cad_app::tasks::POINT_CLOUD_ATTACH_WORKER_PANICKED) =>
+        {
+            "the point-cloud attach worker stopped unexpectedly; the drawing is unchanged"
+                .to_string()
+        }
+        CadError::CorruptData(reason)
+        | CadError::InvalidInput(reason)
+        | CadError::Unsupported(reason) => reason.clone(),
+        other => error_text(other),
+    }
+}
 /// Default total byte budget for every external reference in one open (1 GiB).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const XREF_TOTAL_BYTES_BUDGET: u64 = 1024 * 1024 * 1024;

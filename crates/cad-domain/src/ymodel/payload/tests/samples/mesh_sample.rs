@@ -262,6 +262,25 @@ pub(crate) fn image_sample() -> SemanticGeometry {
     }
 }
 
+/// A point cloud with a resolved resource and a non-finite-free affine transform.
+pub(crate) fn pointcloud_sample() -> SemanticGeometry {
+    SemanticGeometry::PointCloud {
+        resource: Some("9f3a1c0d5e7b2468ace013579bdf2468.las".to_string()),
+        transform: Transform3 {
+            matrix: [
+                [2.0, 0.0, 0.0, 10.0],
+                [0.0, 0.5, 0.0, -3.0],
+                [0.0, 0.0, 1.0, 4.0],
+                [0.0, 0.0, 0.0, 1.0],
+            ],
+        },
+        bounds_min: p(-1.0, -2.0, -3.0),
+        bounds_max: p(4.0, 5.0, 6.0),
+        point_count: 123_456,
+        visible: false,
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Samples for the four families with derived display caches.
 // ---------------------------------------------------------------------------

@@ -113,9 +113,11 @@ test('the CAD hook carries the point relative to the partition plus selection an
   // known, and every item that cannot run is disabled rather than omitted.
   const model = cadContextMenuRequest(calls[0]);
   assert.deepEqual(model.sections.map(section => section.id), [
-    'repeat', 'clipboard', 'selection', 'view', 'history',
+    'capture', 'repeat', 'clipboard', 'selection', 'view', 'history',
   ]);
   const flat = model.sections.flatMap(section => section.items);
+  // The detail has an active tool: the contextual Confirm row is offered.
+  assert.equal(flat.find(item => item.id === 'capture.confirm').enabled, true);
   // The detail has no `lastCommand`/`canFit`/`hasDocument`, so those items are
   // disabled; the detail's active tool disables the clipboard items.
   assert.equal(flat.find(item => item.id === 'repeat.last').enabled, false);

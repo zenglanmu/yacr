@@ -165,6 +165,7 @@ fn a_plan_crop_clips_the_model_to_the_rectangular_view_boundary() {
         cad_representation::SpaceSelection::Model,
         None,
         display,
+        None,
     )
     .expect("scene");
     let max_x = delta
@@ -197,6 +198,7 @@ fn a_plan_cut_clips_above_the_plane_and_appends_one_contour_batch() {
         cad_representation::SpaceSelection::Model,
         None,
         display,
+        None,
     )
     .expect("scene");
     assert!(

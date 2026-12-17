@@ -209,6 +209,11 @@ pub struct RepresentationContext {
     /// stays a `DisplayPrimitive::Lines` frame plus an `image.*` diagnostic;
     /// it never becomes a fabricated texture.
     pub images: Option<Arc<DecodedImageCache>>,
+    /// Optional cache of decoded point clouds, keyed by the content-addressed
+    /// resource key stored in `SemanticGeometry::PointCloud.resource`. Without
+    /// it the point-cloud arm reports `pointcloud.resource_unresolved` instead
+    /// of emitting fabricated geometry.
+    pub point_clouds: Option<Arc<DecodedPointCloudCache>>,
     /// Active annotation scale used to scale annotative entities.
     ///
     /// `None` means no annotation scaling is applied (the pre-annotative

@@ -30,6 +30,7 @@
 //! | a derived source-view camera/work plane (`view` in `tables/source-views.json`) | `59` | the restorable 2D source view |
 //! | a named-view/scene plan view range (`view_range`) | `60` | the plan cut range |
 //! | a named-view hidden snapshot (`hidden` in `tables/views.json`) | `61` | the per-view hidden ids |
+//! | a point-cloud entity or `pointcloud` resource | `62` | `cad:PointCloud`, the resource kind |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -90,7 +91,8 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_VIEW_HIDDEN, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_POINT_CLOUD, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_POINT_CLOUD - 1);
         assert_eq!(FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_VIEW_HIDDEN - 1);
         assert_eq!(
             FORMAT_MINOR_SOURCE_VIEW_CAMERAS,
@@ -223,12 +225,12 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_KERNEL_RECORD,
     FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES,
     FORMAT_MINOR_MATES, FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PARAMS, FORMAT_MINOR_PLAIN,
-    FORMAT_MINOR_POINT_COORDINATES, FORMAT_MINOR_RELATIONS, FORMAT_MINOR_RESOURCES,
-    FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY, FORMAT_MINOR_SCENE_HIDDEN,
-    FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED, FORMAT_MINOR_SCENE_TAGS,
-    FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN, FORMAT_MINOR_SOURCE_SURFACES,
-    FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR,
-    FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
+    FORMAT_MINOR_POINT_CLOUD, FORMAT_MINOR_POINT_COORDINATES, FORMAT_MINOR_RELATIONS,
+    FORMAT_MINOR_RESOURCES, FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY,
+    FORMAT_MINOR_SCENE_HIDDEN, FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED,
+    FORMAT_MINOR_SCENE_TAGS, FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN,
+    FORMAT_MINOR_SOURCE_SURFACES, FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_TEXT_MIRROR,
+    FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
     FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
     FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
     FORMAT_MINOR_WELDMENT_WELDS,

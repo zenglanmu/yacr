@@ -31,6 +31,12 @@ impl FragmentHistogram {
                     self.lines += 1;
                     self.line_vertices += points.len();
                 }
+                // Points expand to zero-length line pairs in the scene, so the
+                // line-side tally counts the same fragment shape as Lines.
+                DisplayPrimitive::Points(points) => {
+                    self.lines += 1;
+                    self.line_vertices += points.len();
+                }
                 DisplayPrimitive::Mesh(mesh) => {
                     self.meshes += 1;
                     self.mesh_triangles += mesh.triangles.len();

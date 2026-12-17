@@ -32,6 +32,7 @@ mod param;
 mod param_config;
 mod pbr;
 mod plot;
+mod point_cloud;
 mod point_style;
 mod resources;
 mod scale;

@@ -3,9 +3,9 @@ use super::*;
 
 /// Every element class this build understands, in format order.
 ///
-/// Ordinals `1..=21` are the [`crate::SemanticGeometry`] variants **in
+/// Ordinals `1..=22` are the [`crate::SemanticGeometry`] variants **in
 /// declaration order**; [`CAD_ELEMENT`] belongs to [`ELEMENT_SCHEMA`] and is
-/// last because it is a different generation, not a 22nd geometry.
+/// last because it is a different generation, not a 23rd geometry.
 pub const CLASSES: &[ClassDescriptor] = &[
     ClassDescriptor {
         id: geometry(1),
@@ -250,6 +250,18 @@ pub const CLASSES: &[ClassDescriptor] = &[
             field("order", FieldKind::U32),
             field("text", FieldKind::AttributeText),
             field("source_handle", FieldKind::OptString),
+        ],
+    },
+    ClassDescriptor {
+        id: geometry(22),
+        type_key: "cad:PointCloud",
+        fields: &[
+            field("transform", FieldKind::Transform3),
+            field("resource", FieldKind::OptString),
+            field("bounds_min", FieldKind::Point3),
+            field("bounds_max", FieldKind::Point3),
+            field("point_count", FieldKind::U64),
+            field("visible", FieldKind::Bool),
         ],
     },
     CAD_ELEMENT,

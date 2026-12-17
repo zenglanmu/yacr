@@ -224,6 +224,7 @@ where
                             // tint: the face highlight needs the shaded mesh.
                             DisplayPrimitive::Lines(_)
                             | DisplayPrimitive::LineSegments(_)
+                            | DisplayPrimitive::Points(_)
                             | DisplayPrimitive::Conic(_)
                             | DisplayPrimitive::Mask { .. } => {
                                 primitive_unsupported = true;

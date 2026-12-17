@@ -267,15 +267,17 @@ impl Application {
             | ExtendedCommandId::DcHorizontal
             | ExtendedCommandId::DcLinear => self.extended_refusal7(command, ext)?,
             // Wave 8 session tokens: ELEV reports or sets one token, FSMODE sets
-            // the `FS` chain mode and UCSICON flips one flag. All are session-only
-            // and never write the drawing.
-            ExtendedCommandId::Elev | ExtendedCommandId::FsMode | ExtendedCommandId::UcsIcon => {
+            // the `FS` chain mode and UCSICON controls the live UCS icon. All are
+            // session-only and never write the drawing.
+            ExtendedCommandId::Elev | ExtendedCommandId::FsMode => {
                 self.extended_session8(session, command, ext)?
             }
+            ExtendedCommandId::UcsIcon => self.ucsicon_command(session, command)?,
+            // Real UCS commands (session/view state only).
+            ExtendedCommandId::Ucs => self.ucs_command(session, command, false)?,
+            ExtendedCommandId::UcsMan => self.ucs_command(session, command, true)?,
             // Wave 8 named refusals: a stable `Unsupported` reason per name.
-            ExtendedCommandId::Ucs
-            | ExtendedCommandId::UcsMan
-            | ExtendedCommandId::Tablet
+            ExtendedCommandId::Tablet
             | ExtendedCommandId::TaskBar
             | ExtendedCommandId::Reinit
             | ExtendedCommandId::SysWindows
@@ -432,6 +434,12 @@ impl Application {
             | ExtendedCommandId::AlignSpace
             | ExtendedCommandId::VpSync
             | ExtendedCommandId::LayTrans => self.extended_w13_refusals(session, command, ext)?,
+            // `POINTCLOUDATTACH` / `-POINTCLOUDATTACH`: validate the host-read
+            // bytes and start one background decode; the host poll embeds the
+            // resource and creates the entity (one transaction / one undo).
+            ExtendedCommandId::PointCloudAttach | ExtendedCommandId::DashPointCloudAttach => {
+                self.point_cloud_attach_command(session, command)?
+            }
             // Waves 14-24 (solid primitives, mesh, image/PDF/DGN and the
             // data-driven named refusals) are mapped in `app_dispatch_late`.
             other => self.dispatch_extended_late(session, command, other)?,

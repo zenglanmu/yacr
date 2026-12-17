@@ -31,6 +31,34 @@ impl SceneCache {
                 }
                 _ => None,
             };
+            // Unconnected points are encoded as zero-length line pairs; an
+            // empty point list contributes no fragment (not an error).
+            let point_points = match &fragment.primitive {
+                DisplayPrimitive::Points(points) if !points.is_empty() => Some(points.as_ref()),
+                _ => None,
+            };
+            if let Some(points) = point_points.filter(|_| compact && previous_was_lines) {
+                let batch = delta.added.last_mut().expect("previous line batch");
+                if point_fragment_merges_into(batch, fragment, points, fragment.draw_order) {
+                    let relative = |p: &Point3| {
+                        [
+                            (p.x - batch.local_origin.x) as f32,
+                            (p.y - batch.local_origin.y) as f32,
+                            (p.z - batch.local_origin.z) as f32,
+                        ]
+                    };
+                    // Each point is a degenerate segment [p, p].
+                    for point in points {
+                        let vertex = relative(point);
+                        batch.vertices.push(vertex);
+                        batch.vertices.push(vertex);
+                    }
+                    if batch.sources.last() != Some(&fragment.source) {
+                        batch.sources.push(fragment.source.clone());
+                    }
+                    continue;
+                }
+            }
             if let Some(points) = line_points.filter(|_| compact && previous_was_lines) {
                 let batch = delta.added.last_mut().expect("previous line batch");
                 if line_fragment_merges_into(batch, fragment, paired, points, fragment.draw_order) {
@@ -176,7 +204,7 @@ impl SceneCache {
                     continue;
                 }
             }
-            previous_was_lines = line_points.is_some();
+            previous_was_lines = line_points.is_some() || point_points.is_some();
             previous_was_conic = false;
             let (
                 topology,
@@ -218,6 +246,44 @@ impl SceneCache {
                         Vec::new(),
                         None,
                         // A polyline has no surface material, hence no PBR set.
+                        None,
+                        Vec::new(),
+                        Vec::new(),
+                        false,
+                        origin,
+                        false,
+                    )
+                }
+                // Unconnected points become one `Lines` batch of zero-length
+                // pairs `[p, p]`; the existing line shader renders a degenerate
+                // segment as a 1px anti-aliased dot. Each point is duplicated
+                // verbatim with no connectors and no indices/normals/UVs.
+                DisplayPrimitive::Points(points) => {
+                    let origin = points.first().copied().unwrap_or(Point3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0,
+                    });
+                    let relative = |p: &Point3| {
+                        [
+                            (p.x - origin.x) as f32,
+                            (p.y - origin.y) as f32,
+                            (p.z - origin.z) as f32,
+                        ]
+                    };
+                    let mut verts: Vec<[f32; 3]> = Vec::with_capacity(points.len() * 2);
+                    for point in points.iter() {
+                        let vertex = relative(point);
+                        verts.push(vertex);
+                        verts.push(vertex);
+                    }
+                    (
+                        RenderTopology::Lines,
+                        verts,
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        None,
                         None,
                         Vec::new(),
                         Vec::new(),

@@ -316,5 +316,14 @@ pub(crate) fn geometry_summary(
                 body.display.edges.len()
             )
         }
+        SemanticGeometry::PointCloud {
+            resource,
+            point_count,
+            visible,
+            ..
+        } => format!(
+            "pointcloud resource={} points={point_count} visible={visible}",
+            resource.as_deref().unwrap_or("-")
+        ),
     }
 }

@@ -2,6 +2,7 @@
 import type { CadImportProgress, CadOpenProgress, CadOpenSummary } from './open-progress.ts';
 import type { CadSceneLoad } from './scene-load.ts';
 import type { CadMake2DProgress } from './make2d-progress.ts';
+import type { CadPointCloudAttachProgress } from './pointcloud-progress.ts';
 import type { CadRecoveryProgress } from './recovery-progress.ts';
 import type { CadNavigationSettings } from './navigation.ts';
 import { parseCadUnits } from './units-format.ts';
@@ -12,6 +13,7 @@ import type {
   CadPopup,
   CadSelection,
   CadTool,
+  CadUcs,
   CadViewOrientation,
   CadViewRange,
   WorldPoint,
@@ -58,6 +60,8 @@ export interface CadStatus {
   readonly sceneLoad?: CadSceneLoad | null;
   /** Live Make 2D job progress, or `null`/absent when no job is running. */
   readonly make2dProgress?: CadMake2DProgress | null;
+  /** Live POINTCLOUDATTACH decode progress, or `null`/absent when idle. */
+  readonly pointCloudAttachProgress?: CadPointCloudAttachProgress | null;
   /** Live background recovery-snapshot progress, or `null`/absent when idle. */
   readonly recoveryProgress?: CadRecoveryProgress | null;
   /** Whether the current document finished its open pipeline (SAVE gate). */
@@ -86,6 +90,11 @@ export interface CadStatus {
    * state only (`VIEWRANGE CUT <height>` / `OFF`).
    */
   readonly viewRange?: CadViewRange | null;
+  /**
+   * The active UCS (name, world axes, origin and icon visibility). Optional for
+   * an older host; absent means no UCS icon and no UCS readout.
+   */
+  readonly ucs?: CadUcs;
   /**
    * The host's navigation-chrome switches, or absent on an older host (the
    * readers then apply the AutoCAD defaults: navbar on, ViewCube display 3,

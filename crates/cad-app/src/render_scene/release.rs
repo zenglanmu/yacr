@@ -59,6 +59,7 @@ impl CadSceneController {
                         space,
                         self.vendor.as_deref(),
                         self.display,
+                        self.point_clouds.clone(),
                     )?;
                 Ok((delta, EntityBatchIndex::from_ranges(ranges)))
             }

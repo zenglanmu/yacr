@@ -16,6 +16,7 @@ mod navigation;
 mod refedit;
 mod sysvar_monitor;
 mod toggles;
+mod ucs;
 mod view_extras;
 // The session `CVPORT` marker (one current viewport per paper layout), split
 // out so this file stays inside the code-size gate.
@@ -41,6 +42,7 @@ pub use modify_options::ModifyOptions;
 pub(crate) use navigation::NavigationStepKind;
 pub use refedit::{RefEditActive, RefEditMember, RefEditSession};
 pub use sysvar_monitor::SysVarMonitor;
+pub use ucs::{NamedUcs, UcsState, UCS_NAME_MAX_CHARS, UCS_PREVIOUS_CAP};
 pub use view_extras::{PbrEnvironment, ViewExtras, VisualStyleToken};
 pub use viewport_marker::{LayoutViewportRef, ViewportMarkers};
 

@@ -43,6 +43,7 @@ pub(crate) fn assemble_status(
     drawing_bom: Option<CadDrawingBom>,
     theme: String,
     view: Option<CadViewOrientation>,
+    ucs: Option<CadUcs>,
     navigation: CadNavigation,
     pending_prompt: Option<super::super::api_prompt::CadPendingPrompt>,
     document_ready: bool,
@@ -137,6 +138,7 @@ pub(crate) fn assemble_status(
         view,
         // Projected by `CadSession::snapshot` from the authoritative viewport.
         view_range: None,
+        ucs,
         units: None,
         dim_style: None,
         navigation,
@@ -144,6 +146,7 @@ pub(crate) fn assemble_status(
         // The host owns no Make 2D job here: `CadSession::snapshot` projects the
         // live job progress (never inferred).
         make2d_progress: None,
+        point_cloud_attach_progress: None,
         recovery_progress: None,
     }
 }

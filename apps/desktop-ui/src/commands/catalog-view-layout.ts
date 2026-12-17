@@ -8,13 +8,12 @@ export const VIEW_LAYOUT_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Objec
   // is the catalog/command-line row only — no duplicate ribbon button. It is
   // appended last so no shipped row moves, and it reuses the `drawing` glyph.
   { id: 'MODEL', labelKey: 'layout.tab.model', icon: 'drawing', group: 'view' },
-  // PLAN (AutoCAD 2026) is the typed "orthographic view of the XY plane". v1 is
-  // the top/plan 2D view only: this build has no UCS model, so AutoCAD's
-  // UCS/World/Current orientation options are NOT IMPLEMENTED and the command
-  // takes no argument. It is the payload-free `CommandId::PlanView` router
-  // selector (`cad_command`), not the payload-carrying `STANDARDVIEW` lane, so
-  // it is a real name the command line admits. Appended last so no shipped row
-  // moves, and it reuses the `view` glyph the other view rows use.
+  // PLAN displays the XY plan of the active UCS (bare/`CURRENT`/`UCS`) or World
+  // (`PLAN WORLD`). A world-oriented plane keeps the exact 2D top/plan path; a
+  // tilted UCS aligns the 3D camera with the plane normal and reports the
+  // perspective-fallback diagnostic. It is a real router selector (`cad_command`),
+  // not the payload-carrying `STANDARDVIEW` lane; no shipped row moves and it
+  // reuses the `view` glyph.
   { id: 'PLAN', labelKey: 'view.plan', icon: 'view', group: 'view' },
   // SELECTSIMILAR (AutoCAD 2026) is the **type-based** sibling of SELECTALL: it
   // takes no payload, needs a non-empty current selection, and adds every

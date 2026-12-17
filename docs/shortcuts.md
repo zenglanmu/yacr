@@ -142,7 +142,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `SWITCH2D3D` | 观察（2D 俯视 ↔ 3D 透视切换；切回 2D 恢复保存的相机） | 否 | — |
 | `PROJECTION` | 观察（透视/正交切换） | 否 | — |
 | `MODEL` | 空间（payload-free 切到模型空间；复用 `SPACE MODEL` 的校验 + 自动取景，Model 标签页走同一命令） | 否 | — |
-| `PLAN` | 观察（**Top/plan 2D 视图**；无 UCS/World/Current 选项——本构建无 UCS 模型） | 否 | — |
+| `PLAN` | 观察（`PLAN`/`PLAN CURRENT|UCS` 按活动 UCS 对齐，`PLAN WORLD` 显示世界 XY；倾斜 UCS 用透视相机并报告 `plan.perspective_fallback`） | 否 | — |
 | `MODE` | 模式（**需 `Mode` 载荷**：Viewer/Work；裸调用按名拒绝） | 否 | — |
 | `DIAGNOSTICS` | UI（诊断 / 性能面板；文件信息是另一个面板） | 否 | — |
 | `AUDIT` | 诊断（逐实体跑 `cad-db` 校验并报告诊断；**只检测、不修复**；只读） | 否 | — |

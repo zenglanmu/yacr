@@ -192,9 +192,15 @@ pub use draw3_grammar::*;
 // The 2026-11-12 SHAPE/MINSERT/ADDSELECTED grammars.
 mod shape_block;
 pub use shape_block::*;
+// The typed `UCS`/`UCSMAN`/`PLAN`/`UCSICON` option grammars.
+mod ucs_arguments;
+pub use ucs_arguments::*;
 // The raster-image grammars (`IMAGEATTACH`, `IMAGECLIP`).
 mod image;
 pub use image::*;
+// The typed point-cloud attach grammar (`POINTCLOUDATTACH`/`-POINTCLOUDATTACH`).
+mod pointcloud_attach;
+pub use pointcloud_attach::*;
 
 mod xclip;
 pub use xclip::*;

@@ -199,6 +199,7 @@ pub(crate) fn the_status_carries_the_grip_drag_flag_on_the_wire_in_both_states()
         None,
         "dark".into(),
         None,
+        None,
         CadNavigation::default(),
         None,
         // The open-pipeline gate is carried verbatim; these hand-built statuses

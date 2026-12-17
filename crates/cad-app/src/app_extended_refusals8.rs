@@ -35,8 +35,6 @@ impl Application {
 /// one is a behaviour change.
 fn reason(ext: ExtendedCommandId) -> String {
     let text = match ext {
-        ExtendedCommandId::Ucs => "ucs.unsupported: this build has no UCS model",
-        ExtendedCommandId::UcsMan => "ucsman.unsupported: this build has no UCS model",
         ExtendedCommandId::Tablet => "tablet.unsupported: no tablet/digitizer model",
         ExtendedCommandId::TaskBar => {
             "taskbar.unsupported: application window chrome is host-owned"

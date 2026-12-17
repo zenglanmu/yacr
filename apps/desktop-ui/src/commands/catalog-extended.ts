@@ -43,9 +43,10 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'DCHORIZONTAL', labelKey: 'draw.kind.dchorizontal', icon: 'dimlinear', group: 'annotate' },
   { id: 'DCLINEAR', labelKey: 'draw.kind.dclinear', icon: 'dimlinear', group: 'annotate' },
 
-  // The 2026-11-09 Wave 8 batch: two session tokens (ELEV, UCSICON) and eight
-  // stable named refusals (UCS through MENU; RIBBON moved to the interface wave
-  // because it is chrome-local now). Appended last so no shipped row moves.
+  // The 2026-11-09 Wave 8 batch: ELEV/UCSICON session tokens and the real UCS/
+  // UCSMAN commands, alongside the remaining stable named refusals (TABLET
+  // through MENU; RIBBON moved to the interface wave because it is chrome-local
+  // now). Appended last so no shipped row moves.
   { id: 'ELEV', labelKey: 'draw.kind.elev', icon: 'settings', group: 'view' },
   { id: 'UCSICON', labelKey: 'draw.kind.ucsicon', icon: 'axes', group: 'view' },
   { id: 'UCS', labelKey: 'draw.kind.ucs', icon: 'axes', group: 'view' },

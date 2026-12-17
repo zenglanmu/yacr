@@ -257,7 +257,8 @@ fn elev_places_new_objects_at_the_stored_elevation() {
 fn ucsicon_toggles_the_session_flag_without_drawing_writes() {
     let (mut app, mut session) = application_with_document();
     let before_revision = revision(&app);
-    // AutoCAD's default is OFF, and this build renders no icon either way.
+    // AutoCAD-style default is OFF; the status block projects this flag to the
+    // live UCS icon overlay.
     assert!(!session.drafting_extras.ucsicon());
 
     for expected in [true, false] {
@@ -269,11 +270,6 @@ fn ucsicon_toggles_the_session_flag_without_drawing_writes() {
         assert!(
             row.message.contains(if expected { "ON" } else { "OFF" }),
             "the new flag state is named: {}",
-            row.message
-        );
-        assert!(
-            row.message.contains("renders no UCS icon"),
-            "the missing effect is declared: {}",
             row.message
         );
         assert!(

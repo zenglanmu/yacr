@@ -881,21 +881,16 @@ pub enum CommandPayload {
     /// `VPSYNC [<master>]`: zero-based master viewport index (default `0`); the
     /// handler validates it (`vpsync.master_out_of_range`, no clamp).
     VpSyncMaster(u32),
-    /// `ELEV <height>`: the session elevation new objects are created at.
-    ///
-    /// The bare selector carries [`CommandPayload::None`] and reports the stored
-    /// token. The value is the z offset the shared create funnel applies to every
-    /// entity a create command inserts, so `ELEV` does AutoCAD's job. The token is
-    /// session state only — no database write, revision bump, `cad-history` entry
-    /// or `ChangeSet` — and a non-finite value is refused by the session setter
-    /// (`elev.invalid_value`), never clamped.
+    /// `UCS` typed options (world/origin/rotate/3point/save/restore/delete/list/previous).
+    Ucs(UcsCommand),
+    /// `PLAN` target: current UCS or world XY.
+    Plan(PlanCommand),
+    /// `UCSICON ON|OFF|TOGGLE`.
+    UcsIcon(UcsIconCommand),
+    /// `ELEV <height>`: the session elevation new objects are created at (bare form reports it;
+    /// session state only, finite values only — refused with `elev.invalid_value`, never clamped).
     Elevation(f64),
-    /// `FSMODE ON|OFF` (also `1`/`0`): the session `FS` chain mode.
-    ///
-    /// The bare selector reports the token; the typed line is the only setter, so
-    /// `FS`'s two passes become reachable from the command line. Session state
-    /// only: no database write, revision bump, `cad-history` entry or undo step.
-    /// Contract: [`crate::command_id::fs`].
+    /// `FSMODE ON|OFF`: the session `FS` chain mode (bare form reports it; session state only).
     FsMode(bool),
     /// `COLOR <aci>`: the session current-colour ACI the create funnel stamps
     /// (`0` = ByBlock, `1..=255` = ACI, `256` = ByLayer); the bare selector keeps
@@ -910,6 +905,8 @@ pub enum CommandPayload {
     /// `IMAGEADJUST <b> <c> <f> [MONO|COLOR]` / `RESET`: the display transfer of
     /// the one selected image (Work-only); see [`crate::app_drawing::image_edit`].
     ImageAdjust(Box<ImageAdjustCommand>),
+    /// `POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`: one real `AcDbPointCloud` row + resource (Work-only).
+    PointCloudAttach(Box<PointCloudAttachCommand>),
     /// `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`: one real
     /// `SemanticGeometry::Table` grid (Work-only); contract in `app_drawing::table_edit`.
     TableCreate(Box<TableCreateCommand>),

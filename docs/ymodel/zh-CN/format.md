@@ -15,7 +15,7 @@ tables/models.json            Model 元数据（zstd 帧）
 tables/<table>.json           每张存在的表一个条目（zstd 帧）
 elements/<model>-<shard>.json 一个 Model 的一个元素分片（zstd 帧）
 textures/<key>                文档基色纹理（raw）
-resources/<kind>/<key>        内嵌字体/外部参照/图片（raw）
+resources/<kind>/<key>        内嵌字体/外部参照/图片/点云（raw）
 raw/<anything>                外来/保留条目（opaque，永不解析）
 ```
 
@@ -26,7 +26,7 @@ raw/<anything>                外来/保留条目（opaque，永不解析）
 | `elements/<model raw>-<shard>.json` | `model raw` 必须是合法的 Model 持久 id；`shard` 是十进制非负整数 |
 | `tables/<name>.json` | `<name>` 必须是本构建登记的表名，未知名字不是"外来条目"而是拒绝 |
 | `textures/<key>` | `key` 是 `<32 位小写 hex>.png` 或 `.jpg`；hex 是图片 SHA-256 的前 32 位 |
-| `resources/<kind>/<key>` | `kind ∈ {font,xref,image}`；`key` 是 `<32 位小写 hex>.<ext>`，扩展名有白名单 |
+| `resources/<kind>/<key>` | `kind ∈ {font,xref,image,pointcloud}`；`key` 是 `<32 位小写 hex>.<ext>`，扩展名有白名单（`pointcloud`：`las`、`ply`、`xyz`、`asc`、`pts`、`ptx`、`pcd`、`csv`） |
 | `raw/*` | 外来条目；不参与建模，只复制 |
 | `manifest.json` | 明文 JSON；不在自己的 `entries` 里（自引用哈希没有不动点） |
 

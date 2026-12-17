@@ -31,7 +31,7 @@ pub(super) fn camera_status(params: cad_app::Camera2dParams) -> Option<CadCamera
 /// second notice channel, so these keys are surfaced through the same
 /// string. They are deliberately a closed list, not a prefix: an informational
 /// key must be added here on purpose.
-const NOTICE_KEYS: [&str; 7] = [
+const NOTICE_KEYS: [&str; 10] = [
     "recovery.available",
     "recovery.available_no_hint",
     "recovery.unavailable",
@@ -42,6 +42,11 @@ const NOTICE_KEYS: [&str; 7] = [
     "make2d.done_insert_skipped",
     "make2d.stale",
     "make2d.cancelled",
+    // Background POINTCLOUDATTACH settlement: the same three non-failure
+    // terminal notices (`pointcloudattach.failed` already ends in `.failed`).
+    "pointcloudattach.done",
+    "pointcloudattach.stale",
+    "pointcloudattach.cancelled",
 ];
 
 /// A locale-neutral failure or notice string from a host status, or `None` for a

@@ -235,6 +235,44 @@ impl DocumentSnapshot {
             .is_some_and(|rows| !rows.is_empty())
     }
 
+    /// Whether this document carries a point-cloud entity or resource
+    /// (`.ymodel` minor 62).
+    ///
+    /// True when any element payload is a `cad:PointCloud` (top-level or nested
+    /// in a compound/display list), when `tables/resources.json` has a
+    /// `pointcloud` row, or when the snapshot maps a [`BundledKind::PointCloud`]
+    /// payload. Both the element class and the resource token are new at minor
+    /// 62, so either raises the tier and a pre-62 reader refuses the archive
+    /// instead of failing to decode the unknown token.
+    pub fn has_point_cloud(&self) -> bool {
+        fn contains_pointcloud_class(value: &serde_json::Value) -> bool {
+            match value {
+                serde_json::Value::Object(map) => {
+                    map.get("class").and_then(serde_json::Value::as_str) == Some("cad:PointCloud")
+                        || map.values().any(contains_pointcloud_class)
+                }
+                serde_json::Value::Array(items) => items.iter().any(contains_pointcloud_class),
+                _ => false,
+            }
+        }
+        let elements = self
+            .shards
+            .iter()
+            .flat_map(|shard| shard.elements.iter())
+            .any(|element| contains_pointcloud_class(&element.payload));
+        let resource_rows = self.tables.get(TableKind::Resources).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("kind").and_then(serde_json::Value::as_str) == Some("pointcloud")
+            })
+        });
+        let resource_payloads = self
+            .resources
+            .keys()
+            .chain(self.resource_names.keys())
+            .any(|(kind, _)| *kind == BundledKind::PointCloud);
+        elements || resource_rows || resource_payloads
+    }
+
     /// Whether any element payload carries the kernel-record sidecar
     /// (`kernel_record` in a `cad:Body3d` payload, minor 57).
     pub fn has_kernel_record(&self) -> bool {

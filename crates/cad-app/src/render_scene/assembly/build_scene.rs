@@ -113,6 +113,7 @@ pub fn build_scene_with_space_and_images_and_vendor(
         space,
         vendor,
         DisplaySettings::default(),
+        None,
     )
     .map(|(delta, _ranges)| delta)
 }
@@ -134,9 +135,18 @@ pub(crate) fn build_scene_with_space_and_images_and_vendor_indexed(
     space: SpaceSelection,
     vendor: Option<&VendorRepresentationStore>,
     display: DisplaySettings,
+    point_clouds: Option<Arc<DecodedPointCloudCache>>,
 ) -> CadResult<(SceneDelta, BTreeMap<EntityId, Range<usize>>)> {
     build_scene_stats_with_vendor_indexed(
-        database, stamp, fonts, images, overrides, space, vendor, display,
+        database,
+        stamp,
+        fonts,
+        images,
+        overrides,
+        space,
+        vendor,
+        display,
+        point_clouds,
     )
     .map(|(delta, _stats, ranges)| (delta, ranges))
 }
@@ -178,6 +188,7 @@ pub fn build_scene_stats_with_vendor(
         space,
         vendor,
         DisplaySettings::default(),
+        None,
     )
     .map(|(delta, stats, _ranges)| (delta, stats))
 }
@@ -194,6 +205,7 @@ pub(crate) fn build_scene_stats_with_vendor_indexed(
     space: SpaceSelection,
     vendor: Option<&VendorRepresentationStore>,
     display: DisplaySettings,
+    point_clouds: Option<Arc<DecodedPointCloudCache>>,
 ) -> CadResult<(
     SceneDelta,
     SceneAssemblyStats,
@@ -209,6 +221,9 @@ pub(crate) fn build_scene_stats_with_vendor_indexed(
     }
     if let Some(images) = images {
         context = context.with_images(images);
+    }
+    if let Some(point_clouds) = point_clouds {
+        context = context.with_point_clouds(point_clouds);
     }
     let mut cache = SceneCache::new(SceneBudget::default());
     let mut combined = SceneDelta {
@@ -455,6 +470,7 @@ pub(crate) fn build_model_entity_scene(
     overrides: &LayerOverrideSet,
     vendor: Option<&VendorRepresentationStore>,
     display: DisplaySettings,
+    point_clouds: Option<Arc<DecodedPointCloudCache>>,
 ) -> CadResult<SceneDelta> {
     let mut cache = SceneCache::new(SceneBudget::default());
     if !overrides.is_entity_visible(database, entity) || database.entity_hidden(entity.id) {
@@ -475,6 +491,9 @@ pub(crate) fn build_model_entity_scene(
     }
     if let Some(images) = images {
         context = context.with_images(images);
+    }
+    if let Some(point_clouds) = point_clouds {
+        context = context.with_point_clouds(point_clouds);
     }
     let representation = model_entity_representation(
         database,

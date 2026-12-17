@@ -190,6 +190,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'IMAGE',
   '-IMAGE',
   'IMAGEATTACH',
+  'POINTCLOUDATTACH',
+  '-POINTCLOUDATTACH',
   'IMAGECLIP',
   'XCLIP',
   'IMAGEADJUST',

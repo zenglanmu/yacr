@@ -1,21 +1,18 @@
-//! `PLAN` (AutoCAD 2026): display an orthographic view of the XY plane.
+//! `PLAN` (AutoCAD 2026): display the XY plan of the current UCS or world XY.
 //!
-//! v1 is the **top/plan 2D view only**. This build has no UCS model, so
-//! AutoCAD's `PLAN` orientation options (UCS / World / Current) are NOT
-//! IMPLEMENTED; the command is payload-free and refuses a payload explicitly
-//! instead of ignoring it. The contract pinned here:
+//! The default `PLAN` (or `PLAN CURRENT` / `PLAN UCS`) targets the active UCS.
+//! On a canonical world-oriented horizontal plane this keeps the historical 2D
+//! plan contract byte-for-byte; `PLAN WORLD` targets world XY. The contract:
 //!
 //! * `PLAN` while already in the 2D plan is the documented no-op — it moves no
 //!   camera, records no `ZOOM PREVIOUS` step and writes nothing;
 //! * `PLAN` from a 3D observation returns to the 2D plan (the saved 2D camera)
 //!   and records one `ZOOM PREVIOUS` step, so the 3D view can be restored;
-//! * a non-empty payload is an explicit `InvalidInput` (`PLAN needs no payload`);
+//! * a payload that is neither None nor `Plan(Current|World)` is refused with
+//!   `plan.invalid_payload`;
 //! * a stale document and an unknown viewport are refused without moving the
 //!   camera;
 //! * no document revision bump, no `cad-history` entry and no `ChangeSet`.
-//!
-//! No GUI, GPU or AutoCAD-parity claim is made by these tests; they are
-//! command/session-level contracts only.
 
 use super::*;
 
@@ -119,12 +116,12 @@ fn plan_refuses_a_payload_instead_of_ignoring_it() {
     ] {
         let error = app
             .execute(&mut session, plan_command(payload))
-            .expect_err("PLAN takes no payload");
+            .expect_err("PLAN refuses an unrelated payload");
         let CadError::InvalidInput(message) = error else {
             panic!("expected an explicit InvalidInput, got {error:?}");
         };
         assert!(
-            message.contains("PLAN needs no payload"),
+            message.contains("plan.invalid_payload"),
             "the refusal names the rule: {message}"
         );
     }

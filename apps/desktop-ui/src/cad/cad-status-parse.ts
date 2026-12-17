@@ -6,12 +6,14 @@ import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
 import { parseMake2DProgress } from './make2d-progress.ts';
+import { parsePointCloudAttachProgress } from './pointcloud-progress.ts';
 import { parseRecoveryProgress } from './recovery-progress.ts';
 import type { CadImportProgress } from './open-progress.ts';
 import { isActiveSpace, isDrawingBom, isLayoutTab } from './drawing-status.ts';
 import type {
   CadCamera,
   CadPendingPrompt,
+  CadUcs,
   CadViewOrientation,
   CadViewRange,
   WorldPoint,
@@ -89,6 +91,31 @@ export function parseCadViewOrientation(value: unknown): CadViewOrientation | nu
     throw Error('CAD_STATUS_INVALID');
   }
   return value as CadViewOrientation;
+}
+
+/**
+ * Parse the additive `ucs` block: one non-empty name, four finite world vectors
+ * (`origin`, `xAxis`, `yAxis`, `zAxis`) and the real `iconVisible` boolean.
+ *
+ * `parseCadStatus` calls this only when the key is present, so an older host's
+ * omission stays tolerated; a present malformed block is a contract violation,
+ * never a guessed icon.
+ */
+export function parseCadUcs(value: unknown): CadUcs {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  const ucs = value as Record<string, unknown>;
+  if (typeof ucs.name !== 'string'
+    || ucs.name.trim() === ''
+    || !isWorldPoint(ucs.origin)
+    || !isWorldPoint(ucs.xAxis)
+    || !isWorldPoint(ucs.yAxis)
+    || !isWorldPoint(ucs.zAxis)
+    || typeof ucs.iconVisible !== 'boolean') {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  return value as CadUcs;
 }
 
 /**
@@ -366,6 +393,7 @@ export function parseCadStatus(value: unknown): CadStatus {
   parseOpenSummary(status.openSummary);
   parseSceneLoad(status.sceneLoad);
   parseMake2DProgress(status.make2dProgress);
+  parsePointCloudAttachProgress(status.pointCloudAttachProgress);
   parseRecoveryProgress(status.recoveryProgress);
   if (status.documentReady !== undefined && typeof status.documentReady !== 'boolean') {
     throw Error('CAD_STATUS_INVALID');
@@ -503,6 +531,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   // report one), but a present block must be a real finite camera basis.
   if (status.view !== undefined) parseCadViewOrientation(status.view);
   if (status.viewRange !== undefined) parseCadViewRange(status.viewRange);
+  // The active UCS is additive (`ucs` absent on older hosts), but a present
+  // block must carry finite vectors and a real icon switch: malformed axes are
+  // never projected into a guessed icon.
+  if (status.ucs !== undefined) parseCadUcs(status.ucs);
   // The pending plugin prompt is optional (`null`/absent when none is open), but
   // a present block must be complete and its kind documented: this block is what
   // routes the user's next line as *answer data*, so a malformed one is refused

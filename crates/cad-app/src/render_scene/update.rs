@@ -29,6 +29,7 @@ use std::sync::Arc;
 use cad_db::DrawingDatabase;
 use cad_domain::{EntityId, TaskStamp};
 use cad_representation::{FontEngine, SpaceSelection};
+use cad_resources::pointcloud::DecodedPointCloudCache;
 use cad_resources::DecodedImageCache;
 use cad_scene::RenderBatch;
 
@@ -119,13 +120,22 @@ pub(super) fn stage_update(
     stamp: TaskStamp,
     fonts: Option<Arc<FontEngine>>,
     images: Option<Arc<DecodedImageCache>>,
+    point_clouds: Option<Arc<DecodedPointCloudCache>>,
     layers: &LayerOverrideSet,
     vendor: Option<&VendorRepresentationStore>,
     display: DisplaySettings,
 ) -> Option<Vec<Arc<RenderBatch>>> {
     let entity = doc.entity(id)?;
     let delta = assembly::build_model_entity_scene(
-        doc, entity, stamp, fonts, images, layers, vendor, display,
+        doc,
+        entity,
+        stamp,
+        fonts,
+        images,
+        layers,
+        vendor,
+        display,
+        point_clouds,
     )
     .ok()?;
     if delta.added.len() != range.len() || !appendable_delta(&delta) {

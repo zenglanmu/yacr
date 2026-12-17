@@ -398,5 +398,6 @@ fn geometry_variant(geometry: &SemanticGeometry) -> &'static str {
         SemanticGeometry::Image { .. } => "Image",
         SemanticGeometry::Mask { .. } => "Mask",
         SemanticGeometry::AttributeDefinition(_) => "AttributeDefinition",
+        SemanticGeometry::PointCloud { .. } => "PointCloud",
     }
 }

@@ -81,6 +81,7 @@ impl CadSession {
         let drawing_bom = projected.drawing_bom;
         let view = projected.view;
         let view_range = projected.view_range;
+        let ucs = projected.ucs;
         // The host's persisted theme and navigation switches, read from the one
         // settings projection (never a second derivation).
         let settings = self.core.settings();
@@ -349,6 +350,7 @@ impl CadSession {
             drawing_bom,
             theme,
             view,
+            ucs,
             navigation,
             // The controller's own prompt state: a session with a pending plugin
             // prompt reports it, and the last invalid-input sentence with it.
@@ -391,6 +393,12 @@ impl CadSession {
             .core
             .make2d_progress()
             .map(|snapshot| CadMake2DProgress::from_snapshot(&snapshot));
+        // A background POINTCLOUDATTACH decode projects its real phase; the
+        // manager slot is the authority, so a settled job reports absent.
+        status.point_cloud_attach_progress = self
+            .core
+            .point_cloud_attach_progress()
+            .map(|snapshot| CadPointCloudAttachProgress::from_snapshot(&snapshot));
         // The background recovery writer's live phase, or `None` while idle.
         // Success/failure is the existing one-per-document status line.
         status.recovery_progress = self

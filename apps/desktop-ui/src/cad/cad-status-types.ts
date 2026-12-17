@@ -32,6 +32,21 @@ export interface CadViewOrientation {
 }
 
 /**
+ * The active user coordinate system (`cad_status.ucs`), projected from the host
+ * session for the live UCS icon overlay. Additive: an older host omits the
+ * whole block, which reads as "no UCS icon". Axes are unit world vectors and
+ * `origin` is the world origin of the active plane.
+ */
+export interface CadUcs {
+  readonly name: string;
+  readonly origin: WorldPoint;
+  readonly xAxis: WorldPoint;
+  readonly yAxis: WorldPoint;
+  readonly zAxis: WorldPoint;
+  readonly iconVisible: boolean;
+}
+
+/**
  * The active 2D plan view's cut plane (`cad_status.viewRange`), or absent when
  * no cut is set. `cut` is the host's world elevation; this is view state, never
  * document geometry.

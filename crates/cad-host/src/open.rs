@@ -1,7 +1,9 @@
 //! The open pipeline: picker/read → begin_async_open (or sync) → poll → install.
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use cad_app::host::{Make2DJobPoll, MeshJobPoll, SolidBooleanPoll, XrefOptions};
+use cad_app::host::{
+    Make2DJobPoll, MeshJobPoll, PointCloudAttachPoll, SolidBooleanPoll, XrefOptions,
+};
 use cad_app::AsyncOpenPoll;
 #[cfg(not(target_arch = "wasm32"))]
 use cad_platform::FsXrefSource;
@@ -43,6 +45,8 @@ mod solid_boolean_error_text;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use solid_boolean_error_text::xref_options_for;
 pub use solid_boolean_error_text::PathOpenOutcome;
-pub(crate) use solid_boolean_error_text::{mesh_job_error_text, solid_boolean_error_text};
+pub(crate) use solid_boolean_error_text::{
+    mesh_job_error_text, point_cloud_attach_error_text, solid_boolean_error_text,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use solid_boolean_error_text::{xref_options_for, XREF_TOTAL_BYTES_BUDGET};

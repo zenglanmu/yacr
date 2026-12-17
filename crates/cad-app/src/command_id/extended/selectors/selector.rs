@@ -416,6 +416,8 @@ impl ExtendedCommandId {
             Self::DgnAdjust => "DGNADJUST",
             Self::Shp2Blk => "SHP2BLK",
             Self::Xclip => "XCLIP",
+            Self::PointCloudAttach => "POINTCLOUDATTACH",
+            Self::DashPointCloudAttach => "-POINTCLOUDATTACH",
             Self::ActRecord => "ACTRECORD",
             Self::ActStop => "ACTSTOP",
             Self::DashActStop => "-ACTSTOP",

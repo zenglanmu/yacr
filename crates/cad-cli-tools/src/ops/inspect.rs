@@ -229,8 +229,8 @@ pub(crate) fn run_build_representation(
         .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
     let registry = cad_representation::ProviderRegistry::with_default_provider();
     let context = representation_context(controller, fonts);
-    let (mut lines, mut meshes, mut texts, mut instances, mut images, mut masks) =
-        (0usize, 0, 0, 0, 0, 0);
+    let (mut lines, mut points, mut meshes, mut texts, mut instances, mut images, mut masks) =
+        (0usize, 0usize, 0, 0, 0, 0, 0);
     let mut vertices = 0usize;
     let mut failures: Vec<serde_json::Value> = Vec::new();
     for entity in document.drawing.model_space() {
@@ -242,6 +242,10 @@ pub(crate) fn run_build_representation(
                         | cad_representation::DisplayPrimitive::LineSegments(points) => {
                             lines += 1;
                             vertices += points.len();
+                        }
+                        cad_representation::DisplayPrimitive::Points(fragment_points) => {
+                            points += 1;
+                            vertices += fragment_points.len();
                         }
                         cad_representation::DisplayPrimitive::Mesh(mesh)
                         | cad_representation::DisplayPrimitive::MeshWithoutEdgeOverlay(mesh) => {
@@ -280,7 +284,7 @@ pub(crate) fn run_build_representation(
             })),
         }
     }
-    let primitives = lines + meshes + texts + instances + images + masks;
+    let primitives = lines + points + meshes + texts + instances + images + masks;
     // Block references are expanded before they reach the representation, so
     // `kind_counts.instances` is structurally zero here. This DB walk is the
     // honest placement count and the input to the (future) instancing phases;
@@ -301,6 +305,7 @@ pub(crate) fn run_build_representation(
         "vertices": vertices,
         "kind_counts": {
             "lines": lines,
+            "points": points,
             "meshes": meshes,
             "texts": texts,
             "instances": instances,

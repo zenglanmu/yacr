@@ -72,6 +72,7 @@ fn field_kind_spelling(kind: FieldKind) -> String {
         FieldKind::F64 => "f64",
         FieldKind::OptF64 => "opt_f64",
         FieldKind::U32 => "u32",
+        FieldKind::U64 => "u64",
         FieldKind::Bool => "bool",
         FieldKind::String => "string",
         FieldKind::OptString => "opt_string",

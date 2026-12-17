@@ -1183,6 +1183,7 @@ dependencies = [
  "cad-domain",
  "png",
  "serde_json",
+ "sha2 0.11.1",
  "zune-jpeg",
 ]
 

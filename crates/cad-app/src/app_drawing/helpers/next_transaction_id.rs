@@ -48,6 +48,7 @@ pub(crate) fn class_name(geometry: &SemanticGeometry) -> &'static str {
         // A table keeps its source type key so EXPLODE's explicit `type_key`
         // refusal and the importer's `AcDbTable` agree.
         SemanticGeometry::Table(_) => "AcDbTable",
+        SemanticGeometry::PointCloud { .. } => "AcDbPointCloud",
     }
 }
 /// A short, stable kind label for diagnostics (never a UI string).

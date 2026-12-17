@@ -69,6 +69,15 @@ pub fn build_vector_document(
                     collect_lines(&mut document, object, pair, fragment, &vector_page);
                 }
             }
+            // Unconnected points have no vector path representation: report
+            // them explicitly instead of dropping them or inventing segments.
+            DisplayPrimitive::Points(_) => {
+                document.report(
+                    object,
+                    vector_diagnostic::POINTS_UNSUPPORTED,
+                    "point primitives have no path representation in this writer".to_string(),
+                );
+            }
             // Vector output carries polylines only: expand the (possibly
             // viewport-clipped) analytic conic through the same chord
             // tessellation the pre-conic path used.

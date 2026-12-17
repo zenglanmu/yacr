@@ -92,7 +92,9 @@ impl Application {
         // create path can sneak an offset in.
         if matches!(
             &geometry,
-            SemanticGeometry::Body3d(_) | SemanticGeometry::Mesh(_)
+            SemanticGeometry::Body3d(_)
+                | SemanticGeometry::Mesh(_)
+                | SemanticGeometry::PointCloud { .. }
         ) {
             return Ok(geometry);
         }

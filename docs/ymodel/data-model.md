@@ -204,12 +204,12 @@ Field rules:
 | `bim` | Optional; written only when the element has BIM data; `null` is not a legal spelling |
 | `params` | Optional; written only when the element has parameter bindings; `null` is not a legal spelling |
 
-`geometry` supports 21 classes (ordinals 1–21, see [reference.md](reference.md)):
+`geometry` supports 22 classes (ordinals 1–22, see [reference.md](reference.md)):
 
 ```text
 Line, Polyline, Circle, Arc, Ellipse, Spline, Point, Mesh, Body3d, Insert,
 Text, Shape, Opaque, Compound, Dimension, Hatch, MultiLeader, Table, Image,
-Mask, AttributeDefinition
+Mask, AttributeDefinition, PointCloud
 ```
 
 - `Opaque` is the preservation channel for an unmodelled source object:
@@ -224,6 +224,10 @@ Mask, AttributeDefinition
   document-owned texture key.
 - `Body3d` may carry a `kernel_record` sidecar (minor 57) with exact kernel
   pcurves.
+- `PointCloud` (minor 62) stores a local-to-world `transform`, an optional
+  content-addressed `pointcloud` resource key, leaf bounds, `point_count` and
+  `visible`; the point bytes live in `resources/pointcloud/<key>` and are never
+  duplicated in the element.
 
 ## Class registry
 
@@ -333,6 +337,7 @@ references this key.
 | `font` | `shx`, `ttf`, `otf`, `ttc` |
 | `xref` | `dwg`, `dxf` |
 | `image` | `png`, `jpg`, `jpeg`, `tif`, `tiff`, `bmp`, `webp`, `gif` |
+| `pointcloud` | `las`, `ply`, `xyz`, `asc`, `pts`, `ptx`, `pcd`, `csv` |
 
 Keys are content-addressed too: `resources/<kind>/<32 lowercase hex>.<ext>`, and
 both write and read assert that the hex prefix equals the first 32 characters of

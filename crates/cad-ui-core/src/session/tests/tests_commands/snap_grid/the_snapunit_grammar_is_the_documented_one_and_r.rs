@@ -358,7 +358,14 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "PIPE",
             "CONDUIT",
             "BIMAREA",
-            "BIMSPACE"
+            "BIMSPACE",
+            // The typed UCS family and point-cloud attach forms.
+            "UCS",
+            "UCSMAN",
+            "PLAN",
+            "UCSICON",
+            "POINTCLOUDATTACH",
+            "-POINTCLOUDATTACH"
         ]
     );
     assert_eq!(

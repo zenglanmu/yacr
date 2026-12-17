@@ -19,6 +19,7 @@ use cad_representation::{
     ConicSegment, DisplayFragment, DisplayPrimitive, FontEngine, LayoutDescriptor,
     ProviderRegistry, RepresentationContext, SpaceSelection, DEFAULT_LINEWEIGHT_MM,
 };
+use cad_resources::pointcloud::DecodedPointCloudCache;
 use cad_resources::DecodedImageCache;
 use cad_scene::{
     clip_delta, ClipPlane, RenderBatch, RenderTopology, SceneBudget, SceneCache, SceneDelta,

@@ -14,3 +14,6 @@ serde_json.workspace = true
 # and JPEG. Both are pure-Rust and wasm-safe.
 png.workspace = true
 zune-jpeg.workspace = true
+# Point-cloud resource keys are content-addressed (`<sha256 prefix>.<ext>`);
+# pure-Rust and wasm-safe like the decoders above.
+sha2.workspace = true

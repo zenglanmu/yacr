@@ -11,6 +11,7 @@ mod fragments;
 mod image;
 mod lines;
 mod mesh;
+mod points;
 mod style;
 
 fn stamp() -> TaskStamp {

@@ -157,6 +157,66 @@ impl HostCore {
         Ok(())
     }
 
+    /// Advance the background `POINTCLOUDATTACH` decode and commit a current
+    /// result.
+    ///
+    /// The controller embeds the resource and creates the entity (one
+    /// transaction / one undo step) before this returns `Done`; the render side
+    /// is then told to rebuild. `Idle`/`Running` change nothing; the terminal
+    /// failures are reported explicitly and leave the drawing untouched.
+    pub(crate) fn poll_point_cloud_attach(&self) -> CadResult<()> {
+        let poll = self.controller.borrow_mut().poll_point_cloud_attach();
+        self.apply_point_cloud_attach_poll(poll)
+    }
+
+    /// Live `POINTCLOUDATTACH` progress, or `None` when no job is current.
+    pub fn point_cloud_attach_progress(&self) -> Option<cad_app::PointCloudAttachProgressSnapshot> {
+        self.controller.borrow().point_cloud_attach_progress()
+    }
+
+    /// The status/document half of [`Self::poll_point_cloud_attach`].
+    pub(crate) fn apply_point_cloud_attach_poll(
+        &self,
+        poll: PointCloudAttachPoll,
+    ) -> CadResult<()> {
+        match poll {
+            PointCloudAttachPoll::Idle | PointCloudAttachPoll::Running => {}
+            PointCloudAttachPoll::Stale => {
+                self.set_catalog_status("pointcloudattach.stale", &[])?;
+            }
+            PointCloudAttachPoll::Done {
+                format,
+                points,
+                resource_key,
+                ..
+            } => {
+                self.controller.borrow_mut().cancel_tool()?;
+                let drawing = self.controller.borrow().drawing();
+                self.publish_render_drawing(drawing, None);
+                self.full_dirty.set(true);
+                let points = points.to_string();
+                self.set_catalog_status(
+                    "pointcloudattach.done",
+                    &[
+                        ("format", &format),
+                        ("points", &points),
+                        ("resourceKey", &resource_key),
+                    ],
+                )?;
+            }
+            PointCloudAttachPoll::Cancelled => {
+                self.set_catalog_status("pointcloudattach.cancelled", &[])?;
+            }
+            PointCloudAttachPoll::Failed { error } => {
+                self.set_catalog_status(
+                    "pointcloudattach.failed",
+                    &[("error", &point_cloud_attach_error_text(&error))],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     /// Advance the asynchronous import and refresh availability/presentation.
     ///
     /// Always sets an explicit status and never returns an error the timer would

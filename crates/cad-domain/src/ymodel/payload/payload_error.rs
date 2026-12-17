@@ -159,6 +159,21 @@ pub fn encode(geometry: &SemanticGeometry) -> Value {
         SemanticGeometry::AttributeDefinition(definition) => {
             attribute::encode_attribute_definition(definition)
         }
+        SemanticGeometry::PointCloud {
+            resource,
+            transform,
+            bounds_min,
+            bounds_max,
+            point_count,
+            visible,
+        } => basic::encode_pointcloud(
+            resource.as_deref(),
+            transform,
+            *bounds_min,
+            *bounds_max,
+            *point_count,
+            *visible,
+        ),
     }
 }
 /// Decode a payload object into a semantic geometry.
@@ -189,8 +204,9 @@ pub fn decode(value: &Value) -> Result<SemanticGeometry, PayloadError> {
         "cad:Image" => basic::decode_image(value),
         "cad:Mask" => basic::decode_mask(value),
         "cad:AttributeDefinition" => attribute::decode_attribute_definition(value),
+        "cad:PointCloud" => basic::decode_pointcloud(value),
         other => Err(PayloadError::new(format!(
-            "unknown element class {other:?} (this build models 21 geometry classes)"
+            "unknown element class {other:?} (this build models 22 geometry classes)"
         ))),
     }
 }

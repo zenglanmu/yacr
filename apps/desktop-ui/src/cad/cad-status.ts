@@ -25,3 +25,11 @@ export type { CadSceneLoad, SceneLoadView } from './scene-load.ts';
 export { parseSceneLoad, sceneLoadView } from './scene-load.ts';
 export type { CadMake2DProgress, Make2DProgressView } from './make2d-progress.ts';
 export { parseMake2DProgress, make2dProgressView } from './make2d-progress.ts';
+export type {
+  CadPointCloudAttachProgress,
+  PointCloudAttachProgressView,
+} from './pointcloud-progress.ts';
+export {
+  parsePointCloudAttachProgress,
+  pointCloudAttachProgressView,
+} from './pointcloud-progress.ts';

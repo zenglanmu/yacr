@@ -73,7 +73,10 @@ impl Application {
                 ));
             }
         };
-        let geometry = wipeout_geometry(points)?;
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, &points);
+        let geometry = wipeout_geometry(local)?;
+        let geometry = Self::ucs_world_geometry(&plane, geometry)?;
         self.commit_new_entity(session, command, geometry, "create wipeout")
     }
 
@@ -286,9 +289,11 @@ impl Application {
                 ),
             ));
         }
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, &[center, tangent_point]);
         let vertices = crate::draw_tool::circumscribed_polygon_vertices(
-            center,
-            tangent_point,
+            local[0],
+            local[1],
             session.polygon_sides(),
         )?;
         let geometry = SemanticGeometry::Polyline {
@@ -297,6 +302,7 @@ impl Application {
             closed: true,
             width: 0.0,
         };
+        let geometry = Self::ucs_world_geometry(&plane, geometry)?;
         self.commit_new_entity(session, command, geometry, "create circumscribed polygon")
     }
 }

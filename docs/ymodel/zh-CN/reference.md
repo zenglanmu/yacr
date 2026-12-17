@@ -11,7 +11,7 @@
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | 同上 |
 | `FORMAT_WRITE` | `2` | 同上 |
-| `FORMAT_MINOR` | `58` | 同上 |
+| `FORMAT_MINOR` | `62` | 同上 |
 | `SEQ_BITS` | `45` | 同上 |
 | `MAX_SEQ` | `2^45 - 1` | 同上 |
 | `MAX_ID` | `2^53 - 1` | 同上 |
@@ -55,7 +55,7 @@
 | PlotSettings | `tables/plot-settings.json` | `cad-db` | 4 |
 | ExternalReferences | `tables/xrefs.json` | `cad-db` | 4 |
 | Blocks | `tables/blocks.json` | `cad-db` | 4 |
-| Resources | `tables/resources.json` | `cad-db` | 5 |
+| Resources | `tables/resources.json` | `cad-db` | 5（pointcloud 资源 kind 62） |
 | Sources | `tables/sources.json` | `cad-app` | 2（当前最低写 4） |
 | Compat | `tables/compat.json` | `cad-app` | 2（当前最低写 4） |
 | BimDefinitions | `tables/bim-definitions.json` | `cad-db` | 7（6 只读） |
@@ -154,6 +154,7 @@
 | 19 | `cad:Image` |
 | 20 | `cad:Mask` |
 | 21 | `cad:AttributeDefinition` |
+| 22 | `cad:PointCloud` |
 
 元素信封是另一个 schema（`ELEMENT_SCHEMA = 2`，ordinal 1），`type_key` 为 `cad:Element`。
 

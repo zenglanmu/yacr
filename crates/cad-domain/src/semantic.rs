@@ -320,4 +320,21 @@ pub enum SemanticGeometry {
     ///
     /// Boxed for the same reason as `Dimension`.
     AttributeDefinition(Box<AttributeDefinition>),
+    /// A decoded point cloud referenced by a bundled resource.
+    ///
+    /// `resource` is the content-addressed `resources/pointcloud/<key>` key, or
+    /// `None` when unresolved. The points live in the resource's local space;
+    /// `transform` maps that space to world space and `bounds_min`/`bounds_max`
+    /// are the local-space AABB from the decoded source (before `transform`).
+    PointCloud {
+        /// Content-addressed `resources/pointcloud/<key>` resource key, or None when unresolved.
+        resource: Option<String>,
+        /// Local point-cloud space -> world transform.
+        transform: Transform3,
+        /// Local-space AABB from the decoded source (before `transform`).
+        bounds_min: Point3,
+        bounds_max: Point3,
+        point_count: u64,
+        visible: bool,
+    },
 }

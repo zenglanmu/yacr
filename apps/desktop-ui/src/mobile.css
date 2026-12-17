@@ -924,3 +924,13 @@
 :root[data-layout="mobile"] .tool-options__row .status-swatch,
 :root[data-layout="mobile"] .tool-options__row .status-toggle { min-height: 34px; }
 :root[data-layout="mobile"] .tool-options__row .status-stepper__button { width: 30px; height: 30px; }
+
+/* The UCS icon keeps the drawing's lower-left corner on the compact layout, a
+   little smaller and clear of the safe-area insets. It stays pointer-transparent
+   and never enters the touch target lane. */
+:root[data-layout="mobile"] .ucs-icon {
+  --ucs-icon-size: 56px;
+  left: max(8px, env(safe-area-inset-left));
+  bottom: max(8px, env(safe-area-inset-bottom));
+}
+:root[data-layout="mobile"] .ucs-icon__name { font-size: 8.5px; }

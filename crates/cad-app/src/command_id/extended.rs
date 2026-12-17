@@ -61,12 +61,7 @@ pub enum ExtendedCommandId {
     // -- Wave 2: read-only reports (app_extended_reports2) -------------------
     /// `SYSVARMONITOR`: add/remove/list the session watch set.
     SysVarMonitor,
-    /// `SYSVDLG`: report/read/edit the modelled system-variable closed set.
-    /// The bare form is the report; `CommandPayload::SysVarDialog(Read)` reads
-    /// one name; `Apply` validates a whole assignment list before one header
-    /// revision and the session setters. `SAVE`/`RESTORE` are the session's
-    /// named-file forms (`cad-ui-core`), not a dialog. Contract:
-    /// [`crate::app_extended_sysvar_dialog`].
+    /// `SYSVDLG`: report/read/edit the modelled system-variable closed set (`SAVE`/`RESTORE` are session-file forms; contract: [`crate::app_extended_sysvar_dialog`]).
     SysVarDialog,
     /// `VTOPTIONS`: view-transition settings are not tracked.
     ViewTransitionOptions,
@@ -80,11 +75,7 @@ pub enum ExtendedCommandId {
     AcadInfo,
     /// `PTYPE`: read-only `$PDMODE`/`$PDSIZE` report.
     PointType,
-    /// `SCALELISTEDIT`: the drawing's annotation-scale table (`ACAD_SCALELIST`).
-    /// The bare selector is the read-only report (rows, active `CANNOSCALE`, the
-    /// first paper layout's page); a `CommandPayload::ScaleList` payload is one
-    /// `ADD`/`RENAME`/`DELETE` write, which is Work-only and refused in Viewer
-    /// mode. Contract: [`crate::app_extended_scale_list`].
+    /// `SCALELISTEDIT`: annotation-scale table report or one Work-only `ADD`/`RENAME`/`DELETE` write ([`crate::app_extended_scale_list`]).
     ScaleListEdit,
 
     // -- Wave 2: graduated writes + named refusals (app_extended_refusals) ---
@@ -96,19 +87,9 @@ pub enum ExtendedCommandId {
     DashInputSearchOptions,
     /// `SIGVALIDATE`: no digital-signature model.
     SigValidate,
-    /// `BASE [<x> <y> [<z>]]`: report or write the model-space insertion base
-    /// point (`$INSBASE`).
-    ///
-    /// The value is stored by `cad-db` (`drawing::header_geometry`), written back
-    /// as `$INSBASE` by the exporter and readable through `SETVAR INSBASE`. Work
-    /// only (a document mutation); the bare form is the read-only report.
+    /// `BASE [<x> <y> [<z>]]`: report or write `$INSBASE` (Work-only write; bare form is the report).
     BasePoint,
-    /// `LIMITS <min_x> <min_y> <max_x> <max_y>`: report or write the model-space
-    /// limits (`$LIMMIN` / `$LIMMAX`).
-    ///
-    /// Both corners are stored by `cad-db` and exported; `SETVAR LIMMIN`/
-    /// `LIMMAX` write one corner each. Work only; `LIMITS ON|OFF` (LIMCHECK
-    /// enforcement) stays a named refusal because no path clamps a point.
+    /// `LIMITS <min_x> <min_y> <max_x> <max_y>`: report or write `$LIMMIN`/`$LIMMAX` (Work-only).
     DrawingLimits,
     /// `VIEWPLOTDETAILS`: no plot-details model.
     ViewPlotDetails,
@@ -963,12 +944,12 @@ pub enum ExtendedCommandId {
     /// one transaction. Contract: `crate::app_drawing::shape`.
     Shp2Blk,
 
-    /// `XCLIP` (Work-only): store or toggle a **display-only** clip boundary on
-    /// the one selected INSERT. The boundary lives in the block definition's
-    /// local space, so it follows the reference through move/rotate/scale; the
-    /// representation layer maps it to a world rectangle at expansion time.
-    /// Contract: `crate::app_drawing::xclip_edit`.
+    /// `XCLIP` (Work-only): store or toggle a display-only clip boundary on the one selected INSERT.
     Xclip,
+    /// `POINTCLOUDATTACH` (Work-only): host-read point-cloud bytes decoded on a worker, embedded as a resource, and attached as one `AcDbPointCloud`.
+    PointCloudAttach,
+    /// `-POINTCLOUDATTACH`: the command-line spelling of `POINTCLOUDATTACH`.
+    DashPointCloudAttach,
 
     // ADR-0056 (2026-11-24): the action recorder's seven command-line names.
     // Their state, macro file and playback live in `cad-ui-core`'s session

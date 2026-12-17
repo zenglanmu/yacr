@@ -16,7 +16,7 @@ tables/models.json            Model metadata (zstd frame)
 tables/<table>.json           One entry per present table (zstd frame)
 elements/<model>-<shard>.json One element shard of one Model (zstd frame)
 textures/<key>                Document base-colour textures (raw)
-resources/<kind>/<key>        Embedded fonts / xrefs / images (raw)
+resources/<kind>/<key>        Embedded fonts / xrefs / images / point clouds (raw)
 raw/<anything>                Foreign / preserved entries (opaque, never parsed)
 ```
 
@@ -27,7 +27,7 @@ Paths are part of the format:
 | `elements/<model raw>-<shard>.json` | `model raw` must be a valid Model persistent id; `shard` is a non-negative decimal integer |
 | `tables/<name>.json` | `<name>` must be a table this build registers; an unknown name is a refusal, not a foreign entry |
 | `textures/<key>` | `key` is `<32 lowercase hex>.png` or `.jpg`; the hex is the first 32 characters of the image's SHA-256 |
-| `resources/<kind>/<key>` | `kind ∈ {font,xref,image}`; `key` is `<32 lowercase hex>.<ext>` with an extension whitelist |
+| `resources/<kind>/<key>` | `kind ∈ {font,xref,image,pointcloud}`; `key` is `<32 lowercase hex>.<ext>` with an extension whitelist (`pointcloud`: `las`, `ply`, `xyz`, `asc`, `pts`, `ptx`, `pcd`, `csv`) |
 | `raw/*` | Foreign entries; not modelled, only copied |
 | `manifest.json` | Plain JSON; not in its own `entries` (a self-referential hash has no fixed point) |
 

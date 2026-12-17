@@ -159,6 +159,9 @@ pub enum DisplayPrimitive {
     Lines(Arc<[Point3]>),
     /// Independent endpoint pairs. Unlike `Lines`, adjacent pairs are not joined.
     LineSegments(Arc<[Point3]>),
+    /// Unconnected world-space points. Each point is a standalone marker;
+    /// consecutive points are never joined into segments.
+    Points(Arc<[Point3]>),
     /// An analytic conic (circle/arc/ellipse). Named `Conic`, not `Arc`, to
     /// avoid colliding with [`std::sync::Arc`] in this enum.
     Conic(Arc<ConicSegment>),
@@ -279,6 +282,13 @@ impl DisplayPrimitive {
                     .into_boxed_slice(),
             )),
             DisplayPrimitive::LineSegments(points) => DisplayPrimitive::LineSegments(Arc::from(
+                points
+                    .iter()
+                    .map(|p| transform.apply_point(*p))
+                    .collect::<Vec<_>>()
+                    .into_boxed_slice(),
+            )),
+            DisplayPrimitive::Points(points) => DisplayPrimitive::Points(Arc::from(
                 points
                     .iter()
                     .map(|p| transform.apply_point(*p))

@@ -7,6 +7,7 @@ use cad_domain::{DatabaseId, LayoutId};
 mod batch_half_extent;
 mod flags_only_refresh_republishes_flags_without_tou;
 mod overlays_without_reference;
+mod point_cloud_cache;
 pub(crate) use batch_half_extent::{
     batch_half_extent, snap_marker_size_is_a_fixed_screen_size_through_the_scene_assembly,
     the_pointer_cursor_is_a_renderer_transient_not_a_scene_batch,

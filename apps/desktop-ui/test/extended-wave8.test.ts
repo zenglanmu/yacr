@@ -1,11 +1,12 @@
 // The 2026-11-09 Wave 8 batch of command-line names.
 //
 // Ten names are wired into the chrome so the command line can complete them:
-// two **session tokens** (ELEV, UCSICON) and seven **named refusals** (UCS
-// through MENU). RIBBON moved to the chrome-local interface wave. This suite pins
-// only the user-facing surface: one catalog row each, real label and hint keys
-// in both catalogs, membership in the host vocabulary mirror, and the "needs an
-// open drawing" rule with no capability gate.
+// two **session tokens** (ELEV, UCSICON), the real **UCS family** (UCS, UCSMAN)
+// and five **named refusals** (TABLET through MENU). RIBBON moved to the
+// chrome-local interface wave. This suite pins only the user-facing surface:
+// one catalog row each, real label and hint keys in both catalogs, membership
+// in the host vocabulary mirror, and the "needs an open drawing" rule with no
+// capability gate.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -17,11 +18,13 @@ import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 const SESSION = ['ELEV', 'UCSICON'];
 
+const UCS_FAMILY = ['UCS', 'UCSMAN'];
+
 const REFUSALS = [
-  'UCS', 'UCSMAN', 'TABLET', 'TASKBAR', 'REINIT', 'SYSWINDOWS', 'MENU',
+  'TABLET', 'TASKBAR', 'REINIT', 'SYSWINDOWS', 'MENU',
 ];
 
-const BATCH = [...SESSION, ...REFUSALS];
+const BATCH = [...SESSION, ...UCS_FAMILY, ...REFUSALS];
 
 const DOC = { documentLabel: 'drawing.dwg', loading: false };
 const NO_DOC = { documentLabel: null, loading: false };
@@ -69,12 +72,25 @@ test('the two session tokens state their read-only boundaries', async () => {
     const key = `${labelSlug(id)}.hint`;
     assert.ok(en[key].length > 20, `en ${key} must say something specific`);
     assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
-    assert.match(en[key], /read-only|session.*token|no-op/i, `${id} must state its boundary`);
-    assert.match(en[key], /not modeled|no |not implemented/i, `${id} must state its honest gap`);
+    assert.match(en[key], /read-only|session|overlay/i, `${id} must state its boundary`);
+    assert.match(en[key], /not /i, `${id} must state its honest gap`);
   }
 });
 
-test('the seven refusals say they are named refusals and promise no effect', async () => {
+test('the UCS family hints describe the real commands without claiming persistence', async () => {
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  for (const id of UCS_FAMILY) {
+    const key = `${labelSlug(id)}.hint`;
+    assert.ok(en[key].length > 20, `en ${key} must say something specific`);
+    assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
+    assert.doesNotMatch(en[key], /named refusal/i, `${id} is a real command now`);
+    assert.match(en[key], /session|work plane/i, `${id} names its scope`);
+    assert.match(en[key], /not yet/i, `${id} states the persistence boundary`);
+  }
+});
+
+test('the five refusals say they are named refusals and promise no effect', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   for (const id of REFUSALS) {

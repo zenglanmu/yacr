@@ -48,7 +48,8 @@
 //!
 //! A primitive that cannot be expressed as paths — an unshaped
 //! [`DisplayPrimitive::Text`], an [`DisplayPrimitive::Image`], an unexpanded
-//! [`DisplayPrimitive::Instance`], or a mesh with no
+//! [`DisplayPrimitive::Instance`], an unconnected point cloud
+//! [`DisplayPrimitive::Points`], or a mesh with no
 //! triangles — is **never
 //! silently dropped**. Each case adds a stable diagnostic and downgrades the
 //! document's [`Completeness`] so the caller can report the gap. A degenerate
@@ -90,6 +91,8 @@ pub mod vector_diagnostic {
     pub const IMAGE_UNSUPPORTED: &str = "vector.image_unsupported";
     /// An INSERT instance reached the vector stage unexpanded.
     pub const UNEXPANDED_INSTANCE: &str = "vector.unexpanded_instance";
+    /// An unconnected point primitive has no vector path representation.
+    pub const POINTS_UNSUPPORTED: &str = "vector.points_unsupported";
     /// A WIPEOUT mask boundary had fewer than three vertices, so there is no
     /// area to flood and no frame to stroke.
     pub const MASK_BOUNDARY_DEGENERATE: &str = "vector.mask_boundary_degenerate";

@@ -112,7 +112,10 @@ pub(crate) fn generate(
         // Images and masks carry no analytic snap vertices here; picking and
         // bounds consumers still see them via their geometry.
         | G::Image { .. }
-        | G::Mask { .. } => {}
+        | G::Mask { .. }
+        // A point cloud's individual points are display pixels, not analytic
+        // snap vertices; selecting its AABB stays in the pick layer.
+        | G::PointCloud { .. } => {}
     }
 }
 /// Endpoint candidates on every mesh vertex and midpoint candidates on real

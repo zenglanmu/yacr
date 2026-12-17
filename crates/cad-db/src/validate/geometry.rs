@@ -11,8 +11,10 @@ use crate::math::{cross, length, normalize, scale, transform_is_finite};
 
 use super::{
     degenerate, degenerate_reason, validate_attribute_text, MIN_GEOMETRY_EXTENT,
-    REASON_POLYLINE_WIDTH, REASON_SPLINE_KNOT_COUNT, REASON_SPLINE_KNOT_ORDER,
-    REASON_SPLINE_WEIGHT_COUNT, REASON_TEXT_LINE_SPACING, REASON_TEXT_WIDTH_FACTOR,
+    REASON_POINTCLOUD_BOUNDS, REASON_POINTCLOUD_POINT_COUNT, REASON_POINTCLOUD_RESOURCE,
+    REASON_POINTCLOUD_TRANSFORM, REASON_POLYLINE_WIDTH, REASON_SPLINE_KNOT_COUNT,
+    REASON_SPLINE_KNOT_ORDER, REASON_SPLINE_WEIGHT_COUNT, REASON_TEXT_LINE_SPACING,
+    REASON_TEXT_WIDTH_FACTOR,
 };
 
 mod complex;
@@ -347,6 +349,60 @@ pub(super) fn validate_image(
         return Err(degenerate(
             "image brightness/contrast/fade must be within 0..=100",
         ));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_pointcloud(
+    resource: &Option<String>,
+    transform: &Transform3,
+    bounds_min: &Point3,
+    bounds_max: &Point3,
+    point_count: u64,
+) -> CadResult<()> {
+    if !transform_is_finite(transform) {
+        return Err(CadError::InvalidInput(format!(
+            "{}: point-cloud transform contains a non-finite value",
+            REASON_POINTCLOUD_TRANSFORM
+        )));
+    }
+    if transform.inverse().is_none() {
+        return Err(CadError::InvalidInput(format!(
+            "{}: point-cloud transform must be a finite affine invertible matrix",
+            REASON_POINTCLOUD_TRANSFORM
+        )));
+    }
+    if !finite(*bounds_min) || !finite(*bounds_max) {
+        return Err(CadError::InvalidInput(format!(
+            "{}: point-cloud bounds must be finite",
+            REASON_POINTCLOUD_BOUNDS
+        )));
+    }
+    for (axis, min, max) in [
+        ("x", bounds_min.x, bounds_max.x),
+        ("y", bounds_min.y, bounds_max.y),
+        ("z", bounds_min.z, bounds_max.z),
+    ] {
+        if min > max {
+            return Err(CadError::InvalidInput(format!(
+                "{}: bounds_min ({min}) exceeds bounds_max ({max}) on the {axis} axis",
+                REASON_POINTCLOUD_BOUNDS
+            )));
+        }
+    }
+    if let Some(key) = resource {
+        if !cad_domain::is_valid_bundled_key(cad_domain::BundledKind::PointCloud, key) {
+            return Err(CadError::InvalidInput(format!(
+                "{}: {key:?} is not a valid pointcloud bundled-resource key",
+                REASON_POINTCLOUD_RESOURCE
+            )));
+        }
+    }
+    if point_count == 0 {
+        return Err(CadError::InvalidInput(format!(
+            "{}: point count must be positive",
+            REASON_POINTCLOUD_POINT_COUNT
+        )));
     }
     Ok(())
 }

@@ -81,6 +81,7 @@ mod layout_insert;
 // `ELEV`: the session elevation the shared create funnel offsets new entities by
 // (one rule, one transform authority; copies are deliberately excluded).
 mod elevation;
+mod ucs_creation;
 // SPLINE EXTEND: one declared tangent-continuation rule (TRIM of a SPLINE lives
 // in `trim_spline`; this is the continuation half, not a second trim model).
 mod extend_spline;

@@ -35,26 +35,9 @@ impl Application {
         match ext {
             ExtendedCommandId::Elev => self.elev_token(session, command, name),
             ExtendedCommandId::FsMode => self.fsmode_token(session, command, name),
-            _ => {
-                require_none_payload(command, name)?;
-                match ext {
-                    ExtendedCommandId::UcsIcon => {
-                        let enabled = session.drafting_extras.toggle_ucsicon();
-                        Ok(toggle_outcome(
-                            "ucsicon.toggled",
-                            format!(
-                                "{name}: session UCS-icon flag is now {} (session state only); this \
-                                 build renders no UCS icon, so no icon visibility, placement or \
-                                 appearance is claimed",
-                                state(enabled)
-                            ),
-                        ))
-                    }
-                    other => Err(CadError::Invariant(format!(
-                        "not a Wave 8 session token: {other:?}"
-                    ))),
-                }
-            }
+            other => Err(CadError::Invariant(format!(
+                "not a Wave 8 session token: {other:?}"
+            ))),
         }
     }
 

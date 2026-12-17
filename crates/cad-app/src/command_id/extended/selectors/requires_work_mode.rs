@@ -86,6 +86,10 @@ impl ExtendedCommandId {
                 | Self::Xclip
                 | Self::Clip
                 | Self::ClipIt
+                // POINTCLOUDATTACH embeds a document resource and inserts one
+                // AcDbPointCloud entity (a drawing write).
+                | Self::PointCloudAttach
+                | Self::DashPointCloudAttach
                 // Wave 31: `BASE` and `LIMITS` are the two graduated
                 // vector-header writes (`$INSBASE`, `$LIMMIN`/`$LIMMAX`). Both
                 // are document mutations, so both are Work-only; their bare

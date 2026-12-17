@@ -140,6 +140,7 @@ pub(crate) fn blank_status_reports_no_document_capabilities() {
         None,
         "dark".into(),
         None,
+        None,
         CadNavigation::default(),
         None,
         // The open-pipeline gate is carried verbatim; these hand-built statuses
@@ -317,6 +318,7 @@ pub(crate) fn document_status_reports_counts_and_camera() {
         CadActiveSpace::Model,
         None,
         "dark".into(),
+        None,
         None,
         CadNavigation::default(),
         None,

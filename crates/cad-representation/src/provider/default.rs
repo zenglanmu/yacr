@@ -464,6 +464,21 @@ impl DefaultRepresentationProvider {
             SemanticGeometry::Body3d(b) => {
                 body_fragment(entity, b, context, source, &mut representation, soften)
             }
+            SemanticGeometry::PointCloud {
+                resource,
+                transform,
+                visible,
+                ..
+            } => super::point_cloud::point_cloud_primitive(
+                entity,
+                resource.as_deref(),
+                transform,
+                *visible,
+                context,
+                source,
+                geometry_source,
+                &mut representation,
+            ),
             other => push_chord_fragment(
                 entity,
                 other,

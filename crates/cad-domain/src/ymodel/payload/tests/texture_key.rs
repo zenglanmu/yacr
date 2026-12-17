@@ -161,12 +161,13 @@ pub(crate) fn samples() -> Vec<SemanticGeometry> {
             inverted: false,
         },
         attribute_definition_sample(),
+        pointcloud_sample(),
     ]
 }
 #[test]
-pub(crate) fn all_twenty_one_variants_are_a_payload_fixed_point() {
+pub(crate) fn all_twenty_two_variants_are_a_payload_fixed_point() {
     let samples = samples();
-    assert_eq!(samples.len(), 21, "one sample per SemanticGeometry variant");
+    assert_eq!(samples.len(), 22, "one sample per SemanticGeometry variant");
     let mut seen = BTreeSet::new();
     for geometry in &samples {
         assert_round_trips(geometry);
@@ -177,7 +178,7 @@ pub(crate) fn all_twenty_one_variants_are_a_payload_fixed_point() {
             .to_string();
         assert!(seen.insert(type_key), "duplicate class in the sample list");
     }
-    assert_eq!(seen.len(), 21);
+    assert_eq!(seen.len(), 22);
     // Every geometry class in the registry is covered.
     let registered: BTreeSet<&str> = crate::ymodel::descriptor::CLASSES
         .iter()
@@ -278,6 +279,17 @@ pub(crate) fn nested_alternatives_round_trip() {
         adjust: ImageAdjust::default(),
     };
     assert_round_trips(&bare_image);
+
+    // A point cloud whose resource is unresolved (`null` on disk).
+    let bare_pointcloud = SemanticGeometry::PointCloud {
+        resource: None,
+        transform: Transform3::identity(),
+        bounds_min: origin(),
+        bounds_max: origin(),
+        point_count: 1,
+        visible: true,
+    };
+    assert_round_trips(&bare_pointcloud);
 }
 /// ADR-0055: the value array is a fixed point; an absent key is an empty list
 /// (a minor-13 insert) and an explicit `null` is refused, never guessed.

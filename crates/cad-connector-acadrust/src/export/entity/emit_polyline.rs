@@ -99,5 +99,6 @@ pub(crate) fn kind_name(geometry: &SemanticGeometry) -> &'static str {
         SemanticGeometry::Image { .. } => "Image",
         SemanticGeometry::Mask { .. } => "Mask",
         SemanticGeometry::AttributeDefinition(_) => "AttributeDefinition",
+        SemanticGeometry::PointCloud { .. } => "PointCloud",
     }
 }

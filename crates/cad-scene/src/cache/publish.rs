@@ -295,6 +295,42 @@ pub(crate) fn line_fragment_merges_into(
             .all(|v| v.is_finite() && v.abs() <= 8192.0)
         })
 }
+/// Whether a point-cloud `fragment` may be absorbed into the adjacent line
+/// `batch` (the point half of [`SceneCache::build_compact`]).
+///
+/// Mirrors [`line_fragment_merges_into`] but each point becomes a
+/// zero-length pair (`2` vertices) and it may only join a `Lines` batch.
+/// Points are never represented as `LineSegments`: the pairing is an internal
+/// renderer encoding, not an endpoint-pair list.
+pub(crate) fn point_fragment_merges_into(
+    batch: &RenderBatch,
+    fragment: &DisplayFragment,
+    points: &[Point3],
+    incoming_draw_order: i64,
+) -> bool {
+    let vertex_cost = points.len().saturating_mul(2);
+    batch.topology == RenderTopology::Lines
+        && batch.draw_order == incoming_draw_order
+        && batch.vertices.len().saturating_add(vertex_cost) <= 65_536
+        && batch.alpha == 1.0
+        && batch.alpha == sanitize_alpha(fragment.alpha)
+        && batch.color == sanitize_color(fragment.color)
+        && batch.color_unresolved == fragment.color_unresolved
+        && batch.lineweight == sanitize_lineweight(fragment.lineweight)
+        && batch.lineweight_unresolved == fragment.lineweight_unresolved
+        && batch.linetype == fragment.linetype
+        && batch.linetype_unresolved == fragment.linetype_unresolved
+        && points.iter().all(|p| {
+            [
+                p.x - batch.local_origin.x,
+                p.y - batch.local_origin.y,
+                p.z - batch.local_origin.z,
+            ]
+            .iter()
+            .all(|v| v.is_finite() && v.abs() <= 8192.0)
+        })
+}
+
 /// Whether an eligible conic `fragment` may be absorbed into the adjacent conic
 /// `batch` (the conic half of [`SceneCache::build_compact`]).
 ///

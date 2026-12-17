@@ -198,6 +198,43 @@ pub fn build_paper_space(
                             ));
                         }
                     }
+                    DisplayPrimitive::Points(points) => {
+                        // A point is an isolated location, not a segment: keep
+                        // each point inside the viewport window unchanged and
+                        // drop only points outside it.
+                        if points
+                            .iter()
+                            .any(|p| !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite())
+                        {
+                            let refusal = ClipRefusal::new(
+                                clip_reason::POINTS_UNCLIPPABLE,
+                                "point coordinates are not finite and cannot be clipped exactly",
+                            );
+                            report_clip_degradation(
+                                &mut out,
+                                &mut clip_seen,
+                                &refusal,
+                                layout_id,
+                                index,
+                            );
+                            out.fragments
+                                .push(fragment_like(fragment, DisplayPrimitive::Points(points)));
+                        } else {
+                            let kept: Vec<Point3> = points
+                                .iter()
+                                .copied()
+                                .filter(|p| clip.contains([p.x, p.y]))
+                                .collect();
+                            if !kept.is_empty() {
+                                out.fragments.push(fragment_like(
+                                    fragment,
+                                    DisplayPrimitive::Points(std::sync::Arc::from(
+                                        kept.into_boxed_slice(),
+                                    )),
+                                ));
+                            }
+                        }
+                    }
                     DisplayPrimitive::Mesh(mesh)
                     | DisplayPrimitive::MeshWithoutEdgeOverlay(mesh) => {
                         let overlay = matches!(&fragment.primitive, DisplayPrimitive::Mesh(_));

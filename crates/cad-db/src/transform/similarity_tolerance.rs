@@ -233,6 +233,23 @@ pub fn transform_geometry(
             // or the monochrome flag.
             adjust: *adjust,
         },
+        // A point cloud's local bounds stay in local space; the outer
+        // transform is composed onto the stored local->world placement.
+        SemanticGeometry::PointCloud {
+            resource,
+            transform: stored,
+            bounds_min,
+            bounds_max,
+            point_count,
+            visible,
+        } => SemanticGeometry::PointCloud {
+            resource: resource.clone(),
+            transform: transform.matrix_mul(stored),
+            bounds_min: *bounds_min,
+            bounds_max: *bounds_max,
+            point_count: *point_count,
+            visible: *visible,
+        },
         // A mask is a world-space polygon: every boundary point moves as a point.
         SemanticGeometry::Mask { boundary, inverted } => SemanticGeometry::Mask {
             boundary: boundary.iter().map(|p| transform.apply_point(*p)).collect(),

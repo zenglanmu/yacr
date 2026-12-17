@@ -355,6 +355,10 @@ fn appends_like_full_rebuild(geometry: &SemanticGeometry) -> bool {
         // update always invalidates like a geometry change; it is never a
         // silent no-op.
         SemanticGeometry::Body3d(_) => false,
+        // A point cloud expands from the cached resource into colour-bucketed
+        // line batches and owns a document resource; an append cannot re-upload
+        // that derived set, so it takes the full-rebuild path.
+        SemanticGeometry::PointCloud { .. } => false,
         // ADR-0055: an attribute definition is text-like and has no append
         // proof, so it invalidates like a geometry change (never a silent no-op).
         SemanticGeometry::AttributeDefinition(_) => false,

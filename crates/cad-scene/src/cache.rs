@@ -11,6 +11,7 @@ mod build_internal;
 mod publish;
 mod scene_cache;
 pub(crate) use publish::{
-    conic_fragment_merges_into, line_fragment_merges_into, mesh_streams, MeshStreams,
+    conic_fragment_merges_into, line_fragment_merges_into, mesh_streams,
+    point_fragment_merges_into, MeshStreams,
 };
 pub use scene_cache::SceneCache;

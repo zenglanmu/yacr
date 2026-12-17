@@ -71,6 +71,8 @@ export const DOCUMENT_SCOPED_COMMANDS_TAIL: readonly string[] = Object.freeze([
   'IMAGE',
   '-IMAGE',
   'IMAGEATTACH',
+  'POINTCLOUDATTACH',
+  '-POINTCLOUDATTACH',
   'IMAGECLIP',
   'IMAGEADJUST',
   '-IMAGEADJUST',

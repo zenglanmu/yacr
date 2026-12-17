@@ -43,6 +43,11 @@ const BANNER_TOKEN_KEYS: ReadonlyArray<readonly [string, string]> = [
   ['make2d.done_insert_skipped', 'make2d.done_insert_skipped'],
   ['make2d.stale', 'make2d.stale'],
   ['make2d.cancelled', 'make2d.cancelled'],
+  // Background POINTCLOUDATTACH settlement: done is a success line; stale and
+  // cancelled are informational and leave the drawing untouched.
+  ['pointcloudattach.done', 'pointcloudattach.done'],
+  ['pointcloudattach.stale', 'pointcloudattach.stale'],
+  ['pointcloudattach.cancelled', 'pointcloudattach.cancelled'],
   // Background recovery: one low-key success line per document, not per tick.
   ['recovery.saved', 'recovery.saved'],
 ];
@@ -59,8 +64,12 @@ export type BannerTone = 'error' | 'success' | 'notice';
  */
 export function bannerTone(error: string): BannerTone {
   if (error.startsWith('make2d.done')) return 'success';
+  if (error.startsWith('pointcloudattach.done')) return 'success';
   if (error.startsWith('recovery.saved')) return 'success';
   if (error.startsWith('make2d.stale') || error.startsWith('make2d.cancelled')) return 'notice';
+  if (error.startsWith('pointcloudattach.stale') || error.startsWith('pointcloudattach.cancelled')) {
+    return 'notice';
+  }
   return 'error';
 }
 

@@ -2,7 +2,7 @@
 //!
 //! Covers `cad:Line`, `cad:Polyline`, `cad:Circle`, `cad:Arc`, `cad:Ellipse`,
 //! `cad:Spline`, `cad:Point`, `cad:Insert`, `cad:Text`, `cad:Shape`,
-//! `cad:Opaque`, `cad:Compound`, `cad:Image` and `cad:Mask`.
+//! `cad:Opaque`, `cad:Compound`, `cad:Image`, `cad:Mask` and `cad:PointCloud`.
 //!
 //! These are the classes whose Rust payload is plain data with public fields, so
 //! the codec needs no restore constructor: it builds the variant directly. The
@@ -29,6 +29,7 @@ use crate::{
 
 mod decode_opaque;
 mod encode_line;
+mod pointcloud;
 pub(crate) use decode_opaque::{
     align_v_token, decode_align_h, decode_align_v, decode_compound, decode_image,
     decode_image_adjust, decode_image_clip, decode_line_spacing, decode_mask, decode_opaque,
@@ -41,3 +42,4 @@ pub(crate) use encode_line::{
     encode_circle, encode_ellipse, encode_insert, encode_line, encode_opaque, encode_point,
     encode_polyline, encode_shape, encode_spline, encode_text, encode_transform3,
 };
+pub(crate) use pointcloud::{decode_pointcloud, encode_pointcloud};

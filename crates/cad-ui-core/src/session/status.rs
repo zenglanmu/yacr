@@ -20,6 +20,7 @@ use super::performance::CadPerformance;
 pub use super::import_progress::CadImportProgress;
 pub use super::make2d_progress::CadMake2DProgress;
 pub use super::open_progress::{CadOpenProgress, CadOpenSummary};
+pub use super::pointcloud_attach_progress::CadPointCloudAttachProgress;
 pub use super::reference_status::CadReferenceStatus;
 pub use super::scene_load::CadSceneLoad;
 
@@ -99,5 +100,5 @@ pub use cad_camera::{
     CadCamera, CadGuideStyle, CadPopup, CadSelection, CadSelectionRow, CadSpecVisibility, CadTool,
     OpenedSource,
 };
-pub use cad_status::CadStatus;
 pub(crate) use cad_status::{document_capabilities, DocumentCapabilities};
+pub use cad_status::{CadStatus, CadUcs};

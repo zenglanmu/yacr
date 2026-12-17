@@ -808,6 +808,71 @@ button, input, select { font: inherit; color: inherit; }
 .dynamic-input__prompt { color: #c0c0c0; }
 .dynamic-input__coords { color: #f0f0f0; }
 
+/* Live UCS icon overlay: bottom-left of the drawing area. It is display-only
+   decoration painted above the CAD carriers and below palettes; the whole box
+   is pointer-transparent so it never steals a drawing press. The axis hues stay
+   distinct in both themes (red X, green Y, blue Z). */
+.ucs-icon {
+  --ucs-icon-size: 72px;
+  --ucs-axis-x: #e5534b;
+  --ucs-axis-y: #3fb950;
+  --ucs-axis-z: #58a6ff;
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: var(--ucs-icon-size);
+  color: var(--text);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+:root[data-theme="light"] .ucs-icon {
+  --ucs-axis-x: #c62828;
+  --ucs-axis-y: #1b7f3a;
+  --ucs-axis-z: #1163c7;
+}
+.ucs-icon__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+.ucs-icon__axis--x,
+.ucs-icon__label--x { color: var(--ucs-axis-x); }
+.ucs-icon__axis--y,
+.ucs-icon__label--y { color: var(--ucs-axis-y); }
+.ucs-icon__axis--z,
+.ucs-icon__label--z { color: var(--ucs-axis-z); }
+.ucs-icon__label {
+  fill: currentColor;
+  stroke: none;
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+.ucs-icon__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--chrome-3);
+  color: var(--text);
+  font-size: 9.5px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+/* The BIM View Control Bar owns the lower-left corner on desktop; lift the UCS
+   icon just above it rather than painting the two controls on top of each other. */
+:root[data-domain="bim"] .ucs-icon { bottom: 50px; }
+
 .palette { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; border-bottom: 1px solid var(--line); }
 .palette__head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

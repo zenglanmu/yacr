@@ -311,6 +311,7 @@ fn geometry_variant_name(geometry: &SemanticGeometry) -> &'static str {
         SemanticGeometry::Mask { .. } => "Mask",
         SemanticGeometry::AttributeDefinition(_) => "AttributeDefinition",
         SemanticGeometry::Body3d(_) => "Body3d",
+        SemanticGeometry::PointCloud { .. } => "PointCloud",
     }
 }
 

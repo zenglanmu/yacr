@@ -354,8 +354,9 @@ export const INSERT_CONTENT_PANEL = panel('content', 'ribbon.panel.content', [
 export const ANNOTATE_SCALING_PANEL = panel('annotation_scaling', 'ribbon.panel.annotation_scaling', [
   { id: 'SCALELISTEDIT', labelKey: 'draw.kind.scalelistedit', icon: 'scale', command: 'SCALELISTEDIT', large: true, hintKey: 'draw.kind.scalelistedit.hint' },
 ]);
-// Coordinates: UCSICON is the one implemented UCS-family session token. UCS and
-// UCSMAN stay named refusals (no UCS model), so they are not shown as buttons.
+// Coordinates: the UCS family now drives the active work plane and named table;
+// the reference coordinates panel stays the one UCSICON overlay toggle while UCS
+// and UCSMAN are reachable from the command line and catalog.
 export const VIEW_COORDINATES_PANEL = panel('coordinates', 'ribbon.panel.coordinates', [
   { id: 'UCSICON', labelKey: 'draw.kind.ucsicon', icon: 'axes', command: 'UCSICON', hintKey: 'draw.kind.ucsicon.hint' },
 ]);

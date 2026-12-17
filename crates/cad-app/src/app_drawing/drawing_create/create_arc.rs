@@ -34,17 +34,9 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
+        let mut ucs_plane: Option<WorkPlane> = None;
         let geometry = match &command.payload {
             CommandPayload::Points(points) => {
-                let start = *points.first().ok_or_else(|| {
-                    CadError::InvalidInput("CreateArc needs a start point".into())
-                })?;
-                let through = *points.get(1).ok_or_else(|| {
-                    CadError::InvalidInput("CreateArc needs an on-arc point".into())
-                })?;
-                let end = *points
-                    .get(2)
-                    .ok_or_else(|| CadError::InvalidInput("CreateArc needs an end point".into()))?;
                 if points.len() > 3 {
                     return Err(CadError::InvalidInput(format!(
                         "arc.payload_length: the three-point construction takes exactly three \
@@ -52,11 +44,21 @@ impl Application {
                         points.len()
                     )));
                 }
+                let plane = self.command_work_plane(command);
+                let local = Self::ucs_local_points(&plane, points);
+                let start = *local.first().ok_or_else(|| {
+                    CadError::InvalidInput("CreateArc needs a start point".into())
+                })?;
+                let through = *local.get(1).ok_or_else(|| {
+                    CadError::InvalidInput("CreateArc needs an on-arc point".into())
+                })?;
+                let end = *local
+                    .get(2)
+                    .ok_or_else(|| CadError::InvalidInput("CreateArc needs an end point".into()))?;
                 let parameters = crate::draw_tool::arc_parameters(start, through, end)?;
+                ucs_plane = Some(plane);
                 SemanticGeometry::Arc {
                     center: parameters.center,
-                    // The circumcircle is a work-plane construction; a flat arc
-                    // uses +Z, never a fabricated tilt.
                     normal: Point3 {
                         x: 0.0,
                         y: 0.0,
@@ -94,6 +96,10 @@ impl Application {
                 ));
             }
         };
+        let geometry = match ucs_plane {
+            Some(plane) => Self::ucs_world_geometry(&plane, geometry)?,
+            None => geometry,
+        };
         self.commit_new_entity(session, command, geometry, "create arc")
     }
 
@@ -123,9 +129,11 @@ impl Application {
                 points.len()
             )));
         }
-        let start = points[0];
-        let end = points[1];
-        let bulge = points[2];
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, points);
+        let start = local[0];
+        let end = local[1];
+        let bulge = local[2];
         if !is_finite_point(start) || !is_finite_point(end) || !is_finite_point(bulge) {
             return Err(CadError::InvalidInput(
                 "arc2point.degenerate: the three picks must be finite".into(),
@@ -178,6 +186,7 @@ impl Application {
             start: parameters.start,
             sweep: parameters.sweep,
         };
+        let geometry = Self::ucs_world_geometry(&plane, geometry)?;
         self.commit_new_entity(session, command, geometry, "create 2 point arc")
     }
 
@@ -287,7 +296,10 @@ impl Application {
                 points.len()
             )));
         }
-        let geometry = rectangle_geometry(corner1, corner2)?;
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, &[corner1, corner2]);
+        let geometry = rectangle_geometry(local[0], local[1])?;
+        let geometry = Self::ucs_world_geometry(&plane, geometry)?;
         self.commit_new_entity(session, command, geometry, "create rectangle")
     }
 
@@ -343,14 +355,17 @@ impl Application {
                 points.len()
             )));
         }
+        let plane = self.command_work_plane(command);
+        let local = Self::ucs_local_points(&plane, &[center, radius_point]);
         let vertices =
-            crate::draw_tool::polygon_vertices(center, radius_point, session.polygon_sides())?;
+            crate::draw_tool::polygon_vertices(local[0], local[1], session.polygon_sides())?;
         let geometry = SemanticGeometry::Polyline {
             bulges: vec![0.0; vertices.len()],
             points: vertices,
             closed: true,
             width: 0.0,
         };
+        let geometry = Self::ucs_world_geometry(&plane, geometry)?;
         self.commit_new_entity(session, command, geometry, "create polygon")
     }
 

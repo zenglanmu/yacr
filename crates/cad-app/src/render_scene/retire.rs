@@ -44,6 +44,7 @@ pub(super) fn retire_keeps_base(previous: &SceneVersion, current: &SceneVersion)
         && previous.layers == current.layers
         && previous.space == current.space
         && previous.images == current.images
+        && previous.point_clouds == current.point_clouds
         && previous.vendor == current.vendor
         && previous.vendor_identity == current.vendor_identity
         && previous.display == current.display

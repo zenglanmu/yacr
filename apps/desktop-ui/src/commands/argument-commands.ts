@@ -33,6 +33,8 @@ import { ATTRIBUTE_ARGUMENT_COMMANDS } from './argument-attribute-grammar.ts';
 import { ARCHITECTURE_ARGUMENT_COMMANDS } from './argument-architecture-grammar.ts';
 import { CONCEPT_ARGUMENT_COMMANDS } from './argument-concept-grammar.ts';
 import { isSsxArgument } from './argument-selection-grammar.ts';
+import { UCS_ARGUMENT_COMMANDS } from './argument-ucs-grammar.ts';
+import { POINTCLOUD_ATTACH_ARGUMENT_COMMANDS } from './argument-pointcloud-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
 import {
@@ -575,4 +577,9 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return path.toLowerCase().endsWith('.csv');
     },
   }),
+  // The UCS family (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`) shares one grammar
+  // module. Appended last so no shipped row moves.
+  ...UCS_ARGUMENT_COMMANDS,
+  // `POINTCLOUDATTACH <path> [x y z [scale]]` and its dashed spelling.
+  ...POINTCLOUD_ATTACH_ARGUMENT_COMMANDS,
 });

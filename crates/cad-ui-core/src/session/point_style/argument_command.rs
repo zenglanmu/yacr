@@ -421,6 +421,18 @@ impl CadSession {
             // the application's ADD default; a bare `REFCLOSE` needs an option.
             super::super::commands::REFSET_SELECTOR => self.refset_argument(argument, text),
             super::super::commands::REFCLOSE_SELECTOR => self.refclose_argument(argument, text),
+            // `POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]` and its dash
+            // spelling: the session owns the host file read (like ATTIN).
+            super::super::commands::POINTCLOUDATTACH_SELECTOR
+            | super::super::commands::DASH_POINTCLOUDATTACH_SELECTOR => {
+                self.pointcloud_attach_argument(selector, argument, text)
+            }
+            // The typed UCS lines: `UCS <option>`, `UCSMAN <option>`,
+            // `PLAN <option>` and `UCSICON ON|OFF|TOGGLE`.
+            super::super::commands::UCS_SELECTOR => self.ucs_argument(argument, text),
+            super::super::commands::UCSMAN_SELECTOR => self.ucsman_argument(argument, text),
+            super::super::commands::PLAN_SELECTOR => self.plan_argument(argument, text),
+            super::super::commands::UCSICON_SELECTOR => self.ucsicon_argument(argument, text),
             // The paper-space/session/point-style typed forms: `VPLAYER`,
             // `MVSETUP`, `APERTURE`, `PTYPE` and `REVCLOUDPROPERTIES`.
             super::super::commands::VPLAYER_SELECTOR

@@ -74,6 +74,17 @@ impl Importer for FormatImporter {
         cancelled: &dyn Fn() -> bool,
         progress: &dyn ImportProgressSink,
     ) -> CadResult<ImportedDrawing> {
+        // Point-cloud streams are not drawing containers: they have their own
+        // decoder and a one-entity document. A PLY with faces still belongs to
+        // the mesh connector (detect_point_cloud excludes it).
+        if let Some(format) = cad_resources::pointcloud::detect_point_cloud(&request.bytes) {
+            if cancelled() {
+                return Err(cad_domain::CadError::InvalidInput(
+                    "import.cancelled: point-cloud open was cancelled".into(),
+                ));
+            }
+            return crate::point_cloud::import_point_cloud(request, format, progress);
+        }
         let mut imported = self.registry.import(request, cancelled, progress)?;
         // Attribution for the persisted report/provenance rows (ADR-0037 D11):
         // an adapter cannot know its registry key, so the dispatcher stamps it.

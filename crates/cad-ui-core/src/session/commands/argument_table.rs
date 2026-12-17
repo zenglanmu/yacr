@@ -522,4 +522,14 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     CONDUIT_SELECTOR,
     BIMAREA_SELECTOR,
     BIMSPACE_SELECTOR,
+    // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
+    // selectors keep their name-only report/default dispatch.
+    UCS_SELECTOR,
+    UCSMAN_SELECTOR,
+    PLAN_SELECTOR,
+    UCSICON_SELECTOR,
+    // `POINTCLOUDATTACH` / `-POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`:
+    // the typed attach form of the Work-only point-cloud command.
+    POINTCLOUDATTACH_SELECTOR,
+    DASH_POINTCLOUDATTACH_SELECTOR,
 ];

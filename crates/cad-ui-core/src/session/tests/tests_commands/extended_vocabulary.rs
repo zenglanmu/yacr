@@ -111,6 +111,10 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::Xclip
                 | ExtendedCommandId::Clip
                 | ExtendedCommandId::ClipIt
+                // POINTCLOUDATTACH / -POINTCLOUDATTACH embed a resource and
+                // create one AcDbPointCloud entity (Work-only).
+                | ExtendedCommandId::PointCloudAttach
+                | ExtendedCommandId::DashPointCloudAttach
                 // Wave 30/31: the paper-space CHSPACE move and the two
                 // graduated vector-header writes ($INSBASE, $LIMMIN/$LIMMAX).
                 | ExtendedCommandId::ChSpace

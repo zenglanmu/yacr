@@ -105,6 +105,8 @@ ids!(
 );
 mod semantic;
 pub use semantic::*;
+mod work_plane;
+pub use work_plane::ray_work_plane;
 pub mod constraint;
 pub mod guide;
 #[path = "lib/lib_default.rs"]

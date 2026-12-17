@@ -39,6 +39,7 @@ pub mod ortho;
 pub mod picking;
 pub mod plugin_api;
 pub mod plugin_prompt;
+pub mod point_cloud;
 pub mod point_report;
 pub mod property_value;
 pub mod recovery;
@@ -87,6 +88,7 @@ mod app_guide;
 mod app_make2d;
 mod app_materials;
 mod app_panels;
+mod app_point_cloud;
 mod app_press_pull;
 mod app_revolve;
 mod app_scene;
@@ -96,6 +98,7 @@ mod app_text3d;
 mod app_dispatch;
 mod app_dispatch_late;
 mod app_drafting;
+mod app_ucs;
 // The Wave 2 extended-command handlers (session tokens, reports, refusals).
 mod app_extended_refusals;
 // The Wave 17-24 data-driven named refusals (one registry, one handler).
@@ -283,7 +286,8 @@ pub use snap::{snap_point, snap_spacing_is_valid, snap_to_grid, DEFAULT_SNAP_SPA
 pub use space::*;
 pub use tasks::{
     import_phase_key, AsyncOpenPoll, ImportJob, ImportManager, ImportProgressSnapshot,
-    ImportTerminal,
+    ImportTerminal, PointCloudAttachPhase, PointCloudAttachProgressSnapshot,
+    POINT_CLOUD_ATTACH_WORKER_PANICKED,
 };
 pub use tool_state::{DrawCapture, ToolSnapshot, ToolState};
 pub use view_states::{NamedView, ViewStates, VIEW_STATE_CAP};
@@ -411,20 +415,21 @@ pub use command_payload::{
     MlEditCommand, MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType, OffsetLayer,
     OffsetMode, OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp, PatternFileText,
     PeditEditCommand, PeditEditOption, PeditOption, PeditVertexAction, PeditVertexCommand,
-    PlanCircle, PlanLength, PurgeTarget, QDimCommand, QDimMode, QDimSnap, QSelectRequest,
-    RadialDimensionCommand, RefCloseOption, RefSetOption, RenameCommand, RevCloudStyle,
-    RevisionCloudMode, RevisionCloudOptions, Rotate3DInput, RotatedLinearDimensionCommand,
-    SceneCommand, SectionCommand, SelectSimilarSettings, SelectionApply, SelectionOperator,
-    SelectionPredicate, SelectionProperty, SelectionScope, SelectionToolPayload,
-    SetByLayerSettings, ShapeCommand, SlotInput, SolidPrimitiveCommand, StretchPolygonCommand,
-    StyleTableCommand, StyleTableKind, StyleTableOp, SysVarAssignment, SysVarDialogCommand,
-    SysVarMonitorAction, TCircleCommand, TCircleSizeMode, TCountCommand, TableCreateCommand,
-    TableEditCommand, Text3dInput, TextAlignAxis, TextAlignCommand, TextAlignEdge,
-    TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode, TextFitCommand,
-    TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
-    Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand, ViewRangeCommand,
-    WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
+    PlanCircle, PlanLength, PointCloudAttachCommand, PurgeTarget, QDimCommand, QDimMode, QDimSnap,
+    QSelectRequest, RadialDimensionCommand, RefCloseOption, RefSetOption, RenameCommand,
+    RevCloudStyle, RevisionCloudMode, RevisionCloudOptions, Rotate3DInput,
+    RotatedLinearDimensionCommand, SceneCommand, SectionCommand, SelectSimilarSettings,
+    SelectionApply, SelectionOperator, SelectionPredicate, SelectionProperty, SelectionScope,
+    SelectionToolPayload, SetByLayerSettings, ShapeCommand, SlotInput, SolidPrimitiveCommand,
+    StretchPolygonCommand, StyleTableCommand, StyleTableKind, StyleTableOp, SysVarAssignment,
+    SysVarDialogCommand, SysVarMonitorAction, TCircleCommand, TCircleSizeMode, TCountCommand,
+    TableCreateCommand, TableEditCommand, Text3dInput, TextAlignAxis, TextAlignCommand,
+    TextAlignEdge, TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode,
+    TextFitCommand, TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand,
+    TwoLineCommand, Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand,
+    ViewRangeCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
 };
+pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
 
 pub use app_audit::AuditRequest;
 pub use app_drawing::table_payload::{

@@ -932,7 +932,7 @@ feature 集相交、且经过源码核对的变更：
 | REVCLOUD | **2026-12-06**：typed 坐标构造 `RECT|RECTANGULAR <x1,y1> <x2,y2> [ARC <n>]`、`POLY|POLYGONAL <x1,y1> ... [CLOSE] [ARC <n>]`、`FREEHAND <x1,y1> ... [CLOSE] [ARC <n>]`（直接构造、不读选择，一条事务/一步撤销）；无坐标形态保持选择派生：Object 接受开放/闭合 LWPOLYLINE、CIRCLE、整/部分 ELLIPSE、SPLINE（bulge 路径按段采样） | `Calligraphy` 无多段线样式字段（架构级缺口）；交互绘制/对象拾取提示属全局交互范围；不是 AutoCAD 的全功能 REVCLOUD |
 | SELECTSIMILAR | **实现** | 对象类型强制；默认**图层+名称**（AutoCAD `SELECTSIMILARMODE` 130）；Color/Linetype/Lineweight/Linetype scale/Plot style/Name/Object style 独立开关；`Name` 按根块参照名匹配展开成员；块成员按 **INSERT 有效图层**比较 layer 与 plot style；模型/图纸空间各自匹配；只读 | 透明不参与（AutoCAD 亦不参与）；plot style 只比较有效图层的存储名（实体级 plot style 未建模）；块定义不是图形对象；空选择/跨空间种子按名拒绝；Settings 对话框属全局交互范围 |
 | MODEL | **payload-free（2026-11-07）**：等价于 `SPACE MODEL`，复用同一校验 + 自动取景；会话状态 only，无数据库写/历史/revision；Model 标签页直接派发 `MODEL` | 只切**已存在的模型空间**；不是第二套空间状态；图纸标签仍走 `SPACE #<id>` |
-| PLAN | **Top/plan 2D 视图（2026-11-07）**：payload-free，等价于 `StandardView::Top`；已在 2D 时是具名 no-op，不记 `ZOOM PREVIOUS` | **无** UCS/World/Current 选项（本构建无 UCS 模型）；不是任意 UCS 平面视图 |
+| PLAN | **UCS 平面视图（2026-12-17）**：`PLAN`/`PLAN CURRENT|UCS` 对齐活动 UCS 的 XY 平面，`PLAN WORLD` 回到世界 XY；世界朝向走既有 2D top/plan 路径（已在 2D 时具名 no-op，不记 `ZOOM PREVIOUS`）；倾斜/旋转 UCS 用对齐平面法向的 3D 透视相机并报 `plan.perspective_fallback` | 渲染器 3D 路径仅透视，不提供倾斜 UCS 的正交像素/投影；仅是视图，不写库/不升修订 |
 | AUDIT | **只检测（2026-11-07）**：逐实体调用 `cad_db::validate_entity`，输出 `audit.clean` 或 `audit.summary` + 每个 `audit.invalid_entity`；只读，无事务/历史/revision | **不修复**（AutoCAD 的「corrects some errors」未实现）；不删除、不改写任何实体；只覆盖实体级校验，不是完整 DWG 修复器 |
 | JOIN | 合并当前选择为**一个**实体：共线且首尾相接/重叠的 `LINE` → 一条 `LINE`；同圆心/法向/半径且扫掠相续的 `ARC` → 一条 `ARC` | 一条事务、**一步撤销**，全有或全无（先全部校验，再删除 N + 插入 1）。**仅 LINE 与 ARC**：折线/样条/圆、需要桥接空隙、跨图层/跨空间、非同心弧、块内成员 ⇒ 显式拒绝（`join.needs_two`/`join.mixed_kinds`/`join.not_collinear`/`join.not_contiguous`/`join.layer_mismatch`/`join.space_mismatch`/`join.sweep_overflow`/`join.degenerate`）。合并 `LINE` 的端点按 `(x,y,z)` 升序归一（同一批拾取总得同一几何）；`draw_order` 取源最小值（原位替换，不跳到最上层）；扫掠和恰为一整圈时**保留 `2π` ARC**，不静默转成 `CIRCLE`；反向法向的弧按「不相续」拒绝而非重新推导 |
 
@@ -2084,9 +2084,9 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | 命令 | 结果 | 明示未实现 / 证据边界 |
 | --- | --- | --- |
 | `ELEV` | 完整实现 | `ELEV <height>`（有限小数，可负）与会话令牌；`SETVAR ELEV` 可读写；创建漏斗三个入口在事务开启前按标高做纯 z 平移（唯一变换权威），`ELEV 0.0` 与旧构建逐字节相同；复制/编辑路径保留源 z（`app_drawing/elevation.rs` 逐条列出） | 不适用于块内成员/复制类命令（声明）；非有限值 `elev.invalid_value` 且不开事务 |
-| `UCSICON` | **部分实现（会话开关）**：翻转 `ucsicon`（默认关，`ucsicon.toggled`） | 本构建不渲染 UCS 图标，不声称图标可见性/位置/外观；不写库/不升修订 |
-| `UCS` | **部分实现（具名拒绝）**：`ucs.unsupported: this build has no UCS model` | 不写库/不升修订/不入历史 |
-| `UCSMAN` | **部分实现（具名拒绝）**：`ucsman.unsupported: this build has no UCS model` | 同上 |
+| `UCSICON` | **部分实现（会话开关 + 叠加）**：`ON|OFF|TOGGLE` 翻转 `ucsicon`（默认关，`ucsicon.toggled`）；`cad_status.ucs` 投影轴向量/图标开关，桌面 UI 左下角绘制实时 UCS SVG 坐标轴（2D 屏幕投影） | 图标是显示叠加，不是可拖拽/定位/可选控件；不写库/不升修订 |
+| `UCS` | **部分实现（真实活动 UCS）**：`WORLD`、`ORIGIN <x> <y> [z]`（当前 UCS 坐标）、`X|Y|Z <deg>`（绕本地轴）、`3POINT`、`SAVE|RESTORE|DELETE|LIST`、`PREVIOUS`；活动 UCS = 视口 `WorkPlane`，键入坐标/指针拾取/平面创建经 UCS 转换；随 `cad_status.ucs` 上报（Viewer 合法） | **具名 UCS 与历史仅会话内，未持久化到 `.ymodel`**；无 `ucs` 对象/动态 UCS/过滤选项 |
+| `UCSMAN` | **部分实现（具名表管理）**：无参/`LIST` 报告当前 UCS 与保存名；`RESTORE <name>` / `DELETE <name>` 按名（大小写不敏感）恢复/删除；`UCSMAN SAVE` 拒绝（保存走 `UCS SAVE`） | 名称表仅会话内；无管理器对话框/正交视图管理 |
 | `TABLET` | **部分实现（具名拒绝）**：`tablet.unsupported: no tablet/digitizer model` | 同上 |
 | `TASKBAR` | **部分实现（具名拒绝）**：`taskbar.unsupported: application window chrome is host-owned` | 同上 |
 | `REINIT` | **部分实现（具名拒绝）**：`reinit.unsupported: no device/digitizer initialization model` | 同上 |
@@ -2715,10 +2715,11 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `PERFANALYZER` | 部分实现 | chrome 本地非模态面板：只读 `cad_status.performance`（CPU/RSS/GPU/VRAM）与文档/会话计数；null 显示 N/A | 无命令录制/采样/历史；所有数值来自宿主，缺失即 N/A；视觉/像素 NOT VERIFIED |
 | `PERFANALYZERCLOSE` | **完整实现** | chrome 本地选择子：关闭面板（幂等） | chrome 本地，不进入 `cad_command` |
 
-### Wave 27 具名拒绝（91 条）
+### Wave 27 边界（89 个具名拒绝 + 2 个已升级为 `POINTCLOUDATTACH`）
 
-> 以下 91 个名字只提供诚实命令路径（`CadError::Unsupported` + 稳定原因串），不是可用功能：
-> 本构建没有 3D 实体/曲面/剖切、点云、render/灯光/视觉样式/视图基、云共享、图纸集、
+> 原 Wave 27 批次的 91 个名字中 89 个只提供诚实命令路径（`CadError::Unsupported` + 稳定原因串），不是可用功能：
+> 本构建没有 3D 实体/曲面/剖切、点云提取/裁剪/样式/管理器（点云的开图、显示与 UCS 对齐见本节末尾
+> 2026-12-17 小节）、render/灯光/视觉样式/视图基、云共享、图纸集、
 > 外部参照比较、部分打开、块/外部参照 clip 边界或 clipboard 特殊粘贴模型。全部 Viewer-legal：
 > 不写库、不升修订、不入历史。唯一权威是 `docs/autocad-2026-command-coverage.md`；此表只复述原因串。
 
@@ -2745,8 +2746,8 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `SOLPROF` | **部分实现（具名拒绝）**：`solprof.unsupported: no 3D solid-to-2D drawing view model` | 不写库/不升修订/不入历史 |
 | `SOLVIEW` | **部分实现（具名拒绝）**：`solview.unsupported: no 3D solid-to-2D drawing view model` | 不写库/不升修订/不入历史 |
 | `SOLDRAW` | **部分实现（具名拒绝）**：`soldraw.unsupported: no 3D solid-to-2D drawing view model` | 不写库/不升修订/不入历史 |
-| `-POINTCLOUDATTACH` | **部分实现（具名拒绝）**：`-pointcloudattach.unsupported: no point-cloud attachment/crop/style model` | 不写库/不升修订/不入历史 |
-| `POINTCLOUDATTACH` | **部分实现（具名拒绝）**：`pointcloudattach.unsupported: no point-cloud attachment/crop/style model` | 不写库/不升修订/不入历史 |
+| `-POINTCLOUDATTACH` | **部分实现（真实后台附件）**：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝） | 仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED |
+| `POINTCLOUDATTACH` | **部分实现（真实后台附件）**：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝） | 仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED |
 | `POINTCLOUDCOLORMAP` | **部分实现（具名拒绝）**：`pointcloudcolormap.unsupported: no point-cloud attachment/crop/style model` | 不写库/不升修订/不入历史 |
 | `POINTCLOUDCROP` | **部分实现（具名拒绝）**：`pointcloudcrop.unsupported: no point-cloud attachment/crop/style model` | 不写库/不升修订/不入历史 |
 | `POINTCLOUDCROPSTATE` | **部分实现（具名拒绝）**：`pointcloudcropstate.unsupported: no point-cloud attachment/crop/style model` | 不写库/不升修订/不入历史 |
@@ -2901,3 +2902,12 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | 命令 | 状态 | 当前行为 | 剩余边界 |
 | --- | --- | --- | --- |
 | `EXTEND` | 部分实现 | 开放 SPLINE 目标沿**拾取端切线的直线尾段**延伸：保留原 degree/weights/控制点，追加 degree+1 个共线控制点与新端节点（C0/G1，与 JOIN 的拼接规则一致），交点取自边界集合、只接受切线射线前方最近命中；一条事务/一步撤销 | 闭合/首尾重合样条 `extend.spline_closed`；非钳制端点 `extend.spline_unclamped`；只查切线射线（内部穿过但不与射线相交的边界不可见）；非共面边界与普通未命中无法区分（`extend.no_intersection`）；无任意长度上限 |
+
+### 2026-12-17 用户坐标系（UCS）、右键“确定”与点云
+
+| 项目 | 状态 | 当前行为 | 剩余边界 |
+| --- | --- | --- | --- |
+| `UCS` / `UCSMAN` / `PLAN` / `UCSICON` | **部分实现** | 活动 UCS 是活动视口的 `WorkPlane`：`UCS WORLD` / `ORIGIN <x> <y> [z]`（当前 UCS 坐标）/ `X\|Y\|Z <deg>`（本地轴旋转）/ `3POINT` / `SAVE\|RESTORE\|DELETE\|LIST` / `PREVIOUS`；`UCSMAN` 管理会话内具名表；键入坐标、指针投影（`Viewport::screen_to_world` 对倾斜/旋转/平移 UCS 做射线-平面求交）与 RECTANG/CIRCLE/ARC/ELLIPSE/POLYLINE/WIPEOUT 等平面创建经 UCS 转换；`PLAN`/`PLAN CURRENT\|UCS` 世界朝向保留既有 2D top/plan，倾斜 UCS 用对齐法线的 3D 透视相机并报 `plan.perspective_fallback`；`UCSICON ON\|OFF\|TOGGLE` 与 `cad_status.ucs` 驱动桌面左下角实时 UCS 轴叠加。全部为会话/视图状态：不写 `cad-db`、不升 revision、不入历史，Viewer 合法 | **具名 UCS 定义与 Previous 栈仅会话内，尚未持久化到 `.ymodel`**；无动态 UCS / 对象 UCS / 倾斜 UCS 正交投影能力（仅透视回退）；无 `UCSMAN` 对话框、正交视图管理；UCS 图标是二维屏幕投影叠加，不是可拖拽/定位/可选控件；证据仅 Linux 契约/单测，真机 GPU/像素 NOT VERIFIED |
+| 右键菜单“确定”（绘制过程中） | **实现** | 绘制工具活动时右键菜单首段出现上下文项 `menu.capture.confirm`（“确定”/“Confirm”），经共享命令漏斗派发 `CONFIRM`，与 Enter 等价；无活动工具时不显示；锁定/禁用项沿用原菜单状态 | 仅工具捕获期间出现；不替代 AutoCAD 的重复上次命令菜单；无真实指针右键运行证据（前端 `node --test`/`tsc` 契约） |
+| 点云打开与显示（`cad-resources::pointcloud`） | **部分实现** | 独立打开支持 LAS（未压缩 1.0–1.4）、PLY 顶点云（ASCII/二进制；带面 PLY 仍由网格连接器处理）、PCD（ASCII/二进制；`binary_compressed` 具名拒绝）、XYZ/ASC、PTS、PTX、CSV；解码上限 5,000,000 点，有限坐标与截断/声明数不符按 `pointcloud.*` 拒绝。文档内为一个 `AcDbPointCloud` 实体 + 内容寻址 `pointcloud` 内嵌资源（`.ymodel` minor **62**）。表示层通过解码缓存把所有点按实体 `transform` 变换后输出 `DisplayPrimitive::Points`，场景展开为零长线段由既有 AA 线管线绘制；超过 1,000,000 点时均匀抽稀显示并报 `pointcloud.display_decimated`，点云按资源键缓存、同一文档未变时复用（不重复解码）；RGB 量化到每通道 6 级近似显示 | LAZ 与 PCD `binary_compressed` 显式拒绝；点云仅显示/拾取，**测量、提取（`PCEXTRACT*`）、裁剪、样式/颜色映射、点云管理器、导出到其它格式均未实现**（相关命令保持具名拒绝）；无点云拾取索引/大规模 LOD/GPU 点精灵优化，仅缓冲区缓存与显示抽稀；`cad_status` 性能/进度未做真实大数据基准；仅 Linux Rust 契约/单测，真实 GPU/像素/vendor 点云文件 NOT VERIFIED |
+| 点云与 UCS 对齐（`POINTCLOUDATTACH`/`-POINTCLOUDATTACH`） | **部分实现（真实后台附件）** | 真实后台附件：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝） | 仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED |

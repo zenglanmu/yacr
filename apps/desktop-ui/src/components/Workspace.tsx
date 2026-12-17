@@ -59,6 +59,7 @@ import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
 import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
+import { UcsIcon } from './UcsIcon.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
@@ -188,6 +189,10 @@ export function Workspace() {
           aria-label={t('a11y.canvas_label')}
         />
         <DynamicInput />
+        {/* The live UCS axes indicator at the drawing's bottom-left. It is a
+            display-only sibling of `.native-input`, pointer-transparent, and
+            gates itself on `status.ucs.iconVisible`. */}
+        {viewer ? null : <UcsIcon />}
         {/* The orientation ball: a floating overlay after the native input (so it
             paints above the CAD surface) and before the palettes (so a palette
             still covers it). The layer takes no layout space and is

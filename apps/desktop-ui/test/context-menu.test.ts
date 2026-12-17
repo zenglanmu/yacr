@@ -35,12 +35,13 @@ const disabledIn = overrides => Object.entries(enabledOf(buildContextMenu({ ...R
   .filter(([, enabled]) => !enabled)
   .map(([id]) => id);
 
-test('five sections in a fixed order, stable ids and i18n keys', () => {
+test('sections in a fixed order, stable ids and i18n keys', () => {
   const menu = buildContextMenu(READY);
+  // Idle: no capture section (there is nothing to confirm).
   assert.deepEqual(menu.sections.map(section => section.id), [
     'repeat', 'clipboard', 'selection', 'view', 'history',
   ]);
-  assert.deepEqual(CONTEXT_MENU_SECTIONS, menu.sections.map(section => section.id));
+  assert.deepEqual(CONTEXT_MENU_SECTIONS, ['capture', ...menu.sections.map(section => section.id)]);
   assert.deepEqual(menu.sections.map(section => section.items.map(item => item.id)), [
     ['repeat.last'],
     ['clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase', 'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock'],
@@ -84,6 +85,10 @@ test('every item carries the command the shared funnel would run', () => {
   // The repeated command is normalized the way the command line stores it.
   const repeat = menuItems(buildContextMenu({ ...READY, lastCommand: '  line ' }))[0];
   assert.equal(repeat.command, 'LINE');
+  // During a capture the contextual Confirm row is the same funnel command Enter
+  // dispatches.
+  const confirm = menuItems(buildContextMenu({ ...READY, tool: { key: 'LINE', step: 1 } }))[0];
+  assert.equal(confirm.command, 'CONFIRM');
 });
 
 test('every menu key resolves in both catalogs', () => {
@@ -168,22 +173,37 @@ test('the clipboard section offers both base-point variants and all three pastes
   assert.notEqual(zh['menu.clipboard.pasteblock'], zh['menu.clipboard.paste']);
 });
 
-test('a capturing tool keeps the same menu; only the blocked items change', () => {
+test('a capturing tool gains the contextual Confirm row (same as Enter); blocked items stay disabled', () => {
   const idle = buildContextMenu(READY);
   const capturing = buildContextMenu({ ...READY, tool: { key: 'DIST', step: 2 } });
   assert.deepEqual(
     capturing.sections.map(section => section.id),
-    idle.sections.map(section => section.id),
+    ['capture', ...idle.sections.map(section => section.id)],
   );
+  // The contextual capture section is one Confirm row that dispatches the very
+  // same `CONFIRM` command Enter sends; its label resolves in both catalogs.
+  const confirm = capturing.sections[0].items[0];
+  assert.deepEqual(confirm, {
+    id: 'capture.confirm',
+    key: 'menu.capture.confirm',
+    command: 'CONFIRM',
+    enabled: true,
+  });
+  assert.equal(typeof zh[confirm.key], 'string');
+  assert.equal(typeof en[confirm.key], 'string');
+  assert.match(en[confirm.key], /Enter/);
+  assert.match(zh[confirm.key], /Enter/);
+  // The remaining rows keep their order and command; only their enabled state
+  // changes while a tool owns the picks.
   assert.deepEqual(
-    menuItems(capturing).map(item => [item.id, item.key, item.command]),
+    menuItems(capturing).filter(item => item.id !== 'capture.confirm').map(item => [item.id, item.key, item.command]),
     menuItems(idle).map(item => [item.id, item.key, item.command]),
   );
-  // The tool's own confirm/cancel path is never mirrored here: no CANCEL item.
-  assert.ok(!menuItems(capturing).some(item => /CANCEL|CONFIRM/.test(item.command ?? '')));
+  // Cancel remains Escape's job: no CANCEL item is mirrored here.
+  assert.ok(!menuItems(capturing).some(item => /CANCEL/.test(item.command ?? '')));
 
   const enabled = enabledOf(capturing);
-  for (const id of ['repeat.last', 'selection.all', 'selection.properties', 'view.fit', 'view.pan', 'edit.undo', 'edit.redo']) {
+  for (const id of ['capture.confirm', 'repeat.last', 'selection.all', 'selection.properties', 'view.fit', 'view.pan', 'edit.undo', 'edit.redo']) {
     assert.equal(enabled[id], true, `${id} stays available while the tool captures`);
   }
 });

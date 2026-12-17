@@ -324,6 +324,21 @@ pub(crate) fn clip_line_stream(
         let color = |index: usize| colors.get(index).copied();
         let start = world(pair[0], origin);
         let end = world(pair[1], origin);
+        // A point is encoded as the zero-length pair [p, p]: keep it whole
+        // when it is on the kept side and drop it when it is removed. This is
+        // the same rule as a degenerate segment, made explicit so a point is
+        // never dropped by segment interpolation.
+        if pair[0] == pair[1] {
+            if plane.distance(start) <= 0.0 {
+                out.push(pair[0]);
+                out.push(pair[1]);
+                if !colors.is_empty() {
+                    out_colors.push(color(color_index).unwrap_or([1.0; 3]));
+                    out_colors.push(color(color_index + 1).unwrap_or([1.0; 3]));
+                }
+            }
+            continue;
+        }
         let ds = plane.distance(start);
         let de = plane.distance(end);
         let start_inside = ds <= 0.0;

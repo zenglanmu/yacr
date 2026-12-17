@@ -178,6 +178,9 @@ pub mod clip_reason {
     pub const UNSUPPORTED_PRIMITIVE: &str = "viewport.clip_unsupported_primitive";
     /// An analytic conic has non-finite parameters and cannot be clipped.
     pub const CONIC_UNCLIPPABLE: &str = "viewport.clip_conic_unclippable";
+    /// A point cloud has a non-finite coordinate and cannot be classified
+    /// against the viewport window.
+    pub const POINTS_UNCLIPPABLE: &str = "viewport.clip_points_unclippable";
 }
 
 #[cfg(test)]

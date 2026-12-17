@@ -68,6 +68,8 @@ mod pedit;
 mod performance;
 pub mod plugins;
 mod point_style;
+mod pointcloud_attach_arguments;
+mod pointcloud_attach_progress;
 mod profile;
 mod recent;
 mod recovery_list;
@@ -103,6 +105,7 @@ mod text3d_arguments;
 mod text_batch;
 mod text_commands;
 mod tool_input;
+mod ucs_arguments;
 mod util_arguments;
 pub mod vendor;
 mod view_arguments;
@@ -173,26 +176,32 @@ pub use self::commands::{
     invalid_layerstate_argument_reason, invalid_layfrz_argument_reason,
     invalid_laywalk_argument_reason, invalid_ltscale_argument_reason,
     invalid_newview_argument_reason, invalid_pdmode_argument_reason,
-    invalid_pdsize_argument_reason, invalid_pedit_argument_reason,
-    invalid_snap_unit_argument_reason, invalid_view_argument_reason,
-    invalid_viewgo_argument_reason, invalid_viewrange_argument_reason,
-    invalid_viewsource_argument_reason, invalid_vpoint_argument_reason,
-    invalid_zoom_argument_reason, measurement_selector_kind, normalize_command,
-    parse_dash_layer_argument, parse_layerpmode_argument, parse_layerstate_argument,
-    parse_layfrz_argument, parse_laywalk_argument, parse_leveledit_argument,
-    parse_ltscale_argument, parse_newview_argument, parse_pdmode_argument, parse_pdsize_argument,
-    parse_pedit_argument, parse_snap_unit_argument, parse_view_argument, parse_viewgo_argument,
+    invalid_pdsize_argument_reason, invalid_pedit_argument_reason, invalid_plan_argument_reason,
+    invalid_pointcloudattach_argument_reason, invalid_snap_unit_argument_reason,
+    invalid_ucs_argument_reason, invalid_ucsicon_argument_reason, invalid_ucsman_argument_reason,
+    invalid_view_argument_reason, invalid_viewgo_argument_reason,
+    invalid_viewrange_argument_reason, invalid_viewsource_argument_reason,
+    invalid_vpoint_argument_reason, invalid_zoom_argument_reason, measurement_selector_kind,
+    normalize_command, parse_dash_layer_argument, parse_layerpmode_argument,
+    parse_layerstate_argument, parse_layfrz_argument, parse_laywalk_argument,
+    parse_leveledit_argument, parse_ltscale_argument, parse_newview_argument,
+    parse_pdmode_argument, parse_pdsize_argument, parse_pedit_argument, parse_plan_argument,
+    parse_pointcloudattach_argument, parse_snap_unit_argument, parse_ucs_argument,
+    parse_ucsicon_argument, parse_ucsman_argument, parse_view_argument, parse_viewgo_argument,
     parse_viewrange_argument, parse_viewsource_argument, parse_vpoint_argument,
-    parse_zoom_argument, shell_setting_argument, typed_command_argument,
-    unsupported_command_reason, zoom_step_factor, LayerStateOption, NewViewArgument, Point3Input,
-    ViewOption, ViewRangeOption, ZoomArgument, ALIASEDIT_SELECTOR, ARGUMENT_SELECTOR,
-    ARGUMENT_SELECTORS, COMMAND_ALIASES, COMMAND_TABLE, DASH_LAYER_SELECTOR, ESSENTIAL_COMMANDS,
-    HATCHEDIT_SELECTOR, LAYERPMODE_SELECTOR, LAYERSTATE_SELECTOR, LAYFRZ_SELECTOR,
-    LAYWALK_SELECTOR, LTSCALE_SELECTOR, MEASUREMENT_SELECTORS, NEWVIEW_SELECTOR, PDMODE_SELECTOR,
-    PDSIZE_SELECTOR, PEDIT_SELECTOR, REDEFINE_SELECTOR, REFUSAL_TABLE, SESSION_SELECTORS,
-    SHELL_SETTING_SELECTORS, SNAPUNIT_SELECTOR, SPACE_SELECTOR, UNDEFINE_SELECTOR, VIEWGO_SELECTOR,
-    VIEWRANGE_SELECTOR, VIEWSOURCE_SELECTOR, VIEW_SELECTOR, VPOINT_SELECTOR, ZOOM_IN_FACTOR,
-    ZOOM_OUT_FACTOR, ZOOM_STEP_SELECTORS,
+    parse_zoom_argument, pointcloudattach_format_reason, pointcloudattach_no_document_reason,
+    pointcloudattach_read_failed_reason, pointcloudattach_unsupported_runtime_reason,
+    shell_setting_argument, typed_command_argument, unsupported_command_reason, zoom_step_factor,
+    LayerStateOption, NewViewArgument, Point3Input, PointCloudAttachArguments, ViewOption,
+    ViewRangeOption, ZoomArgument, ALIASEDIT_SELECTOR, ARGUMENT_SELECTOR, ARGUMENT_SELECTORS,
+    COMMAND_ALIASES, COMMAND_TABLE, DASH_LAYER_SELECTOR, DASH_POINTCLOUDATTACH_SELECTOR,
+    ESSENTIAL_COMMANDS, HATCHEDIT_SELECTOR, LAYERPMODE_SELECTOR, LAYERSTATE_SELECTOR,
+    LAYFRZ_SELECTOR, LAYWALK_SELECTOR, LTSCALE_SELECTOR, MEASUREMENT_SELECTORS, NEWVIEW_SELECTOR,
+    PDMODE_SELECTOR, PDSIZE_SELECTOR, PEDIT_SELECTOR, PLAN_SELECTOR, POINTCLOUDATTACH_SELECTOR,
+    REDEFINE_SELECTOR, REFUSAL_TABLE, SESSION_SELECTORS, SHELL_SETTING_SELECTORS,
+    SNAPUNIT_SELECTOR, SPACE_SELECTOR, UCSICON_SELECTOR, UCSMAN_SELECTOR, UCS_SELECTOR,
+    UNDEFINE_SELECTOR, VIEWGO_SELECTOR, VIEWRANGE_SELECTOR, VIEWSOURCE_SELECTOR, VIEW_SELECTOR,
+    VPOINT_SELECTOR, ZOOM_IN_FACTOR, ZOOM_OUT_FACTOR, ZOOM_STEP_SELECTORS,
 };
 use self::diagnostics::{
     cad_error_text, camera_status, request_error_text, resource_diagnostic_text,
@@ -229,6 +238,7 @@ pub use self::open_progress::{
     OPEN_SUMMARY_DIAGNOSTIC_CAP,
 };
 pub use self::performance::CadPerformance;
+pub use self::pointcloud_attach_progress::CadPointCloudAttachProgress;
 pub use self::profile::{
     wire_status_json, DocumentOwner, HostProfile, HostSurfaceMode, WireStatus,
 };
@@ -258,8 +268,8 @@ pub use self::status::{
     unsupported_status, CadActiveSpace, CadBlockStatus, CadCamera, CadGroupMember, CadGroupStatus,
     CadGuideStyle, CadImageClipStatus, CadImageStatus, CadImportProgress, CadLayoutTab,
     CadNavigation, CadPopup, CadReferenceStatus, CadSelection, CadSelectionRow, CadSpecVisibility,
-    CadStatus, CadTitleField, CadTool, CadToolParams, CadUnits, CadViewCrop, CadViewOrientation,
-    CadViewRange, CadViewStatus, OpenedSource,
+    CadStatus, CadTitleField, CadTool, CadToolParams, CadUcs, CadUnits, CadViewCrop,
+    CadViewOrientation, CadViewRange, CadViewStatus, OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

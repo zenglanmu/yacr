@@ -7,15 +7,7 @@
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 8] = [
-    (
-        ExtendedCommandId::Ucs,
-        "ucs.unsupported: this build has no UCS model",
-    ),
-    (
-        ExtendedCommandId::UcsMan,
-        "ucsman.unsupported: this build has no UCS model",
-    ),
+const REFUSALS: [(ExtendedCommandId, &str); 6] = [
     (
         ExtendedCommandId::Tablet,
         "tablet.unsupported: no tablet/digitizer model",
@@ -104,11 +96,11 @@ fn a_caller_payload_is_refused_before_the_feature_reason() {
         .execute(
             &mut session,
             command(
-                CommandId::Extended(ExtendedCommandId::Ucs),
+                CommandId::Extended(ExtendedCommandId::Tablet),
                 CommandPayload::Mode(AppMode::Work),
             ),
         )
         .expect_err("a payload is refused");
     assert!(matches!(error, CadError::InvalidInput(_)));
-    assert!(error.to_string().contains("UCS needs no payload"));
+    assert!(error.to_string().contains("TABLET needs no payload"));
 }

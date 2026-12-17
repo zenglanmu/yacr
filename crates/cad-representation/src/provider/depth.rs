@@ -46,9 +46,9 @@ use super::expand::report_xclip;
 ///   value is the whole glyph's z).
 pub(super) fn primitive_depth_span(primitive: &DisplayPrimitive) -> Option<(f64, f64)> {
     match primitive {
-        DisplayPrimitive::Lines(points) | DisplayPrimitive::LineSegments(points) => {
-            points_depth_span(points)
-        }
+        DisplayPrimitive::Lines(points)
+        | DisplayPrimitive::LineSegments(points)
+        | DisplayPrimitive::Points(points) => points_depth_span(points),
         DisplayPrimitive::Conic(conic) => conic_depth_span(conic),
         DisplayPrimitive::Mesh(mesh) | DisplayPrimitive::MeshWithoutEdgeOverlay(mesh) => {
             points_depth_span(&mesh.vertices)
@@ -122,6 +122,7 @@ fn image_depth_span(transform: &Transform3) -> Option<(f64, f64)> {
 pub(super) fn primitive_depth_kind(primitive: &DisplayPrimitive) -> &'static str {
     match primitive {
         DisplayPrimitive::Lines(_) | DisplayPrimitive::LineSegments(_) => "line",
+        DisplayPrimitive::Points(_) => "point",
         DisplayPrimitive::Conic(_) => "conic",
         DisplayPrimitive::Mesh(_) | DisplayPrimitive::MeshWithoutEdgeOverlay(_) => "mesh",
         DisplayPrimitive::MeshWithStoredEdges { .. } => "mesh",

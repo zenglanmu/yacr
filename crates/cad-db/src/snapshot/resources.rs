@@ -113,7 +113,7 @@ fn decode_row(row: &Value) -> Result<(BundledKind, String, String, Option<String
     let key = reader.string("key")?;
     let token = reader.string("kind")?;
     let kind = BundledKind::parse(&token).ok_or_else(|| {
-        format!("kind: unknown resource kind {token:?} (expected font, xref or image)")
+        format!("kind: unknown resource kind {token:?} (expected font, xref, image or pointcloud)")
     })?;
     // The key is an archive entry name, so the reader enforces the same form the
     // writer did (ADR-0040 D1/D12: refuse, never guess a media type).

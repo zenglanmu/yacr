@@ -25,8 +25,8 @@ pub use family_line::hit_geometry;
 pub(crate) use family_line::{
     geometry_family, pick_profile_enabled, PickProfile, FAMILY_ARC, FAMILY_BODY, FAMILY_CIRCLE,
     FAMILY_COMPOUND, FAMILY_ELLIPSE, FAMILY_IMAGE, FAMILY_INSERT, FAMILY_LINE, FAMILY_MASK,
-    FAMILY_MESH, FAMILY_OPAQUE, FAMILY_POINT, FAMILY_POLYLINE, FAMILY_SHAPE, FAMILY_SPLINE,
-    FAMILY_TEXT, PICK_FAMILIES,
+    FAMILY_MESH, FAMILY_OPAQUE, FAMILY_POINT, FAMILY_POINTCLOUD, FAMILY_POLYLINE, FAMILY_SHAPE,
+    FAMILY_SPLINE, FAMILY_TEXT, PICK_FAMILIES,
 };
 pub(crate) use hit_validated::hit_validated;
 pub(crate) use pick_closest::{

@@ -9,6 +9,7 @@ impl RepresentationContext {
             stamp,
             fonts: None,
             images: None,
+            point_clouds: None,
             annotation_scale: None,
             packed_line_segments: false,
             conic_stats: None,
@@ -46,6 +47,13 @@ impl RepresentationContext {
     /// primitive instead of an outline-only frame.
     pub fn with_images(mut self, images: Arc<DecodedImageCache>) -> Self {
         self.images = Some(images);
+        self
+    }
+
+    /// Attach decoded point clouds so a `PointCloud` entity becomes display
+    /// point fragments instead of an unresolved diagnostic.
+    pub fn with_point_clouds(mut self, point_clouds: Arc<DecodedPointCloudCache>) -> Self {
+        self.point_clouds = Some(point_clouds);
         self
     }
 

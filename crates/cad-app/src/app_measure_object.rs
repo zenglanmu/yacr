@@ -413,5 +413,6 @@ pub(crate) fn geometry_kind(geometry: &SemanticGeometry) -> &'static str {
         // on the entity's `type_key`; the geometry variant alone only says it is
         // a 3D body.
         SemanticGeometry::Body3d(_) => "a 3D BODY",
+        SemanticGeometry::PointCloud { .. } => "a POINTCLOUD",
     }
 }

@@ -65,6 +65,35 @@ impl BoundsAccumulator {
                 self.add_point(*p);
             }
         }
+        if let SemanticGeometry::PointCloud {
+            transform,
+            bounds_min,
+            bounds_max,
+            ..
+        } = geometry
+        {
+            // Conservative transformed AABB: all eight local corners.
+            for index in 0..8 {
+                let corner = Point3 {
+                    x: if index & 1 == 0 {
+                        bounds_min.x
+                    } else {
+                        bounds_max.x
+                    },
+                    y: if index & 2 == 0 {
+                        bounds_min.y
+                    } else {
+                        bounds_max.y
+                    },
+                    z: if index & 4 == 0 {
+                        bounds_min.z
+                    } else {
+                        bounds_max.z
+                    },
+                };
+                self.add_point(transform.apply_point(corner));
+            }
+        }
     }
 
     pub fn union_point(&mut self, p: Point3) {

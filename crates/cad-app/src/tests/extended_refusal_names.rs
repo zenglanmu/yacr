@@ -3,7 +3,8 @@
 //! display clip), minus `XEDGES` (now a real display-edge extraction), minus
 //! `PARAMETERS`/`-PARAMETERS`/`PARAMETERSCLOSE` (now the Parameter Manager), minus
 //! the seven ADR-0056 action-recorder names, minus `MATERIALS` (now the real
-//! material report) = 310.
+//! material report), minus `POINTCLOUDATTACH`/`-POINTCLOUDATTACH` (now the real
+//! attach command) = 306.
 //!
 //! Every selector in [`RefusalId::ALL`] must reach its stable
 //! `<selector>.unsupported: ...` reason, write nothing, bump no revision,
@@ -22,10 +23,10 @@ fn every_wave17_refusal_refuses_with_its_stable_reason() {
     let before = revision(&app);
     assert_eq!(
         RefusalId::ALL.len(),
-        308,
+        306,
         "197 existing + 91 Wave 27 + 39 Wave 28 - 4 in-place refedit - 3 Parameter Manager - \
-         XCLIP - XEDGES - CAMERA - SECTIONPLANE - 7 action-recorder - MATERIALS = 308 named \
-         refusals"
+         XCLIP - XEDGES - CAMERA - SECTIONPLANE - 7 action-recorder - MATERIALS - \
+         POINTCLOUDATTACH - -POINTCLOUDATTACH = 306 named refusals"
     );
     for &name in RefusalId::ALL {
         let ext = ExtendedCommandId::Refusal(name);

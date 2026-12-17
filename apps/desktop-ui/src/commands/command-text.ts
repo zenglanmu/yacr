@@ -79,6 +79,8 @@ export function splitCommandText(text: unknown): SplitCommandText {
  */
 const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => boolean>> = Object.freeze({
   IMAGEATTACH: () => true,
+  POINTCLOUDATTACH: () => true,
+  '-POINTCLOUDATTACH': () => true,
   HATCHEDIT: hatchEditArgumentCarriesPath,
   TOLERANCE: () => true,
   TABLEEXPORT: () => true,
