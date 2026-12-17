@@ -4832,5 +4832,7 @@
   "layout.menu.delete": "删除布局…",
   "layout.menu.new": "新建布局…",
   "layout.rename": "布局名称",
-  "layout.delete_yes": "删除布局"
+  "layout.delete_yes": "删除布局",
+  "ribbon.contextual.dimension": "尺寸标注",
+  "ribbon.panel.dimension_style": "样式"
 }

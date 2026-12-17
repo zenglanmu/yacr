@@ -4832,5 +4832,7 @@
   "layout.menu.delete": "Delete layout…",
   "layout.menu.new": "New layout…",
   "layout.rename": "Layout name",
-  "layout.delete_yes": "Delete layout"
+  "layout.delete_yes": "Delete layout",
+  "ribbon.contextual.dimension": "Dimension",
+  "ribbon.panel.dimension_style": "Style"
 }

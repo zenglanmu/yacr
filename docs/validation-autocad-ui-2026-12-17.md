@@ -854,3 +854,40 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：右键菜单的删除是布局行级真实操作（无内容恢复/撤销语义，由宿主 `LAYOUT DELETE`
 决定）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 20. 第十八轮（同日）：上下文 Dimension（尺寸标注）页签
+
+- **AutoCAD 风格标注上下文页签**：
+  - 新增 `ribbon/contextual-dimension.ts`：`dimensionSelectionType(selection)` 只在非空、单一
+    未混合 `type` 行为 `AcDbDimension`（大小写不敏感、trim）时返回类型名；混合/空/其它类型
+    返回 `null`。`CONTEXTUAL_DIMENSION_TAB` 为冻结的 `contextual: true` 尾随页签（不在
+    `RIBBON_TABS` 中），含两个面板：
+    - **标注**（`ribbon.panel.dimension`）：`DIMEDIT`（大按钮，文字替代）、`DIMTEDIT`（文字
+      位置/旋转）、`DIMOVERRIDE`（标注变量覆盖）、`DIMSPACE`（调整标注间距）；
+    - **样式**（`ribbon.panel.dimension_style`）：`DIMSTYLE`（大按钮）、`PROPERTIES`（共享
+      属性面板 action）。
+  - 全部条目都是真实宿主命令或共享 shell action，无 `pendingKey`/假按钮；`Ribbon.tsx` 在既有
+    text → hatch → block 级联之后追加 dimension 尾随槽，并沿用相同的自动切换/退出回退逻辑。
+  - 中英各 +2 keys（`ribbon.contextual.dimension`、`ribbon.panel.dimension_style`，共
+    **4836**）；新增 `contextual-dimension.test.ts`（3 项）覆盖检测、冻结页签/真实命令与
+    级联接线；同步更新 `contextual-block.test.ts` / `contextual-hatch.test.ts` 级联断言。
+  - 实机截图：`dimension-contextual-{dark,light}.png`（`fixtures/dxf/qcad-examples/example01.dxf`
+    经 `QSELECT TYPE = DIMENSION` 选中 13 个 `AcDbDimension`，页签条尾部出现“尺寸标注”上下文
+    页签并显示“标注/样式”两个面板，选中标注以橙色夹点高亮）。端到端检查
+    `dimension-contextual-execution.json`：`selectionCount=13`、`typeRow.value="AcDbDimension"`、
+    `contextualTab="尺寸标注"`、`panels=["标注","样式"]`、`error=null`。
+
+### 第十八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2730 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Dimension 上下文页签端到端检查（`dimension-contextual-execution.json`） | 13 个 `AcDbDimension`、上下文页签/面板正确、`error=null` |
+| `check-i18n.py`（**4836 keys**）/ `check-file-size.py`（**5651 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：上下文页签只呈现真实命令，`DIMEDIT`/`DIMTEDIT`/`DIMOVERRIDE`/`DIMSPACE` 的宿主语法与
+拒绝仍由宿主决定；`DIMJOGLINE`/`DIMBREAK` 等具名拒绝未放入页签；许可 AutoCAD 参考截图对照
+仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

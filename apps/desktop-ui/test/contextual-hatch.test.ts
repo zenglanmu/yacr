@@ -86,7 +86,7 @@ test('Ribbon chooses text or hatch contextual tab through one tail slot', async 
   assert.ok(ribbon.includes("from '../ribbon/contextual-hatch.ts'"));
   assert.ok(ribbon.includes('const textContextual = contextualTextTab(shell.status?.selection);'));
   assert.ok(ribbon.includes('const hatchContextual = textContextual === null ? contextualHatchTab(shell.status?.selection) : null;'));
-  assert.ok(ribbon.includes('const contextualTab = textContextual ?? hatchContextual ?? blockContextual;'));
+  assert.ok(ribbon.includes('const contextualTab = textContextual ?? hatchContextual ?? blockContextual ?? dimensionContextual;'));
   assert.ok(ribbon.includes('contextualTab ? [...RIBBON_TABS, contextualTab] : RIBBON_TABS'));
   assert.ok(ribbon.includes('wasContextual.current = contextualId;'));
   assert.ok(ribbon.includes("previous === wasContextual.current || !previous ? 'home' : previous"));
