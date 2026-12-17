@@ -1,10 +1,11 @@
 // Workspace presets: a named snapshot of the chrome's own UI state.
 //
 // A workspace is **docked UI state only** — which chrome regions are visible
-// (ribbon, palette layer, drawing tabs) and the palette panel width. It carries
-// no CAD document state and is never written to a file: the store lives for the
-// lifetime of the document, and a reload starts from the built-in preset, exactly
-// like the palette geometry store.
+// (ribbon, palette layer, drawing tabs), the palette panel width and the
+// status-bar item visibility. It carries no CAD document state and is never
+// written to a file: the store lives for the lifetime of the document, and a
+// reload starts from the built-in preset, exactly like the palette geometry
+// store.
 //
 // One built-in preset always exists ("Drafting & Annotation"): the startup
 // chrome, stored as a catalog key so both locales read the same name. Saved
@@ -19,6 +20,8 @@
 import { PALETTE_DEFAULT_WIDTH, PALETTE_MAX_WIDTH, PALETTE_MIN_WIDTH } from '../layout/palette-window.ts';
 import { DEFAULT_CHROME_VISIBILITY } from './visibility.ts';
 import type { ChromeVisibility } from './visibility.ts';
+import { DEFAULT_STATUS_BAR_ITEMS } from './statusbar-items.ts';
+import type { StatusBarItemVisibility } from './statusbar-items.ts';
 import type { Translator } from '../i18n.ts';
 
 /** The built-in preset's id (stable; `WSSETTINGS` can never delete it). */
@@ -42,6 +45,8 @@ export interface WorkspacePreset {
   readonly name: string | null;
   readonly visibility: ChromeVisibility;
   readonly panelWidth: number;
+  /** Which status-bar readouts/drafting chips are visible in this preset. */
+  readonly statusBarItems: StatusBarItemVisibility;
   /** Built-ins cannot be renamed or deleted. */
   readonly builtin: boolean;
 }
@@ -72,6 +77,7 @@ const BUILTIN_PRESETS: readonly WorkspacePreset[] = Object.freeze([
     name: null,
     visibility: DEFAULT_CHROME_VISIBILITY,
     panelWidth: PALETTE_DEFAULT_WIDTH,
+    statusBarItems: DEFAULT_STATUS_BAR_ITEMS,
     builtin: true,
   }),
 ]);
@@ -140,6 +146,7 @@ export function saveWorkspace(
   name: unknown,
   visibility: ChromeVisibility,
   panelWidth: unknown,
+  statusBarItems: StatusBarItemVisibility = DEFAULT_STATUS_BAR_ITEMS,
 ): SaveWorkspaceResult {
   const normalized = normalizeWorkspaceName(name);
   if (!normalized) return { ok: false, reason: 'empty' };
@@ -152,6 +159,7 @@ export function saveWorkspace(
     name: normalized,
     visibility: Object.freeze({ ...visibility }),
     panelWidth: clampWorkspaceWidth(panelWidth),
+    statusBarItems: Object.freeze({ ...statusBarItems }),
     builtin: false,
   });
   publish({

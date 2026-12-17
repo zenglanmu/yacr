@@ -97,6 +97,15 @@ export function resetStatusBarItems(): void {
   publish(DEFAULT_STATUS_BAR_ITEMS);
 }
 
+/**
+ * Apply a complete visibility snapshot (a workspace apply). The whole record is
+ * set in one publish, so the bar never repaints a half-applied preset.
+ */
+export function applyStatusBarItems(next: StatusBarItemVisibility): void {
+  if (STATUS_BAR_ITEM_IDS.every(id => snapshot[id] === next[id])) return;
+  publish({ ...next });
+}
+
 /** Contract tests call this between cases. */
 export function resetStatusBarItemsForTests(): void {
   snapshot = DEFAULT_STATUS_BAR_ITEMS;

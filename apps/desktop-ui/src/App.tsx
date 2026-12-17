@@ -31,6 +31,7 @@ import { MOBILE_DRAWER_CLOSED, mobileDrawerNext } from './layout/mobile-drawer.t
 import { useWorkspaceSnapshot, useChromeSurfaceState } from './chrome/use-chrome-store.ts';
 import { appliedWorkspace } from './chrome/workspaces.ts';
 import { DEFAULT_CHROME_VISIBILITY, paletteChrome, withFileTabs, withRibbon } from './chrome/visibility.ts';
+import { applyStatusBarItems } from './chrome/statusbar-items.ts';
 import {
   closePerformanceAnalyzer,
   closeQuickCalc,
@@ -204,6 +205,7 @@ function Shell() {
     if (!preset) return;
     setChromeVisibility(preset.visibility);
     applyPaletteWidthPreset(preset.panelWidth);
+    applyStatusBarItems(preset.statusBarItems);
     if (!preset.visibility.palettes) closeAllPalettes();
   }, [workspaceState.applyRevision, closeAllPalettes]);
 

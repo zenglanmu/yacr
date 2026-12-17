@@ -10,12 +10,20 @@ import {
   resetStatusBarItems,
   resetStatusBarItemsForTests,
   setStatusBarItemVisible,
+  applyStatusBarItems,
   statusBarCustomizeMenu,
   statusBarItemFromMenuId,
   statusBarItemsSnapshot,
   subscribeStatusBarItems,
   toggleStatusBarItem,
 } from '../src/chrome/statusbar-items.ts';
+
+import {
+  requestApplyWorkspace,
+  resetWorkspaces,
+  saveWorkspace,
+  workspacePreset,
+} from '../src/chrome/workspaces.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -108,4 +116,35 @@ test('StatusBar reads the visibility store and opens the shared menu on right-cl
   assert.ok(component.includes('aria-checked={item.checked === undefined ? undefined : item.checked}'));
   const css = await readCss();
   assert.match(css, /\.context-menu__check\s*\{[^}]*width:\s*12px/);
+});
+
+test('workspace presets capture and re-apply the status-bar item visibility', async () => {
+  resetStatusBarItemsForTests();
+  resetWorkspaces();
+  const custom = { ...DEFAULT_STATUS_BAR_ITEMS, coordinates: false, grid: false };
+  const saved = saveWorkspace('Status compact', {
+    ribbon: true, palettes: true, fileTabs: true,
+  }, 320, custom);
+  assert.equal(saved.ok, true);
+  const preset = workspacePreset(saved.id);
+  assert.equal(preset.statusBarItems.coordinates, false);
+  assert.equal(preset.statusBarItems.grid, false);
+  assert.equal(preset.statusBarItems.ortho, true);
+  assert.equal(Object.keys(preset.statusBarItems).length, 7, 'only the seven status item ids are stored');
+  applyStatusBarItems(preset.statusBarItems);
+  assert.equal(statusBarItemsSnapshot().coordinates, false);
+  assert.equal(statusBarItemsSnapshot().grid, false);
+  assert.equal(statusBarItemsSnapshot().ortho, true);
+  assert.equal(requestApplyWorkspace('drafting-annotation'), true);
+  applyStatusBarItems(workspacePreset('drafting-annotation').statusBarItems);
+  assert.deepEqual({ ...statusBarItemsSnapshot() }, { ...DEFAULT_STATUS_BAR_ITEMS });
+  resetWorkspaces();
+  resetStatusBarItemsForTests();
+
+  const surfaces = await readModule('components/WorkspaceSurfaces.tsx');
+  assert.ok(surfaces.includes('statusBarItemsSnapshot()'));
+  assert.ok(surfaces.includes('saveWorkspace(name, shell.chromeVisibility, clampWorkspaceWidth(width), statusBarItemsSnapshot())'));
+  const app = await readModule('App.tsx');
+  assert.ok(app.includes("import { applyStatusBarItems } from './chrome/statusbar-items.ts'"));
+  assert.ok(app.includes('applyStatusBarItems(preset.statusBarItems);'));
 });

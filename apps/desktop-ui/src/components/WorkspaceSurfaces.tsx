@@ -16,6 +16,7 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { PALETTE_DEFAULT_WIDTH } from '../layout/palette-window.ts';
 import { useWorkspaceSnapshot } from '../chrome/use-chrome-store.ts';
+import { statusBarItemsSnapshot } from '../chrome/statusbar-items.ts';
 import {
   WORKSPACE_PANEL_MAX_WIDTH,
   WORKSPACE_PANEL_MIN_WIDTH,
@@ -150,7 +151,7 @@ export function WorkspaceSettingsDialog({ mode, onClose }: WorkspaceSettingsDial
 
   function submitSave(): void {
     setErrorKey(null);
-    const result = saveWorkspace(name, shell.chromeVisibility, clampWorkspaceWidth(width));
+    const result = saveWorkspace(name, shell.chromeVisibility, clampWorkspaceWidth(width), statusBarItemsSnapshot());
     if (!result.ok) {
       fail(result.reason);
       return;

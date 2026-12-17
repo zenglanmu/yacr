@@ -1011,3 +1011,36 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：状态栏可见性为会话内 chrome 状态（不落盘、不改变任何 CAD 开关，也不进入 workspace
 预设快照）；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图
 对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 24. 第二十二轮（同日）：状态栏可见性纳入工作空间快照
+
+- **工作空间（WSSAVE / WORKSPACE）捕获并恢复状态栏项可见性**：
+  - `chrome/statusbar-items.ts` 新增 `applyStatusBarItems(next)`：一次性发布整份快照，
+    避免工作空间应用时状态栏出现半应用中间态。
+  - `chrome/workspaces.ts`：`WorkspacePreset` 新增 `statusBarItems` 字段；内置
+    “Drafting & Annotation” 使用 `DEFAULT_STATUS_BAR_ITEMS`（全部可见）；`saveWorkspace` 新增
+    可选第 4 参数 `statusBarItems = DEFAULT_STATUS_BAR_ITEMS`（保持既有调用兼容），并深拷贝冻结。
+  - `components/WorkspaceSurfaces.tsx` 保存当前工作空间时传入 `statusBarItemsSnapshot()`；
+    `App.tsx` 的工作空间应用 effect 在 `setChromeVisibility`/`applyPaletteWidthPreset` 之后调用
+    `applyStatusBarItems(preset.statusBarItems)`，与应用其它 chrome 状态同一事件回合完成。
+  - 状态栏可见性仍为会话内 chrome 状态（不落盘、不改 CAD 开关）。
+  - 无新增 i18n key（保持 **4838**）；`statusbar-customize.test.ts` 新增第 4 项覆盖预设捕获/
+    恢复/内置重置与组件/App 接线。
+  - 端到端宿主检查 `statusbar-workspace-execution.json`：右键状态栏隐藏“栅格”→ `WSSAVE`
+    保存预设 `Compact` → 再隐藏“坐标”→ `WORKSPACE` 应用 `Compact`：坐标恢复、栅格保持隐藏；
+    再应用内置“草图与注释”：栅格恢复、坐标保持可见，面板关闭、`error=null`。
+
+### 第二十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2739 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 状态栏-工作空间往返端到端检查（`statusbar-workspace-execution.json`） | 保存/应用/内置重置均符合预期、`error=null` |
+| `check-i18n.py`（**4838 keys**）/ `check-file-size.py`（**5660 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：工作空间预设仍仅存在于本次会话内存（不写文件）；端到端为合成 DOM 事件经真实
+WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
+与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
