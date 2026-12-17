@@ -1811,3 +1811,54 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 不提供 `LAYWALK` 的 AutoCAD 附加选项（如图层选择集持久化）。截图为合成 DOM 事件经真实
 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
 与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 45. 第四十三轮（2026-12-18）：Quick Properties（快速特性）浮动面板
+
+- **桌面 Quick Properties 紧凑面板**：
+  - 新增 `properties/quick-properties.ts`：`quickPropertiesView` 复用完整 `propertiesView`
+    的宿主行，按常用键集合（图层/颜色/线型/线宽/透明度 + 常用几何/文字/块/图像键）过滤、
+    按原有分组顺序保留最多 8 行，若实体键不在默认集合则回退前 6 行；`quickPropertiesGeometry`
+    给出右上角默认位置（宽 268、最小 220、最大 360，避开 ViewCube）。
+  - 新增 `components/QuickPropertiesWindow.tsx` + `quick-properties.css`：使用共享
+    `FloatingWindow`（`container="viewport"`，宽度可拖动/键盘调整、默认 portal 到 body），
+    内部挂载 `<PropertiesPalette variant="quick" onClose={closeQuickPropertiesPanel} />`；
+    同一编辑状态机、`RowEditor` 与属性写入通道，没有第二份属性数据。
+  - `PropertiesPalette` 增加 `variant='quick'`：标题“快速特性”，头部提供“打开特性”按钮
+    （关闭 Quick Properties 并打开完整 Properties），关闭按钮只关闭快速面板；行区域复用
+    `properties--quick` 压缩样式。
+  - 新增 `properties/quick-properties-panel.ts` 模块级 open 状态与
+    `use-quick-properties-panel.ts`；`local-selectors.ts` 桌面端把裸 `QUICKPROPERTIES`
+    路由到 `quickProperties`（紧凑布局仍打开完整 Properties 底部表单）；
+    `Workspace.tsx` 订阅并在桌面、非起始页、可用 palette 挂载；`App.tsx` 接线
+    `openQuickProperties: openQuickPropertiesPanel`，`openProperties` 同时关闭快速面板。
+  - 中英各 +2 key（`quick_properties.title`、`quick_properties.open_full`），共 **4915 keys**。
+- **测试**：新增 `test/quick-properties.test.ts`（4 项）：子集过滤/上限/回退、几何定位、
+  桌面/紧凑选择器与模块 store、共享表面与文案键；更新 `extended-wave10.test.ts` 的桌面
+  `QUICKPROPERTIES` 期望。
+- **实机证据**：
+  - `quick-properties-{dark,light}.png`：临时空白 DXF 中 `-LAYER NEW WALLS` →
+    `IMAGEATTACH flange.png 0 0 200 150 1` → `SELECTALL` → `QUICKPROPERTIES`，右上角显示
+    “快速特性”紧凑浮动窗，含 AcDbRasterImage 上下文条与“图层/像素尺寸/文件/可见/颜色/线型/
+    线宽/透明度”8 行（含真实下拉/颜色/数字编辑器）；
+    `quick-properties-execution.json`：`panelOpen=true`、`title=快速特性`、
+    `context=AcDbRasterImage`、`error=null`。
+  - `quick-properties-edit-execution.json`：在快速面板把图层下拉从 `0 (0)` 改为 `WALLS`，
+    `cad_status.selection` 的 layer 行变为 `WALLS (1)`、面板保持打开、`error=null`
+    （真实属性写入路径，截图 `quick-properties-edited-dark.png`）。
+
+### 第四十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2781 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1125 passed / 1 ignored** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Quick Properties 打开 / 编辑图层（两份 execution JSON） | 均通过，`error=null` |
+| `check-i18n.py`（**4915 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：快速特性默认子集是固定常用键（尚未做 AutoCAD 式按对象类型自定义勾选配置）；紧凑布局
+仍把 `QUICKPROPERTIES` 映射到完整 Properties 底部表单；截图与 execution 为合成 DOM 事件经
+真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/
+物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

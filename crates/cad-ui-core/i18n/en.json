@@ -4911,5 +4911,7 @@
   "layer_walk.error.none": "Select at least one layer to keep visible.",
   "layer_walk.error.name": "A layer name cannot contain commas or control characters in LAYWALK.",
   "layer_walk.error.failed": "Layer Walk failed: {reason}",
-  "draw.kind.laywalk.hint": "Opens the Layer Walk dialog; LAYWALK <name>[,<name>...] shows only the named layers plus the current layer (session overrides only; LAYUNISO/RESTORELAYERS clears it)."
+  "draw.kind.laywalk.hint": "Opens the Layer Walk dialog; LAYWALK <name>[,<name>...] shows only the named layers plus the current layer (session overrides only; LAYUNISO/RESTORELAYERS clears it).",
+  "quick_properties.title": "Quick Properties",
+  "quick_properties.open_full": "Open Properties"
 }

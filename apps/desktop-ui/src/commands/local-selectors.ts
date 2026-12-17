@@ -8,11 +8,13 @@
 // paints nothing).
 //
 // `FONTS` is deliberately **not** refused on mobile: the compact layout renders
-// the same panel as a floating sheet, exactly like `RESOURCES`. `PROPERTIES` and
-// `QUICKPROPERTIES` are the same case for the same reason: the compact layout
-// mounts the properties inspector as its own bottom sheet, so the word opens a
-// real surface there instead of being refused. `ABOUT` opens the same dialog the
-// File tab's About action opens, so it needs no layout either.
+// the same panel as a floating sheet, exactly like `RESOURCES`. `PROPERTIES` is
+// the same case for the same reason: the compact layout mounts the properties
+// inspector as its own bottom sheet, so the word opens a real surface there
+// instead of being refused. `QUICKPROPERTIES` opens the compact desktop Quick
+// Properties float and keeps that same properties sheet on the compact layout.
+// `ABOUT` opens the same dialog the File tab's About action opens, so it needs
+// no layout either.
 // `CLEANSCREENON` sets the existing clean-screen state, so it needs no layout;
 // `CLEANSCREENOFF` clears that same state and needs no layout either.
 // `PROPERTIESCLOSE` closes the properties surface (window or sheet), so it
@@ -100,6 +102,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'namedViews' }
   | { readonly kind: 'quickSelect' }
   | { readonly kind: 'drawingProperties' }
+  | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
   | { readonly kind: 'layerWalk' }
   /** Open the domain switcher (`domain: null`) or apply one domain. */
@@ -229,6 +232,9 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isQuickSelectDialogCommand(text)) return { kind: 'quickSelect' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
+  if (isQuickPropertiesCommand(text)) {
+    return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
+  }
   if (isLayerWalkDialogCommand(text)) return { kind: 'layerWalk' };
   if (isDSettingsCommand(text)) return { kind: 'options', tab: 'drafting' };
   if (isCommandLineCommand(text)) return { kind: 'commandLine', value: true };
@@ -261,7 +267,6 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isResourcesCommand(text)) return { kind: 'resources' };
   if (isFontsCommand(text)) return { kind: 'fonts' };
   if (isPropertiesCommand(text)) return { kind: 'properties' };
-  if (isQuickPropertiesCommand(text)) return { kind: 'properties' };
   // The Parameters Manager is a document-wide panel with no router command of its
   // own: bare `PARAMETERS` opens it and `PARAMETERSCLOSE` closes it. The writes it
   // performs are the dashed `-PARAMETERS` router command, never these words.
@@ -329,6 +334,8 @@ export interface LocalSelectorHost {
   readonly openDrawingProperties: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
+  /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
+  readonly openQuickProperties: () => void;
   /** Open the Layer Walk dialog (bare `LAYWALK`). */
   readonly openLayerWalk: () => void;
   readonly openResources: () => void;
@@ -408,6 +415,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openQuickSelect,
     openDrawingProperties,
     openImageAdjust,
+    openQuickProperties,
     openLayerWalk,
     openResources,
     openProperties,
@@ -463,6 +471,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'quickSelect': openQuickSelect(); break;
       case 'drawingProperties': openDrawingProperties(); break;
       case 'imageAdjust': openImageAdjust(); break;
+      case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;
       case 'domain': {
         // Bare `DOMAIN` opens the one switcher surface; a token writes the

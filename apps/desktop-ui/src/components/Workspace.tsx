@@ -51,6 +51,8 @@ import { closeBimPanel } from '../bim/panel.ts';
 import { useBimPanelOpen } from '../bim/use-bim-panel.ts';
 import { closeParamsPanel } from '../params/panel.ts';
 import { useParamsPanelOpen } from '../params/use-params-panel.ts';
+import { useQuickPropertiesOpen } from '../properties/use-quick-properties-panel.ts';
+import { QuickPropertiesWindow } from './QuickPropertiesWindow.tsx';
 import { toolOptionsActive } from '../tools/tool-options.ts';
 import { closeRecorderPanel } from '../recorder/panel.ts';
 import { useRecorderPanelOpen } from '../recorder/use-recorder-panel.ts';
@@ -76,6 +78,7 @@ export function Workspace() {
   const bimOpen = useBimPanelOpen();
   // The Parameters Manager is the same kind of module-store flag.
   const paramsOpen = useParamsPanelOpen();
+  const quickPropertiesOpen = useQuickPropertiesOpen();
   const recorderOpen = useRecorderPanelOpen();
   // Whether the desktop palettes exist on the reported carrier. A `dom-canvas`
   // host holds no host-side document state, so it has none of the projections they
@@ -88,7 +91,7 @@ export function Workspace() {
   // to see it: a window flag that is set is never allowed to paint nothing.
   const palettesRequested = Boolean(shell.propertiesOpen || shell.layersOpen
     || shell.fileInfoOpen || shell.diagnosticsOpen || shell.referencesOpen || shell.fontsOpen
-    || bimOpen || paramsOpen);
+    || bimOpen || paramsOpen || quickPropertiesOpen);
   const palettesAvailable = palettesOffered(shell)
     && (shell.chromeVisibility.palettes || palettesRequested);
   // The inspector is only meaningful with a drawing open; on the start screen the
@@ -97,6 +100,9 @@ export function Workspace() {
   // same dock as its own bottom sheet (`MobilePropertiesSheet`), so this window is
   // desktop-only here: `propertiesOpen` is one flag and one panel, never two.
   const showProperties = palettesAvailable && shell.propertiesOpen && !showStart;
+  // Quick Properties is a desktop-only compact float; the compact layout keeps
+  // the full properties sheet for QUICKPROPERTIES.
+  const showQuickProperties = palettesAvailable && quickPropertiesOpen && !showStart && !shell.mobile;
   // The static File info panel and the live diagnostics panel are independent
   // windows behind the same carrier flag; either can be open without the other.
   const showFileInfo = palettesAvailable && Boolean(shell.fileInfoOpen);
@@ -273,6 +279,7 @@ export function Workspace() {
             </PaletteWindow>
           ) : null}
         </div>
+        {showQuickProperties ? <QuickPropertiesWindow /> : null}
       </div>
       {slotsDesktop && !viewer && !showStart && traySide === 'right' ? <DomainTray side="right" /> : null}
       {!viewer && activeSidebar !== null ? <PluginSidebar /> : null}

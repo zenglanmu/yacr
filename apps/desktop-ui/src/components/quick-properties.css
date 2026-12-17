@@ -1,0 +1,64 @@
+/* Quick Properties: AutoCAD's compact selection inspector. The frame itself is
+   the viewport floating window; the inner palette keeps the full inspector's
+   table grammar with a tighter header and row rhythm. */
+.quick-properties-window {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  background: var(--chrome-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 30px rgba(var(--shadow-rgb), .45);
+  pointer-events: auto;
+  animation: rise var(--t-fast) both;
+}
+.quick-properties-window > .palette {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  border-bottom: 0;
+}
+.quick-properties-window .palette__head {
+  cursor: grab;
+  touch-action: none;
+  border-bottom: 1px solid var(--line);
+}
+.quick-properties-window .palette__head button { cursor: pointer; }
+.quick-properties-window.is-dragging,
+.quick-properties-window.is-dragging .palette__head {
+  cursor: grabbing;
+  user-select: none;
+}
+.quick-properties-window__resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  outline: none;
+}
+.quick-properties-window__resize::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  transition: background var(--t-fast);
+}
+.quick-properties-window__resize:hover::after,
+.quick-properties-window__resize:focus-visible::after {
+  background: var(--accent);
+  opacity: .45;
+}
+.properties--quick .properties__context { height: 22px; font-size: 10.5px; }
+.properties--quick .properties__body { max-height: 340px; }
+.properties--quick .properties__group-toggle { height: 20px; font-size: 9.5px; }
+.properties--quick .properties__row { grid-template-columns: 40% minmax(0, 1fr); }

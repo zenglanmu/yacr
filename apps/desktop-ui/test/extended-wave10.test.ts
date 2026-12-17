@@ -91,8 +91,9 @@ test('the chrome-local selectors open the existing surfaces', () => {
   assert.deepEqual(localSelectorFor('DSETTINGS', 'desktop'), { kind: 'options', tab: 'drafting' });
   assert.deepEqual(localSelectorFor('DSETTINGS', 'mobile'), { kind: 'options', tab: 'drafting' });
   assert.deepEqual(localSelectorFor('OPTIONS', 'desktop'), { kind: 'options', tab: null });
-  assert.deepEqual(localSelectorFor('QUICKPROPERTIES', 'desktop'), { kind: 'properties' });
-  // The inspector is the palette the compact layout keeps, as its own sheet.
+  // The desktop keeps the compact Quick Properties float; the compact layout
+  // keeps the full Properties sheet (its own bottom sheet).
+  assert.deepEqual(localSelectorFor('QUICKPROPERTIES', 'desktop'), { kind: 'quickProperties' });
   assert.deepEqual(localSelectorFor('QUICKPROPERTIES', 'mobile'), { kind: 'properties' });
   assert.deepEqual(localSelectorFor('CLASSICLAYER', 'desktop'), { kind: 'layers' });
   assert.equal(localSelectorFor('CLASSICLAYER', 'mobile').kind, 'refused');

@@ -41,6 +41,7 @@ import type { EditEntry } from './PropertiesRowEditor.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { openQuickSelect } from '../chrome/surfaces.ts';
 import { propertiesView } from '../properties/properties-view.ts';
+import { quickPropertiesView } from '../properties/quick-properties.ts';
 import type { PropertyRowView } from '../properties/properties-view.ts';
 import type { CadSelectionRow } from '../cad/cad-status.ts';
 import {
@@ -54,7 +55,7 @@ import {
 const PROPERTY_CONFIRM_POLLS = 8;
 
 /** The panel's `variant`: the desktop window, or the modal compact sheet. */
-export type PropertiesPaletteVariant = 'window' | 'floating';
+export type PropertiesPaletteVariant = 'window' | 'floating' | 'quick';
 
 export interface PropertiesPaletteProps {
   /**
@@ -63,6 +64,8 @@ export interface PropertiesPaletteProps {
    * (`mobile.css` owns the geometry; this file owns the class contract).
    */
   readonly variant?: PropertiesPaletteVariant;
+  /** Close handler for the Quick Properties float; the other placements use PROPERTIESCLOSE. */
+  readonly onClose?: () => void;
 }
 
 
@@ -71,12 +74,14 @@ function isPropertyCode(code: string | null): boolean {
     && (code.startsWith('property.') || code.startsWith('popup.'));
 }
 
-export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps) {
+export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPaletteProps) {
   const { t } = useI18n();
   const shell = useShell();
   const floating = variant === 'floating';
+  const quick = variant === 'quick';
   const selection = shell.status?.selection ?? null;
-  const view = propertiesView(selection, t);
+  const fullView = propertiesView(selection, t);
+  const view = quick ? quickPropertiesView(fullView) : fullView;
   const [edits, setEdits] = useState<Record<string, EditEntry>>({});
   // Which sections the user folded away, by backend group. Purely local: a
   // collapsed section is a view preference, not a drawing fact, and nothing in
@@ -253,26 +258,39 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
 
   return (
     <section
-      className={['palette', 'properties', floating ? 'properties--floating' : ''].filter(Boolean).join(' ')}
-      aria-label={t('properties.panel')}
+      className={['palette', 'properties', floating ? 'properties--floating' : '', quick ? 'properties--quick' : ''].filter(Boolean).join(' ')}
+      aria-label={quick ? t('quick_properties.title') : t('properties.panel')}
       role={floating ? 'dialog' : undefined}
       aria-modal={floating ? true : undefined}
     >
       <header className="palette__head">
-        <h2><Icon name="properties" size={15} />{t('properties.panel')}</h2>
+        <h2><Icon name="properties" size={15} />{quick ? t('quick_properties.title') : t('properties.panel')}</h2>
         <span className="properties__head-actions">
-          <IconButton
-            icon="filter"
-            size="xs"
-            label={t('draw.kind.qselect')}
-            title={t('draw.kind.qselect')}
-            onClick={openQuickSelect}
-          />
+          {quick ? (
+            <IconButton
+              icon="properties"
+              size="xs"
+              label={t('quick_properties.open_full')}
+              title={t('quick_properties.open_full')}
+              onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}
+            />
+          ) : (
+            <IconButton
+              icon="filter"
+              size="xs"
+              label={t('draw.kind.qselect')}
+              title={t('draw.kind.qselect')}
+              onClick={openQuickSelect}
+            />
+          )}
           <IconButton
             icon="close"
             size="xs"
             label={t('properties.close')}
-            onClick={() => shell.runCommand('PROPERTIESCLOSE')}
+            onClick={() => {
+              if (quick && onClose) { onClose(); return; }
+              shell.runCommand('PROPERTIESCLOSE');
+            }}
           />
         </span>
       </header>

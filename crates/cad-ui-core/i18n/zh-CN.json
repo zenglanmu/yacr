@@ -4911,5 +4911,7 @@
   "layer_walk.error.none": "请至少选择一个要保持可见的图层。",
   "layer_walk.error.name": "LAYWALK 中图层名不能包含逗号或控制字符。",
   "layer_walk.error.failed": "图层漫游失败：{reason}",
-  "draw.kind.laywalk.hint": "打开图层漫游对话框；LAYWALK <名称>[,<名称>...] 只显示指定图层与当前图层（仅会话覆盖；LAYUNISO/RESTORELAYERS 清除）。"
+  "draw.kind.laywalk.hint": "打开图层漫游对话框；LAYWALK <名称>[,<名称>...] 只显示指定图层与当前图层（仅会话覆盖；LAYUNISO/RESTORELAYERS 清除）。",
+  "quick_properties.title": "快速特性",
+  "quick_properties.open_full": "打开特性"
 }

@@ -56,6 +56,7 @@ import {
 } from './chrome/surfaces.ts';
 import { applyPaletteWidthPreset } from './components/PaletteWindow.tsx';
 import { openOptionsDialog } from './options/open-options.ts';
+import { closeQuickPropertiesPanel, openQuickPropertiesPanel } from './properties/quick-properties-panel.ts';
 import { writeSetting } from './options/options.ts';
 import { useShellShortcuts } from './shell/use-shell-shortcuts.ts';
 import { buildShellValue } from './shell/shell-value.ts';
@@ -299,6 +300,7 @@ function Shell() {
 
   // The one properties-open path: ask plugin providers, then open the palette window.
   const openProperties = useCallback(() => {
+    closeQuickPropertiesPanel();
     requestProperties(status?.selection ?? null);
     setPropertiesOpen(true);
   }, [status]);
@@ -336,6 +338,7 @@ function Shell() {
     openQuickSelect,
     openDrawingProperties,
     openImageAdjust,
+    openQuickProperties: openQuickPropertiesPanel,
     openLayerWalk,
     openResources: () => setReferencesOpen(true),
     openProperties,
