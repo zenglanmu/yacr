@@ -1,0 +1,419 @@
+/* Layers palette --------------------------------------------------------- */
+/* AutoCAD-style Layer Properties Manager table: a compact toolbar strip below
+ * the title, then one aligned table with a sticky column band and 24px rows.
+ * Every row is a single CSS grid shared with the header band (the template lives
+ * on `.layers__body` as `--layers-grid`), so columns stay aligned when the
+ * window is dragged wider or the body scrolls horizontally on a narrow window.
+ * The cells are real controls where a write exists (status, On, Freeze, Lock,
+ * Color, Plot) and verbatim host text where it does not (Linetype, Lineweight,
+ * Transparency). Every surface reuses the shared tokens (`--chrome-2`, `--stripe`,
+ * `--row-hover`, `--well`, `--line`, `--line-soft`, `--focus`, `--accent`,
+ * `--ok`, `--field`, `--pressed`, `--danger`). */
+.layers .palette__head { border-bottom: 1px solid var(--line); }
+.layers__head-actions { display: inline-flex; align-items: center; gap: 1px; }
+
+/* Toolbar strip ---------------------------------------------------------- */
+.layers__tools {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; gap: 4px;
+  min-width: 0;
+  padding: 4px 6px;
+  background: var(--chrome-2);
+  border-bottom: 1px solid var(--line);
+}
+.layers__toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-width: 0;
+}
+.layers__toolbar-left {
+  display: inline-flex; align-items: center; gap: 4px;
+  flex: 0 1 auto; min-width: 0;
+}
+.layers__tool {
+  display: inline-flex; align-items: center; gap: 4px;
+  flex: none;
+  height: 22px; padding: 0 6px;
+  background: transparent; color: var(--text-dim);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui); font-size: 11px; white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+.layers__tool:hover { background: var(--hover); color: var(--text); }
+.layers__tool:focus-visible {
+  outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus);
+}
+.layers__tool.is-on { background: var(--pressed); border-color: var(--accent); color: var(--text); }
+.layers__tool-label { line-height: 1; }
+.layers__search {
+  display: flex; align-items: center; gap: 5px;
+  flex: 1 1 150px; min-width: 110px; max-width: 230px;
+  height: 22px; padding: 0 3px 0 6px;
+  background: var(--well); color: var(--text-muted);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.layers__search:hover { border-color: var(--text-muted); }
+.layers__search:focus-within {
+  border-color: var(--focus); background: var(--well-hi);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.layers__search-input {
+  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0;
+  background: transparent; border: 0; color: var(--text);
+  font-family: var(--font-mono); font-size: 11px;
+}
+.layers__search-input:focus-visible { outline: none; }
+.layers__search-input::placeholder { color: var(--text-muted); opacity: 1; }
+.layers__override { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.layers__override-count {
+  flex: none; color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 10.5px; font-variant-numeric: tabular-nums;
+}
+
+/* Body + table grid ------------------------------------------------------ */
+/* The body owns no padding: the column band and rows run edge to edge. Its own
+   overflow (from `.palette__body`) scrolls horizontally when the window is
+   narrower than the table's min-width, and the sticky band stays on top. */
+.layers__body {
+  padding: 0;
+  --layers-grid: 28px minmax(110px, 1fr) 30px 30px 30px 82px 82px 66px 72px 34px 56px;
+}
+.layers__body > .palette__empty { margin: 0; padding: 8px 10px; }
+.layers__error {
+  margin: 0; padding: 4px 10px;
+  background: var(--field);
+  border-left: 2px solid var(--danger);
+  border-bottom: 1px solid var(--line);
+  color: var(--danger); font-family: var(--font-ui); font-size: 10.5px;
+  line-height: 1.35; overflow-wrap: anywhere;
+}
+.layers__skeleton { display: flex; flex-direction: column; gap: 9px; padding: 8px 10px; }
+.layers__skeleton span {
+  display: block; height: 9px; border-radius: 999px;
+  background: var(--field);
+  animation: layers-pulse 1.15s ease-in-out infinite;
+}
+.layers__skeleton span:nth-child(1) { width: 68%; }
+.layers__skeleton span:nth-child(2) { width: 86%; animation-delay: .12s; }
+.layers__skeleton span:nth-child(3) { width: 57%; animation-delay: .24s; }
+@keyframes layers-pulse { 0%, 100% { opacity: .42; } 50% { opacity: .88; } }
+
+/* Sticky column band: compact AutoCAD header, 1px grid lines, no sort caret
+   (the list keeps the host's order and is filtered, never re-sorted). */
+.layers__columns {
+  position: sticky; top: 0; z-index: 1;
+  display: grid;
+  grid-template-columns: var(--layers-grid);
+  min-width: 620px;
+  align-items: stretch;
+  height: 22px;
+  background: var(--chrome-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 10px; letter-spacing: .2px;
+  user-select: none;
+}
+.layers__column {
+  display: flex; align-items: center;
+  min-width: 0; padding: 0 4px;
+  border-right: 1px solid var(--line-soft);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.layers__column:last-child { border-right: 0; }
+.layers__column--status,
+.layers__column--visibility,
+.layers__column--freeze,
+.layers__column--lock,
+.layers__column--plot { justify-content: center; padding: 0; }
+.layers__column--actions { border-right: 0; }
+
+/* Rows ------------------------------------------------------------------- */
+.layers__list {
+  display: flex; flex-direction: column;
+  min-width: 620px;
+  margin: 0; padding: 0; list-style: none;
+}
+.layers__row {
+  display: grid;
+  grid-template-columns: var(--layers-grid);
+  align-items: stretch;
+  min-height: 24px;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+  font-family: var(--font-ui); font-size: 11px;
+  transition: background var(--t-fast);
+}
+/* Zebra stripes and hover, declared before the state fills below which win. */
+.layers__row:nth-child(even) { background: var(--stripe); }
+.layers__row:hover { background: var(--row-hover); }
+.layers__row:focus-within { background: var(--pressed); }
+.layers__row.is-current { border-left-color: var(--accent); }
+.layers__row.is-current .layers__name { color: var(--text); font-weight: 600; }
+.layers__row.is-editing,
+.layers__row.is-editing:hover { background: var(--pressed); }
+/* Hidden layers are de-emphasised, not unreadable: muted text and a dimmed
+   color cell, with the name still at the same size so rows scan evenly. */
+.layers__row.is-hidden .layers__name { color: var(--text-muted); }
+.layers__row.is-hidden .layers__color { opacity: .45; }
+
+/* Every cell shares the 24px line height, the right-hand 1px rule and the
+   left padding; sub-lines (note, details, confirm) span the whole grid. */
+.layers__row > .layers__cell,
+.layers__row > .layers__name-cell,
+.layers__row > .layers__eye,
+.layers__row > .layers__flag,
+.layers__row > .layers__color,
+.layers__row > .layers__attr-cell,
+.layers__row > .layers__actions {
+  min-height: 24px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--line-soft);
+}
+.layers__cell {
+  display: flex; align-items: center;
+  min-width: 0; padding: 0 4px;
+}
+
+/* Status (current-layer check) ------------------------------------------ */
+.layers__cell--status { grid-column: 1; justify-content: center; padding: 0; }
+.layers__status-icon {
+  display: grid; place-items: center;
+  width: 100%; height: 24px;
+  color: var(--ok);
+}
+.layers__status-button {
+  display: grid; place-items: center;
+  width: 100%; height: 24px; padding: 0;
+  background: transparent; border: 0;
+  color: var(--text-muted); opacity: .25; cursor: pointer;
+  transition: opacity var(--t-fast), color var(--t-fast);
+}
+.layers__row:hover .layers__status-button,
+.layers__row:focus-within .layers__status-button { opacity: .8; }
+.layers__status-button:hover { color: var(--ok); opacity: 1; }
+.layers__status-button:focus-visible {
+  outline: 1px solid var(--focus); outline-offset: -2px;
+  color: var(--ok); opacity: 1;
+}
+
+/* Name ------------------------------------------------------------------- */
+.layers__name-cell {
+  grid-column: 2;
+  display: flex; align-items: center; gap: 4px;
+  min-width: 0; padding: 0 4px;
+}
+.layers__name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-dim);
+}
+.layers__name-cell .layers__chip { flex: none; }
+
+/* On / Freeze / Lock / Plot buttons -------------------------------------- */
+.layers__eye,
+.layers__flag {
+  display: grid; place-items: center;
+  align-self: stretch;
+  width: 100%; min-height: 24px; padding: 0;
+  background: transparent; border: 0;
+  border-right: 1px solid var(--line-soft);
+  color: var(--text-dim); cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), opacity var(--t-fast);
+}
+.layers__eye { grid-column: 3; }
+.layers__flag--freeze { grid-column: 4; }
+.layers__flag--lock { grid-column: 5; }
+.layers__flag--plot { grid-column: 10; }
+.layers__eye:hover,
+.layers__flag:hover { background: var(--hover); color: var(--text); }
+.layers__eye.is-off { color: var(--text-muted); opacity: .55; }
+.layers__flag.is-on { color: var(--text); }
+.layers__flag.is-off { color: var(--text-muted); opacity: .45; }
+.layers__flag--plot[aria-pressed='false'] { opacity: .45; }
+.layers__eye:focus-visible,
+.layers__flag:focus-visible {
+  outline: 1px solid var(--focus); outline-offset: -2px;
+}
+/* A mutation is in flight: the controls read as unavailable without being
+ * disabled (a disabled button would drop the keyboard focus mid-list, and the
+ * store refuses the second call locally anyway). */
+.layers.is-busy .layers__eye,
+.layers.is-busy .layers__flag,
+.layers.is-busy .layers__status-button,
+.layers.is-busy .layers__color,
+.layers.is-busy .layers__details { opacity: .6; }
+.layers.is-busy .layers__eye,
+.layers.is-busy .layers__flag { cursor: progress; }
+
+/* Color ------------------------------------------------------------------ */
+/* The shared `.color-field` cell: its trigger is the compact swatch, and the
+ * host's own spelling (`aci:N` / `#rrggbb`) sits beside it in the mono scale.
+ * The transparent pseudo-element widens the pointer target without touching
+ * the layout — no cell is re-measured. */
+.layers__color {
+  grid-column: 6;
+  display: flex; align-items: center;
+  min-width: 0; padding: 0 4px;
+  overflow: hidden;
+}
+.layers__color .color-field { gap: 4px; min-width: 0; width: 100%; }
+.layers__color .color-field__trigger {
+  position: relative;
+  width: 12px; height: 12px; border-radius: 2px;
+}
+.layers__color .color-field__trigger::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 999px;
+}
+.layers__color-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-dim);
+  font-family: var(--font-mono); font-size: 10.5px;
+}
+/* The name-derived marker (`layerSwatch().fromColor === false`): dimmer than a
+ * real color, so a hash never reads as the drawing's own layer color. */
+.layers__color.is-tone .color-field__trigger { opacity: .4; }
+
+/* Read-only attributes (verbatim host strings) --------------------------- */
+.layers__attr-cell {
+  display: flex; align-items: center;
+  min-width: 0; padding: 0 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-dim);
+  font-family: var(--font-mono); font-size: 10.5px;
+}
+.layers__attr-cell--linetype { grid-column: 7; }
+.layers__attr-cell--lineweight { grid-column: 8; }
+.layers__attr-cell--transparency { grid-column: 9; }
+
+/* Row actions (details / rename / delete) -------------------------------- */
+/* Reserved width at all times; revealed on hover and `:focus-within` so a
+ * keyboard reaches them without the table columns ever moving. */
+.layers__actions {
+  grid-column: 11;
+  display: inline-flex; align-items: center; justify-content: flex-end; gap: 1px;
+  min-height: 24px; padding: 0 2px;
+  box-sizing: border-box;
+  opacity: 0;
+  transition: opacity var(--t-fast);
+}
+.layers__row > .layers__actions { border-right: 0; }
+.layers__row:hover .layers__actions,
+.layers__row:focus-within .layers__actions,
+.layers__row.is-editing .layers__actions { opacity: 1; }
+
+/* Inline rename: the field replaces the name cell at the same line height so
+ * the row keeps its height and nothing below it moves. */
+.layers__rename {
+  grid-column: 2;
+  align-self: center;
+  width: calc(100% - 6px); min-width: 0; height: 20px; margin: 0 3px; padding: 0 4px;
+  background: var(--field); color: var(--text);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-mono); font-size: 11px;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.layers__rename:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.layers__rename[aria-invalid='true'] { border-color: var(--danger); }
+
+/* Notes / forced-on line ------------------------------------------------- */
+.layers__note {
+  margin: 0;
+  color: var(--text-muted); font-family: var(--font-ui); font-size: 10px;
+  line-height: 1.3;
+}
+.layers__row > .layers__note { grid-column: 1 / -1; padding: 1px 8px 2px 28px; }
+
+/* Chips (details flags + temporary override mark) ------------------------ */
+.layers__chip {
+  padding: 0 4px; border: 1px solid var(--line-soft); border-radius: 999px;
+  color: var(--text-muted); font-family: var(--font-ui); font-size: 9.5px;
+  letter-spacing: .3px; line-height: 14px; white-space: nowrap;
+}
+.layers__chip.is-current { border-color: var(--accent-strong); color: var(--accent-text); }
+/* Dashed, because the override is provisional: restoring the drawing clears it. */
+.layers__chip.is-temp { border-style: dashed; }
+.layers__chip--action {
+  background: transparent; cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+.layers__chip--action:hover { color: var(--text); border-color: var(--text-muted); }
+.layers__chip--action[aria-pressed='true'] {
+  background: var(--pressed); color: var(--text); border-color: var(--text-muted);
+}
+
+/* The details line ------------------------------------------------------- */
+/* Opened from the details chevron and rendered only while it is open, so a
+ * resting row is exactly the 24px line it always was. It spans the row grid so
+ * the color cell, the four flag toggles and the read-only attributes get the
+ * full width under the row's own line. */
+.layers__details {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 4px 8px 6px 28px;
+  background: var(--well);
+  border-right: 0;
+  animation: rise var(--t-fast) both;
+}
+.layers__details-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* The close button sits at the far end of the head, so it stays put whatever the
+ * layer's hex/index text is. */
+.layers__details-head .ui-icon-button { margin-left: auto; }
+.layers__flags { display: flex; flex-wrap: wrap; gap: 3px; }
+/* Read-only secondaries in the details line: the mono scale, verbatim values. */
+.layers__attrs {
+  display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0;
+  font-family: var(--font-mono); font-size: 10px; line-height: 1.3;
+}
+.layers__attr { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
+.layers__attr-label {
+  flex: none; color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 9.5px; letter-spacing: .3px;
+}
+.layers__attr-value { min-width: 0; color: var(--text-dim); overflow-wrap: anywhere; }
+
+/* Delete confirm --------------------------------------------------------- */
+/* A note plus Cancel/Delete, spanning the row's own grid. */
+.layers__confirm {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 4px 8px 6px 28px;
+  background: var(--well);
+  border-top: 1px solid var(--line-soft);
+}
+.layers__confirm-text {
+  margin: 0; color: var(--text); font-family: var(--font-ui);
+  font-size: 10.5px; line-height: 1.35; overflow-wrap: anywhere;
+}
+/* Destructive, in the chrome's own danger token — not the accent a `solid`
+ * button carries, because this is the one press in the panel that removes
+ * something. */
+.ui-button.layers__danger { color: var(--danger); }
+.ui-button.layers__danger:hover:not(:disabled) { color: var(--danger); background: var(--hover); }
+
+/* Create form ------------------------------------------------------------ */
+/* One field, its rules and its two buttons, in the tools strip: the same padding
+ * and gap scale as the toolbar, so opening the form only makes the strip taller
+ * (never wider, never a re-measured row). `rise` is the shared "something
+ * appeared here" motion the completions list uses. */
+.layers__new { display: flex; flex-direction: column; gap: 4px; animation: rise var(--t-fast) both; }
+.layers__field {
+  display: flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 6px;
+  background: var(--field); color: var(--text-muted);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.layers__field:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.layers__field-label { flex: none; color: var(--text-muted); font-family: var(--font-ui); font-size: 11px; white-space: nowrap; }
+.layers__field-input {
+  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0;
+  background: transparent; border: 0; color: var(--text);
+  font-family: var(--font-mono); font-size: 11px;
+}
+.layers__field-input:focus-visible { outline: none; }
+.layers__field-input::placeholder { color: var(--text-muted); opacity: 1; }
+.layers__hint {
+  margin: 0; color: var(--text-muted); font-family: var(--font-ui);
+  font-size: 10px; line-height: 1.35; overflow-wrap: anywhere;
+}
+.layers__form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }

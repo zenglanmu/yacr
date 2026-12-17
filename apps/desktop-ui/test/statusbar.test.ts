@@ -352,12 +352,12 @@ test('F9 is the grid-snap accelerator, a distinct switch from F3/F7/F8', () => {
   assert.notEqual(draftingAcceleratorCommand('F9'), draftingAcceleratorCommand('F8'));
 });
 
-// The bar's left anchor is the state word followed by the drafting chips; every
-// readout whose text changes width (coordinates, tool chip, parameter strip) sits
-// to their right, where it can only push what is already to its right. Pinned by
-// source position so a re-order cannot quietly put a coordinate back in front of
-// a chip and re-introduce the squeeze.
-test('the state word and the drafting chips stay left of every width-changing readout', async () => {
+// The bar's left cluster is the state word followed by the drawing-coordinate
+// readout and then the drafting chips (AutoCAD's far-left coordinate habit); the
+// tool chip and parameter strip sit to the chips' right. Pinned by source position
+// so a re-order cannot quietly move the state anchor or separate the readout from
+// the left cluster.
+test('the state word and coordinate readout stay in the left cluster before the drafting chips', async () => {
   const source = await readModule('components/StatusBar.tsx');
   const at = (needle) => {
     const index = source.indexOf(needle);
@@ -372,12 +372,13 @@ test('the state word and the drafting chips stay left of every width-changing re
   const params = at("'statusbar__params'");
   const spacer = at('className="statusbar__spacer"');
   const end = at('statusbar__group--end');
-  // 1. the state word is the leftmost cell, 2. the drafting group follows it.
-  assert.ok(state < drafting, 'the state word comes before the drafting chips');
-  // 3. the readout follows the last drafting chip, 4./5. the tool chip and the
-  // parameter strip follow the readout.
-  assert.ok(hoverPreview < coords, 'the coordinate readout sits right of the chips');
-  assert.ok(coords < tool, 'the tool chip sits right of the readout');
+  // 1. the state word is the leftmost cell, 2. the coordinate readout follows it
+  // in the left cluster, 3. the drafting group comes after the readout.
+  assert.ok(state < coords, 'the coordinate readout follows the state word');
+  assert.ok(coords < drafting, 'the drafting chips follow the left cluster readout');
+  assert.ok(coords < hoverPreview, 'the coordinate readout sits left of the chips');
+  // 4./5. the tool chip and the parameter strip follow the drafting chips.
+  assert.ok(hoverPreview < tool, 'the tool chip sits right of the drafting chips');
   assert.ok(tool < params, 'the parameter strip follows the tool chip');
   // 6. the spacer and the end utilities stay last.
   assert.ok(params < spacer && spacer < end, 'the right-hand utilities stay last');

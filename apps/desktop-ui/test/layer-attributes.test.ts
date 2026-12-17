@@ -32,7 +32,7 @@ import {
   parseLayersAnswer,
   SET_LAYER_PROPERTY_COMMAND,
 } from '../src/layers/layers.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readCss, readModule } from './helpers.ts';
 
 /** One layer row exactly as the Rust `CadLayer` serializes it. */
 function row(name, overrides = {}) {
@@ -82,9 +82,6 @@ const ATTRIBUTE_KEYS = [
   'layers.locked.hint',
   'layers.plottable.hint',
   'layers.no_plot.hint',
-  // The count a row shows when it holds more states than it can spell out.
-  'layers.marks_more',
-  'layers.marks_more.hint',
   // The details line itself.
   'layers.attributes',
   'layers.attributes.close',
@@ -167,9 +164,15 @@ test('every attribute key exists in both catalogs and is rendered, never invente
   for (const key of ATTRIBUTE_KEYS) {
     assert.match(
       key,
-      /^layers\.(off|frozen|locked|plottable|no_plot|marks_more|attributes|color|linetype|lineweight|transparency)(\.|$)/,
+      /^layers\.(off|frozen|locked|plottable|no_plot|attributes|color|linetype|lineweight|transparency)(\.|$)/,
       key,
     );
+  }
+  // The "+N more states" chip is gone because the table shows every state in
+  // its own column; the pure summary model still names those keys.
+  for (const key of ['layers.marks_more', 'layers.marks_more.hint']) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
   }
 });
 
@@ -230,32 +233,42 @@ test('the swatch, the marks and the details line are the palette\'s own rows', a
   const details = await readModule('components/LayerDetails.tsx');
   const occurrences = needle => palette.split(needle).length - 1;
 
-  // The dot: a real button, painted from `layerSwatch`, whose name is the honest
-  // color state (reported hex, or "not reported, name marker").
+  // The color cell: the shared `ColorField` in the Color column, painted from
+  // `layerSwatch`, and its wrapper carries the honest color state (reported
+  // hex, or "not reported, name marker"). No native colour input exists.
   assert.ok(palette.includes('const swatch = layerSwatch(layer);'));
-  assert.ok(palette.includes('<button'), 'the dot is a control');
-  assert.ok(palette.includes('style={{ backgroundColor: swatch.color }}'));
   assert.ok(palette.includes("swatch.fromColor ? '' : 'is-tone'"), 'the fallback is visually distinguishable');
   assert.ok(palette.includes("t('layers.color.reported', { color: swatch.color })"));
   assert.ok(palette.includes("t('layers.color.marker')"));
-  assert.equal(palette.includes('aria-hidden="true" />'), false, 'the dot is no longer decorative');
+  assert.equal(palette.includes('aria-hidden="true" />'), false, 'the color cell is no longer decorative');
   assert.ok(palette.includes("title={t('layers.color')}"));
   assert.equal(palette.includes('layerTone'), false, 'the dot\'s color is decided in one place');
+  const rowSource = await readModule('components/LayerRowItem.tsx');
+  assert.ok(rowSource.includes('<ColorField'), 'the row color cell is the shared chooser');
+  assert.ok(rowSource.includes('value={colorValue}'), 'the chooser keeps the host\'s wire spelling');
+  assert.ok(rowSource.includes('symbols={LAYER_COLOR_SYMBOLS}'), 'only entries the layer grammar takes');
+  assert.ok(rowSource.includes('custom={colorPayload}'), 'the free-form entry is the layer grammar');
+  assert.ok(rowSource.includes('paint={swatch.color}'), 'the swatch paints what `layerSwatch` decided');
+  assert.ok(rowSource.includes('onPick={value => onPickColor(layer, value)}'), 'one pick is one write');
+  assert.ok(rowSource.includes('className="layers__color-text"'), 'the host spelling sits beside the swatch');
 
-  // The marks: the row's own chips, in the existing marks column, and only while
-  // the details line is closed (it repeats them as toggles). A row that holds more
-  // states than fit spells out two and counts the rest with a chip that opens the
-  // details line, so the row stays one line and no state is silently dropped.
-  assert.ok(palette.includes('const summary = detailsOpen ? EMPTY_MARK_SUMMARY : layerMarkSummary(layer);'));
-  assert.ok(palette.includes('{summary.marks.map(mark => ('));
-  assert.ok(palette.includes('className="layers__chip layers__chip--action"'));
-  assert.ok(palette.includes('aria-pressed={true}'));
-  assert.ok(palette.includes("title={t(mark.hintKey)}"));
-  assert.ok(palette.includes('{t(mark.labelKey)}'));
-  assert.ok(palette.includes('{summary.hidden > 0 ? ('));
-  assert.ok(palette.includes("t('layers.marks_more', { count: summary.hidden })"));
-  assert.ok(palette.includes("title={t('layers.marks_more.hint')}"));
-  assert.ok(palette.includes('onClick={() => onOpenDetails(layer)}'), 'the count opens the details line');
+  // The AutoCAD-style table cells are real rows/columns, not decorative chips:
+  // status check, On (lightbulb), Freeze, Lock, Color, verbatim read-only strings
+  // and Plot. Each flag toggle sends the flipped boolean through `flagPayload`.
+  assert.ok(palette.includes('className="layers__cell layers__cell--status"'));
+  assert.ok(palette.includes("t('layers.current')"), 'the current layer check is named');
+  assert.ok(palette.includes("t('layers.set_current')"), 'a non-current status button sets current');
+  assert.ok(palette.includes("name={layer.visible ? 'lightbulb' : 'lightbulbOff'}"));
+  assert.ok(palette.includes("onToggleFlag(layer, 'frozen', flagPayload(!layer.frozen))"));
+  assert.ok(palette.includes("onToggleFlag(layer, 'locked', flagPayload(!layer.locked))"));
+  assert.ok(palette.includes("onToggleFlag(layer, 'plottable', flagPayload(!layer.plottable))"));
+  assert.ok(palette.includes("layer.plottable ? t('layers.plottable.hint') : t('layers.no_plot.hint')"));
+  assert.ok(palette.includes('aria-pressed={layer.plottable}'));
+  assert.ok(palette.includes('layers__attr-cell--linetype'));
+  assert.ok(palette.includes('layers__attr-cell--lineweight'));
+  assert.ok(palette.includes('layers__attr-cell--transparency'));
+  assert.ok(palette.includes('className="layers__chip is-temp"'), 'the override mark stays on the row');
+  assert.ok(palette.includes("t('layers.overridden_marker')"));
 
   // The details line: one per row, on demand, in the row's existing second-line
   // slot — the resting row therefore keeps its height. The panel itself is
@@ -295,8 +308,9 @@ test('the swatch, the marks and the details line are the palette\'s own rows', a
     'the panel catches its own Escape');
   assert.ok(details.includes('event.stopPropagation();'), 'so the row form never sees a second cancel');
 
-  // Both rest triggers announce the same panel.
-  assert.equal(occurrences('aria-expanded={detailsOpen}'), 2, 'the dot and the chevron both disclose it');
+  // The trailing details chevron is the one trigger that discloses the panel;
+  // the color cell is the chooser's own trigger (`ColorField`).
+  assert.equal(occurrences('aria-expanded={detailsOpen}'), 1, 'the details chevron discloses the line');
   assert.ok(palette.includes("icon={detailsOpen ? 'chevronUp' : 'chevronDown'}"));
 
   // A press writes the row's own key/value through one guarded path: busy drops
@@ -308,7 +322,7 @@ test('the swatch, the marks and the details line are the palette\'s own rows', a
     '    void store.setProperty(layer.name, key, value);',
     '  };',
   ].join('\n')), 'one guarded write path for every attribute');
-  assert.ok(palette.includes('onClick={() => onToggleFlag(layer, mark.key, mark.next)}'));
+  assert.ok(palette.includes("onToggleFlag(layer, 'frozen', flagPayload(!layer.frozen))"));
   assert.ok(palette.includes('onToggleFlag={(key, value) => onToggleFlag(layer, key, value)}'));
   assert.ok(palette.includes('const color = colorPayload(value);'));
   assert.ok(palette.indexOf('if (!color) return;') < palette.indexOf("writeProperty(layer, 'color', color);"),
@@ -326,7 +340,7 @@ test('the swatch, the marks and the details line are the palette\'s own rows', a
 });
 
 test('the attribute styles reuse the chrome tokens and keep the resting row 24px', async () => {
-  const css = await readModule('style.css');
+  const css = await readCss();
   const start = css.indexOf('/* Layers palette');
   const end = css.indexOf('/* Navigation dock');
   assert.ok(start > 0 && end > start, 'the layers block exists between the palette blocks');
@@ -339,9 +353,10 @@ test('the attribute styles reuse the chrome tokens and keep the resting row 24px
   assert.ok(block.includes('grid-column: 1 / -1'), 'the details line spans the row grid');
   assert.ok(block.includes('.layers__chip--action'));
   assert.ok(block.includes('.layers__chip--action[aria-pressed=\'true\']'), 'pressed is a real state');
-  // The dot keeps its 7px and gains a wider pointer target, not a wider column.
-  assert.ok(block.includes('.layers__swatch::after'));
-  assert.ok(block.includes('.layers__swatch.is-tone'));
+  // The color swatch is the shared colour cell, compacted inside the color
+  // column, and the name-derived marker stays visually distinguishable.
+  assert.ok(block.includes('.layers__color .color-field__trigger::after'));
+  assert.ok(block.includes('.layers__color.is-tone'));
   // The details line has no colour control of its own: it renders the shared
   // colour cell, styled once in that component's own block (see below).
   assert.equal(block.includes('.layers__color-input'), false, 'no native colour dialog is left');

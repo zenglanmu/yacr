@@ -320,6 +320,23 @@ test('a multi-selection says above the sections that a change applies to all obj
   assert.match(source, /placeholder: \(row\.mixed && entry\.draft === null \? row\.mixedText : null\) \?\? undefined/);
 });
 
+test('the selection strip is a read-only status output, not a fake dropdown', async () => {
+  const source = await readModule('components/PropertiesPalette.tsx');
+  assert.ok(source.includes('<output'), 'the strip is a read-only output element');
+  assert.ok(source.includes("'properties__context'"));
+  assert.ok(source.includes('view.contextLabel'));
+  assert.ok(source.includes("aria-label={t('properties.panel')}"));
+  assert.ok(source.includes('properties__context-label'));
+  // The empty state's own copy still lives in the strip when nothing is selected.
+  assert.ok(source.includes("view.contextLabel ?? t('properties.empty')"));
+  // No fake combobox/listbox role, click handler or dropdown chevron on it.
+  const strip = source.slice(source.indexOf('<output'), source.indexOf('</output>'));
+  assert.ok(!strip.includes('role="combobox"'));
+  assert.ok(!strip.includes('<button'));
+  assert.ok(!strip.includes('onClick'));
+  assert.ok(!strip.includes('chevronDown'), 'a non-interactive strip draws no dropdown chevron');
+});
+
 test('the palette styles match the chrome tokens and add no positioning of their own', async () => {
   const css = await readCss();
   const block = css.slice(css.indexOf('/* Properties palette'), css.indexOf('.start-panel'));
@@ -329,6 +346,11 @@ test('the palette styles match the chrome tokens and add no positioning of their
   assert.ok(block.includes('.properties__input:focus-visible'));
   assert.ok(block.includes('.properties__select:focus-visible'));
   assert.ok(block.includes('.properties__row'));
+  // Flat AutoCAD-style table: 42% label column, 22px rows, right hairline on dt.
+  assert.ok(block.includes('grid-template-columns: 42% minmax(0, 1fr)'));
+  assert.ok(block.includes('min-height: 22px'));
+  assert.ok(block.includes('border-right: 1px solid var(--line)'));
+  assert.ok(block.includes('background: transparent'), 'read-only values are flat cells, not rounded wells');
   assert.ok(!block.includes('position: fixed'), 'placement belongs to PaletteWindow, never to the inspector body');
 });
 
@@ -464,11 +486,11 @@ test('the compact sheet keeps the inspector readable at 390px', async () => {
   assert.ok(fieldStart > 0, 'the sheet grows every value well in one rule');
   const fields = css.slice(fieldStart, css.indexOf('}', fieldStart));
   assert.ok(fields.includes('min-height: 30px'), 'values are tappable high');
-  // The desktop label column is adaptive so a narrow floating window does not
-  // squash the value well, and a wide one is not mostly label column.
+  // The desktop grid is AutoCAD's flat two-column table; the narrow-window media
+  // query in style.css may narrow the label column further below 640px.
   const desktop = await readCss();
   assert.ok(
-    desktop.includes('grid-template-columns: clamp(72px, 30%, 148px) minmax(0, 1fr)'),
-    'the desktop grid is adaptive within the window width',
+    desktop.includes('grid-template-columns: 42% minmax(0, 1fr)'),
+    'the desktop grid is a two-column table within the window width',
   );
 });

@@ -16,6 +16,8 @@ interface QatItem {
   readonly icon: IconName;
   readonly labelKey: string;
   readonly action: () => void;
+  /** Which QAT group the entry belongs to; a rule separates consecutive groups. */
+  readonly group: 'file' | 'history';
 }
 
 export function TitleBar() {
@@ -34,11 +36,11 @@ export function TitleBar() {
   // so the QAT buttons dispatch `shell.runCommand` and let admission decide; a
   // tokenless entry would be permanently disabled for no reason.
   const qat: readonly QatItem[] = [
-    { id: 'NEW', icon: 'new', labelKey: 'qat.new', action: () => shell.runCommand('NEW') },
-    { id: 'OPEN', icon: 'open', labelKey: 'file.open', action: () => shell.runCommand('OPEN') },
-    { id: 'SAVE', icon: 'save', labelKey: 'qat.save', action: () => shell.runCommand('SAVE') },
-    { id: 'UNDO', icon: 'undo', labelKey: 'toolbar.undo', action: () => shell.runCommand('UNDO') },
-    { id: 'REDO', icon: 'redo', labelKey: 'toolbar.redo', action: () => shell.runCommand('REDO') },
+    { id: 'NEW', icon: 'new', labelKey: 'qat.new', action: () => shell.runCommand('NEW'), group: 'file' },
+    { id: 'OPEN', icon: 'open', labelKey: 'file.open', action: () => shell.runCommand('OPEN'), group: 'file' },
+    { id: 'SAVE', icon: 'save', labelKey: 'qat.save', action: () => shell.runCommand('SAVE'), group: 'file' },
+    { id: 'UNDO', icon: 'undo', labelKey: 'toolbar.undo', action: () => shell.runCommand('UNDO'), group: 'history' },
+    { id: 'REDO', icon: 'redo', labelKey: 'toolbar.redo', action: () => shell.runCommand('REDO'), group: 'history' },
   ];
 
   const visibleQat = viewer ? qat.filter(item => item.id === 'OPEN') : qat;
@@ -65,18 +67,22 @@ export function TitleBar() {
 
       {shell.toolbarVisible ? (
         <div className="qat" role="toolbar" aria-label={t('qat.label')}>
-          {visibleQat.map(item => {
+          {visibleQat.map((item, index) => {
             const enabled = Boolean(item.action) && shell.canCommand(item.id);
+            // AutoCAD groups the QAT into file actions and history actions.
+            const startsGroup = index > 0 && visibleQat[index - 1]?.group !== item.group;
             return (
-              <IconButton
-                key={item.id}
-                icon={item.icon}
-                label={t(item.labelKey)}
-                size="sm"
-                disabled={!enabled}
-                title={enabled ? t(item.labelKey) : `${t(item.labelKey)} — ${refusal(item)}`}
-                onClick={item.action}
-              />
+              <React.Fragment key={item.id}>
+                {startsGroup ? <span className="qat__rule" aria-hidden="true" /> : null}
+                <IconButton
+                  icon={item.icon}
+                  label={t(item.labelKey)}
+                  size="sm"
+                  disabled={!enabled}
+                  title={enabled ? t(item.labelKey) : `${t(item.labelKey)} — ${refusal(item)}`}
+                  onClick={item.action}
+                />
+              </React.Fragment>
             );
           })}
           {viewer ? null : (
@@ -92,35 +98,37 @@ export function TitleBar() {
 
       <div className="titlebar__spacer" />
 
-      {viewer ? null : sidebars.map(sidebar => {
-        const label = t(sidebar.labelKey);
-        return (
-          <IconButton
-            key={sidebar.id}
-            icon={sidebar.icon as IconName}
-            label={label}
-            title={label}
-            size="sm"
-            pressed={activeSidebar === sidebar.id}
-            onClick={() => toggleSidebar(sidebar.id)}
-          />
-        );
-      })}
+      <div className="titlebar__utilities">
+        {viewer ? null : sidebars.map(sidebar => {
+          const label = t(sidebar.labelKey);
+          return (
+            <IconButton
+              key={sidebar.id}
+              icon={sidebar.icon as IconName}
+              label={label}
+              title={label}
+              size="sm"
+              pressed={activeSidebar === sidebar.id}
+              onClick={() => toggleSidebar(sidebar.id)}
+            />
+          );
+        })}
 
-      <ThemeToggle />
+        <ThemeToggle />
 
-      <label className="field-inline">
-        <Icon name="language" size={15} />
-        <span className="field-inline__label">{t('host.language_label')}</span>
-        <select
-          className="select"
-          aria-label={t('host.language_label')}
-          value={locale}
-          onChange={event => setLocale(event.target.value as Locale)}
-        >
-          {locales.map(code => <option key={code} value={code}>{code}</option>)}
-        </select>
-      </label>
+        <label className="field-inline titlebar__language">
+          <Icon name="language" size={14} />
+          <span className="field-inline__label">{t('host.language_label')}</span>
+          <select
+            className="select"
+            aria-label={t('host.language_label')}
+            value={locale}
+            onChange={event => setLocale(event.target.value as Locale)}
+          >
+            {locales.map(code => <option key={code} value={code}>{code}</option>)}
+          </select>
+        </label>
+      </div>
     </div>
   );
 }

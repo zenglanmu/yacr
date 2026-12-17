@@ -1,8 +1,10 @@
-// Status bar, left to right: the state word, the drafting-aid toggles (only the
-// ones this build really has — unavailable aids stay visibly off), the
-// coordinate readout, the active tool's chip and parameter rows, and the
+// Status bar, left to right: the state word, the drawing-coordinate readout,
+// the drafting-aid toggles (only the ones this build really has — unavailable
+// aids stay visibly off), the active tool's chip and parameter rows, and the
 // right-side utilities including the real clean-screen / command-line view
-// toggles.
+// toggles. The state word stays the fixed leftmost cell; the coordinate readout
+// follows it in the same left cluster, closer to AutoCAD's far-left coordinate
+// display, and before the drafting chips.
 //
 // The tool chip is **identity and progress only** (name + points/ready). The full
 // command prompt is not a status-bar fact: AutoCAD's status bar shows coordinates
@@ -11,11 +13,11 @@
 // without clipping it, so the prompt lives in `CommandLine`'s prompt row; the
 // chip keeps the same sentence in `title` for hover.
 //
-// The state word and the drafting toggles are the bar's fixed left anchor: they
-// come first, and every readout whose text changes width (coordinates, the tool
-// chip, the parameter strip) sits to their right. That way a longer coordinate
-// can only push what is already to its right — never a toggle chip, whose
-// position and rendered label must not move while the pointer travels.
+// The state word and the drafting toggles are the bar's fixed left anchor. The
+// coordinate readout sits in the left cluster between them (AutoCAD's far-left
+// coordinate display), in a bounded cell so a longer number cannot reflow the
+// bar indefinitely; the tool chip and parameter strip sit to the chips' right,
+// where a width change can only push what is already to their right.
 import React, { useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton, Toggle } from './primitives.tsx';
@@ -204,12 +206,25 @@ export function StatusBar() {
   if (shell.viewerMode) return <ViewerStatusBar />;
   return (
     <div className="region region--status statusbar app-region" role="contentinfo">
-      {/* The bar's left anchor. The state word and the drafting toggles are the
-          only fields whose position must never move, so they render first and the
-          state word keeps a fixed cell (CSS) — a longer label cannot nudge the
-          chips either. Everything that changes width on every frame is rendered
-          to their right. */}
+      {/* The bar's left anchor. The state word keeps a fixed cell (CSS) and the
+          drafting toggles follow the coordinate readout; the state cell being
+          fixed means a longer state label cannot nudge the readout or the chips
+          either. Everything that changes width on every frame is rendered to the
+          right of the state cell. */}
       <span className="statusbar__state" aria-live="polite">{stateLabel}</span>
+
+      {/* The drawing-coordinate readout in the left cluster: the host's real
+          `cursorWorld`, formatted as `X, Y` (plus `Z` when non-zero). It keeps a
+          bounded tabular cell so its own width change cannot nudge the bar's
+          utility end; see `statusbar__coords` in style.css. */}
+      <output
+        className="statusbar__coords"
+        title={t(worldCursor.hintKey)}
+        aria-label={t('status.coordinates')}
+      >
+        <Icon name="snap" size={13} />
+        <span className="mono">{worldCursor.text}</span>
+      </output>
 
       {make2d === null ? null : (
         <span className="statusbar__make2d" title={make2d.label}>{make2d.label}</span>
@@ -223,10 +238,10 @@ export function StatusBar() {
       )}
 
       {viewMode ? (
-        // The host's own 2D/3D observation: a fixed-width chip next to the state
-        // word, so "2D" and "3D · Perspective" occupy the same cell and a switch
-        // never nudges the drafting chips. It is a readout, not a control; the
-        // View tab's 2D/3D and Projection toggles are the controls.
+        // The host's own 2D/3D observation: a fixed-width chip in the left
+        // cluster, so "2D" and "3D · Perspective" occupy the same cell and a
+        // switch never nudges the drafting chips. It is a readout, not a control;
+        // the View tab's 2D/3D and Projection toggles are the controls.
         <output
           className="statusbar__view-mode"
           data-mode={viewMode.mode}
@@ -290,19 +305,9 @@ export function StatusBar() {
         ) : null}
       </div>
 
-      {/* The live readouts start here: the drawing-coordinate readout first, then
-          the active tool's chip and its parameter rows. Everything from this point
-          on may change width (the readout does, every frame), so it can only push
-          items that are already to its right — never the chips above. */}
-      <output
-        className="statusbar__coords"
-        title={t(worldCursor.hintKey)}
-        aria-label={t('status.coordinates')}
-      >
-        <Icon name="snap" size={13} />
-        <span className="mono">{worldCursor.text}</span>
-      </output>
-
+      {/* The active tool's chip and its parameter rows follow the drafting
+          toggles. Everything from here on may change width, so it can only push
+          items that are already to its right — never the fixed left anchor. */}
       {tool && toolNameKey ? (
         <span className="statusbar__tool" title={toolTitle}>
           <Icon name="snap" size={13} />

@@ -27,6 +27,7 @@ import {
   defaultPaletteGeometry,
   defaultPaletteWidth,
   isDragHandleTarget,
+  paletteDefaultWidth,
   moveGeometry,
   resizeGeometry,
 } from '../src/layout/palette-window.ts';
@@ -78,6 +79,22 @@ test('a palette opens wider on a wide drawing, within [300, 560]', () => {
   // The placement stays at the left edge and keeps its cascade.
   assert.deepEqual(defaultPaletteGeometry(1, 1000), { left: 0, top: 24, width: 380 });
   assert.deepEqual(defaultPaletteGeometry(1), { left: 0, top: 24, width: 300 });
+});
+
+test('a preferred palette default is clamped to the shared limits and the layer', () => {
+  // The layers table asks for 640px; on a wide drawing that is what it opens at.
+  assert.equal(paletteDefaultWidth(undefined, 640), 640);
+  assert.equal(paletteDefaultWidth(1920, 640), 640);
+  assert.equal(paletteDefaultWidth(1000, 640), 640);
+  // The layer is still the hard limit, and the shared bounds still apply.
+  assert.equal(paletteDefaultWidth(500, 640), 500);
+  assert.equal(paletteDefaultWidth(100, 640), PALETTE_MIN_WIDTH);
+  assert.equal(paletteDefaultWidth(1920, 5000), PALETTE_MAX_WIDTH);
+  assert.equal(paletteDefaultWidth(undefined, 5000), PALETTE_MAX_WIDTH);
+  // No usable preference keeps the old responsive default.
+  assert.equal(paletteDefaultWidth(1920, undefined), defaultPaletteWidth(1920));
+  assert.equal(paletteDefaultWidth(1920, Number.NaN), defaultPaletteWidth(1920));
+  assert.equal(paletteDefaultWidth(1920, 0), defaultPaletteWidth(1920));
 });
 
 test('dragging clamps at all four edges and keeps 80px of width visible', () => {
@@ -223,10 +240,15 @@ test('Workspace floats the six palettes in one layer after the native input', as
   let previous = workspace.indexOf('className="palette-layer"');
   for (const [key, component, index] of expected) {
     const pattern = new RegExp(
-      `<PaletteWindow windowKey="${key}" initialIndex=\\{${index}\\}>\\s*<${component} />\\s*</PaletteWindow>`,
+      `<PaletteWindow windowKey="${key}"[^>]*initialIndex=\\{${index}\\}[^>]*>\\s*<${component} />\\s*</PaletteWindow>`,
     );
     const match = pattern.exec(workspace);
     assert.ok(match, `${key} is wrapped by PaletteWindow`);
+    if (key === 'layers') {
+      assert.ok(match[0].includes('defaultWidth={640}'), 'the layers table asks for the wider default');
+    } else {
+      assert.equal(match[0].includes('defaultWidth'), false, `${key} keeps the responsive default width`);
+    }
     assert.ok(match.index > previous, `${key} follows the previous palette in the layer`);
     previous = match.index;
   }

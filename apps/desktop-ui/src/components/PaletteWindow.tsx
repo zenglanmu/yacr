@@ -17,6 +17,7 @@ import {
   PALETTE_Z_BASE,
   defaultPaletteGeometry,
   defaultPaletteWidth,
+  paletteDefaultWidth,
 } from '../layout/palette-window.ts';
 
 export interface PaletteWindowProps {
@@ -24,6 +25,13 @@ export interface PaletteWindowProps {
   readonly windowKey: string;
   /** Cascade slot for the first placement (0 = top-left, 1 = +24px, …). */
   readonly initialIndex?: number;
+  /**
+   * Optional opening width for a palette that needs more room than the
+   * responsive inspector default (the layers table). It is still clamped by the
+   * shared resize limits and by the drawing layer's own width; omit it to keep
+   * the responsive default the other palettes use.
+   */
+  readonly defaultWidth?: number;
   readonly children: React.ReactNode;
 }
 
@@ -42,7 +50,7 @@ export function clearPaletteWidthPreset(): void {
   clearFloatingWidthPreset('palette');
 }
 
-export function PaletteWindow({ windowKey, initialIndex = 0, children }: PaletteWindowProps) {
+export function PaletteWindow({ windowKey, initialIndex = 0, defaultWidth, children }: PaletteWindowProps) {
   const { t } = useI18n();
   const index = Number.isFinite(initialIndex) ? Math.max(0, Math.floor(initialIndex)) : 0;
   return (
@@ -57,7 +65,12 @@ export function PaletteWindow({ windowKey, initialIndex = 0, children }: Palette
       initialZ={PALETTE_Z_BASE - index}
       stackGroup="palette"
       presetGroup="palette"
-      defaultGeometry={layer => ({ ...defaultPaletteGeometry(index), width: defaultPaletteWidth(layer.width || undefined) })}
+      defaultGeometry={layer => ({
+        ...defaultPaletteGeometry(index),
+        width: defaultWidth === undefined
+          ? defaultPaletteWidth(layer.width || undefined)
+          : paletteDefaultWidth(layer.width || undefined, defaultWidth),
+      })}
       resizeLabel={t('palette.resize_width')}
     >
       {children}

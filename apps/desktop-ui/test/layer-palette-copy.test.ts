@@ -108,6 +108,19 @@ test('every sentence the palette shows comes from the catalog, in both languages
   const en = await readCatalog('en');
   const keys = [
     'layers.panel',
+    'layers.manager_title',
+    'layers.column.status',
+    'layers.column.freeze',
+    'layers.column.lock',
+    'layers.column.color',
+    'layers.column.linetype',
+    'layers.column.lineweight',
+    'layers.column.transparency',
+    'layers.column.plot',
+    'layers.freeze',
+    'layers.thaw',
+    'layers.lock',
+    'layers.unlock',
     'layers.restore',
     'layers.override_count',
     'layers.overridden_marker',
@@ -162,7 +175,7 @@ test('every sentence the palette shows comes from the catalog, in both languages
   const attributeKeys = [
     'layers.off', 'layers.frozen', 'layers.locked', 'layers.plottable', 'layers.no_plot',
     'layers.off.hint', 'layers.frozen.hint', 'layers.locked.hint',
-    'layers.plottable.hint', 'layers.no_plot.hint', 'layers.marks_more', 'layers.marks_more.hint',
+    'layers.plottable.hint', 'layers.no_plot.hint',
     'layers.attributes', 'layers.attributes.close', 'layers.attributes.hint',
     'layers.color', 'layers.color.aci', 'layers.color.hint',
     'layers.color.marker', 'layers.color.reported',
@@ -172,6 +185,12 @@ test('every sentence the palette shows comes from the catalog, in both languages
     assert.equal(typeof zh[key], 'string', key);
     assert.equal(typeof en[key], 'string', key);
     assert.ok(renders(key), `the palette renders ${key}`);
+  }
+  // The "+N more states" chip is gone because the table now shows every state in
+  // its own column; the catalog keys stay for the pure summary model.
+  for (const key of ['layers.marks_more', 'layers.marks_more.hint']) {
+    assert.equal(typeof zh[key], 'string', key);
+    assert.equal(typeof en[key], 'string', key);
   }
   // The mutation failure sentence is neutral across visibility/create/rename/
   // delete (it used to name visibility only) and carries the host's real reason.
@@ -275,7 +294,11 @@ test('create, rename and delete are one inline form each, keyboard and focus inc
   const occurrences = (needle: string) => palette.split(needle).length - 1;
 
   // --- entry points: real buttons, named by catalog copy --------------------
-  for (const label of ['t(\'layers.new\')', 't(\'layers.rename\')', 't(\'layers.delete\')']) {
+  // New Layer is the compact toolbar button (icon + catalog label); rename and
+  // delete are icon buttons whose accessible name is their catalog label.
+  assert.ok(palette.includes("aria-label={t('layers.new')}"), 'the New Layer button is named by catalogue copy');
+  assert.ok(palette.includes("title={t('layers.new')}"), 'and carries the same tooltip');
+  for (const label of ['t(\'layers.rename\')', 't(\'layers.delete\')']) {
     assert.ok(palette.includes(`label={${label}}`), `${label} names a real button`);
   }
   // Only one form at a time: a single piece of state decides which.
@@ -371,14 +394,33 @@ test('the column band labels real columns and promises no sort the list cannot d
   const palette = await readPaletteSource();
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  // Two honest labels, both from the catalog, over the two columns a row actually
-  // has at its edges: the visibility toggle and the name.
-  assert.ok(palette.includes("t('layers.column.visibility')"));
-  assert.ok(palette.includes("t('layers.column.name')"));
-  for (const key of ['layers.column.visibility', 'layers.column.name']) {
+  const tools = await readModule('components/LayersPaletteTools.tsx');
+  // The window title is the AutoCAD Layer Properties Manager name, while the
+  // ribbon panel keeps its own short title (`layers.panel`).
+  assert.equal(typeof zh['layers.manager_title'], 'string');
+  assert.equal(typeof en['layers.manager_title'], 'string');
+  assert.ok(zh['layers.manager_title'].trim() && en['layers.manager_title'].trim());
+  assert.ok(tools.includes("t('layers.manager_title')"), 'the header title uses the manager copy');
+  const paletteSource = await readModule('components/LayersPalette.tsx');
+  assert.ok(paletteSource.includes("t('layers.panel')"), 'the palette keeps the short panel name');
+  // Every header cell names a real table column and comes from the catalog.
+  const columnKeys = [
+    'layers.column.status',
+    'layers.column.name',
+    'layers.column.visibility',
+    'layers.column.freeze',
+    'layers.column.lock',
+    'layers.column.color',
+    'layers.column.linetype',
+    'layers.column.lineweight',
+    'layers.column.transparency',
+    'layers.column.plot',
+  ];
+  for (const key of columnKeys) {
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.ok(zh[key].trim() && en[key].trim());
+    assert.ok(palette.includes(`t('${key}')`), `the column band labels ${key}`);
   }
   // The band is presentation only: every row control keeps its own accessible
   // name, so there is nothing here for a screen reader to announce twice.

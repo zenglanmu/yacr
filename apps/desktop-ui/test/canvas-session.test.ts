@@ -242,8 +242,19 @@ test('a canvas session replaces the start panel in the existing label slot', asy
   // The label lands in the slot the open drawing already uses: no new node, no
   // new string, no second tab.
   const doctabs = await readModule('components/DocTabs.tsx');
-  assert.ok(doctabs.includes('const label = shell.documentLabel;'));
+  assert.ok(doctabs.includes('const fullLabel = shell.documentLabel;'));
+  assert.ok(doctabs.includes('const label = documentTabLabel(fullLabel);'));
   assert.ok(doctabs.includes('<span className="doc-tab__label">{label}</span>'));
+  // The tab shows the drawing name (last path segment), keeping the host's full
+  // identity in its title: AutoCAD tabs do not print the directory.
+  const label = await import('../src/cad/document-tab-label.ts');
+  assert.equal(label.documentTabLabel('/home/u/drawings/plan.dwg'), 'plan.dwg');
+  assert.equal(label.documentTabLabel('C:\\Users\\u\\plan.dwg'), 'plan.dwg');
+  assert.equal(label.documentTabLabel('fixture.dwg'), 'fixture.dwg');
+  assert.equal(label.documentTabLabel('/tmp/dir/'), 'dir');
+  assert.equal(label.documentTabLabel(null), null);
+  assert.equal(label.documentTabLabel(''), null);
+  assert.equal(label.documentTabLabel('///'), '///');
   // The status bar keeps its existing state words for the same fact; the
   // mechanical profile names its editing context, still keyed off the same
   // `documentVisible` fact.

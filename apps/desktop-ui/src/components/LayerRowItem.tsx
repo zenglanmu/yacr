@@ -1,17 +1,21 @@
 // One layer row of the layers palette, split out of `LayersPalette.tsx` so that
-// file stays under the code-file ceiling. The row is markup: every control calls
-// the palette's own handler, the row's name-derived marks come from
+// file stays under the code-file ceiling. The row is the table line: every
+// AutoCAD-style column is a real cell (status, name, On, Freeze, Lock, Color,
+// Linetype, Lineweight, Transparency, Plot) plus a trailing actions cell. Every
+// control calls the palette's own handler, the row's name-derived marks come from
 // `layer-attributes.ts`, and the details line is `LayerDetails`.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
+import { ColorField } from './ColorChooser.tsx';
 import { useI18n } from '../context.ts';
 import type { ComposingKeyEvent } from './key-events.ts';
-import { EMPTY_MARK_SUMMARY, layerMarkSummary, layerSwatch } from '../layers/layer-attributes.ts';
+import { colorPayload, flagPayload, layerSwatch } from '../layers/layer-attributes.ts';
 import { rowClass } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
 import type { LayerRow } from '../layers/layers.ts';
 import { deletableLayer } from '../layers/layer-labels.ts';
+import { LAYER_COLOR_SYMBOLS } from '../color/color-value.ts';
 import { LayerDetails } from './LayerDetails.tsx';
 
 export interface LayerRowItemProps {
@@ -42,7 +46,6 @@ export interface LayerRowItemProps {
   readonly onToggleFlag: (layer: LayerRow, key: string, value: string) => void;
   readonly onPickColor: (layer: LayerRow, value: string) => void;
   readonly onToggleDetails: (layer: LayerRow) => void;
-  readonly onOpenDetails: (layer: LayerRow) => void;
   readonly onCloseDetails: () => void;
   readonly onOpenRename: (layer: LayerRow) => void;
   readonly onOpenDelete: (layer: LayerRow) => void;
@@ -73,7 +76,6 @@ export function LayerRowItem({
   onToggleFlag,
   onPickColor,
   onToggleDetails,
-  onOpenDetails,
   onCloseDetails,
   onOpenRename,
   onOpenDelete,
@@ -95,9 +97,8 @@ export function LayerRowItem({
   // name-derived marker otherwise (`layerSwatch` decides, and says which).
   const swatch = layerSwatch(layer);
   const detailsOpen = detailsFor === layer.name;
-  // While the details line is open it already shows all four flags as
-  // engaged-state toggles, so the resting marks would only repeat them.
-  const summary = detailsOpen ? EMPTY_MARK_SUMMARY : layerMarkSummary(layer);
+  const colorValue = layer.color.aci !== null ? `aci:${layer.color.aci}` : layer.color.rgb;
+  const colorText = layer.color.aci !== null ? `aci:${layer.color.aci}` : layer.color.rgb;
   return (
     <li
       key={layer.name}
@@ -122,42 +123,36 @@ export function LayerRowItem({
         }
         : undefined}
     >
-      {/* Temporarily unavailable, never `disabled`: a disabled button
-          drops the keyboard focus it just had, which would break the
-          roving cursor right after every toggle. */}
-      <button
-        type="button"
-        ref={node => { eyeRefs.current[index] = node; }}
-        className={['layers__eye', layer.visible ? '' : 'is-off'].filter(Boolean).join(' ')}
-        aria-label={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
-        aria-describedby={nameId}
-        aria-disabled={busy || undefined}
-        title={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
-        onClick={() => onToggleVisibility(layer)}
-      >
-        <Icon name={layer.visible ? 'eye' : 'eyeOff'} size={14} />
-      </button>
-      {/* The dot is a control now: it opens the row's details line,
-          whose first control is the color picker. Its name is the
-          honest state — the drawing's own color when the host sent
-          one, "not reported, this is a name marker" otherwise — so a
-          hash-colored fallback is never announced as the layer color. */}
-      <button
-        type="button"
-        className={['layers__swatch', swatch.fromColor ? '' : 'is-tone'].filter(Boolean).join(' ')}
-        style={{ backgroundColor: swatch.color }}
-        aria-label={swatch.fromColor
-          ? t('layers.color.reported', { color: swatch.color })
-          : t('layers.color.marker')}
-        aria-describedby={nameId}
-        aria-expanded={detailsOpen}
-        aria-disabled={busy || undefined}
-        title={t('layers.color')}
-        onClick={() => onToggleDetails(layer)}
-      />
-      {/* The name cell keeps the row's `nameId` whether it shows the
-          name or the rename field, so every `aria-describedby` that
-          points at it stays resolvable while the field is open. */}
+      {/* Status: the current layer carries the green check; every other row keeps
+          the same check as a real button so a press makes it the current layer. */}
+      <span className="layers__cell layers__cell--status">
+        {layer.current ? (
+          <span
+            className="layers__status-icon"
+            role="img"
+            aria-label={t('layers.current')}
+            title={t('layers.current')}
+          >
+            <Icon name="check" size={13} />
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="layers__status-button"
+            aria-label={t('layers.set_current')}
+            aria-describedby={nameId}
+            aria-disabled={busy || undefined}
+            title={t('layers.set_current')}
+            onClick={() => onMakeCurrent(layer)}
+          >
+            <Icon name="check" size={13} />
+          </button>
+        )}
+      </span>
+
+      {/* The name cell keeps the row's `nameId` whether it shows the name or the
+          rename field, so every `aria-describedby` that points at it stays
+          resolvable while the field is open. */}
       {renaming ? (
         <input
           id={nameId}
@@ -174,68 +169,129 @@ export function LayerRowItem({
         />
       ) : (
         <span
-          className="layers__name"
-          id={nameId}
-          title={layer.name}
-          // The pointer shortcut for the explicit pencil next to it.
+          className="layers__name-cell"
           onDoubleClick={() => onOpenRename(layer)}
         >
-          {layer.name}
+          <span className="layers__name" id={nameId} title={layer.name}>{layer.name}</span>
+          {layer.overridden ? (
+            <span
+              className="layers__chip is-temp"
+              title={t('layers.override_count', { count: 1 })}
+            >
+              {t('layers.overridden_marker')}
+            </span>
+          ) : null}
         </span>
       )}
-      <span className="layers__marks">
-        {layer.current ? (
-          <span className="layers__chip is-current">{t('layers.current')}</span>
-        ) : (
-          <IconButton
-            icon="check"
-            size="xs"
-            label={t('layers.set_current')}
-            aria-describedby={nameId}
-            aria-disabled={busy || undefined}
-            onClick={() => onMakeCurrent(layer)}
-          />
-        )}
-        {layer.overridden ? (
-          <span className="layers__chip is-temp">{t('layers.overridden_marker')}</span>
-        ) : null}
-        {/* The states that are not the default: the chip is the row's own
-            flag (never a guess) and a press clears exactly that state —
-            the one direction the mark already promises. The other
-            direction is a press in the details line below. A row that
-            holds more states than fit spells out two and counts the rest
-            (`layerMarkSummary`), so the row stays one line and no state
-            is dropped silently. */}
-        {summary.marks.map(mark => (
-          <button
-            key={mark.key}
-            type="button"
-            className="layers__chip layers__chip--action"
-            aria-pressed={true}
-            aria-describedby={nameId}
-            aria-disabled={busy || undefined}
-            title={t(mark.hintKey)}
-            onClick={() => onToggleFlag(layer, mark.key, mark.next)}
-          >
-            {t(mark.labelKey)}
-          </button>
-        ))}
-        {summary.hidden > 0 ? (
-          <button
-            type="button"
-            className="layers__chip layers__chip--action"
-            aria-describedby={nameId}
-            aria-disabled={busy || undefined}
-            title={t('layers.marks_more.hint')}
-            onClick={() => onOpenDetails(layer)}
-          >
-            {t('layers.marks_more', { count: summary.hidden })}
-          </button>
-        ) : null}
-        {/* The details line's own trigger. It is always visible (unlike
-            the row actions, which are hover/focus-revealed) because the
-            flags, the color and the read-only attributes are the reason
-            this palette carries attributes at all. */}
+
+      {/* On: temporarily unavailable, never `disabled`: a disabled button
+          drops the keyboard focus it just had, which would break the
+          roving cursor right after every toggle. */}
+      <button
+        type="button"
+        ref={node => { eyeRefs.current[index] = node; }}
+        className={['layers__eye', layer.visible ? '' : 'is-off'].filter(Boolean).join(' ')}
+        aria-label={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
+        aria-describedby={nameId}
+        aria-disabled={busy || undefined}
+        title={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
+        onClick={() => onToggleVisibility(layer)}
+      >
+        <Icon name={layer.visible ? 'lightbulb' : 'lightbulbOff'} size={14} />
+      </button>
+
+      {/* Freeze: toggles the stored `frozen` flag through the one write path;
+          the hint says that today it hides through the same visibility path. */}
+      <button
+        type="button"
+        className={['layers__flag', 'layers__flag--freeze', layer.frozen ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
+        aria-label={layer.frozen ? t('layers.thaw') : t('layers.freeze')}
+        aria-describedby={nameId}
+        aria-disabled={busy || undefined}
+        title={t('layers.frozen.hint')}
+        onClick={() => onToggleFlag(layer, 'frozen', flagPayload(!layer.frozen))}
+      >
+        <Icon name={layer.frozen ? 'snowflake' : 'sun'} size={13} />
+      </button>
+
+      {/* Lock: stored only; the hint states exactly what the flag refuses. */}
+      <button
+        type="button"
+        className={['layers__flag', 'layers__flag--lock', layer.locked ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
+        aria-label={layer.locked ? t('layers.unlock') : t('layers.lock')}
+        aria-describedby={nameId}
+        aria-disabled={busy || undefined}
+        title={t('layers.locked.hint')}
+        onClick={() => onToggleFlag(layer, 'locked', flagPayload(!layer.locked))}
+      >
+        <Icon name={layer.locked ? 'lock' : 'unlock'} size={13} />
+      </button>
+
+      {/* Color: the shared in-DOM chooser (`ColorChooser.tsx`) writes one layer
+          property per pick and keeps the ACI identity (`aci:N`). The compact
+          text beside the swatch is the host's own spelling, never a name guess. */}
+      <span
+        className={['layers__color', swatch.fromColor ? '' : 'is-tone'].filter(Boolean).join(' ')}
+        title={swatch.fromColor
+          ? t('layers.color.reported', { color: swatch.color })
+          : t('layers.color.marker')}
+      >
+        <ColorField
+          value={colorValue}
+          label={t('layers.color')}
+          symbols={LAYER_COLOR_SYMBOLS}
+          custom={colorPayload}
+          busy={busy}
+          paint={swatch.color}
+          onPick={value => onPickColor(layer, value)}
+        >
+          <span className="layers__color-text" title={t('layers.color')}>{colorText}</span>
+        </ColorField>
+      </span>
+
+      {/* Read-only stored attributes, verbatim from the host's projection. */}
+      <span
+        className="layers__attr-cell layers__attr-cell--linetype"
+        title={layer.linetype || undefined}
+      >
+        {layer.linetype || '\u2014'}
+      </span>
+      <span
+        className="layers__attr-cell layers__attr-cell--lineweight"
+        title={layer.lineweight || undefined}
+      >
+        {layer.lineweight || '\u2014'}
+      </span>
+      <span
+        className="layers__attr-cell layers__attr-cell--transparency"
+        title={layer.transparency || undefined}
+      >
+        {layer.transparency || '\u2014'}
+      </span>
+
+      {/* Plot: stored only; `aria-pressed` is the row's own state and the hint
+          says plotting does not read the flag yet. */}
+      <button
+        type="button"
+        className={['layers__flag', 'layers__flag--plot', layer.plottable ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
+        aria-label={layer.plottable ? t('layers.plottable') : t('layers.no_plot')}
+        aria-pressed={layer.plottable}
+        aria-describedby={nameId}
+        aria-disabled={busy || undefined}
+        title={layer.plottable ? t('layers.plottable.hint') : t('layers.no_plot.hint')}
+        onClick={() => onToggleFlag(layer, 'plottable', flagPayload(!layer.plottable))}
+      >
+        <Icon name="printer" size={13} />
+      </button>
+
+      {/* Row actions. The space is reserved at all times, so the table columns
+          never move; the buttons themselves are revealed on hover or on
+          `:focus-within`, which is also how a keyboard reaches them. While the
+          row is renaming the same two slots become the commit/cancel pair, so a
+          pointer has a way to finish an edit without the keyboard (Enter
+          commits, Escape cancels — both still work). The default layer offers
+          no delete at all: the host would refuse it. */}
+      <span className="layers__actions">
         <IconButton
           icon={detailsOpen ? 'chevronUp' : 'chevronDown'}
           size="xs"
@@ -249,73 +305,63 @@ export function LayerRowItem({
           aria-disabled={busy || undefined}
           onClick={() => onToggleDetails(layer)}
         />
-        {/* Row actions. The space is reserved at all times, so the row
-            grid never moves; the buttons themselves are revealed on
-            hover or on `:focus-within`, which is also how a keyboard
-            reaches them. While the row is renaming the same two slots
-            become the commit/cancel pair, so a pointer has a way to
-            finish an edit without the keyboard (Enter commits, Escape
-            cancels — both still work). The default layer offers no
-            delete at all: the host would refuse it. */}
-        <span className="layers__actions">
-          {renaming ? (
-            <>
+        {renaming ? (
+          <>
+            <IconButton
+              icon="check"
+              size="xs"
+              label={t('layers.rename')}
+              aria-disabled={busy || undefined}
+              onClick={() => { void onSubmitRename(layer); }}
+            />
+            <IconButton
+              icon="close"
+              size="xs"
+              label={t('tool.cancel')}
+              onClick={onCancelForm}
+            />
+          </>
+        ) : (
+          <>
+            <IconButton
+              icon="pencil"
+              size="xs"
+              label={t('layers.rename')}
+              ref={node => {
+                if (node) renameTriggers.current.set(layer.name, node);
+                else renameTriggers.current.delete(layer.name);
+              }}
+              aria-describedby={nameId}
+              aria-disabled={busy || undefined}
+              onClick={() => onOpenRename(layer)}
+            />
+            {deletableLayer(layer.name) ? (
               <IconButton
-                icon="check"
+                icon="trash"
                 size="xs"
-                label={t('layers.rename')}
-                aria-disabled={busy || undefined}
-                onClick={() => { void onSubmitRename(layer); }}
-              />
-              <IconButton
-                icon="close"
-                size="xs"
-                label={t('tool.cancel')}
-                onClick={onCancelForm}
-              />
-            </>
-          ) : (
-            <>
-              <IconButton
-                icon="pencil"
-                size="xs"
-                label={t('layers.rename')}
+                label={t('layers.delete')}
                 ref={node => {
-                  if (node) renameTriggers.current.set(layer.name, node);
-                  else renameTriggers.current.delete(layer.name);
+                  if (node) deleteTriggers.current.set(layer.name, node);
+                  else deleteTriggers.current.delete(layer.name);
                 }}
                 aria-describedby={nameId}
+                aria-pressed={confirming}
                 aria-disabled={busy || undefined}
-                onClick={() => onOpenRename(layer)}
+                onClick={() => { if (confirming) onCancelForm(); else onOpenDelete(layer); }}
               />
-              {deletableLayer(layer.name) ? (
-                <IconButton
-                  icon="trash"
-                  size="xs"
-                  label={t('layers.delete')}
-                  ref={node => {
-                    if (node) deleteTriggers.current.set(layer.name, node);
-                    else deleteTriggers.current.delete(layer.name);
-                  }}
-                  aria-describedby={nameId}
-                  aria-pressed={confirming}
-                  aria-disabled={busy || undefined}
-                  onClick={() => { if (confirming) onCancelForm(); else onOpenDelete(layer); }}
-                />
-              ) : null}
-            </>
-          )}
-        </span>
+            ) : null}
+          </>
+        )}
       </span>
+
       {forcedOn ? (
         <span className="layers__note">{t('layers.database_hidden')}</span>
       ) : null}
-      {/* The row's second line, opened from the dot, the chevron or the
-          "more states" count and rendered only while it is open. The
-          panel itself is `LayerDetails` (color control, the four flags,
-          the read-only attributes); it reuses the row's existing
-          second-line slot, so a row that is not open keeps its 24px
-          height. */}
+
+      {/* The row's second line, opened from the details chevron and rendered
+          only while it is open. The panel itself is `LayerDetails` (color
+          control, the four flags, the read-only attributes); it spans the row
+          grid, so a row that is not open keeps its 24px height. */}
       {detailsOpen ? (
         <LayerDetails
           layer={layer}
@@ -328,9 +374,10 @@ export function LayerRowItem({
           onClose={onCloseDetails}
         />
       ) : null}
+
       {/* The confirm step: one note plus Cancel/Delete. It spans the
-          row's own grid, so the row keeps its identity (chips
-          included) and nothing above it moves. */}
+          row's own grid, so the row keeps its identity and nothing above
+          it moves. */}
       {confirming ? (
         <div className="layers__confirm">
           <p className="layers__confirm-text">{t('layers.delete_confirm', { name: layer.name })}</p>

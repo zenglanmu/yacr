@@ -228,7 +228,7 @@ export function Workspace() {
             </PaletteWindow>
           ) : null}
           {showLayers ? (
-            <PaletteWindow windowKey="layers" initialIndex={1}>
+            <PaletteWindow windowKey="layers" initialIndex={1} defaultWidth={640}>
               <LayersPalette />
             </PaletteWindow>
           ) : null}

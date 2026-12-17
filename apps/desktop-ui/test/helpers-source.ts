@@ -55,8 +55,14 @@ export function readModule(name) {
   return readFile(new URL(name, SRC), 'utf8');
 }
 
-export function readCss() {
-  return readFile(new URL('style.css', SRC), 'utf8');
+export async function readCss() {
+  let css = await readFile(new URL('style.css', SRC), 'utf8');
+  for (const name of ['properties-palette.css', 'layers-palette.css']) {
+    const marker = `/* @yacr-import ${name} */`;
+    const part = await readFile(new URL(name, SRC), 'utf8');
+    css = css.replace(marker, part);
+  }
+  return css;
 }
 
 /**

@@ -14,11 +14,13 @@ import { importProgressView } from '../cad/cad-status.ts';
 import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
 import { useSceneLoadAck } from '../cad/use-scene-load-ack.ts';
+import { documentTabLabel } from '../cad/document-tab-label.ts';
 
 export function DocTabs() {
   const { t } = useI18n();
   const shell = useShell();
-  const label = shell.documentLabel;
+  const fullLabel = shell.documentLabel;
+  const label = documentTabLabel(fullLabel);
   const progress = importProgressView(
     shell.importProgress as CadImportProgress | null,
     t,
@@ -50,7 +52,7 @@ export function DocTabs() {
           <span>{t('doctabs.start')}</span>
         </button>
         {label ? (
-          <div role="tab" aria-selected tabIndex={0} className="doc-tab doc-tab--document is-active" title={label}>
+          <div role="tab" aria-selected tabIndex={0} className="doc-tab doc-tab--document is-active" title={fullLabel ?? label}>
             <Icon name="drawing" size={14} />
             <span className="doc-tab__label">{label}</span>
             <IconButton

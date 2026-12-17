@@ -438,17 +438,75 @@ export function LayersPalette() {
 
         {rows.length > 0 ? (
           <>
-            {/* The column band labels the two columns a user has to read across a
-                dense list for. It is visual only (`aria-hidden`): every row control
+            {/* The column band labels the AutoCAD-style Layer Properties Manager
+                table. It is visual only (`aria-hidden`): every row control
                 already carries its own accessible name, so there is no second,
-                decorative thing to announce. Both labels name a real column —
+                decorative thing to announce. Every label names a real column —
                 there is no sort caret, because this list is never re-sorted (it
-                keeps the host's order, filtered by the search field). */}
+                keeps the host's order, filtered by the search field). The grid
+                template is shared with the rows in `layers-palette.css`. */}
             <div className="layers__columns" aria-hidden="true">
-              <span className="layers__column layers__column--visibility">
+              <span
+                className="layers__column layers__column--status"
+                title={t('layers.column.status')}
+              >
+                {t('layers.column.status')}
+              </span>
+              <span
+                className="layers__column layers__column--name"
+                title={t('layers.column.name')}
+              >
+                {t('layers.column.name')}
+              </span>
+              <span
+                className="layers__column layers__column--visibility"
+                title={t('layers.column.visibility')}
+              >
                 {t('layers.column.visibility')}
               </span>
-              <span className="layers__column layers__column--name">{t('layers.column.name')}</span>
+              <span
+                className="layers__column layers__column--freeze"
+                title={t('layers.column.freeze')}
+              >
+                {t('layers.column.freeze')}
+              </span>
+              <span
+                className="layers__column layers__column--lock"
+                title={t('layers.column.lock')}
+              >
+                {t('layers.column.lock')}
+              </span>
+              <span
+                className="layers__column layers__column--color"
+                title={t('layers.column.color')}
+              >
+                {t('layers.column.color')}
+              </span>
+              <span
+                className="layers__column layers__column--linetype"
+                title={t('layers.column.linetype')}
+              >
+                {t('layers.column.linetype')}
+              </span>
+              <span
+                className="layers__column layers__column--lineweight"
+                title={t('layers.column.lineweight')}
+              >
+                {t('layers.column.lineweight')}
+              </span>
+              <span
+                className="layers__column layers__column--transparency"
+                title={t('layers.column.transparency')}
+              >
+                {t('layers.column.transparency')}
+              </span>
+              <span
+                className="layers__column layers__column--plot"
+                title={t('layers.column.plot')}
+              >
+                {t('layers.column.plot')}
+              </span>
+              <span className="layers__column layers__column--actions" />
             </div>
             <ul className="layers__list" aria-busy={controlsBusy || undefined} onKeyDown={onListKeyDown}>
               {rows.map((layer, index) => (
@@ -476,7 +534,6 @@ export function LayersPalette() {
                   onToggleFlag={toggleFlag}
                   onPickColor={pickColor}
                   onToggleDetails={toggleDetails}
-                  onOpenDetails={openDetails}
                   onCloseDetails={closeDetails}
                   onOpenRename={openRename}
                   onOpenDelete={openDelete}

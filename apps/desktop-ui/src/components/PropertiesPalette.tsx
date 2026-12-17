@@ -24,11 +24,14 @@
 // its own `cad_set_selected_text` path. It stays mounted in every state so a
 // parked draft survives a selection change.
 //
-// Presentation (styling only): a section header is a full-width band that is
-// itself a disclosure button — folding a section is local `useState`, never a
+// Presentation (styling only): the body opens with a read-only selection strip
+// (the AutoCAD combo-like context line), then sections whose header is a
+// full-width disclosure band — folding a section is local `useState`, never a
 // host fact, and an unmounted editor keeps its draft in `edits` (keyed by row).
-// Every value sits in the same filled well, whichever editor occupies it, so
-// the value column reads as one grid instead of a mix of surfaces.
+// Rows are a flat two-column table: the label cell carries the right hairline,
+// and every value cell shares the same flat surface, whichever editor occupies
+// it. Editable inputs are borderless until hovered or focused so the grid reads
+// as an in-place cell editor rather than a stack of wells.
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -243,6 +246,10 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
     return propertyEditMessage(code, t);
   }
 
+  // The strip names the current selection without inventing a type: the view
+  // already chose the host's `type` row, the multi count, or `null` for empty.
+  const contextLabel = view.contextLabel ?? t('properties.empty');
+
   return (
     <section
       className={['palette', 'properties', floating ? 'properties--floating' : ''].filter(Boolean).join(' ')}
@@ -259,9 +266,23 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
           onClick={() => shell.runCommand('PROPERTIESCLOSE')}
         />
       </header>
+      {/* Selection context strip: a read-only display, not a control. It is an
+          `<output>` (implicit status role), so there is no pointer cursor, no
+          hover state and no chevron pretending it opens a dropdown. */}
+      <output
+        className={[
+          'properties__context',
+          view.kind === 'empty' ? 'is-empty' : '',
+          view.kind === 'multi' ? 'is-multi' : '',
+        ].filter(Boolean).join(' ')}
+        aria-label={t('properties.panel')}
+        aria-live="polite"
+        title={contextLabel}
+      >
+        <Icon name="select" size={12} className="properties__context-icon" />
+        <span className="properties__context-label">{contextLabel}</span>
+      </output>
       <div className="palette__body properties__body">
-        {view.kind === 'empty' ? <p className="properties__empty">{t('properties.empty')}</p> : null}
-
         {view.kind !== 'empty' ? (
           <>
             {view.kind === 'multi' ? (
@@ -291,12 +312,12 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
                         aria-expanded={open}
                         onClick={() => toggleSection(section.group)}
                       >
-                        <span className="properties__group-label">{section.label}</span>
                         <Icon
                           name={open ? 'chevronDown' : 'chevronRight'}
-                          size={12}
+                          size={11}
                           className="properties__group-chevron"
                         />
+                        <span className="properties__group-label">{section.label}</span>
                       </button>
                     </h3>
                     {open ? (
@@ -313,7 +334,7 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
                               <dt title={row.key}>
                                 {editable
                                   ? <label htmlFor={`properties-value-${row.key}`}>{row.label}</label>
-                                  : row.label}
+                                  : <span>{row.label}</span>}
                               </dt>
                               <dd>
                                 <RowEditor

@@ -1,7 +1,8 @@
 // The layers palette's head and tools strip, split out of `LayersPalette.tsx` so
-// that file stays under the code-file ceiling: the create entry point, the close
-// button, the search field and the two inline strips (create, restore). The
-// palette keeps the state; this module is the chrome for it.
+// that file stays under the code-file ceiling: the close button, the
+// AutoCAD-style toolbar (New Layer + Restore), the search field and the two
+// inline strips (create, restore). The palette keeps the state; this module is
+// the chrome for it.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -63,22 +64,8 @@ export function LayersPaletteTools({
   return (
     <>
       <header className="palette__head">
-        <h2><Icon name="layers" size={15} />{t('layers.panel')}</h2>
+        <h2><Icon name="layers" size={15} />{t('layers.manager_title')}</h2>
         <span className="layers__head-actions">
-          {/* The create entry point. It stays a toggle: a second press closes the
-              form it opened (and takes focus back). A form that is already open
-              keeps its own trigger mounted, so Escape always has somewhere to put
-              focus back. */}
-          {canCreate || form?.kind === 'create' ? (
-            <IconButton
-              icon="plus"
-              size="xs"
-              label={t('layers.new')}
-              ref={newTriggerRef}
-              aria-expanded={form?.kind === 'create' || undefined}
-              onClick={() => { if (form?.kind === 'create') onCancelForm(); else onCreate(); }}
-            />
-          ) : null}
           <IconButton
             icon="close"
             size="xs"
@@ -89,29 +76,74 @@ export function LayersPaletteTools({
       </header>
 
       <div className="layers__tools">
-        <div className="layers__search">
-          <Icon name="search" size={13} />
-          <input
-            ref={searchRef}
-            type="text"
-            className="layers__search-input"
-            value={query}
-            placeholder={t('layers.search_placeholder')}
-            aria-label={t('layers.search_placeholder')}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={event => onQuery(event.target.value)}
-            // Handing the keyboard to the list from the field: one ArrowDown
-            // lands on the first row, so search → flip a layer needs no Tab.
-            onKeyDown={event => {
-              if (event.key !== 'ArrowDown' || rowCount === 0) return;
-              event.preventDefault();
-              onFocusRow(nextFocusIndex(-1, 1, rowCount));
-            }}
-          />
-          {query ? (
-            <IconButton icon="close" size="xs" label={t('layers.clear_search')} onClick={onClearSearch} />
-          ) : null}
+        {/* AutoCAD-style toolbar strip: the real actions (New Layer, and Restore
+            only while a temporary override exists) on the left, search on the
+            right. No filter/state-manager buttons are drawn because this build
+            has no such behaviour behind them. */}
+        <div className="layers__toolbar">
+          <div className="layers__toolbar-left">
+            {canCreate || form?.kind === 'create' ? (
+              <button
+                type="button"
+                ref={newTriggerRef}
+                className={['layers__tool', form?.kind === 'create' ? 'is-on' : ''].filter(Boolean).join(' ')}
+                aria-label={t('layers.new')}
+                title={t('layers.new')}
+                aria-expanded={form?.kind === 'create' || undefined}
+                onClick={() => { if (form?.kind === 'create') onCancelForm(); else onCreate(); }}
+              >
+                <Icon name="plus" size={14} />
+                <span className="layers__tool-label">{t('layers.new')}</span>
+              </button>
+            ) : null}
+
+            {/* Restore exists only to clear temporary overrides, so it appears
+                exactly while there is one to clear — together with the host's
+                own count. */}
+            {overridden > 0 ? (
+              <div className="layers__override">
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  icon="undo"
+                  iconSize={13}
+                  disabled={busy}
+                  title={t('layers.restore')}
+                  onClick={onRestore}
+                >
+                  {t('layers.restore')}
+                </Button>
+                <span className="layers__override-count">
+                  {t('layers.override_count', { count: overridden })}
+                </span>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="layers__search">
+            <Icon name="search" size={13} />
+            <input
+              ref={searchRef}
+              type="text"
+              className="layers__search-input"
+              value={query}
+              placeholder={t('layers.search_placeholder')}
+              aria-label={t('layers.search_placeholder')}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={event => onQuery(event.target.value)}
+              // Handing the keyboard to the list from the field: one ArrowDown
+              // lands on the first row, so search → flip a layer needs no Tab.
+              onKeyDown={event => {
+                if (event.key !== 'ArrowDown' || rowCount === 0) return;
+                event.preventDefault();
+                onFocusRow(nextFocusIndex(-1, 1, rowCount));
+              }}
+            />
+            {query ? (
+              <IconButton icon="close" size="xs" label={t('layers.clear_search')} onClick={onClearSearch} />
+            ) : null}
+          </div>
         </div>
 
         {/* Create: one field, its rules, then submit/cancel. Nothing here widens
@@ -147,26 +179,6 @@ export function LayersPaletteTools({
                 {t('layers.new')}
               </Button>
             </div>
-          </div>
-        ) : null}
-
-        {/* Restore exists only to clear temporary overrides, so it appears exactly
-            while there is one to clear — together with the host's own count. */}
-        {overridden > 0 ? (
-          <div className="layers__override">
-            <Button
-              variant="ghost"
-              size="xs"
-              icon="undo"
-              disabled={busy}
-              title={t('layers.restore')}
-              onClick={onRestore}
-            >
-              {t('layers.restore')}
-            </Button>
-            <span className="layers__override-count">
-              {t('layers.override_count', { count: overridden })}
-            </span>
           </div>
         ) : null}
       </div>

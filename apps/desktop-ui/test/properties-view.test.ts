@@ -67,6 +67,7 @@ test('an absent or explicitly empty selection has no sections and no count line'
     assert.equal(view.count, 0);
     assert.equal(view.countLabel, null);
     assert.equal(view.mixedHelp, null);
+    assert.equal(view.contextLabel, null);
     assert.deepEqual(view.sections, []);
   }
 });
@@ -192,6 +193,29 @@ test('the multi-selection count line is localized and absent for one object', ()
   const view = propertiesView(selection([row()], { count: 3 }), tEn);
   assert.equal(view.countLabel, en['properties.selected_count'].replace('{count}', '3'));
   assert.equal(propertiesView(selection([row()]), tEn).countLabel, null);
+});
+
+test('the selection context strip names the host type row or falls back, never guessing', () => {
+  // Single selection with a `type` row: its verbatim value.
+  const typed = propertiesView(selection([
+    row({ key: 'type', value: 'AcDbLine', editable: false, kind: 'text', options: [] }),
+    row({ key: 'layer' }),
+  ]), t);
+  assert.equal(typed.count, 1);
+  assert.equal(typed.contextLabel, 'AcDbLine');
+  // No type row, blank value or a mixed row: the panel title, not an invented type.
+  for (const rows of [
+    [row({ key: 'layer' })],
+    [row({ key: 'type', value: '', editable: false, kind: 'text', options: [] })],
+    [row({ key: 'type', value: '   ', editable: false, kind: 'text', options: [] })],
+    [row({ key: 'type', value: null, mixed: true, editable: false, kind: 'text', options: [] })],
+  ]) {
+    assert.equal(propertiesView(selection(rows), t).contextLabel, zh['properties.panel']);
+  }
+  // Multi-selection: the localized count line the summary already uses.
+  const multi = propertiesView(selection([row({ key: 'type', value: 'AcDbLine' })], { count: 3 }), tEn);
+  assert.equal(multi.contextLabel, en['properties.selected_count'].replace('{count}', '3'));
+  assert.equal(multi.contextLabel, multi.countLabel);
 });
 
 test('an unknown row key keeps its raw machine name in both locales', () => {

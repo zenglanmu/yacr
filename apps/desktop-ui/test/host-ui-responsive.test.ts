@@ -100,7 +100,7 @@ test('quick view, workspace panel and quick calc are viewport-bounded and wrap',
   assert.equal(calc.includes('max(${MIN_WINDOW_HEIGHT}'), false, 'no inline max() forces overflow');
 });
 
-test('palette windows keep content inside, scroll the body and use adaptive label columns', async () => {
+test('palette windows keep content inside, scroll the body and use the AutoCAD two-column grid', async () => {
   const css = await readCss();
   const paletteWindow = css.match(/\.palette-window\s*\{([^}]*)\}/);
   assert.ok(paletteWindow);
@@ -114,7 +114,7 @@ test('palette windows keep content inside, scroll the body and use adaptive labe
   assert.ok(body);
   assert.match(body[1], /min-height:\s*0/);
   assert.match(body[1], /overflow:\s*auto/);
-  assert.ok(css.includes('grid-template-columns: clamp(72px, 30%, 148px) minmax(0, 1fr)'));
+  assert.ok(css.includes('grid-template-columns: 42% minmax(0, 1fr)'), 'the properties grid is a flat two-column table');
   assert.ok(css.includes('grid-template-columns: clamp(72px, 32%, 108px) minmax(0, 1fr)'), 'key/value rows adapt too');
   const agent = css.match(/\.agent-float\s*\{([^}]*)\}/);
   assert.ok(agent);

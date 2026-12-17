@@ -4,6 +4,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import './style.css';
+import './properties-palette.css';
+import './layers-palette.css';
 // Compact-layout additions. Loaded after `style.css` so its guarded overrides win
 // on equal specificity; every shared-surface rule is scoped to
 // `:root[data-layout="mobile"]`, so the desktop chrome is untouched. The command

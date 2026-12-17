@@ -345,28 +345,59 @@ button, input, select { font: inherit; color: inherit; }
 .ui-button__trailing { display: inline-flex; opacity: .8; }
 
 /* Title / QAT row -------------------------------------------------------- */
+/* AutoCAD's top row: a distinct application-menu button at the far left, the
+   grouped Quick Access Toolbar beside it, the title/brand, and a quiet cluster
+   of utilities at the right. The row keeps its 30px height and region rect. */
 .titlebar {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 6px;
   height: 30px; padding: 0 8px;
   background: var(--chrome-2);
   border-bottom: 1px solid var(--line);
 }
 .app-mark {
   display: grid; place-items: center;
-  width: 26px; height: 24px; padding: 0;
-  border: 1px solid transparent; border-radius: var(--radius);
+  width: 30px; height: 24px; padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   background: linear-gradient(180deg, var(--brand-from), var(--brand-to));
   color: var(--brand-ink); cursor: pointer;
-  transition: filter var(--t-fast), box-shadow var(--t-fast);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+  transition: filter var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
 }
 .app-mark:hover { filter: brightness(1.12); }
-.app-mark.is-active { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
+.app-mark:active { filter: brightness(.94); }
+.app-mark:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.app-mark.is-active {
+  background: var(--accent-strong); color: var(--on-text);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent);
+}
+/* The QAT is grouped by hairline rules (file actions · history actions ·
+   customize), with tighter padding than the body buttons so it stays a
+   compact utility strip. */
 .qat { display: flex; align-items: center; gap: 1px; }
-.qat__rule { width: 1px; height: 16px; margin: 0 5px; background: var(--line-soft); }
-.titlebar__brand { color: var(--text); font-weight: 600; letter-spacing: .2px; margin-left: 6px; }
+.qat__rule { width: 1px; height: 14px; margin: 0 4px; background: var(--line-soft); opacity: .75; }
+.titlebar__brand {
+  color: var(--text); font-weight: 600; letter-spacing: .2px;
+  margin-left: 3px; white-space: nowrap;
+}
 .titlebar__spacer { flex: 1 1 auto; }
+.titlebar__utilities {
+  display: flex; align-items: center; gap: 3px;
+  min-width: 0;
+}
+.titlebar__utilities > .ui-icon-button { width: 22px; }
+.titlebar__utilities .ui-icon-button { color: var(--text-muted); }
+.titlebar__utilities .ui-icon-button:hover:not(:disabled) { color: var(--text); }
+.titlebar__utilities .ui-icon-button.is-on {
+  background: var(--on); border-color: var(--on); color: var(--on-text);
+}
 .field-inline { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); }
 .field-inline__label { font-size: 11px; }
+.titlebar__language { gap: 4px; margin-left: 3px; }
+.titlebar__language .select {
+  height: 20px; padding: 0 3px; font-size: 11px;
+}
 .select {
   height: 22px; padding: 0 4px;
   background: var(--field); color: var(--text);
@@ -387,15 +418,29 @@ button, input, select { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--line);
 }
 .ribbon-tab {
+  position: relative;
   display: inline-flex; align-items: center; gap: 5px;
   height: 100%; padding: 0 12px;
-  border: 0; border-bottom: 2px solid transparent;
+  border: 0;
   background: transparent; color: var(--text-dim);
   font-size: 11.5px; letter-spacing: .3px; cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  transition: background var(--t-fast), color var(--t-fast);
 }
-.ribbon-tab:hover { background: var(--hover); color: var(--text); }
-.ribbon-tab.is-active { background: var(--chrome); color: var(--text); border-bottom-color: var(--accent); }
+.ribbon-tab:hover:not(.is-active) { background: var(--hover); color: var(--text); }
+.ribbon-tab:active:not(.is-active) { background: var(--pressed); }
+.ribbon-tab:focus-visible { outline: 1px solid var(--focus); outline-offset: -3px; }
+.ribbon-tab:disabled { color: var(--text-disabled); cursor: not-allowed; }
+/* The active tab takes the band's own fill and a thin top accent, and stitches
+   over the strip's bottom hairline so there is no floating gap between the tab
+   and the panel band (AutoCAD's merged tab). */
+.ribbon-tab.is-active {
+  background: var(--chrome); color: var(--text);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.ribbon-tab.is-active::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: var(--chrome); pointer-events: none;
+}
 .ribbon-tab.is-accent { color: var(--accent-text); }
 .ribbon-tab.is-accent.is-active { color: var(--text); }
 .ribbon__tabs-spacer { flex: 1 1 auto; }
@@ -419,13 +464,14 @@ button, input, select { font: inherit; color: inherit; }
    strip is decoration only — it must not become a 1px click target. */
 .ribbon-menubar__item {
   position: relative;
-  height: 100%; padding: 0 11px;
+  height: 100%; padding: 0 12px;
   border: 0; border-radius: 0;
   background: transparent; color: var(--text-dim);
   font-size: 11.5px; letter-spacing: .3px; white-space: nowrap; cursor: pointer;
   transition: background var(--t-fast), color var(--t-fast);
 }
 .ribbon-menubar__item:hover:not([aria-expanded='true']) { background: var(--hover); color: var(--text); }
+.ribbon-menubar__item:active:not([aria-expanded='true']) { background: var(--pressed); color: var(--text); }
 .ribbon-menubar__item[aria-expanded='true'] { background: var(--chrome); color: var(--text); }
 .ribbon-menubar__item[aria-expanded='true']::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
@@ -573,6 +619,7 @@ button, input, select { font: inherit; color: inherit; }
      The variant drop-down is an in-band overlay (see below), so it cannot grow
      this band either. */
   height: var(--ribbon-h); padding: 4px 6px 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
   /* A margin (not padding) is what narrows the scrollport: the strip's clipping
      edge moves inward by the cue's width, so the last visible item ends before
      the cue and nothing is ever painted underneath it. */
@@ -601,7 +648,7 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon__overflow:focus-visible { outline: 1px solid var(--focus); outline-offset: -3px; }
 .ribbon-panel {
   display: flex; flex-direction: column; justify-content: space-between;
-  padding: 0 8px; border-right: 1px solid var(--line-soft);
+  padding: 0 8px; border-right: 1px solid var(--line);
 }
 .ribbon-panel:last-child { border-right: 0; }
 /* The body is the positioning context for the in-band variant popover (no
@@ -618,7 +665,7 @@ button, input, select { font: inherit; color: inherit; }
   grid-auto-flow: column;
   grid-template-rows: repeat(3, minmax(0, auto));
   align-items: center; align-content: center;
-  gap: 1px 2px;
+  gap: 2px 4px;
 }
 /* Two-row panels (`panel.rows === 2` in the model). The standard-view panel uses
    it so its semantic pairs stack as neighbours: top/bottom, front/back and
@@ -634,25 +681,29 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon-panel__item.is-open .ribbon-button { background: var(--pressed); border-color: var(--line-soft); }
 
 .ribbon-button {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  min-width: 58px; padding: 6px 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-width: 60px; padding: 5px 8px 4px;
   border: 1px solid transparent; border-radius: var(--radius);
   background: transparent; color: var(--text); cursor: pointer;
-  transition: background var(--t-fast), border-color var(--t-fast);
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
+/* Large ribbon glyphs are a touch larger than the SVG default so the 92px band
+   reads like AutoCAD's icon-over-label tiles; the label gap stays at 5px. */
+.ribbon-panel__group.is-large .ribbon-button .icon { width: 28px; height: 28px; }
 .ribbon-panel__group.is-small .ribbon-button {
-  flex-direction: row; justify-content: flex-start; gap: 6px;
-  min-width: 0; padding: 2px 7px; color: var(--text-dim);
+  flex-direction: row; justify-content: flex-start; gap: 4px;
+  min-width: 0; padding: 2px 4px; color: var(--text-dim);
 }
 /* Small items use a compact icon (the Button always renders 26px; a small
    item would otherwise be a 26px-tall row and blow the fixed band height). */
 .ribbon-panel__group.is-small .ribbon-button .icon { width: 16px; height: 16px; }
 .ribbon-button:hover:not(:disabled) { background: var(--hover); border-color: var(--line-soft); }
-.ribbon-button:active:not(:disabled) { background: var(--pressed); }
+.ribbon-button:active:not(:disabled) { background: var(--pressed); border-color: var(--line-soft); }
+.ribbon-button:focus-visible { outline: 1px solid var(--focus); outline-offset: -2px; }
 .ribbon-button.is-active { background: var(--pressed); }
 .ribbon-button:disabled { color: var(--text-disabled); cursor: not-allowed; }
 .ribbon-panel__group.is-small .ribbon-button:disabled { color: var(--text-disabled); }
-.ribbon-button__label { font-size: 11px; text-align: center; white-space: nowrap; }
+.ribbon-button__label { font-size: 11px; line-height: 1.3; text-align: center; white-space: nowrap; }
 /* The reference ribbon's small rows are icon-only: the label lives in the
    tooltip and the accessible name (`aria-label`), not in a wide text column.
    Showing every small label is what made one panel 1500px wide at 1600px. */
@@ -663,12 +714,25 @@ button, input, select { font: inherit; color: inherit; }
   border-radius: var(--radius);
 }
 .ribbon-item__caret:hover { background: var(--hover); color: var(--text); }
+.ribbon-item__caret:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+/* AutoCAD's panel title: centered along the bottom of the panel, with the small
+   dialog-launcher arrow pinned to the bottom-right corner. The symmetric side
+   gutter keeps the title centered while preventing overlap with the arrow. */
 .ribbon-panel__title {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  min-height: 18px; padding: 1px 0 3px;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 18px; padding: 1px 18px 3px;
   color: var(--text-muted); font-size: 10.5px; letter-spacing: .4px; white-space: nowrap;
 }
-.ribbon-panel__title .ui-icon-button { color: var(--text-muted); }
+.ribbon-panel__title > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center;
+}
+.ribbon-panel__title .ui-icon-button {
+  position: absolute; right: 0; bottom: 1px;
+  width: 18px; height: 18px;
+  color: var(--text-muted);
+}
+.ribbon-panel__title .ui-icon-button:hover:not(:disabled) { color: var(--text); }
 /* Variant drop-downs are an in-band popover: absolutely positioned inside the
    panel body, so opening one never changes the fixed band height and nothing
    paints below the ribbon (which would be hidden behind the native CAD
@@ -1394,202 +1458,7 @@ button, input, select { font: inherit; color: inherit; }
 .bim__skeleton-chips.is-short { width: 64%; animation-delay: .18s; }
 .bim__skeleton-row { width: 100%; height: 34px; border-radius: var(--radius); animation-delay: .24s; }
 
-/* Properties palette ----------------------------------------------------- */
-/* The inspector is a compact two-column table: a full-bleed section band (one
-   step lighter than the palette body) with the disclosure chevron at its end,
-   then 24px rows whose value is a filled, bordered well spanning the value
-   column. The body owns no padding, so every band runs edge to edge and only
-   the cells are inset — the same construction the layers list uses, which is
-   what makes the two palettes read as one product. Surfaces come from the
-   shared tokens (`--chrome-2`, `--well`, `--row-hover`, `--line-soft`,
-   `--focus`); nothing here changes the window width or the CAD partition rect. */
-.properties .palette__head { border-bottom: 1px solid var(--line); }
-.properties__body { padding: 0; }
-/* The no-selection state is one full-width band under the title bar rather than
-   a sentence floating in the body: it takes the same slot a selection's summary
-   does, so the panel does not change shape between the two states. */
-.properties__empty {
-  margin: 0; padding: 5px 10px;
-  background: var(--chrome-2);
-  border-bottom: 1px solid var(--line);
-  color: var(--text-dim);
-  font-size: 11.5px;
-}
-/* A multi-selection keeps that slot: the count, then the sentence saying one
-   write reaches every selected object. */
-.properties__multi {
-  display: flex; flex-direction: column; gap: 2px;
-  margin: 0; padding: 5px 10px;
-  background: var(--chrome-2);
-  border-bottom: 1px solid var(--line);
-}
-.properties__count { margin: 0; color: var(--text); font-size: 11.5px; font-weight: 600; }
-.properties__groups { display: flex; flex-direction: column; }
-.properties__group { display: flex; flex-direction: column; }
-/* Sections are separated by one hairline, never two: the palette header already
-   draws the line above the first section, and a band's own bottom edge separates
-   it from its rows. */
-.properties__group + .properties__group { border-top: 1px solid var(--line); }
-/* The section band is the disclosure button itself: the whole strip is the hit
-   area and the chevron is its affordance, not a second control. */
-.properties__group-title {
-  margin: 0;
-  background: var(--chrome-2);
-  border-bottom: 1px solid var(--line);
-  font-size: 11px; font-weight: 600; letter-spacing: .2px;
-}
-.properties__group-toggle {
-  display: flex; align-items: center; gap: 6px;
-  width: 100%; height: 22px; padding: 0 8px;
-  background: transparent; border: 0;
-  color: var(--text-dim); font: inherit; letter-spacing: inherit; text-align: left;
-  cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast);
-}
-.properties__group-toggle:hover { background: var(--hover); color: var(--text); }
-.properties__group-toggle:focus-visible { outline-offset: -2px; }
-.properties__group-label {
-  flex: 1 1 auto; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.properties__group-chevron { flex: none; color: var(--text-muted); }
-.properties__group-toggle:hover .properties__group-chevron { color: var(--text); }
-.properties__rows { display: flex; flex-direction: column; margin: 0; }
-/* One 24px row per property: a dim label column and the value well. The label
-   never wraps (a wrapped label would break the row rhythm), so it ellipses and
-   keeps the host's machine key in its tooltip. */
-.properties__row {
-  display: grid; grid-template-columns: clamp(72px, 30%, 148px) minmax(0, 1fr);
-  align-items: center; gap: 0 10px;
-  min-height: 24px; padding: 1px 8px;
-  font-family: var(--font-mono); font-size: 11px;
-  transition: background var(--t-fast);
-}
-.properties__row.is-editable:hover { background: var(--row-hover); }
-.properties__row dt {
-  min-width: 0; color: var(--text-muted);
-  font-family: var(--font-ui); font-size: 11px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.properties__row dt label { cursor: text; }
-.properties__row dd { display: flex; flex-direction: column; gap: 2px; margin: 0; min-width: 0; }
-/* One well per value, whichever editor is inside it: a real field fills it and
-   a read-only row draws the same well around its static text, so the value
-   column reads as one grid instead of a mix of surfaces. */
-.properties__readonly,
-.properties__input,
-.properties__select {
-  width: 100%; min-width: 0; min-height: 20px; padding: 1px 6px;
-  background: var(--well); color: var(--text);
-  border: 1px solid var(--line-soft); border-radius: var(--radius);
-  font-family: var(--font-mono); font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
-}
-.properties__readonly { display: block; color: var(--text-dim); line-height: 16px; overflow-wrap: anywhere; }
-.properties__readonly.is-mixed { color: var(--text-muted); font-style: italic; }
-.properties__input { height: 20px; padding: 0 6px; }
-.properties__input:hover:not(:disabled) { background: var(--well-hi); border-color: var(--text-muted); }
-.properties__input:focus-visible {
-  outline: none; border-color: var(--focus); background: var(--well-hi);
-  box-shadow: 0 0 0 1px var(--focus);
-}
-.properties__input::placeholder { color: var(--text-muted); opacity: 1; font-style: italic; }
-/* A queued write steps the field down to the neutral field surface and the
-   disabled text token: the value is still the last one typed, but the cell is
-   momentarily inert. */
-.properties__input:disabled { background: var(--field); color: var(--text-disabled); opacity: .65; cursor: progress; }
-.properties__select { height: 20px; padding: 0 2px 0 4px; }
-.properties__select:hover:not(:disabled) { border-color: var(--text-muted); }
-.properties__select:focus-visible {
-  outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus);
-}
-.properties__select:disabled { background: var(--field); color: var(--text-disabled); opacity: .65; cursor: progress; }
-/* The colour row's chooser swatch matches the well's height, so the cell reads
-   as one control instead of a field with a loose square beside it. */
-.properties .color-field { gap: 4px; }
-.properties .color-field__trigger { width: 20px; height: 20px; }
-.properties__row-error {
-  margin: 0; color: var(--danger); font-family: var(--font-ui);
-  font-size: 10.5px; line-height: 1.35; overflow-wrap: anywhere;
-}
-.properties__hint { margin: 0; color: var(--text-muted); font-size: 10.5px; line-height: 1.35; }
-.properties__mixed { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
-/* The text-content editor is its own block under the sections. It owns its inner
-   layout inline, so this is only the inset the sections get from their own
-   padding — the body itself stays edge to edge for the bands. */
-.properties__text { padding: 0 8px 8px; }
-
-/* Vendor properties palette --------------------------------------------- */
-/* The Tianzheng/plugin inspector (ADR 0028 D4) is the same window surface and
-   the same row skeleton as the default palette; only the vendor identity and the
-   read-only footer are new. The badge is the one accent: it marks the panel as
-   plugin-provided so a plain value never reads as a disabled editor. Rows keep
-   the palette's label/value grid and add no hover, border or input. */
-.plugin-properties__title { flex: 1 1 auto; min-width: 0; }
-.plugin-properties__kind {
-  min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: var(--font-mono); font-size: 12px; letter-spacing: .2px;
-}
-.plugin-properties__badge {
-  flex: 0 0 auto;
-  max-width: 46%;
-  margin-left: auto;
-  padding: 1px 6px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  border: 1px solid var(--accent-strong); border-radius: 999px;
-  color: var(--accent-text);
-  font-family: var(--font-ui); font-size: 9.5px; font-weight: 600;
-  letter-spacing: .4px; text-transform: uppercase;
-}
-/* Provenance strip: the source handle as one field well with the references
-   cards' left rule. It wraps rather than widening the window; the handle is
-   machine text and keeps the mono face. */
-.plugin-properties__source {
-  display: flex; flex-direction: column; gap: 3px;
-  margin: 0 0 10px; padding: 5px 8px;
-  background: var(--field);
-  border: 1px solid var(--line-soft);
-  border-left: 3px solid var(--accent-strong);
-  border-radius: var(--radius);
-}
-.plugin-properties__handle {
-  margin: 0; color: var(--text-muted);
-  font-family: var(--font-mono); font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-/* A read-only row may hold a sentence (text content), so that row's label sits
-   on the first line instead of drifting to the vertical centre of a tall value;
-   ordinary one-line rows keep the palette's centred alignment. */
-.plugin-properties__row { padding-top: 3px; padding-bottom: 3px; }
-.plugin-properties__row.is-text { align-items: start; }
-.plugin-properties__row.is-text dt { padding-top: 2px; }
-.plugin-properties__value { font-variant-numeric: tabular-nums; white-space: pre-wrap; }
-/* Text content is prose, not a machine token: the UI face and a little more
-   leading keep a long string readable; it still wraps inside the value column. */
-.plugin-properties__row.is-text .plugin-properties__value {
-  color: var(--text);
-  font-family: var(--font-ui); font-size: 11.5px; line-height: 1.45;
-}
-/* The footer is pinned under the scrolling body, like a dialog's action row, so
-   the two actions stay reachable however long the plugin's panel is. */
-.plugin-properties__footer {
-  flex: 0 0 auto;
-  display: flex; align-items: center; gap: 6px;
-  padding: 7px 10px;
-  background: var(--chrome-2);
-  border-top: 1px solid var(--line);
-}
-.plugin-properties__footer .ui-button { min-width: 0; }
-/* The action that changes what the window shows keeps the free width; Close is a
-   fixed, short neighbour, so the longer English label is not the first thing
-   truncated in a 300px window. */
-.plugin-properties__footer .ui-button:first-child { flex: 1 1 auto; justify-content: center; }
-.plugin-properties__footer .ui-button:last-child { flex: 0 0 auto; }
-.plugin-properties__footer .ui-button__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
+/* @yacr-import properties-palette.css */
 /* Full-workspace welcome page. It owns the whole partition (below the chrome)
    with one centred measure: the lead/actions on the left, recovery and recent
    lists on the right, stacking to one column on narrow layouts. */
@@ -1634,277 +1503,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .start-panel__empty p { margin: 0; }
 .start-panel__note { font-size: 11px; color: var(--text-muted); }
-/* Layers palette --------------------------------------------------------- */
-/* A list built for the palette window: a search strip, an optional restore
- * strip, then a sticky column band over one row per layer. A row is a 24px
- * four-column grid (eye, color dot, name, marks) and grows a second line only
- * when it has something to explain — the drawing's own hidden flag, or the
- * details line the dot/chevron opens. Rows are zebra-striped and run edge to
- * edge (the body owns no padding), the same construction the properties palette
- * uses; the column band and the section bands there both come from
- * `--chrome-2`, so the two windows share one header treatment. Every surface
- * reuses the shared tokens (`--stripe`, `--row-hover`, `--well`, `--line-soft`,
- * `--focus`, `--accent-*`); the per-row color is the drawing's stored layer
- * color (`row.color.rgb`), or the name-derived muted marker when the host
- * reported none (see `layer-attributes.ts`), which never claims to be the
- * layer's color. */
-.layers .palette__head { border-bottom: 1px solid var(--line); }
-.layers__tools {
-  flex: 0 0 auto;
-  display: flex; flex-direction: column; gap: 4px;
-  min-width: 0;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
-}
-.layers__search {
-  display: flex; align-items: center; gap: 5px;
-  height: 22px; padding: 0 3px 0 6px;
-  background: var(--well); color: var(--text-muted);
-  border: 1px solid var(--line-soft); border-radius: var(--radius);
-  transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
-}
-.layers__search:hover { border-color: var(--text-muted); }
-.layers__search:focus-within {
-  border-color: var(--focus); background: var(--well-hi);
-  box-shadow: 0 0 0 1px var(--focus);
-}
-.layers__search-input {
-  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0;
-  background: transparent; border: 0; color: var(--text);
-  font-family: var(--font-mono); font-size: 11px;
-}
-.layers__search-input:focus-visible { outline: none; }
-.layers__search-input::placeholder { color: var(--text-muted); opacity: 1; }
-.layers__override { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.layers__override-count { color: var(--text-muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-/* The body owns no padding: rows and the column band run edge to edge, so the
-   zebra stripes read as one table instead of a column of cards. */
-.layers__body { padding: 0; }
-.layers__body > .palette__empty { margin: 0; padding: 8px 10px; }
-.layers__error {
-  margin: 0; padding: 4px 10px;
-  background: var(--field);
-  border-left: 2px solid var(--danger);
-  border-bottom: 1px solid var(--line);
-  color: var(--danger); font-family: var(--font-ui); font-size: 10.5px;
-  line-height: 1.35; overflow-wrap: anywhere;
-}
-.layers__skeleton { display: flex; flex-direction: column; gap: 9px; padding: 8px 10px; }
-.layers__skeleton span {
-  display: block; height: 9px; border-radius: 999px;
-  background: var(--field);
-  animation: layers-pulse 1.15s ease-in-out infinite;
-}
-.layers__skeleton span:nth-child(1) { width: 68%; }
-.layers__skeleton span:nth-child(2) { width: 86%; animation-delay: .12s; }
-.layers__skeleton span:nth-child(3) { width: 57%; animation-delay: .24s; }
-@keyframes layers-pulse { 0%, 100% { opacity: .42; } 50% { opacity: .88; } }
-/* The column band labels the two columns a user scans: the visibility toggle at
-   the left and the name. It is sticky inside the palette body, so the labels
-   stay put while the list scrolls under them, and its grid is the row grid (the
-   marks column is the row's trailing `auto`, which the band does not need). */
-.layers__columns {
-  position: sticky; top: 0; z-index: 1;
-  display: grid; grid-template-columns: 20px 7px minmax(0, 1fr);
-  align-items: center; gap: 6px;
-  height: 22px; padding: 0 4px;
-  background: var(--chrome-2);
-  border-bottom: 1px solid var(--line);
-  color: var(--text-muted);
-  font-family: var(--font-ui); font-size: 10.5px; letter-spacing: .3px;
-  user-select: none;
-}
-.layers__column { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.layers__column--visibility { grid-column: 1; text-align: center; }
-.layers__column--name { grid-column: 3; }
-.layers__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.layers__row {
-  display: grid;
-  grid-template-columns: 20px 7px minmax(0, 1fr) auto;
-  align-items: center; gap: 6px;
-  min-height: 24px; padding: 0 4px 0 2px;
-  border-left: 2px solid transparent;
-  font-family: var(--font-mono); font-size: 11.5px;
-  transition: background var(--t-fast);
-}
-/* Zebra stripes: every other row is one step lighter, so a dense list scans
-   without a rule per row. Declared before the state fills below, which win. */
-.layers__row:nth-child(even) { background: var(--stripe); }
-.layers__row:hover { background: var(--row-hover); }
-.layers__row:focus-within { background: var(--pressed); }
-/* The current layer is marked by the accent edge plus the chip in the marks
- * column; no fill of its own, so a hovered current row still reads as hovered. */
-.layers__row.is-current { border-left-color: var(--accent); }
-.layers__row.is-current .layers__name { color: var(--text); font-weight: 600; }
-/* Hidden layers are de-emphasised, not unreadable: muted (not disabled) text and
- * a dimmed dot, with the name still at the same size so the list scans evenly. */
-.layers__row.is-hidden .layers__name { color: var(--text-muted); }
-.layers__row.is-hidden .layers__swatch { opacity: .35; }
-.layers__eye {
-  display: grid; place-items: center;
-  width: 20px; height: 20px; padding: 0;
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius);
-  color: var(--text-dim); cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast);
-}
-.layers__eye.is-off { color: var(--text-muted); }
-.layers__eye:hover { background: var(--field); color: var(--text); }
-/* A mutation is in flight: the row's controls read as unavailable without being
- * disabled (a disabled button would drop the keyboard focus mid-list, and the
- * store refuses the second call locally anyway). */
-.layers.is-busy .layers__eye,
-.layers.is-busy .layers__marks,
-.layers.is-busy .layers__details { opacity: .6; }
-.layers.is-busy .layers__eye { cursor: progress; }
-.layers.is-busy .layers__eye:hover { background: transparent; }
-/* The row's color dot is a control: it opens the details line, where the color
- * picker is. The dot keeps its 7px size and its grid column, and a transparent
- * pseudo-element widens the *pointer* target to ~15px without touching the layout
- * — no cell is re-measured and nothing overlaps the eye button's own hit area. */
-.layers__swatch {
-  position: relative;
-  width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; cursor: pointer;
-  box-shadow: 0 0 0 1px var(--line);
-  transition: box-shadow var(--t-fast), opacity var(--t-fast);
-}
-.layers__swatch::after { content: ''; position: absolute; inset: -4px; border-radius: 999px; }
-.layers__swatch:hover { box-shadow: 0 0 0 1px var(--text-muted); }
-.layers__swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* The name-derived marker (`layerSwatch().fromColor === false`): dimmer than a
- * real color, so a hash never reads as the drawing's own layer color. Its
- * accessible name says the same thing in words. */
-.layers__swatch.is-tone { opacity: .65; }
-.layers__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
-.layers__marks { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 3px; min-width: 0; max-width: 48%; }
-.layers__chip {
-  padding: 0 4px; border: 1px solid var(--line-soft); border-radius: 999px;
-  color: var(--text-muted); font-family: var(--font-ui); font-size: 9.5px;
-  letter-spacing: .3px; line-height: 14px; white-space: nowrap;
-}
-.layers__chip.is-current { border-color: var(--accent-strong); color: var(--accent-text); }
-/* Dashed, because the override is provisional: restoring the drawing clears it. */
-.layers__chip.is-temp { border-style: dashed; }
-/* A chip that is also a control: the same mark, with a pointer and an engaged
- * state. `aria-pressed` is the state — the fill only makes it visible, so the
- * chip never claims a state the row does not carry. */
-.layers__chip--action {
-  background: transparent; cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
-}
-.layers__chip--action:hover { color: var(--text); border-color: var(--text-muted); }
-.layers__chip--action[aria-pressed='true'] {
-  background: var(--pressed); color: var(--text); border-color: var(--text-muted);
-}
-.layers__note {
-  grid-column: 3 / -1;
-  color: var(--text-muted); font-family: var(--font-ui); font-size: 10px;
-  line-height: 1.3;
-}
-/* The details line ------------------------------------------------------- */
-/* Opened from the dot or the chevron and rendered only while it is open, so a
- * resting row is exactly the 24px row it always was. It spans the row's grid the
- * way the delete confirm does (a block of controls under the row's own line), so
- * the four chip toggles, the color control and the three attributes get the full
- * window width instead of the note line's narrower `3 / -1` column. */
-.layers__details {
-  grid-column: 1 / -1;
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 2px 0 3px;
-  animation: rise var(--t-fast) both;
-}
-.layers__details-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/* The close button sits at the far end of the head, so it stays put whatever the
- * layer's hex/index text is. */
-.layers__details-head .ui-icon-button { margin-left: auto; }
-/* The colour cell of the details line is the shared `.color-field` trigger (see
- * the chooser block at the end of this file): one control for both palettes, so
- * the window needs no third colour surface of its own. */
-.layers__flags { display: flex; flex-wrap: wrap; gap: 3px; }
-/* The read-only secondaries: the mono scale the rows already use, verbatim values
- * (no unit conversion), labels on the UI scale so a value never reads as a name. */
-.layers__attrs {
-  display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0;
-  font-family: var(--font-mono); font-size: 10px; line-height: 1.3;
-}
-.layers__attr { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
-.layers__attr-label {
-  flex: none; color: var(--text-muted);
-  font-family: var(--font-ui); font-size: 9.5px; letter-spacing: .3px;
-}
-.layers__attr-value { min-width: 0; color: var(--text-dim); overflow-wrap: anywhere; }
-/* Row actions (rename / delete) ----------------------------------------- */
-/* Two more controls per row would make a 300px window read as a toolbar per line,
- * so they are revealed by hover and by `:focus-within` — the same two triggers a
- * pointer and the keyboard already use — and their space is reserved at all times
- * (`opacity`, never `display`), so opening the pencil never moves the name. An
- * `.is-editing` row keeps them showing, because that row's own form is what they
- * open. */
-.layers__actions {
-  display: inline-flex; align-items: center; gap: 1px;
-  opacity: 0;
-  transition: opacity var(--t-fast);
-}
-.layers__row:hover .layers__actions,
-.layers__row:focus-within .layers__actions,
-.layers__row.is-editing .layers__actions { opacity: 1; }
-/* The row whose form is open: the pressed surface the rest of the chrome uses for
- * "this is the thing you are working on", while the chips stay exactly as they
- * were so the row keeps its current/override identity. */
-.layers__row.is-editing { background: var(--pressed); }
-.layers__row.is-editing:hover { background: var(--pressed); }
-/* Inline rename: the field replaces the name cell (same grid column, same line
- * height as the name it hides) and focuses into the shared field ring, so the row
- * keeps its height and nothing below it moves. */
-.layers__rename {
-  width: 100%; min-width: 0; height: 20px; padding: 0 4px;
-  background: var(--field); color: var(--text);
-  border: 1px solid var(--line-soft); border-radius: var(--radius);
-  font-family: var(--font-mono); font-size: 11.5px;
-  transition: border-color var(--t-fast), box-shadow var(--t-fast);
-}
-.layers__rename:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
-.layers__rename[aria-invalid='true'] { border-color: var(--danger); }
-/* The delete confirm: a note plus Cancel/Delete, spanning the row's own grid. */
-.layers__confirm { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; padding: 1px 0 0; }
-.layers__confirm-text {
-  margin: 0; color: var(--text); font-family: var(--font-ui);
-  font-size: 10.5px; line-height: 1.35; overflow-wrap: anywhere;
-}
-/* Destructive, in the chrome's own danger token — not the accent a `solid`
- * button carries, because this is the one press in the panel that removes
- * something. */
-.ui-button.layers__danger { color: var(--danger); }
-.ui-button.layers__danger:hover:not(:disabled) { color: var(--danger); background: var(--hover); }
-/* Header action group + the create form -------------------------------- */
-.layers__head-actions { display: inline-flex; align-items: center; gap: 1px; }
-/* One field, its rules and its two buttons, in the tools strip: the same padding
- * and gap scale as the search row above it, so opening the form only makes the
- * strip taller (never wider, never a re-measured row). `rise` is the shared
- * "something appeared here" motion the completions list uses. */
-.layers__new { display: flex; flex-direction: column; gap: 4px; animation: rise var(--t-fast) both; }
-.layers__field {
-  display: flex; align-items: center; gap: 6px;
-  height: 22px; padding: 0 6px;
-  background: var(--field); color: var(--text-muted);
-  border: 1px solid var(--line-soft); border-radius: var(--radius);
-  transition: border-color var(--t-fast), box-shadow var(--t-fast);
-}
-.layers__field:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
-.layers__field-label { flex: none; color: var(--text-muted); font-family: var(--font-ui); font-size: 11px; white-space: nowrap; }
-.layers__field-input {
-  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0;
-  background: transparent; border: 0; color: var(--text);
-  font-family: var(--font-mono); font-size: 11px;
-}
-.layers__field-input:focus-visible { outline: none; }
-.layers__field-input::placeholder { color: var(--text-muted); opacity: 1; }
-.layers__hint {
-  margin: 0; color: var(--text-muted); font-family: var(--font-ui);
-  font-size: 10px; line-height: 1.35; overflow-wrap: anywhere;
-}
-.layers__form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-
+/* @yacr-import layers-palette.css */
 /* Navigation dock -------------------------------------------------------- */
 /* A floating dock at the right edge of `.workspace`. Top to bottom: the head
    (the compact theme switch, then the one collapse/expand control directly under
@@ -2097,18 +1696,28 @@ button, input, select { font: inherit; color: inherit; }
 }
 .layouttabs__list::-webkit-scrollbar { height: 3px; }
 .layouttabs__list::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--line-soft); }
+/* AutoCAD's Model/Layout tabs: a low strip of raised tabs, the active one taking
+   the chrome fill with a thin top accent and an open bottom edge so it reads as
+   connected to the drawing above. The Model tab (always first in the model
+   projection) is slightly heavier, as in the reference. */
 .layout-tab {
   display: inline-flex; align-items: center; gap: 5px;
   flex: 0 0 auto; max-width: 220px;
-  height: 21px; padding: 0 10px;
-  border: 1px solid transparent; border-radius: var(--radius);
+  height: 22px; padding: 0 12px;
+  border: 1px solid transparent; border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: transparent; color: var(--text-dim); cursor: pointer;
+  font-size: 11.5px;
   transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
-.layout-tab:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.layout-tab:first-child { font-weight: 600; letter-spacing: .2px; }
+.layout-tab:hover:not(:disabled):not(.is-active) { background: var(--hover); color: var(--text); }
+.layout-tab:active:not(:disabled) { background: var(--pressed); }
+.layout-tab:focus-visible { outline: 1px solid var(--focus); outline-offset: -2px; }
 .layout-tab.is-active {
   background: var(--chrome); color: var(--text); border-color: var(--line-soft);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  border-bottom-color: transparent;
+  box-shadow: inset 0 2px 0 var(--accent);
 }
 .layout-tab.is-unsupported { border-style: dashed; }
 .layout-tab.is-disabled { color: var(--text-disabled); cursor: not-allowed; }
@@ -2120,6 +1729,7 @@ button, input, select { font: inherit; color: inherit; }
   display: flex; flex-direction: column;
   padding: 4px 8px 5px;
   background: var(--chrome-2); border-top: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
 }
 /* The region is the containing block for **both** overlays: the suggestion list
    and the history popup. Neither is a row of the region, so opening a list or the
@@ -2130,13 +1740,19 @@ button, input, select { font: inherit; color: inherit; }
    portalled to `body` at 50–60, so they still win, and the ribbon's own popovers
    live inside the band, which these cannot reach. */
 .region--cmdline { position: relative; z-index: 30; }
-.commandline__row { display: flex; align-items: center; gap: 7px; }
-.commandline__prompt { color: var(--accent-text); }
+.commandline__row { display: flex; align-items: center; gap: 6px; }
+.commandline__prompt { color: var(--accent-text); flex: none; }
 .commandline__input {
-  flex: 1 1 auto; min-width: 80px; height: 24px; padding: 0 9px;
+  flex: 1 1 auto; min-width: 80px; height: 26px; padding: 0 10px;
   background: var(--field); color: var(--text);
   border: 1px solid var(--line-soft); border-radius: var(--radius);
   font-family: var(--font-mono); font-size: 12px;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.commandline__input:hover:not(:disabled) { border-color: var(--text-muted); }
+.commandline__input:focus-visible {
+  outline: none; border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .commandline__input::placeholder { color: var(--text-muted); opacity: 1; }
 .commandline__input:disabled { color: var(--text-disabled); }
@@ -2416,13 +2032,22 @@ button, input, select { font: inherit; color: inherit; }
      is clipped at the bar's edge instead of over the drawing. */
   overflow: hidden;
 }
-/* The coordinate readout. It sits to the right of the drafting chips (the bar's
-   fixed left anchor), so a longer number can never move or ellipsize a chip. Its
-   text cell is held open at the width of `-1648.4055, 1233.9562` with tabular
-   digits, so the tool chip beside it does not jitter while the pointer moves; a
-   larger coordinate — or the `X, Y, Z` form — widens the cell up to 30ch instead
-   of dropping digits, and only past that does it ellipsize. */
-.statusbar__coords { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; color: var(--text-dim); }
+/* The coordinate readout. It sits in the bar's left cluster right after the
+   state word (AutoCAD keeps the coordinate display at the far left), in its own
+   recessed well so it reads as a live readout rather than another chip. Its text
+   cell is held open at the width of `-1648.4055, 1233.9562` with tabular digits,
+   so the drafting chips beside it do not jitter while the pointer moves; a larger
+   coordinate — or the `X, Y, Z` form — widens the cell up to 30ch instead of
+   dropping digits, and only past that does it ellipsize. */
+.statusbar__coords {
+  display: inline-flex; align-items: center; gap: 5px;
+  flex: 0 0 auto;
+  height: 20px; padding: 0 6px;
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text-dim);
+}
+.statusbar__coords .icon { color: var(--accent-text); }
 .statusbar__coords .mono {
   flex: 0 0 auto;
   min-width: 22ch;
@@ -2430,6 +2055,7 @@ button, input, select { font: inherit; color: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 /* The active tool's parameter rows. HATCH alone owns ten of them now (four make
@@ -2464,12 +2090,12 @@ button, input, select { font: inherit; color: inherit; }
    shrunk under its own label, or clipped away while a status word could have
    shortened instead. A bar that is still over-subscribed clips at its own edge
    instead of over the drawing.
-   The state word and the drafting group are the bar's *left* anchor: coordinates,
-   state text, the tool chip or the parameter strip changing width can only push
-   the items to their right. The state word is a deliberately fixed cell — it
-   holds the widest catalog label it can show (the import phases: 18ch fits
-   "Resolving block states" in the UI font) and ellipsizes past that — so a longer
-   state never nudges the drafting chips either. */
+   The state word is the fixed leftmost cell and the coordinate readout follows it
+   in the same left cluster in a bounded tabular well (AutoCAD's far-left
+   coordinate display); the drafting chips follow. The state word is a
+   deliberately fixed cell — it holds the widest catalog label it can show (the
+   import phases: 18ch fits "Resolving block states" in the UI font) and
+   ellipsizes past that — so a longer state never nudges the readout or chips. */
 .statusbar__state {
   flex: 0 1 auto;
   width: 18ch;
@@ -2508,6 +2134,10 @@ button, input, select { font: inherit; color: inherit; }
    stays in the chip's `title`, so hover still reads it. */
 .statusbar__tool { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; max-width: 40ch; white-space: nowrap; }
 .statusbar__group { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+.statusbar__group--end {
+  padding-left: 8px; margin-left: 2px;
+  border-left: 1px solid var(--line-soft);
+}
 .statusbar__spacer { flex: 1 1 auto; }
 .statusbar__error {
   display: inline-flex; align-items: center; gap: 5px;
@@ -2554,7 +2184,11 @@ button, input, select { font: inherit; color: inherit; }
   transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
 .status-toggle:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.status-toggle:active:not(:disabled) { background: var(--pressed); color: var(--text); }
+.status-toggle:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .status-toggle.is-on { background: var(--on); border-color: var(--on); color: var(--on-text); }
+.status-toggle.is-on:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-text); }
+.status-toggle.is-on:active:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-text); }
 .status-toggle.is-disabled, .status-toggle:disabled { color: var(--text-disabled); cursor: not-allowed; }
 /* Active-tool parameter stepper: the same chip surface as .status-toggle, with
    an inline label, a live value and two square step buttons. Present only for a

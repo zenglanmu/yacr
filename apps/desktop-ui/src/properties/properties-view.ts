@@ -83,6 +83,13 @@ export interface PropertiesView {
   readonly count: number;
   readonly countLabel: string | null;
   readonly mixedHelp: string | null;
+  /**
+   * The top selection strip's text: the single selection's `type` row when the
+   * host sent one, the localized count for a multi-selection, and `null` for the
+   * empty state (the palette renders its own `properties.empty` there). It is
+   * never an invented entity type.
+   */
+  readonly contextLabel: string | null;
   readonly sections: PropertySection[];
 }
 
@@ -165,6 +172,22 @@ export function propertyRowView(
 }
 
 /**
+ * The single-selection strip label: the host's `type` row verbatim when it has
+ * one, otherwise the panel title. An unknown/blank/mixed type never becomes a
+ * guessed entity class.
+ */
+function singleContextLabel(
+  rows: readonly SelectionPropertyRow[],
+  t: Translator,
+): string {
+  for (const row of rows) {
+    if (row.key !== 'type' || row.mixed === true) continue;
+    if (typeof row.value === 'string' && row.value.trim().length > 0) return row.value;
+  }
+  return t('properties.panel');
+}
+
+/**
  * The whole palette view.
  *
  * `empty` is the explicit no-selection state. For `count >= 1` the same grouped
@@ -182,6 +205,7 @@ export function propertiesView(
       count: 0,
       countLabel: null,
       mixedHelp: null,
+      contextLabel: null,
       sections: [],
     };
   }
@@ -189,6 +213,7 @@ export function propertiesView(
   const mixedHelp = multiple
     ? t('properties.edit.mixed_help', { count: selection.count })
     : null;
+  const countLabel = multiple ? t('properties.selected_count', { count: selection.count }) : null;
   const sections = groupPropertyRows(selection.rows).map(({ group, rows }) => ({
     group,
     label: propertyGroupLabel(t, group),
@@ -197,8 +222,9 @@ export function propertiesView(
   return {
     kind: multiple ? 'multi' : 'single',
     count: selection.count,
-    countLabel: multiple ? t('properties.selected_count', { count: selection.count }) : null,
+    countLabel,
     mixedHelp,
+    contextLabel: multiple ? countLabel : singleContextLabel(selection.rows, t),
     sections,
   };
 }

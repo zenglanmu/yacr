@@ -33,7 +33,7 @@ import { nextFocusIndex } from '../src/layers/layers.ts';
 import { PROPERTY_ERRORS, propertyCommit, validatePropertyValue } from '../src/properties/properties.ts';
 import { colorPayload } from '../src/layers/layer-attributes.ts';
 import { createTranslator } from '../src/i18n.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readCss, readModule } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -340,7 +340,7 @@ test('the chooser paints no invented colour and shows no invented label', async 
   assert.equal(symbolLabelKey('ByBlock'), 'color.symbol.byblock');
   assert.equal(symbolLabelKey('BySomething'), null);
   // The marker itself is a hatch, not a chosen colour.
-  const css = await readModule('style.css');
+  const css = await readCss();
   assert.ok(css.includes('.color-field__trigger.is-symbolic'));
   assert.ok(css.includes('repeating-linear-gradient'));
 });
@@ -389,7 +389,7 @@ test('the new modules carry no hardcoded CJK and no direct IPC', async () => {
 // --- styles -------------------------------------------------------------
 
 test('the popover reuses the chrome surface and is never clipped by the dock', async () => {
-  const css = await readModule('style.css');
+  const css = await readCss();
   const start = css.indexOf('/* Color chooser');
   assert.ok(start > 0, 'the chooser has its own block');
   const block = css.slice(start);

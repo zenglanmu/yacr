@@ -316,6 +316,14 @@ const P = {
   // never changes the glyph's size or shifts the name next to it.
   eye: <><path d="M2.6 12S6 6.2 12 6.2 21.4 12 21.4 12 18 17.8 12 17.8 2.6 12 2.6 12z" /><circle cx="12" cy="12" r="2.6" /></>,
   eyeOff: <><path d="M2.6 12S6 6.2 12 6.2 21.4 12 21.4 12 18 17.8 12 17.8 2.6 12 2.6 12z" opacity=".5" /><path d="M4.2 4.2 19.8 19.8" /></>,
+  // Layer status table (Layers palette): a lightbulb for the On column, a
+  // snowflake/sun for Freeze, a padlock for Lock. Each pair uses the same
+  // outline so toggling a layer never changes the glyph's optical box.
+  lightbulb: <><path d="M9 17.5h6" /><path d="M10 20.5h4" /><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z" /></>,
+  lightbulbOff: <><path d="M9 17.5h6" /><path d="M10 20.5h4" /><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z" opacity=".45" /><path d="M4.2 4.2 19.8 19.8" /></>,
+  snowflake: <><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8" /><path d="M9.5 4.2 12 6.5l2.5-2.3M9.5 19.8 12 17.5l2.5 2.3" /><path d="M4.4 9.8 7.3 11.3 6 14.4M17 9.8l-2.9 1.5L15.3 14.4" /></>,
+  lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></>,
+  unlock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.7-1.4" /></>,
   // Layer row actions (Layers palette). The pencil is the conventional "edit the
   // name I am looking at" mark: a sheared body with a nib at the lower left and a
   // ferrule band across it (the band runs perpendicular to the body, so the

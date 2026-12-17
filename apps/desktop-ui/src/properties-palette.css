@@ -1,0 +1,267 @@
+/* Properties palette ----------------------------------------------------- */
+/* AutoCAD-style inspector: a pinned selection-context strip under the title
+   bar, then a flat two-column property grid. A full-bleed section band (one
+   step lighter than the palette body) is itself the disclosure, and each row is
+   a compact table line — muted label cell with a right hairline, value cell
+   whose editor stays borderless until hovered or focused. The body owns no
+   padding, so bands run edge to edge and only the cells are inset. Surfaces
+   come from the shared tokens (`--chrome-2`, `--chrome-3`, `--stripe`,
+   `--row-hover`, `--well`, `--line`, `--line-soft`, `--focus`, `--field`);
+   nothing here changes the window width or the CAD partition rect. */
+.properties .palette__head { border-bottom: 1px solid var(--line); }
+.properties__body { padding: 0; }
+/* Selection context strip: a read-only combo-like display, not a control. It is
+   an `<output>` outside the scrolling body, so the current object stays visible
+   while the grid scrolls; no pointer cursor, hover or chevron pretends it opens
+   a dropdown. */
+.properties__context {
+  display: flex; align-items: center; gap: 6px;
+  flex: 0 0 auto; min-width: 0;
+  margin: 0; padding: 0 8px;
+  height: 24px;
+  background: var(--field);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-family: var(--font-mono); font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  cursor: default;
+}
+.properties__context-icon { flex: none; color: var(--text-muted); }
+.properties__context-label {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.properties__context.is-empty .properties__context-label { color: var(--text-dim); }
+.properties__context.is-multi .properties__context-label { color: var(--text); font-weight: 600; }
+/* A multi-selection summary under the strip: the count, then the sentence saying
+   one write reaches every selected object. */
+.properties__multi {
+  display: flex; flex-direction: column; gap: 2px;
+  margin: 0; padding: 4px 8px;
+  background: var(--chrome-2);
+  border-bottom: 1px solid var(--line);
+}
+.properties__count { margin: 0; color: var(--text); font-size: 11px; font-weight: 600; }
+.properties__groups { display: flex; flex-direction: column; }
+.properties__group { display: flex; flex-direction: column; }
+/* Sections are separated by one hairline, never two: the context strip already
+   draws the line above the first section, and a band's own bottom edge separates
+   it from its rows. */
+.properties__group + .properties__group { border-top: 1px solid var(--line); }
+/* The section band is the disclosure button itself: the whole strip is the hit
+   area and the chevron is its affordance, not a second control. Uppercase/muted
+   matches AutoCAD's category bars. */
+.properties__group-title {
+  margin: 0;
+  background: var(--chrome-2);
+  border-bottom: 1px solid var(--line);
+  font-size: 10px; font-weight: 600;
+  letter-spacing: .45px; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.properties__group-toggle {
+  display: flex; align-items: center; gap: 4px;
+  width: 100%; height: 22px; padding: 0 8px 0 5px;
+  background: transparent; border: 0;
+  color: inherit; font: inherit;
+  letter-spacing: inherit; text-transform: inherit; text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.properties__group-toggle:hover { background: var(--hover); color: var(--text); }
+.properties__group-toggle:focus-visible { outline-offset: -2px; }
+.properties__group-label {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.properties__group-chevron { flex: none; color: var(--text-muted); }
+.properties__group-toggle:hover .properties__group-chevron { color: var(--text); }
+.properties__rows { display: flex; flex-direction: column; margin: 0; }
+/* One 22px table row per property: a 42% label column separated by a right
+   hairline, then the value column. The label never wraps (a wrapped label would
+   break the row rhythm), so it ellipses and keeps the host's machine key in its
+   tooltip. A very subtle zebra keeps long groups readable without turning the
+   grid into a card stack. */
+.properties__row {
+  display: grid; grid-template-columns: 42% minmax(0, 1fr);
+  align-items: stretch; gap: 0;
+  min-height: 22px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono); font-size: 11px;
+  transition: background var(--t-fast);
+}
+.properties__rows > .properties__row:nth-child(even) { background: var(--stripe); }
+.properties__row.is-editable:hover { background: var(--row-hover); }
+.properties__rows > .properties__row:last-child { border-bottom: 0; }
+.properties__row dt {
+  display: flex; align-items: center;
+  min-width: 0; min-height: 22px;
+  padding: 2px 6px 2px 8px;
+  border-right: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 11px; line-height: 1.25;
+  overflow: hidden;
+}
+.properties__row dt > label,
+.properties__row dt > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.properties__row dt label { cursor: text; }
+.properties__row dd {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  margin: 0; min-width: 0; min-height: 22px;
+  padding: 1px 6px 1px 8px;
+}
+/* One flat cell per value, whichever editor occupies it: a read-only row is
+   plain text (no well around it), and an editable field is borderless until
+   hovered or focused so the grid reads as an in-place cell editor. */
+.properties__readonly,
+.properties__input,
+.properties__select {
+  width: 100%; min-width: 0;
+  font-family: var(--font-mono); font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.properties__readonly {
+  display: block;
+  min-height: 20px; padding: 1px 0;
+  background: transparent; color: var(--text-dim);
+  border: 0; border-radius: 0;
+  line-height: 18px; overflow-wrap: anywhere;
+}
+.properties__readonly.is-mixed { color: var(--text-muted); font-style: italic; }
+.properties__input,
+.properties__select {
+  height: 20px;
+  background-color: transparent; color: var(--text);
+  border: 1px solid transparent; border-radius: 0;
+  transition: background-color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.properties__input { padding: 0 6px; }
+.properties__input:hover:not(:disabled) {
+  background-color: var(--well); border-color: var(--line-soft);
+}
+.properties__input:focus-visible {
+  outline: none; border-color: var(--focus); background-color: var(--field);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.properties__input::placeholder { color: var(--text-muted); opacity: 1; font-style: italic; }
+/* A queued write steps the field down to the neutral field surface and the
+   disabled text token: the value is still the last one typed, but the cell is
+   momentarily inert. */
+.properties__input:disabled { background-color: var(--field); color: var(--text-disabled); opacity: .65; cursor: progress; }
+.properties__select {
+  appearance: none; -webkit-appearance: none;
+  padding: 0 18px 0 6px;
+  /* Compact chevron drawn with two token-coloured gradients, so the native
+     control keeps its own menu and keyboard behavior with the grid's flat skin. */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 10px) calc(50% - 1px), calc(100% - 7px) calc(50% - 1px);
+  background-size: 3px 3px, 3px 3px;
+  background-repeat: no-repeat;
+}
+.properties__select:hover:not(:disabled) {
+  background-color: var(--well); border-color: var(--line-soft);
+}
+.properties__select:focus-visible {
+  outline: none; border-color: var(--focus); background-color: var(--field);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.properties__select:disabled { background-color: var(--field); color: var(--text-disabled); opacity: .65; cursor: progress; }
+/* The colour row's chooser swatch matches the 22px row's 20px cell, so the
+   value still reads as one control instead of a field with a loose square. */
+.properties .color-field { gap: 4px; }
+.properties .color-field__trigger { width: 20px; height: 20px; }
+.properties__row-error {
+  margin: 0; padding: 0 0 2px; color: var(--danger); font-family: var(--font-ui);
+  font-size: 10.5px; line-height: 1.35; overflow-wrap: anywhere;
+}
+.properties__hint { margin: 0; color: var(--text-muted); font-size: 10.5px; line-height: 1.35; }
+.properties__mixed { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+/* The text-content editor is its own block under the sections. It owns its inner
+   layout inline, so this is only the inset the sections get from their own
+   padding — the body itself stays edge to edge for the bands. */
+.properties__text { padding: 8px; border-top: 1px solid var(--line); }
+/* The compact sheet keeps the same strip, a little taller to clear the touch
+   head; mobile.css owns the sheet's row geometry and still loads afterwards. */
+:root[data-layout="mobile"] .properties--floating .properties__context {
+  height: 34px; padding: 0 12px; font-size: 12px;
+}
+
+/* Vendor properties palette --------------------------------------------- */
+/* The Tianzheng/plugin inspector (ADR 0028 D4) is the same window surface and
+   the same row skeleton as the default palette; only the vendor identity and the
+   read-only footer are new. The badge is the one accent: it marks the panel as
+   plugin-provided so a plain value never reads as a disabled editor. Rows keep
+   the palette's label/value grid and add no hover, border or input. */
+.plugin-properties__title { flex: 1 1 auto; min-width: 0; }
+/* The plugin panel's group heading has no disclosure button, so it takes the
+   same 22px band padding the default palette's toggle supplies. */
+.plugin-properties__group .properties__group-title { padding: 0 8px; line-height: 22px; }
+.plugin-properties__kind {
+  min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: .2px;
+}
+.plugin-properties__badge {
+  flex: 0 0 auto;
+  max-width: 46%;
+  margin-left: auto;
+  padding: 1px 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid var(--accent-strong); border-radius: 999px;
+  color: var(--accent-text);
+  font-family: var(--font-ui); font-size: 9.5px; font-weight: 600;
+  letter-spacing: .4px; text-transform: uppercase;
+}
+/* Provenance strip: the source handle as one field well with the references
+   cards' left rule. It wraps rather than widening the window; the handle is
+   machine text and keeps the mono face. */
+.plugin-properties__source {
+  display: flex; flex-direction: column; gap: 3px;
+  margin: 0 0 10px; padding: 5px 8px;
+  background: var(--field);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--accent-strong);
+  border-radius: var(--radius);
+}
+.plugin-properties__handle {
+  margin: 0; color: var(--text-muted);
+  font-family: var(--font-mono); font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* A read-only row may hold a sentence (text content), so that row's label sits
+   on the first line instead of drifting to the vertical centre of a tall value;
+   ordinary one-line rows keep the palette's centred alignment. */
+.plugin-properties__row { min-height: 22px; }
+.plugin-properties__row.is-text { align-items: start; }
+.plugin-properties__row.is-text dt { align-items: flex-start; padding-top: 4px; }
+.plugin-properties__row.is-text dd { padding-top: 4px; padding-bottom: 5px; }
+.plugin-properties__value { font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+/* Text content is prose, not a machine token: the UI face and a little more
+   leading keep a long string readable; it still wraps inside the value column. */
+.plugin-properties__row.is-text .plugin-properties__value {
+  color: var(--text);
+  font-family: var(--font-ui); font-size: 11.5px; line-height: 1.45;
+}
+/* The footer is pinned under the scrolling body, like a dialog's action row, so
+   the two actions stay reachable however long the plugin's panel is. */
+.plugin-properties__footer {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 10px;
+  background: var(--chrome-2);
+  border-top: 1px solid var(--line);
+}
+.plugin-properties__footer .ui-button { min-width: 0; }
+/* The action that changes what the window shows keeps the free width; Close is a
+   fixed, short neighbour, so the longer English label is not the first thing
+   truncated in a 300px window. */
+.plugin-properties__footer .ui-button:first-child { flex: 1 1 auto; justify-content: center; }
+.plugin-properties__footer .ui-button:last-child { flex: 0 0 auto; }
+.plugin-properties__footer .ui-button__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+

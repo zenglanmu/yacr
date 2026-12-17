@@ -136,6 +136,26 @@ export function defaultPaletteWidth(layerWidth?: number): number {
   return Math.min(ceiling, Math.max(PALETTE_DEFAULT_WIDTH, share));
 }
 
+/**
+ * The default width for a palette that asks for a specific opening width.
+ *
+ * The table-bearing palettes (the layers table) cannot open at the narrow
+ * inspector default and still show every column, so they pass a preferred
+ * width. It is still bounded by the shared resize limits — at least
+ * [`PALETTE_MIN_WIDTH`], never past [`PALETTE_MAX_WIDTH`], and never wider than
+ * the drawing layer itself. A missing/non-finite/non-positive preference falls
+ * back to the responsive default, so a caller can pass `undefined` freely.
+ */
+export function paletteDefaultWidth(layerWidth: number | undefined, preferred: number | undefined): number {
+  if (typeof preferred !== 'number' || !Number.isFinite(preferred) || preferred <= 0) {
+    return defaultPaletteWidth(layerWidth);
+  }
+  const layer = typeof layerWidth === 'number' && Number.isFinite(layerWidth) && layerWidth > 0
+    ? layerWidth
+    : PALETTE_MAX_WIDTH;
+  return clampWidth(preferred, layer);
+}
+
 /** The default placement of the `index`-th palette: left edge, cascaded down. */
 export function defaultPaletteGeometry(index = 0, layerWidth?: number): PaletteGeometry {
   return { left: 0, top: cascadeOffset(index), width: defaultPaletteWidth(layerWidth) };
