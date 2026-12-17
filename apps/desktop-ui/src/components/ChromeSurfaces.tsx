@@ -18,6 +18,7 @@ import {
   closeQuickCalc,
   closeQuickSelect,
   closeDrawingProperties,
+  closeImageAdjust,
   closeQuickView,
   closeSqlConsole,
   closeToolPalettes,
@@ -36,6 +37,7 @@ import { PerformanceAnalyzerPanel } from './PerformanceAnalyzerPanel.tsx';
 import { QuickCalcDialog } from './QuickCalcDialog.tsx';
 import { QuickSelectDialog } from './QuickSelectDialog.tsx';
 import { DrawingPropertiesDialog } from './DrawingPropertiesDialog.tsx';
+import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
 import { NamedViewsDialog } from './NamedViewsDialog.tsx';
 import { WorkspaceSelector, WorkspaceSettingsDialog } from './WorkspaceSurfaces.tsx';
@@ -64,6 +66,7 @@ export function ChromeSurfaces() {
       {state.quickCalc ? <QuickCalcDialog onClose={closeQuickCalc} /> : null}
       {state.quickSelect ? <QuickSelectDialog onClose={closeQuickSelect} /> : null}
       {state.drawingProperties ? <DrawingPropertiesDialog onClose={closeDrawingProperties} /> : null}
+      {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}
       {state.namedViews ? <NamedViewsDialog onClose={closeNamedViews} /> : null}
       {state.classicXref ? <ClassicXrefPanel onClose={closeClassicXref} /> : null}

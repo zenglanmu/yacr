@@ -63,6 +63,20 @@ pub struct CadImageClipStatus {
     pub inside: bool,
 }
 
+/// The stored display transfer of one raster `IMAGE` (`cad_status.images[].adjust`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadImageAdjustStatus {
+    /// `0..=100`; `50` is neutral.
+    pub brightness: u8,
+    /// `0..=100`; `50` is neutral.
+    pub contrast: u8,
+    /// `0..=100`; `0` is opaque, `100` fades into the background.
+    pub fade: u8,
+    /// Whether the renderer converts the sampled colour to luma first.
+    pub monochrome: bool,
+}
+
 /// One raster `IMAGE` entity (`cad_status.images[]`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,6 +95,8 @@ pub struct CadImageStatus {
     pub visible: bool,
     /// The stored clip boundary summary, or `None` when the image is unclipped.
     pub clip: Option<CadImageClipStatus>,
+    /// The stored display transfer (`IMAGEADJUST` writes these fields).
+    pub adjust: CadImageAdjustStatus,
 }
 
 impl CadBlockStatus {
@@ -126,6 +142,7 @@ impl CadImageStatus {
         pixels: [f64; 2],
         visible: bool,
         clip: Option<&ImageClip>,
+        adjust: cad_domain::ImageAdjust,
     ) -> Self {
         let (space_key, space_id) = match space {
             SpaceId::Model => ("model", None),
@@ -143,6 +160,12 @@ impl CadImageStatus {
                 vertex_count: clip.vertices.len() as u64,
                 inside: clip.inside,
             }),
+            adjust: CadImageAdjustStatus {
+                brightness: adjust.brightness,
+                contrast: adjust.contrast,
+                fade: adjust.fade,
+                monochrome: adjust.monochrome,
+            },
         }
     }
 }

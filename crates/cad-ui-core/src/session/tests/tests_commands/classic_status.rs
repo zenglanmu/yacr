@@ -70,7 +70,16 @@ fn image_entity(
             file: file.map(str::to_string),
             clip,
             visible,
-            adjust: cad_domain::ImageAdjust::default(),
+            adjust: if id == 20 {
+                cad_domain::ImageAdjust {
+                    brightness: 70,
+                    contrast: 30,
+                    fade: 25,
+                    monochrome: true,
+                }
+            } else {
+                cad_domain::ImageAdjust::default()
+            },
         },
         draw_order: id as i64,
     }
@@ -217,6 +226,15 @@ fn classic_rows_are_projected_from_their_authorities() {
             inside: true,
         })
     );
+    assert_eq!(
+        first.adjust,
+        CadImageAdjustStatus {
+            brightness: 70,
+            contrast: 30,
+            fade: 25,
+            monochrome: true,
+        }
+    );
     let second = &status.images[1];
     assert_eq!(second.id, "21");
     assert_eq!(second.space, "block");
@@ -224,6 +242,15 @@ fn classic_rows_are_projected_from_their_authorities() {
     assert_eq!(second.file, None);
     assert!(!second.visible);
     assert_eq!(second.clip, None);
+    assert_eq!(
+        second.adjust,
+        CadImageAdjustStatus {
+            brightness: 50,
+            contrast: 50,
+            fade: 0,
+            monochrome: false,
+        }
+    );
 }
 
 #[test]
@@ -263,12 +290,16 @@ fn classic_rows_serialize_as_camel_case_and_are_never_omitted() {
         .collect();
     assert_eq!(
         image_keys,
-        ["id", "space", "spaceId", "file", "pixels", "visible", "clip",]
+        ["id", "space", "spaceId", "file", "pixels", "visible", "clip", "adjust"]
             .into_iter()
             .collect::<BTreeSet<_>>()
     );
     assert_eq!(value["images"][0]["clip"]["vertexCount"], 2);
     assert_eq!(value["images"][0]["clip"]["inside"], true);
+    assert_eq!(value["images"][0]["adjust"]["brightness"], 70);
+    assert_eq!(value["images"][0]["adjust"]["contrast"], 30);
+    assert_eq!(value["images"][0]["adjust"]["fade"], 25);
+    assert_eq!(value["images"][0]["adjust"]["monochrome"], true);
 
     let empty = serde_json::to_value(unsupported_status(None)).unwrap();
     assert_eq!(empty["blocks"], serde_json::json!([]));

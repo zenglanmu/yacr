@@ -1696,3 +1696,72 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：两个按钮只挂接既有真实对话框 selector（不新增伪造功能）；截图与端到端为合成 DOM 事件经
 真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理
 输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 43. 第四十一轮（2026-12-18）：上下文 Image（图像）页签与 Image Adjust 对话框
+
+- **AutoCAD 风格图像上下文页签**：
+  - 新增 `ribbon/contextual-image.ts`：`imageSelectionType(selection)` 只在非空、单一未混合
+    `type` 行为 `AcDbRasterImage` 时命中；`CONTEXTUAL_IMAGE_TAB` 为冻结 `contextual: true`
+    尾随页签（不在 `RIBBON_TABS`），包含三个面板：
+    - **调整**（`ribbon.panel.adjust`）：`IMAGEADJUST`（大按钮，带 `image_adjust.hint`）；
+    - **裁剪**（`ribbon.panel.clipping`）：`IMAGECLIP`（大按钮）、`CLIP`（小按钮）；
+    - **修改**（`ribbon.panel.modify`）：`PROPERTIES`（大按钮）、`COPY`/`MOVE`/`ROTATE`/
+      `SCALE`/`MIRROR`/`ERASE`。
+  - `Ribbon.tsx` 在 solid 级联后、mleader 级联前追加 `imageContextual` 尾随槽；全部条目均为
+    真实命令/共享 action，无 `pendingKey`。
+- **Image Adjust 对话框（裸 `IMAGEADJUST`）**：
+  - 新增 `properties/image-adjust.ts`：`imageAdjustTarget(status)` 用单选区 `type` 行
+    `AcDbRasterImage` 与 `id` 行匹配 `cad_status.images[]`；`imageAdjustCommand(current, next)`
+    生成一条 `IMAGEADJUST <brightness> <contrast> <fade> MONO|COLOR`，中性草稿用
+    `IMAGEADJUST RESET`，无变化返回 `null`；`imageAdjustValues` 对旧宿主缺省字段回退中性
+    `50/50/0/false`。
+  - 新增 `components/ImageAdjustDialog.tsx` + `image-adjust.css`：模态对话框显示选中图像的文件键/
+    像素尺寸，亮度/对比度/淡出滑块与数字框（0-100）、单色复选、重置/取消/确定；通过
+    `shell.submitCommand` 提交真实命令，Escape/背景关闭，错误经 `image_adjust.error.failed` 呈现。
+  - 裸 `IMAGEADJUST` 在 `local-selectors.ts` 为 chrome-local `imageAdjust` 选择器（参数形式
+    `IMAGEADJUST 30 70 20 MONO` / `RESET` 仍走参数命令）；打开/关闭经
+    `chrome/surfaces.ts` 的 `openImageAdjust`/`closeImageAdjust` 与 `ChromeSurfaces.tsx` 挂载，
+    `App.tsx` 接线。
+- **状态投影**：
+  - `crates/cad-ui-core/src/session/status/classic.rs` 新增 `CadImageAdjustStatus`
+    （brightness/contrast/fade/monochrome），`CadImageStatus` 增加 `adjust`（始终序列化）；
+    `snapshot.rs` 从 `SemanticGeometry::Image.adjust` 复制；`lib.rs`/`session/mod.rs`/
+    `status.rs` 导出。
+  - 前端 `CadImageStatus.adjust?` 可选（旧宿主可省略），`cad-status-parse.ts` 对出现时的 0-100
+    整数与布尔值严格校验。
+  - `draw.kind.imageadjust.hint` 中英同步说明裸 `IMAGEADJUST` 打开对话框；新增中英各 14 个 key
+    （`ribbon.contextual.image`、`ribbon.panel.adjust`、`ribbon.panel.clipping` 与
+    `image_adjust.*`），总计 **4900**。
+- **测试**：新增 `test/contextual-image.test.ts`（3 项）与 `test/image-adjust.test.ts`（4 项），
+  `classic-panels.test.ts` 增加 `adjust` 合法/非法解析断言；`contextual-*` 级联断言保持通过。
+- **实机证据**：
+  - `image-contextual-{dark,light}.png`：在 `/tmp/opencode/imgdoc/blank.dxf` 上
+    `IMAGEATTACH flange.png 0 0 200 150 1` → `SELECTALL`，显示“图像”上下文页签与
+    “调整/裁剪/修改”面板；`image-contextual-execution.json`：`attachError=null`、`images=1`、
+    `selectionCount=1`、`type=AcDbRasterImage`、`contextualTab=图像`、`error=null`。
+  - `image-adjust-dialog-{dark,light}.png`：先 `IMAGEADJUST 70 40 20 MONO` 再打开对话框，显示
+    `flange.png`、`200 x 150 像素`、70/40/20 与单色勾选；`image-adjust-dialog-execution.json`
+    记录相同值。
+  - 真实写入验证 `image-adjust-apply-execution.json`：通过对话框把字段改为 25/80/10 + 单色并点
+    确定，`cad_status.images[0].adjust` 从 `50/50/0/false` 变为 `25/80/10/true`，对话框关闭、
+    `error=null`。
+
+### 第四十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2773 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1125 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0（已格式化） |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 图像上下文页签 / Image Adjust 对话框 / 对话框真实写入（三份 execution JSON） | 均通过，`error=null` |
+| `check-i18n.py`（**4900 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：`IMAGEADJUST` 的显示传递仍是渲染器声明的近似，本构建未实现 `IMAGEQUALITY`/
+`IMAGEEDIT` 等具名拒绝能力；对话框只在选中单个图像时可编辑，无选择/多选/非图像时显示提示并
+禁用确定。截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考
+截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
+**NOT VERIFIED**。

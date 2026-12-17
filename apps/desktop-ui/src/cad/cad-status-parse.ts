@@ -308,6 +308,18 @@ function isImageClip(value: unknown): boolean {
   return nonNegativeInteger(clip.vertexCount) && typeof clip.inside === 'boolean';
 }
 
+/** Whether `value` is one well-formed image display-transfer row. */
+function isImageAdjust(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const adjust = value as Record<string, unknown>;
+  const percent = (raw: unknown): boolean =>
+    nonNegativeInteger(raw) && (raw as number) <= 100;
+  return percent(adjust.brightness)
+    && percent(adjust.contrast)
+    && percent(adjust.fade)
+    && typeof adjust.monochrome === 'boolean';
+}
+
 /** Whether `value` is one well-formed `images[]` row. */
 function isImageStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -319,7 +331,8 @@ function isImageStatus(value: unknown): boolean {
     && (image.file === null || typeof image.file === 'string')
     && isPixelSize(image.pixels)
     && typeof image.visible === 'boolean'
-    && (image.clip === null || isImageClip(image.clip));
+    && (image.clip === null || isImageClip(image.clip))
+    && (image.adjust === undefined || isImageAdjust(image.adjust));
 }
 
 /** The keys a `cad_status.performance` block must carry when it is present. */

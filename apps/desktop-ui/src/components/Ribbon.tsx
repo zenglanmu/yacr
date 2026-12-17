@@ -43,6 +43,7 @@ import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
 import { contextualTableTab } from '../ribbon/contextual-table.ts';
 import { contextualSolidTab } from '../ribbon/contextual-solid.ts';
 import { contextualMLeaderTab } from '../ribbon/contextual-mleader.ts';
+import { contextualImageTab } from '../ribbon/contextual-image.ts';
 import { useRibbonTabContextMenu } from './RibbonTabContextMenu.tsx';
 import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
@@ -457,12 +458,21 @@ export function Ribbon() {
     && tableContextual === null
     ? contextualSolidTab(shell.status?.selection)
     : null;
+  const imageContextual = textContextual === null
+    && hatchContextual === null
+    && blockContextual === null
+    && dimensionContextual === null
+    && tableContextual === null
+    && solidContextual === null
+    ? contextualImageTab(shell.status?.selection)
+    : null;
   const mleaderContextual = textContextual === null
     && hatchContextual === null
     && blockContextual === null
     && dimensionContextual === null
     && tableContextual === null
     && solidContextual === null
+    && imageContextual === null
     ? contextualMLeaderTab(shell.status?.selection)
     : null;
   const contextualTab = textContextual
@@ -471,6 +481,7 @@ export function Ribbon() {
     ?? dimensionContextual
     ?? tableContextual
     ?? solidContextual
+    ?? imageContextual
     ?? mleaderContextual;
   const contextualId = contextualTab?.id ?? null;
   const tabs = useMemo(
@@ -486,7 +497,7 @@ export function Ribbon() {
   useEffect(() => {
     if (shell.ribbonTab !== contextualId) lastPermanentTab.current = shell.ribbonTab;
   }, [contextualId, shell.ribbonTab]);
-  // Selection-time contextual tab (Text/Hatch/Block/Dimension/Table/Solid/MLeader): appear with a
+  // Selection-time contextual tab (Text/Hatch/Block/Dimension/Table/Solid/Image/MLeader): appear with a
   // matching selection, select itself once, and fall back to the previous
   // permanent tab when the selection ends or changes family.
   useEffect(() => {

@@ -43,6 +43,7 @@ const images = [
     pixels: [640, 480],
     visible: true,
     clip: { vertexCount: 2, inside: true },
+    adjust: { brightness: 70, contrast: 30, fade: 25, monochrome: true },
   },
   {
     id: '21',
@@ -87,6 +88,12 @@ test('a malformed classic row is rejected, never coerced', () => {
   rejects(payload({
     images: [{ ...images[0], clip: { vertexCount: -1, inside: true } }],
   }), 'negative clip vertex count');
+  rejects(payload({
+    images: [{ ...images[0], adjust: { ...images[0].adjust, brightness: 101 } }],
+  }), 'brightness over 100');
+  rejects(payload({
+    images: [{ ...images[0], adjust: { ...images[0].adjust, monochrome: 'yes' } }],
+  }), 'non-boolean monochrome');
   // An older host that omits the additive blocks still parses; the readers are empty.
   const older = parseCadStatus({ ...base });
   assert.deepEqual(blocksOf(older), []);

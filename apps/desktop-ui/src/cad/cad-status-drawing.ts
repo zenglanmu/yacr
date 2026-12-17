@@ -65,6 +65,18 @@ export interface CadImageClipStatus {
   readonly inside: boolean;
 }
 
+/** The stored display transfer of one raster image (`cad_status.images[].adjust`). */
+export interface CadImageAdjustStatus {
+  /** `0..=100`; `50` is neutral. */
+  readonly brightness: number;
+  /** `0..=100`; `50` is neutral. */
+  readonly contrast: number;
+  /** `0..=100`; `0` is opaque, `100` fades into the background. */
+  readonly fade: number;
+  /** Whether the renderer converts the sampled colour to luma first. */
+  readonly monochrome: boolean;
+}
+
 /** One raster IMAGE entity (`cad_status.images[]`). */
 export interface CadImageStatus {
   /** The entity id as a decimal string. */
@@ -81,6 +93,8 @@ export interface CadImageStatus {
   readonly visible: boolean;
   /** The stored clip summary, or `null` when the image is unclipped. */
   readonly clip: CadImageClipStatus | null;
+  /** The stored display transfer; absent only on an older host. */
+  readonly adjust?: CadImageAdjustStatus;
 }
 
 /**

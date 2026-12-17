@@ -222,6 +222,7 @@ impl CadSession {
                             file,
                             clip,
                             visible,
+                            adjust,
                             ..
                         } = &entity.geometry
                         else {
@@ -234,6 +235,7 @@ impl CadSession {
                             *pixels,
                             *visible,
                             clip.as_ref(),
+                            *adjust,
                         ))
                     })
                     .collect()
