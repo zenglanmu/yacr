@@ -73,7 +73,7 @@ export function DomainRibbonBand({ tabs }: DomainRibbonBandProps) {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenMenu(null); };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (!target?.closest?.('.ribbon-panel__menu')) setOpenMenu(null);
+      if (!target?.closest?.('.ribbon-panel__menu') && !target?.closest?.('.ribbon-gallery') && !target?.closest?.('.ribbon-gallery__menu')) setOpenMenu(null);
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown);

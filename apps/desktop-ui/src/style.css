@@ -766,6 +766,83 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--text-muted); font-size: 10px; font-style: normal;
 }
 
+/* Ribbon gallery (Layers panel current-layer combo) --------------------- */
+/* The trigger is AutoCAD's layer combo field: colour swatch, layer name and
+   state marks. Its popover is portalled to the viewport as a fixed dropdown
+   (the same pattern as the QAT customise menu), so all layer rows and the
+   manager entry stay visible over the drawing instead of being clipped to the
+   70px panel body; opening it never changes the fixed 92px band height. */
+.ribbon-gallery { flex: none; align-self: flex-start; margin: 2px 8px 0 0; }
+.ribbon-gallery__trigger {
+  display: inline-flex; align-items: center; gap: 5px;
+  width: 146px; height: 26px; padding: 0 6px;
+  background: var(--field); color: var(--text);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui); font-size: 11px; cursor: pointer;
+  /* No background transition: the open state must read immediately even in a
+     snapshot/unfocused WebView (transitions do not advance there). */
+  transition: border-color var(--t-fast);
+}
+.ribbon-gallery__trigger:hover { background: var(--well-hi); border-color: var(--text-muted); }
+.ribbon-gallery__trigger:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.ribbon-gallery.is-open .ribbon-gallery__trigger { background: var(--pressed); border-color: var(--accent); }
+.ribbon-gallery__trigger > .icon { flex: none; color: var(--text-muted); }
+.ribbon-gallery__name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+.ribbon-gallery__swatch {
+  flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%;
+  border: 1px solid var(--swatch-edge);
+}
+.ribbon-gallery__swatch.is-tone,
+.ribbon-gallery__swatch.is-empty { background: var(--line-soft); opacity: .8; }
+.ribbon-gallery__marks { display: inline-flex; align-items: center; gap: 2px; color: var(--text-muted); flex: none; }
+.ribbon-gallery__mark { display: inline-flex; }
+/* Fixed dropdown surface; positions/sizes come from the trigger box inline.
+   No entrance animation: the overlay geometry is fixed and a live gallery must
+   paint immediately even in a snapshot/unfocused frame. */
+.ribbon-gallery__menu {
+  position: fixed; z-index: 50;
+  display: flex; flex-direction: column; gap: 1px;
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px;
+  background: var(--chrome-2); border: 1px solid var(--line-soft); border-radius: var(--radius);
+  box-shadow: 0 10px 26px rgba(var(--shadow-rgb), .42);
+  animation: none;
+}
+.ribbon-gallery__row {
+  display: flex; align-items: center; gap: 6px; flex: none;
+  min-height: 22px; padding: 3px 7px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--text-dim); text-align: left;
+  font-family: var(--font-ui); font-size: 11px; cursor: pointer;
+}
+.ribbon-gallery__row:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.ribbon-gallery__row:disabled { color: var(--text-disabled); cursor: not-allowed; }
+.ribbon-gallery__row:focus-visible,
+.ribbon-gallery__manager:focus-visible { outline: 1px solid var(--focus); outline-offset: -2px; }
+.ribbon-gallery__row.is-current { color: var(--text); font-weight: 600; }
+.ribbon-gallery__row.is-hidden .ribbon-gallery__row-name { color: var(--text-muted); font-weight: 400; }
+.ribbon-gallery__row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ribbon-gallery__row .ribbon-gallery__marks { margin-left: auto; }
+.ribbon-gallery__check { flex: none; margin-left: auto; color: var(--ok); }
+.ribbon-gallery__row .ribbon-gallery__marks + .ribbon-gallery__check { margin-left: 0; }
+.ribbon-gallery__note,
+.ribbon-gallery__error { flex: none; margin: 2px 4px; font-family: var(--font-ui); font-size: 10.5px; line-height: 1.35; }
+.ribbon-gallery__note { color: var(--text-muted); }
+.ribbon-gallery__error { color: var(--danger); overflow-wrap: anywhere; }
+.ribbon-gallery__manager {
+  display: flex; align-items: center; gap: 6px; flex: none;
+  /* Pinned to the bottom of the short band-height popover: the layer rows
+     scroll, the manager entry stays reachable. */
+  position: sticky; bottom: 0;
+  margin-top: 2px; padding: 4px 7px;
+  border: 0; border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--chrome-2); color: var(--accent-text); text-align: left;
+  font-family: var(--font-ui); font-size: 10.5px; cursor: pointer;
+}
+.ribbon-gallery__manager:hover { background: var(--hover); color: var(--text); }
+
 /* Drawing tabs ----------------------------------------------------------- */
 .doctabs {
   display: flex; align-items: center; gap: 8px;

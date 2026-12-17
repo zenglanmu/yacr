@@ -38,6 +38,8 @@
         qatMenuOpen: !!document.querySelector('.qat-customize-menu'),
         layerPalette: !!document.querySelector('.layers'),
         statesDialog: !!document.querySelector('.layer-states'),
+        galleryTrigger: (function () { var el = document.querySelector('.ribbon-gallery__trigger'); return el ? (el.textContent || '').trim() : null; })(),
+        galleryMenu: !!document.querySelector('.ribbon-gallery__menu'),
         commandLog: (status.commandLog || []).map(function (entry) { return entry.command; }),
       };
       box.done = true;

@@ -17,6 +17,8 @@ import { OPTIONS_KEYS } from '../options/options.ts';
 import { STANDARD_VIEWS } from '../cad/view3d.ts';
 import { HOME_MODIFY_ITEMS, SOLID_MODIFY_ITEM } from './ribbon-modify.ts';
 import { LAYER_PANEL_ITEMS } from './layers-panel.ts';
+import { LAYER_GALLERY } from './gallery.ts';
+import type { RibbonGallerySpec } from './gallery.ts';
 import { BIM_PANEL } from './bim-panel.ts';
 import { ANNOTATE_TEXT_COMMAND_ITEMS } from './annotate-text-commands.ts';
 import { CIRCLE_ITEM, HATCHEDIT_ITEM, MEASUREGEOM_ITEM, POLYGON_ITEM } from './variants.ts';
@@ -28,7 +30,7 @@ function panel(
   id: string,
   titleKey: string,
   items: readonly RibbonItem[],
-  extra: { readonly launcher?: boolean; readonly launcherCommand?: string; readonly rows?: number } = {},
+  extra: { readonly launcher?: boolean; readonly launcherCommand?: string; readonly rows?: number; readonly gallery?: RibbonGallerySpec } = {},
 ): RibbonPanel {
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]), ...extra });
 }
@@ -133,6 +135,7 @@ export const HOME_ANNOTATION_PANEL = panel('annotation', 'ribbon.panel.annotatio
 export const HOME_LAYERS_PANEL = panel('layers', 'layers.panel', LAYER_PANEL_ITEMS, {
   launcher: true,
   launcherCommand: 'LAYER',
+  gallery: LAYER_GALLERY,
 });
 
 export const HOME_BLOCK_PANEL = panel('block', 'ribbon.panel.block', [

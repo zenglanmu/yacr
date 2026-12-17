@@ -6,6 +6,8 @@
     "ribbonHeightPx": 92,
     "ribbonBarHeightPx": 26,
     "docTabsHeightPx": 26,
+    "layoutTabsHeightPx": 26,
+    "statusbarHeightPx": 26,
     "commandRowHeightPx": 26,
     "paletteHeaderHeightPx": 26,
     "layerHeaderHeightPx": 22,
@@ -41,7 +43,12 @@
     "propertiesGridColumns": "42% minmax(0, 1fr)",
     "layersGridTemplate": "28px minmax(110px, 1fr) 30px 30px 30px 82px 82px 66px 72px 34px 56px",
     "viewcubeShape": "cube",
-    "viewcubeCompass": ["N", "E", "S", "W"],
+    "viewcubeCompass": [
+      "N",
+      "E",
+      "S",
+      "W"
+    ],
     "layerColumns": [
       "status",
       "name",
@@ -55,5 +62,10 @@
       "plot",
       "actions"
     ]
+  },
+  "backgrounds": {
+    "dark": "#212830",
+    "light": "#ffffff",
+    "note": "renderer model-space clear colour used by the capture/probe preference; the light --canvas token is informational chrome ink, not the native surface clear colour"
   }
 }

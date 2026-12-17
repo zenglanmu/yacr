@@ -28,6 +28,8 @@ import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { IconButton, RibbonButton } from './primitives.tsx';
 import { RibbonMenuBar } from './RibbonMenuBar.tsx';
+import { RibbonLayerGallery } from './RibbonLayerGallery.tsx';
+import { galleryMenuId } from '../ribbon/gallery.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { ShellValue } from '../context.ts';
 import type { RibbonItem, RibbonPanel } from '../ribbon/ribbon-model.ts';
@@ -43,6 +45,7 @@ import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
 import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
 import { DOCUMENT_SCOPED_COMMANDS } from '../commands/gating.ts';
 import { standardViewAvailable, standardViewUnavailableReasonKey } from '../cad/view3d.ts';
+import { palettesOffered } from '../cad/surface.ts';
 import { setViewAvailable, setViewUnavailableReasonKey } from '../cad/set-view.ts';
 import { ribbonBandOverflow, ribbonCueReserve, ribbonScrollTarget, sameOverflow } from '../ribbon/ribbon-overflow.ts';
 
@@ -289,9 +292,18 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
     else groups.push([item]);
   }
   const openItem = items.find(item => item.id === openMenu && item.variants?.length);
+  const galleryKey = panel.gallery ? galleryMenuId(panel.id) : null;
+  const galleryOpen = galleryKey !== null && openMenu === galleryKey;
   return (
     <section className="ribbon-panel" aria-label={panelTitle(t, panel)}>
       <div className="ribbon-panel__body">
+        {panel.gallery?.kind === 'layers' && palettesOffered(shell) ? (
+          <RibbonLayerGallery
+            open={galleryOpen}
+            onToggle={() => setOpenMenu(galleryOpen ? null : galleryKey)}
+            onClose={() => setOpenMenu(null)}
+          />
+        ) : null}
         {groups.map((group, index) => (
           <div
             key={`${panel.id}-${index}`}
@@ -450,7 +462,7 @@ export function Ribbon() {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenMenu(null); };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (!target?.closest?.('.ribbon-panel__menu')) setOpenMenu(null);
+      if (!target?.closest?.('.ribbon-panel__menu') && !target?.closest?.('.ribbon-gallery') && !target?.closest?.('.ribbon-gallery__menu')) setOpenMenu(null);
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown);

@@ -43,6 +43,16 @@
     }
     return null;
   }
+  function galleryRowCenter(name) {
+    var rows = document.querySelectorAll('.ribbon-gallery__row');
+    for (var i = 0; i < rows.length; i += 1) {
+      if (rows[i].getAttribute('aria-label') !== name) continue;
+      var r = rows[i].getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return null;
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    }
+    return null;
+  }
   setTimeout(async function () {
     try {
       await sleep(600);
@@ -51,6 +61,24 @@
       setCommand('LAYER');
       await waitFor(function () { return document.querySelector('.layers__states-trigger') && rowCenter('OSA', '.layers__cell--status'); }, 3500);
       await sleep(250);
+      // The main run opens the gallery with OSA current (after the layer-state
+      // restore), which puts OSA first in the current-first gallery order. Match
+      // that state before measuring the "0" row's real screen position.
+      await window.__TAURI_INTERNALS__.invoke('cad_set_active_layer', { name: 'OSA' });
+      await sleep(350);
+      var trigger = document.querySelector('.ribbon-gallery__trigger');
+      var galleryCenter = center('.ribbon-gallery__trigger');
+      var galleryRowZero = null;
+      var galleryRowOsa = null;
+      if (trigger) {
+        trigger.click();
+        await waitFor(function () { return document.querySelectorAll('.ribbon-gallery__row').length >= 2; }, 3000);
+        await sleep(250);
+        galleryRowZero = galleryRowCenter('0');
+        galleryRowOsa = galleryRowCenter('OSA');
+        trigger.click();
+        await sleep(200);
+      }
       box.geometry = {
         viewport: { w: window.innerWidth, h: window.innerHeight },
         cmd: center('#cad-command'),
@@ -61,6 +89,9 @@
         rowZeroStatus: rowCenter('0', '.layers__cell--status'),
         rowOsaColor: rowCenter('OSA', '.color-field__trigger'),
         palette: center('.layers'),
+        gallery: galleryCenter,
+        galleryRowZero: galleryRowZero,
+        galleryRowOsa: galleryRowOsa,
       };
     } catch (error) {
       box.geometryError = String(error && error.stack || error);

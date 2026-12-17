@@ -60,12 +60,12 @@
 //    makes.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { invoke } from '../host/invoke.ts';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { createLayersStore, filterLayers, nextFocusIndex } from '../layers/layers.ts';
-import type { LayerRow, LayersStore } from '../layers/layers.ts';
+import { filterLayers, nextFocusIndex } from '../layers/layers.ts';
+import type { LayerRow } from '../layers/layers.ts';
+import { sharedLayersStore } from '../layers/shared-store.ts';
 import { colorPayload, EMPTY_MARK_SUMMARY, flagPayload, layerMarkSummary, layerSwatch } from '../layers/layer-attributes.ts';
 import { LayerDetails } from './LayerDetails.tsx';
 import { layersPaletteMessage } from '../layers/layer-palette.ts';
@@ -87,11 +87,10 @@ import { LAYER_MENU_IDS, layerContextMenu } from '../layers/layer-menu.ts';
 export function LayersPalette() {
   const { t } = useI18n();
   const shell = useShell();
-  // One store per mounted palette. Closing and reopening therefore starts from a
-  // fresh read instead of a stale list — "refresh on open" is the mount itself.
-  const storeRef = useRef<LayersStore | null>(null);
-  if (!storeRef.current) storeRef.current = createLayersStore(invoke);
-  const store = storeRef.current;
+  // One chrome-wide store shared with the ribbon's current-layer gallery, so a
+  // write in either surface publishes to both. The first read still happens on
+  // mount/focus below: opening the palette always refreshes from the host.
+  const store = sharedLayersStore();
   const state = useSyncExternalStore(store.subscribe, store.getState);
 
   const [query, setQuery] = useState('');

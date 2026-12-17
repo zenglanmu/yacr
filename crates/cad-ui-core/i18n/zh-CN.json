@@ -4750,5 +4750,10 @@
   "layers.filter.off": "关闭的图层",
   "layers.filter.frozen": "冻结的图层",
   "layers.filter.locked": "锁定的图层",
-  "layers.filter.overridden": "临时覆盖"
+  "layers.filter.overridden": "临时覆盖",
+  "layers.gallery.label": "图层",
+  "layers.gallery.hint": "新对象的当前图层。选择一个图层即可设为当前层。",
+  "layers.gallery.current": "当前图层：{name}",
+  "layers.gallery.list": "图层列表",
+  "layers.gallery.loading": "正在读取图层…"
 }

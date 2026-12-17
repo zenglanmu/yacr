@@ -389,6 +389,13 @@
       await typeLine('SELECTALL', 350);
       await typeLine('ERASE', 450);
       await typeLine('TEXT', 500);
+      // The pending point prompt expands the command-line row, which shrinks the
+      // native partition. An unfocused WebView may defer the ResizeObserver
+      // callback; nudge the transport's window-resize fallback and let the host
+      // apply the new canvas metrics before the pick (otherwise the queued
+      // pointer is rejected as a stale canvas metrics revision).
+      window.dispatchEvent(new Event('resize'));
+      await sleep(350);
       var surface = document.querySelector('.native-input');
       pointerClick(surface, 'native surface point for TEXT');
       await sleep(450);

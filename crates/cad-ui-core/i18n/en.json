@@ -4750,5 +4750,10 @@
   "layers.filter.off": "Off layers",
   "layers.filter.frozen": "Frozen layers",
   "layers.filter.locked": "Locked layers",
-  "layers.filter.overridden": "Temporary overrides"
+  "layers.filter.overridden": "Temporary overrides",
+  "layers.gallery.label": "Layer",
+  "layers.gallery.hint": "Current layer for new objects. Choose a layer to make it current.",
+  "layers.gallery.current": "Current layer: {name}",
+  "layers.gallery.list": "Layer list",
+  "layers.gallery.loading": "Reading layers…"
 }

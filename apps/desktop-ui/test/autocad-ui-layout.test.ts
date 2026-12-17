@@ -39,6 +39,8 @@ test('the AutoCAD layout fixture matches the chrome geometry tokens', async () =
   assert.equal(token(css, '--navrail-w'), `${geometry.navrailWidthPx}px`);
   assert.match(rule(css, '.titlebar'), new RegExp(`height:\\s*${geometry.titlebarHeightPx}px`));
   assert.match(rule(css, '.doctabs'), new RegExp(`height:\\s*${geometry.docTabsHeightPx}px`));
+  assert.match(rule(css, '.layouttabs'), new RegExp(`height:\\s*${geometry.layoutTabsHeightPx}px`));
+  assert.match(rule(css, '.statusbar'), new RegExp(`height:\\s*${geometry.statusbarHeightPx}px`));
   assert.match(rule(css, '.palette__head'), new RegExp(`height:\\s*${geometry.paletteHeaderHeightPx}px`));
   assert.match(rule(css, '.commandline__input'), new RegExp(`height:\\s*${geometry.commandRowHeightPx}px`));
   assert.match(viewcube, new RegExp(`--viewball-size:\\s*${geometry.viewcubeSizePx}px`));

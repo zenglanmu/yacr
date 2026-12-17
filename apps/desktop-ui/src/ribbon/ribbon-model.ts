@@ -10,6 +10,7 @@
 // An item with none of the three is labelled but disabled, which is the honest
 // state for a command the host does not wire yet.
 import type { CadStatusFlagKey, RibbonActiveView } from './ribbon-active.ts';
+import type { RibbonGallerySpec } from './gallery.ts';
 import type { Translator } from '../i18n.ts';
 
 import { PALETTE_ACTIONS, PALETTE_COMMANDS } from './actions.ts';
@@ -152,6 +153,12 @@ export interface RibbonPanel {
   readonly launcherCommand?: string;
   /** Small-item grid rows (column-major); the layout contract is data. */
   readonly rows?: number;
+  /**
+   * An optional gallery control rendered at the head of the panel body (the
+   * Layers panel's current-layer combo). A gallery is a host-backed picker, not
+   * a command item: it carries no dispatch token and does not join `items`.
+   */
+  readonly gallery?: RibbonGallerySpec;
   /**
    * An explicit "not wired in this build" panel (ADR-0053 D5/D7).
    *

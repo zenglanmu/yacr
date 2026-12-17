@@ -16,6 +16,7 @@
  *   - Layer Properties Manager row status click (set current);
  *   - Layer States Manager click + keyboard save `OS STATE`, close, switch to
  *     layer 0, reopen + keyboard Tab/Enter restore, Escape close;
+ *   - ribbon current-layer gallery click + row click sets layer 0 current;
  *   - QAT customize menu click + keyboard toggles command line off and back on;
  *   - InfoCenter click + typed `FIT` + Enter runs FIT.
  *
@@ -282,6 +283,13 @@ async function main() {
     await key('Escape');
     await sleep(350);
 
+    // Real click opens the ribbon's current-layer gallery; real click picks
+    // layer 0 in the popover (its row was measured in the same layout/order).
+    await click(geometry.gallery);
+    await sleep(450);
+    await click(geometry.galleryRowZero);
+    await sleep(650);
+
     // Real click opens QAT menu; real keyboard toggles command line off then on.
     await click(geometry.qat);
     await sleep(320);
@@ -317,6 +325,7 @@ async function main() {
     const sawOsa = actives.includes('OSA');
     const zeroAfterOsa = actives.indexOf('0', actives.indexOf('OSA') + 1) > -1;
     const osaRestored = zeroAfterOsa && actives.slice(actives.indexOf('0', actives.indexOf('OSA') + 1) + 1).includes('OSA');
+    const galleryZero = actives.lastIndexOf('0') > actives.lastIndexOf('OSA');
 
     const checks = [
       {
@@ -338,8 +347,18 @@ async function main() {
       },
       {
         id: 'real-pointer-row-click-and-layer-state-restore-changed-active-layer',
-        ok: sawOsa && zeroAfterOsa && osaRestored && final.active === 'OSA',
+        ok: sawOsa && zeroAfterOsa && osaRestored && final.active === '0',
         observed: { timeline: payload.timeline, final: final.active },
+      },
+      {
+        id: 'real-pointer-ribbon-layer-gallery-set-active-layer',
+        ok: galleryZero && final.galleryTrigger === '0' && final.galleryMenu === false,
+        observed: {
+          timeline: payload.timeline,
+          final: final.active,
+          trigger: final.galleryTrigger,
+          menuOpen: final.galleryMenu,
+        },
       },
       {
         id: 'real-click-keyboard-saved-layer-state',

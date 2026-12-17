@@ -386,3 +386,70 @@
 
 边界：图层过滤器只过滤本地视图、不写宿主；OS 探针为 Xvfb + X11 XTEST 虚拟显示输入
 （非物理设备/Wayland）；未与许可 AutoCAD 截图逐像素 diff；其它载体运行时仍 **NOT VERIFIED**。
+
+## 10. 第八轮（同日）：Ribbon 当前图层画廊、受限布局/像素基线与探针扩展
+
+- **Ribbon 当前图层画廊（AutoCAD 图层下拉框）**：
+  - 新增 `apps/desktop-ui/src/ribbon/gallery.ts`（`RibbonGallerySpec` / `LAYER_GALLERY`、
+    当前层优先的只读投影、真实 `off`/`frozen`/`locked` 状态标记）与
+    `components/RibbonLayerGallery.tsx`；作为 `RibbonPanel.gallery` 数据挂在 Home > Layers 面板
+    头部（不进入 `items` 命令模型、不新增命令 token；`palettesOffered === false` 的载体不渲染）。
+  - 触发按钮显示当前层颜色点、层名、状态图标与下拉箭头；弹出列表复用宿主 `cad_layers` 的
+    真实行数据（颜色点、名称、灯泡/雪花/锁标记、当前层勾选），点击行经共享 store
+    `setActive` 发送 `cad_set_active_layer`（与图层特性管理器状态单元格同一宿主写入），
+    底部固定入口打开图层特性管理器。弹出层与 QAT 菜单同模式 portal 到 `document.body`、
+    `position: fixed` 锚定触发器并随视口变化夹紧；不改变固定 92px ribbon 带高度。
+  - 新增 `apps/desktop-ui/src/layers/shared-store.ts`：图层特性管理器与 ribbon 画廊共用
+    一份 `LayersStore`，任一表面的当前层/层表写入立即发布到另一表面；管理器打开时仍主动
+    `load()` 刷新。中英各新增 5 keys（共 **4757**）。新增契约测试
+    `apps/desktop-ui/test/ribbon-layer-gallery.test.ts`（6 项）。
+  - 实机截图（`docs/evidence/autocad-ui-2026-12-17/`）：
+    `layer-gallery-dark.png` / `layer-gallery-light.png` 显示 0 / WALLS（红点）/
+    DIMS（绿点 + 锁标记）与“图层特性管理器”入口；暗/浅色下触发按钮 open 态分别采用各自的
+    `--pressed` 色（截图时移除了背景 transition，避免未聚焦 WebView 快照停在过渡起点）。
+- **受限布局/像素对照基线脚本**：
+  - 新增 `scripts/autocad-ui-baseline.py` 与自测 `scripts/test-autocad-ui-baseline.py`：
+    以仓库自有 fixtures `apps/desktop-ui/test/fixtures/autocad-ui-layout.json`（AutoCAD 2024
+    桌面解剖的自有测量目标，**非许可 AutoCAD 截图**）为基线，检查真实全窗截图的区域高度
+    顺序、各带主色（titlebar / ribbon tabs / ribbon band / document tabs / layout tabs /
+    statusbar）、工作区画布背景色（fixture `backgrounds` 记录捕获配置文件使用的 native
+    clear colour：dark `#212830`、light `#ffffff`）与命令行输入域存在性；含深/浅容差与 JSON
+    报告。fixture 新增 `layoutTabsHeightPx` / `statusbarHeightPx` / `backgrounds`，并由
+    `autocad-ui-layout.test.ts` 锁定。
+  - 真实暗/浅截屏对照：`python3 scripts/autocad-ui-baseline.py --dark ... --light ...` 均
+    **2/2 screenshots passed**，报告 `layout-baseline-report.json`，截图
+    `layout-baseline-home-{dark,light}.png`；脚本自测 `test-autocad-ui-baseline.py` 对合成帧
+    通过、篡改 ribbon 带色后按预期失败。
+- **OS 级输入探针扩展到 8 项**：`scripts/autocad-ui-os-probe.cjs` 几何发现新增读取
+  `.ribbon-gallery__trigger` 与弹出层 `0` / `OSA` 行中心；真实 X11 XTEST 流程在图层状态
+  恢复后真实点击打开画廊并点击 `0` 行把当前层切回 `0`，断言时间线最终为 `0`、触发按钮
+  文本同步为 `0`、弹出层关闭。`--theme dark` / `--theme light` 均 **8/8 checks passed**，
+  结果见 `os-probe-result-{dark,light}.json`。
+- **DOM 探针稳定性修正**：`scripts/lib/autocad-ui-probe/scenario.js` 在 `TEXT` 点选前显式
+  派发一次 `resize` 并等待 350ms，让未聚焦 WebView 延迟的 ResizeObserver 报告落地为宿主
+  canvas metrics；此前该拍点请求被宿主以 `InvalidInput("stale canvas metrics revision")`
+  拒绝（探针阶段性问题，**未改宿主输入路径**）。修正后 `autocad-ui-probe.cjs` 暗/浅主题
+  均 **19/19 checks passed**。
+
+### 第八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` | exit 0；**8/8 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme light` | exit 0；**8/8 checks passed** |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | exit 0；均 **19/19 checks passed** |
+| `python3 scripts/autocad-ui-baseline.py --dark ... --light ...` | exit 0；**2/2 screenshots passed** |
+| `python3 scripts/test-autocad-ui-baseline.py` | **self-test OK** |
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2696 passed / 0 failed**（含 `ribbon-layer-gallery.test.ts`） |
+| `(cd apps/desktop-ui && npx tsc --noEmit)` / `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | exit 0；**566 passed** |
+| `cargo test -p app-linux --lib --locked` | exit 0；**221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `python3 scripts/check-i18n.py` | exit 0；**4757 keys, 2 catalogs** |
+| `check-file-size.py`（5627 files）/ `check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `test-capture-full.py` / `git diff --check` / `node --check`（3 个 OS 探针脚本） | 全部通过 |
+
+边界：图层画廊只读取宿主 `cad_layers` 并通过既有 `cad_set_active_layer` 写当前层，不新增
+渲染/图层语义；基线是自有 fixture 的受限布局/主色对照，**不是**许可 AutoCAD 截图逐像素
+diff；OS 探针仍是 Xvfb + X11 XTEST 虚拟显示输入（非物理设备/Wayland 合成器）；真实物理
+键鼠、Wayland 原生输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
