@@ -31,6 +31,7 @@ mod tests_hatch;
 mod tests_hatch_arguments;
 mod tests_hover;
 mod tests_input;
+mod tests_layer_states;
 mod tests_layers;
 mod tests_mate;
 mod tests_material_edit;

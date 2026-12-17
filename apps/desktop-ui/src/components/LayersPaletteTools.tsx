@@ -26,6 +26,10 @@ export interface LayersPaletteToolsProps {
   readonly draftError: string | null;
   /** The host's temporary-override count (Restore appears only above zero). */
   readonly overridden: number;
+  /** Whether the Layer States Manager dialog is open (the trigger's expanded state). */
+  readonly statesOpen: boolean;
+  readonly statesTriggerRef: React.RefObject<HTMLButtonElement | null>;
+  readonly onOpenStates: () => void;
   readonly onQuery: (value: string) => void;
   readonly onClearSearch: () => void;
   readonly onFocusRow: (index: number) => void;
@@ -49,6 +53,9 @@ export function LayersPaletteTools({
   draft,
   draftError,
   overridden,
+  statesOpen,
+  statesTriggerRef,
+  onOpenStates,
   onQuery,
   onClearSearch,
   onFocusRow,
@@ -94,6 +101,22 @@ export function LayersPaletteTools({
               >
                 <Icon name="plus" size={14} />
                 <span className="layers__tool-label">{t('layers.new')}</span>
+              </button>
+            ) : null}
+
+            {canCreate || statesOpen ? (
+              <button
+                type="button"
+                ref={statesTriggerRef}
+                className={['layers__tool', 'layers__states-trigger', statesOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+                aria-label={t('layers.states.manager')}
+                title={t('layers.states.manager')}
+                aria-haspopup="dialog"
+                aria-expanded={statesOpen}
+                onClick={onOpenStates}
+              >
+                <Icon name="layers" size={14} />
+                <span className="layers__tool-label">{t('layers.states.manager')}</span>
               </button>
             ) : null}
 

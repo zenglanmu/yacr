@@ -275,6 +275,48 @@ fn the_action_recorder_kind_round_trips_and_has_its_own_no_seam_word() {
 }
 
 #[test]
+fn the_layer_states_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::layer_state::{
+        LayerStateRow, LayerStatesResponse, LAYER_STATES_KIND, LAYER_STATES_UNSUPPORTED,
+    };
+    let request = HostReadRequest::LayerStates;
+    assert_eq!(request.kind(), LAYER_STATES_KIND);
+    assert_eq!(LAYER_STATES_KIND, "layerStates");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(value, serde_json::json!({ "kind": LAYER_STATES_KIND }));
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+
+    let answer = HostReadAnswer::LayerStates(LayerStatesResponse {
+        states: vec![LayerStateRow {
+            name: "Plan A".into(),
+            layer_count: 5,
+        }],
+        cap: 32,
+    });
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], LAYER_STATES_KIND);
+    assert_eq!(
+        value,
+        serde_json::json!({
+            "kind": "layerStates",
+            "states": [{ "name": "Plan A", "layerCount": 5 }],
+            "cap": 32
+        })
+    );
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&HostReadRequest::LayerStates)
+        .expect_err("no seam installed");
+    assert_eq!(error, LAYER_STATES_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: layerStates");
+    assert_ne!(error, BIM_UNSUPPORTED);
+    assert_ne!(error, PARAM_LIST_UNSUPPORTED);
+}
+
+#[test]
 fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
     let request = HostReadRequest::MechanicalTree;
     assert_eq!(request.kind(), MECHANICAL_TREE_KIND);

@@ -80,6 +80,15 @@
     return null;
   }
 
+  function layerStateRow(name) {
+    var rows = document.querySelectorAll('.layer-states__row');
+    for (var i = 0; i < rows.length; i += 1) {
+      var label = rows[i].querySelector('.layer-states__row-name');
+      if (label && label.textContent === name) return rows[i];
+    }
+    return null;
+  }
+
   function rowNames() {
     return Array.prototype.map.call(document.querySelectorAll('.layers__row .layers__name'), function (node) {
       return node.textContent;
@@ -203,6 +212,76 @@
       record('color-swatch-click-writes-layer-aci', !!probeRow && probeRow.color && probeRow.color.aci === 5, {
         color: probeRow ? probeRow.color : null
       });
+
+      // 4b. Layer States Manager (existing LAYERSTATE backend via cad_layer_states).
+      stage('layer-states');
+      var statesTrigger = document.querySelector('.layers__states-trigger');
+      pointerClick(statesTrigger, 'layer states trigger');
+      var statesDialog = await waitFor(function () { return document.querySelector('.layer-states'); }, 2500);
+      record('layer-states-dialog-opens-from-toolbar', !!statesDialog, { dialog: !!statesDialog });
+      var stateInput = document.querySelector('#layer-states-name');
+      if (!stateInput) throw new Error('no layer states name field');
+      var stateSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      stateSetter.call(stateInput, 'PLAN A');
+      stateInput.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(120);
+      pointerClick(document.querySelector('.layer-states__new button[type="submit"]'), 'save layer state');
+      var savedStateRow = await waitFor(function () { return layerStateRow('PLAN A'); }, 3000);
+      var hostStates = await invoke('cad_layer_states');
+      var savedHost = (hostStates.states || []).filter(function (row) { return row.name === 'PLAN A'; })[0] || null;
+      record('layer-states-save-writes-host', !!savedStateRow && !!savedHost && savedHost.layerCount >= 3, {
+        row: !!savedStateRow, host: savedHost
+      });
+      pointerClick(document.querySelector('.layer-states__head .ui-icon-button'), 'close layer states');
+      await sleep(300);
+
+      // Switch to layer 0 (unlocked) via the row context menu, then restore
+      // PLAN A from the manager. PROBE_B is locked on purpose above and the
+      // host refuses making a locked layer current.
+      var zeroRow = rowByName('0');
+      pointerContextMenu(zeroRow, 'layer 0 row');
+      await waitFor(function () { return document.querySelector('.context-menu'); }, 1500);
+      var setCurrentZero = menuItemByText('.context-menu__item', '设为当前')
+        || menuItemByText('.context-menu__item', 'Set current');
+      pointerClick(setCurrentZero, 'context set-current layer 0');
+      await sleep(800);
+      var layersBeforeRestore = await invoke('cad_layers');
+      statesTrigger = document.querySelector('.layers__states-trigger');
+      pointerClick(statesTrigger, 'layer states trigger reopen');
+      await waitFor(function () { return document.querySelector('.layer-states'); }, 2500);
+      var planRow = await waitFor(function () { return layerStateRow('PLAN A'); }, 2500);
+      pointerClick(planRow, 'select PLAN A row');
+      await sleep(150);
+      var restoreButton = menuItemByText('.layer-states__footer .ui-button', '恢复状态')
+        || menuItemByText('.layer-states__footer .ui-button', 'Restore state');
+      pointerClick(restoreButton, 'restore layer state');
+      await sleep(1000);
+      var layersAfterRestore = await invoke('cad_layers');
+      record('layer-states-restore-writes-active-layer',
+        layersBeforeRestore.active === '0' && layersAfterRestore.active === 'PROBE_A', {
+        before: layersBeforeRestore.active, after: layersAfterRestore.active
+      });
+
+      // Delete the saved state through the inline confirmation.
+      var deleteButton = menuItemByText('.layer-states__footer .ui-button', '删除状态')
+        || menuItemByText('.layer-states__footer .ui-button', 'Delete state');
+      pointerClick(deleteButton, 'delete layer state');
+      var confirmGroup = await waitFor(function () { return document.querySelector('.layer-states__confirm'); }, 1500);
+      var confirmButton = confirmGroup
+        ? (menuItemByText('.layer-states__confirm-actions .ui-button', '确认删除')
+          || menuItemByText('.layer-states__confirm-actions .ui-button', 'Confirm delete'))
+        : null;
+      pointerClick(confirmButton, 'confirm delete layer state');
+      await sleep(1000);
+      var hostAfterDelete = await invoke('cad_layer_states');
+      var stateGone = !(hostAfterDelete.states || []).some(function (row) { return row.name === 'PLAN A'; });
+      record('layer-states-delete-removes-state', !!confirmGroup && stateGone, {
+        confirm: !!confirmGroup, states: hostAfterDelete.states
+      });
+      var statesClose = menuItemByText('.layer-states__footer .ui-button', '关闭')
+        || menuItemByText('.layer-states__footer .ui-button', 'Close');
+      pointerClick(statesClose, 'close layer states dialog');
+      await sleep(300);
 
       // Close the palette so the remaining checks (and final frame) show the
       // ribbon/workspace without the floating window covering the left side.

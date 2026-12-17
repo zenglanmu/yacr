@@ -181,7 +181,10 @@ mod tests {
             Err("capture.no_frame: not ready".to_string())
         );
         let captured = CaptureResponse::from_png(1, 1, &[1, 2, 3]);
-        assert_eq!(split_document_capture(Ok(captured.clone())), Ok(Some(captured)));
+        assert_eq!(
+            split_document_capture(Ok(captured.clone())),
+            Ok(Some(captured))
+        );
     }
 
     /// Each request kind keeps its own word: a parameter list is not BIM.

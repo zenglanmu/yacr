@@ -1128,7 +1128,7 @@ feature 集相交、且经过源码核对的变更：
 | `LAYMCH` / `-LAYMCH` | **完整实现** | 选择式：第一个选中对象的图层为目标，其余顶层对象（模型空间或图纸布局，含顶层 `INSERT`）移入该层（一条事务/一步撤销）；目标层锁定由 `cad-db` 拒绝 | AutoCAD 的交互 `Select objects` 属全局范围；空选择、<2 个对象、嵌套块成员、块定义成员、子图元、任何 payload 按名拒绝 |
 | `LAYMRG` / `-LAYMRG` | 完整实现 | 选择式：把选中对象所在层上的所有实体（模型/图纸/块内）重写到当前层，删除源层行并剪除各图纸视口该层 `layer_overrides` 键；实体/布局/层行一条事务/一步撤销（重做再次合并） | 声明的偏离：目标固定为当前层、无交互 source/target 提示，目标可以是 `0` 层；当前层与 `0` 层不能作源；会话 `LAYERSTATE` 不重写 |
 | `LAYDEL` / `-LAYDEL` | 完整实现 | 选择式（模型空间或任一图纸布局的顶层实体；块内成员/子元素拒绝）：删除选中对象所在层在模型空间、每个图纸布局与每个块定义内的**全部**实体，剪除各图纸视口的该层 `layer_overrides` 键，再删除层行；实体/布局/层行一条事务/一步撤销 | 当前层/`0` 层拒绝；锁定层的实体删除由数据库以 `layer.locked` 拒绝且不发布（不是静默成功） |
-| `LAYERSTATE` | 部分实现 | `LAYERSTATE SAVE/RESTORE/LIST/DELETE <name>`；会话内最多 32 个命名快照（逐层属性 + 当前层 + 覆盖），恢复经 `set_layer_attributes`，**多行写入仍是一条事务/一步撤销** | 无 DWG 命名层状态表持久化、无 `.las` 文件、无图层状态管理器对话框；未知/悬挂层与保存时隐藏的当前层拒绝；活动层/覆盖选择是会话状态，不进入该撤销步 |
+| `LAYERSTATE` | 部分实现 | `LAYERSTATE SAVE/RESTORE/LIST/DELETE <name>`；会话内最多 32 个命名快照（逐层属性 + 当前层 + 覆盖），恢复经 `set_layer_attributes`，**多行写入仍是一条事务/一步撤销**；新增 `cad_layer_states`（host read `layerStates`）与图层特性管理器工具栏的 **Layer States Manager 对话框**（列表 / 保存 / 恢复 / 两步确认删除，`LAYERSTATE` 写入仍走共享命令漏斗） | 无 DWG 命名层状态表持久化、无 `.las` 文件；未知/悬挂层与保存时隐藏的当前层拒绝；活动层/覆盖选择是会话状态，不进入该撤销步 |
 | `LAYERPMODE` | **完整实现** | `LAYERPMODE ON\|OFF`；AutoCAD 存在图纸里，故写入文档头 `document.json` → `variables.layer_pmode`（默认 ON 不写键，旧档逐字节不变；只有 OFF 写 `false`），`OFF` 时任何图层设置变更（覆盖或层表属性）都不推 `LAYERP` 快照；一条 header-only revision、无 undo（`cad-history` 无 header patch）；裸命令报告存储值 | 不改变已应用的变更；交互对话框/状态栏指示不属于命令本身（全局范围） |
 | `LTSCALE` | 完整实现 | 一个正有限小数；写数据库 `$LTSCALE`（一次 revision、无撤销/历史）；DXF/DWG 头经 `header.linetype_scale` 写出，SAVE→OPEN 往返（导出测试断言 group 40 与往返） | 无 `CELTSCALE`/`PSLTSCALE`/`MSLTSCALE` 联动（属全局变量族）；DWG 分支仍是实验性 `DwgWriter`，非 vendor 验证 |
 | `LAYWALK` | 完整实现 | 逗号分隔层名或层名通配过滤（`*`/`?`，与 `-LAYER ?` 同一大小写不敏感规则）；只显示命名/匹配层 + 当前层，走与 `LAYISO` 相同的会话覆盖原子路径 | 仅会话覆盖、不写库；未知/空列表/零匹配过滤拒绝；由 `LAYUNISO`/`RESTORELAYERS` 清除，计一次 `LAYERP` 快照；对话框与逐对象 walk 属交互 chrome |
@@ -2126,7 +2126,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | 命令 | 结果 | 明示未实现 / 证据边界 |
 | --- | --- | --- |
 | `-LAYER` | **部分实现（只读报告）**：真实图层表（名称/可见/off/frozen/locked/当前层） | 图层增删改名/开关/冻结/锁定写形式未实现；不写库 |
-| `LAYERSTATESAVE` | **部分实现**：`LAYERSTATESAVE <name>` 与 `?` 经同一 `LayerStateSave` 路由落到**同一**会话层状态存储（与 `LAYERSTATE SAVE`/`LIST` 相同的 32 上限、同名替换与空名语法拒绝）；`RESTORE`/`DELETE` 载荷按 `layerstatesave.option` 拒绝；裸命令报告 `layerstatesave.needs_name`；无库写/修订/历史 | 无收录对话框；**DWG 命名层状态表持久化未实现**（存储按设计是会话状态） |
+| `LAYERSTATESAVE` | **部分实现**：`LAYERSTATESAVE <name>` 与 `?` 经同一 `LayerStateSave` 路由落到**同一**会话层状态存储（与 `LAYERSTATE SAVE`/`LIST` 相同的 32 上限、同名替换与空名语法拒绝）；`RESTORE`/`DELETE` 载荷按 `layerstatesave.option` 拒绝；裸命令报告 `layerstatesave.needs_name`；无库写/修订/历史 | `LAYERSTATESAVE` 裸命令仍无专用收录对话框（图层特性管理器工具栏提供 Layer States Manager 对话框）；**DWG 命名层状态表持久化未实现**（存储按设计是会话状态） |
 | `NEWVIEW` | **完整实现** | typed `NEWVIEW <name>` 保存当前显示；`NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>` 按世界矩形取景并保存（复用 `ZOOM WINDOW` 的 `framing_rect`/`plan_camera`，不改当前相机）；两者写入 `tables/views.json`，一条事务/一步撤销；Viewer 下写形式按 `PermissionDenied` 拒绝 | 无 NEWVIEW 对话框/缩略图（构建级全局范围）；窗口形式仅 2D 正交（`newview.window.requires_2d`）；无参数只报告 `newview.needs_name` |
 | `-SCALELISTEDIT` | **部分实现（只读报告）**：真实 `ACAD_SCALELIST` 条目 | 创建/编辑/删除/排序比例未实现 |
 | `LWEIGHT` / `-LWEIGHT` | **部分实现（只读报告）**：会话线宽显示令牌（默认 ON） | 渲染器不消费该标志；LWEIGHT 对话框未实现 |

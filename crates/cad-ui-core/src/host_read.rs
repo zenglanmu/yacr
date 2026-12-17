@@ -24,11 +24,11 @@
 //!
 //! # Adding a request kind
 //!
-//! Today [`HostReadRequest`] has four variants: `bimQuery`, `paramList`,
-//! `mechanicalTree` and `actionRecorder`. Each
-//! `kind` is spelled once, in its module's constant (`BIM_QUERY_KIND`,
-//! `PARAM_LIST_KIND`); the serialized tag and the decoder read that constant, and
-//! a test pins them together.
+//! Today [`HostReadRequest`] has variants such as `bimQuery`, `paramList`,
+//! `mechanicalTree`, `actionRecorder` and `layerStates`. Each `kind` is spelled
+//! once, in its module's constant (`BIM_QUERY_KIND`, `PARAM_LIST_KIND`,
+//! `LAYER_STATES_KIND`); the serialized tag and the decoder read that constant,
+//! and a test pins them together.
 //!
 //! **A new kind must not add a per-carrier file.** Add a variant here plus the
 //! matching [`HostReadAnswer`] variant, give it its own honest
@@ -58,6 +58,7 @@ use crate::capture::{
     CaptureResponse, CAPTURE_KIND, CAPTURE_UNSUPPORTED, FULL_CAPTURE_KIND, FULL_CAPTURE_UNSUPPORTED,
 };
 use crate::display::{DisplayResponse, DISPLAY_KIND, DISPLAY_UNSUPPORTED};
+use crate::layer_state::{LayerStatesResponse, LAYER_STATES_KIND, LAYER_STATES_UNSUPPORTED};
 use crate::match_photo::{MatchPhotoResponse, MATCH_PHOTO_KIND, MATCH_PHOTO_UNSUPPORTED};
 use crate::material::{MaterialsResponse, MATERIALS_KIND, MATERIALS_UNSUPPORTED};
 use crate::mechanical::{
@@ -132,6 +133,9 @@ pub enum HostReadRequest {
     /// `kind: "fullCapture"` — the CAD layer plus the carrier's WebView/UI layer,
     /// composited into one PNG. No fields.
     FullCapture,
+    /// `kind: "layerStates"` — the session's saved named layer states and the
+    /// store cap. No fields.
+    LayerStates,
 }
 
 impl HostReadRequest {
@@ -151,6 +155,7 @@ impl HostReadRequest {
             Self::Textures => TEXTURES_KIND,
             Self::Capture => CAPTURE_KIND,
             Self::FullCapture => FULL_CAPTURE_KIND,
+            Self::LayerStates => LAYER_STATES_KIND,
         }
     }
 }
@@ -190,6 +195,8 @@ pub enum HostReadAnswer {
     Capture(CaptureResponse),
     /// `kind: "fullCapture"` — the composited window frame as PNG bytes.
     FullCapture(CaptureResponse),
+    /// `kind: "layerStates"` — the saved named layer states with the store cap.
+    LayerStates(LayerStatesResponse),
 }
 
 /// Serialize a request as `{"kind": ..., <fields>}`.
@@ -271,6 +278,11 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("kind", FULL_CAPTURE_KIND)?;
                 state.end()
             }
+            Self::LayerStates => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 1)?;
+                state.serialize_field("kind", LAYER_STATES_KIND)?;
+                state.end()
+            }
         }
     }
 }
@@ -318,12 +330,13 @@ impl<'de> Deserialize<'de> for HostReadRequest {
             TEXTURES_KIND => Ok(Self::Textures),
             CAPTURE_KIND => Ok(Self::Capture),
             FULL_CAPTURE_KIND => Ok(Self::FullCapture),
+            LAYER_STATES_KIND => Ok(Self::LayerStates),
             other => Err(serde::de::Error::custom(format!(
                 "{HOST_READ_UNKNOWN_KIND}: `kind` {other:?} is not one of [{BIM_QUERY_KIND:?}, \
                  {PARAM_LIST_KIND:?}, {MECHANICAL_TREE_KIND:?}, {ACTION_RECORDER_KIND:?}, \
                  {SCENES_KIND:?}, {DISPLAY_KIND:?}, {OUTLINER_KIND:?}, {MATCH_PHOTO_KIND:?}, \
                  {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}, {CAPTURE_KIND:?}, \
-                 {FULL_CAPTURE_KIND:?}]"
+                 {FULL_CAPTURE_KIND:?}, {LAYER_STATES_KIND:?}]"
             ))),
         }
     }
@@ -401,6 +414,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::Textures => TEXTURES_UNSUPPORTED.to_string(),
         HostReadRequest::Capture => CAPTURE_UNSUPPORTED.to_string(),
         HostReadRequest::FullCapture => FULL_CAPTURE_UNSUPPORTED.to_string(),
+        HostReadRequest::LayerStates => LAYER_STATES_UNSUPPORTED.to_string(),
     }
 }
 

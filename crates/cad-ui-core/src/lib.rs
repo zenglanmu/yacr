@@ -19,6 +19,7 @@ pub mod display;
 pub mod host_read;
 pub mod i18n;
 pub mod launch;
+pub mod layer_state;
 pub mod layout;
 pub mod match_photo;
 pub mod material;
@@ -49,6 +50,9 @@ pub use bim::{
 pub use host_read::{
     HostReadAnswer, HostReadHost, HostReadRequest, HostReadSeam, HostReads, ACTION_RECORDER_KIND,
     BIM_QUERY_KIND, HOST_READ_UNKNOWN_KIND,
+};
+pub use layer_state::{
+    LayerStateRow, LayerStatesResponse, LAYER_STATES_KIND, LAYER_STATES_UNSUPPORTED,
 };
 pub use mechanical::{
     MechanicalTreeResponse, MechanicalTreeRow, MECHANICAL_TREE_KIND, MECHANICAL_TREE_UNSUPPORTED,

@@ -367,6 +367,7 @@ fn dispatch_invoke(name: &str, args_json: &str) -> Result<Value, String> {
         | "cad_capture"
         | "cad_capture_full"
         | "cad_action_recorder"
+        | "cad_layer_states"
         | "cad_open_popup"
         | "cad_close_popup" => Err(unsupported(name)),
         other => Err(format!(

@@ -32,7 +32,7 @@ function parseArgs(argv) {
     out: path.join(os.tmpdir(), 'yacr-autocad-ui-probe'),
     fixture: path.join(ROOT, 'fixtures', 'dwg', 'synthetic-four-lines.dwg'),
     theme: 'dark',
-    at: 22,
+    at: 32,
     timeout: 80,
     waylandDisplay: process.env.WAYLAND_DISPLAY || 'wayland-0',
     xdgRuntimeDir: process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}`,
@@ -101,7 +101,7 @@ function main() {
     XDG_CONFIG_HOME: configHome,
     YACR_PROBE_CAD_SCRIPT_FILE: SCENARIO,
     YACR_PROBE_CAD_SCRIPT_AT: '4',
-    YACR_PROBE_CAD_SCRIPT_READBACK: '16',
+    YACR_PROBE_CAD_SCRIPT_READBACK: '24',
   };
   delete env.GDK_BACKEND;
   delete env.DISPLAY;

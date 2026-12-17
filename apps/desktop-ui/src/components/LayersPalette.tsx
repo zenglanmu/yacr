@@ -73,6 +73,7 @@ import type { LayerForm } from '../layers/layer-palette.ts';
 import { layerWriteHandlers } from '../layers/layer-writes.ts';
 import { LayersPaletteTools } from './LayersPaletteTools.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
+import { LayerStatesDialog } from './LayerStatesDialog.tsx';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
 import type { ComposingKeyEvent } from './key-events.ts';
 import { ContextMenu } from './ContextMenu.tsx';
@@ -120,6 +121,8 @@ export function LayersPalette() {
   // already applied) — the same "a stale address closes" rule the rename form
   // follows.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  const [statesOpen, setStatesOpen] = useState(false);
+  const statesTriggerRef = useRef<HTMLButtonElement | null>(null);
   // The open right-click menu: which row (by name) and where the press was, in
   // viewport CSS px. The menu itself is measured and placed by `ContextMenu`.
   const [layerMenu, setLayerMenu] = useState<{
@@ -560,6 +563,9 @@ export function LayersPalette() {
         onCreate={() => { void submitCreate(); }}
         onCancelForm={cancelForm}
         onRestore={() => { void store.restore(); }}
+        statesOpen={statesOpen}
+        statesTriggerRef={statesTriggerRef}
+        onOpenStates={() => setStatesOpen(true)}
       />
 
       <div className="palette__body layers__body" aria-busy={firstRead ? true : undefined}>
@@ -663,6 +669,15 @@ export function LayersPalette() {
         onDismiss={options => dismissLayerMenu(options.restoreFocus === true)}
       />,
       document.body,
+    ) : null}
+    {statesOpen ? (
+      <LayerStatesDialog
+        onClose={() => {
+          setStatesOpen(false);
+          statesTriggerRef.current?.focus?.({ preventScroll: true });
+        }}
+        onChanged={() => { void store.load(); }}
+      />
     ) : null}
     </>
   );

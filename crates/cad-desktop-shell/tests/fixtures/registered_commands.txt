@@ -15,6 +15,7 @@ cad_create_layer
 cad_delete_layer
 cad_display
 cad_fonts
+cad_layer_states
 cad_layers
 cad_match_photo
 cad_materials

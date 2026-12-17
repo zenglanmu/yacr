@@ -4,8 +4,9 @@
 //! [`HostReadRequest`] into a [`HostReadAnswer`] on the thread that owns the
 //! `!Send` document. Today the kinds are a BIM query (backend rules in
 //! `cad_query::bim`), the document-level parameter list (ADR-0043 P1), the
-//! mechanical FeatureManager tree and the action-recorder state; this module only
-//! routes, never filters or counts.
+//! mechanical FeatureManager tree, the action-recorder state, the session's
+//! saved named layer states and the other tray reads; this module only routes,
+//! never filters or counts.
 //!
 //! Desktop carriers do not call the session directly: the registry row goes
 //! through [`HostReads`], which [`super::wire::QueueReads`] forwards to the host's
@@ -29,6 +30,7 @@ use crate::display::DisplayResponse;
 use crate::host_read::{
     HostReadAnswer, HostReadHost, HostReadRequest, HostReadSeam, HostReads, HOST_READ_UNKNOWN_KIND,
 };
+use crate::layer_state::LayerStatesResponse;
 use crate::match_photo::MatchPhotoResponse;
 use crate::material::MaterialsResponse;
 use crate::mechanical::MechanicalTreeResponse;
@@ -75,6 +77,7 @@ impl CadSession {
             // this request before the session; every other carrier keeps this
             // stable refusal instead of returning a CAD-only image as "full".
             HostReadRequest::FullCapture => Err(FULL_CAPTURE_UNSUPPORTED.to_string()),
+            HostReadRequest::LayerStates => Ok(HostReadAnswer::LayerStates(self.layer_states())),
         }
     }
 }
@@ -132,6 +135,16 @@ impl CadSession {
     /// carrier with no lane reports its own named refusal at the wire layer.
     pub fn textures(&self) -> TexturesResponse {
         TexturesResponse::from_host(self.core.textures())
+    }
+
+    /// The session's saved named layer states and the store cap.
+    ///
+    /// Session content only: the store exists even with no drawing open, so no
+    /// document answers an empty list with the real cap (32), never an error; a
+    /// carrier with no lane still reports its own named refusal at the wire
+    /// layer.
+    pub fn layer_states(&self) -> LayerStatesResponse {
+        LayerStatesResponse::from_host(self.core.layer_states())
     }
 
     /// The current CAD-layer frame as lossless PNG bytes.
@@ -201,7 +214,8 @@ pub fn bim_query(
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a BIM query"
         )),
     }
@@ -227,7 +241,8 @@ pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a parameter list"
         )),
     }
@@ -253,7 +268,8 @@ pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, 
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an action-recorder read"
         )),
     }
@@ -280,7 +296,8 @@ pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a scenes read"
         )),
     }
@@ -300,7 +317,8 @@ pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, 
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a mechanical tree"
         )),
     }
@@ -325,7 +343,8 @@ pub fn display(reads: &dyn HostReads) -> Result<DisplayResponse, String> {
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a display read"
         )),
     }
@@ -350,7 +369,8 @@ pub fn outliner(reads: &dyn HostReads) -> Result<OutlinerResponse, String> {
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an outliner read"
         )),
     }
@@ -375,7 +395,8 @@ pub fn match_photo(reads: &dyn HostReads) -> Result<MatchPhotoResponse, String> 
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a match-photo read"
         )),
     }
@@ -400,7 +421,8 @@ pub fn overlays(reads: &dyn HostReads) -> Result<OverlaysResponse, String> {
         | HostReadAnswer::Materials(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an overlays read"
         )),
     }
@@ -439,7 +461,8 @@ pub fn materials(reads: &dyn HostReads) -> Result<MaterialsResponse, String> {
         | HostReadAnswer::Overlays(_)
         | HostReadAnswer::Textures(_)
         | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_) => Err(format!(
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a materials read"
         )),
     }
@@ -455,6 +478,33 @@ pub fn capture(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
         HostReadAnswer::Capture(response) => Ok(response),
         _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a capture read"
+        )),
+    }
+}
+
+/// `cad_layer_states`: the session's saved named layer states and the store cap.
+///
+/// One request-carrying read over the shared seam; the session's handler is
+/// [`CadSession::layer_states`]. A carrier without a lane answers its own
+/// `unsupported-runtime: layerStates` refusal, never an empty list that would
+/// read as "this session has no layer states".
+pub fn layer_states(reads: &dyn HostReads) -> Result<LayerStatesResponse, String> {
+    match reads.host_read(&HostReadRequest::LayerStates)? {
+        HostReadAnswer::LayerStates(response) => Ok(response),
+        HostReadAnswer::BimQuery(_)
+        | HostReadAnswer::ParamList(_)
+        | HostReadAnswer::MechanicalTree(_)
+        | HostReadAnswer::ActionRecorder(_)
+        | HostReadAnswer::Scenes(_)
+        | HostReadAnswer::Display(_)
+        | HostReadAnswer::Outliner(_)
+        | HostReadAnswer::MatchPhoto(_)
+        | HostReadAnswer::Overlays(_)
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_) => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a layer-states read"
         )),
     }
 }

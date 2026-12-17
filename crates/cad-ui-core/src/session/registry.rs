@@ -214,6 +214,11 @@ macro_rules! cad_wire_registry {
             // carrier with no named-file bridge answers its own
             // `unsupported-runtime: action-recorder` refusal.
             @row(shared, reads, NoArgs, cad_action_recorder, { }, $crate::action_recorder::ActionRecorderSnapshot, { $crate::session::host_read::action_recorder(reads) })
+            // The session's saved named layer states: one request-carrying read
+            // (`kind: "layerStates"`, no fields) over the same seam. Writes go
+            // through the existing `LAYERSTATE`/`LAYERSTATESAVE` command path. A
+            // carrier with no lane answers `unsupported-runtime: layerStates`.
+            @row(shared, reads, NoArgs, cad_layer_states, { }, $crate::layer_state::LayerStatesResponse, { $crate::session::host_read::layer_states(reads) })
             @row(shared, sink, LayerVisibleArgs, cad_set_layer_visible, { arg(req, name, String) arg(req, visible, bool) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_layer_visible(sink, &name, visible) })
             @row(shared, sink, NoArgs, cad_restore_layers, { }, $crate::session::wire::CadCommandAck, { $crate::session::wire::restore_layers(sink) })
             @row(shared, sink, ActiveLayerArgs, cad_set_active_layer, { arg(req, name, String) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_active_layer(sink, &name) })

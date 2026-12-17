@@ -306,6 +306,33 @@ command advertises the contract; it does not itself read or write the document.
 serve the identical answer from the same registry row. It is **not** a CAD
 command — it is absent from `cad_commands` and cannot be typed as a selector.
 
+## `cad_layer_states`
+
+The session-only named-layer-state listing used by the Layer States Manager
+dialog in the Layer Properties Manager (`cad_layer_states`, request-carrying
+host read `kind: "layerStates"`). The store is the existing `LAYERSTATE`
+snapshot table (bounded to 32 states, each storing every layer attribute, the
+active layer and temporary overrides). No document is an empty list with the
+host cap; a carrier without the host-read seam answers
+`unsupported-runtime: layerStates`.
+
+```json
+{
+  "states": [
+    { "name": "Plan A", "layerCount": 5 }
+  ],
+  "cap": 32
+}
+```
+
+- `states` is in save order (oldest first); names are the host's stored names
+  and a duplicate row is dropped by the UI normaliser.
+- Writes stay on the typed `LAYERSTATE SAVE|RESTORE|DELETE <name>` command path
+  through the shared command funnel; the manager does not add a second write
+  IPC. `RESTORE` remains one transaction / one undo step for the layer rows;
+  the active-layer/override choice is session state.
+- Named states remain session-only (no DWG named-state table, no `.las` file).
+
 ## `cad_capture`
 
 The current CAD-layer frame as a **lossless PNG**. This is the viewport image

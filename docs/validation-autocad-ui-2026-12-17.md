@@ -287,3 +287,55 @@
   触发（与当前宿主选区投影一致），未实现更复杂的 AutoCAD 多上下文选项卡（如表格/标注/
   多重引线专属选项卡）；探针仍为合成 DOM 事件，不是 OS 设备输入；其它载体运行时
   **NOT VERIFIED**。
+
+## 8. 第六轮（同日）：图层状态管理器（Layer States Manager）
+
+- **结构化读**：新增 request-carrying host read `cad_layer_states`（`kind:
+  "layerStates"`）：
+  - `crates/cad-ui-core/src/layer_state.rs`：`LayerStatesResponse { states: [{ name,
+    layerCount }], cap }`、`LAYER_STATES_KIND`、`LAYER_STATES_UNSUPPORTED =
+    "unsupported-runtime: layerStates"`、`from_host` 与 JSON camelCase 测试；
+  - `crates/cad-host/src/layer_states.rs`：`HostCore::layer_states()` 从既有会话
+    `LayerStates` 读取快照列表与 cap（32），无文档返回空列表 + cap 32；
+  - `crates/cad-ui-core/src/host_read.rs` / `session/host_read.rs` / `session/registry.rs`：
+    新 Request/Answer 变体、序列化/反序列化、no-seam 拒绝、会话路由与共享 row
+    `cad_layer_states`；`app-web` viewer 的 shared-command 列表与
+    `cad-desktop-shell` registered_commands fixture 同步。
+  - `docs/commands.md` 增加 `cad_layer_states` 段；`docs/compatibility.md` 更新
+    `LAYERSTATE`/`LAYERSTATESAVE` 行。
+- **前端对话框**：新增 `layers/layer-states.ts`（解析、`LAYERSTATE SAVE/RESTORE/DELETE`
+  命令构造与空名/控制字符拒绝、错误识别）与 `components/LayerStatesDialog.tsx` +
+  `layer-states.css`：
+  - 从图层特性管理器工具栏“图层状态管理器”按钮打开（`.layers__states-trigger`），
+    portal 到 `document.body` 的模态居中对话框（AutoCAD 风格标题栏、名称输入 + 保存状态、
+    状态计数 `n / 32`、名称/图层数表头与可选行、恢复/删除/关闭底栏、两步删除确认、
+    Escape 关闭/取消确认、背景点击关闭、初始焦点落在名称输入）；
+  - 读 `cad_layer_states`；写仍走共享命令漏斗的 `LAYERSTATE …` 行（不新增第二写 IPC）；
+    保存/删除后轮询有界读取宿主结果，恢复后回调刷新图层面板，拒绝原因按 `layerstate.*`
+    显示，空名在本地拒绝；全部文案中英同步（新增 20 keys，共 4745 keys）。
+- **探针**：`scripts/lib/autocad-ui-probe/scenario.js` 增加 Layer States Manager 阶段：
+  从图层工具栏打开对话框 → 输入 `PLAN A` 保存并由宿主 `cad_layer_states` 验证 →
+  关闭后经 PROBE_B 锁定约束说明改用层 `0` 切当前层 → 重开对话框恢复 `PLAN A` 并验证
+  `cad_layers.active` 从 `0` 回到 `PROBE_A` → 两步确认删除并验证宿主列表移除。
+  探针现在 **19 项检查**，暗/浅主题均 **19/19 PASS**。
+- **截图**：实机 `capture-full.sh` 抓取
+  `layer-states-manager-dark.png` / `layer-states-manager-light.png`（真实宿主中通过
+  `-LAYER` 创建 6 层后保存 `PLAN A`/`PLAN B` 两状态并选中第一行；非真实鼠标，
+  `YACR_PROBE_CAD_SCRIPT_FILE` 合成 DOM 事件驱动）。
+
+### 第六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | exit 0；**566 passed / 0 failed** |
+| `cargo test -p app-linux --lib --locked` | exit 0；**221 passed / 0 failed** |
+| `cargo test -p app-web --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0（修齐既有 `host_read.rs` 测试换行） |
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2687 passed / 0 failed**（含新 `layer-states.test.ts` 7 项） |
+| `node scripts/autocad-ui-probe.cjs --theme dark/light --at 32 --timeout 110` | 各 exit 0；**19/19 PASS** |
+| `(cd apps/desktop-ui && npm run build)` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `check-i18n.py`（4745 keys）/ `check-file-size.py` / `check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `test-capture-full.py` / `git diff --check` | 全部通过 |
+
+边界：命名图层状态仍是**会话内**存储（无 DWG 命名层状态表、无 `.las` 文件），对话框/探针
+明确展示此边界；探针仍是合成 DOM 事件，非 OS 设备输入；其它载体运行时 **NOT VERIFIED**。

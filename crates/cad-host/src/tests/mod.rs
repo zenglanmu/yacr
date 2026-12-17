@@ -42,6 +42,7 @@ mod grips;
 mod hover;
 mod id_point_echo;
 mod inset_canvas;
+mod layer_states;
 mod materials;
 mod mechanical;
 mod named_file;
