@@ -27,6 +27,7 @@ import type {
   CadMLeaderStyleStatus,
   CadLevelStatus,
   CadSourceSurfaceStatus,
+  CadTextStyleStatus,
   CadViewStatus,
   CadHostProfile,
   CadImageStatus,
@@ -208,6 +209,8 @@ export interface CadStatus {
   readonly dimStyles?: readonly CadDimStyleStatus[];
   /** Stored MLEADERSTYLE table rows; absent means `[]` (older host). */
   readonly mleaderStyles?: readonly CadMLeaderStyleStatus[];
+  /** Stored text-style rows; absent means `[]` (older host). */
+  readonly textStyles?: readonly CadTextStyleStatus[];
   /**
    * Host-reported performance metrics, or `null`/absent when the host does not
    * publish them. Absence is an explicit "not measured", never a fabricated
@@ -285,6 +288,13 @@ export function mleaderStylesOf(
   status: Partial<CadStatus> | null | undefined,
 ): readonly CadMLeaderStyleStatus[] {
   return status?.mleaderStyles ?? [];
+}
+
+/** The drawing's stored text-style rows; an omission is an empty list. */
+export function textStylesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadTextStyleStatus[] {
+  return status?.textStyles ?? [];
 }
 
 /**

@@ -336,6 +336,15 @@ function isDimStyleStatus(value: unknown): boolean {
     && typeof style.textStyleName === 'string';
 }
 
+/** Whether `value` is one well-formed `textStyles[]` row. */
+function isTextStyleStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const style = value as Record<string, unknown>;
+  return typeof style.name === 'string' && style.name.trim().length > 0
+    && Array.isArray(style.resourceKeys)
+    && style.resourceKeys.every(key => typeof key === 'string' && key.trim().length > 0);
+}
+
 /** Whether `value` is one well-formed `mleaderStyles[]` row. */
 function isMLeaderStyleStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -553,6 +562,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.mleaderStyles !== undefined
     && (!Array.isArray(status.mleaderStyles)
       || !status.mleaderStyles.every(isMLeaderStyleStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.textStyles !== undefined
+    && (!Array.isArray(status.textStyles) || !status.textStyles.every(isTextStyleStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.views !== undefined

@@ -428,3 +428,59 @@ fn mleader_styles_project_the_table_and_the_session_current_flag() {
     assert_eq!(value["mleaderStyles"][1]["textAngleType"], "OPTIMIZED");
     assert_eq!(value["mleaderStyles"][1]["current"], true);
 }
+
+#[test]
+fn text_styles_project_the_table_and_resource_keys() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_style(cad_db::Style {
+            id: cad_domain::StyleId(0),
+            name: "Standard".into(),
+            resource_keys: Vec::new(),
+        })
+        .unwrap();
+    builder
+        .insert_style(cad_db::Style {
+            id: cad_domain::StyleId(1),
+            name: "Title".into(),
+            resource_keys: vec!["fonts/noto-sans.ttf".into(), "fonts/noto-bold.ttf".into()],
+        })
+        .unwrap();
+    let drawing = builder.finish().expect("text-style fixture builds");
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let document = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document)
+            .expect("the session's document")
+            .drawing = std::sync::Arc::new(drawing);
+    }
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.text_styles.len(), 2, "one row per STYLE entry");
+    assert_eq!(status.text_styles[0].name, "Standard");
+    assert!(status.text_styles[0].resource_keys.is_empty());
+    assert_eq!(status.text_styles[1].name, "Title");
+    assert_eq!(
+        status.text_styles[1].resource_keys,
+        vec!["fonts/noto-sans.ttf", "fonts/noto-bold.ttf"]
+    );
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["textStyles"][1]["name"], "Title");
+    assert_eq!(
+        value["textStyles"][1]["resourceKeys"][1],
+        "fonts/noto-bold.ttf"
+    );
+}

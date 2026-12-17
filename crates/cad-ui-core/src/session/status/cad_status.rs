@@ -398,6 +398,12 @@ pub struct CadStatus {
     /// current row is flagged from the session's current multileader style.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mleader_styles: Vec<CadMLeaderStyleStatus>,
+    /// The drawing's stored text-style rows, omitted when empty.
+    ///
+    /// Additive optional projection for the Text Style Manager: one row per
+    /// `cad_db::Style` with its stored font resource keys.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub text_styles: Vec<CadTextStyleStatus>,
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
     /// always present, never `null`.
     pub navigation: CadNavigation,

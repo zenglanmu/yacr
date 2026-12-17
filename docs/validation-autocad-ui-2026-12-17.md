@@ -1984,3 +1984,60 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 `MLEADERSTYLE MODIFY` 写入）；未绘制 AutoCAD 式引线外观预览；截图为合成 DOM 事件经真实
 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
 与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 48. 第四十六轮（2026-12-18）：Text Style Manager（文字样式管理器）
+
+- **AutoCAD 风格文字样式管理器（裸 `STYLE`）**：
+  - 新增纯模型 `properties/text-style.ts`：
+    - 裸 `STYLE` 作为对话框选择器；带参数的 `?`/`LIST`、`NEW`、`RENAME`、`DELETE`、
+      `SET`/`MODIFY <name> <field> <value>` 继续走参数命令（`-STYLE` 保持参数形式）。
+    - `textStyleRows` 读取 `cad_status.textStyles[]`（旧宿主缺省为空）；本构建没有当前文字样式
+      变量，模型和界面均不虚构 current 标记。
+    - 名称校验、带空格名称双引号 token、`STYLE NEW/RENAME/DELETE` 构建；字体资源键校验
+      （拒绝空白/逗号/控制字符）、`textStyleModifyPlan` 与 `STYLE SET <name> KEYS <keys>` 构建
+      （空列表写 `KEYS ""`）。
+  - 新增 `components/TextStyleDialog.tsx` + `text-style.css`：两栏管理器，左侧样式列表（资源键
+    数量徽标、新建/重命名/删除内联表单与确认），右侧字体资源键列表（逐项移除、输入新增）与
+    重置/应用；全部写入经 `shell.submitCommand` 发真实 `STYLE` 命令。
+  - `commands/argument-command-predicates.ts` 新增 `isTextStyleArgument` 并接入
+    `ARGUMENT_COMMANDS.STYLE`/`-STYLE`；`commands/command-text.ts` 将两者列入大小写保留参数尾；
+    `chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、`ChromeSurfaces.tsx` 接线；
+    `draw.kind.style.hint`/`draw.kind.dashstyle.hint` 更新为打开管理器/命令形式说明；中英新增
+    `text_style.*`，共 **5033 keys**。
+  - **宿主状态投影**：`style_status.rs` 新增 `CadTextStyleStatus { name, resource_keys }`；
+    `CadStatus.text_styles`（`skip_serializing_if = "Vec::is_empty"`）在 `snapshot.rs` 从
+    `drawing.styles()` 投影；前端 `cad-status-drawing.ts`/`shape.ts`/`parse.ts` 增加可选严格
+    校验字段。
+- **测试**：
+  - Rust 新增 `classic_status::text_styles_project_the_table_and_resource_keys`。
+  - 前端新增 `test/text-style.test.ts`（5 项）：裸/参数选择器与大小写保留、名称与命令构建、
+    资源键校验/KEYS 计划与命令、状态解析（旧宿主缺省与非法行拒绝）、对话框挂载与全部文案键；
+    同步三份 `ARGUMENT_COMMANDS` 精确键清单。
+- **实机证据**：
+  - `text-style-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸 `STYLE`
+    打开管理器；新建 `Heading`（以 `Standard` 为基础，继承 `txt`），添加
+    `fonts/noto-sans.ttf` 与 `fonts/noto-bold.ttf` 并应用，列表/右侧显示 3 个资源键；
+    `text-style-execution.json`：`listAfter` 末项为 `Heading`、
+    `heading.resourceKeys=["txt","fonts/noto-sans.ttf","fonts/noto-bold.ttf"]`、
+    `selectedRow="Heading"`、`error=null`。
+  - `text-style-ops-execution.json`：新建 `Temp` → 重命名 `TempRenamed` → 确认删除；
+    `renamedPresent=true`、`finalNames` 恢复为原 6 个样式、`error=null`。
+
+### 第四十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2796 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1128 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Text Style Manager 新建+资源键 / 重命名+删除（两份 execution JSON） | 均通过，`error=null` |
+| `check-i18n.py`（**5033 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：文字样式管理器只编辑本构建建模的名称与逻辑字体资源键列表，未实现 AutoCAD 的固定字高、
+宽度因子、倾斜角、大字体与预览；本构建没有当前文字样式变量，界面不提供“置为当前”伪按钮；
+截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
+Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

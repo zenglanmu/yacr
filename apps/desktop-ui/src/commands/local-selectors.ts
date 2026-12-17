@@ -45,6 +45,7 @@ import { isQuickSelectDialogCommand } from '../properties/quick-select.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
 import { isDimensionStyleDialogCommand } from '../properties/dimension-style.ts';
 import { isMLeaderStyleDialogCommand } from '../properties/mleader-style.ts';
+import { isTextStyleDialogCommand } from '../properties/text-style.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -106,6 +107,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'drawingProperties' }
   | { readonly kind: 'dimensionStyle' }
   | { readonly kind: 'multileaderStyle' }
+  | { readonly kind: 'textStyle' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
   | { readonly kind: 'layerWalk' }
@@ -237,6 +239,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isDimensionStyleDialogCommand(text)) return { kind: 'dimensionStyle' };
   if (isMLeaderStyleDialogCommand(text)) return { kind: 'multileaderStyle' };
+  if (isTextStyleDialogCommand(text)) return { kind: 'textStyle' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
@@ -342,6 +345,8 @@ export interface LocalSelectorHost {
   readonly openDimensionStyle: () => void;
   /** Open the Multileader Style Manager (bare MLEADERSTYLE). */
   readonly openMultileaderStyle: () => void;
+  /** Open the Text Style Manager (bare STYLE). */
+  readonly openTextStyle: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
@@ -426,6 +431,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openDrawingProperties,
     openDimensionStyle,
     openMultileaderStyle,
+    openTextStyle,
     openImageAdjust,
     openQuickProperties,
     openLayerWalk,
@@ -484,6 +490,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'drawingProperties': openDrawingProperties(); break;
       case 'dimensionStyle': openDimensionStyle(); break;
       case 'multileaderStyle': openMultileaderStyle(); break;
+      case 'textStyle': openTextStyle(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;

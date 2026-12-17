@@ -6,6 +6,29 @@
 
 use serde::Serialize;
 
+/// One stored text-style row (`cad_status.textStyles[]`).
+///
+/// The stored name plus the logical font resource keys. This build has no
+/// current text-style variable, so no `current` flag is invented.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTextStyleStatus {
+    /// The stored style name.
+    pub name: String,
+    /// The stored font resource keys, in table order.
+    pub resource_keys: Vec<String>,
+}
+
+impl CadTextStyleStatus {
+    /// Project one stored text style verbatim.
+    pub(crate) fn from_style(style: &cad_db::Style) -> Self {
+        Self {
+            name: style.name.clone(),
+            resource_keys: style.resource_keys.clone(),
+        }
+    }
+}
+
 /// One stored `DIMSTYLE` table row (`cad_status.dimStyles[]`).
 ///
 /// The subset the Dimension Style Manager reads and edits: the display-driving

@@ -380,3 +380,24 @@ export function isRenameArgument(argument: string): boolean {
   if (!['LAYER', 'BLOCK', 'STYLE', 'LINETYPE'].includes(tokens[0].toUpperCase())) return false;
   return tokens[1].length > 0 && tokens[2].length > 0;
 }
+
+/**
+ * `STYLE`/`-STYLE` typed table forms: `?`/`LIST`, `NEW <name> [<base>]`,
+ * `RENAME <old> <new>`, `DELETE <name>` and `SET|MODIFY <name> <field> <value> ...`
+ * (FONT / KEYS / ADDKEY / REMOVEKEY / NAME). The bare word is the dialog selector.
+ */
+export function isTextStyleArgument(argument: string): boolean {
+  const trimmed = argument.trim();
+  if (trimmed.length === 0) return false;
+  const parts = splitQuotedTokens(trimmed);
+  if (parts === null || parts.length === 0) return false;
+  const word = parts[0].toUpperCase();
+  if (word === '?' || word === 'LIST') return parts.length === 1;
+  if (word === 'NEW') return parts.length === 2 || parts.length === 3;
+  if (word === 'RENAME') return parts.length === 3;
+  if (word === 'DELETE' || word === 'DEL') return parts.length === 2;
+  if (word === 'SET' || word === 'MODIFY') {
+    return parts.length >= 4 && (parts.length - 2) % 2 === 0;
+  }
+  return false;
+}

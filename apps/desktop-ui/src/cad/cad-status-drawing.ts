@@ -94,6 +94,12 @@ export interface CadDimStyleStatus {
   readonly textStyleName: string;
 }
 
+/** One stored text-style row (`cad_status.textStyles[]`). */
+export interface CadTextStyleStatus {
+  readonly name: string;
+  readonly resourceKeys: readonly string[];
+}
+
 /** One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`). */
 export interface CadMLeaderStyleStatus {
   readonly name: string;

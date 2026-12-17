@@ -531,6 +531,15 @@ impl CadSession {
                 })
                 .unwrap_or_default();
         }
+        status.text_styles = drawing
+            .as_deref()
+            .map(|database| {
+                database
+                    .styles()
+                    .map(CadTextStyleStatus::from_style)
+                    .collect()
+            })
+            .unwrap_or_default();
         // The authoritative xref rows projected above: always carried, never
         // omitted, and empty for a document that declares none.
         status.references = references;

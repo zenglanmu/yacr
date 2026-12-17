@@ -42,7 +42,7 @@ import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
   isGroupEditArgument, isGroupNameArgument, isImageAdjustArgument, isMaterialArgument,
   isOneName, isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument,
-  isTableEditArgument, parsePageSetupArgument,
+  isTableEditArgument, isTextStyleArgument, parsePageSetupArgument,
 } from './argument-command-predicates.ts';
 
 /** The parser for the one typed-argument form a selector accepts. */
@@ -588,4 +588,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   DWGPROPS: Object.freeze({ parse: isDwgPropsArgument }),
   // `MLEADERSTYLE` typed table forms; the bare word opens the style manager.
   MLEADERSTYLE: Object.freeze({ parse: isMLeaderStyleArgument }),
+  // `STYLE`/`-STYLE` typed text-style table forms; bare `STYLE` opens the manager.
+  STYLE: Object.freeze({ parse: isTextStyleArgument }),
+  '-STYLE': Object.freeze({ parse: isTextStyleArgument }),
 });

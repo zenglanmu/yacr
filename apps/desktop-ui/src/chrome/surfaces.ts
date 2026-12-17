@@ -44,6 +44,8 @@ export interface ChromeSurfaceState {
   readonly dimensionStyle: boolean;
   /** The Multileader Style Manager dialog (bare MLEADERSTYLE). */
   readonly multileaderStyle: boolean;
+  /** The Text Style Manager dialog (bare STYLE). */
+  readonly textStyle: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -84,6 +86,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   imageAdjust: false,
   dimensionStyle: false,
   multileaderStyle: false,
+  textStyle: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -224,6 +227,17 @@ export function openMultileaderStyle(): void {
 export function closeMultileaderStyle(): void {
   if (!state.multileaderStyle) return;
   publish({ ...state, multileaderStyle: false });
+}
+
+/** Open the Text Style Manager, closing other chrome floats. */
+export function openTextStyle(): void {
+  publish({ ...CLOSED, textStyle: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Text Style Manager; already closed is a success. */
+export function closeTextStyle(): void {
+  if (!state.textStyle) return;
+  publish({ ...state, textStyle: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */
