@@ -1334,3 +1334,44 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 对话框，Tab 内容由 Options 自身决定）；截图与端到端为合成 DOM 事件经真实 WebView（非真实
 鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 33. 第三十一轮（同日）：Named Views（命名视图）管理器
+
+- **AutoCAD 风格命名视图对话框**：
+  - 新增纯模型 `cad/named-views.ts`：`isNamedViewsDialogCommand` 仅匹配裸 `VIEW`
+    （`VIEW SAVE/RESTORE/DELETE …` 仍走既有参数命令）、`namedViewNameErrorKey`（空名/
+    控制字符/以 WINDOW 开头保留字）、`namedViewSaveCommand`（`NEWVIEW <name>`）、
+    `namedViewRestoreCommand`（`VIEW RESTORE <name>`）、`namedViewDeleteCommand`
+    （`VIEW DELETE <name>`）与 `namedViewSpaceKey`（model/paper/block）。
+  - 新增 `components/NamedViewsDialog.tsx` + `named-views.css`：portalled 模态对话框，读取
+    `cad_status.views[]`（`tables/views.json` 投影），显示名称/2D-3D/空间徽标；顶部保存表单
+    （Enter 提交 `NEWVIEW <name>`，本地空名/控制字符/WINDOW 前缀校验，宿主拒绝原样显示）；
+    每行“恢复”（`VIEW RESTORE` 成功后关闭对话框）与两步“删除”（`VIEW DELETE`）；
+    Escape/遮罩关闭；空状态显式“尚无命名视图”。
+  - 接入既有 chrome surface store：`chrome/surfaces.ts` 新增 `namedViews` +
+    `openNamedViews`/`closeNamedViews`；`commands/local-selectors.ts` 新增 `namedViews`
+    selector 结果与 host 回调，`App.tsx` 接线 `openNamedViews`，`ChromeSurfaces.tsx` 渲染
+    对话框；`VIEW` 无文档也由 chrome 本地作答，不伪装成宿主成功。
+  - 中英各 +17 keys（`named_views.*`，共 **4861**）；新增 `named-views.test.ts`（3 项）覆盖
+    裸 VIEW selector/参数不拦截、命令构造与本地校验、对话框/ChromeSurfaces/App 接线与双语文案。
+  - 实机截图：`named-views-{dark,light}.png`（example01.dxf 键入 `VIEW`，保存 `Front QA`
+    后对话框显示 `FRONT QA` + 二维 + 模型空间徽标及恢复/删除按钮）。端到端
+    `named-views-execution.json`：`VIEW` → 保存 `QA View` → 行显示 `QA VIEW` → 恢复 → 对话框
+    关闭 → 重新打开 → 删除出现确认“删除视图“QA VIEW”？”→ 确认后列表为空并显示“尚无命名视图”
+    → `cad_status.views=[]`，`error=null`。
+
+### 第三十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2754 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 命名视图端到端检查（`named-views-execution.json`） | 保存/恢复/两步删除/空状态均正确、`error=null` |
+| `check-i18n.py`（**4861 keys**）/ `check-file-size.py`（**5670 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：对话框只派发既有 `NEWVIEW`/`VIEW RESTORE`/`VIEW DELETE` 命令，重名、32 上限与恢复拒绝
+由宿主决定；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考
+截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
+**NOT VERIFIED**。

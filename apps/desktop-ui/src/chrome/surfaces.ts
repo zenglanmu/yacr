@@ -32,6 +32,8 @@ export interface ChromeSurfaceState {
   readonly quickCalc: boolean;
   /** The Find and Replace Text dialog (`FIND` / the Annotate Text entry). */
   readonly findReplace: boolean;
+  /** The Named Views manager (bare `VIEW`). */
+  readonly namedViews: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -64,6 +66,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   quickViewRevision: 0,
   quickCalc: false,
   findReplace: false,
+  namedViews: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -137,6 +140,17 @@ export function closeQuickCalc(): void {
 /** Open the Find and Replace Text dialog, closing other chrome floats. */
 export function openFindReplace(): void {
   publish({ ...CLOSED, findReplace: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Open the Named Views manager, closing other chrome floats. */
+export function openNamedViews(): void {
+  publish({ ...CLOSED, namedViews: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Named Views manager; already closed is a success. */
+export function closeNamedViews(): void {
+  if (!state.namedViews) return;
+  publish({ ...state, namedViews: false });
 }
 
 /** Close the Find and Replace Text dialog; already closed is a success. */

@@ -4842,5 +4842,22 @@
   "ribbon.contextual.solid": "3D Solid",
   "ribbon.panel.solid": "Solid",
   "status.customize.drafting_settings": "Drafting Settings…",
-  "status.customize.options": "Options…"
+  "status.customize.options": "Options…",
+  "named_views.hint": "Save the current display as a named view, then restore or delete stored views. Names are case-insensitive and the host owns duplicate and cap refusals.",
+  "named_views.name_label": "View name",
+  "named_views.name_placeholder": "New view name",
+  "named_views.save": "Save current view",
+  "named_views.restore": "Restore",
+  "named_views.delete": "Delete",
+  "named_views.delete_confirm": "Delete view “{name}”?",
+  "named_views.empty": "No named views",
+  "named_views.kind.2d": "2D",
+  "named_views.kind.3d": "3D",
+  "named_views.space.model": "Model space",
+  "named_views.space.paper": "Paper space",
+  "named_views.space.block": "Block",
+  "named_views.error.name_required": "Enter a view name.",
+  "named_views.error.name_invalid": "The view name cannot contain control characters.",
+  "named_views.error.name_reserved": "A view name cannot start with WINDOW.",
+  "named_views.error.failed": "Named view request failed: {reason}"
 }

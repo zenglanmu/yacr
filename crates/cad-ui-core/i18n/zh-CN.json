@@ -4842,5 +4842,22 @@
   "ribbon.contextual.solid": "三维实体",
   "ribbon.panel.solid": "实体",
   "status.customize.drafting_settings": "草图设置…",
-  "status.customize.options": "选项…"
+  "status.customize.options": "选项…",
+  "named_views.hint": "将当前显示保存为命名视图，并可恢复或删除已保存视图。名称不区分大小写；重名与数量上限由宿主拒绝。",
+  "named_views.name_label": "视图名称",
+  "named_views.name_placeholder": "新视图名称",
+  "named_views.save": "保存当前视图",
+  "named_views.restore": "恢复",
+  "named_views.delete": "删除",
+  "named_views.delete_confirm": "删除视图“{name}”？",
+  "named_views.empty": "尚无命名视图",
+  "named_views.kind.2d": "二维",
+  "named_views.kind.3d": "三维",
+  "named_views.space.model": "模型空间",
+  "named_views.space.paper": "图纸空间",
+  "named_views.space.block": "块",
+  "named_views.error.name_required": "请输入视图名称。",
+  "named_views.error.name_invalid": "视图名称不能包含控制字符。",
+  "named_views.error.name_reserved": "视图名称不能以 WINDOW 开头。",
+  "named_views.error.failed": "命名视图请求失败：{reason}"
 }
