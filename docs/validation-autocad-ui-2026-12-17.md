@@ -511,3 +511,57 @@ pending（未实现、不改渲染）；Options 标记只反映 staged 差异、
 截图对照 **NOT RUN**（无许可参考截图，见 `docs/autocad-ui-reference-baseline.md`）；
 OS 探针仍是 Xvfb + X11 XTEST 虚拟显示输入，真实物理键鼠/Wayland 原生输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 12. 第十轮（同日）：许可参考截图对照工具、真实 Wayland 输入尝试与探针清理
+
+- **可选本机参考截图对照（`--reference` / `--reference-spec`）**：
+  - `scripts/autocad-ui-baseline.py` 新增外部参考图比较模式：参考图仅按路径读取、不复制/
+    不入库（许可 AutoCAD 截图必须放仓库外）。规格 JSON 用归一化坐标定义 `regions` 与
+    `boundaries`：区域逐项比较主色（`colorTolerance` 默认 12）、平均 RGB
+    （`meanTolerance` 默认 18）、主色占比差（`shareTolerance` 默认 0.25）、top-3 色板
+    （`paletteTolerance` 默认 24）；边界在 `y ± tolerance` 归一化窗口内检测相邻行最大
+    RGB 跳变，要求目标图与参考图都达到 `minContrast`（默认 4）。任何一项超差都会让该
+    截图 FAIL，报告 JSON 记录 `reference.results`。
+  - 自测 `scripts/test-autocad-ui-baseline.py` 增加三条路径：合成参考帧通过“区域/色板”
+    与“边界”检查、参考标题栏改色触发 `reference-region-titlebar-dominant` FAIL（目标自身
+    fixture 基线仍 PASS）、在均匀带内伪造边界触发 `reference-boundary-flat-band` FAIL。
+  - **未对许可 AutoCAD 截图运行**（环境无许可截图；`docs/autocad-ui-reference-baseline.md`
+    已记录边界、规格示例与不提交规则）；自测仅使用合成帧，不构成真实软件对照结论。
+- **真实 Wayland 原生输入尝试（本机 GNOME/Mutter `wayland-0`，session active）**：
+  - `wtype -k a` / `wtype 'abc'` → `Compositor does not support the virtual keyboard
+    protocol`（exit 1）：Mutter 不实现 `zwp_virtual_keyboard_v1`。
+  - `ydotoold`（自定义 socket）创建 `event16`（`/proc/bus/input/devices` 可见
+    `ydotoold virtual device`），但 `ydotool mousemove -a -x 500 -y 500` 后
+    XWayland `xdotool getmouselocation` 仍为 `x:567 y:1034`；应用页监听脚本
+    `events {pointerdown:0,mousedown:0,click:0,keydown:0}`。即输入未到达活动 Wayland
+    seat/应用。
+  - `org.gnome.Mutter.RemoteDesktop.CreateSession`：短连接 gdbus 首次返回 session 路径但
+    进程退出后对象消失；持久 `Gio` 连接可 introspect 到
+    `org.gnome.Mutter.RemoteDesktop.Session`（含 `Start/Stop`、
+    `NotifyPointerMotionAbsolute/Relative`、`NotifyPointerButton`、
+    `NotifyKeyboardKeycode/Keysym`），随后 `CreateSession` 返回
+    `org.freedesktop.DBus.Error.Failed: Session creation inhibited`，无法建立可重复的
+    原生注入会话；未绕过权限/解锁/系统截图。
+  - 结论：真实 Wayland 原生输入在本环境 **BLOCKED / NOT VERIFIED**；已清理 ydotoold
+    与 socket，`ydotoold_left=0`。
+- **OS 探针清理修复**：`scripts/autocad-ui-os-probe.cjs` 原先在 try 末尾调用
+  `process.exit(code)`，跳过 finally 导致每轮遗留私有 `Xvfb` 进程；改为设置
+  `process.exitCode` 并 `return`（catch 同样），验证 `xvfb_before=0` → 9/9 PASS →
+  `xvfb_after=0`。暗/浅仍 **9/9 checks passed**，结果 JSON 已更新。
+- **文档**：`docs/autocad-ui-reference-baseline.md` 补充外部参考对照规格/命令与 Wayland
+  尝试结果；本轮改动仅脚本与文档，未改前端/Rust 源码。
+
+### 第十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `python3 scripts/test-autocad-ui-baseline.py` | **self-test OK**（含 reference 通过/区域失败/边界失败三路径） |
+| `python3 -m py_compile scripts/autocad-ui-baseline.py scripts/test-autocad-ui-baseline.py` | exit 0 |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | exit 0；均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| `(cd apps/desktop-ui && npm test)` / `npx tsc --noEmit` | exit 0；**2703 passed / 0 failed**（本轮无前端改动，最终树复核） |
+| `cargo test -p cad-ui-core --lib --locked` / `cargo test -p cad-host --lib --locked` / `cargo test -p app-linux --lib --locked` / `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0（1123/1 ignored、566、221、app-web、fmt） |
+| `check-i18n.py`（4772 keys）/ `check-file-size.py`（5637 files）/ `check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `check-tauri-capabilities.py` / `check-fixture-manifest.py` / `test-capture-full.py` / `git diff --check` / `node --check` | 全部通过 |
+
+边界：参考对照模式仅以合成帧自测，**许可 AutoCAD 截图对照 NOT RUN**；Wayland 原生输入
+尝试因合成器协议/权限受阻，**NOT VERIFIED**；OS 探针仍为 Xvfb + X11 XTEST 虚拟显示输入；
+物理键鼠与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

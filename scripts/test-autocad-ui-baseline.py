@@ -56,15 +56,16 @@ def synthetic_frame(theme: str, fixture: dict, mutate: str | None = None) -> Ima
     draw.rectangle([0, y_layout, width - 1, y_layout + layout_tabs - 1], fill=colors["chrome3"])
     draw.rectangle([0, y_command, width - 1, y_status - 1], fill=colors["field"])
     draw.rectangle([0, y_status, width - 1, height - 1], fill=colors["chrome3"])
+    if mutate == "titlebar-red":
+        draw.rectangle([0, 0, width - 1, titlebar - 1], fill="#ff0000")
     return image
 
 
-def run(png: Path, theme: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--png", str(png), "--theme", theme, "--fixture", str(FIXTURE)],
-        capture_output=True,
-        text=True,
-    )
+def run(png: Path, theme: str, extra: list[str] | None = None) -> subprocess.CompletedProcess[str]:
+    command = [sys.executable, str(SCRIPT), "--png", str(png), "--theme", theme, "--fixture", str(FIXTURE)]
+    if extra:
+        command.extend(extra)
+    return subprocess.run(command, capture_output=True, text=True)
 
 
 def main() -> int:
@@ -82,6 +83,57 @@ def main() -> int:
         result = run(bad, "dark")
         assert result.returncode == 1, f"mutated frame must fail:\n{result.stdout}\n{result.stderr}"
         assert "FAIL dark/band-dominant-ribbon-band" in result.stdout, result.stdout
+
+        # Optional reference mode: a synthetic local reference + normalised
+        # regions/boundaries spec. It stands in for a licensed capture kept
+        # outside the repo; the checker only needs the image + spec paths.
+        reference = root / "reference-dark.png"
+        synthetic_frame("dark", fixture).save(reference)
+        spec = {
+            "regions": [
+                {"name": "titlebar", "box": [0.0, 0.0, 1.0, 0.047]},
+                {"name": "workspace", "box": [0.1, 0.35, 0.9, 0.8]},
+                {"name": "statusbar", "box": [0.0, 0.97, 1.0, 0.995]},
+            ],
+            "boundaries": [
+                {"name": "ribbon-document-tabs", "y": 149 / 620, "tolerance": 0.01, "minContrast": 4},
+                {"name": "workspace-layout-tabs", "y": 532 / 620, "tolerance": 0.01, "minContrast": 4},
+            ],
+        }
+        spec_path = root / "reference-spec.json"
+        spec_path.write_text(json.dumps(spec))
+        good_dark = root / "good-dark.png"
+        result = run(good_dark, "dark", [
+            "--reference", str(reference), "--reference-spec", str(spec_path),
+        ])
+        assert result.returncode == 0, f"reference comparison must pass:\n{result.stdout}\n{result.stderr}"
+        assert "PASS dark/reference-region-titlebar-dominant" in result.stdout
+        assert "PASS dark/reference-region-workspace-palette" in result.stdout
+        assert "PASS dark/reference-boundary-ribbon-document-tabs" in result.stdout
+
+        # A different reference titlebar colour must fail the reference region
+        # check while the self-baseline still passes.
+        reference_bad = root / "reference-dark-bad.png"
+        synthetic_frame("dark", fixture, mutate="titlebar-red").save(reference_bad)
+        result = run(good_dark, "dark", [
+            "--reference", str(reference_bad), "--reference-spec", str(spec_path),
+        ])
+        assert result.returncode == 1, f"changed reference region must fail:\n{result.stdout}\n{result.stderr}"
+        assert "FAIL dark/reference-region-titlebar-dominant" in result.stdout, result.stdout
+        assert "PASS dark/band-dominant-titlebar" in result.stdout, result.stdout
+
+        # A boundary expected inside a flat band (no contrast) must fail the
+        # spacing check.
+        flat_spec = {"regions": spec["regions"], "boundaries": [
+            {"name": "flat-band", "y": 0.10, "tolerance": 0.005, "minContrast": 4},
+        ]}
+        flat_spec_path = root / "flat-spec.json"
+        flat_spec_path.write_text(json.dumps(flat_spec))
+        result = run(good_dark, "dark", [
+            "--reference", str(reference), "--reference-spec", str(flat_spec_path),
+        ])
+        assert result.returncode == 1, f"flat boundary must fail:\n{result.stdout}\n{result.stderr}"
+        assert "FAIL dark/reference-boundary-flat-band" in result.stdout, result.stdout
     print("autocad-ui-baseline self-test OK")
     return 0
 

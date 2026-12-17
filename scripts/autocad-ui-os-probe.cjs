@@ -420,7 +420,10 @@ async function main() {
     }
     console.log(`autocad-ui-os-probe: ${checks.length - failed}/${checks.length} checks passed; result=${resultPath}`);
     console.log('autocad-ui-os-probe: boundary: Xvfb + X11 XTEST OS-level input (virtual display; not physical device/Wayland)');
-    process.exit(failed === 0 ? 0 : 1);
+    // Set the exit code instead of calling process.exit here: process.exit skips
+    // the finally block below and leaves the private Xvfb server behind.
+    process.exitCode = failed === 0 ? 0 : 1;
+    return;
   } finally {
     if (geometryApp) stopApp(geometryApp.child, geometryApp.out, env);
     if (mainApp) stopApp(mainApp.child, mainApp.out, env);
@@ -430,5 +433,5 @@ async function main() {
 
 main().catch(error => {
   console.error(`autocad-ui-os-probe: ${error.message}`);
-  process.exit(2);
+  process.exitCode = 2;
 });
