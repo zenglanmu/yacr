@@ -2173,3 +2173,47 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：命名 UCS 表是会话状态，未持久化到 `.ymodel`（界面与提示明确说明）；不实现正交 UCS /
 设置标签页；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 52. 第五十轮（2026-12-18）：Dimension Style Manager 覆盖全部已建模变量
+
+- **补齐剩余 16 个 DIMSTYLE 变量**：
+  - 宿主 `CadDimStyleStatus` 新增并投影：`textVerticalPosition`（DIMTVP）、
+    `zeroSuppression`（DIMZIN）、`linearUnitFormat`（DIMLUNIT）、`decimalSeparator`
+    （DIMDSEP）、`textJustification`（DIMJUST）、`textInsideHorizontal`（DIMTIH）、
+    `textOutsideHorizontal`（DIMTOH）、`textFit`（DIMATFIT）、`textInsideExtensions`
+    （DIMTIX）、`textOutsideFlowLine`（DIMTOFL）、`dimLineColor`（DIMCLRD）、
+    `extLineColor`（DIMCLRE）、`textColor`（DIMCLRT）、`dimLineExtension`（DIMDLE）、
+    `dimLineIncrement`（DIMDLI）、`continueMode`（DIMCONTINUEMODE）。
+  - 前端 `CadDimStyleStatus` 将新字段设为可选（旧宿主缺省使用 `DimStyle::standard_metric`
+    默认值），解析器对整数/i16 范围、有限数值与布尔类型严格校验。
+  - `dimension-style.ts` 的 numeric 字段扩展至 21 个（新增 11 个），boolean 开关扩展至 9 个
+    （新增 5 个）；`dimStyleDraft` / `dimStyleFieldErrorKey` / `dimStyleModifyPlan` 支持所有
+    字段并正确使用旧宿主默认值比较；整数范围错误单独映射到 `dim_style.error.integer_range`。
+  - `DimensionStyleDialog` 自动渲染全部 numeric 字段与开关，无需新增布局代码；对话框内容可滚动。
+- **i18n**：中英各 +17 key（16 个新字段标签 + `dim_style.error.integer_range`），共 **5115 keys**。
+- **测试**：`dimension-style.test.ts` 更新字段数量（21 numeric / 9 boolean）、全部新字段 modify
+  计划、错误 key 与文案断言；Rust `dim_styles_project...` 断言新增字段投影与 JSON 序列化。
+- **实机证据**：
+  - `dimension-style-full-{dark,light}.png`：新建 `Detail` 后设置全部 33 个变量（含 DIMTVP=0.5、
+    DIMZIN=4、DIMLUNIT=3、DIMDSEP=44、DIMJUST=2、DIMATFIT=2、DIMCLRD/RE/RT=1/2/3、
+    DIMDLE=0.5、DIMDLI=5、DIMTIH=OFF、DIMTIX=ON、DIMCONTINUEMODE=OFF 等）并应用；
+    `dimension-style-full-execution.json` 记录 `detail` 全部字段与 `error=null`。
+
+### 第五十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2804 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1130 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Dimension Style Manager 全变量写入（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5115 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：Dimension Style Manager 现已覆盖 `cad_db::DimStyle` 全部 33 个存储变量的编辑，但仍无
+AutoCAD 的替代/比较/预览标签页；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可
+AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web
+运行时仍 **NOT VERIFIED**。

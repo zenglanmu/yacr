@@ -11,8 +11,13 @@ export type DimStyleField =
   | 'textHeight' | 'arrowSize' | 'scale' | 'decimals'
   | 'extOffset' | 'extBeyond' | 'textGap' | 'rounding'
   | 'centerMark' | 'linearFactor'
+  | 'textVerticalPosition' | 'zeroSuppression' | 'linearUnitFormat' | 'decimalSeparator'
+  | 'textJustification' | 'textFit' | 'dimLineColor' | 'extLineColor' | 'textColor'
+  | 'dimLineExtension' | 'dimLineIncrement'
   | 'textVertical' | 'postfix' | 'textStyleName'
-  | 'suppressExt1' | 'suppressExt2' | 'suppressDim1' | 'suppressDim2';
+  | 'suppressExt1' | 'suppressExt2' | 'suppressDim1' | 'suppressDim2'
+  | 'textInsideHorizontal' | 'textOutsideHorizontal' | 'textInsideExtensions'
+  | 'textOutsideFlowLine' | 'continueMode';
 
 export interface DimStyleFieldSpec {
   readonly key: DimStyleField;
@@ -20,6 +25,11 @@ export interface DimStyleFieldSpec {
   readonly variable: string;
   /** Validation family mirrored locally for friendly errors. */
   readonly kind: 'positive' | 'nonNegative' | 'integer' | 'finite' | 'nonzero';
+  /** Optional integer bounds (inclusive) for `integer` fields. */
+  readonly min?: number;
+  readonly max?: number;
+  /** Catalog error key for an out-of-range integer. */
+  readonly rangeKey?: string;
 }
 
 /** The common variables shown in the compact modify form, in form order. */
@@ -34,6 +44,17 @@ export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'rounding', variable: 'DIMRND', kind: 'nonNegative' }),
   Object.freeze({ key: 'centerMark', variable: 'DIMCEN', kind: 'finite' }),
   Object.freeze({ key: 'linearFactor', variable: 'DIMLFAC', kind: 'nonzero' }),
+  Object.freeze({ key: 'textVerticalPosition', variable: 'DIMTVP', kind: 'finite' }),
+  Object.freeze({ key: 'zeroSuppression', variable: 'DIMZIN', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'linearUnitFormat', variable: 'DIMLUNIT', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'decimalSeparator', variable: 'DIMDSEP', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'textJustification', variable: 'DIMJUST', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'textFit', variable: 'DIMATFIT', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'dimLineColor', variable: 'DIMCLRD', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'extLineColor', variable: 'DIMCLRE', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'textColor', variable: 'DIMCLRT', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'dimLineExtension', variable: 'DIMDLE', kind: 'nonNegative' }),
+  Object.freeze({ key: 'dimLineIncrement', variable: 'DIMDLI', kind: 'positive' }),
 ]);
 
 /** The vertical text-position choices (`DIMTAD` 0..4). */
@@ -48,7 +69,39 @@ export const DIM_STYLE_BOOLEAN_FIELDS: readonly {
   Object.freeze({ key: 'suppressExt2', variable: 'DIMSE2' }),
   Object.freeze({ key: 'suppressDim1', variable: 'DIMSD1' }),
   Object.freeze({ key: 'suppressDim2', variable: 'DIMSD2' }),
+  Object.freeze({ key: 'textInsideHorizontal', variable: 'DIMTIH' }),
+  Object.freeze({ key: 'textOutsideHorizontal', variable: 'DIMTOH' }),
+  Object.freeze({ key: 'textInsideExtensions', variable: 'DIMTIX' }),
+  Object.freeze({ key: 'textOutsideFlowLine', variable: 'DIMTOFL' }),
+  Object.freeze({ key: 'continueMode', variable: 'DIMCONTINUEMODE' }),
 ]);
+
+/** Defaults for the additive fields when an older host omits them. */
+const DIM_STYLE_NUMERIC_DEFAULTS: Readonly<Record<string, number>> = Object.freeze({
+  textVerticalPosition: 0,
+  zeroSuppression: 8,
+  linearUnitFormat: 2,
+  decimalSeparator: 46,
+  textJustification: 0,
+  textFit: 3,
+  dimLineColor: 0,
+  extLineColor: 0,
+  textColor: 0,
+  dimLineExtension: 0,
+  dimLineIncrement: 3.75,
+});
+
+const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.freeze({
+  suppressExt1: false,
+  suppressExt2: false,
+  suppressDim1: false,
+  suppressDim2: false,
+  textInsideHorizontal: true,
+  textOutsideHorizontal: true,
+  textInsideExtensions: false,
+  textOutsideFlowLine: true,
+  continueMode: true,
+});
 
 export type DimStyleDraft = Readonly<Record<DimStyleField, string>>;
 
@@ -156,13 +209,29 @@ export function dimStyleDraft(style: CadDimStyleStatus): DimStyleDraft {
     rounding: String(style.rounding),
     centerMark: String(style.centerMark),
     linearFactor: String(style.linearFactor),
+    textVerticalPosition: String(style.textVerticalPosition ?? DIM_STYLE_NUMERIC_DEFAULTS.textVerticalPosition),
+    zeroSuppression: String(style.zeroSuppression ?? DIM_STYLE_NUMERIC_DEFAULTS.zeroSuppression),
+    linearUnitFormat: String(style.linearUnitFormat ?? DIM_STYLE_NUMERIC_DEFAULTS.linearUnitFormat),
+    decimalSeparator: String(style.decimalSeparator ?? DIM_STYLE_NUMERIC_DEFAULTS.decimalSeparator),
+    textJustification: String(style.textJustification ?? DIM_STYLE_NUMERIC_DEFAULTS.textJustification),
+    textFit: String(style.textFit ?? DIM_STYLE_NUMERIC_DEFAULTS.textFit),
+    dimLineColor: String(style.dimLineColor ?? DIM_STYLE_NUMERIC_DEFAULTS.dimLineColor),
+    extLineColor: String(style.extLineColor ?? DIM_STYLE_NUMERIC_DEFAULTS.extLineColor),
+    textColor: String(style.textColor ?? DIM_STYLE_NUMERIC_DEFAULTS.textColor),
+    dimLineExtension: String(style.dimLineExtension ?? DIM_STYLE_NUMERIC_DEFAULTS.dimLineExtension),
+    dimLineIncrement: String(style.dimLineIncrement ?? DIM_STYLE_NUMERIC_DEFAULTS.dimLineIncrement),
     textVertical: String(style.textVertical ?? 1),
     postfix: style.postfix ?? '',
     textStyleName: style.textStyleName ?? '',
-    suppressExt1: String(style.suppressExt1 === true),
-    suppressExt2: String(style.suppressExt2 === true),
-    suppressDim1: String(style.suppressDim1 === true),
-    suppressDim2: String(style.suppressDim2 === true),
+    suppressExt1: String(style.suppressExt1 ?? DIM_STYLE_BOOLEAN_DEFAULTS.suppressExt1),
+    suppressExt2: String(style.suppressExt2 ?? DIM_STYLE_BOOLEAN_DEFAULTS.suppressExt2),
+    suppressDim1: String(style.suppressDim1 ?? DIM_STYLE_BOOLEAN_DEFAULTS.suppressDim1),
+    suppressDim2: String(style.suppressDim2 ?? DIM_STYLE_BOOLEAN_DEFAULTS.suppressDim2),
+    textInsideHorizontal: String(style.textInsideHorizontal ?? DIM_STYLE_BOOLEAN_DEFAULTS.textInsideHorizontal),
+    textOutsideHorizontal: String(style.textOutsideHorizontal ?? DIM_STYLE_BOOLEAN_DEFAULTS.textOutsideHorizontal),
+    textInsideExtensions: String(style.textInsideExtensions ?? DIM_STYLE_BOOLEAN_DEFAULTS.textInsideExtensions),
+    textOutsideFlowLine: String(style.textOutsideFlowLine ?? DIM_STYLE_BOOLEAN_DEFAULTS.textOutsideFlowLine),
+    continueMode: String(style.continueMode ?? DIM_STYLE_BOOLEAN_DEFAULTS.continueMode),
   };
 }
 
@@ -180,7 +249,9 @@ export function dimStyleFieldErrorKey(field: DimStyleField, raw: unknown): strin
     if (!Number.isFinite(number)) return 'dim_style.error.number';
     if (spec.kind === 'integer') {
       if (!/^[+-]?\d+$/.test(text) || !Number.isInteger(number)) return 'dim_style.error.integer';
-      if (number < 0 || number > 8) return 'dim_style.error.decimals_range';
+      const min = spec.min ?? 0;
+      const max = spec.max ?? 8;
+      if (number < min || number > max) return spec.rangeKey ?? 'dim_style.error.decimals_range';
       return null;
     }
     if (spec.kind === 'positive' && number <= 0) return 'dim_style.error.positive';
@@ -197,8 +268,7 @@ export function dimStyleFieldErrorKey(field: DimStyleField, raw: unknown): strin
     if (text.length === 0 || CONTROL.test(text) || text.includes('"')) return 'dim_style.error.value';
     return null;
   }
-  if (field === 'suppressExt1' || field === 'suppressExt2'
-    || field === 'suppressDim1' || field === 'suppressDim2') {
+  if (field in DIM_STYLE_BOOLEAN_DEFAULTS) {
     return text === 'true' || text === 'false' ? null : 'dim_style.error.value';
   }
   return 'dim_style.error.number';
@@ -219,7 +289,9 @@ export function dimStyleModifyPlan(
     const errorKey = dimStyleFieldErrorKey(spec.key, raw);
     if (errorKey !== null) return { assignments: [], errorKey, changed: false };
     const parsed = Number(raw);
-    if (parsed === style[spec.key]) continue;
+    const fallback = DIM_STYLE_NUMERIC_DEFAULTS[spec.key];
+    const current = style[spec.key] ?? fallback;
+    if (current !== undefined && parsed === current) continue;
     assignments.push([spec.variable, raw]);
   }
   const vertical = String(draft.textVertical ?? '').trim();
@@ -246,7 +318,10 @@ export function dimStyleModifyPlan(
     const errorKey = dimStyleFieldErrorKey(spec.key, raw);
     if (errorKey !== null) return { assignments: [], errorKey, changed: false };
     const desired = raw === 'true';
-    const current = style[spec.key as 'suppressExt1' | 'suppressExt2' | 'suppressDim1' | 'suppressDim2'] === true;
+    const stored = style[spec.key as keyof CadDimStyleStatus];
+    const current = typeof stored === 'boolean'
+      ? stored
+      : DIM_STYLE_BOOLEAN_DEFAULTS[spec.key] === true;
     if (desired === current) continue;
     assignments.push([spec.variable, desired ? 'ON' : 'OFF']);
   }

@@ -335,6 +335,8 @@ function isDimStyleStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const style = value as Record<string, unknown>;
   const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
+  const integer = (raw: unknown): boolean =>
+    typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= -32768 && raw <= 32767;
   return typeof style.name === 'string' && style.name.trim().length > 0
     && typeof style.current === 'boolean'
     && finite(style.textHeight) && finite(style.arrowSize)
@@ -350,7 +352,23 @@ function isDimStyleStatus(value: unknown): boolean {
     && (style.suppressExt1 === undefined || typeof style.suppressExt1 === 'boolean')
     && (style.suppressExt2 === undefined || typeof style.suppressExt2 === 'boolean')
     && (style.suppressDim1 === undefined || typeof style.suppressDim1 === 'boolean')
-    && (style.suppressDim2 === undefined || typeof style.suppressDim2 === 'boolean');
+    && (style.suppressDim2 === undefined || typeof style.suppressDim2 === 'boolean')
+    && (style.textVerticalPosition === undefined || finite(style.textVerticalPosition))
+    && (style.zeroSuppression === undefined || integer(style.zeroSuppression))
+    && (style.linearUnitFormat === undefined || integer(style.linearUnitFormat))
+    && (style.decimalSeparator === undefined || integer(style.decimalSeparator))
+    && (style.textJustification === undefined || integer(style.textJustification))
+    && (style.textInsideHorizontal === undefined || typeof style.textInsideHorizontal === 'boolean')
+    && (style.textOutsideHorizontal === undefined || typeof style.textOutsideHorizontal === 'boolean')
+    && (style.textFit === undefined || integer(style.textFit))
+    && (style.textInsideExtensions === undefined || typeof style.textInsideExtensions === 'boolean')
+    && (style.textOutsideFlowLine === undefined || typeof style.textOutsideFlowLine === 'boolean')
+    && (style.dimLineColor === undefined || integer(style.dimLineColor))
+    && (style.extLineColor === undefined || integer(style.extLineColor))
+    && (style.textColor === undefined || integer(style.textColor))
+    && (style.dimLineExtension === undefined || finite(style.dimLineExtension))
+    && (style.dimLineIncrement === undefined || finite(style.dimLineIncrement))
+    && (style.continueMode === undefined || typeof style.continueMode === 'boolean');
 }
 
 /** Whether `value` is one well-formed `textStyles[]` row. */

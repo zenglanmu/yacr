@@ -143,12 +143,46 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
     ['textStyleName', '', 'dim_style.error.value'],
     ['postfix', 'a"b', 'dim_style.error.value'],
     ['suppressExt1', 'maybe', 'dim_style.error.value'],
+    ['textInsideHorizontal', 'yes', 'dim_style.error.value'],
+    ['zeroSuppression', 'abc', 'dim_style.error.number'],
+    ['zeroSuppression', '3.5', 'dim_style.error.integer'],
+    ['textFit', '99999', 'dim_style.error.integer_range'],
+    ['dimLineIncrement', '0', 'dim_style.error.positive'],
+    ['dimLineExtension', '-1', 'dim_style.error.nonnegative'],
+    ['textVerticalPosition', 'x', 'dim_style.error.number'],
   ]) {
     assert.equal(dimStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
   assert.equal(dimStyleFieldErrorKey('centerMark', '-2'), null);
-  assert.equal(DIM_STYLE_FIELDS.length, 10);
-  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 4);
+  assert.equal(DIM_STYLE_FIELDS.length, 21);
+  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 9);
+  const more = dimStyleModifyPlan(style, {
+    ...draft,
+    textVerticalPosition: '0.5',
+    zeroSuppression: '4',
+    linearUnitFormat: '3',
+    decimalSeparator: '44',
+    textJustification: '2',
+    textFit: '2',
+    dimLineColor: '1',
+    extLineColor: '2',
+    textColor: '3',
+    dimLineExtension: '0.5',
+    dimLineIncrement: '5',
+    textInsideHorizontal: 'false',
+    textOutsideHorizontal: 'false',
+    textInsideExtensions: 'true',
+    textOutsideFlowLine: 'false',
+    continueMode: 'false',
+  });
+  assert.equal(more.errorKey, null);
+  assert.deepEqual(more.assignments, [
+    ['DIMTVP', '0.5'], ['DIMZIN', '4'], ['DIMLUNIT', '3'], ['DIMDSEP', '44'],
+    ['DIMJUST', '2'], ['DIMATFIT', '2'], ['DIMCLRD', '1'], ['DIMCLRE', '2'],
+    ['DIMCLRT', '3'], ['DIMDLE', '0.5'], ['DIMDLI', '5'],
+    ['DIMTIH', 'OFF'], ['DIMTOH', 'OFF'], ['DIMTIX', 'ON'],
+    ['DIMTOFL', 'OFF'], ['DIMCONTINUEMODE', 'OFF'],
+  ]);
   const invalid = dimStyleModifyPlan(style, { ...draft, textHeight: '0', arrowSize: '3' });
   assert.equal(invalid.errorKey, 'dim_style.error.positive');
   assert.equal(invalid.changed, false);
@@ -207,7 +241,15 @@ test('the Dimension Style Manager mounts through the shared chrome surface and k
       'dim_style.field.suppressExt1', 'dim_style.field.suppressExt2',
       'dim_style.field.suppressDim1', 'dim_style.field.suppressDim2',
       'dim_style.text_vertical.0', 'dim_style.text_vertical.1', 'dim_style.text_vertical.2',
-      'dim_style.text_vertical.3', 'dim_style.text_vertical.4']) {
+      'dim_style.text_vertical.3', 'dim_style.text_vertical.4', 'dim_style.error.integer_range',
+      'dim_style.field.textVerticalPosition', 'dim_style.field.zeroSuppression',
+      'dim_style.field.linearUnitFormat', 'dim_style.field.decimalSeparator',
+      'dim_style.field.textJustification', 'dim_style.field.textFit',
+      'dim_style.field.dimLineColor', 'dim_style.field.extLineColor', 'dim_style.field.textColor',
+      'dim_style.field.dimLineExtension', 'dim_style.field.dimLineIncrement',
+      'dim_style.field.textInsideHorizontal', 'dim_style.field.textOutsideHorizontal',
+      'dim_style.field.textInsideExtensions', 'dim_style.field.textOutsideFlowLine',
+      'dim_style.field.continueMode']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }

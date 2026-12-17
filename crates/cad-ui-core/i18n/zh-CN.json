@@ -5096,5 +5096,22 @@
   "ucs_manager.empty": "此会话没有保存命名 UCS。",
   "ucs_manager.error.required": "请输入 UCS 名称。",
   "ucs_manager.error.invalid_name": "UCS 名称不能包含引号或控制字符。",
-  "ucs_manager.error.failed": "UCS 命令失败：{reason}"
+  "ucs_manager.error.failed": "UCS 命令失败：{reason}",
+  "dim_style.field.textVerticalPosition": "文字垂直偏移 (DIMTVP)",
+  "dim_style.field.zeroSuppression": "消零 (DIMZIN)",
+  "dim_style.field.linearUnitFormat": "线性单位格式 (DIMLUNIT)",
+  "dim_style.field.decimalSeparator": "小数分隔符 (DIMDSEP)",
+  "dim_style.field.textJustification": "文字对齐 (DIMJUST)",
+  "dim_style.field.textFit": "文字/箭头调整 (DIMATFIT)",
+  "dim_style.field.dimLineColor": "尺寸线颜色 (DIMCLRD)",
+  "dim_style.field.extLineColor": "尺寸界线颜色 (DIMCLRE)",
+  "dim_style.field.textColor": "文字颜色 (DIMCLRT)",
+  "dim_style.field.dimLineExtension": "尺寸线超出 (DIMDLE)",
+  "dim_style.field.dimLineIncrement": "基线间距 (DIMDLI)",
+  "dim_style.field.textInsideHorizontal": "界线内文字水平 (DIMTIH)",
+  "dim_style.field.textOutsideHorizontal": "界线外文字水平 (DIMTOH)",
+  "dim_style.field.textInsideExtensions": "文字置于界线内 (DIMTIX)",
+  "dim_style.field.textOutsideFlowLine": "文字外仍画尺寸线 (DIMTOFL)",
+  "dim_style.field.continueMode": "连续标注模式 (DIMCONTINUEMODE)",
+  "dim_style.error.integer_range": "请输入存储范围内的整数。"
 }

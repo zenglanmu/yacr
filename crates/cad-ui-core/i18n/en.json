@@ -5096,5 +5096,22 @@
   "ucs_manager.empty": "No named UCS saved in this session.",
   "ucs_manager.error.required": "Enter a UCS name.",
   "ucs_manager.error.invalid_name": "A UCS name cannot contain quotes or control characters.",
-  "ucs_manager.error.failed": "UCS command failed: {reason}"
+  "ucs_manager.error.failed": "UCS command failed: {reason}",
+  "dim_style.field.textVerticalPosition": "Text vertical offset (DIMTVP)",
+  "dim_style.field.zeroSuppression": "Zero suppression (DIMZIN)",
+  "dim_style.field.linearUnitFormat": "Linear unit format (DIMLUNIT)",
+  "dim_style.field.decimalSeparator": "Decimal separator (DIMDSEP)",
+  "dim_style.field.textJustification": "Text justification (DIMJUST)",
+  "dim_style.field.textFit": "Text/arrow fit (DIMATFIT)",
+  "dim_style.field.dimLineColor": "Dim line color (DIMCLRD)",
+  "dim_style.field.extLineColor": "Ext. line color (DIMCLRE)",
+  "dim_style.field.textColor": "Text color (DIMCLRT)",
+  "dim_style.field.dimLineExtension": "Dim line extension (DIMDLE)",
+  "dim_style.field.dimLineIncrement": "Baseline spacing (DIMDLI)",
+  "dim_style.field.textInsideHorizontal": "Text inside horizontal (DIMTIH)",
+  "dim_style.field.textOutsideHorizontal": "Text outside horizontal (DIMTOH)",
+  "dim_style.field.textInsideExtensions": "Force text inside (DIMTIX)",
+  "dim_style.field.textOutsideFlowLine": "Dim line inside (DIMTOFL)",
+  "dim_style.field.continueMode": "Continue mode (DIMCONTINUEMODE)",
+  "dim_style.error.integer_range": "Enter a whole number within the stored range."
 }

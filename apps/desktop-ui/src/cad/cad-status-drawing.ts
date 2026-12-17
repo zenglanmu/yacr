@@ -100,6 +100,22 @@ export interface CadDimStyleStatus {
   readonly suppressExt2?: boolean;
   readonly suppressDim1?: boolean;
   readonly suppressDim2?: boolean;
+  readonly textVerticalPosition?: number;
+  readonly zeroSuppression?: number;
+  readonly linearUnitFormat?: number;
+  readonly decimalSeparator?: number;
+  readonly textJustification?: number;
+  readonly textInsideHorizontal?: boolean;
+  readonly textOutsideHorizontal?: boolean;
+  readonly textFit?: number;
+  readonly textInsideExtensions?: boolean;
+  readonly textOutsideFlowLine?: boolean;
+  readonly dimLineColor?: number;
+  readonly extLineColor?: number;
+  readonly textColor?: number;
+  readonly dimLineExtension?: number;
+  readonly dimLineIncrement?: number;
+  readonly continueMode?: boolean;
 }
 
 /** One stored text-style row (`cad_status.textStyles[]`). */

@@ -341,6 +341,22 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     detail.suppress_ext2 = false;
     detail.suppress_dim1 = true;
     detail.suppress_dim2 = false;
+    detail.text_vertical_position = 0.75;
+    detail.zero_suppression = 4;
+    detail.linear_unit_format = 2;
+    detail.decimal_separator = 46;
+    detail.text_justification = 2;
+    detail.text_inside_horizontal = false;
+    detail.text_outside_horizontal = true;
+    detail.text_fit = 2;
+    detail.text_inside_extensions = true;
+    detail.text_outside_flow_line = false;
+    detail.dim_line_color = 1;
+    detail.ext_line_color = 2;
+    detail.text_color = 3;
+    detail.dim_line_extension = 0.5;
+    detail.dim_line_increment = 5.0;
+    detail.continue_mode = false;
     builder.insert_dim_style(standard).unwrap();
     builder.insert_dim_style(detail).unwrap();
     let drawing = builder.finish().expect("dimstyle fixture builds");
@@ -380,6 +396,16 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     assert_eq!(value["dimStyles"][1]["textVertical"], 4);
     assert_eq!(value["dimStyles"][1]["postfix"], " mm");
     assert_eq!(value["dimStyles"][1]["suppressExt1"], true);
+    assert_eq!(status.dim_styles[1].text_vertical_position, 0.75);
+    assert_eq!(status.dim_styles[1].zero_suppression, 4);
+    assert_eq!(status.dim_styles[1].text_fit, 2);
+    assert_eq!(status.dim_styles[1].dim_line_color, 1);
+    assert_eq!(status.dim_styles[1].dim_line_increment, 5.0);
+    assert!(!status.dim_styles[1].continue_mode);
+    assert_eq!(value["dimStyles"][1]["textVerticalPosition"], 0.75);
+    assert_eq!(value["dimStyles"][1]["linearUnitFormat"], 2);
+    assert_eq!(value["dimStyles"][1]["dimLineColor"], 1);
+    assert_eq!(value["dimStyles"][1]["continueMode"], false);
 }
 
 #[test]

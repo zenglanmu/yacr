@@ -75,6 +75,38 @@ pub struct CadDimStyleStatus {
     pub suppress_dim1: bool,
     /// `DIMSD2`: suppress the second dimension line and arrow.
     pub suppress_dim2: bool,
+    /// `DIMTVP`: text vertical offset as a fraction of text height.
+    pub text_vertical_position: f64,
+    /// `DIMZIN`: zero-suppression bit field.
+    pub zero_suppression: i16,
+    /// `DIMLUNIT`: linear unit format code.
+    pub linear_unit_format: i16,
+    /// `DIMDSEP`: decimal separator character code.
+    pub decimal_separator: i16,
+    /// `DIMJUST`: horizontal text justification code.
+    pub text_justification: i16,
+    /// `DIMTIH`: text inside extensions is horizontal.
+    pub text_inside_horizontal: bool,
+    /// `DIMTOH`: text outside extensions is horizontal.
+    pub text_outside_horizontal: bool,
+    /// `DIMATFIT`: text/arrow fit code.
+    pub text_fit: i16,
+    /// `DIMTIX`: force text inside extension lines.
+    pub text_inside_extensions: bool,
+    /// `DIMTOFL`: draw dimension line inside even when text is outside.
+    pub text_outside_flow_line: bool,
+    /// `DIMCLRD`: dimension-line colour ACI.
+    pub dim_line_color: i16,
+    /// `DIMCLRE`: extension-line colour ACI.
+    pub ext_line_color: i16,
+    /// `DIMCLRT`: text colour ACI.
+    pub text_color: i16,
+    /// `DIMDLE`: dimension-line extension past the arrows.
+    pub dim_line_extension: f64,
+    /// `DIMDLI`: baseline spacing.
+    pub dim_line_increment: f64,
+    /// `DIMCONTINUEMODE`: continue-dimension mode flag.
+    pub continue_mode: bool,
 }
 
 /// One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`).
@@ -156,6 +188,22 @@ impl CadDimStyleStatus {
             suppress_ext2: style.suppress_ext2,
             suppress_dim1: style.suppress_dim1,
             suppress_dim2: style.suppress_dim2,
+            text_vertical_position: style.text_vertical_position,
+            zero_suppression: style.zero_suppression,
+            linear_unit_format: style.linear_unit_format,
+            decimal_separator: style.decimal_separator,
+            text_justification: style.text_justification,
+            text_inside_horizontal: style.text_inside_horizontal,
+            text_outside_horizontal: style.text_outside_horizontal,
+            text_fit: style.text_fit,
+            text_inside_extensions: style.text_inside_extensions,
+            text_outside_flow_line: style.text_outside_flow_line,
+            dim_line_color: style.dim_line_color,
+            ext_line_color: style.ext_line_color,
+            text_color: style.text_color,
+            dim_line_extension: style.dim_line_extension,
+            dim_line_increment: style.dim_line_increment,
+            continue_mode: style.continue_mode,
         }
     }
 }
