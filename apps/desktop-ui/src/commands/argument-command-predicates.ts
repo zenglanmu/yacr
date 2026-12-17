@@ -247,8 +247,55 @@ export function isImageAdjustArgument(argument: string): boolean {
   return word === 'MONO' || word === 'COLOR';
 }
 
-/** The four property words `QSELECT`/`FILTER` accept. */
+/** The four legacy property words `QSELECT`/`FILTER` accept. */
 export const FILTER_PROPERTIES: readonly string[] = Object.freeze(['TYPE', 'LAYER', 'COLOR', 'LINETYPE']);
+
+/** The full structured property vocabulary (host `SelectionProperty::parse`). */
+export const STRUCTURED_FILTER_PROPERTIES: readonly string[] = Object.freeze([
+  'TYPE', 'LAYER', 'COLOR', 'LINETYPE', 'LINEWEIGHT',
+  'LINETYPESCALE', 'TRANSPARENCY', 'SPACE', 'TEXT', 'NAME',
+]);
+
+/** The structured comparison operators (host `parse_selection_operator`). */
+const STRUCTURED_FILTER_OPERATORS: readonly string[] = Object.freeze([
+  '=', '==', '!=', '<>', '>', '<', '>=', '<=', '~', '*',
+]);
+
+/**
+ * Whether `argument` is one admitted `QSELECT` argument.
+ *
+ * Accepts the legacy `<PROPERTY> <value>` form (unchanged) and the structured
+ * `<PROPERTY> <OP> <VALUE> [APPEND|EXCLUDE] [SELECTION]` form. Quoted values
+ * keep the host's tokenizer rule (double quotes, no escape); duplicate or
+ * unknown trailing tokens are refused so the host never sees a malformed
+ * structured line. Semantics (unknown layer, arity) stay the host's answer.
+ */
+export function isQSelectArgument(argument: string): boolean {
+  const parts = splitQuotedTokens(argument);
+  const structuredShape = parts !== null && parts.length >= 3
+    && STRUCTURED_FILTER_PROPERTIES.includes(parts[0].toUpperCase())
+    && STRUCTURED_FILTER_OPERATORS.includes(parts[1]);
+  // A structured-looking line is judged by the structured rules only: it must
+  // not fall back to the legacy "property + arbitrary tail" form (the host's
+  // `looks_like_structured_query` makes the same distinction).
+  if (!structuredShape) return isPropertyFilter(argument);
+  if (parts[2].trim().length === 0) return false;
+  let applySeen = false;
+  let scopeSeen = false;
+  for (const token of parts.slice(3)) {
+    const upper = token.toUpperCase();
+    if (upper === 'APPEND' || upper === 'EXCLUDE') {
+      if (applySeen) return false;
+      applySeen = true;
+    } else if (upper === 'SELECTION') {
+      if (scopeSeen) return false;
+      scopeSeen = true;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
 
 /**
  * `<PROPERTY> <value>` with a non-empty trimmed value (spaces allowed).

@@ -9,6 +9,7 @@
    `--row-hover`, `--well`, `--line`, `--line-soft`, `--focus`, `--field`);
    nothing here changes the window width or the CAD partition rect. */
 .properties .palette__head { border-bottom: 1px solid var(--line); }
+.properties__head-actions { display: inline-flex; align-items: center; gap: 1px; flex: none; }
 .properties__body { padding: 0; }
 /* Selection context strip: a read-only combo-like display, not a control. It is
    an `<output>` outside the scrolling body, so the current object stays visible

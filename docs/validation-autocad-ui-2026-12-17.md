@@ -606,3 +606,50 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：Hatch Editor 页签仅按宿主 `type` 行检测，未实机截图；许可 AutoCAD 截图对照仍
 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
 **NOT VERIFIED**。
+
+## 14. 第十二轮（同日）：Quick Select 对话框与结构化 QSELECT 准入
+
+- **AutoCAD 风格 Quick Select 模态对话框**：
+  - 新增 `properties/quick-select.ts`（纯模型）：10 个宿主 `SelectionProperty`（TYPE/LAYER/
+    COLOR/LINETYPE/LINEWEIGHT/LINETYPESCALE/TRANSPARENCY/SPACE/TEXT/NAME）、8 个运算符
+    （`= != > < >= <= ~ *`）、两种作用域（整个图形当前空间 / 当前选择）、三种应用方式
+    （包含/排除/追加）；`quickSelectCommand` 生成宿主 `parse_qselect_request` 接受的精确
+    `QSELECT <PROPERTY> <OP> <VALUE> [APPEND|EXCLUDE] [SELECTION]` 行；含空格值自动双引号，
+    内嵌双引号在本地按 `properties.quick_select.quote_unsupported` 拒绝（宿主语法无转义）；
+    运算符 `*`（Select All）按宿主语义忽略值并输出 `*`。所有匹配/拒绝仍由宿主负责。
+  - 新增 `components/QuickSelectDialog.tsx` + `components/quick-select.css`：portal 到
+    `document.body` 的模态（role=dialog / aria-modal，Escape/backdrop 关闭），表单含
+    特性、运算符、值（`*` 时禁用）、应用到、如何应用、实时命令行预览、错误/拒绝行、
+    Cancel/OK；OK 前用 `shell.canCommand(command)` 与 `DOCUMENT_SCOPED_COMMANDS` 门禁，
+    提交走唯一 `shell.submitCommand(command)` 漏斗；首焦点落在值输入。
+  - `PropertiesPalette` 头部新增 Quick Select 图标按钮（`properties__head-actions` 包裹，
+    保留既有 close 按钮与命令），点击打开对话框。
+  - **准入镜像补全**：前端 `argument-command-predicates.ts` 新增 `isQSelectArgument`：
+    保留 legacy `<PROPERTY> <value>`，并按宿主 `looks_like_structured_query` 规则校验结构化
+    形（完整属性表、运算符表、非空值、单次 APPEND/EXCLUDE/SELECTION、拒绝未知尾 token），
+    `ARGUMENT_COMMANDS.QSELECT.parse` 改用它；未放宽 FILTER/GETSEL 的既有语法。
+  - 中英各新增 38 keys（共 **4810**）。新增 `quick-select.test.ts`（5 项）：选项表/双语文案、
+    命令行构造（含引号/通配符/Apply/Scope/错误）、legacy+结构化准入、组件源码与 CSS token。
+  - 实机截图：`quick-select-dialog-{dark,light}.png`（LAYER `~` `Wall*` + 当前选择 + 追加，
+    预览 `QSELECT LAYER ~ Wall* APPEND SELECTION`）。端到端宿主检查
+    `quick-select-execution.json`：合成 DOM 触发打开属性面板与对话框，输入 LAYER `0`
+    提交后宿主 `commandLog=["QSELECT"]`、`selectionCount=4`、`error=null`、对话框关闭。
+
+### 第十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2711 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Quick Select 端到端宿主检查（`quick-select-execution.json`） | `commandLog=["QSELECT"]`、`selectionCount=4`、`error=null` |
+| `cargo test -p cad-ui-core --lib --locked` | **1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | **566 passed** |
+| `cargo test -p app-linux --lib --locked` | **221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `check-i18n.py`（**4810 keys**）/ `check-file-size.py`（**5639 files**）/ naming / test-check-file-naming / architecture / command-docs / test-check-command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` / `node --check`（4 脚本） | 全部通过 |
+
+边界：Quick Select 不提供宿主未建模的独立 "Object type" 字段（用 TYPE 特性谓词代替），也不
+伪造 `.nfl` 命名过滤器；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

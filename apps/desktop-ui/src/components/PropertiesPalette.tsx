@@ -35,6 +35,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
+import { QuickSelectDialog } from './QuickSelectDialog.tsx';
 import { SelectionTextEditor } from './SelectionTextEditor.tsx';
 import { EMPTY_ENTRY, RowEditor } from './PropertiesRowEditor.tsx';
 import type { EditEntry } from './PropertiesRowEditor.tsx';
@@ -82,6 +83,7 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
   // the host's rows depends on it. Editors that unmount keep their drafts in
   // `edits` (keyed by row), so folding never loses what was typed.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [quickSelectOpen, setQuickSelectOpen] = useState(false);
   // The edit map is also read synchronously by event handlers and the status
   // reconciler, so the ref is the source the state mirrors (never a stale render
   // closure, never a second commit while one is queued).
@@ -259,12 +261,21 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
     >
       <header className="palette__head">
         <h2><Icon name="properties" size={15} />{t('properties.panel')}</h2>
-        <IconButton
-          icon="close"
-          size="xs"
-          label={t('properties.close')}
-          onClick={() => shell.runCommand('PROPERTIESCLOSE')}
-        />
+        <span className="properties__head-actions">
+          <IconButton
+            icon="filter"
+            size="xs"
+            label={t('draw.kind.qselect')}
+            title={t('draw.kind.qselect')}
+            onClick={() => setQuickSelectOpen(true)}
+          />
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('properties.close')}
+            onClick={() => shell.runCommand('PROPERTIESCLOSE')}
+          />
+        </span>
       </header>
       {/* Selection context strip: a read-only display, not a control. It is an
           `<output>` (implicit status role), so there is no pointer cursor, no
@@ -370,6 +381,7 @@ export function PropertiesPalette({ variant = 'window' }: PropertiesPaletteProps
             draft exists. */}
         <SelectionTextEditor />
       </div>
+      {quickSelectOpen ? <QuickSelectDialog onClose={() => setQuickSelectOpen(false)} /> : null}
     </section>
   );
 }

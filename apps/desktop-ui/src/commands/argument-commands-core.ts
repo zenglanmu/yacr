@@ -15,7 +15,7 @@ import { isRevCloudArgument } from './argument-revcloud.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import {
   isCoordinatePair, isDecimalNumber, isFindArgument, isOneName, isPositiveSignedDecimal,
-  isPropertyFilter, isRenameArgument, isZoomArgument,
+  isPropertyFilter, isQSelectArgument, isRenameArgument, isZoomArgument,
 } from './argument-command-predicates.ts';
 
 export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Object.freeze({
@@ -240,7 +240,7 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
     parse: (argument: string) => argument.trim().length > 0,
   }),
   QSELECT: Object.freeze({
-    parse: (argument: string) => isPropertyFilter(argument),
+    parse: isQSelectArgument,
   }),
   FILTER: Object.freeze({
     parse: (argument: string) => isPropertyFilter(argument),
