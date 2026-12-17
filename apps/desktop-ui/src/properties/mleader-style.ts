@@ -10,7 +10,7 @@ import type { CadMLeaderStyleStatus, CadStatus } from '../cad/cad-status.ts';
 export type MLeaderStyleNumericField =
   | 'textHeight' | 'arrowheadSize' | 'landingGap' | 'doglegLength' | 'leftAttachment';
 export type MLeaderStyleSelectField = 'pathType' | 'contentType' | 'textAngleType';
-export type MLeaderStyleField = MLeaderStyleNumericField | MLeaderStyleSelectField;
+export type MLeaderStyleField = MLeaderStyleNumericField | MLeaderStyleSelectField | 'textStyleName';
 
 export interface MLeaderStyleNumericSpec {
   readonly key: MLeaderStyleNumericField;
@@ -44,7 +44,7 @@ export const MLEADER_STYLE_SELECT_FIELDS: readonly {
 
 export const MLEADER_STYLE_FIELDS: readonly MLeaderStyleField[] = Object.freeze([
   'textHeight', 'arrowheadSize', 'landingGap', 'doglegLength',
-  'pathType', 'contentType', 'leftAttachment', 'textAngleType',
+  'pathType', 'contentType', 'leftAttachment', 'textAngleType', 'textStyleName',
 ]);
 
 export type MLeaderStyleDraft = Readonly<Record<MLeaderStyleField, string>>;
@@ -150,6 +150,7 @@ export function mleaderStyleDraft(style: CadMLeaderStyleStatus): MLeaderStyleDra
     pathType: String(style.pathType).toUpperCase(),
     contentType: String(style.contentType),
     textAngleType: String(style.textAngleType).toUpperCase(),
+    textStyleName: style.textStyleName ?? '',
   };
 }
 
@@ -168,6 +169,10 @@ export function mleaderStyleFieldErrorKey(field: MLeaderStyleField, raw: unknown
     }
     if (numeric.kind === 'positive' && number <= 0) return 'mleader_style.error.positive';
     if (numeric.kind === 'nonNegative' && number < 0) return 'mleader_style.error.nonnegative';
+    return null;
+  }
+  if (field === 'textStyleName') {
+    if (text.length === 0 || CONTROL.test(text) || text.includes('"')) return 'mleader_style.error.text_style';
     return null;
   }
   const select = MLEADER_STYLE_SELECT_FIELDS.find(spec => spec.key === field);
@@ -205,6 +210,14 @@ export function mleaderStyleModifyPlan(
       if (value === String(style.textAngleType).toUpperCase()) continue;
       assignments.push([spec.variable, value]);
     }
+  }
+  const textStyle = String(draft.textStyleName ?? '').trim();
+  const textStyleError = mleaderStyleFieldErrorKey('textStyleName', textStyle);
+  if (textStyleError !== null) return { assignments: [], errorKey: textStyleError, changed: false };
+  if (textStyle !== (style.textStyleName ?? '')) {
+    const token = mleaderStyleNameToken(textStyle);
+    if (token === null) return { assignments: [], errorKey: 'mleader_style.error.text_style', changed: false };
+    assignments.push(['TEXT_STYLE', token]);
   }
   return { assignments, errorKey: null, changed: assignments.length > 0 };
 }

@@ -8,6 +8,7 @@ import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import {
+  DIM_STYLE_BOOLEAN_FIELDS,
   DIM_STYLE_FIELDS,
   currentDimensionStyle,
   dimensionStyleRows,
@@ -41,6 +42,12 @@ const styleRow = {
   linearFactor: 1,
   rounding: 0,
   textStyleName: 'Standard',
+  textVertical: 1,
+  postfix: '',
+  suppressExt1: false,
+  suppressExt2: false,
+  suppressDim1: false,
+  suppressDim2: false,
 };
 
 const baseStatus = {
@@ -104,6 +111,19 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
   assert.deepEqual(changed.assignments, [['DIMTXT', '3.5'], ['DIMDEC', '2'], ['DIMLFAC', '2']]);
   assert.equal(dimStyleModifyCommand('Standard', changed.assignments),
     'DIMSTYLE MODIFY Standard DIMTXT 3.5 DIMDEC 2 DIMLFAC 2');
+  const extra = dimStyleModifyPlan(style, {
+    ...draft,
+    textVertical: '2',
+    postfix: ' mm',
+    textStyleName: 'Notes',
+    suppressExt1: 'true',
+    suppressDim2: 'true',
+  });
+  assert.equal(extra.errorKey, null);
+  assert.deepEqual(extra.assignments, [
+    ['DIMTAD', '2'], ['DIMPOST', '" mm"'], ['DIMTXSTY', 'Notes'],
+    ['DIMSE1', 'ON'], ['DIMSD2', 'ON'],
+  ]);
   assert.equal(dimStyleModifyCommand('My Style', [['DIMTXT', '4']]),
     'DIMSTYLE MODIFY "My Style" DIMTXT 4');
   assert.equal(dimStyleModifyCommand('Standard', []), null);
@@ -118,11 +138,17 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
     ['decimals', '9', 'dim_style.error.decimals_range'],
     ['decimals', '2.5', 'dim_style.error.integer'],
     ['linearFactor', '0', 'dim_style.error.nonzero'],
+    ['textVertical', '5', 'dim_style.error.text_vertical_range'],
+    ['textVertical', '1.5', 'dim_style.error.text_vertical_range'],
+    ['textStyleName', '', 'dim_style.error.value'],
+    ['postfix', 'a"b', 'dim_style.error.value'],
+    ['suppressExt1', 'maybe', 'dim_style.error.value'],
   ]) {
     assert.equal(dimStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
   assert.equal(dimStyleFieldErrorKey('centerMark', '-2'), null);
   assert.equal(DIM_STYLE_FIELDS.length, 10);
+  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 4);
   const invalid = dimStyleModifyPlan(style, { ...draft, textHeight: '0', arrowSize: '3' });
   assert.equal(invalid.errorKey, 'dim_style.error.positive');
   assert.equal(invalid.changed, false);
@@ -175,7 +201,13 @@ test('the Dimension Style Manager mounts through the shared chrome surface and k
       'dim_style.empty', 'dim_style.error.required', 'dim_style.error.invalid_name',
       'dim_style.error.duplicate', 'dim_style.error.number', 'dim_style.error.positive',
       'dim_style.error.nonnegative', 'dim_style.error.nonzero', 'dim_style.error.integer',
-      'dim_style.error.decimals_range', 'dim_style.error.failed', 'draw.kind.dimstyle.hint']) {
+      'dim_style.error.decimals_range', 'dim_style.error.failed', 'draw.kind.dimstyle.hint',
+      'dim_style.error.value', 'dim_style.error.text_vertical_range',
+      'dim_style.field.textVertical', 'dim_style.field.textStyleName', 'dim_style.field.postfix',
+      'dim_style.field.suppressExt1', 'dim_style.field.suppressExt2',
+      'dim_style.field.suppressDim1', 'dim_style.field.suppressDim2',
+      'dim_style.text_vertical.0', 'dim_style.text_vertical.1', 'dim_style.text_vertical.2',
+      'dim_style.text_vertical.3', 'dim_style.text_vertical.4']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }

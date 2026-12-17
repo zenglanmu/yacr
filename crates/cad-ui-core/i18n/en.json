@@ -5031,5 +5031,21 @@
   "text_style.error.key_required": "Enter a font resource key.",
   "text_style.error.key_invalid": "A resource key is one token: no whitespace, commas or control characters.",
   "text_style.error.key_duplicate": "That font resource key is already listed.",
-  "text_style.error.failed": "Text style command failed: {reason}"
+  "text_style.error.failed": "Text style command failed: {reason}",
+  "dim_style.field.textVertical": "Text position (DIMTAD)",
+  "dim_style.field.textStyleName": "Text style (DIMTXSTY)",
+  "dim_style.field.postfix": "Prefix/suffix (DIMPOST)",
+  "dim_style.field.suppressExt1": "Suppress ext. line 1 (DIMSE1)",
+  "dim_style.field.suppressExt2": "Suppress ext. line 2 (DIMSE2)",
+  "dim_style.field.suppressDim1": "Suppress dim. line 1 (DIMSD1)",
+  "dim_style.field.suppressDim2": "Suppress dim. line 2 (DIMSD2)",
+  "dim_style.text_vertical.0": "Centered",
+  "dim_style.text_vertical.1": "Above",
+  "dim_style.text_vertical.2": "Outside",
+  "dim_style.text_vertical.3": "JIS",
+  "dim_style.text_vertical.4": "Below",
+  "dim_style.error.value": "Enter a valid value (no quotes or control characters).",
+  "dim_style.error.text_vertical_range": "Choose a text position from 0 to 4.",
+  "mleader_style.field.textStyleName": "Text style",
+  "mleader_style.error.text_style": "Choose a text style."
 }

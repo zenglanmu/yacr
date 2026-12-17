@@ -5031,5 +5031,21 @@
   "text_style.error.key_required": "请输入字体资源键。",
   "text_style.error.key_invalid": "资源键必须是单个词元：不能包含空白、逗号或控制字符。",
   "text_style.error.key_duplicate": "该字体资源键已在列表中。",
-  "text_style.error.failed": "文字样式命令失败：{reason}"
+  "text_style.error.failed": "文字样式命令失败：{reason}",
+  "dim_style.field.textVertical": "文字位置 (DIMTAD)",
+  "dim_style.field.textStyleName": "文字样式 (DIMTXSTY)",
+  "dim_style.field.postfix": "前缀/后缀 (DIMPOST)",
+  "dim_style.field.suppressExt1": "隐藏尺寸界线 1 (DIMSE1)",
+  "dim_style.field.suppressExt2": "隐藏尺寸界线 2 (DIMSE2)",
+  "dim_style.field.suppressDim1": "隐藏尺寸线 1 (DIMSD1)",
+  "dim_style.field.suppressDim2": "隐藏尺寸线 2 (DIMSD2)",
+  "dim_style.text_vertical.0": "居中",
+  "dim_style.text_vertical.1": "上方",
+  "dim_style.text_vertical.2": "外部",
+  "dim_style.text_vertical.3": "JIS",
+  "dim_style.text_vertical.4": "下方",
+  "dim_style.error.value": "请输入有效值（不能包含引号或控制字符）。",
+  "dim_style.error.text_vertical_range": "请选择 0 到 4 的文字位置。",
+  "mleader_style.field.textStyleName": "文字样式",
+  "mleader_style.error.text_style": "请选择文字样式。"
 }

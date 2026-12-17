@@ -333,7 +333,14 @@ function isDimStyleStatus(value: unknown): boolean {
     && nonNegativeInteger(style.decimals)
     && finite(style.centerMark) && finite(style.linearFactor)
     && finite(style.rounding)
-    && typeof style.textStyleName === 'string';
+    && typeof style.textStyleName === 'string'
+    && (style.textVertical === undefined
+      || (nonNegativeInteger(style.textVertical) && (style.textVertical as number) <= 4))
+    && (style.postfix === undefined || typeof style.postfix === 'string')
+    && (style.suppressExt1 === undefined || typeof style.suppressExt1 === 'boolean')
+    && (style.suppressExt2 === undefined || typeof style.suppressExt2 === 'boolean')
+    && (style.suppressDim1 === undefined || typeof style.suppressDim1 === 'boolean')
+    && (style.suppressDim2 === undefined || typeof style.suppressDim2 === 'boolean');
 }
 
 /** Whether `value` is one well-formed `textStyles[]` row. */

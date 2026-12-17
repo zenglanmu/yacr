@@ -335,6 +335,12 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     detail.linear_factor = 2.0;
     detail.rounding = 0.01;
     detail.text_style_name = "Standard".into();
+    detail.text_vertical = 4;
+    detail.postfix = " mm".into();
+    detail.suppress_ext1 = true;
+    detail.suppress_ext2 = false;
+    detail.suppress_dim1 = true;
+    detail.suppress_dim2 = false;
     builder.insert_dim_style(standard).unwrap();
     builder.insert_dim_style(detail).unwrap();
     let drawing = builder.finish().expect("dimstyle fixture builds");
@@ -362,9 +368,18 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     assert_eq!(status.dim_styles[1].scale, 10.0);
     assert_eq!(status.dim_styles[1].decimals, 2);
     assert_eq!(status.dim_styles[1].text_style_name, "Standard");
+    assert_eq!(status.dim_styles[1].text_vertical, 4);
+    assert_eq!(status.dim_styles[1].postfix, " mm");
+    assert!(status.dim_styles[1].suppress_ext1);
+    assert!(!status.dim_styles[1].suppress_ext2);
+    assert!(status.dim_styles[1].suppress_dim1);
+    assert!(!status.dim_styles[1].suppress_dim2);
     let value = serde_json::to_value(&status).unwrap();
     assert_eq!(value["dimStyles"][1]["textHeight"], 3.5);
     assert_eq!(value["dimStyles"][1]["current"], true);
+    assert_eq!(value["dimStyles"][1]["textVertical"], 4);
+    assert_eq!(value["dimStyles"][1]["postfix"], " mm");
+    assert_eq!(value["dimStyles"][1]["suppressExt1"], true);
 }
 
 #[test]

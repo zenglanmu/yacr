@@ -2041,3 +2041,54 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 宽度因子、倾斜角、大字体与预览；本构建没有当前文字样式变量，界面不提供“置为当前”伪按钮；
 截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
 Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 49. 第四十七轮（2026-12-18）：样式管理器补全字段（DIMSTYLE 扩展 + MLEADERSTYLE 文字样式）
+
+- **Dimension Style Manager 扩展字段**：
+  - 宿主 `CadDimStyleStatus` 新增 `textVertical`（DIMTAD）、`postfix`（DIMPOST）、
+    `suppressExt1`/`suppressExt2`（DIMSE1/DIMSE2）、`suppressDim1`/`suppressDim2`
+    （DIMSD1/DIMSD2）；`style_status.rs` 从 `cad_db::DimStyle` 原样投影；Rust 测试断言新增字段
+    及序列化。
+  - 前端 `CadDimStyleStatus` 将新字段设为可选（旧宿主缺省默认 `1`/`""`/`false`），解析器对
+    出现时的类型/范围严格校验；`dimension-style.ts` 扩展现有草稿与校验：文字位置 0–4（i18n
+    选项 0..4）、文字样式、前后缀（保留首尾空格，带空格时用双引号 token，空值写 `""`）、
+    4 个隐藏开关（ON/OFF）；`dimStyleModifyPlan` 仅输出变化项。
+  - `DimensionStyleDialog` 右侧增加文字位置下拉、文字样式下拉（来自 `cad_status.textStyles`，
+    当前值缺失时回退显示）、前后缀输入与 4 个隐藏复选框；中英新增对应字段/选项/错误 key。
+- **Multileader Style Manager 文字样式字段**：
+  - `mleader-style.ts` 增加 `textStyleName`（host 变量 `TEXT_STYLE`），支持带空格名称的 token
+    引用；`MultileaderStyleDialog` 用 `cad_status.textStyles` 的下拉替换原只读文字样式行，
+    从而覆盖该表全部 9 个已建模变量。
+- **i18n**：中英各 +16 key（`dim_style.field.*` 新字段、`dim_style.text_vertical.0..4`、
+  `dim_style.error.value`/`text_vertical_range`、`mleader_style.field.textStyleName`、
+  `mleader_style.error.text_style`），共 **5049 keys**。
+- **测试**：`dimension-style.test.ts` 增加扩展字段 modify 计划/错误 key/文案断言（仍 5 项）；
+  `mleader-style.test.ts` 更新字段数 9、文字样式计划/错误与文案断言。
+- **实机证据**：
+  - `dimension-style-fields-{dark,light}.png`：新建 `Detail` 后设置 DIMTXT=4.5、DIMASZ=3、
+    DIMDEC=2、前缀/后缀 `" mm"`、文字位置“外部”(2)、文字样式 `textstyle1`、DIMSE1=ON、
+    DIMSD2=ON；`dimension-style-fields-execution.json` 记录 `textStyleName="textstyle1"`、
+    `textVertical=2`、`postfix=" mm"`、`suppressExt1=true`、`suppressDim2=true`、`error=null`。
+  - `mleader-style-fields-{dark,light}.png`：新建 `Callout`，设置文字高度 1.5、路径“样条曲线”、
+    文字样式 `textstyle1`；`mleader-style-fields-execution.json` 记录
+    `textStyleOptions=["Standard","textstyle0","textstyle1","textstyle2","textstyle3","textstyle4"]`、
+    `callout.textStyleName="textstyle1"`、`error=null`。
+
+### 第四十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2796 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1128 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| DIMSTYLE 扩展字段 / MLEADERSTYLE 文字样式（两份 execution JSON） | 均通过，`error=null` |
+| `check-i18n.py`（**5049 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：DIMSTYLE 仍未覆盖全部存储变量（如箭头块/单位格式/线色/文字对齐细分等，仍可经命令行
+`DIMSTYLE MODIFY` 写入）；MLEADERSTYLE 仍无外观预览；截图为合成 DOM 事件经真实 WebView
+（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

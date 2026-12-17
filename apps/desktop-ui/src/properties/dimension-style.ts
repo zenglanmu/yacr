@@ -10,7 +10,9 @@ import type { CadDimStyleStatus, CadStatus } from '../cad/cad-status.ts';
 export type DimStyleField =
   | 'textHeight' | 'arrowSize' | 'scale' | 'decimals'
   | 'extOffset' | 'extBeyond' | 'textGap' | 'rounding'
-  | 'centerMark' | 'linearFactor';
+  | 'centerMark' | 'linearFactor'
+  | 'textVertical' | 'postfix' | 'textStyleName'
+  | 'suppressExt1' | 'suppressExt2' | 'suppressDim1' | 'suppressDim2';
 
 export interface DimStyleFieldSpec {
   readonly key: DimStyleField;
@@ -32,6 +34,20 @@ export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'rounding', variable: 'DIMRND', kind: 'nonNegative' }),
   Object.freeze({ key: 'centerMark', variable: 'DIMCEN', kind: 'finite' }),
   Object.freeze({ key: 'linearFactor', variable: 'DIMLFAC', kind: 'nonzero' }),
+]);
+
+/** The vertical text-position choices (`DIMTAD` 0..4). */
+export const DIM_STYLE_TEXT_VERTICAL_OPTIONS: readonly string[] = Object.freeze(['0', '1', '2', '3', '4']);
+
+/** The four suppression switches (`ON`/`OFF` in the host grammar). */
+export const DIM_STYLE_BOOLEAN_FIELDS: readonly {
+  readonly key: DimStyleField;
+  readonly variable: string;
+}[] = Object.freeze([
+  Object.freeze({ key: 'suppressExt1', variable: 'DIMSE1' }),
+  Object.freeze({ key: 'suppressExt2', variable: 'DIMSE2' }),
+  Object.freeze({ key: 'suppressDim1', variable: 'DIMSD1' }),
+  Object.freeze({ key: 'suppressDim2', variable: 'DIMSD2' }),
 ]);
 
 export type DimStyleDraft = Readonly<Record<DimStyleField, string>>;
@@ -140,26 +156,56 @@ export function dimStyleDraft(style: CadDimStyleStatus): DimStyleDraft {
     rounding: String(style.rounding),
     centerMark: String(style.centerMark),
     linearFactor: String(style.linearFactor),
+    textVertical: String(style.textVertical ?? 1),
+    postfix: style.postfix ?? '',
+    textStyleName: style.textStyleName ?? '',
+    suppressExt1: String(style.suppressExt1 === true),
+    suppressExt2: String(style.suppressExt2 === true),
+    suppressDim1: String(style.suppressDim1 === true),
+    suppressDim2: String(style.suppressDim2 === true),
   };
 }
 
-/** Local validation key for one numeric field, or `null` when well formed. */
+/** Local validation key for one field, or `null` when well formed. */
 export function dimStyleFieldErrorKey(field: DimStyleField, raw: unknown): string | null {
+  const rawText = String(raw ?? '');
+  if (field === 'postfix') {
+    return CONTROL.test(rawText) || rawText.includes('"') ? 'dim_style.error.value' : null;
+  }
+  const text = rawText.trim();
   const spec = DIM_STYLE_FIELDS.find(candidate => candidate.key === field);
-  if (!spec) return 'dim_style.error.number';
-  const text = String(raw ?? '').trim();
-  if (!NUMBER.test(text)) return 'dim_style.error.number';
-  const number = Number(text);
-  if (!Number.isFinite(number)) return 'dim_style.error.number';
-  if (spec.kind === 'integer') {
-    if (!/^[+-]?\d+$/.test(text) || !Number.isInteger(number)) return 'dim_style.error.integer';
-    if (number < 0 || number > 8) return 'dim_style.error.decimals_range';
+  if (spec) {
+    if (!NUMBER.test(text)) return 'dim_style.error.number';
+    const number = Number(text);
+    if (!Number.isFinite(number)) return 'dim_style.error.number';
+    if (spec.kind === 'integer') {
+      if (!/^[+-]?\d+$/.test(text) || !Number.isInteger(number)) return 'dim_style.error.integer';
+      if (number < 0 || number > 8) return 'dim_style.error.decimals_range';
+      return null;
+    }
+    if (spec.kind === 'positive' && number <= 0) return 'dim_style.error.positive';
+    if (spec.kind === 'nonNegative' && number < 0) return 'dim_style.error.nonnegative';
+    if (spec.kind === 'nonzero' && number === 0) return 'dim_style.error.nonzero';
     return null;
   }
-  if (spec.kind === 'positive' && number <= 0) return 'dim_style.error.positive';
-  if (spec.kind === 'nonNegative' && number < 0) return 'dim_style.error.nonnegative';
-  if (spec.kind === 'nonzero' && number === 0) return 'dim_style.error.nonzero';
-  return null;
+  if (field === 'textVertical') {
+    if (!DIM_STYLE_TEXT_VERTICAL_OPTIONS.includes(text)) return 'dim_style.error.text_vertical_range';
+    return null;
+  }
+
+  if (field === 'textStyleName') {
+    if (text.length === 0 || CONTROL.test(text) || text.includes('"')) return 'dim_style.error.value';
+    return null;
+  }
+  if (field === 'suppressExt1' || field === 'suppressExt2'
+    || field === 'suppressDim1' || field === 'suppressDim2') {
+    return text === 'true' || text === 'false' ? null : 'dim_style.error.value';
+  }
+  return 'dim_style.error.number';
+}
+
+function dimStyleQuotedToken(value: string): string {
+  return /\s/.test(value) ? `"${value}"` : value;
 }
 
 /** The changed assignments for one style draft, or the first validation error. */
@@ -175,6 +221,34 @@ export function dimStyleModifyPlan(
     const parsed = Number(raw);
     if (parsed === style[spec.key]) continue;
     assignments.push([spec.variable, raw]);
+  }
+  const vertical = String(draft.textVertical ?? '').trim();
+  const verticalError = dimStyleFieldErrorKey('textVertical', vertical);
+  if (verticalError !== null) return { assignments: [], errorKey: verticalError, changed: false };
+  if (Number(vertical) !== (style.textVertical ?? 1)) assignments.push(['DIMTAD', vertical]);
+
+  const postfix = String(draft.postfix ?? '');
+  const postfixError = dimStyleFieldErrorKey('postfix', postfix);
+  if (postfixError !== null) return { assignments: [], errorKey: postfixError, changed: false };
+  if (postfix !== (style.postfix ?? '')) {
+    assignments.push(['DIMPOST', postfix.length === 0 ? '""' : dimStyleQuotedToken(postfix)]);
+  }
+
+  const textStyle = String(draft.textStyleName ?? '').trim();
+  const textStyleError = dimStyleFieldErrorKey('textStyleName', textStyle);
+  if (textStyleError !== null) return { assignments: [], errorKey: textStyleError, changed: false };
+  if (textStyle !== (style.textStyleName ?? '')) {
+    assignments.push(['DIMTXSTY', dimStyleQuotedToken(textStyle)]);
+  }
+
+  for (const spec of DIM_STYLE_BOOLEAN_FIELDS) {
+    const raw = String(draft[spec.key] ?? '').trim();
+    const errorKey = dimStyleFieldErrorKey(spec.key, raw);
+    if (errorKey !== null) return { assignments: [], errorKey, changed: false };
+    const desired = raw === 'true';
+    const current = style[spec.key as 'suppressExt1' | 'suppressExt2' | 'suppressDim1' | 'suppressDim2'] === true;
+    if (desired === current) continue;
+    assignments.push([spec.variable, desired ? 'ON' : 'OFF']);
   }
   return { assignments, errorKey: null, changed: assignments.length > 0 };
 }

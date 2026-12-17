@@ -130,7 +130,11 @@ test('mleaderStyleModifyPlan emits only changed variables and reports invalid fi
   ]) {
     assert.equal(mleaderStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
-  assert.equal(MLEADER_STYLE_FIELDS.length, 8);
+  assert.equal(MLEADER_STYLE_FIELDS.length, 9);
+  const textStylePlan = mleaderStyleModifyPlan(style, { ...draft, textStyleName: 'Notes' });
+  assert.deepEqual(textStylePlan.assignments, [['TEXT_STYLE', 'Notes']]);
+  assert.equal(mleaderStyleFieldErrorKey('textStyleName', ''), 'mleader_style.error.text_style');
+  assert.equal(mleaderStyleFieldErrorKey('textStyleName', 'a"b'), 'mleader_style.error.text_style');
   assert.equal(mleaderStyleOptionKey('pathType', 'SPLINE'), 'mleader_style.path.spline');
   assert.equal(mleaderStyleOptionKey('contentType', '2'), 'mleader_style.content.mtext');
   assert.equal(mleaderStyleOptionKey('textAngleType', 'OPTIMIZED'), 'mleader_style.angle.optimized');
@@ -200,6 +204,7 @@ test('the Multileader Style Manager mounts through the shared chrome surface and
       'mleader_style.content.none', 'mleader_style.content.block', 'mleader_style.content.mtext',
       'mleader_style.content.tolerance', 'mleader_style.angle.parallel',
       'mleader_style.angle.horizontal', 'mleader_style.angle.optimized',
+      'mleader_style.field.textStyleName', 'mleader_style.error.text_style',
     ]) {
       assert.equal(typeof catalog[key], 'string', key);
     }

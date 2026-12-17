@@ -28,6 +28,7 @@ import {
   mleaderStyleSetCommand,
 } from '../properties/mleader-style.ts';
 import type { MLeaderStyleDraft, MLeaderStyleField } from '../properties/mleader-style.ts';
+import { textStyleRows } from '../properties/text-style.ts';
 import './mleader-style.css';
 
 export interface MultileaderStyleDialogProps {
@@ -61,6 +62,14 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   const selectedStyle = styles.find(style => style.name === selected) ?? null;
   const draftValues = draft ?? (selectedStyle ? mleaderStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? mleaderStyleModifyPlan(selectedStyle, draftValues) : null;
+  const textStyleOptions = useMemo(() => {
+    const names = textStyleRows(shell.status).map(style => style.name);
+    const current = selectedStyle?.textStyleName;
+    if (typeof current === 'string' && current.trim() !== '' && !names.includes(current)) {
+      names.unshift(current);
+    }
+    return names;
+  }, [shell.status?.textStyles, selectedStyle?.textStyleName]);
 
   useEffect(() => {
     const pending = pendingRef.current;
@@ -353,10 +362,6 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                       <h3 className="mleader-style__section" title={selectedStyle.name}>{selectedStyle.name}</h3>
                       {selectedStyle.current ? <span className="mleader-style__badge">{t('mleader_style.current')}</span> : null}
                     </div>
-                    <p className="mleader-style__readonly">
-                      <span>{t('mleader_style.text_style')}</span>
-                      <code>{selectedStyle.textStyleName || '—'}</code>
-                    </p>
                     <form className="mleader-style__form" onSubmit={event => { void submitModify(event); }}>
                       <div className="mleader-style__fields">
                         {MLEADER_STYLE_FIELDS.map(field => {
@@ -368,7 +373,18 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                               className={['mleader-style__field', fieldError !== null ? 'is-invalid' : ''].filter(Boolean).join(' ')}
                             >
                               <span>{t(`mleader_style.field.${field}`)}</span>
-                              {selectSpec ? (
+                              {field === 'textStyleName' ? (
+                                <select
+                                  id="mleader-style-textStyleName"
+                                  value={draftValues.textStyleName}
+                                  disabled={disabled}
+                                  onChange={event => updateField(field, event.target.value)}
+                                >
+                                  {textStyleOptions.map(name => (
+                                    <option key={name} value={name}>{name}</option>
+                                  ))}
+                                </select>
+                              ) : selectSpec ? (
                                 <select
                                   id={`mleader-style-${field}`}
                                   value={draftValues[field]}

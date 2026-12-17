@@ -92,6 +92,14 @@ export interface CadDimStyleStatus {
   readonly linearFactor: number;
   readonly rounding: number;
   readonly textStyleName: string;
+  /** `DIMTAD` vertical text position (`0..=4`); absent on an older host. */
+  readonly textVertical?: number;
+  /** `DIMPOST` prefix/suffix template; absent on an older host. */
+  readonly postfix?: string;
+  readonly suppressExt1?: boolean;
+  readonly suppressExt2?: boolean;
+  readonly suppressDim1?: boolean;
+  readonly suppressDim2?: boolean;
 }
 
 /** One stored text-style row (`cad_status.textStyles[]`). */

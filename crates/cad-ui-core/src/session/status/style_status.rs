@@ -63,6 +63,18 @@ pub struct CadDimStyleStatus {
     pub rounding: f64,
     /// `DIMTXSTY`: resolved text-style name.
     pub text_style_name: String,
+    /// `DIMTAD`: vertical text position (`0..=4`).
+    pub text_vertical: i16,
+    /// `DIMPOST`: measurement prefix/suffix template.
+    pub postfix: String,
+    /// `DIMSE1`: suppress the first extension line.
+    pub suppress_ext1: bool,
+    /// `DIMSE2`: suppress the second extension line.
+    pub suppress_ext2: bool,
+    /// `DIMSD1`: suppress the first dimension line and arrow.
+    pub suppress_dim1: bool,
+    /// `DIMSD2`: suppress the second dimension line and arrow.
+    pub suppress_dim2: bool,
 }
 
 /// One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`).
@@ -138,6 +150,12 @@ impl CadDimStyleStatus {
             linear_factor: style.linear_factor,
             rounding: style.rounding,
             text_style_name: style.text_style_name.clone(),
+            text_vertical: style.text_vertical,
+            postfix: style.postfix.clone(),
+            suppress_ext1: style.suppress_ext1,
+            suppress_ext2: style.suppress_ext2,
+            suppress_dim1: style.suppress_dim1,
+            suppress_dim2: style.suppress_dim2,
         }
     }
 }

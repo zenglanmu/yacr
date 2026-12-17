@@ -11,7 +11,9 @@ import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
+  DIM_STYLE_BOOLEAN_FIELDS,
   DIM_STYLE_FIELDS,
+  DIM_STYLE_TEXT_VERTICAL_OPTIONS,
   currentDimensionStyle,
   dimensionStyleRows,
   dimStyleDeleteCommand,
@@ -26,6 +28,7 @@ import {
   dimStyleSetCommand,
 } from '../properties/dimension-style.ts';
 import type { DimStyleDraft, DimStyleField } from '../properties/dimension-style.ts';
+import { textStyleRows } from '../properties/text-style.ts';
 import './dimension-style.css';
 
 export interface DimensionStyleDialogProps {
@@ -59,6 +62,14 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   const selectedStyle = styles.find(style => style.name === selected) ?? null;
   const draftValues = draft ?? (selectedStyle ? dimStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? dimStyleModifyPlan(selectedStyle, draftValues) : null;
+  const textStyleOptions = useMemo(() => {
+    const names = textStyleRows(shell.status).map(style => style.name);
+    const current = selectedStyle?.textStyleName;
+    if (typeof current === 'string' && current.trim() !== '' && !names.includes(current)) {
+      names.unshift(current);
+    }
+    return names;
+  }, [shell.status?.textStyles, selectedStyle?.textStyleName]);
 
   // Keep the selection valid, preferring a just-created/renamed style as soon
   // as the host's next status carries it.
@@ -353,10 +364,6 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                       <h3 className="dim-style__section" title={selectedStyle.name}>{selectedStyle.name}</h3>
                       {selectedStyle.current ? <span className="dim-style__badge">{t('dim_style.current')}</span> : null}
                     </div>
-                    <p className="dim-style__readonly">
-                      <span>{t('dim_style.text_style')}</span>
-                      <code>{selectedStyle.textStyleName || '—'}</code>
-                    </p>
                     <form className="dim-style__form" onSubmit={event => { void submitModify(event); }}>
                       <div className="dim-style__fields">
                         {DIM_STYLE_FIELDS.map(field => {
@@ -381,6 +388,58 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                             </label>
                           );
                         })}
+                        <label className="dim-style__field">
+                          <span>{t('dim_style.field.textVertical')}</span>
+                          <select
+                            id="dim-style-textVertical"
+                            value={draftValues.textVertical}
+                            disabled={disabled}
+                            onChange={event => updateField('textVertical', event.target.value)}
+                          >
+                            {DIM_STYLE_TEXT_VERTICAL_OPTIONS.map(value => (
+                              <option key={value} value={value}>{t(`dim_style.text_vertical.${value}`)}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="dim-style__field">
+                          <span>{t('dim_style.field.textStyleName')}</span>
+                          <select
+                            id="dim-style-textStyleName"
+                            value={draftValues.textStyleName}
+                            disabled={disabled}
+                            onChange={event => updateField('textStyleName', event.target.value)}
+                          >
+                            {textStyleOptions.map(name => (
+                              <option key={name} value={name}>{name}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="dim-style__field">
+                          <span>{t('dim_style.field.postfix')}</span>
+                          <input
+                            id="dim-style-postfix"
+                            type="text"
+                            value={draftValues.postfix}
+                            autoComplete="off"
+                            spellCheck={false}
+                            disabled={disabled}
+                            onChange={event => updateField('postfix', event.target.value)}
+                          />
+                        </label>
+                      </div>
+                      <div className="dim-style__checks">
+                        {DIM_STYLE_BOOLEAN_FIELDS.map(spec => (
+                          <label key={spec.key} className="dim-style__check">
+                            <input
+                              id={`dim-style-${spec.key}`}
+                              type="checkbox"
+                              checked={draftValues[spec.key] === 'true'}
+                              disabled={disabled}
+                              onChange={event => updateField(spec.key, event.target.checked ? 'true' : 'false')}
+                            />
+                            <span>{t(`dim_style.field.${spec.key}`)}</span>
+                          </label>
+                        ))}
                       </div>
                       {plan.errorKey !== null ? (
                         <p className="dim-style__error" role="alert">{t(plan.errorKey)}</p>
