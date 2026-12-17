@@ -214,6 +214,12 @@ export function buildContextMenu({
           // Quick Select is the chrome-local dialog selector: a bare QSELECT opens
           // the dialog, never a structured host query.
           { id: 'selection.quickselect', key: 'menu.selection.quickselect', command: 'QSELECT', enabled: true },
+          // Selection-driven modify tools: the host starts its draw tool from the
+          // current selection (the same commands the Modify ribbon panel runs).
+          { id: 'selection.move', key: 'draw.kind.move', command: 'MOVE', enabled: editable },
+          { id: 'selection.copy', key: 'draw.kind.copy', command: 'COPY', enabled: editable },
+          { id: 'selection.rotate', key: 'draw.kind.rotate', command: 'ROTATE', enabled: editable },
+          { id: 'selection.scale', key: 'draw.kind.scale', command: 'SCALE', enabled: editable },
           { id: 'selection.erase', key: 'menu.selection.erase', command: 'ERASE', enabled: editable },
           // A chrome-local selector, like the command line's own intercept: the
           // run path resolves it to the floating palette, never to the router.

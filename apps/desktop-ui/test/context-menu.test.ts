@@ -45,7 +45,7 @@ test('sections in a fixed order, stable ids and i18n keys', () => {
   assert.deepEqual(menu.sections.map(section => section.items.map(item => item.id)), [
     ['repeat.last'],
     ['clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase', 'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock'],
-    ['selection.all', 'selection.similar', 'selection.quickselect', 'selection.erase', 'selection.properties'],
+    ['selection.all', 'selection.similar', 'selection.quickselect', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase', 'selection.properties'],
     ['view.fit', 'view.pan'],
     ['edit.undo', 'edit.redo'],
   ]);
@@ -53,11 +53,11 @@ test('sections in a fixed order, stable ids and i18n keys', () => {
     'menu.repeat',
     'menu.clipboard.cut', 'menu.clipboard.cutbase', 'menu.clipboard.copy', 'menu.clipboard.copybase',
     'menu.clipboard.paste', 'menu.clipboard.pasteorig', 'menu.clipboard.pasteblock',
-    'menu.selection.all', 'menu.selection.similar', 'menu.selection.quickselect', 'menu.selection.erase', 'menu.selection.properties',
+    'menu.selection.all', 'menu.selection.similar', 'menu.selection.quickselect', 'draw.kind.move', 'draw.kind.copy', 'draw.kind.rotate', 'draw.kind.scale', 'menu.selection.erase', 'menu.selection.properties',
     'menu.view.fit', 'menu.view.pan',
     'menu.edit.undo', 'menu.edit.redo',
   ]);
-  assert.equal(menuItems(menu).length, 17);
+  assert.equal(menuItems(menu).length, 21);
 });
 
 test('every item carries the command the shared funnel would run', () => {
@@ -74,6 +74,10 @@ test('every item carries the command the shared funnel would run', () => {
     'selection.all': 'SELECTALL',
     'selection.similar': 'SELECTSIMILAR',
     'selection.quickselect': 'QSELECT',
+    'selection.move': 'MOVE',
+    'selection.copy': 'COPY',
+    'selection.rotate': 'ROTATE',
+    'selection.scale': 'SCALE',
     'selection.erase': 'ERASE',
     // The chrome-local selector: the app's run path intercepts it exactly like a
     // typed PROPERTIES and opens the docked palette; no router command is sent.
@@ -109,11 +113,11 @@ test('nothing is hidden: each unavailable item is present and disabled', () => {
   // needs one, including the base-point pair.
   assert.deepEqual(disabledIn({ selection: null }), [
     'clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase',
-    'selection.similar', 'selection.erase',
+    'selection.similar', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase',
   ]);
   assert.deepEqual(disabledIn({ selection: { count: 0 } }), [
     'clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase',
-    'selection.similar', 'selection.erase',
+    'selection.similar', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase',
   ]);
   // No document, and the host reporting it cannot fit.
   assert.deepEqual(disabledIn({ hasDocument: false }), ['view.fit']);
@@ -127,7 +131,7 @@ test('nothing is hidden: each unavailable item is present and disabled', () => {
     [
       'clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase',
       'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock',
-      'selection.similar', 'selection.erase',
+      'selection.similar', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase',
     ],
   );
 });

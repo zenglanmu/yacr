@@ -1506,3 +1506,33 @@ DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图�
 边界：按层选择只提交既有结构化 `QSELECT` 选区查询（不写图层/图纸）；截图与端到端为合成
 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
 Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 38. 第三十六轮（2026-12-18）：CAD 右键菜单补全修改工具
+
+- **快捷菜单选择段新增修改命令**：
+  - `commands/context-menu.ts` 在 selection 分组（快捷选择… 与删除之间）新增四项真实宿主修改命令：
+    `selection.move`（移动 → `MOVE`）、`selection.copy`（复制 → `COPY`）、`selection.rotate`
+    （旋转 → `ROTATE`）、`selection.scale`（缩放 → `SCALE`）；全部复用既有 `draw.kind.*` 文案键，
+    启用条件沿用 `editable`（有选区且非捕获中工具），捕获态/无选区时保持可见但禁用。
+  - 无新增 i18n key（保持 **4863**）；更新 `context-menu.test.ts` 的 selection 分组 ids、
+    文案 key 列表、命令表与 21 项计数、无选区/捕获态禁用列表。
+  - 实机截图：`context-menu-modify-{dark,light}.png`（`fixtures/dwg/synthetic-four-lines.dwg`
+    `QSELECT TYPE = LINE` 选中 4 条线后在绘图区右键，selection 分组显示 移动/复制/旋转/缩放/
+    删除/特性）。端到端 `context-menu-modify-execution.json`：点击“移动”后菜单关闭、宿主
+    `cad_status.tool.key = "draw.move"`、`toolPoints=0`、`error=null`；Escape 后 tool 清空、
+    `error=null`。
+
+### 第三十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2759 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| CAD 右键移动端到端检查（`context-menu-modify-execution.json`） | MOVE 进入 `draw.move` 工具、Escape 取消、`error=null` |
+| `check-i18n.py`（**4863 keys**）/ `check-file-size.py`（**5675 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：快捷菜单只派发既有 MOVE/COPY/ROTATE/SCALE 工具命令，后续取点/确认语义与 Ribbon 相同；
+截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
+**NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
