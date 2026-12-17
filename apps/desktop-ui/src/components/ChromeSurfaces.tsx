@@ -22,6 +22,7 @@ import {
   closeMultileaderStyle,
   closeTextStyle,
   closePageSetup,
+  closeUcsManager,
   closeImageAdjust,
   closeLayerWalk,
   closeQuickView,
@@ -46,6 +47,7 @@ import { DimensionStyleDialog } from './DimensionStyleDialog.tsx';
 import { MultileaderStyleDialog } from './MultileaderStyleDialog.tsx';
 import { TextStyleDialog } from './TextStyleDialog.tsx';
 import { PageSetupDialog } from './PageSetupDialog.tsx';
+import { UcsManagerDialog } from './UcsManagerDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
@@ -80,6 +82,7 @@ export function ChromeSurfaces() {
       {state.multileaderStyle ? <MultileaderStyleDialog onClose={closeMultileaderStyle} /> : null}
       {state.textStyle ? <TextStyleDialog onClose={closeTextStyle} /> : null}
       {state.pageSetup ? <PageSetupDialog onClose={closePageSetup} /> : null}
+      {state.ucsManager ? <UcsManagerDialog onClose={closeUcsManager} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}

@@ -47,6 +47,7 @@ import { isDimensionStyleDialogCommand } from '../properties/dimension-style.ts'
 import { isMLeaderStyleDialogCommand } from '../properties/mleader-style.ts';
 import { isTextStyleDialogCommand } from '../properties/text-style.ts';
 import { isPageSetupDialogCommand } from '../cad/page-setup.ts';
+import { isUcsManagerDialogCommand } from '../cad/ucs-manager.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -110,6 +111,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'multileaderStyle' }
   | { readonly kind: 'textStyle' }
   | { readonly kind: 'pageSetup' }
+  | { readonly kind: 'ucsManager' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
   | { readonly kind: 'layerWalk' }
@@ -243,6 +245,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isMLeaderStyleDialogCommand(text)) return { kind: 'multileaderStyle' };
   if (isTextStyleDialogCommand(text)) return { kind: 'textStyle' };
   if (isPageSetupDialogCommand(text)) return { kind: 'pageSetup' };
+  if (isUcsManagerDialogCommand(text)) return { kind: 'ucsManager' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
@@ -352,6 +355,8 @@ export interface LocalSelectorHost {
   readonly openTextStyle: () => void;
   /** Open the Page Setup dialog (bare PAGESETUP). */
   readonly openPageSetup: () => void;
+  /** Open the UCS Manager (bare UCSMAN). */
+  readonly openUcsManager: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
@@ -438,6 +443,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openMultileaderStyle,
     openTextStyle,
     openPageSetup,
+    openUcsManager,
     openImageAdjust,
     openQuickProperties,
     openLayerWalk,
@@ -498,6 +504,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'multileaderStyle': openMultileaderStyle(); break;
       case 'textStyle': openTextStyle(); break;
       case 'pageSetup': openPageSetup(); break;
+      case 'ucsManager': openUcsManager(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;

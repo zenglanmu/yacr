@@ -139,6 +139,7 @@ pub(crate) fn assemble_status(
         // Projected by `CadSession::snapshot` from the authoritative viewport.
         view_range: None,
         ucs,
+        ucs_named: Vec::new(),
         units: None,
         document_properties: CadDocumentProperties::default(),
         dim_style: None,

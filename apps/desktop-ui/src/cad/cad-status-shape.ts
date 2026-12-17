@@ -13,6 +13,7 @@ import type {
   CadPopup,
   CadSelection,
   CadTool,
+  CadNamedUcs,
   CadUcs,
   CadViewOrientation,
   CadViewRange,
@@ -114,6 +115,8 @@ export interface CadStatus {
    * an older host; absent means no UCS icon and no UCS readout.
    */
   readonly ucs?: CadUcs;
+  /** Saved session-scoped named UCS rows; absent means `[]` (older host). */
+  readonly ucsNamed?: readonly CadNamedUcs[];
   /**
    * The host's navigation-chrome switches, or absent on an older host (the
    * readers then apply the AutoCAD defaults: navbar on, ViewCube display 3,
@@ -308,4 +311,11 @@ export function pendingPromptOf(
   status: Partial<CadStatus> | null | undefined,
 ): CadPendingPrompt | null {
   return status?.pendingPrompt ?? null;
+}
+
+/** The session-scoped named UCS rows; an omission is an empty list. */
+export function ucsNamedOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadNamedUcs[] {
+  return status?.ucsNamed ?? [];
 }

@@ -27,6 +27,8 @@ pub(super) struct DrawingStatus {
     /// The active UCS (work plane + display name + icon flag), or `None` without
     /// a document/viewport or when any basis component is non-finite.
     pub(super) ucs: Option<CadUcs>,
+    /// The session-scoped named UCS rows.
+    pub(super) named_ucs: Vec<CadNamedUcsStatus>,
 }
 
 impl CadSession {
@@ -242,6 +244,43 @@ impl CadSession {
                 icon_visible: c.session.drafting_extras.ucsicon(),
             })
         });
+        let named_ucs = if drawing.is_some() {
+            c.session
+                .ucs
+                .named()
+                .iter()
+                .filter_map(|row| {
+                    let normal = row.plane.normal()?;
+                    let origin = row.plane.origin;
+                    let u = row.plane.u;
+                    let v = row.plane.v;
+                    if !(origin.x.is_finite()
+                        && origin.y.is_finite()
+                        && origin.z.is_finite()
+                        && u.x.is_finite()
+                        && u.y.is_finite()
+                        && u.z.is_finite()
+                        && v.x.is_finite()
+                        && v.y.is_finite()
+                        && v.z.is_finite()
+                        && normal.x.is_finite()
+                        && normal.y.is_finite()
+                        && normal.z.is_finite())
+                    {
+                        return None;
+                    }
+                    Some(CadNamedUcsStatus {
+                        name: row.name.clone(),
+                        origin: [origin.x, origin.y, origin.z],
+                        x_axis: [u.x, u.y, u.z],
+                        y_axis: [v.x, v.y, v.z],
+                        z_axis: [normal.x, normal.y, normal.z],
+                    })
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         DrawingStatus {
             drawing,
             label,
@@ -253,6 +292,7 @@ impl CadSession {
             view,
             view_range,
             ucs,
+            named_ucs,
         }
     }
 }

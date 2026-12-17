@@ -46,6 +46,15 @@ export interface CadUcs {
   readonly iconVisible: boolean;
 }
 
+/** One saved session-scoped named UCS (`cad_status.ucsNamed[]`). */
+export interface CadNamedUcs {
+  readonly name: string;
+  readonly origin: WorldPoint;
+  readonly xAxis: WorldPoint;
+  readonly yAxis: WorldPoint;
+  readonly zAxis: WorldPoint;
+}
+
 /**
  * The active 2D plan view's cut plane (`cad_status.viewRange`), or absent when
  * no cut is set. `cut` is the host's world elevation; this is view state, never

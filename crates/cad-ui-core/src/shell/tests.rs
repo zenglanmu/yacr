@@ -136,6 +136,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         view: None,
         view_range: None,
         ucs: None,
+        ucs_named: Vec::new(),
         units: None,
         document_properties: CadDocumentProperties::default(),
         dim_style: None,

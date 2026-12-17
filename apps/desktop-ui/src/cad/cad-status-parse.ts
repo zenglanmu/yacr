@@ -101,6 +101,16 @@ export function parseCadViewOrientation(value: unknown): CadViewOrientation | nu
  * omission stays tolerated; a present malformed block is a contract violation,
  * never a guessed icon.
  */
+function isNamedUcs(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.name === 'string' && row.name.trim() !== ''
+    && isWorldPoint(row.origin)
+    && isWorldPoint(row.xAxis)
+    && isWorldPoint(row.yAxis)
+    && isWorldPoint(row.zAxis);
+}
+
 export function parseCadUcs(value: unknown): CadUcs {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw Error('CAD_STATUS_INVALID');
@@ -611,6 +621,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   // block must carry finite vectors and a real icon switch: malformed axes are
   // never projected into a guessed icon.
   if (status.ucs !== undefined) parseCadUcs(status.ucs);
+  if (status.ucsNamed !== undefined
+    && (!Array.isArray(status.ucsNamed) || !status.ucsNamed.every(isNamedUcs))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The pending plugin prompt is optional (`null`/absent when none is open), but
   // a present block must be complete and its kind documented: this block is what
   // routes the user's next line as *answer data*, so a malformed one is refused

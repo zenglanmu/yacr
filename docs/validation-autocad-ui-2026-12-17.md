@@ -2125,3 +2125,51 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 | `check-i18n.py`（**5077 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
 
 边界：Page Setup 只编辑本构建 `PAGESETUP` 语法建模的纸张名称/宽高/比例/旋转（页边距、出图设备、打印样式表未建模，界面不伪造）；布局/纸张名必须是单 token（含空格布局名由 `PAGESETUP` 自身限制并显式提示）；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 51. 第四十九轮（2026-12-18）：UCS Manager（UCS 管理器）对话框
+
+- **AutoCAD 风格 UCS 管理器（裸 `UCSMAN`）**：
+  - 新增纯模型 `cad/ucs-manager.ts`：裸 `UCSMAN` 作为对话框选择器；带参数 `UCSMAN LIST/RESTORE/DELETE`
+    与 `UCS SAVE/WORLD/...` 继续走参数命令；`ucsManagerRows` 读取 `cad_status.ucsNamed[]`（旧宿主
+    缺省为空）；`ucsSaveCommand`/`ucsRestoreCommand`/`ucsDeleteCommand`/`ucsWorldCommand` 生成
+    真实命令（保留带空格 UCS 名称）；`ucsNameErrorKey` 拒绝空名/引号/控制字符；`formatUcsVector`
+    统一六位小数。
+  - 新增 `components/UcsManagerDialog.tsx` + `ucs-manager.css`：两栏对话框，左侧命名 UCS 列表
+    （当前徽标、恢复/删除/世界按钮、删除内联确认、当前 UCS 另存为输入），右侧只读当前/所选 UCS
+    的原点与 X/Y/Z 轴；全部写入经 `shell.submitCommand` 发真实命令。
+  - `commands/command-text.ts` 将 `UCS`/`UCSMAN` 列入大小写保留参数尾，保存名称不再被统一大写；
+    `chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、`ChromeSurfaces.tsx` 接线；
+    `draw.kind.ucsman.hint` 更新为打开 UCS 管理器并保持会话/未持久化边界说明；中英新增
+    `ucs_manager.*`，共 **5098 keys**。
+  - **宿主状态投影**：`CadStatus.ucs_named`（`cad_status.ucsNamed[]`，可选、空时省略）与
+    `CadNamedUcsStatus`（name/origin/xAxis/yAxis/zAxis）在 `snapshot/drawing_status.rs` 从
+    `session.ucs.named()` 投影，非有限 basis 行跳过；前端 `cad-status-types.ts`/`shape.ts`/
+    `parse.ts` 增加可选严格校验字段与 `ucsNamedOf`。
+- **测试**：
+  - Rust 新增 `ucs_arguments::ucs_named_projects_saved_rows_with_their_plane_basis`。
+  - 前端新增 `test/ucs-manager.test.ts`（4 项）：裸/参数选择器、命令构建与名称校验、状态解析
+    （旧宿主缺省/非法行拒绝）、对话框挂载与全部文案键。
+- **实机证据**：
+  - `ucs-manager-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，先
+    `UCS Z 30`，裸 `UCSMAN` 打开对话框，保存当前为 `Wall Plane`（保留大小写），切到 World 后
+    选择 `Wall Plane` 并恢复；列表与右侧显示 `Wall Plane` 当前、原点与旋转后的 X/Y 轴；
+    `ucs-manager-execution.json`：`namedAfterSave=["Wall Plane"]`、
+    `finalCurrent="Wall Plane"`、`selectedRow="Wall Plane"`、`error=null`。
+
+### 第四十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2804 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1130 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| UCS Manager 保存/切换世界/恢复（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5098 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：命名 UCS 表是会话状态，未持久化到 `.ymodel`（界面与提示明确说明）；不实现正交 UCS /
+设置标签页；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
+**NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

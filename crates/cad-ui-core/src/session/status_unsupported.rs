@@ -107,6 +107,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         view: None,
         view_range: None,
         ucs: None,
+        ucs_named: Vec::new(),
         units: None,
         document_properties: CadDocumentProperties::default(),
         dim_style: None,

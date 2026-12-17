@@ -16,6 +16,17 @@ pub struct CadUcs {
     pub icon_visible: bool,
 }
 
+/// One saved named UCS row (`cad_status.ucsNamed[]`), session-scoped.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadNamedUcsStatus {
+    pub name: String,
+    pub origin: [f64; 3],
+    pub x_axis: [f64; 3],
+    pub y_axis: [f64; 3],
+    pub z_axis: [f64; 3],
+}
+
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
@@ -364,6 +375,12 @@ pub struct CadStatus {
     /// the plane basis is not finite.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ucs: Option<CadUcs>,
+    /// The session-scoped named UCS table, omitted when empty.
+    ///
+    /// Additive optional projection for the UCS Manager; each row carries the
+    /// stored name and its world-space origin/axes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ucs_named: Vec<CadNamedUcsStatus>,
     /// The document's stored `UNITS` readout settings, or **absent**.
     ///
     /// Additive optional block: no document and older hosts omit it, and the

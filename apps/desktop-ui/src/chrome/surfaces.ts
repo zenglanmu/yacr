@@ -48,6 +48,8 @@ export interface ChromeSurfaceState {
   readonly textStyle: boolean;
   /** The Page Setup dialog (bare PAGESETUP). */
   readonly pageSetup: boolean;
+  /** The UCS Manager dialog (bare UCSMAN). */
+  readonly ucsManager: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -90,6 +92,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   multileaderStyle: false,
   textStyle: false,
   pageSetup: false,
+  ucsManager: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -252,6 +255,17 @@ export function openPageSetup(): void {
 export function closePageSetup(): void {
   if (!state.pageSetup) return;
   publish({ ...state, pageSetup: false });
+}
+
+/** Open the UCS Manager, closing other chrome floats. */
+export function openUcsManager(): void {
+  publish({ ...CLOSED, ucsManager: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the UCS Manager; already closed is a success. */
+export function closeUcsManager(): void {
+  if (!state.ucsManager) return;
+  publish({ ...state, ucsManager: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */
