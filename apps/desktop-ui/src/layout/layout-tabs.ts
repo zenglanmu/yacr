@@ -52,6 +52,20 @@ export function layoutRenameCommand(oldName: string, rawNewName: string): string
   return `LAYOUT RENAME ${oldTrimmed} ${newTrimmed}`;
 }
 
+/**
+ * The `LAYOUT COPY <source> <new>` line for a duplicate layout, or `null` when
+ * either name is blank, contains a control character, or the trimmed names are
+ * unchanged. The host owns duplicate-name and limit refusals.
+ */
+export function layoutCopyCommand(oldName: string, rawNewName: string): string | null {
+  const oldTrimmed = oldName.trim();
+  const newTrimmed = rawNewName.trim();
+  if (oldTrimmed.length === 0 || newTrimmed.length === 0) return null;
+  if (/[\u0000-\u001f\u007f]/.test(oldTrimmed) || /[\u0000-\u001f\u007f]/.test(newTrimmed)) return null;
+  if (oldTrimmed.toLowerCase() === newTrimmed.toLowerCase()) return null;
+  return `LAYOUT COPY ${oldTrimmed} ${newTrimmed}`;
+}
+
 /** The `LAYOUT DELETE <name>` line, or `null` for a blank/control name. */
 export function layoutDeleteCommand(rawName: string): string | null {
   const name = rawName.trim();

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
-import { layoutDeleteCommand, layoutRenameCommand } from '../src/layout/layout-tabs.ts';
+import { layoutCopyCommand, layoutDeleteCommand, layoutRenameCommand } from '../src/layout/layout-tabs.ts';
 import {
   LAYOUT_MENU_IDS,
   layoutDeleteConfirmMenu,
@@ -28,6 +28,12 @@ test('layout rename/delete builders follow the host LAYOUT grammar', () => {
   assert.equal(layoutRenameCommand('', 'X'), null);
   assert.equal(layoutRenameCommand('Layout1', '   '), null);
   assert.equal(layoutRenameCommand('Layout1', 'A\nB'), null);
+  assert.equal(layoutCopyCommand('Layout1', 'Layout Copy'), 'LAYOUT COPY Layout1 Layout Copy');
+  assert.equal(layoutCopyCommand(' Layout1 ', ' Layout2 '), 'LAYOUT COPY Layout1 Layout2');
+  assert.equal(layoutCopyCommand('Layout1', 'layout1'), null, 'same name is a no-op');
+  assert.equal(layoutCopyCommand('', 'X'), null);
+  assert.equal(layoutCopyCommand('Layout1', '   '), null);
+  assert.equal(layoutCopyCommand('Layout1', 'A\nB'), null);
   assert.equal(layoutDeleteCommand('Layout1'), 'LAYOUT DELETE Layout1');
   assert.equal(layoutDeleteCommand('  QA Sheet  '), 'LAYOUT DELETE QA Sheet');
   assert.equal(layoutDeleteCommand(''), null);
@@ -39,7 +45,7 @@ test('layout rename/delete builders follow the host LAYOUT grammar', () => {
 test('the tab menu enables only real actions and delete asks once', () => {
   const paper = layoutTabMenu(tab(), true);
   assert.deepEqual(paper.sections.flatMap(section => section.items.map(item => item.id)), [
-    LAYOUT_MENU_IDS.activate, LAYOUT_MENU_IDS.rename, LAYOUT_MENU_IDS.delete,
+    LAYOUT_MENU_IDS.activate, LAYOUT_MENU_IDS.rename, LAYOUT_MENU_IDS.copy, LAYOUT_MENU_IDS.delete,
     LAYOUT_MENU_IDS.plot, LAYOUT_MENU_IDS.export, LAYOUT_MENU_IDS.create,
   ]);
   assert.ok(paper.sections[0].items.every(item => item.enabled));
@@ -81,6 +87,8 @@ test('LayoutTabs wires right-click rename/delete/activate through the shared men
   assert.ok(component.includes('onContextMenu={event => {'));
   assert.ok(component.includes("phase: 'main'"));
   assert.ok(component.includes('layoutRenameCommand(tab.name ?? \'\', renaming.draft)'));
+  assert.ok(component.includes('layoutCopyCommand(tab.name ?? \'\', copying.draft)'));
+  assert.ok(component.includes("t('layout.copy_name')"));
   assert.ok(component.includes('layoutDeleteCommand(current.tab.name ?? \'\')'));
   assert.ok(component.includes('layoutDeleteConfirmMenu()'));
   assert.ok(component.includes('layoutTabMenu(menu.tab, canCreate, {'));
@@ -93,7 +101,7 @@ test('LayoutTabs wires right-click rename/delete/activate through the shared men
   assert.ok(component.includes("t('layout.rename')"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(component), false, 'no hardcoded CJK');
   for (const key of ['layout.menu.activate', 'layout.menu.rename', 'layout.menu.delete',
-    'layout.menu.new', 'layout.rename', 'layout.delete_yes', 'dialog.options.cancel']) {
+    'layout.menu.new', 'layout.menu.copy', 'layout.rename', 'layout.copy_name', 'layout.delete_yes', 'dialog.options.cancel']) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
   }

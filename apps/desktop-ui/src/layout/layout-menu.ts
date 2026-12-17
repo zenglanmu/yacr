@@ -12,6 +12,7 @@ import type { LayoutTabView } from './layout-tabs.ts';
 export const LAYOUT_MENU_IDS = Object.freeze({
   activate: 'layout.activate',
   rename: 'layout.rename',
+  copy: 'layout.copy',
   delete: 'layout.delete',
   create: 'layout.create',
   plot: 'layout.plot',
@@ -43,6 +44,7 @@ export function layoutTabMenu(
         items: [
           item(LAYOUT_MENU_IDS.activate, 'layout.menu.activate', tab.supported && tab.command !== null),
           item(LAYOUT_MENU_IDS.rename, 'layout.menu.rename', paper),
+          item(LAYOUT_MENU_IDS.copy, 'layout.menu.copy', paper),
           item(LAYOUT_MENU_IDS.delete, 'layout.menu.delete', paper),
         ],
       },

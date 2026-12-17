@@ -4861,5 +4861,7 @@
   "named_views.error.name_reserved": "A view name cannot start with WINDOW.",
   "named_views.error.failed": "Named view request failed: {reason}",
   "menu.selection.quickselect": "Quick Select…",
-  "layers.select_all": "Select All on Layer"
+  "layers.select_all": "Select All on Layer",
+  "layout.menu.copy": "Copy layout…",
+  "layout.copy_name": "New layout name"
 }

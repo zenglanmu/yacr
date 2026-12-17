@@ -1536,3 +1536,38 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：快捷菜单只派发既有 MOVE/COPY/ROTATE/SCALE 工具命令，后续取点/确认语义与 Ribbon 相同；
 截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 39. 第三十七轮（2026-12-18）：布局页签菜单“复制布局”
+
+- **AutoCAD 布局复制入口**：
+  - `layout/layout-tabs.ts` 新增 `layoutCopyCommand(oldName, newName)`：生成宿主
+    `LAYOUT COPY <source> <new>`；trim、空名/控制字符/同名 no-op 返回 `null`，重名与上限
+    拒绝仍由宿主决定。
+  - `layout/layout-menu.ts` 新增 `LAYOUT_MENU_IDS.copy`（`layout.copy`）与
+    “复制布局…”项（管理组中位于重命名与删除之间，仅对支持的 paper 页签启用）。
+  - `components/LayoutTabs.tsx` 新增 `copying` 内联输入状态：输入框自动聚焦并全选，
+    Enter 提交 `LAYOUT COPY` 走共享 `shell.submitCommand`，Escape/blur 取消；打开右键菜单时
+    清除复制/重命名编辑态。
+  - 中英各 +2 keys（`layout.menu.copy`、`layout.copy_name`，共 **4865**）；更新
+    `layout-context-menu.test.ts`（复制命令构造/拒绝、菜单 id/顺序、组件接线与文案键）与
+    `chrome-affordances.test.ts` / `layout-new-control.test.ts` import 断言。
+  - 实机截图更新：`layout-context-menu-{dark,light}.png`（激活布局/重命名布局…/复制布局…/
+    删除布局…/出图/导出…/新建布局…）。端到端 `layout-copy-execution.json`：
+    右键 Layout1 → 复制布局… → 内联输入自动聚焦 → 输入 `Layout Copy` 提交 →
+    `layouts=["Layout1","Layout2","LAYOUT COPY"]`、页签标签含 `LAYOUT COPY`、表单关闭、
+    `error=null`。
+
+### 第三十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2759 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 布局复制端到端检查（`layout-copy-execution.json`） | 复制生成 `LAYOUT COPY`、表单关闭、`error=null` |
+| `check-i18n.py`（**4865 keys**）/ `check-file-size.py`（**5675 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：复制布局只派发宿主既有 `LAYOUT COPY` 命令（复制页签/内容/页面设置由宿主决定）；
+截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍
+**NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

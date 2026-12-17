@@ -14,7 +14,7 @@ import { IconButton } from './primitives.tsx';
 import { ContextMenu } from './ContextMenu.tsx';
 import { LAYOUT_MENU_IDS, layoutDeleteConfirmMenu, layoutTabMenu } from '../layout/layout-menu.ts';
 import { useI18n, useShell } from '../context.ts';
-import { layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
+import { layoutCopyCommand, layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
 import type { LayoutTabView } from '../layout/layout-tabs.ts';
 import type { Translator } from '../i18n.ts';
 
@@ -36,9 +36,11 @@ export function LayoutTabs() {
     readonly phase: 'main' | 'confirmDelete';
   } | null>(null);
   const [renaming, setRenaming] = useState<{ readonly id: number; readonly draft: string } | null>(null);
+  const [copying, setCopying] = useState<{ readonly id: number; readonly draft: string } | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const renameRef = useRef<HTMLInputElement | null>(null);
+  const copyRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (creating) inputRef.current?.focus?.({ preventScroll: true });
   }, [creating]);
@@ -48,6 +50,12 @@ export function LayoutTabs() {
       renameRef.current?.select?.();
     }
   }, [renaming]);
+  useEffect(() => {
+    if (copying) {
+      copyRef.current?.focus?.({ preventScroll: true });
+      copyRef.current?.select?.();
+    }
+  }, [copying]);
   if (shell.viewerMode) return null;
   const tabs = layoutTabsView(shell.status);
   const canCreate = shell.canCommand('LAYOUT NEW Layout1');
@@ -76,6 +84,14 @@ export function LayoutTabs() {
     setRenaming(null);
     void shell.submitCommand(line);
   }
+  function submitCopy(event: React.FormEvent<HTMLFormElement>, tab: LayoutTabView) {
+    event.preventDefault();
+    if (!copying || copying.id !== tab.id) return;
+    const line = layoutCopyCommand(tab.name ?? '', copying.draft);
+    if (line === null) return;
+    setCopying(null);
+    void shell.submitCommand(line);
+  }
   function runMenu(itemId: string): void {
     const current = menu;
     if (!current) return;
@@ -94,7 +110,17 @@ export function LayoutTabs() {
         break;
       case LAYOUT_MENU_IDS.rename:
         setMenu(null);
-        if (current.tab.id !== null) setRenaming({ id: current.tab.id, draft: current.tab.name ?? '' });
+        if (current.tab.id !== null) {
+          setCopying(null);
+          setRenaming({ id: current.tab.id, draft: current.tab.name ?? '' });
+        }
+        break;
+      case LAYOUT_MENU_IDS.copy:
+        setMenu(null);
+        if (current.tab.id !== null) {
+          setRenaming(null);
+          setCopying({ id: current.tab.id, draft: '' });
+        }
         break;
       case LAYOUT_MENU_IDS.delete:
         setMenu({ ...current, phase: 'confirmDelete' });
@@ -138,6 +164,38 @@ export function LayoutTabs() {
             : unavailable
               ? t('command.unsupported', { command: 'SPACE' })
               : undefined;
+          if (copying !== null && tab.id !== null && copying.id === tab.id) {
+            return (
+              <form
+                key={`layout-${tab.id}`}
+                className="layout-tab is-editing"
+                onSubmit={event => submitCopy(event, tab)}
+              >
+                <input
+                  ref={copyRef}
+                  className="layout-tab__input"
+                  type="text"
+                  value={copying.draft}
+                  aria-label={t('layout.copy_name')}
+                  placeholder={t('layout.new_placeholder')}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => setCopying({ id: tab.id as number, draft: event.target.value })}
+                  onKeyDown={event => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setCopying(null);
+                    }
+                  }}
+                  onBlur={event => {
+                    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                    setCopying(null);
+                  }}
+                />
+              </form>
+            );
+          }
           if (renaming !== null && tab.id !== null && renaming.id === tab.id) {
             return (
               <form
@@ -187,6 +245,7 @@ export function LayoutTabs() {
               onContextMenu={event => {
                 event.preventDefault();
                 setRenaming(null);
+                setCopying(null);
                 setMenu({ tab, x: event.clientX, y: event.clientY, phase: 'main' });
               }}
             >

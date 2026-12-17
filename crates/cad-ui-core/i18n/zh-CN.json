@@ -4861,5 +4861,7 @@
   "named_views.error.name_reserved": "视图名称不能以 WINDOW 开头。",
   "named_views.error.failed": "命名视图请求失败：{reason}",
   "menu.selection.quickselect": "快速选择…",
-  "layers.select_all": "选择该图层上的所有对象"
+  "layers.select_all": "选择该图层上的所有对象",
+  "layout.menu.copy": "复制布局…",
+  "layout.copy_name": "新布局名称"
 }
