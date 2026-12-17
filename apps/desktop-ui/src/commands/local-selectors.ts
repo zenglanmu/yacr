@@ -54,6 +54,7 @@ import { isUnitsDialogCommand } from '../cad/units-dialog.ts';
 import { isAliasEditorDialogCommand } from '../cad/alias-editor.ts';
 import { isSystemVariablesDialogCommand, isSystemVariableMonitorDialogCommand } from '../cad/system-variables.ts';
 import { isPointStyleDialogCommand } from '../cad/point-style.ts';
+import { isTableStyleDialogCommand } from '../cad/table-style.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -125,6 +126,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'systemVariables' }
   | { readonly kind: 'systemVariableMonitor' }
   | { readonly kind: 'pointStyle' }
+  | { readonly kind: 'tableStyle' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
   | { readonly kind: 'layerWalk' }
@@ -266,6 +268,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isSystemVariablesDialogCommand(text)) return { kind: 'systemVariables' };
   if (isSystemVariableMonitorDialogCommand(text)) return { kind: 'systemVariableMonitor' };
   if (isPointStyleDialogCommand(text)) return { kind: 'pointStyle' };
+  if (isTableStyleDialogCommand(text)) return { kind: 'tableStyle' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
@@ -391,6 +394,8 @@ export interface LocalSelectorHost {
   readonly openSystemVariableMonitor: () => void;
   /** Open the Point Style dialog (bare PTYPE). */
   readonly openPointStyleDialog: () => void;
+  /** Open the Table Style dialog (bare TABLESTYLE). */
+  readonly openTableStyleDialog: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
@@ -485,6 +490,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSystemVariablesDialog,
     openSystemVariableMonitor,
     openPointStyleDialog,
+    openTableStyleDialog,
     openImageAdjust,
     openQuickProperties,
     openLayerWalk,
@@ -553,6 +559,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'systemVariables': openSystemVariablesDialog(); break;
       case 'systemVariableMonitor': openSystemVariableMonitor(); break;
       case 'pointStyle': openPointStyleDialog(); break;
+      case 'tableStyle': openTableStyleDialog(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;

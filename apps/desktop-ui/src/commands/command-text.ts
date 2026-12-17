@@ -105,6 +105,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   '-SCALELISTEDIT': () => true,
   MLSTYLE: () => true,
   SYSVDLG: () => true,
+  TABLESTYLE: () => true,
   // ADR-0056: a macro name/path and a user message are opaque content tails
   // (a path keeps its case; a message must keep its exact words).
   ACTRECORD: () => true,

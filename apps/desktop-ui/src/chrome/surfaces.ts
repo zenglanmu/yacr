@@ -64,6 +64,8 @@ export interface ChromeSurfaceState {
   readonly pointStyle: boolean;
   /** The System Variable Monitor surface (bare SYSVARMONITOR). */
   readonly systemVariableMonitor: boolean;
+  /** The Table Style dialog (bare TABLESTYLE for one selected table). */
+  readonly tableStyle: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -114,6 +116,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   systemVariables: false,
   pointStyle: false,
   systemVariableMonitor: false,
+  tableStyle: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -364,6 +367,17 @@ export function openSystemVariableMonitor(): void {
 export function closeSystemVariableMonitor(): void {
   if (!state.systemVariableMonitor) return;
   publish({ ...state, systemVariableMonitor: false });
+}
+
+/** Open the Table Style dialog, closing other chrome floats. */
+export function openTableStyleDialog(): void {
+  publish({ ...CLOSED, tableStyle: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Table Style dialog; already closed is a success. */
+export function closeTableStyleDialog(): void {
+  if (!state.tableStyle) return;
+  publish({ ...state, tableStyle: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

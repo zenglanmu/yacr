@@ -42,7 +42,8 @@ import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
   isGroupEditArgument, isGroupNameArgument, isImageAdjustArgument, isMaterialArgument,
   isOneName, isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument,
-  isScaleListArgument, isTableEditArgument, isTextStyleArgument, isUnitsArgument,
+  isScaleListArgument, isTableEditArgument, isTableStyleArgument, isTextStyleArgument,
+  isUnitsArgument,
   parsePageSetupArgument,
 } from './argument-command-predicates.ts';
 
@@ -394,6 +395,9 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    */
   TABLEEXPORT: Object.freeze({
     parse: isTableExportArgument,
+  }),
+  TABLESTYLE: Object.freeze({
+    parse: isTableStyleArgument,
   }),
 
   // The 2026-11-15 audit batch: nine selectors whose host parser already took the

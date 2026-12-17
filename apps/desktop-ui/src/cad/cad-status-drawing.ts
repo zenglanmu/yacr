@@ -158,6 +158,30 @@ export interface CadActiveScaleStatus {
   readonly named: boolean;
 }
 
+/** One row value set of the selected table's style snapshot. */
+export interface CadTableStyleRowStatus {
+  readonly textHeight: number;
+  readonly textStyleName: string;
+  /** Canonical alignment code (`TL`..`BR`). */
+  readonly alignment: string;
+}
+
+/** The selected TABLE's style snapshot (`cad_status.tableStyle`). */
+export interface CadTableStyleStatus {
+  readonly tableId: string;
+  readonly name: string;
+  readonly description: string;
+  readonly horizontalMargin: number;
+  readonly verticalMargin: number;
+  readonly dataRow: CadTableStyleRowStatus;
+  /** Absent/`null` means the title row inherits the data row values. */
+  readonly titleRow?: CadTableStyleRowStatus | null;
+  /** Absent/`null` means the header row inherits the data row values. */
+  readonly headerRow?: CadTableStyleRowStatus | null;
+  readonly titleSuppressed: boolean;
+  readonly headerSuppressed: boolean;
+}
+
 /** One modelled system variable (`cad_status.systemVariables[]`). */
 export interface CadSystemVariableStatus {
   readonly name: string;

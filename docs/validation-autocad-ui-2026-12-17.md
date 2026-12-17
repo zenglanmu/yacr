@@ -2582,3 +2582,64 @@ Web 运行时仍 **NOT VERIFIED**。
 无 `SYSVARMONITOR` 文件对话框；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；
 许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/
 Web 运行时仍 **NOT VERIFIED**。
+
+## 60. 第五十八轮（2026-12-18）：Table Style（TABLESTYLE）编辑器
+
+- **AutoCAD 风格表格样式对话框（裸 `TABLESTYLE`）**：
+  - 新增纯模型 `cad/table-style.ts`：裸 `TABLESTYLE` 为对话框选择器；带字段命令保持真实
+    `TABLESTYLE [<name>] [DESC <text>] [MARGIN <h> <v>] [ROW <KIND>] [HEIGHT <h>]
+    [TEXTSTYLE <name>] [ALIGN <code>] [TITLE|HEADER <ON|OFF>]`。`tableStyleState` 读取新增
+    可选 `cad_status.tableStyle`；`tableStyleDraft` 映射样式名称/说明/边距/标题与表头可见性，
+    以及 Data/Title/Header 三组行值（Title/Header 当前链接到 Data 时取有效值并标记继承）；
+    `tableStylePlan` 仅发变更字段，说明文本放在最后；修改样式名时按宿主语义从命名默认值开始，
+    因此重发全部暴露字段以保留草稿；本地校验名称单 token、说明单行、边距非负、行高正数、
+    文字样式单 token 与九种对齐代码，并明确拒绝清空已有说明（键入式 `DESC` 无法清空）。
+  - 新增 `components/TableStyleDialog.tsx` + `table-style.css`：左侧样式名称/说明、水平/垂直
+    单元格边距、标题/表头行可见性；右侧 Data/Title/Header 页签（文字高度、文字样式下拉、对齐
+    九宫格代码）与边界说明（逐行 COLOR/FILL/BORDER/LINEWEIGHT 与双边框间距仍走键入式表单）。
+    无唯一选中表格时显示明确提示；应用经真实 `TABLESTYLE` 命令写入选中的表格。
+  - **补齐真实命令准入缺口**：`ARGUMENT_COMMANDS` 之前没有 `TABLESTYLE`；新增
+    `argument-command-predicates.ts::isTableStyleArgument` 镜像宿主 token 形状并注册
+    `TABLESTYLE`，把 `TABLESTYLE` 加入大小写保留参数尾（说明/名称保持大小写），同步 3 个
+    `ARGUMENT_COMMANDS` 键序快照测试。`chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、
+    `ChromeSurfaces.tsx` 接线；`draw.kind.tablestyle` / `.hint` 更新为打开对话框并保留键入式
+    字段说明；中英新增 `table_style.*`，共 **5344 keys**（同步修正渲染文案中易触发旧
+    OFFSET/MIRROR 守卫的 “double-line” 措辞为 “double border spacing”）。
+- **宿主状态投影**：新增 `CadTableStyleRowStatus` / `CadTableStyleStatus`，在
+  `drawing_status.rs` 仅当恰好选中一个可直接寻址的 `SemanticGeometry::Table` 时，从该表格的
+  `TableGeometry::style()` 投影 `table_id`、名称、说明、边距、data row、可选的 distinct
+  title/header row、标题/表头抑制标志到 `cad_status.tableStyle`（可选，未选中时为 null/省略）；
+  前端 `cad-status-drawing.ts`/`shape.ts`/`parse.ts` 增加严格可选校验与 `tableStyleOf`。新增
+  Rust 投影/写入往返测试 `table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes`
+  与 `test/table-style.test.ts`（5 项）。
+- **实机证据**（`--no-open`，新建空白临时图，避免污染夹具）：
+  - `table-style-{dark,light}.png`：`NEW` → `TABLE 3 3 20 8 0 0` → `SELECTALL` → 裸
+    `TABLESTYLE` 打开对话框（上下文 Table 页签同时出现）；初始 `Standard` / 边距 `0.06/0.06`
+    / Data 行高 `2.5`、`Standard`、`MC`；修改为 `Report`、说明 `Bill of materials`、边距
+    `0.2/0.1`、隐藏标题行、Data 行高 `4.5`、对齐 `TC` 并 Apply；最终 `cad_status.tableStyle`
+    逐项读回新值。
+  - `table-style-execution.json`：`initialStyle` 与 `afterStyle` 全字段、表单回读
+    `formName="Report"`、`formDescription="Bill of materials"`、`formHorizontal="0.2"`、
+    `formVertical="0.1"`、`formHeight="4.5"`、`formAlignment="TC"`、`titleShown=false`、
+    `error=null`。
+
+### 第五十八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2837 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1136 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | dark **9/9**；light 首次 5/9（layer 创建成功但 LAYER 面板未在探针时序内打开，环境性 flake），同命令重跑 **9/9**；`xvfb_left=0`/`ydotool_left=0` |
+| Table Style 编辑并写回（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5344 keys**）/ `check-file-size.py`（5731 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：表格样式在本构建是**每实体快照**（无图纸级 `ACAD_TABLESTYLE` 表），对话框只编辑前
+一个直接选中 TABLE；逐行文字/填充颜色、边框颜色/线宽与双边框间距未在对话框暴露，仍由键入式
+`TABLESTYLE` 写入；键入式 `DESC` 不能把已有说明清空，对话框明确拒绝并在改名时可回到默认空值；
+含空格的文字样式名无法通过单 token 键入式地址选择；截图为合成 DOM 事件经真实 WebView（非真实
+鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

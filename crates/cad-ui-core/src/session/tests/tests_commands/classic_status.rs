@@ -633,3 +633,70 @@ fn system_variables_project_live_values_absent_reasons_and_watch_flags() {
         .iter()
         .any(|row| row["name"] == "CVPORT" && row["value"].is_null()));
 }
+
+#[test]
+fn table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: std::cell::RefCell::new(Vec::new()),
+    }));
+    session
+        .command("TABLE 3 2 5 2 10 20")
+        .expect("the typed TABLE creates one table");
+    let table_id = {
+        let c = session.core.controller.borrow();
+        let drawing = c.drawing().expect("a drawing is open");
+        drawing
+            .model_space()
+            .iter()
+            .find(|entity| matches!(entity.geometry, SemanticGeometry::Table(_)))
+            .map(|entity| entity.id)
+            .expect("the created table")
+    };
+    session
+        .select_entities(&[table_id])
+        .expect("select the single table");
+
+    let status = session.snapshot(None, None, 0);
+    let style = status
+        .table_style
+        .as_ref()
+        .expect("the selected table style");
+    assert_eq!(style.table_id, table_id.0.to_string());
+    assert_eq!(style.name, "Standard");
+    assert_eq!(style.description, "");
+    assert!((style.horizontal_margin - 0.06).abs() < 1e-9);
+    assert!((style.vertical_margin - 0.06).abs() < 1e-9);
+    assert!((style.data_row.text_height - 2.5).abs() < 1e-9);
+    assert_eq!(style.data_row.text_style_name, "Standard");
+    assert_eq!(style.data_row.alignment, "MC");
+    assert!(style.title_row.is_none());
+    assert!(style.header_row.is_none());
+    assert!(!style.title_suppressed);
+    assert!(!style.header_suppressed);
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["tableStyle"]["name"], "Standard");
+    assert_eq!(value["tableStyle"]["dataRow"]["alignment"], "MC");
+
+    session
+        .command(
+            "TABLESTYLE Report MARGIN 0.2 0.3 ROW DATA HEIGHT 4 TEXTSTYLE Standard ALIGN TC \
+             ROW TITLE HEIGHT 6 ALIGN TL TITLE OFF",
+        )
+        .expect("TABLESTYLE writes the selected table style");
+    let after = session.snapshot(None, None, 0);
+    let style = after.table_style.as_ref().expect("style after write");
+    assert_eq!(style.name, "Report");
+    assert!((style.horizontal_margin - 0.2).abs() < 1e-9);
+    assert!((style.vertical_margin - 0.3).abs() < 1e-9);
+    assert!((style.data_row.text_height - 4.0).abs() < 1e-9);
+    assert_eq!(style.data_row.alignment, "TC");
+    let title = style.title_row.as_ref().expect("distinct title row");
+    assert!((title.text_height - 6.0).abs() < 1e-9);
+    assert_eq!(title.alignment, "TL");
+    assert!(style.title_suppressed);
+
+    // Clearing the selection removes the selected-table projection.
+    session.select_entities(&[]).expect("clear selection");
+    let empty = session.snapshot(None, None, 0);
+    assert!(empty.table_style.is_none());
+}

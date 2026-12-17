@@ -534,3 +534,99 @@ export function isSysvdlgArgument(argument: string): boolean {
   }
   return tokens[0].trim().length > 0;
 }
+
+/**
+ * `TABLESTYLE [<name>] [DESC <text>] [MARGIN <h> <v>] [ROW <DATA|TITLE|HEADER>]
+ * [HEIGHT <h>] [TEXTSTYLE <name>] [ALIGN <code>] ...`: local token-shape mirror
+ * of the host parser. Semantic validation stays on the host.
+ */
+export function isTableStyleArgument(argument: string): boolean {
+  const tokens = argument.trim().split(/\s+/).filter(part => part.length > 0);
+  if (tokens.length === 0) return false;
+  const fields = [
+    'DESC', 'MARGIN', 'ROW', 'HEIGHT', 'TEXTSTYLE', 'ALIGN', 'COLOR', 'COLOUR', 'FILL',
+    'LINEWEIGHT', 'BORDERCOLOR', 'BORDERCOLOUR', 'BORDER', 'TITLE', 'HEADER',
+  ];
+  const isField = (token: string): boolean => fields.includes(token.toUpperCase());
+  const isNumberish = (token: string): boolean => /^[0-9]/.test(token);
+  const nonNegative = (token: string | undefined): boolean => {
+    if (token === undefined || !/^[+-]?\d+(?:\.\d+)?$/.test(token)) return false;
+    return Number(token) >= 0;
+  };
+  const positive = (token: string | undefined): boolean => {
+    if (token === undefined || !/^[+-]?\d+(?:\.\d+)?$/.test(token)) return false;
+    return Number(token) > 0;
+  };
+  let index = 0;
+  const first = tokens[0];
+  if (!isField(first) && !first.startsWith('-') && !first.startsWith('+')
+    && !first.startsWith('.') && !isNumberish(first)) {
+    index = 1;
+  }
+  while (index < tokens.length) {
+    const word = tokens[index++].toUpperCase();
+    if (word === 'DESC') return index < tokens.length;
+    if (word === 'MARGIN') {
+      if (!nonNegative(tokens[index]) || !nonNegative(tokens[index + 1])) return false;
+      index += 2;
+      continue;
+    }
+    if (word === 'ROW') {
+      if (!['DATA', 'TITLE', 'HEADER'].includes((tokens[index] ?? '').toUpperCase())) return false;
+      index += 1;
+      continue;
+    }
+    if (word === 'TITLE' || word === 'HEADER') {
+      if (!['ON', 'OFF', '1', '0'].includes((tokens[index] ?? '').toUpperCase())) return false;
+      index += 1;
+      continue;
+    }
+    if (word === 'HEIGHT') {
+      if (!positive(tokens[index])) return false;
+      index += 1;
+      continue;
+    }
+    if (word === 'TEXTSTYLE') {
+      if (tokens[index] === undefined) return false;
+      index += 1;
+      continue;
+    }
+    if (word === 'ALIGN') {
+      if (!['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR']
+        .includes((tokens[index] ?? '').toUpperCase())) return false;
+      index += 1;
+      continue;
+    }
+    if (['COLOR', 'COLOUR', 'BORDERCOLOR', 'BORDERCOLOUR', 'FILL'].includes(word)) {
+      const token = tokens[index];
+      if (token === undefined) return false;
+      if (!/^(BYLAYER|NONE|\d+)$/i.test(token)) return false;
+      index += 1;
+      continue;
+    }
+    if (word === 'LINEWEIGHT') {
+      const token = tokens[index];
+      if (token === undefined) return false;
+      if (!/^(BYLAYER|\d+(?:\.\d+)?)$/i.test(token)) return false;
+      index += 1;
+      continue;
+    }
+    if (word === 'BORDER') {
+      if (!['TOP', 'RIGHT', 'BOTTOM', 'LEFT', 'ALL'].includes((tokens[index] ?? '').toUpperCase())) return false;
+      index += 1;
+      const state = (tokens[index] ?? '').toUpperCase();
+      if (!['ON', 'OFF', 'SINGLE', 'DOUBLE'].includes(state)) return false;
+      index += 1;
+      const next = tokens[index];
+      if (state === 'DOUBLE' && next !== undefined && !isField(next)) {
+        if (!nonNegative(next)) return false;
+        index += 1;
+      } else if (state === 'SINGLE' && next !== undefined && !isField(next)) {
+        return false;
+      }
+      continue;
+    }
+    return false;
+  }
+  return true;
+}

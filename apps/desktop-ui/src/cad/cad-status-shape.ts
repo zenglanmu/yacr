@@ -30,6 +30,8 @@ import type {
   CadMLeaderStyleStatus,
   CadMultilineStyleStatus,
   CadSystemVariableStatus,
+  CadTableStyleRowStatus,
+  CadTableStyleStatus,
   CadLevelStatus,
   CadSourceSurfaceStatus,
   CadTextStyleStatus,
@@ -229,6 +231,8 @@ export interface CadStatus {
   readonly multilineStyles?: readonly CadMultilineStyleStatus[];
   /** Modelled system variables; absent means `[]` (older host). */
   readonly systemVariables?: readonly CadSystemVariableStatus[];
+  /** Selected TABLE style snapshot; absent when no single table is selected. */
+  readonly tableStyle?: CadTableStyleStatus | null;
   /**
    * Host-reported performance metrics, or `null`/absent when the host does not
    * publish them. Absence is an explicit "not measured", never a fabricated
@@ -340,6 +344,13 @@ export function activeScaleOf(
   status: Partial<CadStatus> | null | undefined,
 ): CadActiveScaleStatus | null {
   return status?.activeScale ?? null;
+}
+
+/** The selected TABLE style snapshot, or `null` when none is reported. */
+export function tableStyleOf(
+  status: Partial<CadStatus> | null | undefined,
+): CadTableStyleStatus | null {
+  return status?.tableStyle ?? null;
 }
 
 /** The modelled system variable rows; an omission is an empty list. */

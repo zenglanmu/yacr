@@ -38,6 +38,63 @@ pub struct CadRuntimeAliasStatus {
     pub command: String,
 }
 
+/// One row value set of the selected table's style snapshot.
+///
+/// Additive optional block (`cad_status.tableStyle`): copied verbatim from the
+/// selected `TableGeometry`'s `TableStyleValues`; per-row colours/borders stay
+/// on the model and are not projected here.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTableStyleRowStatus {
+    /// Row text height in drawing units.
+    pub text_height: f64,
+    /// Row text style name.
+    pub text_style_name: String,
+    /// Canonical alignment code (`TL`..`BR`).
+    pub alignment: String,
+}
+
+/// The selected TABLE's style snapshot (`cad_status.tableStyle`).
+///
+/// Present only when exactly one directly addressable table is selected; the
+/// Table Style dialog writes it back through the existing `TABLESTYLE` command.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTableStyleStatus {
+    /// Selected table entity id as a decimal string.
+    pub table_id: String,
+    /// Stored style name.
+    pub name: String,
+    /// Stored style description.
+    pub description: String,
+    /// Horizontal cell margin in drawing units.
+    pub horizontal_margin: f64,
+    /// Vertical cell margin in drawing units.
+    pub vertical_margin: f64,
+    /// Data-row value set (always present).
+    pub data_row: CadTableStyleRowStatus,
+    /// Title-row value set when distinct from the data row (`None` means linked).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_row: Option<CadTableStyleRowStatus>,
+    /// Header-row value set when distinct from the data row (`None` means linked).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub header_row: Option<CadTableStyleRowStatus>,
+    /// Whether the title row is suppressed.
+    pub title_suppressed: bool,
+    /// Whether the header row is suppressed.
+    pub header_suppressed: bool,
+}
+
+impl CadTableStyleRowStatus {
+    pub(crate) fn from_row(row: &cad_domain::TableRowStyle) -> Self {
+        Self {
+            text_height: row.text_height,
+            text_style_name: row.text_style_name.clone(),
+            alignment: row.alignment.label().to_string(),
+        }
+    }
+}
+
 /// One modelled system variable (`cad_status.systemVariables[]`).
 ///
 /// Mirrors `cad_app::modelled_system_variable` for the closed
@@ -426,6 +483,10 @@ pub struct CadStatus {
     /// the live `modelled_system_variable` answer plus the session watch flag.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub system_variables: Vec<CadSystemVariableStatus>,
+    /// The selected TABLE's style snapshot, omitted when no single table is
+    /// selected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table_style: Option<CadTableStyleStatus>,
     /// The document's stored `UNITS` readout settings, or **absent**.
     ///
     /// Additive optional block: no document and older hosts omit it, and the

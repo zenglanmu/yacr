@@ -12,7 +12,7 @@ use cad_db::DrawingDatabase;
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
     CadMultilineStyleStatus, CadRuntimeAliasStatus, CadScaleStatus, CadSystemVariableStatus,
-    CadUcs,
+    CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
 };
 use super::super::*;
 
@@ -43,6 +43,8 @@ pub(super) struct DrawingStatus {
     pub(super) runtime_aliases: Vec<CadRuntimeAliasStatus>,
     /// The closed modelled system-variable set with live values/absent reasons.
     pub(super) system_variables: Vec<CadSystemVariableStatus>,
+    /// The selected single TABLE's style snapshot, when one is selected.
+    pub(super) table_style: Option<CadTableStyleStatus>,
 }
 
 impl CadSession {
@@ -354,6 +356,42 @@ impl CadSession {
                     .collect()
             })
             .unwrap_or_default();
+        let table_style = drawing.as_deref().and_then(|database| {
+            let refs = c.session.selection.refs();
+            if refs.len() != 1 {
+                return None;
+            }
+            let reference = &refs[0];
+            if reference.document != c.document_id
+                || !reference.instance.0.is_empty()
+                || reference.sub_element.is_some()
+            {
+                return None;
+            }
+            let entity = database.entity(reference.entity)?;
+            let cad_domain::SemanticGeometry::Table(table) = &entity.geometry else {
+                return None;
+            };
+            let style = table.style();
+            Some(CadTableStyleStatus {
+                table_id: entity.id.0.to_string(),
+                name: style.name.clone(),
+                description: style.description.clone(),
+                horizontal_margin: style.horizontal_margin,
+                vertical_margin: style.vertical_margin,
+                data_row: CadTableStyleRowStatus::from_row(&style.data_row()),
+                title_row: style
+                    .title_row
+                    .as_ref()
+                    .map(CadTableStyleRowStatus::from_row),
+                header_row: style
+                    .header_row
+                    .as_ref()
+                    .map(CadTableStyleRowStatus::from_row),
+                title_suppressed: style.title_suppressed,
+                header_suppressed: style.header_suppressed,
+            })
+        });
         DrawingStatus {
             drawing,
             label,
@@ -371,6 +409,7 @@ impl CadSession {
             multiline_styles,
             runtime_aliases,
             system_variables,
+            table_style,
         }
     }
 }
