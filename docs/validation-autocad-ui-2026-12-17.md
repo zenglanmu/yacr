@@ -929,3 +929,37 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 新建空白图并用虚拟命令输入造表（合成 DOM 事件经真实 WebView，不是真实鼠标/键盘）；许可
 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web
 运行时仍 **NOT VERIFIED**。
+
+## 22. 第二十轮（同日）：图纸页签右键菜单
+
+- **AutoCAD 风格图纸页签右键菜单**：
+  - 新增纯数据 `cad/doc-tab-menu.ts`：`docTabMenu(can)` 生成固定顺序的四项真实宿主命令：
+    - 第一组 `doc.file`：`NEW`（新建，键 `qat.new`）、`OPEN`（打开图纸，键 `file.open`）、
+      `SAVE`（保存，键 `qat.save`）；
+    - 第二组 `doc.close`（分隔线后）：`CLOSE`（关闭图纸，键 `doctabs.close`）。
+    - 每项按 `shell.canCommand(command)` 决定 `enabled`，不可用时不隐藏而是禁用；
+      `DOC_TAB_MENU_IDS` 固定稳定 id。
+  - `components/DocTabs.tsx` 给打开的图纸页签接 `onContextMenu`（`preventDefault` 后记录
+    指针位置），复用共享 `ContextMenu`（与图层行、布局页签、CAD 快捷键菜单相同的键盘/外部
+    点击关闭模型）；`onRun` 关闭菜单并把 `item.command` 交给共享 `shell.runCommand` 漏斗。
+  - 复用既有四个 i18n 键，无新增 key（保持 **4837**）；新增 `doc-tab-menu.test.ts`（2 项）
+    覆盖模型顺序/命令/admission 与组件接线、无硬编码 CJK。
+  - 实机截图：`doc-tab-menu-{dark,light}.png`（example01.dxf 右键图纸页签显示
+    新建/打开图纸/保存/关闭图纸 四项菜单）。端到端 `doc-tab-menu-execution.json`：右键 →
+    点击“关闭图纸” → 图纸页签消失并回到开始页，`beforeLabel=fixtures/.../example01.dxf`、
+    `afterLabel=null`、`startTabActive=true`、菜单关闭、`error=null`。
+
+### 第二十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2735 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 图纸页签菜单端到端检查（`doc-tab-menu-execution.json`） | 点击关闭图纸后 `afterLabel=null`、回到开始页、`error=null` |
+| `check-i18n.py`（**4837 keys**）/ `check-file-size.py`（**5655 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：菜单只派发既有真实命令，`OPEN`/`SAVE` 的宿主文件对话框与写盘语义不变；截图与端到端
+为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
+Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

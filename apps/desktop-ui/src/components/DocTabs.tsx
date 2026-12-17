@@ -6,7 +6,7 @@
 // determinate bar when the importer exposed an entity total, an indeterminate
 // one otherwise, with the live count/bytes and a cancel control only while
 // cancellation is still possible.
-import React from 'react';
+import React, { useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
@@ -15,6 +15,8 @@ import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
 import { useSceneLoadAck } from '../cad/use-scene-load-ack.ts';
 import { documentTabLabel } from '../cad/document-tab-label.ts';
+import { ContextMenu } from './ContextMenu.tsx';
+import { docTabMenu } from '../cad/doc-tab-menu.ts';
 
 export function DocTabs() {
   const { t } = useI18n();
@@ -33,6 +35,7 @@ export function DocTabs() {
   const sceneBlock = (shell.status?.sceneLoad ?? null) as CadSceneLoad | null;
   const scene = sceneLoadView(sceneBlock, t);
   const sceneAcknowledged = useSceneLoadAck(sceneBlock);
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   if (shell.viewerMode) return null;
   const bar = progress ?? scene;
   const showSceneAck = !progress && !scene && sceneAcknowledged;
@@ -52,7 +55,17 @@ export function DocTabs() {
           <span>{t('doctabs.start')}</span>
         </button>
         {label ? (
-          <div role="tab" aria-selected tabIndex={0} className="doc-tab doc-tab--document is-active" title={fullLabel ?? label}>
+          <div
+            role="tab"
+            aria-selected
+            tabIndex={0}
+            className="doc-tab doc-tab--document is-active"
+            title={fullLabel ?? label}
+            onContextMenu={event => {
+              event.preventDefault();
+              setMenu({ x: event.clientX, y: event.clientY });
+            }}
+          >
             <Icon name="drawing" size={14} />
             <span className="doc-tab__label">{label}</span>
             <IconButton
@@ -107,6 +120,17 @@ export function DocTabs() {
           <Icon name="spinner" size={13} className="spin" />
           {t('import.panel')}
         </span>
+      ) : null}
+      {menu ? (
+        <ContextMenu
+          menu={docTabMenu(command => shell.canCommand(command))}
+          anchor={menu}
+          onRun={item => {
+            setMenu(null);
+            if (item.command !== null) shell.runCommand(item.command);
+          }}
+          onDismiss={() => setMenu(null)}
+        />
       ) : null}
     </div>
   );
