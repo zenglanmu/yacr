@@ -218,6 +218,12 @@ export function StatusBar() {
     snap: snapGrid !== null,
     osnap: objectSnap !== null,
     hoverPreview: hoverPreview !== null,
+    commandLine: true,
+    dynamicPrompt: true,
+    cleanScreen: true,
+    properties: palettesOffered(shell),
+    fileInfo: palettesOffered(shell),
+    diagnostics: palettesOffered(shell),
   });
   if (shell.viewerMode) return <ViewerStatusBar />;
   return (
@@ -444,28 +450,34 @@ export function StatusBar() {
             >
               {t(OPTIONS_KEYS.title)}
             </Button>
-            <Toggle
-              label={t('status.command_line')}
-              on={shell.commandLineOpen}
-              title={`${t('status.command_line')} (Ctrl+9)`}
-              onClick={() => shell.setCommandLineOpen(!shell.commandLineOpen)}
-            />
+            {statusItems.commandLine && (
+              <Toggle
+                label={t('status.command_line')}
+                on={shell.commandLineOpen}
+                title={`${t('status.command_line')} (Ctrl+9)`}
+                onClick={() => shell.setCommandLineOpen(!shell.commandLineOpen)}
+              />
+            )}
             {/* The near-cursor prompt switch (`DYNPROMPT`). It is the same
                 chrome-local flag the typed word and `DYNPROMPT 0|OFF` / `1|ON`
                 set; the coordinate readout and the command window's prompt row
                 are deliberately unaffected. */}
-            <Toggle
-              label={t('status.toggle.dynamic_prompt')}
-              on={shell.status?.dynamicPrompt !== false}
-              title={`${t('status.toggle.dynamic_prompt')} (DYNPROMPT)`}
-              onClick={() => shell.setDynamicPrompt('toggle')}
-            />
-            <Toggle
-              label={t('status.clean_screen')}
-              on={shell.cleanScreen}
-              title={`${t('status.clean_screen')} (Ctrl+0)`}
-              onClick={() => shell.setCleanScreen(!shell.cleanScreen)}
-            />
+            {statusItems.dynamicPrompt && (
+              <Toggle
+                label={t('status.toggle.dynamic_prompt')}
+                on={shell.status?.dynamicPrompt !== false}
+                title={`${t('status.toggle.dynamic_prompt')} (DYNPROMPT)`}
+                onClick={() => shell.setDynamicPrompt('toggle')}
+              />
+            )}
+            {statusItems.cleanScreen && (
+              <Toggle
+                label={t('status.clean_screen')}
+                on={shell.cleanScreen}
+                title={`${t('status.clean_screen')} (Ctrl+0)`}
+                onClick={() => shell.setCleanScreen(!shell.cleanScreen)}
+              />
+            )}
             {/* A `dom-canvas` carrier has no host-side document state for these two
                 palettes to project, so their toggles are not offered at all — an
                 absent toggle, never a chip that opens an empty panel. The carrier rule
@@ -474,24 +486,30 @@ export function StatusBar() {
                 without the flag) keeps them. */}
             {palettesOffered(shell) ? (
               <>
-                <Toggle
-                  label={t('properties.panel')}
-                  on={shell.propertiesOpen}
-                  title={t('properties.panel')}
-                  onClick={() => shell.setPropertiesOpen(!shell.propertiesOpen)}
-                />
-                <Toggle
-                  label={t('fileinfo.title')}
-                  on={shell.fileInfoOpen}
-                  title={t('fileinfo.title')}
-                  onClick={() => shell.setFileInfoOpen(!shell.fileInfoOpen)}
-                />
-                <Toggle
-                  label={t('diagnostics.title')}
-                  on={shell.diagnosticsOpen}
-                  title={t('diagnostics.title')}
-                  onClick={() => shell.setDiagnosticsOpen(!shell.diagnosticsOpen)}
-                />
+                {statusItems.properties && (
+                  <Toggle
+                    label={t('properties.panel')}
+                    on={shell.propertiesOpen}
+                    title={t('properties.panel')}
+                    onClick={() => shell.setPropertiesOpen(!shell.propertiesOpen)}
+                  />
+                )}
+                {statusItems.fileInfo && (
+                  <Toggle
+                    label={t('fileinfo.title')}
+                    on={shell.fileInfoOpen}
+                    title={t('fileinfo.title')}
+                    onClick={() => shell.setFileInfoOpen(!shell.fileInfoOpen)}
+                  />
+                )}
+                {statusItems.diagnostics && (
+                  <Toggle
+                    label={t('diagnostics.title')}
+                    on={shell.diagnosticsOpen}
+                    title={t('diagnostics.title')}
+                    onClick={() => shell.setDiagnosticsOpen(!shell.diagnosticsOpen)}
+                  />
+                )}
               </>
             ) : null}
           </>

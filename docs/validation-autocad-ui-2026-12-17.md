@@ -1044,3 +1044,41 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：工作空间预设仍仅存在于本次会话内存（不写文件）；端到端为合成 DOM 事件经真实
 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
 与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 25. 第二十三轮（同日）：状态栏自定义扩展至实用工具项
+
+- **状态栏右键菜单补齐实用工具可见性**：
+  - `chrome/statusbar-items.ts` 的可切换项由 7 项扩展到 **13 项**：新增
+    `commandLine`（命令行）、`dynamicPrompt`（动态提示）、`cleanScreen`（全屏显示）、
+    `properties`（属性）、`fileInfo`（文件信息）、`diagnostics`（诊断）；默认全部可见，
+    复用既有文案键 `status.command_line` / `status.toggle.dynamic_prompt` /
+    `status.clean_screen` / `properties.panel` / `fileinfo.title` / `diagnostics.title`。
+  - `statusBarCustomizeMenu` 新增 `statusbar.utilities` 分组（位于绘图辅助之后、重置之前），
+    item id 稳定为 `statusbar.command_line` 等；`availability` 中属性/文件信息/诊断仍由
+    `palettesOffered(shell)` 决定，缺失载体的项保持可见但禁用。
+  - `components/StatusBar.tsx` 为 6 个实用工具 Toggle 增加 `statusItems.*` 门禁（保留既有
+    tray 与 `palettesOffered(shell)` 门禁及所有既有测试可断言的源码形态）；隐藏只影响状态栏
+    chip 可见性，命令/快捷键/面板入口不变。
+  - 工作空间预设自动包含这 6 项（`WorkspacePreset.statusBarItems` 整份快照），无需额外结构改动；
+    测试断言从 7 项更新为 13 项。
+  - 无新增 i18n key（保持 **4838**）；`statusbar-customize.test.ts` 更新菜单分组顺序与
+     utility 门禁断言。
+  - 实机截图：`statusbar-menu-{dark,light}.png`（更新为 13 项勾选 + 禁用的“全部显示”，
+    四组由分隔线区分）。端到端 `statusbar-utilities-execution.json`：菜单 14 行（13 checkbox
+    + 全部显示），点击“命令行”→ chip 消失；再次打开菜单该行 `aria-checked=false`、
+    “全部显示”启用；点击“全部显示”→ chip 恢复，菜单关闭，`error=null`。
+
+### 第二十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2739 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 状态栏实用工具端到端检查（`statusbar-utilities-execution.json`） | 隐藏命令行 chip 消失、check 状态与 Show all 正确、恢复后回归、`error=null` |
+| `check-i18n.py`（**4838 keys**）/ `check-file-size.py`（**5660 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：状态栏可见性仍为会话内 chrome 状态（不落盘、不改变任何 CAD 开关/面板状态）；截图与
+端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
+Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

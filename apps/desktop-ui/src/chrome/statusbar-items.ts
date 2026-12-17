@@ -15,11 +15,19 @@ export type StatusBarItemId =
   | 'ortho'
   | 'snap'
   | 'osnap'
-  | 'hoverPreview';
+  | 'hoverPreview'
+  | 'commandLine'
+  | 'dynamicPrompt'
+  | 'cleanScreen'
+  | 'properties'
+  | 'fileInfo'
+  | 'diagnostics';
 
 /** Fixed display order of the toggleable status-bar items. */
 export const STATUS_BAR_ITEM_IDS: readonly StatusBarItemId[] = Object.freeze([
-  'coordinates', 'viewMode', 'grid', 'ortho', 'snap', 'osnap', 'hoverPreview',
+  'coordinates', 'viewMode',
+  'grid', 'ortho', 'snap', 'osnap', 'hoverPreview',
+  'commandLine', 'dynamicPrompt', 'cleanScreen', 'properties', 'fileInfo', 'diagnostics',
 ]);
 
 export type StatusBarItemVisibility = Readonly<Record<StatusBarItemId, boolean>>;
@@ -32,6 +40,12 @@ export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemVisibility = Object.freeze({
   snap: true,
   osnap: true,
   hoverPreview: true,
+  commandLine: true,
+  dynamicPrompt: true,
+  cleanScreen: true,
+  properties: true,
+  fileInfo: true,
+  diagnostics: true,
 });
 
 /** Stable menu item ids, one per toggleable item plus the show-all action. */
@@ -43,6 +57,12 @@ export const STATUS_BAR_MENU_IDS: Readonly<Record<StatusBarItemId, string>> & { 
   snap: 'statusbar.snap',
   osnap: 'statusbar.osnap',
   hoverPreview: 'statusbar.hover_preview',
+  commandLine: 'statusbar.command_line',
+  dynamicPrompt: 'statusbar.dynamic_prompt',
+  cleanScreen: 'statusbar.clean_screen',
+  properties: 'statusbar.properties',
+  fileInfo: 'statusbar.file_info',
+  diagnostics: 'statusbar.diagnostics',
   reset: 'statusbar.show_all',
 });
 
@@ -55,6 +75,12 @@ export const STATUS_BAR_ITEM_KEYS: Readonly<Record<StatusBarItemId, string>> = O
   snap: 'status.toggle.snap',
   osnap: 'status.toggle.osnap',
   hoverPreview: 'status.toggle.hover_preview',
+  commandLine: 'status.command_line',
+  dynamicPrompt: 'status.toggle.dynamic_prompt',
+  cleanScreen: 'status.clean_screen',
+  properties: 'properties.panel',
+  fileInfo: 'fileinfo.title',
+  diagnostics: 'diagnostics.title',
 });
 
 let snapshot: StatusBarItemVisibility = DEFAULT_STATUS_BAR_ITEMS;
@@ -140,6 +166,11 @@ export function statusBarCustomizeMenu(
       {
         id: 'statusbar.drafting',
         items: ['grid', 'ortho', 'snap', 'osnap', 'hoverPreview'].map(id => toggleItem(id as StatusBarItemId)),
+      },
+      {
+        id: 'statusbar.utilities',
+        items: ['commandLine', 'dynamicPrompt', 'cleanScreen', 'properties', 'fileInfo', 'diagnostics']
+          .map(id => toggleItem(id as StatusBarItemId)),
       },
       {
         id: 'statusbar.reset',

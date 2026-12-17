@@ -56,7 +56,7 @@ test('status-bar item visibility defaults to all visible and toggles one item at
 test('the customization menu is checkable, keeps its order and disables unavailable chips', () => {
   const all = statusBarCustomizeMenu(DEFAULT_STATUS_BAR_ITEMS);
   assert.deepEqual(all.sections.map(section => section.id), [
-    'statusbar.display', 'statusbar.drafting', 'statusbar.reset',
+    'statusbar.display', 'statusbar.drafting', 'statusbar.utilities', 'statusbar.reset',
   ]);
   const items = all.sections.flatMap(section => section.items);
   assert.deepEqual(items.map(item => item.id), STATUS_BAR_ITEM_IDS.map(id => STATUS_BAR_MENU_IDS[id])
@@ -98,6 +98,9 @@ test('StatusBar reads the visibility store and opens the shared menu on right-cl
   for (const id of ['grid', 'ortho', 'snap', 'osnap', 'hoverPreview']) {
     assert.ok(bar.includes(`statusItems.${id} ? (`), `missing visibility gate ${id}`);
   }
+  for (const id of ['commandLine', 'dynamicPrompt', 'cleanScreen', 'properties', 'fileInfo', 'diagnostics']) {
+    assert.ok(bar.includes(`statusItems.${id} && (`) || bar.includes(`statusItems.${id} ? (`), `missing utility visibility gate ${id}`);
+  }
   assert.equal(bar.includes('useState'), false, 'menu state lives in the hook, not the bar');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(bar), false, 'no hardcoded CJK');
 
@@ -130,7 +133,7 @@ test('workspace presets capture and re-apply the status-bar item visibility', as
   assert.equal(preset.statusBarItems.coordinates, false);
   assert.equal(preset.statusBarItems.grid, false);
   assert.equal(preset.statusBarItems.ortho, true);
-  assert.equal(Object.keys(preset.statusBarItems).length, 7, 'only the seven status item ids are stored');
+  assert.equal(Object.keys(preset.statusBarItems).length, 13, 'only the thirteen status item ids are stored');
   applyStatusBarItems(preset.statusBarItems);
   assert.equal(statusBarItemsSnapshot().coordinates, false);
   assert.equal(statusBarItemsSnapshot().grid, false);
