@@ -4755,5 +4755,20 @@
   "layers.gallery.hint": "Current layer for new objects. Choose a layer to make it current.",
   "layers.gallery.current": "Current layer: {name}",
   "layers.gallery.list": "Layer list",
-  "layers.gallery.loading": "Reading layers…"
+  "layers.gallery.loading": "Reading layers…",
+  "view.gallery.visual_styles": "Visual Styles",
+  "view.gallery.visual_styles.hint": "Body display style for 3D views. A live card sends VSCURRENT with that style token; styles this build does not implement stay disabled with the reason.",
+  "view.gallery.visual_styles.current": "Current visual style: {style}",
+  "view.gallery.visual_styles.list": "Visual styles",
+  "view.gallery.visual_styles.none": "Visual style",
+  "view.gallery.visual_styles.wireframe": "Wireframe",
+  "view.gallery.visual_styles.shaded": "Shaded",
+  "view.gallery.visual_styles.conceptual": "Conceptual",
+  "view.gallery.visual_styles.hidden": "Hidden",
+  "view.gallery.visual_styles.realistic": "Realistic",
+  "view.gallery.visual_styles.sketchy": "Sketchy",
+  "view.gallery.visual_styles.xray": "X-Ray",
+  "view.gallery.visual_styles.pending": "{style} is not implemented in this build: only Wireframe and Shaded are available.",
+  "options.tab.modified": "Has unapplied changes",
+  "options.tab.modified_aria": "{tab} (has unapplied changes)"
 }

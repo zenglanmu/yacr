@@ -275,6 +275,17 @@ export function dirtyFields(
   return dirty;
 }
 
+/** The tab ids that contain at least one staged change, in first-seen order. */
+export function dirtyTabs(dirtyFieldIds: readonly string[]): string[] {
+  const tabs: string[] = [];
+  for (const id of dirtyFieldIds) {
+    const field = FIELD_BY_ID.get(id);
+    if (!field) continue;
+    if (!tabs.includes(field.tab)) tabs.push(field.tab);
+  }
+  return tabs;
+}
+
 /**
  * The `cad_set_setting` calls for a draft, one per changed settings key.
  *

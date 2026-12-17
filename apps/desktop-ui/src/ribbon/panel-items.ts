@@ -17,7 +17,7 @@ import { OPTIONS_KEYS } from '../options/options.ts';
 import { STANDARD_VIEWS } from '../cad/view3d.ts';
 import { HOME_MODIFY_ITEMS, SOLID_MODIFY_ITEM } from './ribbon-modify.ts';
 import { LAYER_PANEL_ITEMS } from './layers-panel.ts';
-import { LAYER_GALLERY } from './gallery.ts';
+import { LAYER_GALLERY, VISUAL_STYLES_GALLERY } from './gallery.ts';
 import type { RibbonGallerySpec } from './gallery.ts';
 import { BIM_PANEL } from './bim-panel.ts';
 import { ANNOTATE_TEXT_COMMAND_ITEMS } from './annotate-text-commands.ts';
@@ -278,7 +278,7 @@ export const VIEW_VISUALIZE_PANEL = panel('view3d', 'ribbon.panel.visualize', [
   { id: 'SWITCH2D3D', labelKey: 'ribbon.command.view_switch2d3d', icon: 'view', command: 'SWITCH2D3D', large: true, activeView: '3d' },
   { id: 'PROJECTION', labelKey: 'view.projection', icon: 'axes', command: 'PROJECTION', activeView: 'perspective' },
   { id: 'IBL', labelKey: 'ribbon.command.ibl', icon: 'sun', command: 'IBL', hintKey: 'ribbon.command.ibl.hint', activeKey: 'iblEnabled' },
-]);
+], { gallery: VISUAL_STYLES_GALLERY });
 
 export const VIEW_STANDARD_PANEL = panel('standard', 'ribbon.panel.standard', [
   ...STANDARD_VIEWS.map(entry => ({ ...entry })),

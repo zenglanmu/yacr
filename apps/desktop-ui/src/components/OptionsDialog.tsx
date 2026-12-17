@@ -44,6 +44,7 @@ import {
   applyFailureView,
   applyPayload,
   dirtyFields,
+  dirtyTabs,
   draftFromSettings,
   fieldsForTab,
   fieldVisible,
@@ -329,6 +330,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const fontsAvailable = fontsDirKnown(settings);
   const ready = phase.kind === 'ready' && draft !== null;
   const dirtyCount = dirty.length;
+  const modifiedTabs = useMemo(() => new Set(dirtyTabs(dirty)), [dirty]);
   const hasLocalErrors = Object.keys(fieldErrors).length > 0;
   const failure = notice ?? (closeFailure ? { code: 'popup.close_failed', text: closeFailure } : null);
 
@@ -363,6 +365,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
         >
           {tabs.map(entry => {
             const selected = entry.id === tab;
+            const modified = modifiedTabs.has(entry.id);
             return (
               <button
                 key={entry.id}
@@ -374,10 +377,15 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
                 tabIndex={selected ? 0 : -1}
                 className="ui-button options-tab"
                 style={selected ? { ...OPTIONS_TAB, ...OPTIONS_TAB_ACTIVE } : OPTIONS_TAB}
+                aria-label={modified
+                  ? t('options.tab.modified_aria', { tab: t(entry.labelKey) })
+                  : undefined}
+                title={modified ? t('options.tab.modified') : undefined}
                 onClick={() => setActiveTab(entry.id)}
               >
                 <Icon name={entry.icon as IconName} size={14} />
                 <span className="ui-button__label">{t(entry.labelKey)}</span>
+                {modified ? <span className="options-tab__dirty" aria-hidden="true" /> : null}
               </button>
             );
           })}

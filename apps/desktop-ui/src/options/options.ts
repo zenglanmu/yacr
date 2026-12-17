@@ -38,7 +38,7 @@ export {
 
 export type { OptionsDraft, SettingWrite, SettingsSnapshot } from './options-draft.ts';
 export {
-  applyPayload, dirtyFields, draftFromSettings, fieldById, fieldsForTab, languageChanged,
+  applyPayload, dirtyFields, dirtyTabs, draftFromSettings, fieldById, fieldsForTab, languageChanged,
   normalizeValue, optionsErrorView, optionsTabs, parseIntegerText, parseRealText,
   settingErrorCode, tabById, validateDraft, validateField,
 } from './options-draft.ts';

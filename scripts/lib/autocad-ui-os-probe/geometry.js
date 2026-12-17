@@ -79,6 +79,34 @@
         trigger.click();
         await sleep(200);
       }
+      // Measure the View tab + Visual Styles gallery on the same real layout.
+      var tabButtons = document.querySelectorAll('.ribbon-tab');
+      var viewTab = null;
+      for (var ti = 0; ti < tabButtons.length; ti += 1) {
+        var tabText = (tabButtons[ti].textContent || '').trim();
+        if (tabText === '视图' || tabText === 'View') { viewTab = tabButtons[ti]; break; }
+      }
+      var viewTabCenter = null;
+      var vstyleCenter = null;
+      var vstyleWireframe = null;
+      var vstyleShaded = null;
+      if (viewTab) {
+        var tabRect = viewTab.getBoundingClientRect();
+        viewTabCenter = { x: Math.round(tabRect.left + tabRect.width / 2), y: Math.round(tabRect.top + tabRect.height / 2) };
+        viewTab.click();
+        await sleep(500);
+        var vsTrigger = document.querySelector('.ribbon-vstyle__trigger');
+        vstyleCenter = center('.ribbon-vstyle__trigger');
+        if (vsTrigger) {
+          vsTrigger.click();
+          await waitFor(function () { return document.querySelectorAll('.ribbon-vstyle__card').length >= 2; }, 3000);
+          await sleep(250);
+          vstyleWireframe = center('.ribbon-vstyle__card[data-visual-style="wireframe"]');
+          vstyleShaded = center('.ribbon-vstyle__card[data-visual-style="shaded"]');
+          vsTrigger.click();
+          await sleep(200);
+        }
+      }
       box.geometry = {
         viewport: { w: window.innerWidth, h: window.innerHeight },
         cmd: center('#cad-command'),
@@ -92,6 +120,10 @@
         gallery: galleryCenter,
         galleryRowZero: galleryRowZero,
         galleryRowOsa: galleryRowOsa,
+        viewTab: viewTabCenter,
+        vstyle: vstyleCenter,
+        vstyleWireframe: vstyleWireframe,
+        vstyleShaded: vstyleShaded,
       };
     } catch (error) {
       box.geometryError = String(error && error.stack || error);

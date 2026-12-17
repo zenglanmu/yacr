@@ -453,3 +453,61 @@
 渲染/图层语义；基线是自有 fixture 的受限布局/主色对照，**不是**许可 AutoCAD 截图逐像素
 diff；OS 探针仍是 Xvfb + X11 XTEST 虚拟显示输入（非物理设备/Wayland 合成器）；真实物理
 键鼠、Wayland 原生输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 11. 第九轮（同日）：Visual Styles 画廊、Options 已修改标记与许可截图边界
+
+- **Ribbon Visual Styles 画廊（View > Visualize）**：
+  - 扩展 `ribbon/gallery.ts` 的 `RibbonGalleryKind` 为 `layers | visualStyles`，新增
+    `VISUAL_STYLES_GALLERY`；新增 `ribbon/visual-styles-gallery.ts` 纯模型与
+    `components/RibbonVisualStylesGallery.tsx`；`VIEW_VISUALIZE_PANEL` 以 panel data
+    挂载，不进入命令 `items`、不重排既有 2D/3D、Projection、IBL 控件。
+  - 画廊列出 7 个卡片：live `Wireframe`（`VSCURRENT WIREFRAME`）与 `Shaded`
+    （`VSCURRENT SHADED`）；`Conceptual` / `Hidden` / `Realistic` / `Sketchy` / `X-Ray`
+    为真实 pending 卡片（`disabled`、虚线预览、`Not wired` 徽标，`title` 说明本构建只实现
+    Wireframe/Shaded），**无 command 字段、不可点击**。live 卡片经 `shell.canCommand`
+    + `DOCUMENT_SCOPED_COMMANDS` 门禁，点击走统一 `shell.runCommand`。
+  - 与图层画廊同模式 portal 固定下拉（2 列卡片网格），视口内夹紧、随 resize 重定位；
+    触发按钮显示当前宿主 `cad_status.visualStyle` 的预览与名称；`visualStyleToken`
+    只接受宿主文档拼写（`WIREFRAME/2DWIREFRAME/2D`、`SHADED/SHADEDWITHEDGES`），未知值
+    不猜测。中英各新增 13 keys（共 **4772**）。新增契约测试
+    `ribbon-visual-styles-gallery.test.ts`（5 项）；暗/浅截图
+    `visual-styles-gallery-{dark,light}.png`（活跃 Shaded 带勾选，Wireframe 为另一可用
+    卡片，其余 5 个 pending）。
+- **Options 对话框细节：已修改页签标记**：
+  - 新增纯函数 `dirtyTabs(dirtyFieldIds)`（`options/options-draft.ts`，经 `options.ts`
+    导出），把 staged 差异字段映射为不重复的页签 id；`OptionsDialog` 在页签按钮上渲染
+    `.options-tab__dirty` 强调色圆点，并给出 `options.tab.modified_aria` 可访问名称与
+    `options.tab.modified` tooltip；未修改页签不显示标记。中英各新增 2 keys（计入 4772）。
+    新增契约测试 `options-dirty-tabs.test.ts`（2 项）；暗/浅截图
+    `options-dialog-dirty-{dark,light}.png` 显示修改 `crosshairSize` 后“显示”页签圆点与
+    底部“未应用的修改：1”。
+- **许可 AutoCAD 参考截图边界（显式记录）**：新增
+  `docs/autocad-ui-reference-baseline.md`，记录本仓库/环境没有许可 AutoCAD 截图且不可再
+  分发；现有基线仅为自有解剖 fixture 的结构/主色容差对照，不宣称逐像素复刻；文档给出
+  未来若获得本机许可截图时的区域/间距/色板容差流程与不得入库/不得改 token 对比度的规则。
+- **OS 级探针扩展到 9 项**：真实点击切换到 View 页签、打开 Visual Styles 画廊并点击
+  Wireframe 卡片，断言宿主 `cad_status.visualStyle === 'WIREFRAME'`、菜单关闭、触发按钮
+  更新；图层画廊触发文本在切页签后通过轮询快照保留。场景读回从 12s 延到 15s（runner
+  17s/23s 预算）以避免固定读回落在真实点击之后。暗/浅均 **9/9 checks passed**；DOM 探针
+  暗/浅均 **19/19 checks passed**。
+
+### 第九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | exit 0；均 **9/9 checks passed** |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | exit 0；均 **19/19 checks passed** |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2703 passed / 0 failed**（含 2 个新测试文件） |
+| `(cd apps/desktop-ui && npm run build)` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | exit 0；**566 passed** |
+| `cargo test -p app-linux --lib --locked` | exit 0；**221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `python3 scripts/check-i18n.py` | exit 0；**4772 keys, 2 catalogs** |
+| `check-file-size.py`（5633 files）/ `check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `test-capture-full.py` / `test-autocad-ui-baseline.py` / `git diff --check` / `node --check` | 全部通过 |
+
+边界：Visual Styles 画廊只有 Wireframe/Shaded 为真实宿主 token，其余 5 个是显式禁用
+pending（未实现、不改渲染）；Options 标记只反映 staged 差异、不写宿主；许可 AutoCAD
+截图对照 **NOT RUN**（无许可参考截图，见 `docs/autocad-ui-reference-baseline.md`）；
+OS 探针仍是 Xvfb + X11 XTEST 虚拟显示输入，真实物理键鼠/Wayland 原生输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

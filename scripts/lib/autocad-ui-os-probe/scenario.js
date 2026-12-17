@@ -13,6 +13,7 @@
   function invoke(name, args) { return window.__TAURI_INTERNALS__.invoke(name, args); }
   var timeline = box.timeline = [];
   var lastActive = null;
+  var lastGalleryTrigger = null;
   var polling = setInterval(function () {
     invoke('cad_layers').then(function (layers) {
       var active = layers && layers.active;
@@ -21,7 +22,9 @@
         timeline.push({ t: Date.now(), active: active });
       }
     }).catch(function () {});
-  }, 350);
+    var trigger = document.querySelector('.ribbon-gallery__trigger');
+    if (trigger) lastGalleryTrigger = (trigger.textContent || '').trim();
+  }, 300);
 
   setTimeout(async function () {
     clearInterval(polling);
@@ -38,14 +41,17 @@
         qatMenuOpen: !!document.querySelector('.qat-customize-menu'),
         layerPalette: !!document.querySelector('.layers'),
         statesDialog: !!document.querySelector('.layer-states'),
-        galleryTrigger: (function () { var el = document.querySelector('.ribbon-gallery__trigger'); return el ? (el.textContent || '').trim() : null; })(),
+        galleryTrigger: lastGalleryTrigger,
         galleryMenu: !!document.querySelector('.ribbon-gallery__menu'),
+        visualStyle: status ? status.visualStyle : null,
+        vstyleMenu: !!document.querySelector('.ribbon-vstyle__menu'),
+        vstyleTrigger: (function () { var el = document.querySelector('.ribbon-vstyle__trigger'); return el ? (el.textContent || '').trim() : null; })(),
         commandLog: (status.commandLog || []).map(function (entry) { return entry.command; }),
       };
       box.done = true;
     } catch (error) {
       box.error = String(error && error.stack || error);
     }
-  }, 12000);
+  }, 15000);
   return 'os-scenario-started';
 })();

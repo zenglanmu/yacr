@@ -1,0 +1,61 @@
+# AutoCAD 风格 UI 参考基线与许可截图边界
+
+本文定义本仓库的“AutoCAD 风格界面基线”能证明什么、不能证明什么，以及未来若
+拿到**本机许可的 AutoCAD 参考截图**时应如何做受限对照。它是内部工程文档，不是
+产品验收声明，也不进入 UI 文案或发行说明。
+
+## 当前基线（可运行、可重复）
+
+- **Fixture**：`apps/desktop-ui/test/fixtures/autocad-ui-layout.json`
+  - 来源：按 AutoCAD 2024 桌面解剖（区域栈、比例、油色）翻译为本项目的目标值，再由本
+    项目 CSS token 与布局规则实测锁定；**不是**对许可 AutoCAD 截图的像素转录。
+  - 锁定内容：titlebar 30px、ribbon bar 26px、ribbon 92px、doc tabs 26px、layout tabs
+    26px、statusbar 26px、command row 26px、ViewCube 128px、NavRail 56px、图层 11 列
+    网格、属性两列网格，以及 dark/light chrome 色与 capture 画布背景（dark `#212830`、
+    light `#ffffff`）。
+- **静态契约**：`apps/desktop-ui/test/autocad-ui-layout.test.ts` 锁定 fixture 与
+  `style.css` / `layers-palette.css` / `properties-palette.css` 的一致性。
+- **真实截屏对照**：`scripts/autocad-ui-baseline.py` 读取 `cad_capture_full` 产出的真实
+  全窗 PNG，按 fixture 检查：
+  1. 视口是完整 chrome 帧；
+  2. titlebar / ribbon tabs / ribbon band / document tabs / layout tabs / statusbar
+     的主色（容差 `--max-delta`，默认 3）；
+  3. 工作区主导色等于 capture 配置的 native canvas 背景；
+  4. 命令行输入域存在且高度/像素量合理；
+  5. 底部带顺序无重叠、无倒置。
+  自测 `scripts/test-autocad-ui-baseline.py` 用合成帧证明通过/篡改失败两条路径。
+- **脚本证据**：`docs/evidence/autocad-ui-2026-12-17/layout-baseline-report.json`、暗/浅
+  首页截屏，以及 `docs/validation-autocad-ui-2026-12-17.md` 的验证表。
+
+## 许可参考截图的边界（诚实声明）
+
+- 本仓库与当前开发环境**没有**许可 AutoCAD 安装或其界面截图；AutoCAD 是 Autodesk 的
+  专有商业软件，界面截图的再分发受许可限制，不能把外部截图、渲染图或遥测复制进仓库。
+- 因此本项目**没有**做“与许可 AutoCAD 截图的逐像素 diff”或“像素级复刻已证明”的结论。
+  当前所有“AutoCAD 风格”结论仅限于：自有解剖 fixture 的结构/色板基线、DOM 契约测试、
+  真实宿主截屏的目视审阅与可重复输入探针。
+- 桌面解剖中的区域顺序、常用控件形态（ribbon 面板、图层管理器、当前层画廊、视觉样式
+  画廊、属性面板、ViewCube/NavBar、Options 对话框）是参照公开文档与界面常识实现的独立
+  重写，不包含任何 AutoCAD 资源文件或商标图形。
+
+## 未来若获得本机许可参考截图（不提交仓库）
+
+1. 把许可截图放在仓库外（例如 `/tmp/opencode/reference/`），不要 `git add`，不要写入
+   `apps/landing`、README、release notes 或 `docs/evidence/`。
+2. 统一窗口条件：同 DPR、同 chrome 区域裁剪（只比较应用内容区，不比较系统标题栏/桌面）、
+   同主题（dark/light 分开）。
+3. 先做**区域与间距**对照：按归一化坐标记录 titlebar/ribbon/tabs/command/status 等区域
+   的像素边界与相对高度，允许比例容差（建议 ≤2px 或 ≤1%）；再做**色板**对照：对每个区域
+   取主色与关键语义色（背景/文字/强调/画布），允许每通道容差（建议 ≤8，因不同显示器色域/
+   合成器可能偏移），并显式区分“本项目 token 色板”与“参考软件原始色板”，不要为了匹配
+   参考色而偷偷改掉本项目的主题对比度目标。
+4. 结果只记录在本地证据目录（`docs/evidence/` 已被 gitignore）与本轮内部验证记录中，
+   标注参考截图的许可来源/日期/主题，并明确样本量（通常 1–2 张不等于全界面验收）。
+5. 若参考截图不可得，继续以 `autocad-ui-baseline.py` 的自有 fixture 对照与真实输入探针
+   作为回归门禁；不要用合成图像或下载的第三方截图冒充许可参考截图。
+
+## 当前不可验证项
+
+- 真实物理键鼠 / Wayland 合成器原生输入（现有 OS 探针是 Xvfb + X11 XTEST 虚拟显示）。
+- Windows / macOS / Android / iOS / Web 运行时。
+- 与许可 AutoCAD 的逐像素 / 逐控件像素级等价。

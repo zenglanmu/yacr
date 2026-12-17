@@ -4755,5 +4755,20 @@
   "layers.gallery.hint": "新对象的当前图层。选择一个图层即可设为当前层。",
   "layers.gallery.current": "当前图层：{name}",
   "layers.gallery.list": "图层列表",
-  "layers.gallery.loading": "正在读取图层…"
+  "layers.gallery.loading": "正在读取图层…",
+  "view.gallery.visual_styles": "视觉样式",
+  "view.gallery.visual_styles.hint": "三维视图的实体显示样式。可用卡片发送对应令牌的 VSCURRENT；本构建未实现的样式保持禁用并说明原因。",
+  "view.gallery.visual_styles.current": "当前视觉样式：{style}",
+  "view.gallery.visual_styles.list": "视觉样式列表",
+  "view.gallery.visual_styles.none": "视觉样式",
+  "view.gallery.visual_styles.wireframe": "线框",
+  "view.gallery.visual_styles.shaded": "着色",
+  "view.gallery.visual_styles.conceptual": "概念",
+  "view.gallery.visual_styles.hidden": "隐藏",
+  "view.gallery.visual_styles.realistic": "真实",
+  "view.gallery.visual_styles.sketchy": "草图",
+  "view.gallery.visual_styles.xray": "X 射线",
+  "view.gallery.visual_styles.pending": "本构建未实现“{style}”：仅支持“线框”和“着色”。",
+  "options.tab.modified": "有未应用的更改",
+  "options.tab.modified_aria": "{tab}（有未应用的更改）"
 }

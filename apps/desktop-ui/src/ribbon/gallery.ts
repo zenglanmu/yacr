@@ -11,8 +11,8 @@
 import type { LayerRow, LayersState } from '../layers/layers.ts';
 import type { IconName } from '../icons.tsx';
 
-/** The one gallery kind this build renders today. */
-export type RibbonGalleryKind = 'layers';
+/** The gallery kinds this build renders. */
+export type RibbonGalleryKind = 'layers' | 'visualStyles';
 
 /** One gallery declared as panel data (rendered by `RibbonGalleryButton`). */
 export interface RibbonGallerySpec {
@@ -30,6 +30,14 @@ export const LAYER_GALLERY: RibbonGallerySpec = Object.freeze({
   kind: 'layers',
   labelKey: 'layers.gallery.label',
   hintKey: 'layers.gallery.hint',
+});
+
+/** The View > Visualize panel's visual-styles gallery. */
+export const VISUAL_STYLES_GALLERY: RibbonGallerySpec = Object.freeze({
+  id: 'visual-style-gallery',
+  kind: 'visualStyles',
+  labelKey: 'view.gallery.visual_styles',
+  hintKey: 'view.gallery.visual_styles.hint',
 });
 
 /** The `openMenu` key one panel's gallery owns (disjoint from item ids). */

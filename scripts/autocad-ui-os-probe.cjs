@@ -18,7 +18,9 @@
  *     layer 0, reopen + keyboard Tab/Enter restore, Escape close;
  *   - ribbon current-layer gallery click + row click sets layer 0 current;
  *   - QAT customize menu click + keyboard toggles command line off and back on;
- *   - InfoCenter click + typed `FIT` + Enter runs FIT.
+ *   - InfoCenter click + typed `FIT` + Enter runs FIT;
+ *   - View tab click + Visual Styles gallery click selects the Wireframe card
+ *     (`VSCURRENT WIREFRAME`).
  *
  * Usage:
  *   node scripts/autocad-ui-os-probe.cjs --out /tmp/opencode/yacr-os-probe
@@ -217,7 +219,7 @@ async function main() {
 
     // 1. Geometry discovery run (same layout/profile; DOM-only for coordinates).
     const geometryLog = path.join(options.out, 'geometry.log');
-    geometryApp = spawnProbeApp(options, env, GEOMETRY_SCRIPT, 5, geometryLog);
+    geometryApp = spawnProbeApp(options, env, GEOMETRY_SCRIPT, 7, geometryLog);
     await stageWindow(env);
     const geometryPayload = await waitForPayload(geometryLog, 14000);
     stopApp(geometryApp.child, geometryApp.out, env);
@@ -228,7 +230,7 @@ async function main() {
 
     // 2. Main OS-input run.
     const mainLog = path.join(options.out, 'main.log');
-    mainApp = spawnProbeApp(options, env, SCENARIO_SCRIPT, 14, mainLog);
+    mainApp = spawnProbeApp(options, env, SCENARIO_SCRIPT, 17, mainLog);
     const win = await stageWindow(env);
     await sleep(1200);
 
@@ -312,7 +314,18 @@ async function main() {
     await key('Return');
     await sleep(600);
 
-    const payload = await waitForPayload(mainLog, 19000);
+    // Real click switches to the View tab, opens the Visual Styles gallery and
+    // picks the Wireframe card; the host visualStyle must become WIREFRAME.
+    if (geometry.viewTab && geometry.vstyle && geometry.vstyleWireframe) {
+      await click(geometry.viewTab);
+      await sleep(550);
+      await click(geometry.vstyle);
+      await sleep(450);
+      await click(geometry.vstyleWireframe);
+      await sleep(700);
+    }
+
+    const payload = await waitForPayload(mainLog, 23000);
     stopApp(mainApp.child, mainApp.out, env);
     await waitExit(mainApp.child);
     if (!payload) throw new Error(`no main probe readback; see ${mainLog}`);
@@ -374,6 +387,18 @@ async function main() {
         id: 'real-click-keyboard-infocenter-ran-FIT',
         ok: Array.isArray(final.commandLog) && final.commandLog.includes('FIT'),
         observed: (final.commandLog || []).slice(-8),
+      },
+      {
+        id: 'real-pointer-visual-styles-gallery-changed-style',
+        ok: final.visualStyle === 'WIREFRAME'
+          && final.vstyleMenu === false
+          && typeof final.vstyleTrigger === 'string'
+          && final.vstyleTrigger.length > 0,
+        observed: {
+          visualStyle: final.visualStyle,
+          menuOpen: final.vstyleMenu,
+          trigger: final.vstyleTrigger,
+        },
       },
     ];
     const result = {
