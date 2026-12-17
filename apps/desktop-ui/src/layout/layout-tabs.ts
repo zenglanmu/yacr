@@ -27,6 +27,18 @@ export function layoutSpaceCommand(id: number): string {
  */
 export const MODEL_SPACE_COMMAND = 'MODEL';
 
+/**
+ * The `LAYOUT NEW <name>` line for a typed name, or `null` when the name is
+ * blank or contains a control character. The host trims the remainder and
+ * owns duplicate/limit refusals; spaces are legal because `LAYOUT NEW` takes
+ * the rest of the line as one name.
+ */
+export function layoutNewCommand(rawName: string): string | null {
+  const name = rawName.trim();
+  if (name.length === 0 || /[\u0000-\u001f\u007f]/.test(name)) return null;
+  return `LAYOUT NEW ${name}`;
+}
+
 /** One rendered tab: `id === null` is model space. */
 export interface LayoutTabView {
   /** The wire `LayoutId`, or `null` for model space. */

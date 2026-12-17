@@ -4824,5 +4824,7 @@
   "find_replace.submit_failed": "无法提交查找/替换命令：{reason}",
   "find_replace.preview_find": "查找：{command}",
   "find_replace.preview_replace": "全部替换：{command}",
-  "ribbon.contextual.block": "块参照"
+  "ribbon.contextual.block": "块参照",
+  "layout.new": "新建布局",
+  "layout.new_placeholder": "布局名称"
 }

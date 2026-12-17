@@ -1910,6 +1910,20 @@ button, input, select { font: inherit; color: inherit; }
 .layout-tab.is-disabled { color: var(--text-disabled); cursor: not-allowed; }
 .layout-tab__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layout-tab__reason { flex: 0 0 auto; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); }
+/* AutoCAD's layout "+" affordance: a compact plus at the end of the strip,
+   replaced by an inline name field until Enter/Escape or blur. */
+.layout-tab-add { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; color: var(--text-muted); }
+.layout-tab-add:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.layout-tabs__new { flex: 0 0 auto; display: flex; align-items: center; }
+.layout-tab__input {
+  width: 120px; height: 22px; padding: 0 7px;
+  background: var(--field); color: var(--text);
+  border: 1px solid var(--focus); border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 0 0 1px var(--focus);
+  font-family: var(--font-ui); font-size: 11.5px;
+}
+.layout-tab__input::placeholder { color: var(--text-muted); opacity: 1; }
+.layout-tab__input:focus-visible { outline: none; }
 
 /* Command line ----------------------------------------------------------- */
 /* The docked command window: one compact recessed band above the status bar.

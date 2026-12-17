@@ -8,10 +8,11 @@
 // (`SPACE #<id>`, or `SPACE MODEL` back to model space) through the shared
 // command funnel; it is queue admission, not a claimed switch, so the active
 // state still comes from `activeSpace`.
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
+import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
+import { layoutNewCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
 import type { LayoutTabView } from '../layout/layout-tabs.ts';
 import type { Translator } from '../i18n.ts';
 
@@ -24,8 +25,30 @@ function tabLabel(t: Translator, tab: LayoutTabView): string {
 export function LayoutTabs() {
   const { t } = useI18n();
   const shell = useShell();
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState('');
+  const addRef = useRef<HTMLButtonElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (creating) inputRef.current?.focus?.({ preventScroll: true });
+  }, [creating]);
   if (shell.viewerMode) return null;
   const tabs = layoutTabsView(shell.status);
+  const canCreate = shell.canCommand('LAYOUT NEW Layout1');
+  function cancelCreate() {
+    setCreating(false);
+    setDraft('');
+    addRef.current?.focus?.({ preventScroll: true });
+  }
+  function submitCreate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const line = layoutNewCommand(draft);
+    if (line === null) return;
+    setCreating(false);
+    setDraft('');
+    void shell.submitCommand(line);
+    addRef.current?.focus?.({ preventScroll: true });
+  }
   return (
     <div className="region region--layouttabs layouttabs app-region" aria-label={t('layout.panel')}>
       <div className="layouttabs__list" role="tablist" aria-label={t('layout.panel')}>
@@ -64,6 +87,43 @@ export function LayoutTabs() {
           );
         })}
       </div>
+      {creating ? (
+        <form className="layouttabs__new" onSubmit={submitCreate}>
+          <input
+            ref={inputRef}
+            className="layout-tab__input"
+            type="text"
+            value={draft}
+            aria-label={t('layout.new')}
+            placeholder={t('layout.new_placeholder')}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={event => setDraft(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                cancelCreate();
+              }
+            }}
+            onBlur={event => {
+              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              cancelCreate();
+            }}
+          />
+        </form>
+      ) : (
+        <IconButton
+          ref={addRef}
+          icon="plus"
+          size="xs"
+          className="layout-tab-add"
+          label={t('layout.new')}
+          title={canCreate ? t('layout.new') : t('command.unsupported', { command: 'LAYOUT' })}
+          disabled={!canCreate}
+          onClick={() => { setDraft(''); setCreating(true); }}
+        />
+      )}
     </div>
   );
 }

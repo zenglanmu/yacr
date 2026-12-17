@@ -734,3 +734,46 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 
 边界：Block Reference 页签无实机截图；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland
 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 17. 第十五轮（同日）：Layout 条"新建布局"控件与 Hatch/Block 上下文页签截图证据
+
+- **Layout 条"新建布局"按钮（AutoCAD 底部布局条 +）**：
+  - `layout/layout-tabs.ts` 新增纯函数 `layoutNewCommand(rawName)`：去首尾空白、空名/控制
+    字符返回 `null`，否则生成宿主 `LAYOUT NEW <name>`（`isLayoutArgument` 已支持带空格名字）。
+  - `components/LayoutTabs.tsx` 在 tab 列表尾部加入 `+` 图标按钮（`shell.canCommand('LAYOUT NEW Layout1')`
+    门禁），点击后在 26px 条内显示内联名称输入（自动聚焦、Enter 提交走 `shell.submitCommand`，
+    Escape/blur 取消并回焦 `+`）；不改变布局条高度与分区 rect。中英各 +2 keys
+    （`layout.new` / `layout.new_placeholder`，共 **4828**）。
+  - 新增 `layout-new-control.test.ts`（3 项）：命令行构造/拒绝、组件接线、条高度样式；更新
+    `chrome-affordances.test.ts` 的 import 断言。
+  - 实机截图：`layout-new-tab-{dark,light}.png`（example01.dxf 新建 QA SHEET 后布局条显示
+    模型/Layout1/Layout2/QA SHEET 与尾部 `+`）。端到端宿主检查 `layout-new-execution.json`：
+    `+` 点击 → 输入框聚焦 → 输入 `QA Sheet` 提交 → `layoutNames=["Layout1","Layout2","QA SHEET"]`、
+    表单关闭、`error=null`。
+- **补齐 Hatch Editor / Block Reference 上下文页签实机截图**：
+  - Hatch：`fixtures/dxf/hatch-styles/multi-style.dxf`（3 个 HATCH）在 `SELECTALL` 后出现
+    “图案填充编辑器”页签（Pattern/Boundary/Properties 面板，选中 3 个 AcDbHatch）—— 截图
+    `hatch-contextual-{dark,light}.png`。
+  - Block：`fixtures/dxf/qcad-examples/example01.dxf` 经 `QSELECT TYPE = INSERT` 选中 5 个
+    `AcDbBlockReference` 后出现“块参照”页签（Block/Modify 面板）—— 截图
+    `block-contextual-{dark,light}.png`（无导入错误提示；`QSELECT` 同时验证结构化准入与块参照
+    上下文页签的真实宿主联动）。
+
+### 第十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2722 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Layout 新建端到端宿主检查（`layout-new-execution.json`） | `layoutNames` 含 `QA SHEET`、表单关闭、`error=null` |
+| `cargo test -p cad-ui-core --lib --locked` | **1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | **566 passed** |
+| `cargo test -p app-linux --lib --locked` | **221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `check-i18n.py`（**4828 keys**）/ `check-file-size.py`（**5647 files**）/ naming / test-check-file-naming / architecture / command-docs / test-check-command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` / `node --check`（4 脚本） | 全部通过 |
+
+边界：布局 `+` 只做 `LAYOUT NEW <name>`（重命名/删除仍走现有命令/键入入口）；许可 AutoCAD
+参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时
+仍 **NOT VERIFIED**。
