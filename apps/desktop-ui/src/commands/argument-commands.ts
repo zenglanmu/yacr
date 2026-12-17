@@ -20,7 +20,7 @@ import {
 } from './argument-clip-grammar.ts';
 import { isLeaderArgument, isPyramidArgument } from './argument-3d-and-leader-grammar.ts';
 import {
-  isMLeaderAlignArgument, isMLeaderEditArgument, isMlEditArgument, isToleranceArgument,
+  isMLeaderAlignArgument, isMLeaderStyleArgument, isMLeaderEditArgument, isMlEditArgument, isToleranceArgument,
 } from './argument-mleader-grammar.ts';
 import {
   isBalloonArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
@@ -586,4 +586,6 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `DWGPROPS TITLE <text>` / `DWGPROPS CUSTOM <name> <text>`: the persisted
   // document summary metadata write (bare DWGPROPS is the dialog selector).
   DWGPROPS: Object.freeze({ parse: isDwgPropsArgument }),
+  // `MLEADERSTYLE` typed table forms; the bare word opens the style manager.
+  MLEADERSTYLE: Object.freeze({ parse: isMLeaderStyleArgument }),
 });

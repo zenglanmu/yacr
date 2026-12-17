@@ -392,6 +392,12 @@ pub struct CadStatus {
     /// empty list (never an invented `Standard` row).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dim_styles: Vec<CadDimStyleStatus>,
+    /// The drawing's stored `MLEADERSTYLE` table rows, omitted when empty.
+    ///
+    /// Additive optional projection for the Multileader Style Manager; the
+    /// current row is flagged from the session's current multileader style.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mleader_styles: Vec<CadMLeaderStyleStatus>,
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
     /// always present, never `null`.
     pub navigation: CadNavigation,

@@ -143,6 +143,7 @@ pub(crate) fn assemble_status(
         document_properties: CadDocumentProperties::default(),
         dim_style: None,
         dim_styles: Vec::new(),
+        mleader_styles: Vec::new(),
         navigation,
         pending_prompt,
         // The host owns no Make 2D job here: `CadSession::snapshot` projects the

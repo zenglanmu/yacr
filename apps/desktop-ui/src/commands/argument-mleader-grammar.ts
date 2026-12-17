@@ -26,6 +26,7 @@
 // existing `command.unsupported` sentence, never a new reason vocabulary.
 
 import { isPositiveDecimal, isSignedDecimal, tokens } from './argument-clip-grammar.ts';
+import { splitQuotedTokens } from './argument-extras-grammar.ts';
 
 /** The five clean-up options that take one crossing pick. */
 const MLEDIT_PICKS: ReadonlySet<string> = new Set(['MERGE', 'CLOSED', 'CROSS', 'TEE', 'OPEN']);
@@ -108,4 +109,23 @@ export function isToleranceArgument(argument: string): boolean {
   const match = /^\s*([^ \t]+)[ \t]+([^ \t]+)(?:[ \t]+[\s\S]*)?$/.exec(argument);
   if (match === null) return false;
   return isSignedDecimal(match[1]) && isSignedDecimal(match[2]);
+}
+
+/**
+ * `MLEADERSTYLE` typed table forms: `?`/`LIST`, `NEW <name> [<base>]`,
+ * `RENAME <old> <new>`, `DELETE <name>`, `SET <name>` and
+ * `MODIFY <name> <field> <value> ...`. The bare word is the dialog selector;
+ * names are quoted tokens, matching the host's `parse_style_op`.
+ */
+export function isMLeaderStyleArgument(argument: string): boolean {
+  const parts = splitQuotedTokens(argument.trim());
+  if (parts === null || parts.length === 0) return false;
+  const word = parts[0].toUpperCase();
+  if (word === '?' || word === 'LIST') return parts.length === 1;
+  if (word === 'NEW') return parts.length === 2 || parts.length === 3;
+  if (word === 'RENAME') return parts.length === 3;
+  if (word === 'DELETE' || word === 'DEL') return parts.length === 2;
+  if (word === 'SET') return parts.length === 2;
+  if (word === 'MODIFY') return parts.length >= 4 && (parts.length - 2) % 2 === 0;
+  return false;
 }

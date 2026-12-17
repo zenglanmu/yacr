@@ -94,6 +94,21 @@ export interface CadDimStyleStatus {
   readonly textStyleName: string;
 }
 
+/** One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`). */
+export interface CadMLeaderStyleStatus {
+  readonly name: string;
+  readonly current: boolean;
+  readonly pathType: 'INVISIBLE' | 'STRAIGHT' | 'SPLINE' | string;
+  readonly contentType: number;
+  readonly textHeight: number;
+  readonly arrowheadSize: number;
+  readonly landingGap: number;
+  readonly doglegLength: number;
+  readonly textStyleName: string;
+  readonly leftAttachment: number;
+  readonly textAngleType: 'PARALLEL' | 'HORIZONTAL' | 'OPTIMIZED' | string;
+}
+
 /** One raster IMAGE entity (`cad_status.images[]`). */
 export interface CadImageStatus {
   /** The entity id as a decimal string. */

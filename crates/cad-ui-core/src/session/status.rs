@@ -26,15 +26,17 @@ pub use super::scene_load::CadSceneLoad;
 
 mod classic;
 mod document_properties;
+mod style_status;
 mod tool;
 mod tool_params;
 mod units;
 pub use self::classic::{
     CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,
-    CadDimStyleStatus, CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus,
-    CadImageStatus, CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
+    CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,
+    CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
 };
 pub use self::document_properties::{CadCustomDocumentProperty, CadDocumentProperties};
+pub use self::style_status::{CadDimStyleStatus, CadMLeaderStyleStatus};
 pub(in crate::session) use self::tool::cad_tool;
 pub use self::tool_params::CadToolParams;
 pub use self::units::CadUnits;

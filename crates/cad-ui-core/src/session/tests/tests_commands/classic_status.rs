@@ -366,3 +366,65 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     assert_eq!(value["dimStyles"][1]["textHeight"], 3.5);
     assert_eq!(value["dimStyles"][1]["current"], true);
 }
+
+#[test]
+fn mleader_styles_project_the_table_and_the_session_current_flag() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    let standard = cad_db::MLeaderStyle::standard_metric(cad_domain::MLeaderStyleId(0));
+    let mut callout = standard.clone();
+    callout.id = cad_domain::MLeaderStyleId(1);
+    callout.name = "Callout".into();
+    callout.path_type = cad_domain::MLeaderPathType::Spline;
+    callout.content_type = 2;
+    callout.text_height = 3.5;
+    callout.arrowhead_size = 2.0;
+    callout.landing_gap = 0.5;
+    callout.dogleg_length = 1.25;
+    callout.text_style_name = "Standard".into();
+    callout.left_attachment = 4;
+    callout.text_angle_type = cad_domain::MLeaderTextAngle::Optimized;
+    builder.insert_mleader_style(standard).unwrap();
+    builder.insert_mleader_style(callout).unwrap();
+    let drawing = builder.finish().expect("mleader-style fixture builds");
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let document = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document)
+            .expect("the session's document")
+            .drawing = std::sync::Arc::new(drawing);
+        controller.session.current_mleader_style = "Callout".into();
+    }
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(
+        status.mleader_styles.len(),
+        2,
+        "one row per MLEADERSTYLE entry"
+    );
+    assert_eq!(status.mleader_styles[0].name, "Standard");
+    assert!(!status.mleader_styles[0].current);
+    assert_eq!(status.mleader_styles[1].name, "Callout");
+    assert!(status.mleader_styles[1].current);
+    assert_eq!(status.mleader_styles[1].path_type, "SPLINE");
+    assert_eq!(status.mleader_styles[1].content_type, 2);
+    assert_eq!(status.mleader_styles[1].text_height, 3.5);
+    assert_eq!(status.mleader_styles[1].left_attachment, 4);
+    assert_eq!(status.mleader_styles[1].text_angle_type, "OPTIMIZED");
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["mleaderStyles"][1]["pathType"], "SPLINE");
+    assert_eq!(value["mleaderStyles"][1]["textAngleType"], "OPTIMIZED");
+    assert_eq!(value["mleaderStyles"][1]["current"], true);
+}

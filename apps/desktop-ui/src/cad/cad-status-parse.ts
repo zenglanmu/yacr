@@ -336,6 +336,24 @@ function isDimStyleStatus(value: unknown): boolean {
     && typeof style.textStyleName === 'string';
 }
 
+/** Whether `value` is one well-formed `mleaderStyles[]` row. */
+function isMLeaderStyleStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const style = value as Record<string, unknown>;
+  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
+  const path = style.pathType;
+  const angle = style.textAngleType;
+  return typeof style.name === 'string' && style.name.trim().length > 0
+    && typeof style.current === 'boolean'
+    && (path === 'INVISIBLE' || path === 'STRAIGHT' || path === 'SPLINE')
+    && nonNegativeInteger(style.contentType) && (style.contentType as number) <= 3
+    && finite(style.textHeight) && finite(style.arrowheadSize)
+    && finite(style.landingGap) && finite(style.doglegLength)
+    && typeof style.textStyleName === 'string'
+    && nonNegativeInteger(style.leftAttachment) && (style.leftAttachment as number) <= 10
+    && (angle === 'PARALLEL' || angle === 'HORIZONTAL' || angle === 'OPTIMIZED');
+}
+
 /** Whether `value` is one well-formed `images[]` row. */
 function isImageStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -530,6 +548,11 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.dimStyles !== undefined
     && (!Array.isArray(status.dimStyles) || !status.dimStyles.every(isDimStyleStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.mleaderStyles !== undefined
+    && (!Array.isArray(status.mleaderStyles)
+      || !status.mleaderStyles.every(isMLeaderStyleStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.views !== undefined

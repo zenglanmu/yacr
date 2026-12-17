@@ -511,6 +511,26 @@ impl CadSession {
                     .collect()
             })
             .unwrap_or_default();
+        // The stored MLEADERSTYLE rows, projected against the session's current
+        // multileader style for the Multileader Style Manager.
+        if drawing.is_some() {
+            let current = self
+                .core
+                .controller
+                .borrow()
+                .session
+                .current_mleader_style_name()
+                .to_string();
+            status.mleader_styles = drawing
+                .as_deref()
+                .map(|database| {
+                    database
+                        .mleader_styles()
+                        .map(|style| CadMLeaderStyleStatus::from_style(style, &current))
+                        .collect()
+                })
+                .unwrap_or_default();
+        }
         // The authoritative xref rows projected above: always carried, never
         // omitted, and empty for a document that declares none.
         status.references = references;

@@ -268,19 +268,25 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     .map(([, path]) => path.split('/').pop())
     .sort();
   assert.deepEqual(owners, [
+    // The Multileader Style Manager dialog and its style-table projection.
+    'MultileaderStyleDialog.tsx',
     // The Ribbon imports the contextual Multileader tab module.
     'Ribbon.tsx',
     // The argument grammars of the separate MLEDIT/MLEADER* commands.
     'argument-commands.ts', 'argument-mleader-grammar.ts',
+    // The status projection/parser rows for `mleaderStyles` and the selector
+    // routing for the style manager.
+    'cad-status-drawing.ts', 'cad-status-parse.ts', 'cad-status-shape.ts',
     // The display catalog, split by group (`MLEADER` in draw, `MLEADERSTYLE` in
-    // the read-only table reports) and the document-scoped capability list.
+    // the table reports) and the document-scoped capability list.
     'catalog-draw-annotate.ts', 'catalog-extended.ts', 'catalog-view-file.ts',
+    'command-text.ts',
     'contextual-mleader.ts',
     'gating-document-scoped.ts',
-    'icons.tsx', 'panel-items.ts',
+    'icons.tsx', 'local-selectors.ts', 'mleader-style.ts', 'panel-items.ts',
     // The BIM domain ribbon lists the generic MLEADER/QLEADER commands in its
     // annotation panel; it is a listing, not a leader-specific code path.
-    'ribbon.ts',
+    'ribbon.ts', 'surfaces.ts',
     // The tool's two free points and its terminal text step (the prompt tables
     // split out of `cad.ts`).
     'tool-prompt-steps.ts', 'tool-ready-prompts.ts',

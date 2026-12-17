@@ -1923,3 +1923,64 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 未实现 AutoCAD 的“替代/比较/预览”标签页；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；
 许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web
 运行时仍 **NOT VERIFIED**。
+
+## 47. 第四十五轮（2026-12-18）：Multileader Style Manager（多重引线样式管理器）
+
+- **AutoCAD 风格多重引线样式管理器（裸 `MLEADERSTYLE`）**：
+  - 新增纯模型 `properties/mleader-style.ts`：
+    - 裸 `MLEADERSTYLE` 作为对话框选择器；带参数的 `?`/`LIST`、`SET`、`NEW`、`RENAME`、
+      `DELETE`、`MODIFY` 继续走参数命令；`mleaderStyleRows` / `currentMLeaderStyle` 读取
+      `cad_status.mleaderStyles[]`（旧宿主缺省为空）。
+    - 名称校验与带引号 token 命令构建；`mleaderStyleModifyPlan` 覆盖 8 个常用字段：5 个数值
+      （TEXT_HEIGHT / ARROWHEAD_SIZE / LANDING_GAP / DOGLEG_LENGTH / LEFT_ATTACHMENT）与 3 个
+      选项（PATH_TYPE = INVISIBLE/STRAIGHT/SPLINE；CONTENT_TYPE = 0..3；TEXT_ANGLE_TYPE =
+      PARALLEL/HORIZONTAL/OPTIMIZED）；`mleaderStyleIsStandard` 保护 `Standard` 删除。
+  - 新增 `components/MultileaderStyleDialog.tsx` + `mleader-style.css`：两栏管理器，左侧样式列表
+    （当前徽标、置为当前/新建/重命名/删除内联表单与确认），右侧只读文字样式 + 数值/下拉编辑与
+    重置/应用；全部写入经 `shell.submitCommand` 发真实 `MLEADERSTYLE` 命令。
+  - `commands/argument-mleader-grammar.ts` 新增 `isMLeaderStyleArgument` 并接入
+    `ARGUMENT_COMMANDS.MLEADERSTYLE`；`commands/command-text.ts` 将 `MLEADERSTYLE` 列入
+    大小写保留参数尾；`chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、
+    `ChromeSurfaces.tsx` 接线；`draw.kind.mleaderstyle.hint` 更新为打开样式管理器并说明会话
+    SET 永不写图；中英新增 `mleader_style.*` key，共 **5004 keys**。
+  - **宿主状态投影**：新增 `crates/cad-ui-core/src/session/status/style_status.rs`
+    （从 `classic.rs` 拆出以满足 1000 行门禁），定义 `CadDimStyleStatus` 与
+    `CadMLeaderStyleStatus`；`CadStatus.mleader_styles`（`skip_serializing_if =
+    "Vec::is_empty"`）在 `snapshot.rs` 从 `drawing.mleader_styles()` 投影并按 session
+    `current_mleader_style` 标记 `current`；前端 `cad-status-drawing.ts`/`shape.ts`/`parse.ts`
+    增加可选的严格校验字段。
+- **测试**：
+  - Rust 新增 `classic_status::mleader_styles_project_the_table_and_the_session_current_flag`。
+  - 前端新增 `test/mleader-style.test.ts`（5 项）：裸/参数选择器与大小写保留、名称与命令构建、
+    modify plan/选项校验、状态解析与旧宿主缺省、对话框挂载与文案键；更新三份
+    `ARGUMENT_COMMANDS` 精确键清单与 `mleader-tool.test.ts` 的 owner 清单。
+- **实机证据**：
+  - `mleader-style-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸
+    `MLEADERSTYLE` 打开管理器；新建 `Callout`、修改 1.5 / 0.5 / 0.2 / 0.8 / 左侧附着 4 并选择
+    样条曲线 / 块 / 优化角度后应用；列表选中 `Callout` 并标“当前”，右侧显示修改后的值；
+    `mleader-style-execution.json`：`listAfter=["Standard","Callout"]`、`callout.current=true`、
+    `pathType=SPLINE`、`contentType=1`、`textHeight=1.5`、`textAngleType=OPTIMIZED`、
+    `error=null`。
+  - `mleader-style-ops-execution.json`：新建 `Callout` → 选 `Standard` 置为当前 → 重命名
+    `CalloutRenamed` → 确认删除；记录 `renamedList=["Standard","CalloutRenamed"]`、
+    `currentAfterRename=["Standard"]`、`finalList=["Standard"]`、`finalCurrent=["Standard"]`、
+    `error=null`。
+
+### 第四十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2791 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1127 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Multileader Style Manager 创建+修改 / 置当前+重命名+删除（两份 execution JSON） | 均通过，`error=null` |
+| `check-i18n.py`（**5004 keys**）/ `check-file-size.py` / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：管理器覆盖 8 个常用 MLEADERSTYLE 字段（文字样式只读；其它存储字段仍可经命令行
+`MLEADERSTYLE MODIFY` 写入）；未绘制 AutoCAD 式引线外观预览；截图为合成 DOM 事件经真实
+WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
+与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
