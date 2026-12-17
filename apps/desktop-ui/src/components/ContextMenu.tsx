@@ -167,10 +167,12 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
                 key={item.id}
                 id={`${ITEM_ID_PREFIX}${item.id}`}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={item.checked === undefined ? undefined : item.checked}
                 tabIndex={-1}
                 className={[
                   'context-menu__item',
+                  item.checked !== undefined ? 'has-check' : '',
                   disabled ? 'is-disabled' : '',
                   index === activeIndex ? 'is-active' : '',
                 ].filter(Boolean).join(' ')}
@@ -178,6 +180,9 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
                 onMouseEnter={() => { if (!disabled) setActiveIndex(index); }}
                 onClick={() => { if (!disabled) onRun(item); }}
               >
+                {item.checked === undefined ? null : (
+                  <span className="context-menu__check" aria-hidden="true">{item.checked ? '✓' : ''}</span>
+                )}
                 <span className="context-menu__label">{t(item.key)}</span>
                 {/* The repeat item names the command it would repeat: the name is
                     the machine identifier every other affordance already shows. */}

@@ -306,7 +306,8 @@ test('App mounts the overlay, dispatches through the shared funnel and closes on
 
   const component = await readModule('components/ContextMenu.tsx');
   assert.match(component, /role="menu"/);
-  assert.match(component, /role="menuitem"/);
+  assert.match(component, /item\.checked === undefined \? 'menuitem' : 'menuitemcheckbox'/);
+  assert.match(component, /context-menu__check/);
   assert.match(component, /role="separator"/);
   assert.match(component, /aria-disabled/);
   assert.match(component, /key === 'Escape'/);

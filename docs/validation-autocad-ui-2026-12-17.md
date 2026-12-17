@@ -963,3 +963,51 @@ AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windo
 边界：菜单只派发既有真实命令，`OPEN`/`SAVE` 的宿主文件对话框与写盘语义不变；截图与端到端
 为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
 Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 23. 第二十一轮（同日）：状态栏右键自定义菜单
+
+- **AutoCAD 风格状态栏自定义（Status Bar Customization）**：
+  - 新增 chrome-local 会话 store `chrome/statusbar-items.ts`（`statusBarItemsSnapshot` /
+    `subscribeStatusBarItems` / `toggleStatusBarItem` / `setStatusBarItemVisible` /
+    `resetStatusBarItems` / `statusBarItemFromMenuId`）：仅保存**可见性**，不改 CAD 设置；
+    7 个可切换项默认全部可见——`coordinates`（坐标）、`viewMode`（视图模式）、`grid`（栅格）、
+    `ortho`（正交）、`snap`（捕捉）、`osnap`（对象捕捉）、`hoverPreview`（悬停预览）。
+    外层 store 与 workspace 相同（`useSyncExternalStore`），新增 `useStatusBarItems` hook。
+  - `statusBarCustomizeMenu(visible, available)` 纯函数生成三分组菜单模型：显示
+    （坐标/视图模式）、绘图辅助（栅格/正交/捕捉/对象捕捉/悬停预览）、重置（全部显示）。
+    可切换项带 `checked`，当前宿主未投影的项（`available=false`）保持可见但禁用；全部可见时
+    “全部显示”禁用、任意隐藏后启用。
+  - **共享 `ContextMenu` 支持可勾选行**：`ContextMenuItem` 新增可选 `checked`；
+    `ContextMenu.tsx` 对带 `checked` 的行渲染 `role="menuitemcheckbox"` + `aria-checked` 和
+    `.context-menu__check` 勾选位（未带 `checked` 的既有菜单完全不变，仍为 `menuitem`）；新增
+    `.context-menu__check` 12px 对齐样式。
+  - `components/StatusBarContextMenu.tsx` 为菜单状态提供独立 hook（不影响 `StatusBar.tsx`
+    “纯投影、无本地 useState”的既有契约）：在状态栏根节点 `onContextMenu` 上阻止浏览器
+    默认菜单并打开共享 `ContextMenu`；`onRun` 识别 `STATUS_BAR_MENU_IDS.reset` 调
+    `resetStatusBarItems()`，其余经 `statusBarItemFromMenuId` 调 `toggleStatusBarItem`。
+  - `components/StatusBar.tsx` 按 `statusItems.*` 条件渲染坐标、视图模式与五个绘图辅助
+    toggle；隐藏只影响可见性，功能仍可通过命令/功能键访问；菜单本身可在状态栏任意位置
+    再次右键打开，不会自锁。
+  - 中英各 +1 key（`status.customize.show_all`，共 **4838**）；新增
+    `statusbar-customize.test.ts`（3 项）覆盖 store 切换/订阅/重置、菜单模型 checked/enabled
+    与可用性、组件接线/无硬编码 CJK/共享菜单勾选支持；同步更新 `statusbar-workspace.test.ts`
+    的组合 import 断言与 `context-menu.test.ts` 的菜单项 role 断言。
+  - 实机截图：`statusbar-menu-{dark,light}.png`（example01.dxf 右键状态栏显示 7 项勾选 +
+    禁用的“全部显示”）。端到端 `statusbar-menu-execution.json`：右键→点击“栅格”→状态栏
+    栅格 chip 消失；再次打开菜单该行 `aria-checked=false`、`全部显示` 启用；点击“全部显示”
+    → 栅格 chip 恢复，菜单关闭，`error=null`。
+
+### 第二十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2738 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 状态栏自定义端到端检查（`statusbar-menu-execution.json`） | 隐藏栅格后 chip 消失、check 状态与 Show all 正确、恢复后 chip 回归、`error=null` |
+| `check-i18n.py`（**4838 keys**）/ `check-file-size.py`（**5657 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：状态栏可见性为会话内 chrome 状态（不落盘、不改变任何 CAD 开关，也不进入 workspace
+预设快照）；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图
+对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

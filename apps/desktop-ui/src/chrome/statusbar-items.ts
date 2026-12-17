@@ -1,0 +1,146 @@
+// Status-bar item visibility: a chrome-only session store.
+//
+// AutoCAD's status bar customization menu (right-click the status bar) lets the
+// reader choose which drafting aids and readouts stay visible. This store holds
+// only *visibility*, never the underlying CAD setting: hiding a chip does not
+// toggle ORTHO/GRID/etc., and every hidden control remains reachable through
+// its command or function key. The store lives for the session, like workspace
+// presets, and is exposed as a tiny external store so StatusBar reads one source.
+import type { ContextMenuModel, ContextMenuItem } from '../commands/context-menu.ts';
+
+export type StatusBarItemId =
+  | 'coordinates'
+  | 'viewMode'
+  | 'grid'
+  | 'ortho'
+  | 'snap'
+  | 'osnap'
+  | 'hoverPreview';
+
+/** Fixed display order of the toggleable status-bar items. */
+export const STATUS_BAR_ITEM_IDS: readonly StatusBarItemId[] = Object.freeze([
+  'coordinates', 'viewMode', 'grid', 'ortho', 'snap', 'osnap', 'hoverPreview',
+]);
+
+export type StatusBarItemVisibility = Readonly<Record<StatusBarItemId, boolean>>;
+
+export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemVisibility = Object.freeze({
+  coordinates: true,
+  viewMode: true,
+  grid: true,
+  ortho: true,
+  snap: true,
+  osnap: true,
+  hoverPreview: true,
+});
+
+/** Stable menu item ids, one per toggleable item plus the show-all action. */
+export const STATUS_BAR_MENU_IDS: Readonly<Record<StatusBarItemId, string>> & { readonly reset: string } = Object.freeze({
+  coordinates: 'statusbar.coordinates',
+  viewMode: 'statusbar.view_mode',
+  grid: 'statusbar.grid',
+  ortho: 'statusbar.ortho',
+  snap: 'statusbar.snap',
+  osnap: 'statusbar.osnap',
+  hoverPreview: 'statusbar.hover_preview',
+  reset: 'statusbar.show_all',
+});
+
+/** Catalog keys for each checkable row (existing status-bar labels reused). */
+export const STATUS_BAR_ITEM_KEYS: Readonly<Record<StatusBarItemId, string>> = Object.freeze({
+  coordinates: 'status.coordinates',
+  viewMode: 'status.view.aria',
+  grid: 'status.toggle.grid',
+  ortho: 'status.toggle.ortho',
+  snap: 'status.toggle.snap',
+  osnap: 'status.toggle.osnap',
+  hoverPreview: 'status.toggle.hover_preview',
+});
+
+let snapshot: StatusBarItemVisibility = DEFAULT_STATUS_BAR_ITEMS;
+const LISTENERS = new Set<() => void>();
+
+function publish(next: StatusBarItemVisibility): void {
+  snapshot = Object.freeze({ ...next });
+  for (const listener of [...LISTENERS]) listener();
+}
+
+export function statusBarItemsSnapshot(): StatusBarItemVisibility {
+  return snapshot;
+}
+
+export function subscribeStatusBarItems(listener: () => void): () => void {
+  LISTENERS.add(listener);
+  return () => { LISTENERS.delete(listener); };
+}
+
+/** The item id a menu item id names, or `null` for the reset row/unknown ids. */
+export function statusBarItemFromMenuId(menuId: string): StatusBarItemId | null {
+  return STATUS_BAR_ITEM_IDS.find(id => STATUS_BAR_MENU_IDS[id] === menuId) ?? null;
+}
+
+/** Set one item's visibility; an unknown id is ignored. */
+export function setStatusBarItemVisible(id: StatusBarItemId, visible: boolean): void {
+  if (!STATUS_BAR_ITEM_IDS.includes(id)) return;
+  if (snapshot[id] === visible) return;
+  publish({ ...snapshot, [id]: visible });
+}
+
+/** Flip one item's visibility. */
+export function toggleStatusBarItem(id: StatusBarItemId): void {
+  setStatusBarItemVisible(id, !snapshot[id]);
+}
+
+/** Restore every status-bar item to visible. */
+export function resetStatusBarItems(): void {
+  if (STATUS_BAR_ITEM_IDS.every(id => snapshot[id])) return;
+  publish(DEFAULT_STATUS_BAR_ITEMS);
+}
+
+/** Contract tests call this between cases. */
+export function resetStatusBarItemsForTests(): void {
+  snapshot = DEFAULT_STATUS_BAR_ITEMS;
+}
+
+/**
+ * The pure status-bar customization menu model.
+ *
+ * Checkable rows keep their fixed order and stay visible when disabled; the
+ * trailing `Show all` row is disabled when nothing is hidden. `available`
+ * mirrors which chips the current host actually projects, so an unsupported
+ * control is disabled rather than pretending to show something.
+ */
+export function statusBarCustomizeMenu(
+  visible: StatusBarItemVisibility,
+  available: Partial<Record<StatusBarItemId, boolean>> = {},
+): ContextMenuModel {
+  const toggleItem = (id: StatusBarItemId): ContextMenuItem => ({
+    id: STATUS_BAR_MENU_IDS[id],
+    key: STATUS_BAR_ITEM_KEYS[id],
+    command: null,
+    enabled: available[id] !== false,
+    checked: visible[id],
+  });
+  const anyHidden = STATUS_BAR_ITEM_IDS.some(id => !visible[id]);
+  return {
+    sections: [
+      {
+        id: 'statusbar.display',
+        items: [toggleItem('coordinates'), toggleItem('viewMode')],
+      },
+      {
+        id: 'statusbar.drafting',
+        items: ['grid', 'ortho', 'snap', 'osnap', 'hoverPreview'].map(id => toggleItem(id as StatusBarItemId)),
+      },
+      {
+        id: 'statusbar.reset',
+        items: [{
+          id: STATUS_BAR_MENU_IDS.reset,
+          key: 'status.customize.show_all',
+          command: null,
+          enabled: anyHidden,
+        }],
+      },
+    ],
+  };
+}

@@ -8,7 +8,8 @@ const en = await readCatalog('en');
 
 test('the status bar exposes the chrome-local WORKSPACE selector', async () => {
   const bar = await readModule('components/StatusBar.tsx');
-  assert.ok(bar.includes("import { useWorkspaceSnapshot } from '../chrome/use-chrome-store.ts'"));
+  assert.ok(bar.includes("useStatusBarItems, useWorkspaceSnapshot"));
+  assert.ok(bar.includes("from '../chrome/use-chrome-store.ts'"));
   assert.ok(bar.includes("import { workspaceName, workspacePreset } from '../chrome/workspaces.ts'"));
   assert.ok(bar.includes('className="statusbar__workspace-switch"'));
   assert.ok(bar.includes('icon="swap"'));

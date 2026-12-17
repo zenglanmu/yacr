@@ -20,13 +20,14 @@
 // where a width change can only push what is already to their right.
 import React, { useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
+import { useStatusBarContextMenu } from './StatusBarContextMenu.tsx';
 import { Button, IconButton, Toggle } from './primitives.tsx';
 import { ParameterChoices, ParameterFlag, ParameterGridChoices, ParameterStepper, ParameterSwatch } from './ParameterControls.tsx';
 import { useI18n, useShell } from '../context.ts';
 import type { ToolParameterPending } from '../tools/tool-parameters.ts';
 import { toolLabelKey } from '../commands/commands.ts';
 import { palettesOffered } from '../cad/surface.ts';
-import { useWorkspaceSnapshot } from '../chrome/use-chrome-store.ts';
+import { useStatusBarItems, useWorkspaceSnapshot } from '../chrome/use-chrome-store.ts';
 import { workspaceName, workspacePreset } from '../chrome/workspaces.ts';
 import { OPTIONS_KEYS } from '../options/options.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
@@ -153,6 +154,7 @@ export function StatusBar() {
   // (`cad_status.traySettings`), never a local mirror: an older host that omits
   // the field keeps the historical behaviour (tray shown).
   const trayVisible = traySettingsOn(shell.status);
+  const statusItems = useStatusBarItems();
   // The current object-snap candidate kind (ADR 0014 A.7) is real host state
   // (`status.snapKind`). Without a candidate the key is null, so nothing extra
   // is rendered — never a placeholder chip.
@@ -208,9 +210,22 @@ export function StatusBar() {
               : shell.documentVisible
                 ? t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')
                 : t('plot.no_document');
+  const statusBarMenu = useStatusBarContextMenu({
+    coordinates: true,
+    viewMode: viewMode !== null,
+    grid: grid !== null,
+    ortho: ortho !== null,
+    snap: snapGrid !== null,
+    osnap: objectSnap !== null,
+    hoverPreview: hoverPreview !== null,
+  });
   if (shell.viewerMode) return <ViewerStatusBar />;
   return (
-    <div className="region region--status statusbar app-region" role="contentinfo">
+    <div
+      className="region region--status statusbar app-region"
+      role="contentinfo"
+      onContextMenu={statusBarMenu.onContextMenu}
+    >
       {/* The bar's left anchor. The state word keeps a fixed cell (CSS) and the
           drafting toggles follow the coordinate readout; the state cell being
           fixed means a longer state label cannot nudge the readout or the chips
@@ -222,14 +237,16 @@ export function StatusBar() {
           `cursorWorld`, formatted as `X, Y` (plus `Z` when non-zero). It keeps a
           bounded tabular cell so its own width change cannot nudge the bar's
           utility end; see `statusbar__coords` in style.css. */}
-      <output
-        className="statusbar__coords"
-        title={t(worldCursor.hintKey)}
-        aria-label={t('status.coordinates')}
-      >
-        <Icon name="snap" size={13} />
-        <span className="mono">{worldCursor.text}</span>
-      </output>
+      {statusItems.coordinates ? (
+        <output
+          className="statusbar__coords"
+          title={t(worldCursor.hintKey)}
+          aria-label={t('status.coordinates')}
+        >
+          <Icon name="snap" size={13} />
+          <span className="mono">{worldCursor.text}</span>
+        </output>
+      ) : null}
 
       {make2d === null ? null : (
         <span className="statusbar__make2d" title={make2d.label}>{make2d.label}</span>
@@ -242,7 +259,7 @@ export function StatusBar() {
         <span className="statusbar__recovery" title={recovery.label}>{recovery.label}</span>
       )}
 
-      {viewMode ? (
+      {viewMode && statusItems.viewMode ? (
         // The host's own 2D/3D observation: a fixed-width chip in the left
         // cluster, so "2D" and "3D · Perspective" occupy the same cell and a
         // switch never nudges the drafting chips. It is a readout, not a control;
@@ -259,40 +276,48 @@ export function StatusBar() {
 
       <div className="statusbar__group" role="group" aria-label={t('status.drafting')}>
         {grid ? (
-          <Toggle
-            label={t('status.toggle.grid')}
-            on={grid.on}
-            disabled={grid.disabled}
-            title={`${t('status.toggle.grid')} (F7)`}
-            onClick={() => dispatchGrid(shell.runCommand)}
-          />
+          statusItems.grid ? (
+            <Toggle
+              label={t('status.toggle.grid')}
+              on={grid.on}
+              disabled={grid.disabled}
+              title={`${t('status.toggle.grid')} (F7)`}
+              onClick={() => dispatchGrid(shell.runCommand)}
+            />
+          ) : null
         ) : null}
         {ortho ? (
-          <Toggle
-            label={t('status.toggle.ortho')}
-            on={ortho.on}
-            disabled={ortho.disabled}
-            title={`${t('status.toggle.ortho')} (F8)`}
-            onClick={() => dispatchOrtho(shell.runCommand)}
-          />
+          statusItems.ortho ? (
+            <Toggle
+              label={t('status.toggle.ortho')}
+              on={ortho.on}
+              disabled={ortho.disabled}
+              title={`${t('status.toggle.ortho')} (F8)`}
+              onClick={() => dispatchOrtho(shell.runCommand)}
+            />
+          ) : null
         ) : null}
         {snapGrid ? (
-          <Toggle
-            label={t('status.toggle.snap')}
-            on={snapGrid.on}
-            disabled={snapGrid.disabled}
-            title={snapGridTitle}
-            onClick={() => dispatchGridSnap(shell.runCommand)}
-          />
+          statusItems.snap ? (
+            <Toggle
+              label={t('status.toggle.snap')}
+              on={snapGrid.on}
+              disabled={snapGrid.disabled}
+              title={snapGridTitle}
+              onClick={() => dispatchGridSnap(shell.runCommand)}
+            />
+          ) : null
         ) : null}
         {objectSnap ? (
-          <Toggle
-            label={t('status.toggle.osnap')}
-            on={objectSnap.on}
-            disabled={objectSnap.disabled}
-            title={`${t('status.toggle.osnap')} (F3)`}
-            onClick={() => dispatchObjectSnap(shell.runCommand)}
-          />
+          statusItems.osnap ? (
+            <Toggle
+              label={t('status.toggle.osnap')}
+              on={objectSnap.on}
+              disabled={objectSnap.disabled}
+              title={`${t('status.toggle.osnap')} (F3)`}
+              onClick={() => dispatchObjectSnap(shell.runCommand)}
+            />
+          ) : null
         ) : null}
         {snapKindKey ? (
           <span className="statusbar__snap-kind" title={t('overlay.snap_hints')}>
@@ -300,13 +325,15 @@ export function StatusBar() {
           </span>
         ) : null}
         {hoverPreview ? (
-          <Toggle
-            label={t('status.toggle.hover_preview')}
-            on={hoverPreview.on}
-            disabled={hoverPreview.disabled}
-            title={t(hoverPreview.on ? 'status.toggle.hover_preview_on' : 'status.toggle.hover_preview_off')}
-            onClick={() => dispatchHoverPreview(shell.runCommand)}
-          />
+          statusItems.hoverPreview ? (
+            <Toggle
+              label={t('status.toggle.hover_preview')}
+              on={hoverPreview.on}
+              disabled={hoverPreview.disabled}
+              title={t(hoverPreview.on ? 'status.toggle.hover_preview_on' : 'status.toggle.hover_preview_off')}
+              onClick={() => dispatchHoverPreview(shell.runCommand)}
+            />
+          ) : null
         ) : null}
       </div>
 
@@ -481,6 +508,7 @@ export function StatusBar() {
           onClick={openTraySettings}
         />
       </div>
+      {statusBarMenu.menu}
     </div>
   );
 }

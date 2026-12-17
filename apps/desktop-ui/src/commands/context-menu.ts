@@ -42,6 +42,8 @@ export interface ContextMenuItem {
   readonly key: string;
   readonly command: string | null;
   readonly enabled: boolean;
+  /** Present on checkable rows (status-bar customization); absent elsewhere. */
+  readonly checked?: boolean;
 }
 
 export interface ContextMenuSection {
