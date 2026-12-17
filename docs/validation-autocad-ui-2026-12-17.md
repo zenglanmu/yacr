@@ -1445,3 +1445,32 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：Options 内容仍是既有暂存设置对话框，DSETTINGS 仅选择既有 drafting 页签；截图与端到端为
 合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
 Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 36. 第三十四轮（2026-12-18）：图纸页签中键关闭
+
+- **AutoCAD 图纸页签中键关闭**：
+  - `components/DocTabs.tsx` 在打开的图纸页签上新增 `onMouseDown`（中键阻止自动滚动）与
+    `onAuxClick`（仅 `button === 1` 时 `preventDefault`/`stopPropagation` 并经共享
+    `shell.runCommand('CLOSE')` 关闭图纸）；左键/右键菜单/页签关闭按钮路径不变，Start 页签
+    不挂该处理器。
+  - 无新增 i18n key（保持 **4862**）；新增 `doc-tab-middle-click.test.ts`（1 项）校验处理器
+    位置与关闭命令走共享漏斗，无硬编码 CJK。
+  - 实机截图：`doc-tab-middle-close-{dark,light}.png`（中键关闭 example01.dxf 后回到 Start
+    页面，图纸页签消失）。端到端 `doc-tab-middle-close-execution.json`：
+    `beforeTitle=fixtures/dxf/qcad-examples/example01.dxf` → 中键 `auxclick` 后
+    `afterLabel=null`、`documentTabGone=true`、`startActive=true`、`error=null`。
+
+### 第三十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2758 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 图纸页签中键关闭端到端检查（`doc-tab-middle-close-execution.json`） | 中键关闭后回到 Start、`afterLabel=null`、`error=null` |
+| `check-i18n.py`（**4862 keys**）/ `check-file-size.py`（**5674 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：CLOSE 语义与图纸页签关闭按钮完全一致（宿主决定确认/保存门禁）；截图与端到端为合成
+DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/
+物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

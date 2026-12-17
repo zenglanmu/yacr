@@ -65,6 +65,17 @@ export function DocTabs() {
               event.preventDefault();
               setMenu({ x: event.clientX, y: event.clientY });
             }}
+            onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
+            onAuxClick={event => {
+              // AutoCAD closes a drawing tab with the middle mouse button; the
+              // close button inside the tab owns its own primary click path, so
+              // a middle release on the tab surface is one CLOSE through the
+              // shared command funnel.
+              if (event.button !== 1) return;
+              event.preventDefault();
+              event.stopPropagation();
+              shell.runCommand('CLOSE');
+            }}
           >
             <Icon name="drawing" size={14} />
             <span className="doc-tab__label">{label}</span>
