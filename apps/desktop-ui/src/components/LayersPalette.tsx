@@ -82,7 +82,7 @@ import { ContextMenu } from './ContextMenu.tsx';
 import type { ContextMenuItem } from '../commands/context-menu.ts';
 import { nextSort, sortActionKey, sortLayers, sortStateKey } from '../layers/layer-sort.ts';
 import type { LayerSort, LayerSortKey } from '../layers/layer-sort.ts';
-import { LAYER_MENU_IDS, layerContextMenu } from '../layers/layer-menu.ts';
+import { LAYER_MENU_IDS, layerContextMenu, layerSelectCommand } from '../layers/layer-menu.ts';
 
 export function LayersPalette() {
   const { t } = useI18n();
@@ -478,6 +478,11 @@ export function LayersPalette() {
       case LAYER_MENU_IDS.delete:
         openDelete(layer);
         break;
+      case LAYER_MENU_IDS.selectAll: {
+        const line = layerSelectCommand(layer.name);
+        if (line !== null) void shell.submitCommand(line);
+        break;
+      }
       case LAYER_MENU_IDS.visibility:
         toggleVisibility(layer);
         break;

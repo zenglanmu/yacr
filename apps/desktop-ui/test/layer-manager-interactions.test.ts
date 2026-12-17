@@ -13,7 +13,7 @@ import {
   sortLayers,
   sortStateKey,
 } from '../src/layers/layer-sort.ts';
-import { LAYER_MENU_IDS, LAYER_MENU_SECTIONS, layerContextMenu } from '../src/layers/layer-menu.ts';
+import { LAYER_MENU_IDS, LAYER_MENU_SECTIONS, layerContextMenu, layerSelectCommand } from '../src/layers/layer-menu.ts';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 
 /** One layer row exactly as the Rust `CadLayer` serializes it. */
@@ -149,15 +149,16 @@ test('string attributes sort case-insensitively with empty values always last', 
 test('layerContextMenu: stable sections, ids and labels for a plain row', () => {
   const model = layerContextMenu(row('WALLS'), false);
   assert.deepEqual(model.sections.map(section => section.id), [...LAYER_MENU_SECTIONS]);
-  assert.deepEqual(model.sections.map(section => section.id), ['layer.manage', 'layer.flags', 'layer.details']);
+  assert.deepEqual(model.sections.map(section => section.id), ['layer.manage', 'layer.select', 'layer.flags', 'layer.details']);
   const items = model.sections.flatMap(section => section.items);
   assert.deepEqual(items.map(item => item.id), [
-    'layer.set_current', 'layer.rename', 'layer.delete',
+    'layer.set_current', 'layer.rename', 'layer.delete', 'layer.select_all',
     'layer.visibility', 'layer.freeze', 'layer.lock', 'layer.plot',
     'layer.attributes',
   ]);
   assert.deepEqual(items.map(item => item.id), [
     LAYER_MENU_IDS.setCurrent, LAYER_MENU_IDS.rename, LAYER_MENU_IDS.delete,
+    LAYER_MENU_IDS.selectAll,
     LAYER_MENU_IDS.visibility, LAYER_MENU_IDS.freeze, LAYER_MENU_IDS.lock,
     LAYER_MENU_IDS.plot, LAYER_MENU_IDS.attributes,
   ]);
@@ -168,6 +169,7 @@ test('layerContextMenu: stable sections, ids and labels for a plain row', () => 
   assert.equal(keyById['layer.set_current'], 'layers.set_current');
   assert.equal(keyById['layer.rename'], 'layers.rename');
   assert.equal(keyById['layer.delete'], 'layers.delete');
+  assert.equal(keyById['layer.select_all'], 'layers.select_all');
   assert.equal(keyById['layer.visibility'], 'layers.visibility_off');
   assert.equal(keyById['layer.freeze'], 'layers.freeze');
   assert.equal(keyById['layer.lock'], 'layers.lock');
@@ -217,6 +219,8 @@ test('the palette portals the shared ContextMenu and wires the row context-menu 
   assert.ok(palette.includes('document.body'), 'out of the clipping palette window');
   assert.ok(palette.includes('layerContextMenu(menuLayer, controlsBusy)'), 'the pure model builds the menu');
   assert.ok(palette.includes('onRun={item => runLayerMenu(item, menuLayer)}'));
+  assert.ok(palette.includes('layerSelectCommand(layer.name)'));
+  assert.ok(palette.includes('shell.submitCommand(line)'));
   assert.ok(palette.includes('onDismiss={options => dismissLayerMenu(options.restoreFocus === true)}'));
   // Stable ids are mapped to the existing row handlers; nothing dispatches IPC.
   for (const handler of [
@@ -314,4 +318,16 @@ test('sorting and menu copy exists in both catalogs, with matching placeholders 
     const source = await readModule(name);
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, `${name}: no hardcoded CJK`);
   }
+});
+
+test('layerSelectCommand quotes spaced names and refuses quotes/control characters', () => {
+  assert.equal(layerSelectCommand('0'), 'QSELECT LAYER = 0');
+  assert.equal(layerSelectCommand(' hatch '), 'QSELECT LAYER = hatch');
+  assert.equal(layerSelectCommand('hatch border'), 'QSELECT LAYER = "hatch border"');
+  assert.equal(layerSelectCommand(''), null);
+  assert.equal(layerSelectCommand('   '), null);
+  assert.equal(layerSelectCommand('a"b'), null);
+  assert.equal(layerSelectCommand('a\nb'), null);
+  const quoted = layerContextMenu(row('hatch "quoted"'), false).sections.flatMap(section => section.items);
+  assert.equal(quoted.find(item => item.id === LAYER_MENU_IDS.selectAll).enabled, false);
 });

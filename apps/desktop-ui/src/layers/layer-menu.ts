@@ -21,6 +21,7 @@ export const LAYER_MENU_IDS = Object.freeze({
   setCurrent: 'layer.set_current',
   rename: 'layer.rename',
   delete: 'layer.delete',
+  selectAll: 'layer.select_all',
   visibility: 'layer.visibility',
   freeze: 'layer.freeze',
   lock: 'layer.lock',
@@ -31,9 +32,23 @@ export const LAYER_MENU_IDS = Object.freeze({
 /** The stable section ids, in rendering order. */
 export const LAYER_MENU_SECTIONS = Object.freeze([
   'layer.manage',
+  'layer.select',
   'layer.flags',
   'layer.details',
 ] as const);
+
+/**
+ * The structured `QSELECT LAYER = <name>` line selecting every entity on one
+ * layer, or `null` when the name cannot be expressed in the host tokenizer
+ * (empty, control characters, or an embedded double quote). The host remains
+ * the authority for the candidate set; this is a read-only selection query.
+ */
+export function layerSelectCommand(rawName: unknown): string | null {
+  const name = String(rawName ?? '').trim();
+  if (name.length === 0 || /[\u0000-\u001f\u007f"]/.test(name)) return null;
+  const token = /\s/.test(name) ? `"${name}"` : name;
+  return `QSELECT LAYER = ${token}`;
+}
 
 function item(id: string, key: string, enabled: boolean): ContextMenuItem {
   return { id, key, command: null, enabled };
@@ -62,6 +77,12 @@ export function layerContextMenu(layer: LayerRow, busy = false): ContextMenuMode
       {
         id: LAYER_MENU_SECTIONS[1],
         items: [
+          item(LAYER_MENU_IDS.selectAll, 'layers.select_all', !busy && layerSelectCommand(layer.name) !== null),
+        ],
+      },
+      {
+        id: LAYER_MENU_SECTIONS[2],
+        items: [
           item(
             LAYER_MENU_IDS.visibility,
             layer.visible ? 'layers.visibility_off' : 'layers.visibility_on',
@@ -73,7 +94,7 @@ export function layerContextMenu(layer: LayerRow, busy = false): ContextMenuMode
         ],
       },
       {
-        id: LAYER_MENU_SECTIONS[2],
+        id: LAYER_MENU_SECTIONS[3],
         items: [
           item(LAYER_MENU_IDS.attributes, 'layers.attributes', true),
         ],

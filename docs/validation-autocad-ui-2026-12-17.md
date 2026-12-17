@@ -1474,3 +1474,35 @@ Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT 
 边界：CLOSE 语义与图纸页签关闭按钮完全一致（宿主决定确认/保存门禁）；截图与端到端为合成
 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/
 物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 37. 第三十五轮（2026-12-18）：图层管理器“选择该图层上的全部对象”
+
+- **图层行右键菜单新增按层选择**：
+  - `layers/layer-menu.ts` 新增 `layerSelectCommand(rawName)`：生成结构化宿主选区查询
+    `QSELECT LAYER = <token>`；含空格的名称用双引号包裹，空名/控制字符/内嵌双引号返回 `null`
+    （菜单项禁用），宿主仍是候选集权威。新增稳定 id `layer.select_all` 与
+    `layer.select` 分组（位于管理组与状态组之间）。
+  - `components/LayersPalette.tsx` 的 `runLayerMenu` 新增 `selectAll` 分支：调用
+    `layerSelectCommand(layer.name)` 并经共享 `shell.submitCommand` 提交。
+  - 中英各 +1 key（`layers.select_all`，共 **4863**）；更新
+    `layer-manager-interactions.test.ts` 的分组/项/键/处理器断言与新增
+    `layerSelectCommand` 引号/拒绝测试。
+  - 实机截图：`layer-select-menu-{dark,light}.png`（example01.dxf 打开 `LAYER` 面板，右键
+    `hatch` 图层显示“选择该图层上的所有对象”）。端到端 `layer-select-all-execution.json`：
+    点击该项后菜单关闭、`cad_status.selection.count=1`、选区行 `type=AcDbHatch` 与
+    `layer=hatch (3)`、`error=null`。
+
+### 第三十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2759 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 图层按层选择端到端检查（`layer-select-all-execution.json`） | 选区查询命中 `AcDbHatch`/`hatch (3)`、菜单关闭、`error=null` |
+| `check-i18n.py`（**4863 keys**）/ `check-file-size.py`（**5675 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：按层选择只提交既有结构化 `QSELECT` 选区查询（不写图层/图纸）；截图与端到端为合成
+DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
+Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
