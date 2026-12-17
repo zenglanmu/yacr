@@ -30,6 +30,8 @@ export interface ChromeSurfaceState {
   /** Bumped by every `UPDATETHUMBSNOW`, so an open panel recomputes its cards. */
   readonly quickViewRevision: number;
   readonly quickCalc: boolean;
+  /** The Find and Replace Text dialog (`FIND` / the Annotate Text entry). */
+  readonly findReplace: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -61,6 +63,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   quickView: null,
   quickViewRevision: 0,
   quickCalc: false,
+  findReplace: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -129,6 +132,17 @@ export function openQuickCalc(): void {
 export function closeQuickCalc(): void {
   if (!state.quickCalc) return;
   publish({ ...state, quickCalc: false });
+}
+
+/** Open the Find and Replace Text dialog, closing other chrome floats. */
+export function openFindReplace(): void {
+  publish({ ...CLOSED, findReplace: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Find and Replace Text dialog; already closed is a success. */
+export function closeFindReplace(): void {
+  if (!state.findReplace) return;
+  publish({ ...state, findReplace: false });
 }
 
 /** Open the classic external-references panel; a repeat open re-focuses it. */

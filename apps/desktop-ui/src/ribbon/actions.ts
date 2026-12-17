@@ -117,6 +117,11 @@ export const SHELL_ACTIONS = Object.freeze({
    * in-profile path (BIM Manage > Settings, concept Window > Preferences).
    */
   domainSwitcher: 'domainSwitcher',
+  /**
+   * Opens the Find and Replace Text dialog (Annotate > Text). Chrome-local:
+   * the dialog builds the FIND line and submits it through the shared funnel.
+   */
+  findReplace: 'findReplace',
 });
 
 /** The shell actions that toggle a desktop palette window. */

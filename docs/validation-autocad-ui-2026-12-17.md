@@ -653,3 +653,50 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：Quick Select 不提供宿主未建模的独立 "Object type" 字段（用 TYPE 特性谓词代替），也不
 伪造 `.nfl` 命名过滤器；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 15. 第十三轮（同日）：Find and Replace Text 对话框
+
+- **AutoCAD 风格 Find and Replace 对话框**：
+  - 新增 `search/find-replace.ts`：生成宿主 `parse_find_argument` 接受的精确
+    `FIND <needle>`（报告）与 `FIND <needle> => <replacement>`（一次事务替换，空替换为显式
+    删除）命令行；needle 去首尾空白且非空；needle 内含 `=>` 本地拒绝
+    （`find_replace.needle_arrow`，宿主无转义）；换行/控制字符拒绝
+    （`find_replace.control_char`）。
+  - 新增 `components/FindReplaceDialog.tsx` + `components/find-replace.css`：portal 模态
+    （role=dialog、aria-modal、Escape/backdrop 关闭，首焦点在“查找内容”），字段“查找内容 /
+    替换为”，实时双行命令行预览（`查找：FIND …` 与 `全部替换：FIND … => …`），Find / Replace
+    All / Close 按钮；两按钮都经 `shell.canCommand` + `DOCUMENT_SCOPED_COMMANDS` 门禁并走
+    唯一 `shell.submitCommand` 漏斗；宿主仍拥有匹配、大小写/块标志（FINDMATCH/FINDINCLUDE）
+    与拒绝。说明文字明确“替换为空即删除匹配”。
+  - **入口**：Annotate > Text 面板新增 `FIND` 小按钮（`action: SHELL_ACTIONS.findReplace`，
+    不冒充裸 router token）；`chrome/surfaces.ts` 新增 `findReplace` 单浮层状态 +
+    `openFindReplace/closeFindReplace`，`ChromeSurfaces` 渲染对话框，`PANEL_ACTIONS` 映射
+    `findReplace: openFindReplace`；`local-selectors.ts` 把**裸** `FIND` 作为 chrome-local
+    `findReplace` 拦截（`FIND alpha` / `FIND alpha => beta` 仍走既有 router 语法，不受影响）。
+  - 中英各新增 15 keys（共 **4825**）。新增 `find-replace.test.ts`（5 项）：命令行构造/
+    校验、裸 FIND 与参数形式分流、组件与入口接线、surfaces store 幂等、双语文案与 CSS token。
+  - 同时移除 Quick Select 与 Find 对话框 backdrop/card 的入场动画，避免未聚焦 WebView 快照
+    停在动画起点（与图层/视觉样式画廊相同的确定性截图修正）。
+  - 实机截图：`find-replace-dialog-{dark,light}.png`（HELLO → WORLD，预览
+    `查找：FIND HELLO` / `全部替换：FIND HELLO => WORLD`）。端到端宿主检查
+    `find-replace-execution.json`：裸 `FIND` 打开对话框，输入 alpha 点击“查找” →
+    对话框关闭、`commandLog=["FIND"]`、`error=null`。
+
+### 第十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2716 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Find and Replace 端到端宿主检查（`find-replace-execution.json`） | `commandLog=["FIND"]`、`dialogClosed=true`、`error=null` |
+| `cargo test -p cad-ui-core --lib --locked` | **1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | **566 passed** |
+| `cargo test -p app-linux --lib --locked` | **221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `check-i18n.py`（**4825 keys**）/ `check-file-size.py`（**5642 files**）/ naming / test-check-file-naming / architecture / command-docs / test-check-command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` / `node --check`（4 脚本） | 全部通过 |
+
+边界：Find 对话框只提供宿主已有的报告/全部替换两种动作（无逐个 Replace/Find Next 导航、
+无命名过滤器文件）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

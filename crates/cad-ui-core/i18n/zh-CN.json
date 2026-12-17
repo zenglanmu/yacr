@@ -4808,5 +4808,20 @@
   "properties.quick_select.preview_empty": "输入值以生成 QSELECT 命令行。",
   "properties.quick_select.value_required": "请输入非空值（或选择“选择全部”）。",
   "properties.quick_select.quote_unsupported": "值不能包含双引号：宿主语法不支持转义。",
-  "properties.quick_select.submit_failed": "无法提交选择命令：{reason}"
+  "properties.quick_select.submit_failed": "无法提交选择命令：{reason}",
+  "find_replace.hint": "跨空间搜索 TEXT、MTEXT、多重引线与表格文字。FINDMATCH/FINDINCLUDE 控制大小写与块定义；全部替换是一次撤销步骤。",
+  "find_replace.needle": "查找内容",
+  "find_replace.replacement": "替换为",
+  "find_replace.needle_placeholder": "要查找的文字",
+  "find_replace.replacement_placeholder": "替换文字（留空表示删除匹配）",
+  "find_replace.find_action": "查找",
+  "find_replace.replace_action": "全部替换",
+  "find_replace.preview": "命令行",
+  "find_replace.preview_empty": "输入文字以生成 FIND 命令行。",
+  "find_replace.needle_required": "请输入非空查找内容。",
+  "find_replace.needle_arrow": "查找内容不能包含“=>”（宿主用它分隔替换文字）。",
+  "find_replace.control_char": "查找或替换内容不能包含换行或控制字符。",
+  "find_replace.submit_failed": "无法提交查找/替换命令：{reason}",
+  "find_replace.preview_find": "查找：{command}",
+  "find_replace.preview_replace": "全部替换：{command}"
 }

@@ -68,7 +68,7 @@ test('the three text commands are annotate-group catalogue rows', () => {
 test('the annotate panel carries the three buttons and TCASE five mode rows', () => {
   const items = annotationPanel().items;
   const ids = items.map(item => item.id);
-  assert.deepEqual(ids, ['TEXT', 'MTEXT', 'SCALETEXT', 'TORIENT', 'TCASE', 'TXT2MTXT', 'TEXTMASK', 'TEXTUNMASK', 'FONTS']);
+  assert.deepEqual(ids, ['TEXT', 'MTEXT', 'SCALETEXT', 'TORIENT', 'TCASE', 'TXT2MTXT', 'TEXTMASK', 'TEXTUNMASK', 'FIND', 'FONTS']);
 
   const torient = items.find(item => item.id === 'TORIENT');
   assert.equal(torient.command, 'TORIENT');

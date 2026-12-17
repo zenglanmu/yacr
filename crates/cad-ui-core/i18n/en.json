@@ -4808,5 +4808,20 @@
   "properties.quick_select.preview_empty": "Enter a value to build the QSELECT line.",
   "properties.quick_select.value_required": "Enter a non-empty value (or choose Select all).",
   "properties.quick_select.quote_unsupported": "A value cannot contain a double quote: the host grammar has no escape.",
-  "properties.quick_select.submit_failed": "Could not submit the selection command: {reason}"
+  "properties.quick_select.submit_failed": "Could not submit the selection command: {reason}",
+  "find_replace.hint": "Searches TEXT, MTEXT, MULTILEADER and table cells across spaces. FINDMATCH/FINDINCLUDE govern case and block definitions; Replace All is one undo step.",
+  "find_replace.needle": "Find what",
+  "find_replace.replacement": "Replace with",
+  "find_replace.needle_placeholder": "Text to find",
+  "find_replace.replacement_placeholder": "Replacement (empty deletes matches)",
+  "find_replace.find_action": "Find",
+  "find_replace.replace_action": "Replace All",
+  "find_replace.preview": "Command line",
+  "find_replace.preview_empty": "Enter text to build the FIND line.",
+  "find_replace.needle_required": "Enter non-empty text to find.",
+  "find_replace.needle_arrow": "The find text cannot contain \"=>\" (the host uses it as the replace separator).",
+  "find_replace.control_char": "The find or replace text cannot contain line breaks or control characters.",
+  "find_replace.submit_failed": "Could not submit the find/replace command: {reason}",
+  "find_replace.preview_find": "Find: {command}",
+  "find_replace.preview_replace": "Replace All: {command}"
 }

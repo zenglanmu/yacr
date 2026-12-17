@@ -8,7 +8,7 @@ import { openBimPanel } from '../bim/panel.ts';
 import { focusTrayPanel, toggleSwitcher, toggleTray } from '../domains/store.ts';
 import { openParamsPanel } from '../params/panel.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
-import { openSqlConsole } from './surfaces.ts';
+import { openFindReplace, openSqlConsole } from './surfaces.ts';
 
 /** Shell action token → the panel it opens (a repeat press re-focuses). */
 export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze({
@@ -55,4 +55,5 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // app button and the typed `DOMAIN` command. BIM/concept have no command line,
   // so their ribbon/menu entries are the in-profile path to it.
   domainSwitcher: toggleSwitcher,
+  findReplace: openFindReplace,
 });

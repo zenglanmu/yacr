@@ -10,7 +10,6 @@
   justify-content: center;
   padding: 16px;
   background: rgba(var(--shadow-rgb), .42);
-  animation: fade var(--t-fast) both;
 }
 .quick-select {
   display: flex;
@@ -24,7 +23,6 @@
   border-radius: 6px;
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
-  animation: rise var(--t-fast) both;
 }
 .quick-select__head {
   flex: 0 0 auto;

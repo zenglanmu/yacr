@@ -13,6 +13,7 @@ import {
   closeClassicPanel,
   closeClassicXref,
   closePerformanceAnalyzer,
+  closeFindReplace,
   closeQuickCalc,
   closeQuickView,
   closeSqlConsole,
@@ -30,6 +31,7 @@ import { ClassicImagePanel } from './ClassicImagePanel.tsx';
 import { ToolPalettesPanel } from './ToolPalettesPanel.tsx';
 import { PerformanceAnalyzerPanel } from './PerformanceAnalyzerPanel.tsx';
 import { QuickCalcDialog } from './QuickCalcDialog.tsx';
+import { FindReplaceDialog } from './FindReplaceDialog.tsx';
 import { WorkspaceSelector, WorkspaceSettingsDialog } from './WorkspaceSurfaces.tsx';
 import { SqlConsole } from '../sql/SqlConsole.tsx';
 
@@ -54,6 +56,7 @@ export function ChromeSurfaces() {
         />
       ) : null}
       {state.quickCalc ? <QuickCalcDialog onClose={closeQuickCalc} /> : null}
+      {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}
       {state.classicXref ? <ClassicXrefPanel onClose={closeClassicXref} /> : null}
       {state.classicPanel === 'insert' ? (
         <ClassicInsertPanel onClose={closeClassicPanel} onInsert={insertBlock} />

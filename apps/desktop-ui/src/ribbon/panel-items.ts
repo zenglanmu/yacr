@@ -217,6 +217,9 @@ export const ANNOTATE_TEXT_PANEL = panel('text', 'ribbon.panel.text', [
   { id: 'MTEXT', labelKey: 'draw.kind.mtext', icon: 'mtext', command: 'MTEXT', large: true },
   { id: 'SCALETEXT', labelKey: 'draw.kind.scaletext', icon: 'scale', command: 'SCALETEXT' },
   ...ANNOTATE_TEXT_COMMAND_ITEMS,
+  // Find and Replace Text: a chrome-local dialog fed by the existing host FIND
+  // selector (`FIND <needle>` / `FIND <needle> => <replacement>`).
+  { id: 'FIND', labelKey: 'draw.kind.find', icon: 'search', action: SHELL_ACTIONS.findReplace },
   // Extension: the font registry is an annotation dependency, not a reference
   // panel of its own.
   { id: 'FONTS', labelKey: 'resources.fonts', icon: 'font', command: 'FONTS' },

@@ -37,6 +37,7 @@ import { openTraySettings } from '../chrome/surfaces.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
 import { isActionManagerOpenCommand } from '../recorder/recorder.ts';
 import { isOptionsCommand } from '../options/options.ts';
+import { isFindReplaceDialogCommand } from '../search/find-replace.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
 import { isResourcesCommand } from '../references/references.ts';
 import { isFontsCommand } from '../fonts/fonts.ts';
@@ -90,6 +91,7 @@ import type { ClassicPanelKind, QuickViewKind, WorkspaceDialogMode } from '../ch
 /** One selector's destination. `refused` names the panel the layout cannot show. */
 export type LocalSelectorResult =
   | { readonly kind: 'options' }
+  | { readonly kind: 'findReplace' }
   /** Open the domain switcher (`domain: null`) or apply one domain. */
   | { readonly kind: 'domain'; readonly domain: DomainId | null }
   /** A typed `DOMAIN <token>` this build does not know; `token` is verbatim. */
@@ -212,6 +214,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (domain?.kind === 'set') return { kind: 'domain', domain: domain.domain };
   if (domain?.kind === 'unknown') return { kind: 'domainUnknown', token: domain.token };
   if (isOptionsCommand(text)) return { kind: 'options' };
+  if (isFindReplaceDialogCommand(text)) return { kind: 'findReplace' };
   if (isDSettingsCommand(text)) return { kind: 'options' };
   if (isCommandLineCommand(text)) return { kind: 'commandLine', value: true };
   if (isCommandLineHideCommand(text)) return { kind: 'commandLine', value: false };
@@ -301,6 +304,8 @@ export interface LocalSelectorHost {
   readonly clearResult: () => void;
   readonly clearDraft: () => void;
   readonly requestOptions: () => void;
+  /** Open the Find and Replace Text dialog (bare `FIND`, Annotate Text entry). */
+  readonly openFindReplace: () => void;
   readonly openResources: () => void;
   readonly openProperties: () => void;
   /** Open the layers palette and take the keyboard (a repeat `LAYER` re-reads). */
@@ -373,6 +378,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     clearResult,
     clearDraft,
     requestOptions,
+    openFindReplace,
     openResources,
     openProperties,
     openLayers,
@@ -422,6 +428,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     if (fromInput) clearDraft();
     switch (result.kind) {
       case 'options': requestOptions(); break;
+      case 'findReplace': openFindReplace(); break;
       case 'domain': {
         // Bare `DOMAIN` opens the one switcher surface; a token writes the
         // document (when one is open) or previews the profile with no document.
