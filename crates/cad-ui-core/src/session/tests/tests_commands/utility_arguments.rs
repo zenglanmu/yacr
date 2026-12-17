@@ -348,3 +348,34 @@ fn units_typed_lines_write_the_document_unit_and_refuse_bad_arguments() {
     let error = session.command("UNITS parsec 2").unwrap_err();
     assert!(error.contains("units.invalid_argument"), "{error}");
 }
+
+#[test]
+fn units_status_projects_declared_unit_with_length_and_angle_settings() {
+    let session = fresh_session();
+    session.command("UNITS mm 2").expect("declared unit write");
+    session
+        .command("UNITS LENGTH architectural")
+        .expect("length format write");
+    session
+        .command("UNITS ANGLE dms 3")
+        .expect("angle format write");
+    session
+        .command("UNITS ANGLE DIRECTION other 45.5 CW")
+        .expect("direction write");
+    let status = session.snapshot(None, None, 0);
+    let units = status
+        .units
+        .as_ref()
+        .expect("the document units block is projected");
+    assert_eq!(units.length_unit, "mm");
+    assert_eq!(units.length_format, "architectural");
+    assert_eq!(units.length_precision, 2);
+    assert_eq!(units.angle_format, "degrees_minutes_seconds");
+    assert_eq!(units.angle_precision, 3);
+    assert_eq!(units.angle_base_degrees, 45.5);
+    assert!(units.angle_clockwise);
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["units"]["lengthUnit"], "mm");
+    assert_eq!(value["units"]["lengthFormat"], "architectural");
+    assert_eq!(value["units"]["angleBaseDegrees"], 45.5);
+}

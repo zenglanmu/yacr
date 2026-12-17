@@ -385,8 +385,9 @@ pub struct CadStatus {
     ///
     /// Additive optional block: no document and older hosts omit it, and the
     /// readouts then keep their legacy fixed format. When present it is the
-    /// document header's own values (`length_format`/`length_precision`,
-    /// angle format/precision/base/direction), never a UI-side default.
+    /// document header's own values (declared `length_unit`, `length_format`/
+    /// `length_precision`, angle format/precision/base/direction), never a
+    /// UI-side default.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub units: Option<CadUnits>,
     /// The document's stored summary metadata (`DWGPROPS` title/author/… plus

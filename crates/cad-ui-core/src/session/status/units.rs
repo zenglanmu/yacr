@@ -1,16 +1,17 @@
 //! The document's `UNITS` display settings on the status wire
 //! (`cad_status.units`).
 //!
-//! One additive, optional block carries exactly what the React readouts need to
-//! format a coordinate or a measured value: the linear format and precision,
-//! the angular format and precision, and the base-angle/rotation direction. It
-//! is projected verbatim from the document header (`cad_db::UnitsDisplay` plus
-//! the document's `UnitContext::decimal_places`); the wire never invents or
-//! re-derives a setting. `None` means "no document", and an older host simply
-//! omits the key — the readouts then keep their legacy fixed format.
+//! One additive, optional block carries exactly what the React readouts and the
+//! Drawing Units dialog need: the declared drawing unit, the linear format and
+//! precision, the angular format and precision, and the base-angle/rotation
+//! direction. It is projected verbatim from the document header
+//! (`cad_db::UnitsDisplay` plus the document's `UnitContext`); the wire never
+//! invents or re-derives a setting. `None` means "no document", and an older
+//! host simply omits the key (or the additive `lengthUnit` key) — the readouts
+//! then keep their legacy fixed format.
 //!
-//! `$INSUNITS` insertion scaling and the host Units dialog are deliberately not
-//! part of this block: they are declared global gaps, not readout settings.
+//! `$INSUNITS` insertion scaling is deliberately not part of this block: it is a
+//! declared global gap, not a header setting this build stores.
 
 use serde::Serialize;
 
@@ -18,6 +19,8 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadUnits {
+    /// Declared drawing unit: `drawing` | `mm` | `cm` | `m` | `in` | `ft`.
+    pub length_unit: String,
     /// `scientific` | `decimal` | `engineering` | `architectural` | `fractional`.
     pub length_format: String,
     /// Linear decimal places (`UnitContext::decimal_places`, `0..=8`).
@@ -37,6 +40,7 @@ impl CadUnits {
     /// Project the stored document values onto the wire block.
     pub fn from_parts(units: &cad_domain::UnitContext, display: &cad_db::UnitsDisplay) -> Self {
         CadUnits {
+            length_unit: cad_domain::ymodel::header::unit_token(&units.display).to_string(),
             length_format: display.length_format.as_token().to_string(),
             length_precision: units.decimal_places,
             angle_format: display.angle_format.as_token().to_string(),
@@ -63,6 +67,7 @@ mod tests {
             angle_clockwise: true,
         };
         let block = CadUnits::from_parts(&units, &display);
+        assert_eq!(block.length_unit, "m");
         assert_eq!(block.length_format, "architectural");
         assert_eq!(block.length_precision, units.decimal_places);
         assert_eq!(block.angle_format, "surveyors_units");

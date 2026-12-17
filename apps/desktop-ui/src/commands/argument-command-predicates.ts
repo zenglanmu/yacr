@@ -456,3 +456,64 @@ function splitScaleTokens(text: string): string[] | null {
   if (started || current.length > 0) parts.push(current);
   return parts;
 }
+
+/**
+ * `UNITS`/`-UNITS` typed grammar: `<unit> <precision>`,
+ * `LENGTH <format>`, `ANGLE <format> <precision>` and
+ * `ANGLE DIRECTION <east|north|west|south|other> [<degrees>] [CW|CCW]`.
+ * Mirrors the host parser's tokens; the host remains the write authority.
+ */
+export function isUnitsArgument(argument: string): boolean {
+  const tokens = argument.trim().split(/\s+/).filter(part => part.length > 0);
+  if (tokens.length === 0) return false;
+  const first = tokens[0].toLowerCase();
+  if (first === 'length') {
+    return tokens.length === 2
+      && ['scientific', 'decimal', 'engineering', 'architectural', 'fractional']
+        .includes(tokens[1].toLowerCase());
+  }
+  if (first === 'angle') return isUnitsAngleArgument(tokens.slice(1));
+  const unit = [
+    'drawing', 'unitless', 'mm', 'millimeter', 'millimetre', 'cm', 'centimeter',
+    'centimetre', 'm', 'meter', 'metre', 'in', 'inch', 'ft', 'foot', 'feet',
+  ].includes(first);
+  return unit && tokens.length === 2 && /^\d+$/.test(tokens[1]) && Number(tokens[1]) <= 8;
+}
+
+function isUnitsAngleArgument(tokens: string[]): boolean {
+  if ((tokens[0] ?? '').toLowerCase() === 'direction') {
+    const rest = tokens.slice(1);
+    const preset = (rest[0] ?? '').toLowerCase();
+    let base: number | null;
+    if (preset === 'east') base = 0;
+    else if (preset === 'north') base = 90;
+    else if (preset === 'west') base = 180;
+    else if (preset === 'south') base = 270;
+    else if (preset === 'other') base = null;
+    else return false;
+    let clockwise: boolean | null = null;
+    for (const token of rest.slice(1)) {
+      const word = token.toLowerCase();
+      if (word === 'cw' || word === 'clockwise') {
+        if (clockwise !== null) return false;
+        clockwise = true;
+      } else if (word === 'ccw' || word === 'counterclockwise' || word === 'counter-clockwise') {
+        if (clockwise !== null) return false;
+        clockwise = false;
+      } else if (base === null && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(token)) {
+        const value = Number(token);
+        if (!Number.isFinite(value)) return false;
+        base = value;
+      } else {
+        return false;
+      }
+    }
+    return base !== null;
+  }
+  if (tokens.length !== 2) return false;
+  const format = [
+    'decimal_degrees', 'decimal', 'degrees', 'degrees_minutes_seconds', 'dms',
+    'gradians', 'grad', 'radians', 'rad', 'surveyors_units', 'surveyor',
+  ].includes(tokens[0].toLowerCase());
+  return format && /^\d+$/.test(tokens[1]) && Number(tokens[1]) <= 8;
+}

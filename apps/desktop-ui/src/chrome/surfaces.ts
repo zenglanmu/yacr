@@ -54,6 +54,8 @@ export interface ChromeSurfaceState {
   readonly scaleList: boolean;
   /** The Multiline Style dialog (bare MLSTYLE). */
   readonly multilineStyle: boolean;
+  /** The Drawing Units dialog (bare UNITS). */
+  readonly unitsDialog: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -99,6 +101,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   ucsManager: false,
   scaleList: false,
   multilineStyle: false,
+  unitsDialog: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -294,6 +297,17 @@ export function openMultilineStyleDialog(): void {
 export function closeMultilineStyleDialog(): void {
   if (!state.multilineStyle) return;
   publish({ ...state, multilineStyle: false });
+}
+
+/** Open the Drawing Units dialog, closing other chrome floats. */
+export function openUnitsDialog(): void {
+  publish({ ...CLOSED, unitsDialog: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Drawing Units dialog; already closed is a success. */
+export function closeUnitsDialog(): void {
+  if (!state.unitsDialog) return;
+  publish({ ...state, unitsDialog: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

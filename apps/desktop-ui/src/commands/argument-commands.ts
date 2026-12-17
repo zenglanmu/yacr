@@ -42,7 +42,8 @@ import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
   isGroupEditArgument, isGroupNameArgument, isImageAdjustArgument, isMaterialArgument,
   isOneName, isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument,
-  isScaleListArgument, isTableEditArgument, isTextStyleArgument, parsePageSetupArgument,
+  isScaleListArgument, isTableEditArgument, isTextStyleArgument, isUnitsArgument,
+  parsePageSetupArgument,
 } from './argument-command-predicates.ts';
 
 /** The parser for the one typed-argument form a selector accepts. */
@@ -228,6 +229,14 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   }),
   '-SCALELISTEDIT': Object.freeze({
     parse: isScaleListArgument,
+  }),
+  // Drawing units: the bare selector opens the chrome dialog; both spellings
+  // share the typed unit/length/angle/direction grammar.
+  UNITS: Object.freeze({
+    parse: isUnitsArgument,
+  }),
+  '-UNITS': Object.freeze({
+    parse: isUnitsArgument,
   }),
   DIMTEDIT: Object.freeze({
     parse: isDimTextEditArgument,

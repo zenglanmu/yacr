@@ -3,10 +3,11 @@
 //! `UNITS` reports the live document units and Units-dialog settings, and its
 //! typed forms write the representable subset: the declared unit + linear
 //! precision (`cad_domain::UnitContext`) and the document-level length/angle
-//! formats, base angle and clockwise direction (`cad_db::UnitsDisplay`). This
-//! build has no Units *dialog* (a host/UI decision) and reads only settings it
-//! really stores — the remaining display-consumption and `$INSUNITS` gaps are
-//! named in the report instead of being invented.
+//! formats, base angle and clockwise direction (`cad_db::UnitsDisplay`). The
+//! React chrome opens its Units dialog from the bare selector and sends these
+//! same typed commands; this host handler owns only the stored settings, and the
+//! remaining `$INSUNITS` insertion-scaling gap is named in the report instead
+//! of being invented.
 //!
 //! `TXTEXP` is a real 2D edit: it explodes the selected `TEXT`/`MTEXT` into font
 //! outline `LWPOLYLINE`s through the same font engine the display uses, in one
@@ -361,8 +362,8 @@ fn units_display_angle_line(name: &str, display: &cad_db::UnitsDisplay) -> Strin
 fn units_display_summary(name: &str, display: &cad_db::UnitsDisplay, revision: u64) -> String {
     format!(
         "{name}: stored length format {}, angle format {} with {} decimal place(s), base angle \
-         {}° and {} positive angles (revision {revision}); the Units dialog itself is a host UI \
-         and this command wrote the settings directly",
+         {}° and {} positive angles (revision {revision}); the chrome Units dialog selects this \
+         same typed command, which wrote the settings directly",
         display.length_format.as_token(),
         display.angle_format.as_token(),
         display.angle_precision,
@@ -377,9 +378,10 @@ fn units_gap(name: &str) -> Diagnostic {
         "units.not_implemented",
         format!(
             "{name}: the status-bar coordinate, command-log and measurement readouts use the \
-             stored length/angle formats and precisions; the Units dialog itself is a host UI (no \
-             dialog is implemented), and `$INSUNITS` insertion scaling (rescaling an inserted \
-             drawing by its source/target units) is NOT MODELED by this build"
+             stored length/angle formats and precisions; the desktop chrome opens the Units dialog \
+             from bare UNITS and writes through these same typed forms, and `$INSUNITS` insertion \
+             scaling (rescaling an inserted drawing by its source/target units) is NOT MODELED by \
+             this build"
         ),
     )
 }

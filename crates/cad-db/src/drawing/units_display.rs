@@ -20,10 +20,11 @@
 //! status-bar coordinate, the command-window echo/log and the measurement
 //! diagnostics all format through [`UnitsDisplay::format_length`] /
 //! [`UnitsDisplay::format_angle`] (the React readouts receive the same values on
-//! `cad_status.units` and use one mirrored helper). AutoCAD's `$INSUNITS`
-//! insertion scaling (`INSERT` across drawings) and the host Units dialog are
-//! not modelled here and are named by the command's report instead of being
-//! silently implied.
+//! `cad_status.units` and use one mirrored helper). The desktop chrome opens its
+//! Units dialog from bare `UNITS` and writes through the typed command forms.
+//! AutoCAD's `$INSUNITS` insertion scaling (`INSERT` across drawings) is not
+//! modelled here and is named by the command's report instead of being silently
+//! implied.
 
 use cad_domain::*;
 

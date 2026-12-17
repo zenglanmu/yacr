@@ -2321,3 +2321,59 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 元素表、caps/joins、线型与 DWG 样式记录，对话框不伪造这些控件；截图为合成 DOM 事件经真实
 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
 与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 55. 第五十三轮（2026-12-18）：Drawing Units（UNITS）对话框
+
+- **AutoCAD 风格图形单位对话框（裸 `UNITS`）**：
+  - 新增纯模型 `cad/units-dialog.ts`：裸 `UNITS` 为对话框选择器；`-UNITS`、`UNITS <unit>
+    <precision>`、`UNITS LENGTH …`、`UNITS ANGLE …`、`UNITS ANGLE DIRECTION …` 保持真实参数
+    命令。`unitsDraft` 从真实 `cad_status.units` 生成草稿；`unitsDialogPlan` 只把变更字段转换为
+    稳定顺序的真实命令（`UNITS cm 2` → `UNITS LENGTH architectural` → `UNITS ANGLE dms 3` →
+    `UNITS ANGLE DIRECTION other 45.5 CW`），无变更时不发命令；本地校验精度 0..8、Other 基准角
+    有限小数、旧宿主缺 `lengthUnit` 时修改精度前必须选择单位。
+  - 新增 `components/UnitsDialog.tsx` + `units-dialog.css`：Length 卡（图形单位、类型、精度）与
+    Angle 卡（类型、精度、基准方向 + Other 角度、顺时针为正），`Reset` + `Apply` 与页脚 `Close`；
+    `$INSUNITS` 插入缩放未建模、表头修订无撤销步均在提示中明示，不伪造未建模字段。
+  - **补齐真实命令准入缺口**：`ARGUMENT_COMMANDS` 之前没有 `UNITS`/`-UNITS`，键入式
+    `UNITS LENGTH/ANGLE/…` 在 chrome 准入会被拒绝；新增
+    `argument-command-predicates.ts::isUnitsArgument` 镜像宿主语法并注册两拼写，更新 3 个
+    `ARGUMENT_COMMANDS` 键序快照测试。`chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、
+    `ChromeSurfaces.tsx` 接线；修正过期的 `draw.kind.units(.hint)` / `draw.kind.dashunits(.hint)`
+    （旧文案仍称只读报告、4 位小数固定、对话框未实现）；中英新增 `units_dialog.*`，共
+    **5214 keys**。
+- **宿主投影与诊断**：`CadUnits` 新增可选 `length_unit`（`cad_status.units.lengthUnit`，从
+  `UnitContext.display` 的 `unit_token` 投影）；前端 `units-format.ts` 将 `lengthUnit` 设为
+  可选严格校验字段以兼容旧宿主。更新 `app_extended_w9_reports.rs` 的模块/诊断文案（不再称
+  “Units dialog 未实现”，保留 `$INSUNITS` NOT MODELED 边界）与 `units_display.rs` /
+  `units.rs` 注释。新增 Rust 投影测试
+  `utility_arguments::units_status_projects_declared_unit_with_length_and_angle_settings` 与
+  `test/units-dialog.test.ts`（6 项，含本地语法/admission 镜像）。
+- **实机证据**：
+  - `units-dialog-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸
+    `UNITS` 打开对话框；初始显示 `mm / decimal / 3 / decimal_degrees / 0 / east / 0 / CCW`；
+    选择 `cm / architectural / 2`、`dms / 3`、`other 45.5` 并勾选顺时针后 Apply，四项设置
+    全部写入并由 `cad_status` 读回。
+  - `units-dialog-execution.json`：`initial.lengthUnit="mm"`、`initial.lengthPrecision=3` →
+    `after={lengthUnit:"cm",lengthFormat:"architectural",lengthPrecision:2,
+    angleFormat:"degrees_minutes_seconds",anglePrecision:3,angleBaseDegrees:45.5,
+    angleClockwise:true}`，`form` 与最终状态一致，`error=null`。
+
+### 第五十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2819 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1133 passed / 1 ignored** |
+| `cargo test -p cad-app --lib units_ --locked` | exit 0；**7 passed / 0 failed** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Drawing Units 对话框 Apply 四项写入（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5214 keys**）/ `check-file-size.py`（5719 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：`$INSUNITS` 插入缩放（按源/目标单位缩放已插入图形）**NOT MODELED**；表头写入每字段
+一个修订且无撤销步；对话框不提供 AutoCAD 的“方向”弹出罗盘与示例预览；截图为合成 DOM 事件经
+真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理
+输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

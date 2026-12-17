@@ -10,6 +10,8 @@
 // `$INSUNITS` insertion scaling and the host Units dialog are not modelled; this
 // module formats the values the document already carries, it never rescales one.
 
+export type LengthUnitToken = 'drawing' | 'mm' | 'cm' | 'm' | 'in' | 'ft';
+
 export type LengthFormatToken =
   | 'scientific'
   | 'decimal'
@@ -26,6 +28,8 @@ export type AngleFormatToken =
 
 /** The stored `cad_status.units` block: exactly the document header values. */
 export interface CadUnits {
+  /** Declared drawing unit; absent on an older host (never invented). */
+  readonly lengthUnit?: LengthUnitToken;
   readonly lengthFormat: LengthFormatToken;
   readonly lengthPrecision: number;
   readonly angleFormat: AngleFormatToken;
@@ -43,6 +47,15 @@ export interface UnitsFormat {
   readonly angleBaseDegrees: number;
   readonly angleClockwise: boolean;
 }
+
+const LENGTH_UNITS: readonly LengthUnitToken[] = Object.freeze([
+  'drawing',
+  'mm',
+  'cm',
+  'm',
+  'in',
+  'ft',
+]);
 
 const LENGTH_FORMATS: readonly LengthFormatToken[] = Object.freeze([
   'scientific',
@@ -101,6 +114,9 @@ export function parseCadUnits(value: unknown): CadUnits | null {
   if (!isToken(lengthFormat, LENGTH_FORMATS) || !isToken(angleFormat, ANGLE_FORMATS)) {
     throw Error('CAD_STATUS_INVALID');
   }
+  if (record.lengthUnit !== undefined && !isToken(record.lengthUnit, LENGTH_UNITS)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   if (!isPrecision(record.lengthPrecision) || !isPrecision(record.anglePrecision)) {
     throw Error('CAD_STATUS_INVALID');
   }
@@ -111,6 +127,7 @@ export function parseCadUnits(value: unknown): CadUnits | null {
     throw Error('CAD_STATUS_INVALID');
   }
   return {
+    ...(record.lengthUnit === undefined ? {} : { lengthUnit: record.lengthUnit as LengthUnitToken }),
     lengthFormat,
     lengthPrecision: record.lengthPrecision,
     angleFormat,
