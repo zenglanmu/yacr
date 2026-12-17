@@ -4721,5 +4721,7 @@
   "agent.mcp.copy_prompt": "Copy setup prompt",
   "agent.mcp.copied": "Setup prompt copied to clipboard.",
   "agent.mcp.copied_short": "Copied",
-  "agent.mcp.copy_failed": "Could not copy automatically. The prompt is selected below; copy it manually."
+  "agent.mcp.copy_failed": "Could not copy automatically. The prompt is selected below; copy it manually.",
+  "ribbon.contextual.text": "Text Editor",
+  "ribbon.panel.contextual_text": "Text Edit"
 }

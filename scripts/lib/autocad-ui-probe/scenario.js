@@ -204,6 +204,11 @@
         color: probeRow ? probeRow.color : null
       });
 
+      // Close the palette so the remaining checks (and final frame) show the
+      // ribbon/workspace without the floating window covering the left side.
+      var layerClose = document.querySelector('.layers .palette__head .ui-icon-button');
+      if (layerClose) { pointerClick(layerClose, 'layers close'); await sleep(300); }
+
       stage('qat-menu');
       // 5. QAT customize menu toggles the command line off and back on.
       var qatTrigger = document.querySelector('.qat-customize__trigger');
@@ -299,6 +304,28 @@
       var faceMoved = !!viewAfterHome && !!viewAfterFace
         && JSON.stringify(viewAfterHome.eye) !== JSON.stringify(viewAfterFace.eye);
       record('viewcube-face-click-snaps-standard-view', faceMoved, { afterFace: viewAfterFace });
+
+      // 8. Contextual Text Editor tab: erase the lines, create one TEXT, select it.
+      stage('contextual-text-tab');
+      await typeLine('SELECTALL', 350);
+      await typeLine('ERASE', 450);
+      await typeLine('TEXT', 500);
+      var surface = document.querySelector('.native-input');
+      pointerClick(surface, 'native surface point for TEXT');
+      await sleep(450);
+      await typeLine('HELLO', 650);
+      await typeLine('SELECTALL', 500);
+      await sleep(500);
+      var contextualTab = document.querySelector('.ribbon-tab.is-contextual');
+      var contextualPanel = document.querySelector('.ribbon-panel[aria-label="文字编辑"]')
+        || document.querySelector('.ribbon-panel[aria-label="Text Edit"]');
+      var contextualText = contextualTab ? contextualTab.textContent : null;
+      record('contextual-text-tab-appears-on-text-selection', !!contextualTab && !!contextualPanel, {
+        tab: !!contextualTab,
+        label: contextualText,
+        panel: !!contextualPanel,
+        selection: (await status()).selection ? (await status()).selection.count : null
+      });
 
       box.stage = 'done';
       box.done = true;

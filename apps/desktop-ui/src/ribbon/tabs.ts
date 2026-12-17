@@ -150,8 +150,8 @@ export const RIBBON_TABS: readonly RibbonTab[] = Object.freeze<RibbonTab[]>([
 ]);
 
 /** The tab with `id`, or Home for an unknown/absent id. */
-export function ribbonTab(id: string): RibbonTab {
-  return RIBBON_TABS.find(tab => tab.id === id) ?? RIBBON_TABS[1];
+export function ribbonTab(id: string, tabs: readonly RibbonTab[] = RIBBON_TABS): RibbonTab {
+  return tabs.find(tab => tab.id === id) ?? tabs[1] ?? RIBBON_TABS[1];
 }
 
 /** All command ids referenced by the ribbon (used to keep the catalog honest). */

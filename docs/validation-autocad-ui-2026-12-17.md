@@ -255,3 +255,35 @@
 
 边界：未取得许可 AutoCAD 参考截图逐像素 diff；`autocad-ui-probe` 为可复现的合成 DOM
 指针/键盘事件（非 OS 设备）；其它载体 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 7. 第五轮（同日）：Ribbon 上下文选项卡（文字编辑器）
+
+- **功能**：新增 `apps/desktop-ui/src/ribbon/contextual-text.ts`，实现 AutoCAD 风格的
+  选区上下文选项卡 **文字编辑器 / Text Editor**：
+  - 仅当宿主 `cad_status.selection` 非空且 `type` 行是单值未混合的文本族
+    （`AcDbText` / `AcDbMText` / `AcDbMultiLeader`，大小写不敏感）时出现；混合/未知/空
+    选区不猜测。
+  - 追加在永久 `RIBBON_TABS` 尾部（不破坏 AutoCAD 结构 fixture）；出现时自动切到该选项卡，
+    选区结束/类型变化时回到之前的永久选项卡，用户在上下文选项卡可见时手动切换不强制拉回。
+  - 面板“文字编辑 / Text Edit”：`TEXTEDIT`（大按钮）、`SCALETEXT`、`TEXTFIT`、
+    `JUSTIFYTEXT`、`TEXTALIGN`、`TEXTMASK`、`TEXTUNMASK`；面板“属性 / Properties”：
+    `PROPERTIES`（大按钮）、`TEXTTOFRONT`。全部是真实 host 命令/共享 shell action，无
+    占位按钮；折叠菜单栏（`RibbonMenuBar`）接收同一 `tabs` 列表。
+  - `RibbonTab` 既有 `contextual` 标记用于 `.ribbon-tab.is-contextual` 样式（`--ok` 顶部
+    强调条，active 时 `--ok` 下边线）；新增 i18n 键 `ribbon.contextual.text`、
+    `ribbon.panel.contextual_text`（中英各 2 键）。
+- **探针扩展**：`scripts/lib/autocad-ui-probe/scenario.js` 增加第 8 阶段：`SELECTALL` →
+  `ERASE` → `TEXT`（合成指针点击画布点 + 命令文本 `HELLO`）→ `SELECTALL`，验证
+  `.ribbon-tab.is-contextual` 与“文字编辑/Text Edit”面板出现；同时关闭图层面板使最终
+  截图显示干净的上下文选项卡。探针现在 **15 项检查**，暗/浅主题均 **15/15 PASS**；
+  结果 JSON 与截图更新到 `ui-probe-result-{dark,light}.json`、
+  `contextual-text-tab-{dark,light}.png`。
+- **验证**：`(cd apps/desktop-ui && npm test)` **2680 passed / 0 failed**；
+  `autocad-ui-probe` 暗/浅 **15/15 PASS**；`npm run build` / `cargo build` OK；
+  `check-i18n.py`（4725 keys）、`check-file-size.py`（5613 files）、`check-file-naming.py`、
+  `check-architecture.py`、`check-command-docs.py`、`test-capture-full.py`、
+  `git diff --check`、`node --check` 全部通过；新增 `test/contextual-ribbon.test.ts` 4 项。
+- **边界**：上下文选项卡检测为满足 `type` 行文本族的选区；混合选区中的单个文字对象不会
+  触发（与当前宿主选区投影一致），未实现更复杂的 AutoCAD 多上下文选项卡（如表格/标注/
+  多重引线专属选项卡）；探针仍为合成 DOM 事件，不是 OS 设备输入；其它载体运行时
+  **NOT VERIFIED**。

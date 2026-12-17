@@ -440,6 +440,15 @@ button, input, select { font: inherit; color: inherit; }
 }
 .ribbon-tab.is-accent { color: var(--accent-text); }
 .ribbon-tab.is-accent.is-active { color: var(--text); }
+/* Selection-time contextual tab (AutoCAD's Text Editor): a quiet top accent in
+   the shared success token so it reads as contextual without competing with the
+   active-tab underline. It disappears with the selection. */
+.ribbon-tab.is-contextual { color: var(--ok); box-shadow: inset 0 2px 0 var(--ok); }
+.ribbon-tab.is-contextual:hover { color: var(--text); }
+.ribbon-tab.is-contextual.is-active {
+  background: var(--chrome); color: var(--text);
+  border-bottom-color: var(--ok);
+}
 .ribbon__tabs-spacer { flex: 1 1 auto; }
 
 /* Collapsed ribbon: the same 26px row as the tab strip, rendered as a menu bar.

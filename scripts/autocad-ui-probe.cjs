@@ -32,7 +32,7 @@ function parseArgs(argv) {
     out: path.join(os.tmpdir(), 'yacr-autocad-ui-probe'),
     fixture: path.join(ROOT, 'fixtures', 'dwg', 'synthetic-four-lines.dwg'),
     theme: 'dark',
-    at: 16,
+    at: 22,
     timeout: 80,
     waylandDisplay: process.env.WAYLAND_DISPLAY || 'wayland-0',
     xdgRuntimeDir: process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}`,
@@ -101,7 +101,7 @@ function main() {
     XDG_CONFIG_HOME: configHome,
     YACR_PROBE_CAD_SCRIPT_FILE: SCENARIO,
     YACR_PROBE_CAD_SCRIPT_AT: '4',
-    YACR_PROBE_CAD_SCRIPT_READBACK: '10',
+    YACR_PROBE_CAD_SCRIPT_READBACK: '16',
   };
   delete env.GDK_BACKEND;
   delete env.DISPLAY;
@@ -147,6 +147,10 @@ function main() {
   }
   if (payload.error) {
     console.error(`autocad-ui-probe: scenario error: ${payload.error}`);
+    process.exit(1);
+  }
+  if (payload.done !== true) {
+    console.error(`autocad-ui-probe: scenario did not finish (stage=${payload.stage ?? 'unknown'}); refusing a partial pass`);
     process.exit(1);
   }
   const checks = Array.isArray(payload.checks) ? payload.checks : [];

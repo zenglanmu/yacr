@@ -4721,5 +4721,7 @@
   "agent.mcp.copy_prompt": "复制配置提示",
   "agent.mcp.copied": "配置提示已复制到剪贴板。",
   "agent.mcp.copied_short": "已复制",
-  "agent.mcp.copy_failed": "无法自动复制。下方文本已选中，请手动复制。"
+  "agent.mcp.copy_failed": "无法自动复制。下方文本已选中，请手动复制。",
+  "ribbon.contextual.text": "文字编辑器",
+  "ribbon.panel.contextual_text": "文字编辑"
 }

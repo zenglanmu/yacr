@@ -23,7 +23,7 @@
 // the collapsed row is a real menu bar instead of a tab strip pointing at empty
 // space. The row height is one shared token (`--ribbon-bar-h`), which is what
 // keeps the host's CAD partition rect identical in both states.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { IconButton, RibbonButton } from './primitives.tsx';
@@ -33,6 +33,11 @@ import type { ShellValue } from '../context.ts';
 import type { RibbonItem, RibbonPanel } from '../ribbon/ribbon-model.ts';
 import type { Translator } from '../i18n.ts';
 import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitle, RIBBON_TABS, ribbonTab, tabLabel } from '../ribbon/ribbon-model.ts';
+import {
+  CONTEXTUAL_TEXT_TAB,
+  CONTEXTUAL_TEXT_TAB_ID,
+  contextualTextTab,
+} from '../ribbon/contextual-text.ts';
 import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
 import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
@@ -405,7 +410,31 @@ export function Ribbon() {
   // without any `:has()` on the region.
   const [menubarOpen, setMenubarOpen] = useState(false);
   const panelsRef = useRef<HTMLDivElement | null>(null);
-  const tab = ribbonTab(shell.ribbonTab);
+  const contextual = contextualTextTab(shell.status?.selection) !== null;
+  const tabs = useMemo(
+    () => (contextual ? [...RIBBON_TABS, CONTEXTUAL_TEXT_TAB] : RIBBON_TABS),
+    [contextual],
+  );
+  const tab = ribbonTab(shell.ribbonTab, tabs);
+  const wasContextual = useRef(false);
+  const lastPermanentTab = useRef('home');
+  // Remember the permanent tab the reader was on so the contextual tab can
+  // hand the strip back when the text selection ends. A manual tab switch while
+  // the contextual tab is visible is left alone (AutoCAD lets you leave it).
+  useEffect(() => {
+    if (shell.ribbonTab !== CONTEXTUAL_TEXT_TAB_ID) lastPermanentTab.current = shell.ribbonTab;
+  }, [shell.ribbonTab]);
+  // Selection-time contextual tab: appear with a text selection, select itself
+  // once, and fall back to the previous permanent tab when the selection ends.
+  useEffect(() => {
+    if (contextual && !wasContextual.current && shell.ribbonTab !== CONTEXTUAL_TEXT_TAB_ID) {
+      shell.setRibbonTab(CONTEXTUAL_TEXT_TAB_ID);
+    } else if (!contextual && wasContextual.current && shell.ribbonTab === CONTEXTUAL_TEXT_TAB_ID) {
+      const previous = lastPermanentTab.current;
+      shell.setRibbonTab(previous === CONTEXTUAL_TEXT_TAB_ID ? 'home' : previous);
+    }
+    wasContextual.current = contextual;
+  }, [contextual, shell.ribbonTab, shell.setRibbonTab]);
   // A tab switch or a language switch renders different panel widths, so both
   // re-measure (and re-home) the strip.
   const overflow = useRibbonOverflow(panelsRef, `${shell.ribbonTab}/${locale}`);
@@ -437,16 +466,21 @@ export function Ribbon() {
       menubarOpen ? 'is-menu-open' : '',
     ].filter(Boolean).join(' ')}>
       {shell.ribbonCollapsed ? (
-        <RibbonMenuBar onMenuOpenChange={setMenubarOpen} />
+        <RibbonMenuBar tabs={tabs} onMenuOpenChange={setMenubarOpen} />
       ) : (
         <div className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
-          {RIBBON_TABS.map(entry => (
+          {tabs.map(entry => (
             <button
               key={entry.id}
               type="button"
               role="tab"
               aria-selected={entry.id === shell.ribbonTab}
-              className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.id === shell.ribbonTab ? 'is-active' : ''].filter(Boolean).join(' ')}
+              className={[
+                'ribbon-tab',
+                entry.accent ? 'is-accent' : '',
+                entry.contextual ? 'is-contextual' : '',
+                entry.id === shell.ribbonTab ? 'is-active' : '',
+              ].filter(Boolean).join(' ')}
               onClick={() => { setOpenMenu(null); shell.setRibbonTab(entry.id); }}
             >
               {tabLabel(t, entry)}
