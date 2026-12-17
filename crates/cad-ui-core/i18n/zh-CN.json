@@ -4743,5 +4743,12 @@
   "layers.states.restored": "已恢复图层状态 {name}。",
   "layers.states.deleted": "已删除图层状态 {name}。",
   "layers.states.col_layers": "图层数",
-  "layers.states.busy": "处理中…"
+  "layers.states.busy": "处理中…",
+  "layers.filter.label": "图层过滤器",
+  "layers.filter.all": "全部图层",
+  "layers.filter.on": "打开的图层",
+  "layers.filter.off": "关闭的图层",
+  "layers.filter.frozen": "冻结的图层",
+  "layers.filter.locked": "锁定的图层",
+  "layers.filter.overridden": "临时覆盖"
 }

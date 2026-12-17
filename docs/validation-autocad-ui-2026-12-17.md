@@ -339,3 +339,50 @@
 
 边界：命名图层状态仍是**会话内**存储（无 DWG 命名层状态表、无 `.las` 文件），对话框/探针
 明确展示此边界；探针仍是合成 DOM 事件，非 OS 设备输入；其它载体运行时 **NOT VERIFIED**。
+
+## 9. 第七轮（同日）：图层状态过滤器与真实 OS 级输入探针（Xvfb + X11 XTEST）
+
+- **图层状态过滤器**：新增 `layers/layer-filter.ts`（`all` / `on` / `off` / `frozen` /
+  `locked` / `overridden`，按宿主存储的 `off`/`frozen`/`locked`/`overridden` 字段过滤，
+  未知过滤值回退全部、不修改输入数组）；图层特性管理器工具栏新增真实 `<select>` 过滤器
+  （`.layers__filter-select`，图标 + 无障碍标签），应用顺序为搜索 → 状态过滤 → 排序；
+  中英各新增 7 keys（共 4752）。实机截图 `layer-filter-locked-dark.png`：在 6 行图层表中
+  选择“锁定的图层”后仅显示 DIMS 行。
+- **真实缺陷修复（OS 探针发现）**：`LayerStatesDialog` 在首次 `cad_layer_states` 读取
+  未完成时禁用名称输入，但原挂载 `useEffect` 立即调用 `focus()`，对 disabled 输入无效；
+  真实指针/键盘探针发现打开对话框后键入落回触发按钮。现改为 loading 结束后聚焦一次
+  （`initialFocusDone` ref，后续动作不抢焦点），并补契约断言。
+- **可重复真实 OS 级输入探针**：新增 `scripts/autocad-ui-os-probe.cjs` +
+  `scripts/lib/autocad-ui-os-probe/{geometry,scenario}.js`：
+  - 脚本自行启动私有 `Xvfb` 1600×1000（X11 `native-below` 宿主，`GDK_BACKEND=x11`），
+    用 `xdotool` 经 **X11 XTEST 注入真实 OS 级指针与键盘事件**（不是 DOM 合成事件）；
+    先在相同布局上做一次 DOM 几何发现，再用真实事件驱动下列流程：
+    * 真实鼠标点击命令输入框 + 真实键盘输入 `-LAYER NEW OSA,OSB`、`LAYER` 打开图层特性管理器；
+    * 真实鼠标点击 OSA 状态单元格设为当前层；
+    * 真实鼠标点击“图层状态管理器”+ 键盘输入 `OS STATE` 回车保存、Esc 关闭；
+    * 真实鼠标点击层 0、重新打开图层状态管理器、键盘 Tab×2 + Enter 恢复、Esc 关闭；
+    * 真实鼠标打开 QAT 自定义菜单 + 键盘 Down/Down/Enter 关闭再恢复命令行；
+    * 真实鼠标点击 InfoCenter + 键盘输入 `FIT` 回车执行。
+  - 页面脚本仅监听真实送达的 DOM 事件并读回宿主 `cad_layers` / `cad_layer_states` /
+    `cad_status`；断言真实 pointer/keyboard 事件计数、图层创建、活动层 `0 → OSA → 0 → OSA`
+    时间线、`OS STATE` 保存、命令行恢复、`FIT` 日志。
+  - **实测**：`--theme dark` 与 `--theme light` 均 **7/7 checks passed**；结果 JSON
+    `docs/evidence/autocad-ui-2026-12-17/os-probe-result-{dark,light}.json`。
+- **边界（诚实）**：该探针是 **Xvfb 虚拟显示 + X11 XTEST** 的真实 OS 输入路径，不是物理
+  USB/PS2 设备，也不是 Wayland 合成器输入（本会话中 Wayland 下 ydotoold 可注入 uinput 事件
+  但无法确认目标窗口焦点，未作为验收）；真实物理键鼠、Wayland 原生输入与
+  Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+### 第七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` | exit 0；**7/7 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme light` | exit 0；**7/7 checks passed** |
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2690 passed / 0 failed**（含 `layer-filter.test.ts`） |
+| `(cd apps/desktop-ui && npx tsc --noEmit)` / `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `python3 scripts/check-i18n.py` | exit 0；**4752 keys, 2 catalogs** |
+| `check-file-size.py`（5622 files）/ `check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `test-capture-full.py` / `git diff --check` / `node --check`（4 脚本） | 全部通过 |
+
+边界：图层过滤器只过滤本地视图、不写宿主；OS 探针为 Xvfb + X11 XTEST 虚拟显示输入
+（非物理设备/Wayland）；未与许可 AutoCAD 截图逐像素 diff；其它载体运行时仍 **NOT VERIFIED**。

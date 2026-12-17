@@ -246,7 +246,8 @@ test('the palette portals the shared ContextMenu and wires the row context-menu 
 test('the header band renders buttons and the sorting helper stays local and pure', async () => {
   const palette = await readModule('components/LayersPalette.tsx');
   const sort = await readModule('layers/layer-sort.ts');
-  assert.ok(palette.includes('sortLayers(filteredRows, sort)'));
+  assert.ok(palette.includes("filterLayersByState(filteredRows, stateFilter)"), 'the state filter runs on the search result');
+  assert.ok(palette.includes('sortLayers(stateRows, sort)'), 'sorting runs after search + state filter');
   assert.ok(palette.includes('nextSort(current, key)'));
   assert.ok(palette.includes('const [sort, setSort] = useState<LayerSort | null>(null);'));
   assert.ok(palette.includes('<span className="layers__column layers__column--actions" />'));

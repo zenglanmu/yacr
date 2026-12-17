@@ -433,7 +433,8 @@ test('the column band labels real columns and sorts only the local view', async 
   // The sort is the pure `layer-sort.ts` helper applied after the search filter:
   // it never calls the store or the host, and the caret appears only when a
   // column is the active sort (`direction` is null for every other column).
-  assert.ok(paletteSource.includes('sortLayers(filteredRows, sort)'), 'the local view is sorted after filtering');
+  assert.ok(paletteSource.includes('filterLayersByState(filteredRows, stateFilter)'), 'the state filter runs on the search result');
+  assert.ok(paletteSource.includes('sortLayers(stateRows, sort)'), 'the local view is sorted after search + filter');
   assert.ok(paletteSource.includes('setSort(current => nextSort(current, key))'), 'a press steps the sort state');
   assert.ok(paletteSource.includes("{direction ? ("), 'the caret renders only for the active column');
   assert.ok(paletteSource.includes("direction === 'asc' ? '\\u25b2' : '\\u25bc'"),

@@ -45,6 +45,42 @@
 }
 .layers__tool.is-on { background: var(--pressed); border-color: var(--accent); color: var(--text); }
 .layers__tool-label { line-height: 1; }
+/* Local state filter beside the search field: one compact select with the
+ * filter glyph, using the same recessed well surface as the search input. */
+.layers__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 150px;
+  min-width: 112px;
+  height: 22px;
+  padding: 0 3px 0 6px;
+  background: var(--well);
+  color: var(--text-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.layers__filter:hover { border-color: var(--text-muted); }
+.layers__filter:focus-within {
+  border-color: var(--focus); background: var(--well-hi);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.layers__filter-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px 0 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  outline: 0;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: pointer;
+}
+.layers__filter-select option { background: var(--chrome-2); color: var(--text); }
+
 .layers__search {
   display: flex; align-items: center; gap: 5px;
   flex: 1 1 150px; min-width: 110px; max-width: 230px;

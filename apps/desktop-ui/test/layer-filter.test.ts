@@ -1,0 +1,87 @@
+// Layer Properties Manager state filter contract: pure rows + toolbar source.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCatalog, readModule } from './helpers.ts';
+import {
+  LAYER_FILTER_KEYS,
+  filterLayersByState,
+  layerFilterLabelKey,
+  matchesLayerFilter,
+} from '../src/layers/layer-filter.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+function row(name, overrides = {}) {
+  return {
+    name,
+    visible: true,
+    databaseVisible: true,
+    overridden: false,
+    current: false,
+    color: { aci: 7, rgb: '#ffffff' },
+    linetype: 'Continuous',
+    lineweight: 'ByLayer',
+    transparency: '0',
+    locked: false,
+    frozen: false,
+    off: false,
+    plottable: true,
+    ...overrides,
+  };
+}
+
+const ROWS = [
+  row('0'),
+  row('WALLS', { overridden: true }),
+  row('OFF_LAYER', { off: true, visible: false, databaseVisible: false }),
+  row('FROZEN_LAYER', { frozen: true, visible: false, databaseVisible: false }),
+  row('LOCKED_LAYER', { locked: true }),
+  row('HIDDEN_BOTH', { off: true, frozen: true, visible: false }),
+];
+
+test('each state filter selects exactly the stored state it names', () => {
+  assert.deepEqual(LAYER_FILTER_KEYS, ['all', 'on', 'off', 'frozen', 'locked', 'overridden']);
+  assert.deepEqual(filterLayersByState(ROWS, 'all').map(r => r.name), [
+    '0', 'WALLS', 'OFF_LAYER', 'FROZEN_LAYER', 'LOCKED_LAYER', 'HIDDEN_BOTH',
+  ]);
+  assert.deepEqual(filterLayersByState(ROWS, 'on').map(r => r.name), ['0', 'WALLS', 'LOCKED_LAYER']);
+  assert.deepEqual(filterLayersByState(ROWS, 'off').map(r => r.name), ['OFF_LAYER', 'HIDDEN_BOTH']);
+  assert.deepEqual(filterLayersByState(ROWS, 'frozen').map(r => r.name), ['FROZEN_LAYER', 'HIDDEN_BOTH']);
+  assert.deepEqual(filterLayersByState(ROWS, 'locked').map(r => r.name), ['LOCKED_LAYER']);
+  assert.deepEqual(filterLayersByState(ROWS, 'overridden').map(r => r.name), ['WALLS']);
+  // Direct predicates agree with the list filter.
+  for (const filter of LAYER_FILTER_KEYS) {
+    for (const r of ROWS) {
+      assert.equal(matchesLayerFilter(r, filter), filterLayersByState([r], filter).length === 1, `${filter}:${r.name}`);
+    }
+  }
+});
+
+test('filtering is non-mutating and an unknown state keeps the whole list', () => {
+  const copy = filterLayersByState(ROWS, 'all');
+  assert.notEqual(copy, ROWS);
+  assert.deepEqual(copy, ROWS);
+  const unknown = filterLayersByState(ROWS, 'future_state');
+  assert.deepEqual(unknown.map(r => r.name), ROWS.map(r => r.name));
+  assert.deepEqual(filterLayersByState([], 'locked'), []);
+});
+
+test('the toolbar select and palette pipeline wire the state filter before sorting', async () => {
+  const tools = await readModule('components/LayersPaletteTools.tsx');
+  const palette = await readModule('components/LayersPalette.tsx');
+  assert.ok(tools.includes('className="layers__filter-select"'));
+  assert.ok(tools.includes("t('layers.filter.label')"));
+  assert.ok(tools.includes('LAYER_FILTER_KEYS.map'));
+  assert.ok(tools.includes('layerFilterLabelKey(key)'));
+  assert.ok(palette.includes('filterLayersByState(filteredRows, stateFilter)'));
+  assert.ok(palette.indexOf('filterLayersByState(filteredRows, stateFilter)') < palette.indexOf('sortLayers(stateRows, sort)'));
+  assert.ok(palette.includes("useState<LayerFilterKey>('all')"));
+  for (const key of LAYER_FILTER_KEYS) {
+    const labelKey = layerFilterLabelKey(key);
+    assert.equal(typeof zh[labelKey], 'string', `zh-CN ${labelKey}`);
+    assert.equal(typeof en[labelKey], 'string', `en ${labelKey}`);
+    assert.ok(zh[labelKey].trim() && en[labelKey].trim(), labelKey);
+  }
+  assert.equal(/[\u3400-\u9fff]/.test(await readModule('layers/layer-filter.ts')), false);
+});

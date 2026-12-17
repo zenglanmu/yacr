@@ -84,6 +84,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     }
   }, [applyAnswer, t]);
 
+  const initialFocusDone = useRef(false);
   useEffect(() => {
     let alive = true;
     setLoading(true);
@@ -93,9 +94,17 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       if (ok) setLoading(false);
       else setLoading(false);
     })();
-    nameRef.current?.focus?.({ preventScroll: true });
     return () => { alive = false; };
   }, [reload]);
+
+  // The name field is disabled while the first read is in flight, so the mount
+  // effect cannot focus it. Focus it once loading settles (and only once, so a
+  // later save/restore never steals focus from the list or footer buttons).
+  useEffect(() => {
+    if (loading || initialFocusDone.current) return;
+    initialFocusDone.current = true;
+    nameRef.current?.focus?.({ preventScroll: true });
+  }, [loading]);
 
   // Escape closes (or backs out of a pending delete confirmation first); the
   // dialog owns this key while it is open so the shell does not also cancel a

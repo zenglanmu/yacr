@@ -4743,5 +4743,12 @@
   "layers.states.restored": "Restored layer state {name}.",
   "layers.states.deleted": "Deleted layer state {name}.",
   "layers.states.col_layers": "Layers",
-  "layers.states.busy": "Working…"
+  "layers.states.busy": "Working…",
+  "layers.filter.label": "Layer filter",
+  "layers.filter.all": "All layers",
+  "layers.filter.on": "On layers",
+  "layers.filter.off": "Off layers",
+  "layers.filter.frozen": "Frozen layers",
+  "layers.filter.locked": "Locked layers",
+  "layers.filter.overridden": "Temporary overrides"
 }

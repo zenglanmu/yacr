@@ -81,6 +81,7 @@ test('the dialog reads cad_layer_states, writes via the shared funnel and is a p
   assert.ok(dialog.includes("t('layers.states.read_failed'"));
   assert.ok(dialog.includes("t('layers.states.write_failed'"));
   assert.ok(dialog.includes('nameRef.current?.focus?.({ preventScroll: true })'));
+  assert.ok(dialog.includes('if (loading || initialFocusDone.current) return;'), 'focus lands after loading enables the field');
 });
 
 test('the Layers palette exposes the manager trigger and reloads its table after a restore', async () => {

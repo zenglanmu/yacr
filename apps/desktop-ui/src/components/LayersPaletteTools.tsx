@@ -9,6 +9,8 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import type { ComposingKeyEvent } from './key-events.ts';
 import { nextFocusIndex } from '../layers/layers.ts';
+import { LAYER_FILTER_KEYS, layerFilterLabelKey } from '../layers/layer-filter.ts';
+import type { LayerFilterKey } from '../layers/layer-filter.ts';
 import { NEW_LAYER_HINT_ID } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
 
@@ -30,6 +32,9 @@ export interface LayersPaletteToolsProps {
   readonly statesOpen: boolean;
   readonly statesTriggerRef: React.RefObject<HTMLButtonElement | null>;
   readonly onOpenStates: () => void;
+  /** The local state filter and its setter. */
+  readonly filter: LayerFilterKey;
+  readonly onFilter: (filter: LayerFilterKey) => void;
   readonly onQuery: (value: string) => void;
   readonly onClearSearch: () => void;
   readonly onFocusRow: (index: number) => void;
@@ -56,6 +61,8 @@ export function LayersPaletteTools({
   statesOpen,
   statesTriggerRef,
   onOpenStates,
+  filter,
+  onFilter,
   onQuery,
   onClearSearch,
   onFocusRow,
@@ -142,6 +149,20 @@ export function LayersPaletteTools({
               </div>
             ) : null}
           </div>
+
+          <label className="layers__filter" title={t('layers.filter.label')}>
+            <Icon name="filter" size={13} />
+            <select
+              className="layers__filter-select"
+              aria-label={t('layers.filter.label')}
+              value={filter}
+              onChange={event => onFilter(event.target.value as LayerFilterKey)}
+            >
+              {LAYER_FILTER_KEYS.map(key => (
+                <option key={key} value={key}>{t(layerFilterLabelKey(key))}</option>
+              ))}
+            </select>
+          </label>
 
           <div className="layers__search">
             <Icon name="search" size={13} />

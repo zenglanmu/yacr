@@ -74,6 +74,8 @@ import { layerWriteHandlers } from '../layers/layer-writes.ts';
 import { LayersPaletteTools } from './LayersPaletteTools.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayerStatesDialog } from './LayerStatesDialog.tsx';
+import { filterLayersByState } from '../layers/layer-filter.ts';
+import type { LayerFilterKey } from '../layers/layer-filter.ts';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
 import type { ComposingKeyEvent } from './key-events.ts';
 import { ContextMenu } from './ContextMenu.tsx';
@@ -122,6 +124,7 @@ export function LayersPalette() {
   // follows.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const [statesOpen, setStatesOpen] = useState(false);
+  const [stateFilter, setStateFilter] = useState<LayerFilterKey>('all');
   const statesTriggerRef = useRef<HTMLButtonElement | null>(null);
   // The open right-click menu: which row (by name) and where the press was, in
   // viewport CSS px. The menu itself is measured and placed by `ContextMenu`.
@@ -146,7 +149,8 @@ export function LayersPalette() {
   const detailsTriggers = useRef(new Map<string, HTMLButtonElement>());
 
   const filteredRows = useMemo(() => filterLayers(state.layers, query), [state.layers, query]);
-  const rows = useMemo(() => sortLayers(filteredRows, sort), [filteredRows, sort]);
+  const stateRows = useMemo(() => filterLayersByState(filteredRows, stateFilter), [filteredRows, stateFilter]);
+  const rows = useMemo(() => sortLayers(stateRows, sort), [stateRows, sort]);
   const searching = query.trim().length > 0;
   const firstRead = state.phase === 'idle' || state.phase === 'loading';
   const controlsBusy = state.busy;
@@ -566,6 +570,8 @@ export function LayersPalette() {
         statesOpen={statesOpen}
         statesTriggerRef={statesTriggerRef}
         onOpenStates={() => setStatesOpen(true)}
+        filter={stateFilter}
+        onFilter={setStateFilter}
       />
 
       <div className="palette__body layers__body" aria-busy={firstRead ? true : undefined}>
