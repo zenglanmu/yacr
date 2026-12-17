@@ -109,31 +109,134 @@ export function visibleLayers(layers: LayerRow[] | null | undefined): LayerRow[]
   return (Array.isArray(layers) ? layers : []).filter(layer => layer?.visible === true);
 }
 
+/** Characters that switch a trimmed layer search from substring to wildcard. */
+const LAYER_WILDCARD_TRIGGER = /[*?#@.~[\]`]/;
+
+function escapeRegexLiteral(char: string): string {
+  return /[\\^$.*+?()[\]{}|]/.test(char) ? `\\${char}` : char;
+}
+
+function escapeClassLiteral(char: string): string {
+  return /[\\\]^\-]/.test(char) ? `\\${char}` : char;
+}
+
 /**
- * Compile a layer-name filter with AutoCAD wildcard syntax (`*` any run, `?`
- * one character) when the trimmed needle contains one; `null` keeps the plain
+ * Compile one AutoCAD wildcard pattern to an anchored regex source.
+ * Returns `null` when the pattern cannot be compiled (a lone `~`, for
+ * example), so the caller keeps the plain substring rule.
+ *
+ * Official AutoCAD 2024 wildcard syntax (Layer Properties Manager, Search for
+ * Layer): `#` digit, `@` letter, `.` non-alphanumeric, `*` any run, `?` one
+ * character, leading `~` negates the pattern, `[...]` character set with
+ * `[~...]` negation and `[A-G]` ranges, and backquote reads the next character
+ * literally. Everything else is a literal character.
+ */
+function compileLayerWildcard(query: string): string | null {
+  const chars = Array.from(query);
+  let index = 0;
+  let negate = false;
+  if (chars[0] === '~') {
+    negate = true;
+    index = 1;
+  }
+  if (index >= chars.length) return null;
+  let source = '';
+  while (index < chars.length) {
+    const char = chars[index];
+    if (char === '`') {
+      if (index + 1 < chars.length) {
+        source += escapeRegexLiteral(chars[index + 1]);
+        index += 2;
+      } else {
+        source += '`';
+        index += 1;
+      }
+      continue;
+    }
+    if (char === '[') {
+      let cursor = index + 1;
+      const tokens: Array<{ ch: string; literal: boolean }> = [];
+      let closed = false;
+      while (cursor < chars.length) {
+        if (chars[cursor] === '`' && cursor + 1 < chars.length) {
+          tokens.push({ ch: chars[cursor + 1], literal: true });
+          cursor += 2;
+          continue;
+        }
+        if (chars[cursor] === ']') {
+          closed = true;
+          cursor += 1;
+          break;
+        }
+        tokens.push({ ch: chars[cursor], literal: false });
+        cursor += 1;
+      }
+      if (closed && tokens.length > 0) {
+        let innerNegate = false;
+        let tokenIndex = 0;
+        if (!tokens[0].literal && tokens[0].ch === '~') {
+          innerNegate = true;
+          tokenIndex = 1;
+        }
+        let body = '';
+        while (tokenIndex < tokens.length) {
+          const token = tokens[tokenIndex];
+          const dash = tokens[tokenIndex + 1];
+          const endToken = tokens[tokenIndex + 2];
+          const isRange = tokenIndex + 2 < tokens.length
+            && dash !== undefined && !dash.literal && dash.ch === '-'
+            && endToken !== undefined && !endToken.literal
+            && !token.literal && token.ch !== '-' && endToken.ch !== '-';
+          if (isRange) {
+            body += `${escapeClassLiteral(token.ch)}-${escapeClassLiteral(endToken.ch)}`;
+            tokenIndex += 3;
+          } else {
+            body += escapeClassLiteral(token.ch);
+            tokenIndex += 1;
+          }
+        }
+        if (body.length > 0) {
+          source += `[${innerNegate ? '^' : ''}${body}]`;
+          index = cursor;
+          continue;
+        }
+      }
+      source += '\\[';
+      index += 1;
+      continue;
+    }
+    if (char === '*') source += '.*';
+    else if (char === '?') source += '.';
+    else if (char === '#') source += '[0-9]';
+    else if (char === '@') source += '[A-Za-z]';
+    else if (char === '.') source += '[^A-Za-z0-9]';
+    else source += escapeRegexLiteral(char);
+    index += 1;
+  }
+  if (negate) return `^(?!(?:${source})$)[\\s\\S]*$`;
+  return `^${source}$`;
+}
+
+/**
+ * Compile a layer-name filter with AutoCAD wildcard syntax when the trimmed
+ * needle contains a wildcard character; `null` keeps the plain
  * case-insensitive substring rule. Every other regex metacharacter is literal,
  * so names such as `A+B` stay searchable.
  */
 export function layerNamePattern(needle: unknown): RegExp | null {
   const query = String(needle ?? '').trim();
-  if (!query || !/[*?]/.test(query)) return null;
-  let source = '^';
-  for (const char of query) {
-    if (char === '*') source += '.*';
-    else if (char === '?') source += '.';
-    else source += char.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-  }
-  source += '$';
+  if (!query || !LAYER_WILDCARD_TRIGGER.test(query)) return null;
+  const source = compileLayerWildcard(query);
+  if (source === null) return null;
   return new RegExp(source, 'i');
 }
 
 /**
  * Case-insensitive layer-name filter. A plain needle is a substring match; a
- * needle containing `*` or `?` is an AutoCAD-style whole-name wildcard pattern
- * (`h*`, `*wall*`, `?all`). A trimmed empty needle returns the very same array
- * (no copy, no re-render churn); an empty list is never turned into a
- * placeholder row.
+ * needle containing an AutoCAD wildcard is a whole-name pattern (`h*`,
+ * `*wall*`, `?all`, `#`, `@`, `.`, `~*wall*`, `[A-G]*`). A trimmed empty needle
+ * returns the very same array (no copy, no re-render churn); an empty list is
+ * never turned into a placeholder row.
  */
 export function filterLayers(layers: LayerRow[] | null | undefined, needle: unknown): LayerRow[] {
   const rows = Array.isArray(layers) ? layers : [];

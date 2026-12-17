@@ -583,6 +583,7 @@ export function LayersPalette() {
         statesOpen={statesOpen}
         statesTriggerRef={statesTriggerRef}
         onOpenStates={() => setStatesOpen(true)}
+        onRefresh={() => { void store.load(); }}
         filter={stateFilter}
         onFilter={setStateFilter}
         invert={invertFilter}

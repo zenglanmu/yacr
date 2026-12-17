@@ -2717,3 +2717,39 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 - 边界：官方截图仅用于确定控件存在/措辞与箭头位置；未做许可本地 AutoCAD 截图逐像素 baseline
   对照（仍 **NOT RUN**）；OS 探针为 Xvfb + X11 XTEST 虚拟显示输入，不是物理设备或 Wayland 合成器；
   Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 63. 第六十一轮（2026-12-18）：AutoCAD 2024 官方通配符语法与图层管理器 Refresh 按钮
+
+- **官方 2024 参考**：Autodesk AutoCAD 2024 Help《Layer Properties Manager》
+  `https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-B297EBD9-D68C-47E1-87CE-1B3798496599.htm`
+  的 “Search for Layer” 通配符表与 “Miscellaneous Tools → Refresh” 说明。
+- **官方通配符语法（`layers/layers-model.ts`）**：
+  - `layerNamePattern` 由仅 `*`/`?` 扩展为官方 2024 表列出的完整集合：
+    `#` 数字、`@` 字母、`.` 非字母数字、`*` 任意串、`?` 单字符、前导 `~` 取反、
+    `[ ]` 字符集、`[~ ]` 取反字符集、`[A-G]` 范围、`` ` `` 转义下一字符；
+    其余字符保持字面量，正则元字符仍按字面量转义；无通配符时保持原有不区分大小写子串搜索，
+    空输入保持返回原数组不拷贝。
+  - 行为变更以官方文档为准：`layer[1]` 现在按字符集匹配（只匹配 `layer1`），字面量
+    `layer[1]` 需写作 `` layer`[1`] ``；测试 `test/layer-search-wildcard.test.ts` 更新并新增
+    10 组覆盖 `# @ . ~ [ ] \`` 的断言。
+  - `layers.search_hint` 中英文同步列出完整通配符说明。
+- **Refresh 按钮（`LayersPaletteTools.tsx` / `LayersPalette.tsx` / `layers-palette.css`）**：
+  - 工具条在 Layer States Manager 旁新增真实图标按钮（`refresh` 图标、
+    `aria-label=layers.refresh`、title=`layers.refresh_hint`、`disabled={busy}`），点击调用
+    `store.load()` 重新读取宿主图层表与状态；不伪造“刷新成功”文案，不改变任何行/写入逻辑。
+  - 中英新增 `layers.refresh` / `layers.refresh_hint`（共 **5350 keys**）；
+    `test/layer-palette-copy.test.ts` 校验按钮类名、真实 `store.load()` 接线与双语 key。
+- **验证（触及图层面板，按策略运行探针）**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2839 passed / 0 failed**
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5350 keys**）/ `check-file-size.py`（5734 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过。
+  - 聚焦截图 `r61-layers-dark.png`（`scripts/capture-full.sh`，暗色，`docs/evidence/` 本地不提交）：
+    工具条依次可见 新建图层、图层状态管理器、Refresh 图标、状态过滤、反转过滤器、搜索，
+    读回 `paletteOpen=true`、`currentLayer="0"`、`statusLine="全部图层：显示 1 个图层，共 1 个图层"`。
+- 边界：未取得本机许可 AutoCAD 2024 截屏，`scripts/autocad-ui-baseline.py --reference --reference-spec`
+  逐像素比较仍 **NOT RUN**；官方 Help 文本仅作为语法/控件依据；OS 探针为 Xvfb + X11 XTEST 虚拟显示；
+  其它载体运行时 **NOT VERIFIED**。

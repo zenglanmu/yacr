@@ -4837,7 +4837,7 @@
   "ribbon.panel.dimension_style": "样式",
   "ribbon.contextual.table": "表格",
   "status.customize.show_all": "全部显示",
-  "layers.search_hint": "按图层名筛选；支持通配符（* 任意字符，? 单个字符）",
+  "layers.search_hint": "按图层名筛选；通配符：* 任意字符，? 单个字符，# 数字，@ 字母，. 非字母数字，~ 取反，[A-G] 字符集/范围，` 转义",
   "ribbon.close": "关闭功能区",
   "ribbon.contextual.solid": "三维实体",
   "ribbon.panel.solid": "实体",
@@ -5346,5 +5346,7 @@
   "layers.current_layer": "当前图层",
   "layers.status_line": "{filter}：显示 {shown} 个图层，共 {total} 个图层",
   "layers.filter.invert": "反转过滤器",
-  "layers.filter.invert_hint": "显示不符合当前搜索与状态过滤器的图层（仅本地视图，不改图形）"
+  "layers.filter.invert_hint": "显示不符合当前搜索与状态过滤器的图层（仅本地视图，不改图形）",
+  "layers.refresh": "刷新图层列表",
+  "layers.refresh_hint": "从图形重新读取图层表与图层状态"
 }

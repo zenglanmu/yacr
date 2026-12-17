@@ -4837,7 +4837,7 @@
   "ribbon.panel.dimension_style": "Style",
   "ribbon.contextual.table": "Table",
   "status.customize.show_all": "Show all",
-  "layers.search_hint": "Filter layer names; supports wildcards (* any characters, ? one character)",
+  "layers.search_hint": "Filter layer names; wildcards: * any characters, ? one character, # digit, @ letter, . non-alphanumeric, ~ invert, [A-G] set/range, ` literal",
   "ribbon.close": "Close ribbon",
   "ribbon.contextual.solid": "3D Solid",
   "ribbon.panel.solid": "Solid",
@@ -5346,5 +5346,7 @@
   "layers.current_layer": "Current layer",
   "layers.status_line": "{filter}: {shown} layers displayed of {total} total layers",
   "layers.filter.invert": "Invert filter",
-  "layers.filter.invert_hint": "Show the layers that do not match the current search and state filter (local view only)"
+  "layers.filter.invert_hint": "Show the layers that do not match the current search and state filter (local view only)",
+  "layers.refresh": "Refresh layer list",
+  "layers.refresh_hint": "Re-read the layer table and layer status from the drawing"
 }

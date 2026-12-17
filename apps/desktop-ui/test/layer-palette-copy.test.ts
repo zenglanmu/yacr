@@ -409,7 +409,13 @@ test('the column band labels real columns and sorts only the local view', async 
   assert.ok(tools.includes('data-testid="layers-current-layer"'), 'the current-layer value is addressable');
   assert.ok(paletteSource.includes("t('layers.status_line'"), 'the bottom status line reports the filtered/total counts');
   assert.ok(paletteSource.includes("data-testid=\"layers-statusline\""), 'the status line has a stable test hook');
+  // AutoCAD 2024's Refresh button re-reads the host layer table and status.
+  assert.ok(tools.includes("t('layers.refresh')"), 'the toolbar exposes the official Refresh action');
+  assert.ok(tools.includes("className=\"layers__refresh\""), 'Refresh has its stable toolbar class');
+  assert.ok(paletteSource.includes('onRefresh={() => { void store.load(); }}'), 'Refresh calls the real host reload');
   for (const locale of [zh, en]) {
+    assert.ok(typeof locale['layers.refresh'] === 'string' && locale['layers.refresh'].trim());
+    assert.ok(typeof locale['layers.refresh_hint'] === 'string' && locale['layers.refresh_hint'].trim());
     assert.ok(typeof locale['layers.current_layer'] === 'string' && locale['layers.current_layer'].trim());
     assert.ok(typeof locale['layers.status_line'] === 'string' && locale['layers.status_line'].trim());
   }

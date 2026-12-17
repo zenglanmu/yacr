@@ -34,6 +34,8 @@ export interface LayersPaletteToolsProps {
   readonly statesOpen: boolean;
   readonly statesTriggerRef: React.RefObject<HTMLButtonElement | null>;
   readonly onOpenStates: () => void;
+  /** Re-read the host layer table and status (AutoCAD's Refresh button). */
+  readonly onRefresh: () => void;
   /** The local state filter and its setter. */
   readonly filter: LayerFilterKey;
   readonly onFilter: (filter: LayerFilterKey) => void;
@@ -67,6 +69,7 @@ export function LayersPaletteTools({
   statesOpen,
   statesTriggerRef,
   onOpenStates,
+  onRefresh,
   filter,
   onFilter,
   invert,
@@ -141,6 +144,17 @@ export function LayersPaletteTools({
                 <span className="layers__tool-label">{t('layers.states.manager')}</span>
               </button>
             ) : null}
+
+            <IconButton
+              icon="refresh"
+              size="xs"
+              iconSize={14}
+              label={t('layers.refresh')}
+              title={t('layers.refresh_hint')}
+              className="layers__refresh"
+              disabled={busy}
+              onClick={onRefresh}
+            />
 
             {/* Restore exists only to clear temporary overrides, so it appears
                 exactly while there is one to clear — together with the host's
