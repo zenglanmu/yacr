@@ -80,6 +80,7 @@ test('Ribbon cascades table after dimension through one tail slot', async () => 
   assert.ok(ribbon.includes("from '../ribbon/contextual-table.ts'"));
   assert.ok(ribbon.includes('const tableContextual = textContextual === null'));
   assert.ok(ribbon.includes('? contextualTableTab(shell.status?.selection)'));
-  assert.ok(ribbon.includes('?? tableContextual;'));
+  assert.ok(ribbon.includes('?? tableContextual'));
+  assert.ok(ribbon.includes('?? solidContextual;'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(await readModule('ribbon/contextual-table.ts')), false);
 });

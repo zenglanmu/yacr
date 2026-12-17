@@ -1189,3 +1189,41 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：工作空间预设仍为会话内存态；截图与端到端为合成 DOM 点击经真实 WebView（非真实鼠标/
 键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 29. 第二十七轮（同日）：上下文 3D Solid（三维实体）页签
+
+- **AutoCAD 风格三维实体上下文页签**：
+  - 新增 `ribbon/contextual-solid.ts`：`solidSelectionType(selection)` 只在非空、单一未混合
+    `type` 行为 `AcDb3dSolid`（大小写不敏感、trim）时命中；`CONTEXTUAL_SOLID_TAB` 为冻结的
+    `contextual: true` 尾随页签（不在 `RIBBON_TABS` 中），含两个面板：
+    - **实体**（`ribbon.panel.solid`）：`UNION`（大按钮，并集）、`SUBTRACT`、`INTERSECT`、
+      `CHAMFEREDGE`、`FILLETEDGE`、`SHELLBOX`（标签复用 `draw.kind.shell`），均带既有 hint 键；
+    - **修改**（`ribbon.panel.modify`）：`PROPERTIES`（大按钮，共享属性面板 action）、`COPY`、
+      `MOVE`、`ROTATE`、`SCALE`、`MIRROR`、`ERASE`。
+  - 全部条目均为真实宿主命令或共享 shell action，无 `pendingKey`/假按钮；`Ribbon.tsx` 在
+    text → hatch → block → dimension → table 级联之后追加 solid 尾随槽，沿用同一自动切换与
+    退出回退逻辑。
+  - 中英各 +2 keys（`ribbon.contextual.solid`、`ribbon.panel.solid`，共 **4842**）；新增
+    `contextual-solid.test.ts`（3 项）覆盖检测、冻结页签/真实命令/hint 键、级联接线；同步
+    更新 block/hatch/dimension/table 级联断言。
+  - 实机截图：`solid-contextual-{dark,light}.png`（`fixtures/dxf/synthetic-acis-cube.dxf`
+    经 `SELECTALL` 选中 1 个 `AcDb3dSolid`，页签条尾部出现“三维实体”上下文页签并显示
+    “实体/修改”面板）。端到端 `solid-contextual-execution.json`：`selectionCount=1`、
+    `typeRow.value="AcDb3dSolid"`、`contextualTab="三维实体"`、`panels=["实体","修改"]`、
+    `error=null`。
+
+### 第二十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2749 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 3D Solid 上下文页签端到端检查（`solid-contextual-execution.json`） | 1 个 `AcDb3dSolid`、上下文页签/面板正确、`error=null` |
+| `check-i18n.py`（**4842 keys**）/ `check-file-size.py`（**5665 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：页签只呈现真实命令，`UNION`/`SUBTRACT`/`INTERSECT` 等仍需宿主内核/选择约束，是否拒绝
+由宿主决定；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考
+截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
+**NOT VERIFIED**。
