@@ -1082,3 +1082,35 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 边界：状态栏可见性仍为会话内 chrome 状态（不落盘、不改变任何 CAD 开关/面板状态）；截图与
 端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
 Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 26. 第二十四轮（同日）：图层管理器通配符名称筛选
+
+- **AutoCAD 风格图层名通配符过滤**：
+  - `layers/layers-model.ts` 新增 `layerNamePattern(needle)`：名称筛选含 `*`（任意长度）或
+    `?`（单个字符）时按整名模式匹配（大小写不敏感）；其余正则元字符按字面量转义，保证
+    `A+B`、`layer[1]` 等名称可搜索；不含通配符时保持既有大小写不敏感子串匹配（空查询返回
+    原数组、不触发重渲染）。`layers.ts` 重新导出该 helper。
+  - `components/LayersPaletteTools.tsx` 搜索输入框增加 `title` 提示（`layers.search_hint`），
+    中英各 +1 key（共 **4839**）：英文“Filter layer names; supports wildcards (* any
+    characters, ? one character)”，中文“按图层名筛选；支持通配符（* 任意字符，? 单个字符）”。
+  - 新增 `layer-search-wildcard.test.ts`（3 项）：纯子串保持、通配符整名匹配/元字符转义/
+    空输入语义、搜索框 hint 与双语文案。
+  - 实机截图：`layer-wildcard-{dark,light}.png`（example01.dxf 打开 `LAYER` 图层面板，
+    搜索框输入 `h*`，8 个图层过滤为 `hatch`/`hatch_border` 两行）。端到端
+    `layer-wildcard-execution.json`：`query="h*"`、`matched=["hatch","hatch_border"]`、
+    `allLayers` 8 条、`emptyMessage=null`、`error=null`。
+
+### 第二十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2742 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| 图层通配符端到端检查（`layer-wildcard-execution.json`） | 8 图层过滤为 2 行、hint 正确、`error=null` |
+| `check-i18n.py`（**4839 keys**）/ `check-file-size.py`（**5660 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：过滤仍是本地视图（不改图层表、不发 IPC）；截图与端到端为合成 DOM 事件经真实
+WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入
+与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

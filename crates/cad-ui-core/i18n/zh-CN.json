@@ -4836,5 +4836,6 @@
   "ribbon.contextual.dimension": "尺寸标注",
   "ribbon.panel.dimension_style": "样式",
   "ribbon.contextual.table": "表格",
-  "status.customize.show_all": "全部显示"
+  "status.customize.show_all": "全部显示",
+  "layers.search_hint": "按图层名筛选；支持通配符（* 任意字符，? 单个字符）"
 }

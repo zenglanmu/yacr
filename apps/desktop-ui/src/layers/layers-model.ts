@@ -110,15 +110,41 @@ export function visibleLayers(layers: LayerRow[] | null | undefined): LayerRow[]
 }
 
 /**
- * Case-insensitive substring search over the layer names. A trimmed empty needle
- * returns the very same array (no copy, no re-render churn); an empty list is
- * never turned into a placeholder row.
+ * Compile a layer-name filter with AutoCAD wildcard syntax (`*` any run, `?`
+ * one character) when the trimmed needle contains one; `null` keeps the plain
+ * case-insensitive substring rule. Every other regex metacharacter is literal,
+ * so names such as `A+B` stay searchable.
+ */
+export function layerNamePattern(needle: unknown): RegExp | null {
+  const query = String(needle ?? '').trim();
+  if (!query || !/[*?]/.test(query)) return null;
+  let source = '^';
+  for (const char of query) {
+    if (char === '*') source += '.*';
+    else if (char === '?') source += '.';
+    else source += char.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+  }
+  source += '$';
+  return new RegExp(source, 'i');
+}
+
+/**
+ * Case-insensitive layer-name filter. A plain needle is a substring match; a
+ * needle containing `*` or `?` is an AutoCAD-style whole-name wildcard pattern
+ * (`h*`, `*wall*`, `?all`). A trimmed empty needle returns the very same array
+ * (no copy, no re-render churn); an empty list is never turned into a
+ * placeholder row.
  */
 export function filterLayers(layers: LayerRow[] | null | undefined, needle: unknown): LayerRow[] {
   const rows = Array.isArray(layers) ? layers : [];
-  const query = String(needle ?? '').trim().toLowerCase();
+  const query = String(needle ?? '').trim();
   if (!query) return rows;
-  return rows.filter(layer => String(layer?.name ?? '').toLowerCase().includes(query));
+  const pattern = layerNamePattern(query);
+  if (pattern !== null) {
+    return rows.filter(layer => pattern.test(String(layer?.name ?? '')));
+  }
+  const lower = query.toLowerCase();
+  return rows.filter(layer => String(layer?.name ?? '').toLowerCase().includes(lower));
 }
 
 /** How many layers carry a temporary visibility override. */

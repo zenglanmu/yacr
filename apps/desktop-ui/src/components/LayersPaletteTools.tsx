@@ -173,6 +173,7 @@ export function LayersPaletteTools({
               value={query}
               placeholder={t('layers.search_placeholder')}
               aria-label={t('layers.search_placeholder')}
+              title={t('layers.search_hint')}
               autoComplete="off"
               spellCheck={false}
               onChange={event => onQuery(event.target.value)}

@@ -50,7 +50,7 @@ export {
 } from './layers-commands.ts';
 export {
   EMPTY_LAYERS_ANSWER, ackAdmitted, errorCode, filterLayers, isLayersCommand, isWaitingError,
-  layerNameHash, layerTone, nextFocusIndex, overrideCount, parseLayerColor, parseLayersAnswer,
+  layerNameHash, layerNamePattern, layerTone, nextFocusIndex, overrideCount, parseLayerColor, parseLayersAnswer,
   visibleLayers,
 } from './layers-model.ts';
 export type { LayersStoreOptions } from './layers-state.ts';
