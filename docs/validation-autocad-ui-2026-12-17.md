@@ -891,3 +891,41 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：上下文页签只呈现真实命令，`DIMEDIT`/`DIMTEDIT`/`DIMOVERRIDE`/`DIMSPACE` 的宿主语法与
 拒绝仍由宿主决定；`DIMJOGLINE`/`DIMBREAK` 等具名拒绝未放入页签；许可 AutoCAD 参考截图对照
 仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 21. 第十九轮（同日）：上下文 Table（表格）页签
+
+- **AutoCAD 风格表格上下文页签**：
+  - 新增 `ribbon/contextual-table.ts`：`tableSelectionType(selection)` 只在非空、单一未混合
+    `type` 行为 `AcDbTable`（大小写不敏感、trim）时命中；混合/空/其它类型返回 `null`。
+    `CONTEXTUAL_TABLE_TAB` 为冻结的 `contextual: true` 尾随页签（不在 `RIBBON_TABS` 中），
+    含两个面板：
+    - **表格**（`ribbon.panel.table`）：`TABLEDIT`（大按钮，单元格编辑，带 `draw.kind.tabledit.hint`）、
+      `TABLEEXPORT`（导出 CSV，带 hint）、`TABLESTYLE`（表格样式，带 hint）；
+    - **属性**（`properties.panel`）：`PROPERTIES`（共享属性面板 action，大按钮）。
+  - 全部条目均为真实宿主命令或共享 shell action，无 `pendingKey`/假按钮；`Ribbon.tsx` 在
+    text → hatch → block → dimension 级联之后追加 table 尾随槽，沿用同一自动切换/退出回退逻辑。
+  - 中英各 +1 key（`ribbon.contextual.table`，共 **4837**）；新增
+    `contextual-table.test.ts`（3 项）覆盖检测、冻结页签/真实命令/提示键与级联接线；同步更新
+    `contextual-block.test.ts` / `contextual-hatch.test.ts` / `contextual-dimension.test.ts`
+    的级联断言。
+  - 实机截图：`table-contextual-{dark,light}.png`（无文档启动后经虚拟命令输入 `NEW` →
+    `TABLE 2 2 40 10 0 0` → `SELECTALL`，新建 2×2 表格并选中 1 个 `AcDbTable`，页签条尾部出现
+    “表格”上下文页签，显示“表格/属性”面板）。端到端检查
+    `table-contextual-execution.json`：`selectionCount=1`、`typeRow.value="AcDbTable"`、
+    `contextualTab="表格"`、`panels=["表格","属性"]`、`error=null`。
+
+### 第十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2733 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Table 上下文页签端到端检查（`table-contextual-execution.json`） | 选中 `AcDbTable`、上下文页签/面板正确、`error=null` |
+| `check-i18n.py`（**4837 keys**）/ `check-file-size.py`（**5653 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：表格页签只呈现真实命令，`TABLEDIT` 等宿主语法/拒绝仍由宿主决定；该截图从无文档启动
+新建空白图并用虚拟命令输入造表（合成 DOM 事件经真实 WebView，不是真实鼠标/键盘）；许可
+AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web
+运行时仍 **NOT VERIFIED**。

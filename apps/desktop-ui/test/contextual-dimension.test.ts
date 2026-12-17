@@ -76,6 +76,8 @@ test('Ribbon cascades dimension after text, hatch and block through one tail slo
   assert.ok(ribbon.includes("from '../ribbon/contextual-dimension.ts'"));
   assert.ok(ribbon.includes('const dimensionContextual = textContextual === null'));
   assert.ok(ribbon.includes('? contextualDimensionTab(shell.status?.selection)'));
-  assert.ok(ribbon.includes('const contextualTab = textContextual ?? hatchContextual ?? blockContextual ?? dimensionContextual;'));
+  assert.ok(ribbon.includes('const contextualTab = textContextual'));
+  assert.ok(ribbon.includes('?? dimensionContextual'));
+  assert.ok(ribbon.includes('?? tableContextual;'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(await readModule('ribbon/contextual-dimension.ts')), false);
 });

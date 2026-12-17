@@ -40,6 +40,7 @@ import { contextualTextTab } from '../ribbon/contextual-text.ts';
 import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
 import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
+import { contextualTableTab } from '../ribbon/contextual-table.ts';
 import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
 import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
@@ -439,7 +440,17 @@ export function Ribbon() {
     && blockContextual === null
     ? contextualDimensionTab(shell.status?.selection)
     : null;
-  const contextualTab = textContextual ?? hatchContextual ?? blockContextual ?? dimensionContextual;
+  const tableContextual = textContextual === null
+    && hatchContextual === null
+    && blockContextual === null
+    && dimensionContextual === null
+    ? contextualTableTab(shell.status?.selection)
+    : null;
+  const contextualTab = textContextual
+    ?? hatchContextual
+    ?? blockContextual
+    ?? dimensionContextual
+    ?? tableContextual;
   const contextualId = contextualTab?.id ?? null;
   const tabs = useMemo(
     () => (contextualTab ? [...RIBBON_TABS, contextualTab] : RIBBON_TABS),
@@ -454,7 +465,7 @@ export function Ribbon() {
   useEffect(() => {
     if (shell.ribbonTab !== contextualId) lastPermanentTab.current = shell.ribbonTab;
   }, [contextualId, shell.ribbonTab]);
-  // Selection-time contextual tab (Text Editor or Hatch Editor): appear with a
+  // Selection-time contextual tab (Text/Hatch/Block/Dimension/Table): appear with a
   // matching selection, select itself once, and fall back to the previous
   // permanent tab when the selection ends or changes family.
   useEffect(() => {

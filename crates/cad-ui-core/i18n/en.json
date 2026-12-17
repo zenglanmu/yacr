@@ -4834,5 +4834,6 @@
   "layout.rename": "Layout name",
   "layout.delete_yes": "Delete layout",
   "ribbon.contextual.dimension": "Dimension",
-  "ribbon.panel.dimension_style": "Style"
+  "ribbon.panel.dimension_style": "Style",
+  "ribbon.contextual.table": "Table"
 }

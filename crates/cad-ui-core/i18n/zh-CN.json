@@ -4834,5 +4834,6 @@
   "layout.rename": "布局名称",
   "layout.delete_yes": "删除布局",
   "ribbon.contextual.dimension": "尺寸标注",
-  "ribbon.panel.dimension_style": "样式"
+  "ribbon.panel.dimension_style": "样式",
+  "ribbon.contextual.table": "表格"
 }
