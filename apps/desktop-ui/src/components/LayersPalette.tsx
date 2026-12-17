@@ -74,7 +74,7 @@ import { layerWriteHandlers } from '../layers/layer-writes.ts';
 import { LayersPaletteTools } from './LayersPaletteTools.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayerStatesDialog } from './LayerStatesDialog.tsx';
-import { filterLayersByState, layerFilterLabelKey } from '../layers/layer-filter.ts';
+import { filterLayersByState, invertLayerRows, layerFilterLabelKey } from '../layers/layer-filter.ts';
 import type { LayerFilterKey } from '../layers/layer-filter.ts';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
 import type { ComposingKeyEvent } from './key-events.ts';
@@ -124,6 +124,7 @@ export function LayersPalette() {
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const [statesOpen, setStatesOpen] = useState(false);
   const [stateFilter, setStateFilter] = useState<LayerFilterKey>('all');
+  const [invertFilter, setInvertFilter] = useState(false);
   const statesTriggerRef = useRef<HTMLButtonElement | null>(null);
   // The open right-click menu: which row (by name) and where the press was, in
   // viewport CSS px. The menu itself is measured and placed by `ContextMenu`.
@@ -149,7 +150,13 @@ export function LayersPalette() {
 
   const filteredRows = useMemo(() => filterLayers(state.layers, query), [state.layers, query]);
   const stateRows = useMemo(() => filterLayersByState(filteredRows, stateFilter), [filteredRows, stateFilter]);
-  const rows = useMemo(() => sortLayers(stateRows, sort), [stateRows, sort]);
+  // The local view is the matched rows, or their complement against the host's
+  // full list when AutoCAD's "Invert filter" checkbox is on.
+  const viewRows = useMemo(
+    () => (invertFilter ? invertLayerRows(state.layers, stateRows) : stateRows),
+    [state.layers, stateRows, invertFilter],
+  );
+  const rows = useMemo(() => sortLayers(viewRows, sort), [viewRows, sort]);
   const searching = query.trim().length > 0;
   const currentLayer = state.layers.find(layer => layer.current)?.name ?? null;
   const firstRead = state.phase === 'idle' || state.phase === 'loading';
@@ -578,6 +585,8 @@ export function LayersPalette() {
         onOpenStates={() => setStatesOpen(true)}
         filter={stateFilter}
         onFilter={setStateFilter}
+        invert={invertFilter}
+        onInvert={setInvertFilter}
       />
 
       <div className="palette__body layers__body" aria-busy={firstRead ? true : undefined}>

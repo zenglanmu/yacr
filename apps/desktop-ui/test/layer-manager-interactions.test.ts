@@ -251,7 +251,8 @@ test('the header band renders buttons and the sorting helper stays local and pur
   const palette = await readModule('components/LayersPalette.tsx');
   const sort = await readModule('layers/layer-sort.ts');
   assert.ok(palette.includes("filterLayersByState(filteredRows, stateFilter)"), 'the state filter runs on the search result');
-  assert.ok(palette.includes('sortLayers(stateRows, sort)'), 'sorting runs after search + state filter');
+  assert.ok(palette.includes('invertLayerRows(state.layers, stateRows)'), 'the invert toggle complements the state-filtered view');
+  assert.ok(palette.includes('sortLayers(viewRows, sort)'), 'sorting runs after search + state filter + invert');
   assert.ok(palette.includes('nextSort(current, key)'));
   assert.ok(palette.includes('const [sort, setSort] = useState<LayerSort | null>(null);'));
   assert.ok(palette.includes('<span className="layers__column layers__column--actions" />'));

@@ -2674,3 +2674,46 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
   - DOM/OS 实机探针、Rust 编译/测试：本轮 **NOT RUN**（未改 Rust 或主壳输入路径）
 - 边界：官方 2024 截图仅辅助确认 `Current layer` 与底部计数行的存在和措辞；未做许可本地
   AutoCAD 截图逐像素 baseline 对照（仍 **NOT RUN**）。
+
+## 62. 第六十轮（2026-12-18）：按 AutoCAD 2024 官方特性面板/图层管理器截图补 Invert filter 与分组箭头
+
+- **官方 2024 参考**（截图仅保存在仓库外 `/tmp/opencode/autocad-2024-ref/`，未提交）：
+  - 《About Object Properties Tools》
+    `https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-81585857-F1B1-44F4-B7D0-B707386CA721.htm`
+    与官方 Properties 面板截图 `GUID-4356BFAA-1D9B-44EA-A4D3-7E7931C75CD1.png`（350×582）：
+    分组条为 Title Case（“General / 3D Visualization / Plot style / View / Misc”），折叠箭头在
+    分组条最右侧；
+  - 《Layer Properties Manager》官方截图 `GUID-8DFB9596-AD14-49C6-8D12-2BFB704073FB.png`：
+    过滤器区域底部有 “Invert filter” 复选框，状态行为
+    “All: n layers displayed of m total layers”。
+- **特性面板分组条（`PropertiesPalette.tsx` / `properties-palette.css`）**：
+  - 折叠箭头移到分组条最右侧（标签在前、箭头在后），保持真实 `button` + `aria-expanded`
+    展开/折叠与本地草稿保留不变；
+  - 去掉分组条 `text-transform: uppercase` 与字距，英文目录标签按 AutoCAD 2024 的 Title Case
+    显示（`Entity / Geometry / Text / Display / BIM / Parameters`）；字号 11px、22px 带高、
+    左右 8/6px 内边距与既有 chrome tokens 不变。
+  - `test/properties.test.ts` 增加契约：标签在箭头之前、分组条规则无 uppercase、英文分组名
+    Title Case。
+- **图层管理器 “Invert filter”（`layer-filter.ts` / `LayersPalette.tsx` /
+  `LayersPaletteTools.tsx` / `layers-palette.css`）**：
+  - 新增纯函数 `invertLayerRows(all, shown)`：按图层名取补集，保持宿主原始顺序、不修改输入；
+    与全部过滤拼成 `search → state filter → invert → sort` 的本地视图管线，不改图形、零 IPC。
+  - 工具条新增真实 checkbox `layers__invert-box`（标签 `反转过滤器 / Invert filter`，附 title
+    提示说明仅本地视图）；中英新增 `layers.filter.invert` 与 `layers.filter.invert_hint`
+    （共 **5348 keys**）。`test/layer-filter.test.ts` 增加补集/空集/不修改输入/源码接线测试，
+    并同步两处排序管线源码断言。
+- **验证（本轮触及图层管理器与属性框两条核心表面，按策略运行探针）**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2838 passed / 0 failed**
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST）
+  - `check-i18n.py`（**5348 keys**）/ `check-file-size.py`（5734 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过。
+  - 聚焦截图（`scripts/capture-full.sh`，真实 Linux native-below WebKit snapshot + CAD 合成，
+    暗/浅主题，`docs/evidence/` 本地不提交）：
+    - `r60-layers-{dark,light}.png`：读回 `currentLayer="0"`、`statusLine="全部图层：显示 1 个图层，共 1 个图层"`、`invertCheckbox=true/false`；
+    - `r60-properties-{dark,light}.png`：SELECTALL → PROPERTIES，三组标签均 `labelBeforeChevron=true` 且 `textTransform="none"`。
+- 边界：官方截图仅用于确定控件存在/措辞与箭头位置；未做许可本地 AutoCAD 截图逐像素 baseline
+  对照（仍 **NOT RUN**）；OS 探针为 Xvfb + X11 XTEST 虚拟显示输入，不是物理设备或 Wayland 合成器；
+  Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

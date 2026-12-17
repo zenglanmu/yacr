@@ -5344,5 +5344,7 @@
   "table_style.error.alignment_invalid": "请选择九个对齐代码之一。",
   "table_style.error.failed": "TABLESTYLE 命令失败：{reason}",
   "layers.current_layer": "当前图层",
-  "layers.status_line": "{filter}：显示 {shown} 个图层，共 {total} 个图层"
+  "layers.status_line": "{filter}：显示 {shown} 个图层，共 {total} 个图层",
+  "layers.filter.invert": "反转过滤器",
+  "layers.filter.invert_hint": "显示不符合当前搜索与状态过滤器的图层（仅本地视图，不改图形）"
 }

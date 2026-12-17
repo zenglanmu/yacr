@@ -370,6 +370,21 @@ test('the section band is a real disclosure, not a decorative chevron', async ()
   // whether the rows exist at all — so the glyph can never drift from the state.
   assert.ok(source.includes('const open = !collapsed[section.group];'));
   assert.ok(source.includes("name={open ? 'chevronDown' : 'chevronRight'}"));
+  // AutoCAD 2024's group bands keep title case and put the collapse arrow at
+  // the far right, after the label.
+  const toggle = source.slice(source.indexOf('className="properties__group-toggle"'), source.indexOf('</button>', source.indexOf('className="properties__group-toggle"')));
+  assert.ok(toggle.indexOf('properties__group-label') < toggle.indexOf('properties__group-chevron'),
+    'the group label precedes the right-aligned chevron');
+  const propertiesPanelCss = await readModule('properties-palette.css');
+  const bandStart = propertiesPanelCss.indexOf('.properties__group-title {');
+  const bandRule = propertiesPanelCss.slice(bandStart, propertiesPanelCss.indexOf('}', bandStart));
+  assert.equal(bandRule.includes('uppercase'), false,
+    'section bands keep AutoCAD 2024 title case instead of all-caps');
+  assert.ok(propertiesPanelCss.includes('padding: 0 6px 0 8px'),
+    'the band keeps the label inset while the chevron sits at the right edge');
+  for (const key of ['properties.group.entity', 'properties.group.geometry', 'properties.group.text', 'properties.group.display', 'properties.group.bim', 'properties.group.param']) {
+    assert.equal(en[key], en[key][0].toUpperCase() + en[key].slice(1), `${key} is title case`);
+  }
   const rows = source.slice(source.indexOf('{open ? ('), source.indexOf('</dl>'));
   assert.ok(rows.includes('className="properties__rows"'), 'the open branch is the row list');
   // A folded section keeps its drafts: they live in `edits`, keyed by row, not in

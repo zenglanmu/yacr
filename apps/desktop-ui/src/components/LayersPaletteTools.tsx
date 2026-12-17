@@ -37,6 +37,9 @@ export interface LayersPaletteToolsProps {
   /** The local state filter and its setter. */
   readonly filter: LayerFilterKey;
   readonly onFilter: (filter: LayerFilterKey) => void;
+  /** AutoCAD's "Invert filter" checkbox (a local view toggle only). */
+  readonly invert: boolean;
+  readonly onInvert: (value: boolean) => void;
   readonly onQuery: (value: string) => void;
   readonly onClearSearch: () => void;
   readonly onFocusRow: (index: number) => void;
@@ -66,6 +69,8 @@ export function LayersPaletteTools({
   onOpenStates,
   filter,
   onFilter,
+  invert,
+  onInvert,
   onQuery,
   onClearSearch,
   onFocusRow,
@@ -99,10 +104,11 @@ export function LayersPaletteTools({
             {currentLayer ?? '\u2014'}
           </span>
         </div>
-        {/* AutoCAD-style toolbar strip: the real actions (New Layer, and Restore
-            only while a temporary override exists) on the left, search on the
-            right. No filter/state-manager buttons are drawn because this build
-            has no such behaviour behind them. */}
+        {/* AutoCAD-style toolbar strip: the real actions (New Layer, Layer
+            States, and Restore only while a temporary override exists) on the
+            left, the local state filter + Invert filter checkbox and search on
+            the right. No filter-tree pane is drawn because this build has no
+            named filter tree behind it. */}
         <div className="layers__toolbar">
           <div className="layers__toolbar-left">
             {canCreate || form?.kind === 'create' ? (
@@ -171,6 +177,16 @@ export function LayersPaletteTools({
                 <option key={key} value={key}>{t(layerFilterLabelKey(key))}</option>
               ))}
             </select>
+          </label>
+
+          <label className="layers__invert" title={t('layers.filter.invert_hint')}>
+            <input
+              type="checkbox"
+              className="layers__invert-box"
+              checked={invert}
+              onChange={event => onInvert(event.target.checked)}
+            />
+            <span className="layers__invert-label">{t('layers.filter.invert')}</span>
           </label>
 
           <div className="layers__search">

@@ -5,6 +5,7 @@ import { readCatalog, readModule } from './helpers.ts';
 import {
   LAYER_FILTER_KEYS,
   filterLayersByState,
+  invertLayerRows,
   layerFilterLabelKey,
   matchesLayerFilter,
 } from '../src/layers/layer-filter.ts';
@@ -67,6 +68,26 @@ test('filtering is non-mutating and an unknown state keeps the whole list', () =
   assert.deepEqual(filterLayersByState([], 'locked'), []);
 });
 
+test('AutoCAD Invert filter complements a filtered view against the full host list', async () => {
+  const off = filterLayersByState(ROWS, 'off');
+  assert.deepEqual(invertLayerRows(ROWS, off).map(r => r.name), [
+    '0', 'WALLS', 'FROZEN_LAYER', 'LOCKED_LAYER',
+  ]);
+  // No match inverts to the whole list; the whole list inverts to none. Order
+  // stays the host's order and the inputs are never mutated.
+  assert.deepEqual(invertLayerRows(ROWS, []).map(r => r.name), ROWS.map(r => r.name));
+  assert.deepEqual(invertLayerRows(ROWS, ROWS), []);
+  assert.deepEqual(invertLayerRows([], []), []);
+  const copy = invertLayerRows(ROWS, off);
+  assert.notEqual(copy, ROWS);
+  assert.deepEqual(ROWS, [...ROWS]);
+  const tools = await readModule('components/LayersPaletteTools.tsx');
+  assert.ok(tools.includes('className="layers__invert-box"'));
+  assert.ok(tools.includes("t('layers.filter.invert')"));
+  assert.ok(typeof zh['layers.filter.invert'] === 'string' && zh['layers.filter.invert'].trim());
+  assert.ok(typeof en['layers.filter.invert'] === 'string' && en['layers.filter.invert'].trim());
+});
+
 test('the toolbar select and palette pipeline wire the state filter before sorting', async () => {
   const tools = await readModule('components/LayersPaletteTools.tsx');
   const palette = await readModule('components/LayersPalette.tsx');
@@ -75,8 +96,11 @@ test('the toolbar select and palette pipeline wire the state filter before sorti
   assert.ok(tools.includes('LAYER_FILTER_KEYS.map'));
   assert.ok(tools.includes('layerFilterLabelKey(key)'));
   assert.ok(palette.includes('filterLayersByState(filteredRows, stateFilter)'));
-  assert.ok(palette.indexOf('filterLayersByState(filteredRows, stateFilter)') < palette.indexOf('sortLayers(stateRows, sort)'));
+  assert.ok(palette.includes('invertLayerRows(state.layers, stateRows)'));
+  assert.ok(palette.indexOf('filterLayersByState(filteredRows, stateFilter)') < palette.indexOf('sortLayers(viewRows, sort)'));
+  assert.ok(palette.indexOf('invertLayerRows(state.layers, stateRows)') < palette.indexOf('sortLayers(viewRows, sort)'));
   assert.ok(palette.includes("useState<LayerFilterKey>('all')"));
+  assert.ok(palette.includes('useState(false)'), 'the Invert filter checkbox starts off');
   for (const key of LAYER_FILTER_KEYS) {
     const labelKey = layerFilterLabelKey(key);
     assert.equal(typeof zh[labelKey], 'string', `zh-CN ${labelKey}`);

@@ -341,12 +341,12 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                         aria-expanded={open}
                         onClick={() => toggleSection(section.group)}
                       >
+                        <span className="properties__group-label">{section.label}</span>
                         <Icon
                           name={open ? 'chevronDown' : 'chevronRight'}
                           size={11}
                           className="properties__group-chevron"
                         />
-                        <span className="properties__group-label">{section.label}</span>
                       </button>
                     </h3>
                     {open ? (

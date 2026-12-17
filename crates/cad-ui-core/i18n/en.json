@@ -5344,5 +5344,7 @@
   "table_style.error.alignment_invalid": "Choose one of the nine alignment codes.",
   "table_style.error.failed": "TABLESTYLE command failed: {reason}",
   "layers.current_layer": "Current layer",
-  "layers.status_line": "{filter}: {shown} layers displayed of {total} total layers"
+  "layers.status_line": "{filter}: {shown} layers displayed of {total} total layers",
+  "layers.filter.invert": "Invert filter",
+  "layers.filter.invert_hint": "Show the layers that do not match the current search and state filter (local view only)"
 }

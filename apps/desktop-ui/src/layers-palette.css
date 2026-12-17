@@ -97,6 +97,25 @@
 }
 .layers__filter-select option { background: var(--chrome-2); color: var(--text); }
 
+.layers__invert {
+  display: inline-flex; align-items: center; gap: 4px;
+  flex: none;
+  height: 22px;
+  padding: 0 2px;
+  color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 10.5px; white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.layers__invert:hover { color: var(--text); }
+.layers__invert-box {
+  width: 12px; height: 12px; margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.layers__invert-box:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.layers__invert-label { line-height: 1; }
+
 .layers__search {
   display: flex; align-items: center; gap: 5px;
   flex: 1 1 150px; min-width: 110px; max-width: 230px;

@@ -49,3 +49,15 @@ export function filterLayersByState(rows: readonly LayerRow[], filter: LayerFilt
   if (!(LAYER_FILTER_KEYS as readonly string[]).includes(filter)) return [...rows];
   return rows.filter(row => matchesLayerFilter(row, filter));
 }
+
+/**
+ * Invert a filtered view against the full host list (AutoCAD's "Invert filter"
+ * checkbox). The result keeps the host's original order and every row the view
+ * did not match; the inputs are never mutated. Matching is by layer name because
+ * the layer table's names are unique keys.
+ */
+export function invertLayerRows(all: readonly LayerRow[], shown: readonly LayerRow[]): LayerRow[] {
+  if (shown.length === 0) return all.length === 0 ? [] : [...all];
+  const kept = new Set(shown.map(row => row.name));
+  return all.filter(row => !kept.has(row.name));
+}
