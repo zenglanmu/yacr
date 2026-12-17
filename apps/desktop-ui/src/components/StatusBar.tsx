@@ -26,6 +26,8 @@ import { useI18n, useShell } from '../context.ts';
 import type { ToolParameterPending } from '../tools/tool-parameters.ts';
 import { toolLabelKey } from '../commands/commands.ts';
 import { palettesOffered } from '../cad/surface.ts';
+import { useWorkspaceSnapshot } from '../chrome/use-chrome-store.ts';
+import { workspaceName, workspacePreset } from '../chrome/workspaces.ts';
 import { OPTIONS_KEYS } from '../options/options.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
 import { viewModeReadout } from '../cad/view-mode.ts';
@@ -79,6 +81,9 @@ export function StatusBar() {
     volatileStatusStore.getView,
   );
   const viewMode = shell.documentVisible ? viewModeReadout(liveView) : null;
+  const workspaceSnapshot = useWorkspaceSnapshot();
+  const currentWorkspace = workspacePreset(workspaceSnapshot.currentId) ?? workspaceSnapshot.presets[0] ?? null;
+  const workspaceLabel = currentWorkspace === null ? t('status.workspace') : workspaceName(currentWorkspace, t);
   const progress = importProgressView(
     shell.importProgress as CadImportProgress | null,
     t,
@@ -388,6 +393,17 @@ export function StatusBar() {
             strands an action. */}
         {trayVisible ? (
           <>
+            {/* AutoCAD's workspace switching entry: opens the real chrome-local
+                workspace selector (same surface as the typed WORKSPACE selector). */}
+            <IconButton
+              className="statusbar__workspace-switch"
+              icon="swap"
+              size="sm"
+              iconSize={13}
+              label={t('status.workspace')}
+              title={`${t('status.workspace')}: ${workspaceLabel} (WORKSPACE)`}
+              onClick={() => shell.runCommand('WORKSPACE')}
+            />
             {/* The gear opens the real Options window (the same host-owned popup the
                 File ribbon entry and the typed `OPTIONS` selector open). */}
             <Button

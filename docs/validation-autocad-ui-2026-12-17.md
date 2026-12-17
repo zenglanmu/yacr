@@ -777,3 +777,41 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：布局 `+` 只做 `LAYOUT NEW <name>`（重命名/删除仍走现有命令/键入入口）；许可 AutoCAD
 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时
 仍 **NOT VERIFIED**。
+
+## 18. 第十六轮（同日）：状态栏 Workspace Switching 入口
+
+- **状态栏工作空间切换按钮（AutoCAD 右下角 Workspace Switching）**：
+  - `StatusBar.tsx` 在右侧工具区（Options 之前）新增紧凑 `IconButton`
+    `statusbar__workspace-switch`（`icon="swap"`、`aria-label` `status.workspace`），点击通过
+    既有 chrome-local `shell.runCommand('WORKSPACE')` 打开真实 `WorkspaceSelector` 面板；
+    `title` 显示当前工作空间名（`useWorkspaceSnapshot` +
+    `workspacePreset/workspaceName`，如“工作空间: 草图与注释 (WORKSPACE)”）。
+  - 仅 22×20px 图标，不挤压状态栏右侧预算，不新增 shell 状态或假字段。复用既有
+    `status.workspace` / workspace 文案 keys，未新增 i18n key（保持 4828）。
+  - 移除 `.workspace-panel` 入场动画（`rise var(--t-med)`），使未聚焦 WebView 快照也能确定性
+    显示面板（与图层/视觉样式/Quick Select/Find 对话框同一处理）。
+  - 新增 `statusbar-workspace.test.ts`（2 项）：按钮接线/无硬编码 CJK/文案 keys、22×20px
+    几何与 hover token。
+  - 实机截图：`workspace-switch-{dark,light}.png`（点击后左上角显示“工作空间”浮层，
+    含“草图与注释/当前/内置”与设置/保存按钮，状态栏右下角可见切换图标）。
+    端到端检查 `workspace-switch-execution.json`：点击后 `/workspace-panel` 打开，
+    `rows=["草图与注释当前内置"]`，title 含当前工作空间名。
+
+### 第十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2724 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**（dark 与并发 npm test 同跑出现一次 6/9 计时抖动，单独重跑 9/9；light 9/9）；`xvfb_left=0`/`ydotool_left=0` |
+| Workspace 切换端到端检查（`workspace-switch-execution.json`） | 面板打开、当前工作空间行正确、title 正确 |
+| `cargo test -p cad-ui-core --lib --locked` | **1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | **566 passed** |
+| `cargo test -p app-linux --lib --locked` | **221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `check-i18n.py`（**4828 keys**）/ `check-file-size.py`（**5648 files**）/ naming / test-check-file-naming / architecture / command-docs / test-check-command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` / `node --check`（4 脚本） | 全部通过 |
+
+边界：工作空间预设仍为会话内内存状态（不落盘）；许可 AutoCAD 参考截图对照仍
+**NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
+**NOT VERIFIED**。
