@@ -120,7 +120,8 @@
 |---|---|
 | `(cd apps/desktop-ui && npm test)` | exit 0；`tsc --noEmit` + 插件 tsconfig + Node 测试 **2649 passed / 0 failed** |
 | `(cd apps/desktop-ui && npm run build)` | exit 0（Vite 产出 `dist`） |
-| `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0（8.67s） |
+| `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0（8.29s 最终构建） |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；1117 passed / 0 failed / 1 ignored（i18n 目录加载与 UI 核心契约） |
 | `python3 scripts/check-i18n.py` | exit 0；**4715 keys, 2 catalogs** |
 | `python3 scripts/check-file-size.py` | exit 0；5602 code files ≤1000 lines |
 | `python3 scripts/check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `git diff --check` | 全部 exit 0 |
