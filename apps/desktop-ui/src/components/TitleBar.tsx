@@ -7,6 +7,8 @@ import type { IconName } from '../icons.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 import { InfoCenter } from './InfoCenter.tsx';
 import { QatCustomizeMenu } from './QatCustomizeMenu.tsx';
+import { useChromeSurfaceState, useWorkspaceSnapshot } from '../chrome/use-chrome-store.ts';
+import { workspaceName, workspacePreset } from '../chrome/workspaces.ts';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { Locale } from '../i18n.ts';
@@ -30,6 +32,10 @@ export function TitleBar() {
   const sidebars = useSidebarContributions();
   const activeSidebar = useActiveSidebarId();
   const [infoCenterOpen, setInfoCenterOpen] = useState(false);
+  const workspaceSnapshot = useWorkspaceSnapshot();
+  const chromeSurfaces = useChromeSurfaceState();
+  const currentWorkspace = workspacePreset(workspaceSnapshot.currentId) ?? workspaceSnapshot.presets[0] ?? null;
+  const workspaceLabel = currentWorkspace === null ? t('status.workspace') : workspaceName(currentWorkspace, t);
   const titlebarClass = [
     'region',
     'region--title',
@@ -103,6 +109,21 @@ export function TitleBar() {
           )}
         </div>
       ) : null}
+
+      {viewer || shell.mobile ? null : (
+        <button
+          type="button"
+          className="titlebar__workspace"
+          aria-label={`${t('status.workspace')}: ${workspaceLabel}`}
+          aria-haspopup="dialog"
+          aria-expanded={chromeSurfaces.workspaceSelector}
+          title={`${t('status.workspace')}: ${workspaceLabel}`}
+          onClick={() => shell.runCommand('WORKSPACE')}
+        >
+          <span className="titlebar__workspace-label">{workspaceLabel}</span>
+          <Icon name="chevronDown" size={12} />
+        </button>
+      )}
 
       <span className="titlebar__brand">{brand}</span>
 

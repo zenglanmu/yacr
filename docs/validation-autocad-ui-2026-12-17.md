@@ -1152,3 +1152,40 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 入口，恢复依赖命令/界面入口（与既有 chrome 契约一致）；截图与端到端为合成 DOM 事件经真实
 WebView（非真实鼠标）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 28. 第二十六轮（同日）：标题栏工作空间下拉框
+
+- **AutoCAD 顶部 Workspace 下拉（QAT 右侧）**：
+  - `components/TitleBar.tsx` 在 QAT 与品牌文字之间新增紧凑工作空间下拉按钮
+    `.titlebar__workspace`：显示当前工作空间名（`useWorkspaceSnapshot` +
+    `workspacePreset/workspaceName`，内置显示“草图与注释”，用户预设显示其名称），右侧带
+    `chevronDown`；`aria-haspopup="dialog"`、`aria-expanded` 读 chrome surfaces
+    `workspaceSelector`、`title`/`aria-label` 为“工作空间: <name>”；点击走既有
+    `shell.runCommand('WORKSPACE')` 打开共享 `WorkspaceSelector` 面板。
+  - viewer 与移动端不渲染该下拉（`viewer || shell.mobile ? null : ...`）；30px 标题行高度
+    与既有 QAT/InfoCenter/主题/语言控件不变；复用 `status.workspace` / workspace 文案键，
+    无新增 i18n key（保持 **4840**）。
+  - `style.css` 新增 `.titlebar__workspace`（22px 高、最大宽 180px、`--field` 表面、hover/
+    expanded 高亮、按钮 focus ring）与 `.titlebar__workspace-label` 单行省略样式。
+  - 新增 `titlebar-workspace.test.ts`（2 项）覆盖当前名来源/共享 WORKSPACE 命令/无障碍属性/
+    viewer+mobile 隐藏/无硬编码 CJK 与 22px 几何。
+  - 实机截图：`titlebar-workspace-{dark,light}.png`（顶部显示“草图与注释”下拉，点击后左上角
+    打开“工作空间”面板）。端到端 `titlebar-workspace-execution.json`：初始 label=草图与注释 →
+    点击 → 面板打开 → 保存当前工作空间 `Top Combo` → 顶部 label 实时变为 `Top Combo` →
+    关闭对话框仍为 `Top Combo` → 再点下拉应用内置“草图与注释” → label 回到 `草图与注释`、
+    面板关闭，`error=null`。
+
+### 第二十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2746 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**（dark 首次 5/9 计时抖动，单独重跑 9/9；light 9/9）；`xvfb_left=0`/`ydotool_left=0` |
+| 标题栏工作空间端到端检查（`titlebar-workspace-execution.json`） | label 随保存/应用实时更新、面板开关正确、`error=null` |
+| `check-i18n.py`（**4840 keys**）/ `check-file-size.py`（**5664 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：工作空间预设仍为会话内存态；截图与端到端为合成 DOM 点击经真实 WebView（非真实鼠标/
+键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

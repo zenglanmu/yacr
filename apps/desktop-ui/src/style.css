@@ -378,6 +378,21 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--text); font-weight: 600; letter-spacing: .2px;
   margin-left: 3px; white-space: nowrap;
 }
+/* AutoCAD's workspace combo beside the QAT: a compact current-workspace field
+   that opens the same chrome-local selector as WORKSPACE / the status-bar gear. */
+.titlebar__workspace {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: 180px; height: 22px; padding: 0 6px 0 8px;
+  background: var(--field); color: var(--text-dim);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-size: 11px; cursor: pointer;
+}
+.titlebar__workspace:hover, .titlebar__workspace[aria-expanded="true"] {
+  background: var(--hover); color: var(--text);
+}
+.titlebar__workspace:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.titlebar__workspace-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titlebar__workspace .icon { flex: 0 0 auto; opacity: .7; }
 .titlebar__spacer { flex: 1 1 auto; }
 .titlebar__utilities {
   display: flex; align-items: center; gap: 3px;
