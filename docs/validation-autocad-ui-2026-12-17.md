@@ -2486,3 +2486,52 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 对话框模式）；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图
 对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
 **NOT VERIFIED**。
+
+## 58. 第五十六轮（2026-12-18）：Point Style（PTYPE）对话框
+
+- **AutoCAD 风格点样式对话框（裸 `PTYPE`）**：
+  - 新增纯模型 `cad/point-style.ts`：裸 `PTYPE` 为对话框选择器；`PTYPE <code> [size]`
+    保持真实命令（`ARGUMENT_COMMANDS.PTYPE` 已有语法，无需改动键序）。`pointStyleState`
+    从 `cad_status.systemVariables[]` 的 `PDMODE`/`PDSIZE` 读取真实值；`decodePointMode`/
+    `encodePointMode` 处理基础位 0 点、1 无、2 加号、3 叉号、4 竖线与外围位 32 圆 / 64 方
+    （96 两者），未知位/负值/基础位 >4 保持 `supported=false` 不静默替换；`pointStyleDraft`
+    / `pointStyleDraftErrorKey` / `pointStyleDraftChanged` / `pointStyleCommand` 生成真实
+    `PTYPE <mode> <size>`（默认 0、相对屏幕为负百分比、绝对单位为正值）。
+  - 新增 `components/PointStyleDialog.tsx` + `point-style.css`：左侧基础样式 5 格、外围形状 4 格、
+    大小模式（默认 / 相对屏幕 / 绝对单位）与数值输入；右侧 SVG 预览（按宿主解码形状绘制圆/
+    方与基础线段）、当前/草稿 PDMODE/PDSIZE 与边界说明；提示明确 PDMODE 0 以小加号近似绘制、
+    其它模式/位未实现并由渲染器报告、表头写入不支持撤销。
+  - `chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、`ChromeSurfaces.tsx` 接线；
+    `draw.kind.ptype` 与 `.hint` 更新为打开对话框并保留未实现边界；中英新增 `point_style.*`，
+    共 **5301 keys**。
+- **测试**：新增 `test/point-style.test.ts`（4 项）：裸/参数选择器与 admission、20 种基础/外围
+  组合往返与不支持模式、草稿映射/错误与命令生成、对话框挂载与全部文案键。未新增 Rust 投影
+  （复用上一轮 `systemVariables` 投影）。
+- **实机证据**：
+  - `point-style-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸
+    `PTYPE` 打开对话框，初始 `PDMODE=0 / PDSIZE=0`；选择 `cross` 基础 + `circle` 外围、
+    `absolute` 大小模式输入 `2.5` 并 Apply；最终 `cad_status.systemVariables` 读回
+    `PDMODE=35`、`PDSIZE=2.5`；预览与选中格显示圆内叉号。
+  - `point-style-execution.json`：`initialMode="0"`、`initialSize="0"`、`afterMode="35"`、
+    `afterSize="2.5"`、`selectedBase="cross"`、`selectedSurround="circle"`、
+    `sizeMode="absolute"`、`sizeValue="2.5"`、`error=null`。
+
+### 第五十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2831 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1135 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Point Style 选择 cross+circle / 绝对 2.5（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5301 keys**）/ `check-file-size.py`（5728 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：点样式仅影响显示、不修改 POINT 几何；`PDMODE 0` 由本构建 overlay 以小加号近似绘制
+（非真实点）；基础位 >4、负 mode 或 `32/64` 以外的位未实现并由渲染器报告；PDMODE/PDSIZE 为表头
+写入且不支持撤销；对话框不创建/缩放对象；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；
+许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/
+Web 运行时仍 **NOT VERIFIED**。

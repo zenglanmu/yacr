@@ -28,6 +28,7 @@ import {
   closeUnitsDialog,
   closeAliasEditor,
   closeSystemVariablesDialog,
+  closePointStyleDialog,
   closeImageAdjust,
   closeLayerWalk,
   closeQuickView,
@@ -58,6 +59,7 @@ import { MultilineStyleDialog } from './MultilineStyleDialog.tsx';
 import { UnitsDialog } from './UnitsDialog.tsx';
 import { AliasEditorDialog } from './AliasEditorDialog.tsx';
 import { SystemVariablesDialog } from './SystemVariablesDialog.tsx';
+import { PointStyleDialog } from './PointStyleDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
@@ -98,6 +100,7 @@ export function ChromeSurfaces() {
       {state.unitsDialog ? <UnitsDialog onClose={closeUnitsDialog} /> : null}
       {state.aliasEditor ? <AliasEditorDialog onClose={closeAliasEditor} /> : null}
       {state.systemVariables ? <SystemVariablesDialog onClose={closeSystemVariablesDialog} /> : null}
+      {state.pointStyle ? <PointStyleDialog onClose={closePointStyleDialog} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}
