@@ -9,7 +9,10 @@ use std::sync::Arc;
 
 use cad_db::DrawingDatabase;
 
-use super::super::status::{CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom, CadUcs};
+use super::super::status::{
+    CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
+    CadScaleStatus, CadUcs,
+};
 use super::super::*;
 
 /// Everything the status snapshot reads from the controller in one borrow.
@@ -29,6 +32,10 @@ pub(super) struct DrawingStatus {
     pub(super) ucs: Option<CadUcs>,
     /// The session-scoped named UCS rows.
     pub(super) named_ucs: Vec<CadNamedUcsStatus>,
+    /// The drawing's stored annotation scales (`ACAD_SCALELIST`).
+    pub(super) scales: Vec<CadScaleStatus>,
+    /// The drawing's active annotation scale (`CANNOSCALE`), when set.
+    pub(super) active_scale: Option<CadActiveScaleStatus>,
 }
 
 impl CadSession {
@@ -281,6 +288,21 @@ impl CadSession {
         } else {
             Vec::new()
         };
+        let scales = drawing
+            .as_deref()
+            .map(|database| {
+                let mut stored: Vec<&cad_db::Scale> = database.scales().collect();
+                stored.sort_by_key(|scale| scale.id.0);
+                stored
+                    .into_iter()
+                    .filter_map(CadScaleStatus::from_scale)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let active_scale = drawing
+            .as_deref()
+            .and_then(|database| database.active_annotation_scale())
+            .and_then(CadActiveScaleStatus::from_active);
         DrawingStatus {
             drawing,
             label,
@@ -293,6 +315,8 @@ impl CadSession {
             view_range,
             ucs,
             named_ucs,
+            scales,
+            active_scale,
         }
     }
 }

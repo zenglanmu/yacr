@@ -146,6 +146,8 @@ pub(crate) fn assemble_status(
         dim_styles: Vec::new(),
         mleader_styles: Vec::new(),
         text_styles: Vec::new(),
+        scales: Vec::new(),
+        active_scale: None,
         navigation,
         pending_prompt,
         // The host owns no Make 2D job here: `CadSession::snapshot` projects the

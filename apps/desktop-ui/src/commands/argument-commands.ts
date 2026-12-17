@@ -42,7 +42,7 @@ import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
   isGroupEditArgument, isGroupNameArgument, isImageAdjustArgument, isMaterialArgument,
   isOneName, isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument,
-  isTableEditArgument, isTextStyleArgument, parsePageSetupArgument,
+  isScaleListArgument, isTableEditArgument, isTextStyleArgument, parsePageSetupArgument,
 } from './argument-command-predicates.ts';
 
 /** The parser for the one typed-argument form a selector accepts. */
@@ -220,6 +220,14 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   }),
   '-DIMSTYLE': Object.freeze({
     parse: isDimStyleArgument,
+  }),
+  // The drawing scale list: the bare selector opens the dialog (chrome-local);
+  // the typed `?`/ADD/RENAME/DELETE/RESET forms share one grammar.
+  SCALELISTEDIT: Object.freeze({
+    parse: isScaleListArgument,
+  }),
+  '-SCALELISTEDIT': Object.freeze({
+    parse: isScaleListArgument,
   }),
   DIMTEDIT: Object.freeze({
     parse: isDimTextEditArgument,

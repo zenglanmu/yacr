@@ -421,6 +421,16 @@ pub struct CadStatus {
     /// `cad_db::Style` with its stored font resource keys.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub text_styles: Vec<CadTextStyleStatus>,
+    /// The drawing's stored annotation scales (`ACAD_SCALELIST`), omitted when
+    /// empty.
+    ///
+    /// Additive optional projection for the Scale List dialog; each row copies
+    /// the stored name, raw ratio and database-resolved factor.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scales: Vec<CadScaleStatus>,
+    /// The drawing's active `CANNOSCALE` header value, omitted when unset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_scale: Option<CadActiveScaleStatus>,
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
     /// always present, never `null`.
     pub navigation: CadNavigation,

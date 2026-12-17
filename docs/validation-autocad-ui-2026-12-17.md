@@ -2217,3 +2217,57 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 AutoCAD 的替代/比较/预览标签页；截图为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可
 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web
 运行时仍 **NOT VERIFIED**。
+
+## 53. 第五十一轮（2026-12-18）：Edit Drawing Scales（SCALELISTEDIT）对话框
+
+- **AutoCAD 风格比例列表对话框（裸 `SCALELISTEDIT`）**：
+  - 新增纯模型 `cad/scale-list.ts`：裸 `SCALELISTEDIT` 为对话框选择器（`-SCALELISTEDIT`
+    仍为命令行报告/写入形式），`scaleListRows`/`activeScaleStatus` 读取可选状态；本地校验
+    与主机对齐（名称非空、单行、不区分大小写唯一、无未转义双引号；比例分量为普通正小数）；
+    `scaleAddCommand`/`scaleRenameCommand`/`scaleDeleteCommand` 生成真实 `SCALELISTEDIT`
+    命令并在名称含空格时加双引号，保留键入大小写。
+  - 新增 `components/ScaleListDialog.tsx` + `scale-list.css`：两栏对话框，左侧 `ACAD_SCALELIST`
+    行（名称、存储比例、`CANNOSCALE` 徽标）与 Add/Rename/Delete 行内表单（删除需确认），
+    右侧只读所选比例与当前 `CANNOSCALE` 解析状态；含引号名称因键入语法无转义而禁用
+    Rename/Delete 并明示；`RESET` 无默认模板，界面不提供伪造按钮，提示与真实命令边界一致。
+  - 新增 `commands/argument-command-predicates.ts::isScaleListArgument`（精确镜像主机的
+    quote tokenizer）并在 `ARGUMENT_COMMANDS` 注册 `SCALELISTEDIT`/`-SCALELISTEDIT`；
+    `command-text.ts` 将两者列入大小写保留参数尾；`draw.kind.scalelistedit.hint` 与
+    `draw.kind.dashscalelistedit.hint` 修正为当前真实能力（旧文案仍称“没有比例存储”）。
+  - `chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、`ChromeSurfaces.tsx` 接线；
+    中英新增 `scale_list.*` 共 **5150 keys**。
+- **宿主状态投影**：新增 `CadScaleStatus`/`CadActiveScaleStatus`（`cad_status.scales[]`、
+  `cad_status.activeScale`，均为可选，空/未设时省略）并在 `drawing_status.rs` 从
+  `database.scales()`（按 `ScaleId` 排序）与 `active_annotation_scale()` 投影；前端
+  `cad-status-drawing.ts`/`shape.ts`/`parse.ts` 增加可选严格校验字段与 `scalesOf`/
+  `activeScaleOf`。新增 Rust 投影测试与 `test/scale-list.test.ts`（5 项，含 admission 与
+  quote grammar），并同步 3 个 `ARGUMENT_COMMANDS` 键序快照测试。
+- **实机证据**：
+  - `scale-list-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸
+    `SCALELISTEDIT` 打开对话框；Add `Detail 1:20` → Rename `Detail 1:25` → Add
+    `Temp 1:250` → Delete `Temp`，最终列表仅保留 `Detail 1:25`，右侧显示比例 `1:20` 与因子
+    `0.05`；夹具无比例行时 `CANNOSCALE 1:1` 如实显示“不在比例表中”与表头值回退警告；
+    `scale-list-execution.json` 记录 `initialScales=[]`、`afterAdd=["Detail 1:20"]`、
+    `afterRename=["Detail 1:25"]`、`afterTemp=["Detail 1:25","Temp 1:250"]`、
+    `finalScales=["Detail 1:25"]`、`activeScale={"name":"1:1","value":1,"named":false}`、
+    `error=null`。
+
+### 第五十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2809 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1131 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Scale List 对话框 Add/Rename/Delete（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5150 keys**）/ `check-file-size.py`（5711 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：`SCALELISTEDIT` 写入一修订且**没有撤销步**（`cad-history` 无 scale-row patch kind）；
+`RESET` 未实现；含双引号的比例名（如 `1" = 1'-0"`）无法通过键入语法编辑；没有
+“置为当前 CANNOSCALE”命令，对话框只读显示真实表头值；截图为合成 DOM 事件经真实 WebView
+（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

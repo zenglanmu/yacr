@@ -1,0 +1,178 @@
+// Drawing Scale List dialog model + bare SCALELISTEDIT selector + scale status.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
+import { activeScaleOf, scalesOf } from '../src/cad/cad-status-shape.ts';
+import { localSelectorFor } from '../src/commands/local-selectors.ts';
+import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { isScaleListArgument } from '../src/commands/argument-command-predicates.ts';
+import {
+  activeScaleRow,
+  activeScaleStatus,
+  formatScaleNumber,
+  isScaleListDialogCommand,
+  scaleAddCommand,
+  scaleDeleteCommand,
+  scaleListRows,
+  scaleNameErrorKey,
+  scaleRatioErrorKey,
+  scaleRatioText,
+  scaleRenameCommand,
+  scaleToken,
+  scaleTypedEditable,
+} from '../src/cad/scale-list.ts';
+
+setCommandCatalog([...HOST_NAMES]);
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+const row100 = { name: '1:100', paperUnits: 1, drawingUnits: 100, factor: 0.01 };
+const row21 = { name: '2:1', paperUnits: 2, drawingUnits: 1, factor: 2 };
+const active = { name: '1:100', value: 0.01, named: true };
+const baseStatus = {
+  documentLabel: 'plan.dwg', entityCount: 1, loading: false, importProgress: null,
+  error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+  snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: true, canPlot: true, canFit: true,
+  backend: null, adapter: null, camera: null, importCount: 0, frameCount: 0,
+  cursorWorld: null,
+  selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+};
+
+test('bare SCALELISTEDIT opens the dialog while typed forms stay argument commands', () => {
+  assert.equal(isScaleListDialogCommand('SCALELISTEDIT'), true);
+  assert.equal(isScaleListDialogCommand(' scalelistedit '), true);
+  assert.equal(isScaleListDialogCommand('SCALELISTEDIT ADD 1:50 1 50'), false);
+  assert.equal(isScaleListDialogCommand('-SCALELISTEDIT'), false, 'the dash spelling stays the typed report');
+  assert.deepEqual(localSelectorFor('SCALELISTEDIT', 'desktop'), { kind: 'scaleList' });
+  assert.deepEqual(localSelectorFor(' scalelistedit ', 'mobile'), { kind: 'scaleList' });
+  assert.equal(localSelectorFor('SCALELISTEDIT ADD 1:50 1 50', 'desktop'), null);
+  assert.equal(localSelectorFor('-SCALELISTEDIT', 'desktop'), null);
+});
+
+test('scale names and ratios validate locally and commands preserve typed spelling', () => {
+  assert.equal(scaleNameErrorKey(''), 'scale_list.error.required');
+  assert.equal(scaleNameErrorKey('  '), 'scale_list.error.required');
+  assert.equal(scaleNameErrorKey('a\nb'), 'scale_list.error.invalid_name');
+  assert.equal(scaleNameErrorKey('1" = 1\'-0"'), 'scale_list.error.quote_name');
+  assert.equal(scaleNameErrorKey('1:100', ['1:100']), 'scale_list.error.duplicate');
+  assert.equal(scaleNameErrorKey('1:100', ['1:100'], '1:100'), null);
+  assert.equal(scaleNameErrorKey('1:50', ['1:100']), null);
+  assert.equal(scaleRatioErrorKey(''), 'scale_list.error.ratio_required');
+  assert.equal(scaleRatioErrorKey('1e2'), 'scale_list.error.ratio_number');
+  assert.equal(scaleRatioErrorKey('.5'), 'scale_list.error.ratio_number');
+  assert.equal(scaleRatioErrorKey('abc'), 'scale_list.error.ratio_number');
+  assert.equal(scaleRatioErrorKey('0'), 'scale_list.error.ratio_positive');
+  assert.equal(scaleRatioErrorKey('-2'), 'scale_list.error.ratio_positive');
+  assert.equal(scaleRatioErrorKey('0.5'), null);
+  assert.equal(scaleToken('1:100'), '1:100');
+  assert.equal(scaleToken('my scale'), '"my scale"');
+  assert.equal(scaleToken('1" = 1\'-0"'), null);
+  assert.equal(scaleTypedEditable('1:100'), true);
+  assert.equal(scaleTypedEditable('1" = 1\'-0"'), false);
+  assert.equal(scaleAddCommand('my scale', '1', '50'), 'SCALELISTEDIT ADD "my scale" 1 50');
+  assert.equal(scaleAddCommand('my scale', '0', '50'), null);
+  assert.equal(scaleRenameCommand('1:100', 'my scale'), 'SCALELISTEDIT RENAME 1:100 "my scale"');
+  assert.equal(scaleRenameCommand('1" x', 'safe'), null);
+  assert.equal(scaleDeleteCommand('my scale'), 'SCALELISTEDIT DELETE "my scale"');
+  assert.equal(scaleDeleteCommand('1" x'), null);
+  for (const typed of ['SCALELISTEDIT ADD "My Scale" 1 50', 'SCALELISTEDIT RENAME 1:100 "My Scale"']) {
+    assert.equal(commandTextForHost(splitCommandText(typed), typed), typed, 'scale names keep case');
+  }
+  const dashed = '-SCALELISTEDIT ADD "My Scale" 1 50';
+  assert.equal(commandTextForHost(splitCommandText(dashed), dashed), dashed, 'the dash spelling keeps case too');
+});
+
+test('the local argument grammar mirrors the host scale-list tokenizer', () => {
+  for (const ok of [
+    '?', 'RESET', 'ADD 1:200 1 200', 'add  "my scale"  1  12 ',
+    'ADD half 0.5 2', 'ADD 1:0 1 0', 'RENAME 1:100 1:150',
+    'RENAME "old name" "new name"', 'DELETE 1:100', 'DELETE "my scale"',
+  ]) {
+    assert.equal(isScaleListArgument(ok), true, ok);
+  }
+  for (const bad of [
+    '', 'ADD', 'ADD 1:200', 'ADD 1:200 1', 'ADD 1:200 1 200 EXTRA',
+    'ADD 1:200 one 200', 'ADD 1" = 1\'-0" 1 12',
+    'RENAME', 'RENAME only', 'RENAME a b c', 'DELETE', 'DELETE a b',
+    'RESET now', '? filter', 'LIST',
+  ]) {
+    assert.equal(isScaleListArgument(bad), false, bad);
+  }
+  const doc = { documentLabel: 'plan.dwg', loading: false };
+  for (const line of [
+    'SCALELISTEDIT ?', '-SCALELISTEDIT RESET', 'SCALELISTEDIT ADD "Detail 1:20" 1 20',
+    'SCALELISTEDIT RENAME 1:100 1:150', 'scalelistedit delete "my scale"',
+  ]) {
+    const admission = admitCommandText(line, { status: doc });
+    assert.equal(admission.kind, 'admitted', line);
+    assert.equal(admission.command, commandTextForHost(splitCommandText(line), line), line);
+  }
+  assert.equal(admitCommandText('SCALELISTEDIT ADD 1:20 1', { status: doc }).kind, 'unsupported');
+});
+
+test('scale status parses strictly and is optional for older hosts', () => {
+  const status = parseCadStatus({ ...baseStatus, scales: [row100, row21], activeScale: active });
+  assert.equal(scalesOf(status).length, 2);
+  assert.equal(activeScaleOf(status)?.name, '1:100');
+  const legacy = parseCadStatus({ ...baseStatus });
+  assert.deepEqual(scalesOf(legacy), []);
+  assert.equal(activeScaleOf(legacy), null);
+  assert.equal(activeScaleRow(scalesOf(status), activeScaleOf(status))?.name, '1:100');
+  assert.equal(activeScaleRow(scalesOf(status), { name: '1:50', value: 0.02, named: false }), null);
+  assert.deepEqual(scaleListRows({ scales: [row100] }), [row100]);
+  assert.deepEqual(scaleListRows(null), []);
+  assert.equal(activeScaleStatus({ activeScale: active })?.name, '1:100');
+  assert.equal(formatScaleNumber(0.01), '0.01');
+  assert.equal(formatScaleNumber(1 / 3), '0.333333');
+  assert.equal(formatScaleNumber(-0), '0');
+  assert.equal(formatScaleNumber(Number.NaN), '—');
+  assert.equal(scaleRatioText(row100), '1:100');
+  for (const bad of [
+    { scales: [{ ...row100, name: '' }] },
+    { scales: [{ ...row100, paperUnits: '1' }] },
+    { scales: [{ ...row100, factor: Number.NaN }] },
+    { activeScale: { ...active, name: '' } },
+    { activeScale: { ...active, named: 'yes' } },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, ...bad }), /CAD_STATUS_INVALID/);
+  }
+});
+
+test('the Scale List dialog mounts through the shared chrome surface and keys exist', async () => {
+  const dialog = await readModule('components/ScaleListDialog.tsx');
+  assert.ok(dialog.includes('createPortal('));
+  assert.ok(dialog.includes('scaleListRows(shell.status)'));
+  assert.ok(dialog.includes('await shell.submitCommand(line)'));
+  assert.ok(dialog.includes("import './scale-list.css'"));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  const surfaces = await readModule('chrome/surfaces.ts');
+  assert.ok(surfaces.includes('readonly scaleList: boolean'));
+  assert.ok(surfaces.includes('export function openScaleListDialog()'));
+  assert.ok(surfaces.includes('export function closeScaleListDialog()'));
+  const chrome = await readModule('components/ChromeSurfaces.tsx');
+  assert.ok(chrome.includes('{state.scaleList ? <ScaleListDialog onClose={closeScaleListDialog} /> : null}'));
+  const app = await readModule('App.tsx');
+  assert.ok(app.includes('openScaleListDialog,'));
+  const selectors = await readModule('commands/local-selectors.ts');
+  assert.ok(selectors.includes("case 'scaleList': openScaleListDialog(); break;"));
+  for (const catalog of [zh, en]) {
+    for (const key of ['scale_list.title', 'scale_list.hint', 'scale_list.scales',
+      'scale_list.current', 'scale_list.empty', 'scale_list.no_document', 'scale_list.add',
+      'scale_list.rename', 'scale_list.delete', 'scale_list.add_title', 'scale_list.rename_title',
+      'scale_list.add_name', 'scale_list.add_paper', 'scale_list.add_drawing', 'scale_list.create',
+      'scale_list.apply_rename', 'scale_list.delete_confirm', 'scale_list.selected_section',
+      'scale_list.ratio', 'scale_list.factor', 'scale_list.active_section', 'scale_list.active_none',
+      'scale_list.active_not_in_table', 'scale_list.active_header_value', 'scale_list.active_resolved',
+      'scale_list.active_fallback', 'scale_list.typed_unavailable', 'scale_list.error.required',
+      'scale_list.error.invalid_name', 'scale_list.error.quote_name', 'scale_list.error.duplicate',
+      'scale_list.error.ratio_required', 'scale_list.error.ratio_number',
+      'scale_list.error.ratio_positive', 'scale_list.error.failed',
+      'draw.kind.scalelistedit.hint', 'draw.kind.dashscalelistedit.hint']) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+});

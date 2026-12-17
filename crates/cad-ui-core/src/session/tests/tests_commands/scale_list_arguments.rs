@@ -181,3 +181,58 @@ fn a_typed_add_reaches_the_scale_list_payload() {
         "{malformed}"
     );
 }
+
+#[test]
+fn annotation_scales_and_active_scale_project_into_cad_status() {
+    let session = fresh_session();
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    builder
+        .insert_scale(cad_db::Scale {
+            id: cad_domain::ScaleId(12),
+            name: "1:100".into(),
+            paper_units: 1.0,
+            drawing_units: 100.0,
+        })
+        .unwrap();
+    builder
+        .insert_scale(cad_db::Scale {
+            id: cad_domain::ScaleId(11),
+            name: "2:1".into(),
+            paper_units: 2.0,
+            drawing_units: 1.0,
+        })
+        .unwrap();
+    builder.set_active_annotation_scale("1:100", 0.01).unwrap();
+    let drawing = builder.finish().unwrap();
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let document_id = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document_id)
+            .expect("the session's document")
+            .drawing = std::sync::Arc::new(drawing);
+    }
+
+    let status = session.snapshot(None, None, 0);
+    // Rows follow the stored scale id order (11 then 12), not insertion order.
+    assert_eq!(status.scales.len(), 2);
+    assert_eq!(status.scales[0].name, "2:1");
+    assert_eq!(status.scales[0].paper_units, 2.0);
+    assert_eq!(status.scales[0].drawing_units, 1.0);
+    assert_eq!(status.scales[0].factor, 2.0);
+    assert_eq!(status.scales[1].name, "1:100");
+    assert!((status.scales[1].factor - 0.01).abs() < 1e-12);
+    let active = status.active_scale.as_ref().expect("CANNOSCALE is set");
+    assert_eq!(active.name, "1:100");
+    assert_eq!(active.value, 0.01);
+    assert!(active.named, "the active name resolves to a table row");
+
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["scales"][0]["paperUnits"], 2.0);
+    assert_eq!(value["scales"][1]["name"], "1:100");
+    assert_eq!(value["activeScale"]["name"], "1:100");
+    assert_eq!(value["activeScale"]["named"], true);
+}

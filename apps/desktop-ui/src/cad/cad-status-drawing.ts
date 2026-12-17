@@ -139,6 +139,25 @@ export interface CadMLeaderStyleStatus {
   readonly textAngleType: 'PARALLEL' | 'HORIZONTAL' | 'OPTIMIZED' | string;
 }
 
+/** One stored annotation scale (`cad_status.scales[]`, ACAD_SCALELIST). */
+export interface CadScaleStatus {
+  readonly name: string;
+  readonly paperUnits: number;
+  readonly drawingUnits: number;
+  /** Paper/drawing factor as the database resolves it. */
+  readonly factor: number;
+}
+
+/** The drawing's active annotation scale (`cad_status.activeScale`). */
+export interface CadActiveScaleStatus {
+  /** The stored `CANNOSCALE` name. */
+  readonly name: string;
+  /** The stored `CANNOSCALEVALUE` paper/drawing factor. */
+  readonly value: number;
+  /** Whether the name resolves to a row in the drawing's scale table. */
+  readonly named: boolean;
+}
+
 /** One raster IMAGE entity (`cad_status.images[]`). */
 export interface CadImageStatus {
   /** The entity id as a decimal string. */

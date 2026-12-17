@@ -398,6 +398,24 @@ function isMLeaderStyleStatus(value: unknown): boolean {
     && (angle === 'PARALLEL' || angle === 'HORIZONTAL' || angle === 'OPTIMIZED');
 }
 
+/** Whether `value` is one well-formed `scales[]` row. */
+function isScaleStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const scale = value as Record<string, unknown>;
+  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
+  return typeof scale.name === 'string' && scale.name.trim().length > 0
+    && finite(scale.paperUnits) && finite(scale.drawingUnits) && finite(scale.factor);
+}
+
+/** Whether `value` is one well-formed `activeScale` block. */
+function isActiveScaleStatus(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const active = value as Record<string, unknown>;
+  return typeof active.name === 'string' && active.name.trim().length > 0
+    && typeof active.value === 'number' && Number.isFinite(active.value)
+    && typeof active.named === 'boolean';
+}
+
 /** Whether `value` is one well-formed `images[]` row. */
 function isImageStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -601,6 +619,14 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.textStyles !== undefined
     && (!Array.isArray(status.textStyles) || !status.textStyles.every(isTextStyleStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.scales !== undefined
+    && (!Array.isArray(status.scales) || !status.scales.every(isScaleStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.activeScale !== undefined && status.activeScale !== null
+    && !isActiveScaleStatus(status.activeScale)) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.views !== undefined

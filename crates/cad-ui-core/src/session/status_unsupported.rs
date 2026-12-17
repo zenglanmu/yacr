@@ -114,6 +114,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         dim_styles: Vec::new(),
         mleader_styles: Vec::new(),
         text_styles: Vec::new(),
+        scales: Vec::new(),
+        active_scale: None,
         navigation: CadNavigation::default(),
         make2d_progress: None,
         point_cloud_attach_progress: None,

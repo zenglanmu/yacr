@@ -50,6 +50,8 @@ export interface ChromeSurfaceState {
   readonly pageSetup: boolean;
   /** The UCS Manager dialog (bare UCSMAN). */
   readonly ucsManager: boolean;
+  /** The Edit Drawing Scales dialog (bare SCALELISTEDIT). */
+  readonly scaleList: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -93,6 +95,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   textStyle: false,
   pageSetup: false,
   ucsManager: false,
+  scaleList: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -266,6 +269,17 @@ export function openUcsManager(): void {
 export function closeUcsManager(): void {
   if (!state.ucsManager) return;
   publish({ ...state, ucsManager: false });
+}
+
+/** Open the Edit Drawing Scales dialog, closing other chrome floats. */
+export function openScaleListDialog(): void {
+  publish({ ...CLOSED, scaleList: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Edit Drawing Scales dialog; already closed is a success. */
+export function closeScaleListDialog(): void {
+  if (!state.scaleList) return;
+  publish({ ...state, scaleList: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

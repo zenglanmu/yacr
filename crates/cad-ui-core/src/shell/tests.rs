@@ -143,6 +143,8 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         dim_styles: Vec::new(),
         mleader_styles: Vec::new(),
         text_styles: Vec::new(),
+        scales: Vec::new(),
+        active_scale: None,
         navigation: crate::session::CadNavigation::default(),
         pending_prompt: None,
         make2d_progress: None,

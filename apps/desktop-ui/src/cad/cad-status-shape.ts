@@ -25,6 +25,7 @@ import type {
   CadBlockStatus,
   CadDimStyleStatus,
   CadGroupStatus,
+  CadActiveScaleStatus,
   CadMLeaderStyleStatus,
   CadLevelStatus,
   CadSourceSurfaceStatus,
@@ -34,6 +35,7 @@ import type {
   CadImageStatus,
   CadPerformance,
   CadReferenceStatus,
+  CadScaleStatus,
 } from './cad-status-drawing.ts';
 
 /** One custom document property (`DWGPROPS CUSTOM <name> <value>`). */
@@ -214,6 +216,10 @@ export interface CadStatus {
   readonly mleaderStyles?: readonly CadMLeaderStyleStatus[];
   /** Stored text-style rows; absent means `[]` (older host). */
   readonly textStyles?: readonly CadTextStyleStatus[];
+  /** Stored annotation scales (`ACAD_SCALELIST`); absent means `[]`. */
+  readonly scales?: readonly CadScaleStatus[];
+  /** Active `CANNOSCALE` header value; absent when unset (older host). */
+  readonly activeScale?: CadActiveScaleStatus | null;
   /**
    * Host-reported performance metrics, or `null`/absent when the host does not
    * publish them. Absence is an explicit "not measured", never a fabricated
@@ -311,6 +317,20 @@ export function pendingPromptOf(
   status: Partial<CadStatus> | null | undefined,
 ): CadPendingPrompt | null {
   return status?.pendingPrompt ?? null;
+}
+
+/** The drawing's stored annotation scales; an omission is an empty list. */
+export function scalesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadScaleStatus[] {
+  return status?.scales ?? [];
+}
+
+/** The drawing's active annotation scale, or `null` when unset. */
+export function activeScaleOf(
+  status: Partial<CadStatus> | null | undefined,
+): CadActiveScaleStatus | null {
+  return status?.activeScale ?? null;
 }
 
 /** The session-scoped named UCS rows; an omission is an empty list. */

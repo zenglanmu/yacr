@@ -401,3 +401,58 @@ export function isTextStyleArgument(argument: string): boolean {
   }
   return false;
 }
+
+/**
+ * `SCALELISTEDIT`/`-SCALELISTEDIT`: `?` (report), `ADD <name> <paper> <drawing>`,
+ * `RENAME <old> <new>`, `DELETE <name>` or `RESET` (admitted so the host's
+ * named refusal speaks). Mirrors the host's strict quote tokenizer: a quote may
+ * open or close a quoted run, never appear inside an unquoted token, so the
+ * AutoCAD inch spelling `1" = 1'-0"` is refused here (the typed grammar has no
+ * escape; the dialog names that boundary).
+ */
+export function isScaleListArgument(argument: string): boolean {
+  const text = argument.trim();
+  if (text === '?') return true;
+  const tokens = splitScaleTokens(text);
+  if (tokens === null || tokens.length === 0) return false;
+  const [verb, ...rest] = tokens;
+  const word = verb.toUpperCase();
+  const decimal = (value: string): boolean => /^[+-]?\d+(?:\.\d+)?$/.test(value);
+  if (word === 'ADD') {
+    return rest.length === 3 && rest[0].trim().length > 0
+      && decimal(rest[1]) && decimal(rest[2]);
+  }
+  if (word === 'RENAME') {
+    return rest.length === 2 && rest[0].trim().length > 0 && rest[1].trim().length > 0;
+  }
+  if (word === 'DELETE') return rest.length === 1 && rest[0].trim().length > 0;
+  if (word === 'RESET') return rest.length === 0;
+  return false;
+}
+
+/** The host `split_scale_tokens` shape: quote-aware, refusing a mid-token quote. */
+function splitScaleTokens(text: string): string[] | null {
+  const parts: string[] = [];
+  let current = '';
+  let quoted = false;
+  let started = false;
+  for (const ch of text) {
+    if (ch === '"') {
+      if (!quoted && current.length > 0) return null;
+      quoted = !quoted;
+      started = true;
+    } else if (/\s/.test(ch) && !quoted) {
+      if (started || current.length > 0) {
+        parts.push(current);
+        current = '';
+        started = false;
+      }
+    } else {
+      current += ch;
+      started = true;
+    }
+  }
+  if (quoted) return null;
+  if (started || current.length > 0) parts.push(current);
+  return parts;
+}

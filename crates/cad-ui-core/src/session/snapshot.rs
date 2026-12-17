@@ -83,6 +83,8 @@ impl CadSession {
         let view_range = projected.view_range;
         let ucs = projected.ucs;
         let ucs_named = projected.named_ucs;
+        let scales = projected.scales;
+        let active_scale = projected.active_scale;
         // The host's persisted theme and navigation switches, read from the one
         // settings projection (never a second derivation).
         let settings = self.core.settings();
@@ -503,6 +505,8 @@ impl CadSession {
             None
         };
         status.ucs_named = ucs_named;
+        status.scales = scales;
+        status.active_scale = active_scale;
         status.dim_styles = drawing
             .as_deref()
             .map(|database| {
