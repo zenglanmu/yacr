@@ -319,7 +319,7 @@ test('every entry point opens the same host-owned popup, and Plugins selects its
   // One opener for the dialog: a plain open clears the deep-link slot, so a
   // stale File > Plugins request can never hijack it.
   assert.ok(app.includes("import { openOptionsDialog } from './options/open-options.ts'"));
-  assert.ok(app.includes('requestOptions: () => openOptionsDialog(requestOpenPopup)'));
+  assert.ok(app.includes('requestOptions: tab => openOptionsDialog(requestOpenPopup, tab)'));
   assert.ok(app.includes('openOptionsPopup: () => openOptionsDialog(requestOpenPopup)'));
   assert.ok(app.includes("action === 'options'"));
   assert.ok(app.includes("action === 'plugins'"));

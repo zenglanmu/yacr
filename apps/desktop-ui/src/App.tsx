@@ -327,7 +327,7 @@ function Shell() {
     translate: t,
     documentLabel,
     clearResult: () => setCommandResult(null), clearDraft: () => setCommand(''),
-    requestOptions: () => openOptionsDialog(requestOpenPopup),
+    requestOptions: tab => openOptionsDialog(requestOpenPopup, tab),
     openFindReplace,
     openNamedViews,
     openQuickSelect,

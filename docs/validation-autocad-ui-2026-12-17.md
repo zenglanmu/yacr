@@ -1411,3 +1411,37 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：Quick Select 仍只派发宿主结构化 `QSELECT` 语法（无独立对象类型字段）；截图与端到端为
 合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
 Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 35. 第三十三轮（2026-12-18）：DSETTINGS 深链到 Options 草图与选择页
+
+- **DSETTINGS 打开 Options 对应页签**：
+  - `commands/local-selectors.ts` 的 `options` 结果携带可选 `tab`：`OPTIONS` →
+    `{ kind:'options', tab:null }`，`DSETTINGS` → `{ kind:'options', tab:'drafting' }`；
+    `LocalSelectorHost.requestOptions` 签名改为 `(tab: string | null) => void`，switch 传
+    `requestOptions(result.tab)`。
+  - `App.tsx` 接线为 `requestOptions: tab => openOptionsDialog(requestOpenPopup, tab)`；
+    既有 `openOptionsDialog`/`requestOptionsTab`/`OptionsDialog.takeOptionsTab()` 深链机制
+    原样复用（未知页签仍回退首 tab）。
+  - 同步更新 `extended-wave10.test.ts` 与 `options-fields.test.ts` 的 selector/App 断言；
+    新增 `options-drafting-link.test.ts`（2 项）：DSETTINGS 携带 drafting tab、OPTIONS 无 tab，
+    selector→App→opener→dialog 的单一路径接线。
+  - 无新增 i18n key（保持 **4862**）。
+  - 实机截图：`options-dsettings-{dark,light}.png`（DSETTINGS 打开 Options 且左侧“草图与选择”
+    页签选中）。端到端 `options-dsettings-execution.json`：`DSETTINGS` 打开 Options，活动页签
+    `options-tab-drafting`（草图与选择）→ Escape 关闭 → `OPTIONS` 打开 Options，活动页签
+    `options-tab-display`（显示）→ 再次 `DSETTINGS` 回到 `options-tab-drafting`，`error=null`。
+
+### 第三十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2757 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| DSETTINGS 深链端到端检查（`options-dsettings-execution.json`） | DSETTINGS→drafting、OPTIONS→display、再次 DSETTINGS→drafting，`error=null` |
+| `check-i18n.py`（**4862 keys**）/ `check-file-size.py`（**5673 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：Options 内容仍是既有暂存设置对话框，DSETTINGS 仅选择既有 drafting 页签；截图与端到端为
+合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；
+Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

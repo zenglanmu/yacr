@@ -88,8 +88,9 @@ test('the chrome-local names bypass the router but are admitted', () => {
 });
 
 test('the chrome-local selectors open the existing surfaces', () => {
-  assert.deepEqual(localSelectorFor('DSETTINGS', 'desktop'), { kind: 'options' });
-  assert.deepEqual(localSelectorFor('DSETTINGS', 'mobile'), { kind: 'options' });
+  assert.deepEqual(localSelectorFor('DSETTINGS', 'desktop'), { kind: 'options', tab: 'drafting' });
+  assert.deepEqual(localSelectorFor('DSETTINGS', 'mobile'), { kind: 'options', tab: 'drafting' });
+  assert.deepEqual(localSelectorFor('OPTIONS', 'desktop'), { kind: 'options', tab: null });
   assert.deepEqual(localSelectorFor('QUICKPROPERTIES', 'desktop'), { kind: 'properties' });
   // The inspector is the palette the compact layout keeps, as its own sheet.
   assert.deepEqual(localSelectorFor('QUICKPROPERTIES', 'mobile'), { kind: 'properties' });

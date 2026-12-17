@@ -92,7 +92,7 @@ import type { ClassicPanelKind, QuickViewKind, WorkspaceDialogMode } from '../ch
 
 /** One selector's destination. `refused` names the panel the layout cannot show. */
 export type LocalSelectorResult =
-  | { readonly kind: 'options' }
+  | { readonly kind: 'options'; readonly tab: string | null }
   | { readonly kind: 'findReplace' }
   | { readonly kind: 'namedViews' }
   | { readonly kind: 'quickSelect' }
@@ -217,11 +217,11 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (domain?.kind === 'open') return { kind: 'domain', domain: null };
   if (domain?.kind === 'set') return { kind: 'domain', domain: domain.domain };
   if (domain?.kind === 'unknown') return { kind: 'domainUnknown', token: domain.token };
-  if (isOptionsCommand(text)) return { kind: 'options' };
+  if (isOptionsCommand(text)) return { kind: 'options', tab: null };
   if (isFindReplaceDialogCommand(text)) return { kind: 'findReplace' };
   if (isNamedViewsDialogCommand(text)) return { kind: 'namedViews' };
   if (isQuickSelectDialogCommand(text)) return { kind: 'quickSelect' };
-  if (isDSettingsCommand(text)) return { kind: 'options' };
+  if (isDSettingsCommand(text)) return { kind: 'options', tab: 'drafting' };
   if (isCommandLineCommand(text)) return { kind: 'commandLine', value: true };
   if (isCommandLineHideCommand(text)) return { kind: 'commandLine', value: false };
   if (isRibbonCommand(text)) return { kind: 'ribbon', value: true };
@@ -309,7 +309,7 @@ export interface LocalSelectorHost {
   readonly documentLabel: string | null;
   readonly clearResult: () => void;
   readonly clearDraft: () => void;
-  readonly requestOptions: () => void;
+  readonly requestOptions: (tab: string | null) => void;
   /** Open the Find and Replace Text dialog (bare `FIND`, Annotate Text entry). */
   readonly openFindReplace: () => void;
   /** Open the Named Views manager (bare `VIEW`). */
@@ -439,7 +439,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     }
     if (fromInput) clearDraft();
     switch (result.kind) {
-      case 'options': requestOptions(); break;
+      case 'options': requestOptions(result.tab); break;
       case 'findReplace': openFindReplace(); break;
       case 'namedViews': openNamedViews(); break;
       case 'quickSelect': openQuickSelect(); break;
