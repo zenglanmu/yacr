@@ -38,6 +38,7 @@ import type { Translator } from '../i18n.ts';
 import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitle, RIBBON_TABS, ribbonTab, tabLabel } from '../ribbon/ribbon-model.ts';
 import { contextualTextTab } from '../ribbon/contextual-text.ts';
 import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
+import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { ribbonItemActive, ribbonItemActiveKey } from '../ribbon/ribbon-active.ts';
 import { PANEL_DIALOG_MISSING_KEY } from '../limits.ts';
 import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
@@ -429,7 +430,10 @@ export function Ribbon() {
   const panelsRef = useRef<HTMLDivElement | null>(null);
   const textContextual = contextualTextTab(shell.status?.selection);
   const hatchContextual = textContextual === null ? contextualHatchTab(shell.status?.selection) : null;
-  const contextualTab = textContextual ?? hatchContextual;
+  const blockContextual = textContextual === null && hatchContextual === null
+    ? contextualBlockTab(shell.status?.selection)
+    : null;
+  const contextualTab = textContextual ?? hatchContextual ?? blockContextual;
   const contextualId = contextualTab?.id ?? null;
   const tabs = useMemo(
     () => (contextualTab ? [...RIBBON_TABS, contextualTab] : RIBBON_TABS),

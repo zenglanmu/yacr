@@ -4823,5 +4823,6 @@
   "find_replace.control_char": "查找或替换内容不能包含换行或控制字符。",
   "find_replace.submit_failed": "无法提交查找/替换命令：{reason}",
   "find_replace.preview_find": "查找：{command}",
-  "find_replace.preview_replace": "全部替换：{command}"
+  "find_replace.preview_replace": "全部替换：{command}",
+  "ribbon.contextual.block": "块参照"
 }

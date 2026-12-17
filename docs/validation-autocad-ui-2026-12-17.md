@@ -700,3 +700,37 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：Find 对话框只提供宿主已有的报告/全部替换两种动作（无逐个 Replace/Find Next 导航、
 无命名过滤器文件）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 16. 第十四轮（同日）：Block Reference 上下文选项卡
+
+- **上下文 Block Reference 选项卡**：新增 `apps/desktop-ui/src/ribbon/contextual-block.ts`：
+  - `blockSelectionType(selection)` / `contextualBlockTab(selection)` 只在非空、单一未混合
+    `type` 行为 `AcDbBlockReference`（大小写不敏感）时打开；缺失/混合/空/其它类型不猜测。
+  - `CONTEXTUAL_BLOCK_TAB` 为冻结的 `contextual: true` 尾随选项卡（不在 `RIBBON_TABS` 中），
+    两个面板：Block（`EXPLODE` 大按钮、`ATTSYNC`、`BATTORDER`、`ATTDISP`、`PROPERTIES`
+    action）与 Modify（`COPY`/`MOVE`/`ROTATE`/`SCALE`/`MIRROR`/`ERASE`/`SELECTSIMILAR`）；
+    全部是既有真实命令/shell action，无 `pendingKey`/假按钮；`BEDIT` 为宿主具名拒绝，故意不
+    放入（避免死按钮）。
+  - `Ribbon.tsx` 的单一上下文槽继续级联：`textContextual ?? hatchContextual ?? blockContextual`，
+    动态追加到 `RIBBON_TABS` 尾部并保留恢复永久页签逻辑。
+  - 中英各新增 1 key（`ribbon.contextual.block`，共 **4826**）；新增
+    `contextual-block.test.ts`（3 项），更新 `contextual-hatch.test.ts` 的级联断言。
+  - 未新增实机截图：测试夹具不含块参照，脚本化创建/选择 INSERT 未纳入本轮截图；该页签由
+    纯检测测试、目录/文案测试与 Ribbon 源码契约覆盖。
+
+### 第十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2719 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| `cargo test -p cad-ui-core --lib --locked` | **1123 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | **566 passed** |
+| `cargo test -p app-linux --lib --locked` | **221 passed** |
+| `cargo test -p app-web --locked` / `cargo fmt --all -- --check` | exit 0 |
+| `check-i18n.py`（**4826 keys**）/ `check-file-size.py`（**5645 files**）/ naming / test-check-file-naming / architecture / command-docs / test-check-command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` / `node --check`（4 脚本） | 全部通过 |
+
+边界：Block Reference 页签无实机截图；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland
+原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

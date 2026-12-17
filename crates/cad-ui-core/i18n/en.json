@@ -4823,5 +4823,6 @@
   "find_replace.control_char": "The find or replace text cannot contain line breaks or control characters.",
   "find_replace.submit_failed": "Could not submit the find/replace command: {reason}",
   "find_replace.preview_find": "Find: {command}",
-  "find_replace.preview_replace": "Replace All: {command}"
+  "find_replace.preview_replace": "Replace All: {command}",
+  "ribbon.contextual.block": "Block Reference"
 }
