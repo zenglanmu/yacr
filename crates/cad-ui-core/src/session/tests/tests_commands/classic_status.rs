@@ -560,3 +560,31 @@ fn multiline_styles_project_the_session_store_and_current_flag() {
     assert_eq!(rows[1]["spacing"], 2.5);
     assert_eq!(rows[1]["current"], true);
 }
+
+#[test]
+fn runtime_aliases_project_the_validated_runtime_table_into_cad_status() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: std::cell::RefCell::new(Vec::new()),
+    }));
+    session
+        .command("ALIASEDIT ADD QQ FIT")
+        .expect("ALIASEDIT ADD persists the runtime row");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.runtime_aliases.len(), 1);
+    assert_eq!(status.runtime_aliases[0].alias, "QQ");
+    assert_eq!(status.runtime_aliases[0].command, "FIT");
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["runtimeAliases"][0]["alias"], "QQ");
+    assert_eq!(value["runtimeAliases"][0]["command"], "FIT");
+
+    session
+        .command("ALIASEDIT REMOVE QQ")
+        .expect("ALIASEDIT REMOVE drops the runtime row");
+    let after = session.snapshot(None, None, 0);
+    assert!(after.runtime_aliases.is_empty());
+    let value = serde_json::to_value(&after).unwrap();
+    assert!(
+        value.get("runtimeAliases").is_none(),
+        "empty list is omitted"
+    );
+}

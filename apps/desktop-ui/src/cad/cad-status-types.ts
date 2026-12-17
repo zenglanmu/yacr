@@ -46,6 +46,12 @@ export interface CadUcs {
   readonly iconVisible: boolean;
 }
 
+/** One durable runtime command alias (`cad_status.runtimeAliases[]`). */
+export interface CadRuntimeAlias {
+  readonly alias: string;
+  readonly command: string;
+}
+
 /** One saved session-scoped named UCS (`cad_status.ucsNamed[]`). */
 export interface CadNamedUcs {
   readonly name: string;

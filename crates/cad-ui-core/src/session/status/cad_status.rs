@@ -27,6 +27,17 @@ pub struct CadNamedUcsStatus {
     pub z_axis: [f64; 3],
 }
 
+/// One runtime command alias row (`cad_status.runtimeAliases[]`), from
+/// `ALIASEDIT ADD`. Both fields are the validated stored strings.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadRuntimeAliasStatus {
+    /// The stored alias spelling (uppercased by the host).
+    pub alias: String,
+    /// The canonical selector it resolves to.
+    pub command: String,
+}
+
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
@@ -381,6 +392,13 @@ pub struct CadStatus {
     /// stored name and its world-space origin/axes.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ucs_named: Vec<CadNamedUcsStatus>,
+    /// The durable runtime command aliases (`ALIASEDIT ADD`), omitted when empty.
+    ///
+    /// Additive optional projection for the Alias Editor; the rows are the
+    /// validated live session set persisted by the host preference, never the
+    /// shipped alias table.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub runtime_aliases: Vec<CadRuntimeAliasStatus>,
     /// The document's stored `UNITS` readout settings, or **absent**.
     ///
     /// Additive optional block: no document and older hosts omit it, and the

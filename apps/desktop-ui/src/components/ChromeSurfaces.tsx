@@ -26,6 +26,7 @@ import {
   closeScaleListDialog,
   closeMultilineStyleDialog,
   closeUnitsDialog,
+  closeAliasEditor,
   closeImageAdjust,
   closeLayerWalk,
   closeQuickView,
@@ -54,6 +55,7 @@ import { UcsManagerDialog } from './UcsManagerDialog.tsx';
 import { ScaleListDialog } from './ScaleListDialog.tsx';
 import { MultilineStyleDialog } from './MultilineStyleDialog.tsx';
 import { UnitsDialog } from './UnitsDialog.tsx';
+import { AliasEditorDialog } from './AliasEditorDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
@@ -92,6 +94,7 @@ export function ChromeSurfaces() {
       {state.scaleList ? <ScaleListDialog onClose={closeScaleListDialog} /> : null}
       {state.multilineStyle ? <MultilineStyleDialog onClose={closeMultilineStyleDialog} /> : null}
       {state.unitsDialog ? <UnitsDialog onClose={closeUnitsDialog} /> : null}
+      {state.aliasEditor ? <AliasEditorDialog onClose={closeAliasEditor} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}

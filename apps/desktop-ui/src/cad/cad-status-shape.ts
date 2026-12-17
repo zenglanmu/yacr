@@ -14,6 +14,7 @@ import type {
   CadSelection,
   CadTool,
   CadNamedUcs,
+  CadRuntimeAlias,
   CadUcs,
   CadViewOrientation,
   CadViewRange,
@@ -120,6 +121,8 @@ export interface CadStatus {
   readonly ucs?: CadUcs;
   /** Saved session-scoped named UCS rows; absent means `[]` (older host). */
   readonly ucsNamed?: readonly CadNamedUcs[];
+  /** Durable runtime command aliases; absent means `[]` (older host). */
+  readonly runtimeAliases?: readonly CadRuntimeAlias[];
   /**
    * The host's navigation-chrome switches, or absent on an older host (the
    * readers then apply the AutoCAD defaults: navbar on, ViewCube display 3,
@@ -341,6 +344,13 @@ export function multilineStylesOf(
   status: Partial<CadStatus> | null | undefined,
 ): readonly CadMultilineStyleStatus[] {
   return status?.multilineStyles ?? [];
+}
+
+/** The durable runtime command aliases; an omission is an empty list. */
+export function runtimeAliasesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadRuntimeAlias[] {
+  return status?.runtimeAliases ?? [];
 }
 
 /** The session-scoped named UCS rows; an omission is an empty list. */

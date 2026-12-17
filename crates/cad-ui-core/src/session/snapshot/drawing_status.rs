@@ -11,7 +11,7 @@ use cad_db::DrawingDatabase;
 
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
-    CadMultilineStyleStatus, CadScaleStatus, CadUcs,
+    CadMultilineStyleStatus, CadRuntimeAliasStatus, CadScaleStatus, CadUcs,
 };
 use super::super::*;
 
@@ -38,6 +38,8 @@ pub(super) struct DrawingStatus {
     pub(super) active_scale: Option<CadActiveScaleStatus>,
     /// The session-only multiline style store rows, with the current flag.
     pub(super) multiline_styles: Vec<CadMultilineStyleStatus>,
+    /// The durable runtime command aliases (`ALIASEDIT ADD`).
+    pub(super) runtime_aliases: Vec<CadRuntimeAliasStatus>,
 }
 
 impl CadSession {
@@ -316,6 +318,11 @@ impl CadSession {
         } else {
             Vec::new()
         };
+        let runtime_aliases = self
+            .runtime_command_aliases()
+            .into_iter()
+            .map(|(alias, command)| CadRuntimeAliasStatus { alias, command })
+            .collect();
         DrawingStatus {
             drawing,
             label,
@@ -331,6 +338,7 @@ impl CadSession {
             scales,
             active_scale,
             multiline_styles,
+            runtime_aliases,
         }
     }
 }

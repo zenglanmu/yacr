@@ -101,6 +101,13 @@ export function parseCadViewOrientation(value: unknown): CadViewOrientation | nu
  * omission stays tolerated; a present malformed block is a contract violation,
  * never a guessed icon.
  */
+function isRuntimeAlias(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.alias === 'string' && row.alias.trim() !== ''
+    && typeof row.command === 'string' && row.command.trim() !== '';
+}
+
 function isNamedUcs(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
@@ -681,6 +688,11 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.ucs !== undefined) parseCadUcs(status.ucs);
   if (status.ucsNamed !== undefined
     && (!Array.isArray(status.ucsNamed) || !status.ucsNamed.every(isNamedUcs))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.runtimeAliases !== undefined
+    && (!Array.isArray(status.runtimeAliases)
+      || !status.runtimeAliases.every(isRuntimeAlias))) {
     throw Error('CAD_STATUS_INVALID');
   }
   // The pending plugin prompt is optional (`null`/absent when none is open), but

@@ -43,9 +43,9 @@
 //!
 //! # Residuals (declared, not faked)
 //!
-//! * `ALIASEDIT` has no interactive dialog: the typed `ADD`/`REMOVE`/`LIST`
-//!   forms are the whole surface, exactly like the other dialog-free commands in
-//!   this build.
+//! * Bare `ALIASEDIT` on the host stays `LIST`; the desktop React chrome opens
+//!   its Alias Editor dialog from the bare selector and sends the same typed
+//!   `ADD`/`REMOVE` commands. No `acad.pgp` file is read or written.
 //! * A runtime alias substitutes a command **name**; `LIST` returns the rows to a
 //!   host/test through [`CadSession::runtime_command_aliases`], but this lane
 //!   adds no command-window row rendering (the log is text-free). The observable

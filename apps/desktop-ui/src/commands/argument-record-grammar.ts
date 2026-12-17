@@ -55,9 +55,10 @@ export function isMvSetupArgument(argument: string): boolean {
  * `ALIASEDIT ADD <alias> <target…>`, `ALIASEDIT REMOVE <alias>` or
  * `ALIASEDIT LIST`.
  *
- * A bare `ALIASEDIT` never reaches this predicate: it is `LIST` on the name-only
- * funnel. `ADD`'s target is the whole trimmed remainder (the host accepts a
- * multi-token remainder and validates it), and `REMOVE` takes exactly one alias.
+ * A bare `ALIASEDIT` never reaches this predicate: the host treats it as
+ * `LIST` and the chrome opens its Alias Editor dialog from that bare selector.
+ * `ADD`'s target is the whole trimmed remainder (the host accepts a multi-token
+ * remainder and validates it), and `REMOVE` takes exactly one alias.
  * The alias/target vocabulary, shadowing rules and `redefine.essential` are the
  * host's.
  */

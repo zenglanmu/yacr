@@ -56,6 +56,8 @@ export interface ChromeSurfaceState {
   readonly multilineStyle: boolean;
   /** The Drawing Units dialog (bare UNITS). */
   readonly unitsDialog: boolean;
+  /** The Alias Editor dialog (bare ALIASEDIT). */
+  readonly aliasEditor: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -102,6 +104,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   scaleList: false,
   multilineStyle: false,
   unitsDialog: false,
+  aliasEditor: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -308,6 +311,17 @@ export function openUnitsDialog(): void {
 export function closeUnitsDialog(): void {
   if (!state.unitsDialog) return;
   publish({ ...state, unitsDialog: false });
+}
+
+/** Open the Alias Editor dialog, closing other chrome floats. */
+export function openAliasEditor(): void {
+  publish({ ...CLOSED, aliasEditor: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Alias Editor dialog; already closed is a success. */
+export function closeAliasEditor(): void {
+  if (!state.aliasEditor) return;
+  publish({ ...state, aliasEditor: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

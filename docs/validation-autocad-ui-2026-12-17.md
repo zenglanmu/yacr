@@ -2377,3 +2377,54 @@ WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT
 一个修订且无撤销步；对话框不提供 AutoCAD 的“方向”弹出罗盘与示例预览；截图为合成 DOM 事件经
 真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理
 输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
+
+## 56. 第五十四轮（2026-12-18）：Alias Editor（ALIASEDIT）对话框
+
+- **AutoCAD 风格别名编辑器（裸 `ALIASEDIT`）**：
+  - 新增纯模型 `cad/alias-editor.ts`：裸 `ALIASEDIT` 为对话框选择器；`ALIASEDIT LIST`、
+    `ALIASEDIT ADD <alias> <target>`、`ALIASEDIT REMOVE <alias>` 保持真实命令。`aliasEditorRows`
+    读取可选 `cad_status.runtimeAliases[]`；`aliasNameErrorKey` 本地镜像宿主规则（1..20 字符、
+    ASCII 字母数字与 `-_?*+`、关键命令不可覆盖、运行时重名、与内置别名冲突）；
+    `aliasTargetErrorKey` 校验目标非空/单行并结合已加载命令目录与内置别名做存在性检查；
+    `aliasAddCommand`/`aliasRemoveCommand` 生成真实 `ALIASEDIT` 命令行。
+  - 新增 `components/AliasEditorDialog.tsx` + `alias-editor.css`：两栏对话框，左侧 durable
+    运行时别名列表（`别名 → 目标`）、`New...`、内联移除确认与添加表单；右侧所选别名详情与
+    解析规则说明。提示明确：ADD/REMOVE 通过宿主首选项持久化、**从不读写 `acad.pgp`**、运行时
+    别名优先于内置别名、内置别名只读、关键命令不可被别名覆盖。
+  - `chrome/surfaces.ts`、`local-selectors.ts`、`App.tsx`、`ChromeSurfaces.tsx` 接线；
+    更新过期的 `draw.kind.aliasedit.hint` 与宿主 `command_overrides.rs`/`argument-record-grammar`
+    说明（不再称“无交互对话框”）；中英新增 `alias_editor.*`，共 **5241 keys**。
+- **宿主状态投影**：新增 `CadRuntimeAliasStatus`（`cad_status.runtimeAliases[]`，可选、空时
+  省略），在 `drawing_status.rs` 从 `CadSession::runtime_command_aliases()` 投影已验证的持久化
+  运行时表；前端 `cad-status-types.ts`/`shape.ts`/`parse.ts` 增加可选严格校验字段与
+  `runtimeAliasesOf`。新增 Rust 投影测试
+  `classic_status::runtime_aliases_project_the_validated_runtime_table_into_cad_status` 与
+  `test/alias-editor.test.ts`（4 项）。
+- **实机证据**（使用独立临时配置目录 `/tmp/opencode/yacr-alias-{dark,light}-config`，不污染
+  共享配置）：
+  - `alias-editor-{dark,light}.png`：打开 `fixtures/dxf/qcad-examples/example01.dxf`，裸
+    `ALIASEDIT` 打开对话框；Add `QA → FIT` → Add `QB → CIRCLE` → 选中 `QB` 移除，最终保留
+    `QA → FIT`，列表与右侧所选卡一致显示。
+  - `alias-editor-execution.json`：`initial=[]`、`afterAdd1=[{QA,FIT}]`、
+    `afterAdd2=[{QA,FIT},{QB,CIRCLE}]`、`final=[{QA,FIT}]`、`selected="QA"`、
+    `formAlias="QA"`、`formTarget="FIT"`、`error=null`。
+
+### 第五十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2823 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1134 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Alias Editor 添加/移除运行时别名（execution JSON） | 通过，`error=null` |
+| `check-i18n.py`（**5241 keys**）/ `check-file-size.py`（5722 files）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：别名编辑器只管理宿主持久化的**运行时**别名行；内置别名表（含 acad.pgp 风格缩写）只读且
+不明细列出，不读写 `acad.pgp`；目标存在性本地检查基于已加载命令目录与内置别名，语义最终以宿主
+`ALIASEDIT` 为准；宿主拒绝不会在对话框内显示（与现有对话框同一模式）；截图为合成 DOM 事件经
+真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理
+输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

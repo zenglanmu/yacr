@@ -109,4 +109,4 @@ pub use cad_camera::{
     OpenedSource,
 };
 pub(crate) use cad_status::{document_capabilities, DocumentCapabilities};
-pub use cad_status::{CadNamedUcsStatus, CadStatus, CadUcs};
+pub use cad_status::{CadNamedUcsStatus, CadRuntimeAliasStatus, CadStatus, CadUcs};
