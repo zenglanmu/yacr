@@ -1924,6 +1924,8 @@ button, input, select { font: inherit; color: inherit; }
 }
 .layout-tab__input::placeholder { color: var(--text-muted); opacity: 1; }
 .layout-tab__input:focus-visible { outline: none; }
+.layout-tab.is-editing { padding: 0 4px; }
+.layout-tab.is-editing .layout-tab__input { width: 110px; }
 
 /* Command line ----------------------------------------------------------- */
 /* The docked command window: one compact recessed band above the status bar.
@@ -3261,8 +3263,8 @@ button, input, select { font: inherit; color: inherit; }
   border: 1px solid var(--line-soft);
   border-radius: var(--radius);
   box-shadow: 0 10px 26px rgba(var(--shadow-rgb), .42);
-  /* Quiet, no bounce: a menu is a direct answer to a press, not an entrance. */
-  animation: fade var(--t-fast) both;
+  /* Menus appear immediately (no entrance motion): a menu is a direct answer
+     to a press, and an unfocused WebView must still paint it for captures. */
 }
 /* The first frame exists only to be measured; it must never be seen. */
 .context-menu.is-unplaced { visibility: hidden; }

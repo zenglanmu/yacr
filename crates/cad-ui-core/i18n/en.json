@@ -4826,5 +4826,11 @@
   "find_replace.preview_replace": "Replace All: {command}",
   "ribbon.contextual.block": "Block Reference",
   "layout.new": "New layout",
-  "layout.new_placeholder": "Layout name"
+  "layout.new_placeholder": "Layout name",
+  "layout.menu.activate": "Activate layout",
+  "layout.menu.rename": "Rename layout…",
+  "layout.menu.delete": "Delete layout…",
+  "layout.menu.new": "New layout…",
+  "layout.rename": "Layout name",
+  "layout.delete_yes": "Delete layout"
 }

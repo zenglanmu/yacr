@@ -245,7 +245,7 @@ test('the doc-tab strip has no new-tab control and closes the open drawing', asy
 
 test('the layout strip renders real tabs instead of a one-space placeholder', async () => {
   const tab = await readModule('components/LayoutTabs.tsx');
-  assert.ok(tab.includes("import { layoutNewCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';"));
+  assert.ok(tab.includes("import { layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';"));
   assert.equal(tab.includes('ONE_LAYOUT_SPACE_KEY'), false, 'the one-space claim is gone');
   assert.equal(tab.includes('layout.tab.add'), false, 'no dead new-layout button');
   // The same three states the old placeholder could not express: model, a real

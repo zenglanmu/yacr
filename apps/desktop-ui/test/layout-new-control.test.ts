@@ -21,7 +21,7 @@ test('layoutNewCommand builds the host LAYOUT NEW line from a real name', () => 
 
 test('the layout strip offers an inline new-layout form through the command funnel', async () => {
   const component = await readModule('components/LayoutTabs.tsx');
-  assert.ok(component.includes("import { layoutNewCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts'"));
+  assert.ok(component.includes("import { layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts'"));
   assert.ok(component.includes('layoutNewCommand(draft)'));
   assert.ok(component.includes('void shell.submitCommand(line)'));
   assert.ok(component.includes('icon="plus"'));

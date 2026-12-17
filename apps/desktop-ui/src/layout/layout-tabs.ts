@@ -39,6 +39,26 @@ export function layoutNewCommand(rawName: string): string | null {
   return `LAYOUT NEW ${name}`;
 }
 
+/**
+ * The `LAYOUT RENAME <old> <new>` line, or `null` when either name is blank,
+ * contains a control character, or the trimmed names are unchanged.
+ */
+export function layoutRenameCommand(oldName: string, rawNewName: string): string | null {
+  const oldTrimmed = oldName.trim();
+  const newTrimmed = rawNewName.trim();
+  if (oldTrimmed.length === 0 || newTrimmed.length === 0) return null;
+  if (/[\u0000-\u001f\u007f]/.test(oldTrimmed) || /[\u0000-\u001f\u007f]/.test(newTrimmed)) return null;
+  if (oldTrimmed.toLowerCase() === newTrimmed.toLowerCase()) return null;
+  return `LAYOUT RENAME ${oldTrimmed} ${newTrimmed}`;
+}
+
+/** The `LAYOUT DELETE <name>` line, or `null` for a blank/control name. */
+export function layoutDeleteCommand(rawName: string): string | null {
+  const name = rawName.trim();
+  if (name.length === 0 || /[\u0000-\u001f\u007f]/.test(name)) return null;
+  return `LAYOUT DELETE ${name}`;
+}
+
 /** One rendered tab: `id === null` is model space. */
 export interface LayoutTabView {
   /** The wire `LayoutId`, or `null` for model space. */

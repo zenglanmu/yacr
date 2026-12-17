@@ -815,3 +815,42 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 边界：工作空间预设仍为会话内内存状态（不落盘）；许可 AutoCAD 参考截图对照仍
 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
 **NOT VERIFIED**。
+
+## 19. 第十七轮（同日）：布局页签右键菜单（激活/重命名/删除/新建）
+
+- **AutoCAD 布局条右键菜单**：
+  - 新增纯数据 `layout/layout-menu.ts`：`layoutTabMenu(tab, canCreate)` 生成
+    激活布局 / 重命名布局… / 删除布局… / 新建布局… 四项（稳定的 `LAYOUT_MENU_IDS`；
+    模型页与不支持的页签禁用重命名/删除，当前激活页禁用激活，无 `LAYOUT` 命令时禁用新建）；
+    `layoutDeleteConfirmMenu()` 提供两步删除确认（删除布局 / 取消）。
+  - `layout/layout-tabs.ts` 新增 `layoutRenameCommand(old, new)` 与 `layoutDeleteCommand(name)`
+    纯函数（trim、拒绝空名/控制字符、重命名同名 no-op），分别生成宿主
+    `LAYOUT RENAME <old> <new>` / `LAYOUT DELETE <name>`。
+  - `components/LayoutTabs.tsx` 给每个布局页签接 `onContextMenu`，复用既有共享
+    `ContextMenu`（与图层行/CAD 快捷键菜单相同的键盘/外部点击关闭行为）；重命名在页签位置
+    显示内联输入（自动聚焦并全选、Enter 提交走共享 `shell.submitCommand`、Escape/blur 取消），
+    删除先进入确认菜单再提交，新建复用第十五轮的布局条内联 `+` 表单。
+  - 移除共享 `.context-menu` 的入场 `fade` 动画，避免未聚焦 WebView 快照静止在 opacity 0
+    （此前暗色截图菜单不可见、浅色偶然可见；移除后暗/浅均确定绘制）。
+  - 中英各 +6 keys（`layout.menu.activate/rename/delete/new`、`layout.rename`、
+    `layout.delete_yes`，共 **4834**）。新增 `layout-context-menu.test.ts`（3 项）覆盖命令构造器、
+    菜单模型启用状态、组件接线与无动画断言；同步更新既有 import 断言。
+  - 实机截图：`layout-context-menu-{dark,light}.png`（example01.dxf 右键 Layout1 显示
+    激活/重命名/删除/新建菜单）。端到端 `layout-menu-execution.json`：菜单重命名 Layout1 →
+    内联输入 `QA Sheet` → 宿主 `layouts=["QA SHEET","Layout2"]`；再右键 Layout2 → 删除布局…
+    → 确认菜单 `["删除布局","取消"]` → 点击删除 → `layouts=["QA SHEET"]`，全程 `error=null`。
+
+### 第十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2727 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| Layout 右键菜单端到端宿主检查（`layout-menu-execution.json`） | 重命名/删除均落宿主、确认两步、`error=null` |
+| `check-i18n.py`（**4834 keys**）/ `check-file-size.py`（**5649 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：右键菜单的删除是布局行级真实操作（无内容恢复/撤销语义，由宿主 `LAYOUT DELETE`
+决定）；许可 AutoCAD 参考截图对照仍 **NOT RUN**；Wayland 原生/物理输入与
+Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。

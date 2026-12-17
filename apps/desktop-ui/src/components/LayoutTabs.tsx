@@ -11,8 +11,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
+import { ContextMenu } from './ContextMenu.tsx';
+import { LAYOUT_MENU_IDS, layoutDeleteConfirmMenu, layoutTabMenu } from '../layout/layout-menu.ts';
 import { useI18n, useShell } from '../context.ts';
-import { layoutNewCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
+import { layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
 import type { LayoutTabView } from '../layout/layout-tabs.ts';
 import type { Translator } from '../i18n.ts';
 
@@ -27,11 +29,25 @@ export function LayoutTabs() {
   const shell = useShell();
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
+  const [menu, setMenu] = useState<{
+    readonly tab: LayoutTabView;
+    readonly x: number;
+    readonly y: number;
+    readonly phase: 'main' | 'confirmDelete';
+  } | null>(null);
+  const [renaming, setRenaming] = useState<{ readonly id: number; readonly draft: string } | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const renameRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (creating) inputRef.current?.focus?.({ preventScroll: true });
   }, [creating]);
+  useEffect(() => {
+    if (renaming) {
+      renameRef.current?.focus?.({ preventScroll: true });
+      renameRef.current?.select?.();
+    }
+  }, [renaming]);
   if (shell.viewerMode) return null;
   const tabs = layoutTabsView(shell.status);
   const canCreate = shell.canCommand('LAYOUT NEW Layout1');
@@ -49,6 +65,55 @@ export function LayoutTabs() {
     void shell.submitCommand(line);
     addRef.current?.focus?.({ preventScroll: true });
   }
+  function submitRename(event: React.FormEvent<HTMLFormElement>, tab: LayoutTabView) {
+    event.preventDefault();
+    if (!renaming || renaming.id !== tab.id) return;
+    const line = layoutRenameCommand(tab.name ?? '', renaming.draft);
+    if (line === null) {
+      if ((tab.name ?? '').trim().toLowerCase() === renaming.draft.trim().toLowerCase()) setRenaming(null);
+      return;
+    }
+    setRenaming(null);
+    void shell.submitCommand(line);
+  }
+  function runMenu(itemId: string): void {
+    const current = menu;
+    if (!current) return;
+    if (current.phase === 'confirmDelete') {
+      setMenu(null);
+      if (itemId === LAYOUT_MENU_IDS.deleteYes) {
+        const line = layoutDeleteCommand(current.tab.name ?? '');
+        if (line !== null) void shell.submitCommand(line);
+      }
+      return;
+    }
+    switch (itemId) {
+      case LAYOUT_MENU_IDS.activate:
+        setMenu(null);
+        if (current.tab.command !== null) shell.runCommand(current.tab.command);
+        break;
+      case LAYOUT_MENU_IDS.rename:
+        setMenu(null);
+        if (current.tab.id !== null) setRenaming({ id: current.tab.id, draft: current.tab.name ?? '' });
+        break;
+      case LAYOUT_MENU_IDS.delete:
+        setMenu({ ...current, phase: 'confirmDelete' });
+        break;
+      case LAYOUT_MENU_IDS.create:
+        setMenu(null);
+        setDraft('');
+        setCreating(true);
+        break;
+      default:
+        setMenu(null);
+        break;
+    }
+  }
+  const menuModel = menu === null
+    ? null
+    : menu.phase === 'confirmDelete'
+      ? layoutDeleteConfirmMenu()
+      : layoutTabMenu(menu.tab, canCreate);
   return (
     <div className="region region--layouttabs layouttabs app-region" aria-label={t('layout.panel')}>
       <div className="layouttabs__list" role="tablist" aria-label={t('layout.panel')}>
@@ -62,6 +127,37 @@ export function LayoutTabs() {
             : unavailable
               ? t('command.unsupported', { command: 'SPACE' })
               : undefined;
+          if (renaming !== null && tab.id !== null && renaming.id === tab.id) {
+            return (
+              <form
+                key={`layout-${tab.id}`}
+                className="layout-tab is-editing"
+                onSubmit={event => submitRename(event, tab)}
+              >
+                <input
+                  ref={renameRef}
+                  className="layout-tab__input"
+                  type="text"
+                  value={renaming.draft}
+                  aria-label={t('layout.rename')}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => setRenaming({ id: tab.id as number, draft: event.target.value })}
+                  onKeyDown={event => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setRenaming(null);
+                    }
+                  }}
+                  onBlur={event => {
+                    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                    setRenaming(null);
+                  }}
+                />
+              </form>
+            );
+          }
           return (
             <button
               key={tab.id === null ? 'model' : `layout-${tab.id}`}
@@ -77,6 +173,11 @@ export function LayoutTabs() {
                 disabled ? 'is-disabled' : '',
               ].filter(Boolean).join(' ')}
               onClick={command === null ? undefined : () => shell.runCommand(command)}
+              onContextMenu={event => {
+                event.preventDefault();
+                setRenaming(null);
+                setMenu({ tab, x: event.clientX, y: event.clientY, phase: 'main' });
+              }}
             >
               {tab.id === null ? null : <Icon name="layers" size={13} />}
               <span className="layout-tab__label">{label}</span>
@@ -124,6 +225,14 @@ export function LayoutTabs() {
           onClick={() => { setDraft(''); setCreating(true); }}
         />
       )}
+      {menu && menuModel ? (
+        <ContextMenu
+          menu={menuModel}
+          anchor={{ x: menu.x, y: menu.y }}
+          onRun={item => runMenu(item.id)}
+          onDismiss={() => setMenu(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -4826,5 +4826,11 @@
   "find_replace.preview_replace": "全部替换：{command}",
   "ribbon.contextual.block": "块参照",
   "layout.new": "新建布局",
-  "layout.new_placeholder": "布局名称"
+  "layout.new_placeholder": "布局名称",
+  "layout.menu.activate": "激活布局",
+  "layout.menu.rename": "重命名布局…",
+  "layout.menu.delete": "删除布局…",
+  "layout.menu.new": "新建布局…",
+  "layout.rename": "布局名称",
+  "layout.delete_yes": "删除布局"
 }
