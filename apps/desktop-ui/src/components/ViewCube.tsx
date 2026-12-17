@@ -45,6 +45,8 @@ import type { CubePalette, SphereDirectionId, SpherePoint } from '../cad/viewcub
 import { OrbitDrag, orbitAvailable, orbitDelta, orbitRadiansPerPixel, orbitUnavailableReasonKey, ORBIT_NEEDS_3D_KEY } from '../cad/orbit.ts';
 import { standardViewAvailable, standardViewUnavailableReasonKey } from '../cad/view3d.ts';
 import { THEME_ATTRIBUTE } from '../theme/theme.ts';
+import { useViewCubeContextMenu } from './ViewCubeContextMenu.tsx';
+import type { ViewCubeContextMenuHandle } from './ViewCubeContextMenu.tsx';
 import './viewcube.css';
 
 /** A pointer that travels less than this many CSS px is a click, not a drag. */
@@ -124,6 +126,7 @@ export function ViewCube() {
     volatileStatusStore.getView,
     volatileStatusStore.getView,
   );
+  const cubeMenu = useViewCubeContextMenu();
   if (!shell.status) return null;
   // The start page has no drawing and therefore no authoritative viewport;
   // there is nothing for the cube to orient. The rail still renders beside it.
@@ -133,13 +136,19 @@ export function ViewCube() {
   const basis = viewCubeBasis(view);
   if (!view || !basis) {
     return (
-      <div className="viewcube viewcube--unavailable" role="group" aria-label={title}>
+      <div
+        className="viewcube viewcube--unavailable"
+        role="group"
+        aria-label={title}
+        onContextMenu={cubeMenu.onContextMenu}
+      >
         <Fallback message={t('viewcube.orientation_unavailable')} />
         <HomeButton />
+        {cubeMenu.menu}
       </div>
     );
   }
-  return <CubeStage basis={basis} view={view} />;
+  return <CubeStage basis={basis} view={view} menu={cubeMenu} />;
 }
 
 /**
@@ -148,9 +157,10 @@ export function ViewCube() {
  * A separate component so the render/resize/theme hooks always run in the same
  * order: the parent returns early for the unavailable states.
  */
-function CubeStage({ basis, view }: {
+function CubeStage({ basis, view, menu }: {
   readonly basis: ViewCubeBasis;
   readonly view: CadViewOrientation;
+  readonly menu: ViewCubeContextMenuHandle;
 }) {
   const { t } = useI18n();
   const shell = useShell();
@@ -347,7 +357,14 @@ function CubeStage({ basis, view }: {
   };
 
   return (
-    <div className="viewcube" role="group" aria-label={title} title={groupTitle} data-shape="cube">
+    <div
+      className="viewcube"
+      role="group"
+      aria-label={title}
+      title={groupTitle}
+      data-shape="cube"
+      onContextMenu={menu.onContextMenu}
+    >
       {failed || (themeRead && !palette) ? (
         <Fallback message={t('viewcube.render_unavailable')} />
       ) : (
@@ -390,6 +407,7 @@ function CubeStage({ basis, view }: {
         })}
       </div>
       <HomeButton />
+      {menu.menu}
     </div>
   );
 }

@@ -1227,3 +1227,40 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 由宿主决定；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标/键盘）；许可 AutoCAD 参考
 截图对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍
 **NOT VERIFIED**。
+
+## 30. 第二十八轮（同日）：ViewCube 右键菜单
+
+- **AutoCAD 风格 ViewCube 上下文菜单**：
+  - 新增纯数据 `cad/viewcube-menu.ts`：`viewCubeMenu(canHome, canSwitch, canProjection)` 生成
+    两项分组：
+    - 视图：`viewcube.home`（主页（等轴测），`enabled` 来自 `standardViewAvailable(isometric)`）；
+    - 模式：`ribbon.command.view_switch2d3d`（`SWITCH2D3D`）与 `view.projection`
+      （`PROJECTION`），`enabled` 来自共享 `shell.canCommand`。
+  - 新增 `components/ViewCubeContextMenu.tsx`（`useViewCubeContextMenu`）：菜单经
+    `createPortal(..., document.body)` 渲染共享 `ContextMenu`（避免被 `.viewcube` 的
+    `pointer-events: none`/层叠上下文影响）；Home 项调用既有 `shell.runStandardView('isometric')`，
+    其余项经 `item.command` 走共享 `shell.runCommand` 漏斗。
+  - `components/ViewCube.tsx` 在可用/降级两种 `viewcube` 容器及 `CubeStage` 上接
+    `onContextMenu`，并渲染菜单；既有 canvas 绘制/拖拽/Home/键盘方向按钮不变。
+  - 复用既有 3 个文案键，无新增 i18n key（保持 **4842**）；新增
+    `viewcube-context-menu.test.ts`（2 项）覆盖模型/可用性/portalled 共享菜单接线与双语键。
+  - 实机截图：`viewcube-menu-{dark,light}.png`（example01.dxf 右键 ViewCube 显示
+    “主页（等轴测）/二维 / 三维/投影”菜单）。端到端 `viewcube-menu-execution.json`：
+    初始 `2d/orthographic` → 点击“二维 / 三维” → `3d/perspective` → 点击“投影”（host 语义：
+    SwitchProjection 切换 ortho 2D / perspective 3D）→ `2d/orthographic` → 点击“主页” →
+    `3d/perspective`，三步 `error=null`。
+
+### 第二十八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | exit 0；**2751 passed / 0 failed** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；`xvfb_left=0`/`ydotool_left=0` |
+| ViewCube 右键端到端检查（`viewcube-menu-execution.json`） | 2D/3D、Projection、Home 均经宿主生效、`error=null` |
+| `check-i18n.py`（**4842 keys**）/ `check-file-size.py`（**5667 files**）/ naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+
+边界：菜单只派发既有标准视图/宿主命令，具体显示语义仍由宿主决定（例如 Projection 的 2D/3D
+投影切换）；截图与端到端为合成 DOM 事件经真实 WebView（非真实鼠标）；许可 AutoCAD 参考截图
+对照仍 **NOT RUN**；Wayland 原生/物理输入与 Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
