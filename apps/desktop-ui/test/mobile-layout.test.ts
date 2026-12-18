@@ -184,9 +184,9 @@ test('the drawer offers the real ribbon model minus the two chrome-collapse swit
     .filter(tab => mobileRibbonSections(tab.id, false).length > 0)
     .map(tab => tab.id);
   assert.deepEqual(mobileRibbonTabs().map(tab => tab.id), expectedTabs);
-  // Parametric is no longer pending-only: its Manage panel now carries the
-  // Parameters Manager, which has a compact sheet of its own, so the tab is a
-  // real chip (the two reference panels beside it remain pending notes).
+  // Parametric is no longer pending-only: its Geometric/Dimensional panels now
+  // carry the real constraint commands and its Manage panel carries the
+  // Parameters Manager, so the tab is a real chip.
   assert.equal(expectedTabs.includes('parametric'), true, 'the Parameters Manager reaches the drawer');
 
   for (const tab of mobileRibbonTabs()) {

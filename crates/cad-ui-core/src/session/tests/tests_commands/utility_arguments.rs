@@ -200,6 +200,64 @@ fn setvar_refuses_a_bad_value_or_variable_by_name() {
 }
 
 #[test]
+fn current_properties_project_the_drawing_linetype_scale() {
+    let session = fresh_session();
+    let baseline = drawing(&session).linetype_scale();
+    let properties = session
+        .snapshot(None, None, 0)
+        .current_properties
+        .expect("document projection");
+    assert_eq!(
+        properties.linetype_scale, baseline,
+        "the baseline projection matches the drawing header"
+    );
+
+    session
+        .command("SETVAR LTSCALE 2.5")
+        .expect("SETVAR LTSCALE writes the drawing header through the one setter");
+    assert_eq!(drawing(&session).linetype_scale(), 2.5);
+    let status = session.snapshot(None, None, 0);
+    let properties = status.current_properties.expect("document projection");
+    assert_eq!(properties.linetype_scale, 2.5);
+    let wire = serde_json::to_value(&properties).expect("currentProperties serializes");
+    assert_eq!(
+        wire["linetypeScale"],
+        serde_json::json!(2.5),
+        "the camelCase wire name is linetypeScale"
+    );
+
+    for refused in [
+        "SETVAR LTSCALE 0",
+        "SETVAR LTSCALE -1",
+        "SETVAR LTSCALE 1e3",
+        "SETVAR LTSCALE nope",
+    ] {
+        let error = session
+            .command(refused)
+            .expect_err("an out-of-grammar LTSCALE value is refused");
+        assert!(error.contains("LTSCALE"), "{refused}: {error}");
+    }
+    assert_eq!(
+        drawing(&session).linetype_scale(),
+        2.5,
+        "a refused LTSCALE leaves the header untouched"
+    );
+
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .set_mode(cad_app::AppMode::Viewer)
+        .expect("switch to Viewer");
+    let refused = session.command("SETVAR LTSCALE 3").unwrap_err();
+    assert!(
+        refused.contains("PermissionDenied") || refused.contains("setvar.viewer_write"),
+        "Viewer mode refuses the LTSCALE write: {refused}"
+    );
+    assert_eq!(drawing(&session).linetype_scale(), 2.5);
+}
+
+#[test]
 fn purge_and_rename_arguments_are_admitted_then_handled_by_the_command_layer() {
     let session = fresh_session();
     // `PURGE BLOCK` is a real table purge now. The fresh drawing has no block row,

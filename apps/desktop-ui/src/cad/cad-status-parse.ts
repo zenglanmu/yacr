@@ -748,9 +748,15 @@ export function parseCadStatus(value: unknown): CadStatus {
     const optionalStringList = (field: string): boolean =>
       current[field] === undefined
       || (Array.isArray(current[field]) && (current[field] as unknown[]).every(entry => typeof entry === 'string'));
+    const optionalPositiveNumber = (field: string): boolean =>
+      current[field] === undefined
+      || (typeof current[field] === 'number'
+        && Number.isFinite(current[field] as number)
+        && (current[field] as number) > 0);
     if (!optionalString('linetype') || !optionalStringList('linetypeOptions')
       || !optionalString('lineweight') || !optionalStringList('lineweightOptions')
-      || !optionalString('transparency') || !optionalStringList('transparencyOptions')) {
+      || !optionalString('transparency') || !optionalStringList('transparencyOptions')
+      || !optionalPositiveNumber('linetypeScale')) {
       throw Error('CAD_STATUS_INVALID');
     }
   }

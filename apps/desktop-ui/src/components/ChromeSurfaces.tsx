@@ -31,6 +31,7 @@ import {
   closeSystemVariableMonitor,
   closePointStyleDialog,
   closeTableStyleDialog,
+  closeDraftingSettings,
   closeImageAdjust,
   closeLayerWalk,
   closeQuickView,
@@ -63,6 +64,7 @@ import { AliasEditorDialog } from './AliasEditorDialog.tsx';
 import { SystemVariablesDialog } from './SystemVariablesDialog.tsx';
 import { PointStyleDialog } from './PointStyleDialog.tsx';
 import { TableStyleDialog } from './TableStyleDialog.tsx';
+import { DraftingSettingsDialog } from './DraftingSettingsDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
@@ -106,6 +108,7 @@ export function ChromeSurfaces() {
       {state.systemVariableMonitor ? <SystemVariablesDialog monitor onClose={closeSystemVariableMonitor} /> : null}
       {state.pointStyle ? <PointStyleDialog onClose={closePointStyleDialog} /> : null}
       {state.tableStyle ? <TableStyleDialog onClose={closeTableStyleDialog} /> : null}
+      {state.draftingSettings ? <DraftingSettingsDialog onClose={closeDraftingSettings} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}

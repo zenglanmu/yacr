@@ -115,8 +115,8 @@ test('the wired reference panels carry only commands this build actually exposes
 
 test('every reference tab still references at least one real router selector', () => {
   const ids = new Set(ribbonCommandIds());
-  // Home/Insert/Annotate/View/Manage/Output carry wired commands; Parametric and
-  // Add-ins are structurally present but only hold pending/ chrome entries.
+  // Home/Insert/Annotate/View/Manage/Output carry wired commands; Parametric now
+  // carries the real constraint commands too, while Add-ins stays a placeholder.
   for (const command of ['LINE', 'PLINE', 'DIMLINEAR', 'INSERT', 'TABLE', 'PLOT', 'EXPORT', 'XREF']) {
     assert.ok(ids.has(command), `${command} must stay on the ribbon`);
   }

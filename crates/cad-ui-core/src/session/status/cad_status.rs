@@ -116,12 +116,13 @@ pub struct CadSystemVariableStatus {
     pub watched: bool,
 }
 
-/// The session current-property tokens that new objects inherit while nothing
-/// is selected (AutoCAD's Properties palette empty state).
+/// The current-property values that new objects inherit while nothing is
+/// selected (AutoCAD's Properties palette empty state).
 ///
-/// Only facts this build really stores are present: the session `COLOR` token.
-/// Linetype/lineweight/transparency have no session token in this build and are
-/// deliberately absent rather than fabricated as "ByLayer".
+/// Only facts this build really stores are present: the session `COLOR`,
+/// `CELTYPE`, `CELWEIGHT` and `CETRANSPARENCY` tokens plus the drawing header's
+/// `$LTSCALE` (`linetype_scale`, read from the authoritative drawing database).
+/// The host projects the real value rather than a fabricated default.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadCurrentProperties {
@@ -143,6 +144,10 @@ pub struct CadCurrentProperties {
     pub transparency: String,
     /// Every transparency value the shared create grammar accepts.
     pub transparency_options: Vec<String>,
+    /// The drawing-global linetype scale (`$LTSCALE`), from the drawing header.
+    /// Always finite and positive: the header setter refuses anything else, and
+    /// the `LTSCALE`/`SETVAR LTSCALE` write path is the one setter.
+    pub linetype_scale: f64,
 }
 
 /// The `cad_status` snapshot consumed by the frontend.

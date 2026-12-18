@@ -66,6 +66,8 @@ export interface ChromeSurfaceState {
   readonly systemVariableMonitor: boolean;
   /** The Table Style dialog (bare TABLESTYLE for one selected table). */
   readonly tableStyle: boolean;
+  /** The Drafting Settings dialog (bare `DSETTINGS`). */
+  readonly draftingSettings: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
@@ -117,6 +119,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   pointStyle: false,
   systemVariableMonitor: false,
   tableStyle: false,
+  draftingSettings: false,
   layerWalk: false,
   classicXref: false,
   classicPanel: null,
@@ -378,6 +381,17 @@ export function openTableStyleDialog(): void {
 export function closeTableStyleDialog(): void {
   if (!state.tableStyle) return;
   publish({ ...state, tableStyle: false });
+}
+
+/** Open the Drafting Settings dialog, closing other chrome floats. */
+export function openDraftingSettings(): void {
+  publish({ ...CLOSED, draftingSettings: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Drafting Settings dialog; already closed is a success. */
+export function closeDraftingSettings(): void {
+  if (!state.draftingSettings) return;
+  publish({ ...state, draftingSettings: false });
 }
 
 /** Open the Layer Walk dialog, closing other chrome floats. */

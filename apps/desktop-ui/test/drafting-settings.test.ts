@@ -1,0 +1,217 @@
+// AutoCAD 2024-style Drafting Settings dialog (bare DSETTINGS): selector
+// route, chrome surface, live host wiring, the seven official pages, honest
+// unmodelled pages and the bilingual catalog.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { localSelectorFor } from '../src/commands/local-selectors.ts';
+import { isDSettingsCommand } from '../src/commands/chrome-commands.ts';
+import {
+  chromeSurfaceSnapshot,
+  closeDraftingSettings,
+  openDraftingSettings,
+  openPointStyleDialog,
+  resetChromeSurfaces,
+} from '../src/chrome/surfaces.ts';
+import { readCatalog, readModule } from './helpers.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+const KEYS = [
+  'drafting_settings.title',
+  'drafting_settings.hint',
+  'drafting_settings.tabs_label',
+  'drafting_settings.tab.snap_grid',
+  'drafting_settings.tab.polar_tracking',
+  'drafting_settings.tab.object_snap',
+  'drafting_settings.tab.object_snap_3d',
+  'drafting_settings.tab.dynamic_input',
+  'drafting_settings.tab.quick_properties',
+  'drafting_settings.tab.selection_cycling',
+  'drafting_settings.no_document',
+  'drafting_settings.waiting',
+  'drafting_settings.snap_on',
+  'drafting_settings.grid_on',
+  'drafting_settings.snap_spacing',
+  'drafting_settings.snap_spacing_unit',
+  'drafting_settings.snap_spacing_apply',
+  'drafting_settings.error.snap_spacing_invalid',
+  'drafting_settings.error.command_failed',
+  'drafting_settings.error.settings_refused',
+  'drafting_settings.unmodelled.title',
+  'drafting_settings.unmodelled.grid_spacing',
+  'drafting_settings.object_snap_on',
+  'drafting_settings.object_snap_hint',
+  'drafting_settings.osnap_unavailable',
+  'drafting_settings.unmodelled.object_snap_modes',
+  'drafting_settings.unmodelled.object_snap_tracking',
+  'drafting_settings.unmodelled.polar_tracking',
+  'drafting_settings.unmodelled.object_snap_tracking_settings',
+  'drafting_settings.unmodelled.object_snap_3d',
+  'drafting_settings.unmodelled.quick_properties',
+  'drafting_settings.unmodelled.selection_cycling',
+  'drafting_settings.dynamic_pointer',
+  'drafting_settings.dynamic_dimension',
+  'drafting_settings.dynamic_prompts',
+  'drafting_settings.dynamic_hint',
+  'drafting_settings.unmodelled.dynamic_input',
+  'drafting_settings.options_button',
+  'drafting_settings.ok',
+  'drafting_settings.cancel',
+  'drafting_settings.help',
+  'drafting_settings.help_unavailable',
+];
+
+test('DSETTINGS opens the drafting settings surface on every layout', () => {
+  assert.equal(isDSettingsCommand('DSETTINGS'), true);
+  assert.equal(isDSettingsCommand(' dsettings '), true);
+  assert.equal(isDSettingsCommand('DSETTINGS 1'), false);
+  assert.deepEqual(localSelectorFor('DSETTINGS', 'desktop'), { kind: 'draftingSettings' });
+  assert.deepEqual(localSelectorFor('dsettings', 'mobile'), { kind: 'draftingSettings' });
+  // OPTIONS is untouched: it still opens the Options dialog with no tab.
+  assert.deepEqual(localSelectorFor('OPTIONS', 'desktop'), { kind: 'options', tab: null });
+  assert.deepEqual(localSelectorFor('options', 'mobile'), { kind: 'options', tab: null });
+});
+
+test('the chrome surface store opens and closes draftingSettings idempotently', () => {
+  resetChromeSurfaces();
+  assert.equal(chromeSurfaceSnapshot().draftingSettings, false);
+  openDraftingSettings();
+  assert.equal(chromeSurfaceSnapshot().draftingSettings, true);
+  // One chrome float at a time: opening another surface closes this dialog.
+  openPointStyleDialog();
+  assert.equal(chromeSurfaceSnapshot().draftingSettings, false);
+  openDraftingSettings();
+  closeDraftingSettings();
+  assert.equal(chromeSurfaceSnapshot().draftingSettings, false);
+  closeDraftingSettings();
+  assert.equal(chromeSurfaceSnapshot().draftingSettings, false, 'a repeat close is a success');
+  resetChromeSurfaces();
+});
+
+test('the dialog is mounted through the shared surface and uses the modal tab pattern', async () => {
+  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  assert.ok(component.includes('createPortal('));
+  assert.ok(component.includes('role="dialog"'));
+  assert.ok(component.includes('aria-modal="true"'));
+  assert.ok(component.includes('aria-labelledby="drafting-settings-heading"'));
+  assert.ok(component.includes('role="tablist"'));
+  assert.ok(component.includes('role="tab"'));
+  assert.ok(component.includes('role="tabpanel"'));
+  assert.ok(component.includes("event.key !== 'Escape'"));
+  assert.ok(component.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(component.includes("import './drafting-settings.css'"));
+  assert.ok(component.includes('shell.openOptionsPopup()'), 'Options... opens the real Options dialog');
+  assert.ok(component.includes("t('drafting_settings.ok')"));
+  assert.ok(component.includes("t('drafting_settings.cancel')"));
+  assert.ok(component.includes("t('drafting_settings.help')"));
+  assert.ok(component.includes("t('drafting_settings.help_unavailable')"));
+  assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(component), false, 'no hardcoded CJK');
+
+  const surfaces = await readModule('chrome/surfaces.ts');
+  assert.ok(surfaces.includes('readonly draftingSettings: boolean'));
+  assert.ok(surfaces.includes('draftingSettings: false,'));
+  assert.ok(surfaces.includes('export function openDraftingSettings()'));
+  assert.ok(surfaces.includes('export function closeDraftingSettings()'));
+  const chrome = await readModule('components/ChromeSurfaces.tsx');
+  assert.ok(chrome.includes('{state.draftingSettings ? <DraftingSettingsDialog onClose={closeDraftingSettings} /> : null}'));
+  const app = await readModule('App.tsx');
+  assert.ok(app.includes('openDraftingSettings,'));
+  const selectors = await readModule('commands/local-selectors.ts');
+  assert.ok(selectors.includes("case 'draftingSettings': openDraftingSettings(); break;"));
+});
+
+test('the dialog wires live host status to the real command and setting channels', async () => {
+  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  // Reads the host status only.
+  assert.ok(component.includes('status?.snapGridEnabled === true'));
+  assert.ok(component.includes('status?.gridEnabled === true'));
+  assert.ok(component.includes('status?.snapEnabled === true'));
+  assert.ok(component.includes('status?.snapSpacing'));
+  assert.ok(component.includes('statusDynMode(status)'));
+  assert.ok(component.includes('statusDynamicPrompt(status)'));
+  // Real router command strings.
+  assert.ok(component.includes("'SETVAR SNAP ON'"));
+  assert.ok(component.includes("'SETVAR SNAP OFF'"));
+  assert.ok(component.includes("'SETVAR GRID ON'"));
+  assert.ok(component.includes("'SETVAR GRID OFF'"));
+  assert.ok(component.includes('`SETVAR SNAPUNIT ${spacingText.trim()}`'));
+  assert.ok(component.includes("'OSNAP'"));
+  assert.ok(component.includes('if (osnapDisabled || next === osnapOn) return;'),
+    'the OSNAP toggle is only sent when the target state differs from the host');
+  // Dynamic input writes the existing cad_set_setting keys through writeSetting.
+  assert.ok(component.includes("from '../host/invoke.ts'"));
+  assert.ok(component.includes("from '../options/options.ts'"));
+  assert.ok(component.includes('writeSetting(invoke, key, value)'));
+  assert.ok(component.includes("writeInteraction('dynMode'"));
+  assert.ok(component.includes("writeInteraction('dynamicPrompt'"));
+  // No fabricated invoke channel and no optimistic local mirrors of host state.
+  assert.equal(/invoke\s*\(/.test(component), false, 'the dialog must not call invoke directly');
+  assert.ok(!component.includes('const [snap'));
+  assert.ok(!component.includes('const [grid'));
+  assert.ok(!component.includes('const [osnap'));
+  assert.ok(!component.includes('const [dynamic'));
+  assert.ok(!component.includes('const [pointerInput'));
+});
+
+test('the seven AutoCAD 2024 pages exist; unmodelled pages state their boundary', async () => {
+  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  assert.ok(component.includes("'snapGrid'"));
+  assert.ok(component.includes("'polarTracking'"));
+  assert.ok(component.includes("'objectSnap'"));
+  assert.ok(component.includes("'objectSnap3d'"));
+  assert.ok(component.includes("'dynamicInput'"));
+  assert.ok(component.includes("'quickProperties'"));
+  assert.ok(component.includes("'selectionCycling'"));
+  // 2024 has no standalone Object Snap Tracking page; tracking lives on Object Snap.
+  assert.ok(!component.includes('objectSnapTracking'));
+  assert.ok(!component.includes('drafting_settings.tab.object_snap_tracking'));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_tracking')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_tracking_settings')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.polar_tracking')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.grid_spacing')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_modes')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_3d')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.dynamic_input')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.quick_properties')"));
+  assert.ok(component.includes("boundary('drafting_settings.unmodelled.selection_cycling')"));
+  // The local snap-spacing gate mirrors the host SNAPUNIT grammar.
+  assert.ok(component.includes('isPositiveSnapSpacing'));
+  assert.ok(component.includes('Number.isFinite(value) && value > 0'));
+  for (const fake of ['polar_on', 'tracking_on', 'grid_spacing_x', 'osnap_mode_endpoint', 'object_snap_3d_on', 'quick_properties_on']) {
+    assert.equal(en[`drafting_settings.${fake}`], undefined, `${fake} must have no fake control`);
+  }
+});
+
+test('the catalog carries the AutoCAD 2024 pages and every dialog key in both languages', async () => {
+  assert.equal(en['drafting_settings.title'], 'Drafting Settings');
+  assert.equal(zh['drafting_settings.title'], '草图设置');
+  const tabIds = [
+    'snap_grid', 'polar_tracking', 'object_snap', 'object_snap_3d',
+    'dynamic_input', 'quick_properties', 'selection_cycling',
+  ];
+  assert.deepEqual(
+    tabIds.map(key => en[`drafting_settings.tab.${key}`]),
+    ['Snap and Grid', 'Polar Tracking', 'Object Snap', '3D Object Snap',
+      'Dynamic Input', 'Quick Properties', 'Selection Cycling'],
+  );
+  assert.deepEqual(
+    tabIds.map(key => zh[`drafting_settings.tab.${key}`]),
+    ['捕捉和栅格', '极轴追踪', '对象捕捉', '三维对象捕捉',
+      '动态输入', '快捷特性', '选择循环'],
+  );
+  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  for (const key of KEYS) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.ok(en[key].trim().length > 0, `en empty ${key}`);
+    assert.ok(zh[key].trim().length > 0, `zh empty ${key}`);
+    assert.ok(component.includes(key), `component does not reference ${key}`);
+  }
+  for (const key of ['drafting_settings.error.command_failed', 'drafting_settings.error.settings_refused']) {
+    assert.ok(en[key].includes('{reason}'), `en ${key} keeps the placeholder`);
+    assert.ok(zh[key].includes('{reason}'), `zh ${key} keeps the placeholder`);
+  }
+  assert.match(en['draw.kind.dsettings.hint'], /Drafting Settings dialog/);
+  assert.doesNotMatch(en['draw.kind.dsettings.hint'], /Options dialog/);
+});

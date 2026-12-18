@@ -44,9 +44,13 @@ import {
   currentColorValue,
   currentLayerName,
   currentLinetypeCommand,
+  currentLinetypeScaleCommand,
+  currentLinetypeScaleText,
   currentLineweightCommand,
   currentTransparencyCommand,
+  currentUcsIconLabel,
 } from '../properties/current-properties.ts';
+import { activeScaleOf } from '../cad/cad-status-shape.ts';
 import { EMPTY_ENTRY, RowEditor } from './PropertiesRowEditor.tsx';
 import type { EditEntry } from './PropertiesRowEditor.tsx';
 import { useI18n, useShell } from '../context.ts';
@@ -110,6 +114,10 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   // reconciler, so the ref is the source the state mirrors (never a stale render
   // closure, never a second commit while one is queued).
   const editsRef = useRef<Record<string, EditEntry>>({});
+  // The linetype scale row is a text field: its draft stays local until a valid
+  // positive decimal is submitted, then it is dropped so the host value shows.
+  const [scaleDraft, setScaleDraft] = useState<string | null>(null);
+  const scaleDraftRef = useRef<string | null>(null);
 
   // Refresh the layer list when the empty-state current-properties section is
   // visible (or the document swaps), matching the layer palette's own read.
@@ -290,6 +298,35 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   const currentTransparency = currentProps?.transparency;
   const currentTransparencyOptions = currentProps?.transparencyOptions ?? [];
   const currentGeneralOpen = !collapsed.general;
+  const currentMiscOpen = !collapsed.misc;
+  const activeScale = activeScaleOf(shell.status);
+  const ucs = shell.status?.ucs ?? null;
+  const hostLinetypeScaleText = currentLinetypeScaleText(currentProps?.linetypeScale);
+  const scaleValue = scaleDraft ?? hostLinetypeScaleText;
+  const scaleInvalid = scaleDraft !== null && currentLinetypeScaleCommand(scaleDraft) === null;
+
+  // A host value update (or a document swap) drops any parked draft: the field
+  // always falls back to the real host value.
+  useEffect(() => {
+    scaleDraftRef.current = null;
+    setScaleDraft(null);
+  }, [hostLinetypeScaleText, documentLabel]);
+
+  function writeScaleDraft(next: string | null) {
+    scaleDraftRef.current = next;
+    setScaleDraft(next);
+  }
+
+  // Commit the typed linetype scale through the one `SETVAR LTSCALE` path. A
+  // value outside the host grammar is never sent; the draft stays visible.
+  function commitLinetypeScale() {
+    const draft = scaleDraftRef.current;
+    if (draft === null) return;
+    const command = currentLinetypeScaleCommand(draft);
+    if (command === null) return;
+    void shell.submitCommand(command);
+    writeScaleDraft(null);
+  }
 
   return (
     <section
@@ -347,132 +384,215 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
       </output>
       <div className="palette__body properties__body">
         {view.kind === 'empty' && !quick && currentProps ? (
-          <section className="properties__group properties__current" aria-labelledby="properties-group-general">
-            <h3 id="properties-group-general" className="properties__group-title">
-              <button
-                type="button"
-                className="properties__group-toggle"
-                aria-expanded={currentGeneralOpen}
-                onClick={() => toggleSection('general')}
-              >
-                <span className="properties__group-label">{t('properties.group.general')}</span>
-                <Icon
-                  name={currentGeneralOpen ? 'chevronDown' : 'chevronRight'}
-                  size={11}
-                  className="properties__group-chevron"
-                />
-              </button>
-            </h3>
-            {currentGeneralOpen ? (
-              <>
-                <dl className="properties__rows">
-                  <div className="properties__row is-editable">
-                    <dt><label htmlFor="properties-current-layer">{t('properties.row.layer')}</label></dt>
-                    <dd>
-                      <select
-                        id="properties-current-layer"
-                        className="properties__select"
-                        value={currentLayer}
-                        disabled={currentLayerOptions.length === 0 || layersState.busy}
-                        onChange={event => {
-                          const name = event.target.value;
-                          if (name && name !== currentLayer) void layersStore.setActive(name);
-                        }}
-                      >
-                        {currentLayerOptions.map(name => (
-                          <option key={name} value={name}>{name}</option>
-                        ))}
-                      </select>
-                    </dd>
-                  </div>
-                  {currentColorAci !== null ? (
+          <>
+            <section className="properties__group properties__current" aria-labelledby="properties-group-general">
+              <h3 id="properties-group-general" className="properties__group-title">
+                <button
+                  type="button"
+                  className="properties__group-toggle"
+                  aria-expanded={currentGeneralOpen}
+                  onClick={() => toggleSection('general')}
+                >
+                  <span className="properties__group-label">{t('properties.group.general')}</span>
+                  <Icon
+                    name={currentGeneralOpen ? 'chevronDown' : 'chevronRight'}
+                    size={11}
+                    className="properties__group-chevron"
+                  />
+                </button>
+              </h3>
+              {currentGeneralOpen ? (
+                <>
+                  <dl className="properties__rows">
+                    {/* AutoCAD 2024 General order: Color, Layer, Linetype,
+                        Linetype scale, Lineweight, Transparency. */}
+                    {currentColorAci !== null ? (
+                      <div className="properties__row is-editable">
+                        <dt><span>{t('properties.row.color')}</span></dt>
+                        <dd>
+                          <ColorField
+                            value={currentColorValue(currentColorAci)}
+                            label={t('properties.row.color')}
+                            symbols={['ByLayer', 'ByBlock']}
+                            onPick={picked => {
+                              const command = currentColorCommand(picked);
+                              if (command !== null) void shell.submitCommand(command);
+                            }}
+                          >
+                            <span className="properties__readonly">{currentColorLabel(t, currentColorAci)}</span>
+                          </ColorField>
+                        </dd>
+                      </div>
+                    ) : null}
                     <div className="properties__row is-editable">
-                      <dt><span>{t('properties.row.color')}</span></dt>
-                      <dd>
-                        <ColorField
-                          value={currentColorValue(currentColorAci)}
-                          label={t('properties.row.color')}
-                          symbols={['ByLayer', 'ByBlock']}
-                          onPick={picked => {
-                            const command = currentColorCommand(picked);
-                            if (command !== null) void shell.submitCommand(command);
-                          }}
-                        >
-                          <span className="properties__readonly">{currentColorLabel(t, currentColorAci)}</span>
-                        </ColorField>
-                      </dd>
-                    </div>
-                  ) : null}
-                  {typeof currentLinetype === 'string' && currentLinetypeOptions.length > 0 ? (
-                    <div className="properties__row is-editable">
-                      <dt><label htmlFor="properties-current-linetype">{t('properties.row.linetype')}</label></dt>
+                      <dt><label htmlFor="properties-current-layer">{t('properties.row.layer')}</label></dt>
                       <dd>
                         <select
-                          id="properties-current-linetype"
+                          id="properties-current-layer"
                           className="properties__select"
-                          value={currentLinetype}
+                          value={currentLayer}
+                          disabled={currentLayerOptions.length === 0 || layersState.busy}
                           onChange={event => {
-                            const command = currentLinetypeCommand(event.target.value);
-                            if (command !== null) void shell.submitCommand(command);
+                            const name = event.target.value;
+                            if (name && name !== currentLayer) void layersStore.setActive(name);
                           }}
                         >
-                          {currentLinetypeOptions.map(option => (
-                            <option key={option} value={option}>{option}</option>
+                          {currentLayerOptions.map(name => (
+                            <option key={name} value={name}>{name}</option>
                           ))}
                         </select>
                       </dd>
                     </div>
+                    {typeof currentLinetype === 'string' && currentLinetypeOptions.length > 0 ? (
+                      <div className="properties__row is-editable">
+                        <dt><label htmlFor="properties-current-linetype">{t('properties.row.linetype')}</label></dt>
+                        <dd>
+                          <select
+                            id="properties-current-linetype"
+                            className="properties__select"
+                            value={currentLinetype}
+                            onChange={event => {
+                              const command = currentLinetypeCommand(event.target.value);
+                              if (command !== null) void shell.submitCommand(command);
+                            }}
+                          >
+                            {currentLinetypeOptions.map(option => (
+                              <option key={option} value={option}>{option}</option>
+                            ))}
+                          </select>
+                        </dd>
+                      </div>
+                    ) : null}
+                    {hostLinetypeScaleText !== '' ? (
+                      <div className="properties__row is-editable">
+                        <dt><label htmlFor="properties-current-linetype-scale">{t('properties.row.linetype_scale')}</label></dt>
+                        <dd>
+                          <input
+                            id="properties-current-linetype-scale"
+                            className="properties__input"
+                            type="text"
+                            inputMode="decimal"
+                            value={scaleValue}
+                            aria-invalid={scaleInvalid}
+                            onChange={event => writeScaleDraft(event.target.value)}
+                            onKeyDown={event => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                commitLinetypeScale();
+                              } else if (event.key === 'Escape') {
+                                writeScaleDraft(null);
+                              }
+                            }}
+                            onBlur={() => commitLinetypeScale()}
+                          />
+                          {scaleInvalid ? (
+                            <p className="properties__row-error" role="alert">
+                              {t('properties.current.linetype_scale_invalid')}
+                            </p>
+                          ) : null}
+                        </dd>
+                      </div>
+                    ) : null}
+                    {typeof currentLineweight === 'string' && currentLineweightOptions.length > 0 ? (
+                      <div className="properties__row is-editable">
+                        <dt><label htmlFor="properties-current-lineweight">{t('properties.row.lineweight')}</label></dt>
+                        <dd>
+                          <select
+                            id="properties-current-lineweight"
+                            className="properties__select"
+                            value={currentLineweight}
+                            onChange={event => {
+                              const command = currentLineweightCommand(event.target.value);
+                              if (command !== null) void shell.submitCommand(command);
+                            }}
+                          >
+                            {currentLineweightOptions.map(option => (
+                              <option key={option} value={option}>{option}</option>
+                            ))}
+                          </select>
+                        </dd>
+                      </div>
+                    ) : null}
+                    {typeof currentTransparency === 'string' && currentTransparencyOptions.length > 0 ? (
+                      <div className="properties__row is-editable">
+                        <dt><label htmlFor="properties-current-transparency">{t('properties.row.transparency')}</label></dt>
+                        <dd>
+                          <select
+                            id="properties-current-transparency"
+                            className="properties__select"
+                            value={currentTransparency}
+                            onChange={event => {
+                              const command = currentTransparencyCommand(event.target.value);
+                              if (command !== null) void shell.submitCommand(command);
+                            }}
+                          >
+                            {currentTransparencyOptions.map(option => (
+                              <option key={option} value={option}>{option}</option>
+                            ))}
+                          </select>
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  <p className="properties__hint properties__current-hint">{t('properties.current.hint')}</p>
+                  {layersState.error?.kind === 'mutation' ? (
+                    <p className="properties__row-error" role="alert" title={layersState.error.reason}>
+                      {t('layers.write_failed')}
+                    </p>
                   ) : null}
-                  {typeof currentLineweight === 'string' && currentLineweightOptions.length > 0 ? (
-                    <div className="properties__row is-editable">
-                      <dt><label htmlFor="properties-current-lineweight">{t('properties.row.lineweight')}</label></dt>
+                </>
+              ) : null}
+            </section>
+            <section
+              className="properties__group properties__current properties__current-misc"
+              aria-labelledby="properties-group-misc"
+            >
+              <h3 id="properties-group-misc" className="properties__group-title">
+                <button
+                  type="button"
+                  className="properties__group-toggle"
+                  aria-expanded={currentMiscOpen}
+                  onClick={() => toggleSection('misc')}
+                >
+                  <span className="properties__group-label">{t('properties.group.misc')}</span>
+                  <Icon
+                    name={currentMiscOpen ? 'chevronDown' : 'chevronRight'}
+                    size={11}
+                    className="properties__group-chevron"
+                  />
+                </button>
+              </h3>
+              {currentMiscOpen ? (
+                <>
+                  <dl className="properties__rows">
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.annotation_scale')}</span></dt>
                       <dd>
-                        <select
-                          id="properties-current-lineweight"
-                          className="properties__select"
-                          value={currentLineweight}
-                          onChange={event => {
-                            const command = currentLineweightCommand(event.target.value);
-                            if (command !== null) void shell.submitCommand(command);
-                          }}
-                        >
-                          {currentLineweightOptions.map(option => (
-                            <option key={option} value={option}>{option}</option>
-                          ))}
-                        </select>
+                        <span className="properties__readonly">
+                          {activeScale?.name ?? t('properties.current.unknown')}
+                        </span>
                       </dd>
                     </div>
-                  ) : null}
-                  {typeof currentTransparency === 'string' && currentTransparencyOptions.length > 0 ? (
-                    <div className="properties__row is-editable">
-                      <dt><label htmlFor="properties-current-transparency">{t('properties.row.transparency')}</label></dt>
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.ucs_icon')}</span></dt>
                       <dd>
-                        <select
-                          id="properties-current-transparency"
-                          className="properties__select"
-                          value={currentTransparency}
-                          onChange={event => {
-                            const command = currentTransparencyCommand(event.target.value);
-                            if (command !== null) void shell.submitCommand(command);
-                          }}
-                        >
-                          {currentTransparencyOptions.map(option => (
-                            <option key={option} value={option}>{option}</option>
-                          ))}
-                        </select>
+                        <span className="properties__readonly">{currentUcsIconLabel(t, ucs)}</span>
                       </dd>
                     </div>
-                  ) : null}
-                </dl>
-                <p className="properties__hint properties__current-hint">{t('properties.current.hint')}</p>
-                {layersState.error?.kind === 'mutation' ? (
-                  <p className="properties__row-error" role="alert" title={layersState.error.reason}>
-                    {t('layers.write_failed')}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-          </section>
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.ucs_name')}</span></dt>
+                      <dd>
+                        <span className="properties__readonly">
+                          {ucs?.name ?? t('properties.current.unknown')}
+                        </span>
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="properties__hint properties__current-hint">{t('properties.current.misc_hint')}</p>
+                </>
+              ) : null}
+            </section>
+          </>
         ) : null}
         {view.kind !== 'empty' ? (
           <>

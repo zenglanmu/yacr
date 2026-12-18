@@ -75,6 +75,7 @@ import { LayersPaletteTools } from './LayersPaletteTools.tsx';
 import { LayersFilterPane } from './LayersFilterPane.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayerStatesDialog } from './LayerStatesDialog.tsx';
+import { LayerColumnResizer } from './LayerColumnResizer.tsx';
 import { filterLayersByState, invertLayerRows, layerFilterLabelKey } from '../layers/layer-filter.ts';
 import type { LayerFilterKey } from '../layers/layer-filter.ts';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
@@ -86,15 +87,23 @@ import type { LayerSort, LayerSortKey } from '../layers/layer-sort.ts';
 import { LAYER_MENU_IDS, layerContextMenu, layerSelectCommand } from '../layers/layer-menu.ts';
 import {
   DEFAULT_LAYER_COLUMN_VISIBILITY,
+  DEFAULT_LAYER_COLUMN_WIDTHS,
+  LAYER_COLUMN_KEYBOARD_STEP,
+  LAYER_COLUMN_MAX_WIDTH,
+  LAYER_COLUMN_MIN_WIDTH,
   LAYER_COLUMNS,
   LAYER_COLUMN_MENU_IDS,
   isLayerColumnVisible,
   layerColumnMenu,
+  layerColumnDefaultWidth,
+  layerColumnWidth,
   layerColumnsCustomized,
   layerGridTemplate,
+  resetLayerColumnWidths,
+  setLayerColumnWidth,
   toggleLayerColumn,
 } from '../layers/layer-columns.ts';
-import type { LayerColumnKey, LayerColumnVisibility } from '../layers/layer-columns.ts';
+import type { LayerColumnKey, LayerColumnVisibility, LayerColumnWidths } from '../layers/layer-columns.ts';
 
 export function LayersPalette() {
   const { t } = useI18n();
@@ -141,6 +150,10 @@ export function LayersPalette() {
   // Local column visibility (AutoCAD's column-label shortcut menu); never a
   // drawing write, and the default all-visible state leaves the CSS grid intact.
   const [columnVisibility, setColumnVisibility] = useState<LayerColumnVisibility>(DEFAULT_LAYER_COLUMN_VISIBILITY);
+  // Local column widths from header-edge drags / arrow keys. Only a resized
+  // column gets a fixed pixel track; everything else keeps its CSS expression.
+  const [columnWidths, setColumnWidths] = useState<LayerColumnWidths>(DEFAULT_LAYER_COLUMN_WIDTHS);
+  const [resizingColumn, setResizingColumn] = useState<LayerColumnKey | null>(null);
   const [columnMenu, setColumnMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const columnsRef = useRef<HTMLDivElement | null>(null);
   const statesTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -323,6 +336,8 @@ export function LayersPalette() {
     setColumnMenu(null);
     if (item.id === LAYER_COLUMN_MENU_IDS.reset) {
       setColumnVisibility(DEFAULT_LAYER_COLUMN_VISIBILITY);
+      setColumnWidths(resetLayerColumnWidths());
+      setResizingColumn(null);
     } else if (item.id.startsWith(LAYER_COLUMN_MENU_IDS.togglePrefix)) {
       const key = item.id.slice(LAYER_COLUMN_MENU_IDS.togglePrefix.length) as LayerColumnKey;
       setColumnVisibility(current => toggleLayerColumn(current, key));
@@ -565,7 +580,7 @@ export function LayersPalette() {
     [menuLayer, controlsBusy],
   );
   const columnMenuModel = useMemo(() => layerColumnMenu(columnVisibility), [columnVisibility]);
-  const customizedColumns = layerColumnsCustomized(columnVisibility);
+  const customizedColumns = layerColumnsCustomized(columnVisibility, columnWidths);
   const hiddenColumnClasses = LAYER_COLUMNS
     .filter(column => !isLayerColumnVisible(columnVisibility, column.key))
     .map(column => `is-hide-${column.key}`);
@@ -604,11 +619,35 @@ export function LayersPalette() {
     sort?.key === key ? 'is-active' : '',
   ].filter(Boolean).join(' ');
 
+  /**
+   * The right-edge drag handle of one header cell. Hidden columns render no
+   * handle (there is no track to resize), and the actions column is fixed. The
+   * width lives in this session's local state only: no IPC, no host write.
+   */
+  const columnResizer = (key: LayerColumnKey) => {
+    const column = LAYER_COLUMNS.find(entry => entry.key === key);
+    if (!column || !isLayerColumnVisible(columnVisibility, key)) return null;
+    return (
+      <LayerColumnResizer
+        column={key}
+        width={layerColumnWidth(columnWidths, key)}
+        fallbackWidth={layerColumnDefaultWidth(column)}
+        minWidth={LAYER_COLUMN_MIN_WIDTH}
+        maxWidth={LAYER_COLUMN_MAX_WIDTH}
+        step={LAYER_COLUMN_KEYBOARD_STEP}
+        resizeLabel={t('layers.column.resize', { column: t(column.labelKey) })}
+        hint={t('layers.columns.resize_hint')}
+        onResize={next => setColumnWidths(current => setLayerColumnWidth(current, key, next))}
+        onDragChange={dragging => setResizingColumn(dragging ? key : null)}
+      />
+    );
+  };
+
   const message = layersPaletteMessage(t, draftError, state.error);
 
   return (
     <>
-    <section className={['palette', 'layers', controlsBusy ? 'is-busy' : '', ...hiddenColumnClasses].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
+    <section className={['palette', 'layers', controlsBusy ? 'is-busy' : '', resizingColumn ? 'is-resizing-column' : '', ...hiddenColumnClasses].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
       <LayersPaletteTools
         canCreate={canCreate}
         form={form}
@@ -651,7 +690,7 @@ export function LayersPalette() {
       <div
         className="palette__body layers__body"
         aria-busy={firstRead ? true : undefined}
-        style={customizedColumns ? ({ '--layers-grid': layerGridTemplate(columnVisibility) } as React.CSSProperties) : undefined}
+        style={customizedColumns ? ({ '--layers-grid': layerGridTemplate(columnVisibility, columnWidths) } as React.CSSProperties) : undefined}
       >
         <LayersPaletteStatus
           message={message}
@@ -691,33 +730,43 @@ export function LayersPalette() {
             >
               <span className={sortCellClass('status', 'current')}>
                 {sortButton('current', t('layers.column.status'))}
+                {columnResizer('status')}
               </span>
               <span className={sortCellClass('name', 'name')}>
                 {sortButton('name', t('layers.column.name'))}
+                {columnResizer('name')}
               </span>
               <span className={sortCellClass('visibility', 'visible')}>
                 {sortButton('visible', t('layers.column.visibility'))}
+                {columnResizer('visibility')}
               </span>
               <span className={sortCellClass('freeze', 'frozen')}>
                 {sortButton('frozen', t('layers.column.freeze'))}
+                {columnResizer('freeze')}
               </span>
               <span className={sortCellClass('lock', 'locked')}>
                 {sortButton('locked', t('layers.column.lock'))}
+                {columnResizer('lock')}
               </span>
               <span className={sortCellClass('color', 'color')}>
                 {sortButton('color', t('layers.column.color'))}
+                {columnResizer('color')}
               </span>
               <span className={sortCellClass('linetype', 'linetype')}>
                 {sortButton('linetype', t('layers.column.linetype'))}
+                {columnResizer('linetype')}
               </span>
               <span className={sortCellClass('lineweight', 'lineweight')}>
                 {sortButton('lineweight', t('layers.column.lineweight'))}
+                {columnResizer('lineweight')}
               </span>
               <span className={sortCellClass('transparency', 'transparency')}>
                 {sortButton('transparency', t('layers.column.transparency'))}
+                {columnResizer('transparency')}
               </span>
               <span className={sortCellClass('plot', 'plot')}>
                 {sortButton('plot', t('layers.column.plot'))}
+                {columnResizer('plot')}
               </span>
               <span className="layers__column layers__column--actions" />
             </div>

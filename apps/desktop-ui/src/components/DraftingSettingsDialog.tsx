@@ -1,0 +1,485 @@
+// AutoCAD 2024-style Drafting Settings dialog (bare DSETTINGS).
+//
+// Chrome-local modal: the host reports the drafting switches in `cad_status`
+// and owns every write. Snap/Grid/Object Snap write through the real typed
+// command funnel (`SETVAR SNAP|GRID ON|OFF`, `SETVAR SNAPUNIT <spacing>` and the
+// toggling `OSNAP` selector); Dynamic Input writes the persisted `dynMode` and
+// `dynamicPrompt` settings through `cad_set_setting`. No control mirrors a local
+// value: after a write the next `cad_status` echo decides what is checked.
+//
+// The dialog mirrors the AutoCAD 2024 page list exactly (seven tabs). Only
+// modelled data gets a control. Grid X/Y spacing, snap type, polar tracking,
+// object snap tracking, 3D object snap, Quick Properties and Selection Cycling
+// are not modelled by this host, so those pages show an explicit boundary
+// sentence instead of disabled or fake controls.
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon } from '../icons.tsx';
+import type { IconName } from '../icons.tsx';
+import { Button, IconButton } from './primitives.tsx';
+import { useI18n, useShell } from '../context.ts';
+import { invoke } from '../host/invoke.ts';
+import { writeSetting } from '../options/options.ts';
+import { statusDynamicPrompt, statusDynMode } from '../cad/dynamic-input.ts';
+import './drafting-settings.css';
+
+/** The seven AutoCAD 2024 pages, in the official order. */
+export type DraftingSettingsTabId =
+  | 'snapGrid'
+  | 'polarTracking'
+  | 'objectSnap'
+  | 'objectSnap3d'
+  | 'dynamicInput'
+  | 'quickProperties'
+  | 'selectionCycling';
+
+/** One page of the tab strip. */
+export interface DraftingSettingsTab {
+  readonly id: DraftingSettingsTabId;
+  readonly labelKey: string;
+  readonly icon: IconName;
+}
+
+export const DRAFTING_SETTINGS_TABS: readonly DraftingSettingsTab[] = Object.freeze([
+  { id: 'snapGrid', labelKey: 'drafting_settings.tab.snap_grid', icon: 'snap' },
+  { id: 'polarTracking', labelKey: 'drafting_settings.tab.polar_tracking', icon: 'angle' },
+  { id: 'objectSnap', labelKey: 'drafting_settings.tab.object_snap', icon: 'point' },
+  { id: 'objectSnap3d', labelKey: 'drafting_settings.tab.object_snap_3d', icon: 'orbit' },
+  { id: 'dynamicInput', labelKey: 'drafting_settings.tab.dynamic_input', icon: 'terminal' },
+  { id: 'quickProperties', labelKey: 'drafting_settings.tab.quick_properties', icon: 'properties' },
+  { id: 'selectionCycling', labelKey: 'drafting_settings.tab.selection_cycling', icon: 'select' },
+]);
+
+const PANEL_ID = 'drafting-settings-panel';
+const TAB_ID_PREFIX = 'drafting-settings-tab-';
+
+export interface DraftingSettingsDialogProps {
+  readonly onClose: () => void;
+}
+
+function reasonText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error ?? '');
+}
+
+/**
+ * The host's `SNAPUNIT` grammar: unsigned plain decimal (`digits[.digits]`)
+ * with a strictly positive finite value. Signs, exponents, `5.`, `.5`, zero and
+ * non-numeric text are refused locally before IPC; the host still re-validates.
+ */
+export function isPositiveSnapSpacing(text: string): boolean {
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return false;
+  const value = Number(text);
+  return Number.isFinite(value) && value > 0;
+}
+
+export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps) {
+  const { t } = useI18n();
+  const shell = useShell();
+  const status = shell.status;
+  const [activeTab, setActiveTab] = useState<DraftingSettingsTabId>('snapGrid');
+  const [spacingInput, setSpacingInput] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Every control below reads the host report; nothing is seeded from a local
+  // mirror. An absent field disables its control (or the page) instead of
+  // guessing false.
+  const hasStatus = status !== null;
+  const hasDocument = Boolean(status?.documentLabel) && !status?.loading;
+  const snapKnown = typeof status?.snapGridEnabled === 'boolean';
+  const gridKnown = typeof status?.gridEnabled === 'boolean';
+  const osnapKnown = typeof status?.snapEnabled === 'boolean';
+  const snapOn = snapKnown && status?.snapGridEnabled === true;
+  const gridOn = gridKnown && status?.gridEnabled === true;
+  const osnapOn = osnapKnown && status?.snapEnabled === true;
+  const reportedSpacing = status?.snapSpacing;
+  const snapSpacing = typeof reportedSpacing === 'number'
+    && Number.isFinite(reportedSpacing) && reportedSpacing > 0
+    ? reportedSpacing
+    : null;
+  const spacingText = spacingInput ?? (snapSpacing === null ? '' : String(snapSpacing));
+  const spacingErrorKey = spacingInput !== null && !isPositiveSnapSpacing(spacingText.trim())
+    ? 'drafting_settings.error.snap_spacing_invalid'
+    : null;
+  const spacingChanged = spacingInput !== null
+    && snapSpacing !== null
+    && spacingText.trim() !== String(snapSpacing);
+
+  const mode = statusDynMode(status);
+  const pointerInput = (mode & 1) !== 0;
+  const dimensionInput = (mode & 2) !== 0;
+  const dynamicPrompt = statusDynamicPrompt(status);
+
+  const snapAdmitted = shell.canCommand('SETVAR SNAP ON');
+  const gridAdmitted = shell.canCommand('SETVAR GRID ON');
+  const spacingAdmitted = shell.canCommand('SETVAR SNAPUNIT 1');
+  const osnapAdmitted = shell.canCommand('OSNAP');
+
+  const snapDisabled = busy || !hasDocument || !snapKnown || !snapAdmitted;
+  const gridDisabled = busy || !hasDocument || !gridKnown || !gridAdmitted;
+  const spacingDisabled = busy || !hasDocument || snapSpacing === null;
+  const spacingApplyDisabled = spacingDisabled || !spacingAdmitted
+    || !spacingChanged || spacingErrorKey !== null;
+  const osnapDisabled = busy || !hasDocument || !osnapKnown || !osnapAdmitted;
+  const dynamicDisabled = busy || !hasStatus;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose]);
+
+  async function runCommand(line: string): Promise<boolean> {
+    if (busy) return false;
+    setBusy(true);
+    setError(null);
+    try {
+      await shell.submitCommand(line);
+      return true;
+    } catch (reason) {
+      setError(t('drafting_settings.error.command_failed', { reason: reasonText(reason) }));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleSnap(next: boolean) {
+    if (snapDisabled || next === snapOn) return;
+    await runCommand(next ? 'SETVAR SNAP ON' : 'SETVAR SNAP OFF');
+  }
+
+  async function toggleGrid(next: boolean) {
+    if (gridDisabled || next === gridOn) return;
+    await runCommand(next ? 'SETVAR GRID ON' : 'SETVAR GRID OFF');
+  }
+
+  async function applySnapSpacing(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (spacingApplyDisabled) return;
+    const ok = await runCommand(`SETVAR SNAPUNIT ${spacingText.trim()}`);
+    // The echoed `cad_status.snapSpacing` is the authority: dropping the local
+    // draft shows the host's value again until the next status arrives.
+    if (ok) setSpacingInput(null);
+  }
+
+  async function toggleObjectSnap(next: boolean) {
+    // `OSNAP` is a toggle, so it is only sent when the requested state differs
+    // from the host-reported one; the host echo then paints the checkbox.
+    if (osnapDisabled || next === osnapOn) return;
+    await runCommand('OSNAP');
+  }
+
+  async function writeInteraction(key: 'dynMode' | 'dynamicPrompt', value: number | boolean) {
+    if (dynamicDisabled) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await writeSetting(invoke, key, value);
+      if (result.kind !== 'accepted') {
+        setError(t('drafting_settings.error.settings_refused', { reason: result.code }));
+      }
+    } catch (reason) {
+      setError(t('drafting_settings.error.settings_refused', { reason: reasonText(reason) }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function setPointerInput(next: boolean) {
+    void writeInteraction('dynMode', next ? (mode | 1) : (mode & ~1));
+  }
+
+  function setDimensionInput(next: boolean) {
+    void writeInteraction('dynMode', next ? (mode | 2) : (mode & ~2));
+  }
+
+  function setDynamicPrompts(next: boolean) {
+    void writeInteraction('dynamicPrompt', next);
+  }
+
+  async function confirmOk() {
+    if (busy) return;
+    if (spacingInput !== null && !isPositiveSnapSpacing(spacingText.trim())) {
+      setActiveTab('snapGrid');
+      setError(t('drafting_settings.error.snap_spacing_invalid'));
+      return;
+    }
+    if (spacingInput !== null && spacingChanged && !spacingDisabled && spacingAdmitted) {
+      const ok = await runCommand(`SETVAR SNAPUNIT ${spacingText.trim()}`);
+      if (!ok) return;
+      setSpacingInput(null);
+    }
+    onClose();
+  }
+
+  function onTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const index = DRAFTING_SETTINGS_TABS.findIndex(tab => tab.id === activeTab);
+    if (index === -1) return;
+    const last = DRAFTING_SETTINGS_TABS.length - 1;
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = last;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const target = DRAFTING_SETTINGS_TABS[nextIndex];
+    setActiveTab(target.id);
+    document.getElementById(`${TAB_ID_PREFIX}${target.id}`)?.focus();
+  }
+
+  const noDocumentNotice = (
+    <p className="drafting-settings__notice" role="status">{t('drafting_settings.no_document')}</p>
+  );
+
+  const boundary = (bodyKey: string) => (
+    <section className="drafting-settings__boundary">
+      <h3 className="drafting-settings__section">{t('drafting_settings.unmodelled.title')}</h3>
+      <p className="drafting-settings__note">{t(bodyKey)}</p>
+    </section>
+  );
+
+  return createPortal(
+    <div
+      className="drafting-settings__backdrop"
+      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <section
+        className="drafting-settings"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drafting-settings-heading"
+        data-testid="drafting-settings"
+      >
+        <header className="drafting-settings__head">
+          <h2 id="drafting-settings-heading">
+            <Icon name="settings" size={15} />
+            {t('drafting_settings.title')}
+          </h2>
+          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+        </header>
+        <div className="drafting-settings__body">
+          <p className="drafting-settings__hint">{t('drafting_settings.hint')}</p>
+          <div
+            className="drafting-settings__tabs"
+            role="tablist"
+            aria-label={t('drafting_settings.tabs_label')}
+            onKeyDown={onTabKeyDown}
+          >
+            {DRAFTING_SETTINGS_TABS.map(tab => {
+              const selected = tab.id === activeTab;
+              return (
+                <button
+                  key={tab.id}
+                  id={`${TAB_ID_PREFIX}${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={PANEL_ID}
+                  tabIndex={selected ? 0 : -1}
+                  className={['drafting-settings__tab', selected ? 'is-active' : ''].filter(Boolean).join(' ')}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <Icon name={tab.icon} size={13} />
+                  <span>{t(tab.labelKey)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            id={PANEL_ID}
+            className="drafting-settings__panel"
+            role="tabpanel"
+            aria-labelledby={`${TAB_ID_PREFIX}${activeTab}`}
+            tabIndex={-1}
+          >
+            {activeTab === 'snapGrid' ? (
+              <>
+                {!hasDocument ? noDocumentNotice : (
+                  <>
+                    <section className="drafting-settings__group">
+                      <label className="drafting-settings__check">
+                        <input
+                          id="drafting-settings-snap-on"
+                          type="checkbox"
+                          checked={snapOn}
+                          disabled={snapDisabled}
+                          onChange={event => { void toggleSnap(event.target.checked); }}
+                        />
+                        <span>{t('drafting_settings.snap_on')}</span>
+                      </label>
+                      <label className="drafting-settings__check">
+                        <input
+                          id="drafting-settings-grid-on"
+                          type="checkbox"
+                          checked={gridOn}
+                          disabled={gridDisabled}
+                          onChange={event => { void toggleGrid(event.target.checked); }}
+                        />
+                        <span>{t('drafting_settings.grid_on')}</span>
+                      </label>
+                    </section>
+                    <form
+                      className="drafting-settings__spacing"
+                      onSubmit={event => { void applySnapSpacing(event); }}
+                    >
+                      <label className="drafting-settings__field" htmlFor="drafting-settings-snap-spacing">
+                        <span>{t('drafting_settings.snap_spacing')}</span>
+                      </label>
+                      <div className="drafting-settings__spacing-row">
+                        <input
+                          id="drafting-settings-snap-spacing"
+                          type="text"
+                          inputMode="decimal"
+                          value={spacingText}
+                          autoComplete="off"
+                          spellCheck={false}
+                          disabled={spacingDisabled}
+                          aria-invalid={spacingErrorKey !== null ? true : undefined}
+                          onChange={event => setSpacingInput(event.target.value)}
+                        />
+                        <span className="drafting-settings__unit">
+                          {t('drafting_settings.snap_spacing_unit')}
+                        </span>
+                        <Button
+                          type="submit"
+                          variant="solid"
+                          size="xs"
+                          icon="check"
+                          iconSize={13}
+                          disabled={spacingApplyDisabled}
+                          aria-busy={busy || undefined}
+                        >
+                          {t('drafting_settings.snap_spacing_apply')}
+                        </Button>
+                      </div>
+                      {spacingErrorKey !== null ? (
+                        <p className="drafting-settings__error" role="alert">{t(spacingErrorKey)}</p>
+                      ) : null}
+                    </form>
+                  </>
+                )}
+                {boundary('drafting_settings.unmodelled.grid_spacing')}
+              </>
+            ) : null}
+
+            {activeTab === 'polarTracking' ? (
+              <>
+                {boundary('drafting_settings.unmodelled.polar_tracking')}
+                {boundary('drafting_settings.unmodelled.object_snap_tracking_settings')}
+              </>
+            ) : null}
+
+            {activeTab === 'objectSnap' ? (
+              <>
+                {!hasDocument ? noDocumentNotice : (
+                  <section className="drafting-settings__group">
+                    {!osnapKnown ? (
+                      <p className="drafting-settings__notice" role="status">
+                        {t('drafting_settings.osnap_unavailable')}
+                      </p>
+                    ) : (
+                      <label className="drafting-settings__check">
+                        <input
+                          id="drafting-settings-osnap-on"
+                          type="checkbox"
+                          checked={osnapOn}
+                          disabled={osnapDisabled}
+                          onChange={event => { void toggleObjectSnap(event.target.checked); }}
+                        />
+                        <span>{t('drafting_settings.object_snap_on')}</span>
+                      </label>
+                    )}
+                    <p className="drafting-settings__note">{t('drafting_settings.object_snap_hint')}</p>
+                  </section>
+                )}
+                {boundary('drafting_settings.unmodelled.object_snap_modes')}
+                {boundary('drafting_settings.unmodelled.object_snap_tracking')}
+              </>
+            ) : null}
+
+            {activeTab === 'objectSnap3d' ? boundary('drafting_settings.unmodelled.object_snap_3d') : null}
+
+            {activeTab === 'dynamicInput' ? (
+              <>
+                {!hasStatus ? (
+                  <p className="drafting-settings__notice" role="status">
+                    {t('drafting_settings.waiting')}
+                  </p>
+                ) : (
+                  <section className="drafting-settings__group">
+                    <label className="drafting-settings__check">
+                      <input
+                        id="drafting-settings-dyn-pointer"
+                        type="checkbox"
+                        checked={pointerInput}
+                        disabled={dynamicDisabled}
+                        onChange={event => setPointerInput(event.target.checked)}
+                      />
+                      <span>{t('drafting_settings.dynamic_pointer')}</span>
+                    </label>
+                    <label className="drafting-settings__check">
+                      <input
+                        id="drafting-settings-dyn-dimension"
+                        type="checkbox"
+                        checked={dimensionInput}
+                        disabled={dynamicDisabled}
+                        onChange={event => setDimensionInput(event.target.checked)}
+                      />
+                      <span>{t('drafting_settings.dynamic_dimension')}</span>
+                    </label>
+                    <label className="drafting-settings__check">
+                      <input
+                        id="drafting-settings-dyn-prompts"
+                        type="checkbox"
+                        checked={dynamicPrompt}
+                        disabled={dynamicDisabled}
+                        onChange={event => setDynamicPrompts(event.target.checked)}
+                      />
+                      <span>{t('drafting_settings.dynamic_prompts')}</span>
+                    </label>
+                    <p className="drafting-settings__note">{t('drafting_settings.dynamic_hint')}</p>
+                  </section>
+                )}
+                {boundary('drafting_settings.unmodelled.dynamic_input')}
+              </>
+            ) : null}
+
+            {activeTab === 'quickProperties' ? boundary('drafting_settings.unmodelled.quick_properties') : null}
+
+            {activeTab === 'selectionCycling' ? boundary('drafting_settings.unmodelled.selection_cycling') : null}
+          </div>
+          {error !== null ? <p className="drafting-settings__error" role="alert">{error}</p> : null}
+        </div>
+        <footer className="drafting-settings__footer">
+          <Button size="xs" onClick={() => shell.openOptionsPopup()}>
+            {t('drafting_settings.options_button')}
+          </Button>
+          <div className="drafting-settings__footer-right">
+            <Button
+              size="xs"
+              variant="solid"
+              icon="check"
+              iconSize={13}
+              disabled={busy}
+              onClick={() => { void confirmOk(); }}
+            >
+              {t('drafting_settings.ok')}
+            </Button>
+            <Button size="xs" onClick={onClose}>{t('drafting_settings.cancel')}</Button>
+            <Button size="xs" disabled title={t('drafting_settings.help_unavailable')}>
+              {t('drafting_settings.help')}
+            </Button>
+          </div>
+        </footer>
+      </section>
+    </div>,
+    document.body,
+  );
+}

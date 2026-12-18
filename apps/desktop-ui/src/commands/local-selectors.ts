@@ -35,7 +35,7 @@ import { DOCKED_PANEL_REFUSAL_KEY, dockedPaletteOpenable } from '../layout/layou
 import { isLayersCommand } from '../layers/layers.ts';
 import { isParametersCloseCommand, isParametersCommand } from '../params/params.ts';
 import { closeParamsPanel, openParamsPanel } from '../params/panel.ts';
-import { openTraySettings } from '../chrome/surfaces.ts';
+import { openDraftingSettings, openTraySettings } from '../chrome/surfaces.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
 import { isActionManagerOpenCommand } from '../recorder/recorder.ts';
 import { isOptionsCommand } from '../options/options.ts';
@@ -127,6 +127,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'systemVariableMonitor' }
   | { readonly kind: 'pointStyle' }
   | { readonly kind: 'tableStyle' }
+  /** Open the AutoCAD 2024-style Drafting Settings dialog (`DSETTINGS`). */
+  | { readonly kind: 'draftingSettings' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
   | { readonly kind: 'layerWalk' }
@@ -269,12 +271,12 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isSystemVariableMonitorDialogCommand(text)) return { kind: 'systemVariableMonitor' };
   if (isPointStyleDialogCommand(text)) return { kind: 'pointStyle' };
   if (isTableStyleDialogCommand(text)) return { kind: 'tableStyle' };
+  if (isDSettingsCommand(text)) return { kind: 'draftingSettings' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
   }
   if (isLayerWalkDialogCommand(text)) return { kind: 'layerWalk' };
-  if (isDSettingsCommand(text)) return { kind: 'options', tab: 'drafting' };
   if (isCommandLineCommand(text)) return { kind: 'commandLine', value: true };
   if (isCommandLineHideCommand(text)) return { kind: 'commandLine', value: false };
   if (isRibbonCommand(text)) return { kind: 'ribbon', value: true };
@@ -396,6 +398,8 @@ export interface LocalSelectorHost {
   readonly openPointStyleDialog: () => void;
   /** Open the Table Style dialog (bare TABLESTYLE). */
   readonly openTableStyleDialog: () => void;
+  /** Open the Drafting Settings dialog (bare DSETTINGS). */
+  readonly openDraftingSettings: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
@@ -491,6 +495,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSystemVariableMonitor,
     openPointStyleDialog,
     openTableStyleDialog,
+    openDraftingSettings,
     openImageAdjust,
     openQuickProperties,
     openLayerWalk,
@@ -560,6 +565,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'systemVariableMonitor': openSystemVariableMonitor(); break;
       case 'pointStyle': openPointStyleDialog(); break;
       case 'tableStyle': openTableStyleDialog(); break;
+      case 'draftingSettings': openDraftingSettings(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;
@@ -649,6 +655,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     togglePaletteChrome,
     openClassicXref,
     openClassicPanel,
+    openDraftingSettings,
     setQuickView,
     closeQuickView,
     refreshQuickView,

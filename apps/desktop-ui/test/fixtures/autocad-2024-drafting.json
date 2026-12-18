@@ -99,8 +99,6 @@
   "pendingPanels": [
     "data",
     "linking",
-    "geometric",
-    "dimensional",
     "cad_standards",
     "customization",
     "send",

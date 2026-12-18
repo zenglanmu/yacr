@@ -198,9 +198,10 @@ export interface CadPopup {
 }
 
 /**
- * The session current-property tokens that new objects inherit while nothing is
- * selected (`cad_status.currentProperties`). Only the session COLOR token is
- * modelled by this build; absent without a document or on an older host.
+ * The current-property values that new objects inherit while nothing is
+ * selected (`cad_status.currentProperties`): the session COLOR/CELTYPE/
+ * CELWEIGHT/CETRANSPARENCY tokens and the drawing header's `$LTSCALE`. The
+ * block is absent without a document or on an older host.
  */
 export interface CadCurrentProperties {
   /** `0` = ByBlock, `1..=255` = ACI palette, `256` = ByLayer. */
@@ -217,4 +218,9 @@ export interface CadCurrentProperties {
   readonly transparency?: string;
   /** Every transparency value the host accepts for CETRANSPARENCY. */
   readonly transparencyOptions?: readonly string[];
+  /**
+   * The drawing-global linetype scale (`$LTSCALE`), always finite and positive.
+   * Optional for an older host that omits the field.
+   */
+  readonly linetypeScale?: number;
 }

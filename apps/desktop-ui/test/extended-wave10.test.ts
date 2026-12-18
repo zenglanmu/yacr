@@ -88,8 +88,8 @@ test('the chrome-local names bypass the router but are admitted', () => {
 });
 
 test('the chrome-local selectors open the existing surfaces', () => {
-  assert.deepEqual(localSelectorFor('DSETTINGS', 'desktop'), { kind: 'options', tab: 'drafting' });
-  assert.deepEqual(localSelectorFor('DSETTINGS', 'mobile'), { kind: 'options', tab: 'drafting' });
+  assert.deepEqual(localSelectorFor('DSETTINGS', 'desktop'), { kind: 'draftingSettings' });
+  assert.deepEqual(localSelectorFor('DSETTINGS', 'mobile'), { kind: 'draftingSettings' });
   assert.deepEqual(localSelectorFor('OPTIONS', 'desktop'), { kind: 'options', tab: null });
   // The desktop keeps the compact Quick Properties float; the compact layout
   // keeps the full Properties sheet (its own bottom sheet).

@@ -1,4 +1,4 @@
-// `DIMCONSTRAINT` local admission (length/angle/radius/diameter).
+// `GEOMCONSTRAINT` / `DIMCONSTRAINT` local admission.
 //
 // The Rust router owns the driving-dimension semantics; this predicate only
 // admits one positive decimal in drawing units and refuses everything else, so
@@ -7,7 +7,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 
+const parseGeom = ARGUMENT_COMMANDS.GEOMCONSTRAINT?.parse;
 const parse = ARGUMENT_COMMANDS.DIMCONSTRAINT?.parse;
+
+test('GEOMCONSTRAINT admits the host relation vocabulary including CONCENTRIC', () => {
+  assert.equal(typeof parseGeom, 'function');
+  for (const value of [
+    'COINCIDENT', 'coincidental', 'CONCENTRIC', 'conc', ' concentric ',
+    'HORIZONTAL', 'h', 'VERTICAL', 'v', 'PARALLEL', 'par',
+    'PERPENDICULAR', 'perp', 'EQUAL', 'eq', 'LENGTH', 'DIMENSION', 'dim',
+  ]) {
+    assert.equal(parseGeom?.(value), true, value);
+  }
+  for (const value of [
+    '', 'TANGENT', 'COLLINEAR', 'FIX', 'SMOOTH', 'SYMMETRIC', 'CONCENTRIC 2',
+  ]) {
+    assert.equal(parseGeom?.(value), false, value);
+  }
+});
 
 test('DIMCONSTRAINT admits a positive length and an angular degree form', () => {
   assert.equal(typeof parse, 'function');

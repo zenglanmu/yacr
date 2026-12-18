@@ -10,6 +10,7 @@ import { currentDomain } from '../domains/store.ts';
 
 const GLYPHS: Readonly<Record<string, string>> = Object.freeze({
   COINCIDENT: '\u25cf',
+  CONCENTRIC: '\u25ce',
   HORIZONTAL: 'H',
   VERTICAL: 'V',
   PARALLEL: '\u2225',
@@ -32,6 +33,7 @@ const GLYPHS: Readonly<Record<string, string>> = Object.freeze({
 function labelKey(kind: string): string {
   switch (kind) {
     case 'COINCIDENT': return 'constraint.kind.coincident';
+    case 'CONCENTRIC': return 'constraint.kind.concentric';
     case 'HORIZONTAL': return 'constraint.kind.horizontal';
     case 'VERTICAL': return 'constraint.kind.vertical';
     case 'PARALLEL': return 'constraint.kind.parallel';

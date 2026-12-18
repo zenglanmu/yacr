@@ -189,6 +189,10 @@
 .properties__current .color-field .properties__readonly { flex: 1 1 auto; min-width: 0; }
 .properties__current-hint { padding: 3px 8px 5px; }
 .properties__current .properties__row-error { padding: 0 8px 4px; }
+/* Misc group (AutoCAD's no-selection Misc): read-only host facts under General,
+   so its rows reuse the same flat two-column grid and hint inset. */
+.properties__current-misc .properties__row { grid-template-columns: 42% minmax(0, 1fr); }
+.properties__current-misc .properties__hint { padding: 3px 8px 5px; }
 .properties__mixed { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
 /* The text-content editor is its own block under the sections. It owns its inner
    layout inline, so this is only the inset the sections get from their own
@@ -273,4 +277,3 @@
 .plugin-properties__footer .ui-button:first-child { flex: 1 1 auto; justify-content: center; }
 .plugin-properties__footer .ui-button:last-child { flex: 0 0 auto; }
 .plugin-properties__footer .ui-button__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-

@@ -11,9 +11,14 @@ import {
   currentColorValue,
   currentLayerName,
   currentLinetypeCommand,
+  currentLinetypeScaleCommand,
+  currentLinetypeScaleText,
   currentLineweightCommand,
   currentTransparencyCommand,
+  currentUcsIconLabel,
+  isPositiveDecimalText,
 } from '../src/properties/current-properties.ts';
+import { activeScaleOf } from '../src/cad/cad-status-shape.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -43,17 +48,23 @@ test('the additive currentProperties block is validated when present and tolerat
       lineweightOptions: ['ByLayer', '0.35'],
       transparency: '40',
       transparencyOptions: ['ByLayer', '40'],
+      linetypeScale: 2.5,
     },
   });
   assert.equal(full.currentProperties?.linetype, 'DASHED');
   assert.deepEqual(full.currentProperties?.lineweightOptions, ['ByLayer', '0.35']);
   assert.equal(full.currentProperties?.transparency, '40');
   assert.deepEqual(full.currentProperties?.transparencyOptions, ['ByLayer', '40']);
+  assert.equal(full.currentProperties?.linetypeScale, 2.5);
+  assert.equal(parsed.currentProperties?.linetypeScale, undefined, 'an older host omits linetypeScale');
   for (const bad of [
     { colorAci: -1 }, { colorAci: 257 }, { colorAci: 1.5 }, { colorAci: '3' }, {},
     { colorAci: 1, linetype: 3 }, { colorAci: 1, linetypeOptions: [1] },
     { colorAci: 1, lineweight: null }, { colorAci: 1, lineweightOptions: 'ByLayer' },
     { colorAci: 1, transparency: 40 }, { colorAci: 1, transparencyOptions: ['ByLayer', 40] },
+    { colorAci: 1, linetypeScale: 0 }, { colorAci: 1, linetypeScale: -1 },
+    { colorAci: 1, linetypeScale: '1' }, { colorAci: 1, linetypeScale: null },
+    { colorAci: 1, linetypeScale: NaN }, { colorAci: 1, linetypeScale: Infinity },
   ]) {
     assert.throws(
       () => parseCadStatus({ ...baseStatus, currentProperties: bad }),
@@ -88,6 +99,28 @@ test('color/layer helpers are honest about the session token and the active laye
   assert.equal(currentTransparencyCommand('ByBlock'), 'SETVAR CETRANSPARENCY ByBlock');
   assert.equal(currentTransparencyCommand(''), null);
   assert.equal(currentTransparencyCommand('40\r\nX'), null);
+  assert.equal(currentLinetypeScaleCommand('1'), 'SETVAR LTSCALE 1');
+  assert.equal(currentLinetypeScaleCommand(' 2.5 '), 'SETVAR LTSCALE 2.5');
+  assert.equal(currentLinetypeScaleCommand('0.5'), 'SETVAR LTSCALE 0.5');
+  assert.equal(currentLinetypeScaleCommand('10'), 'SETVAR LTSCALE 10');
+  for (const refused of [
+    '', '  ', '0', '0.0', '-1', '+1', '1e3', 'NaN', 'Infinity',
+    '.5', '1.', '1 2', '1\n2', 'abc', '0.000',
+  ]) {
+    assert.equal(currentLinetypeScaleCommand(refused), null, refused);
+  }
+  assert.equal(isPositiveDecimalText('2.5'), true);
+  assert.equal(isPositiveDecimalText('0'), false);
+  assert.equal(currentLinetypeScaleText(2.5), '2.5');
+  assert.equal(currentLinetypeScaleText(1), '1');
+  assert.equal(currentLinetypeScaleText(undefined), '');
+  assert.equal(currentLinetypeScaleText(0), '');
+  assert.equal(currentLinetypeScaleText(-1), '');
+  assert.equal(currentLinetypeScaleText(NaN), '');
+  assert.equal(currentUcsIconLabel(tEn, { iconVisible: true }), en['properties.value.yes']);
+  assert.equal(currentUcsIconLabel(tEn, { iconVisible: false }), en['properties.value.no']);
+  assert.equal(currentUcsIconLabel(tZh, { iconVisible: true }), zh['properties.value.yes']);
+  assert.equal(currentUcsIconLabel(tEn, null), en['properties.current.unknown']);
   const state = {
     phase: 'ready', active: 'WALLS', overridden: 0, busy: false, error: null,
     layers: [
@@ -98,6 +131,28 @@ test('color/layer helpers are honest about the session token and the active laye
   assert.equal(currentLayerName(state), 'WALLS');
   assert.equal(currentLayerName({ ...state, active: '0', layers: [{ name: '0', current: false }] }), '0');
   assert.equal(currentLayerName(null), '');
+});
+
+test('misc rows read the existing host activeScale and ucs projections without inventing data', () => {
+  const status = parseCadStatus({
+    ...baseStatus,
+    currentProperties: { colorAci: 7, linetypeScale: 1 },
+    activeScale: { name: '1:1', value: 1, named: true },
+    ucs: {
+      name: 'WORLD',
+      origin: [0, 0, 0],
+      xAxis: [1, 0, 0],
+      yAxis: [0, 1, 0],
+      zAxis: [0, 0, 1],
+      iconVisible: true,
+    },
+  });
+  assert.equal(activeScaleOf(status)?.name, '1:1');
+  assert.equal(status.ucs?.iconVisible, true);
+  assert.equal(status.ucs?.name, 'WORLD');
+  const bare = parseCadStatus({ ...baseStatus });
+  assert.equal(activeScaleOf(bare), null, 'no activeScale projects null, rendered as not reported');
+  assert.equal(bare.ucs, undefined, 'an older host omits the ucs block, rendered as not reported');
 });
 
 test('the palette renders the no-selection section from real host status and layers', async () => {
@@ -116,7 +171,54 @@ test('the palette renders the no-selection section from real host status and lay
   assert.ok(source.includes('currentTransparencyCommand(event.target.value)'));
   assert.ok(source.includes('id="properties-current-transparency"'));
   assert.ok(source.includes("t('properties.current.hint')"));
-  for (const [locale, key] of [[zh, 'properties.current.hint'], [en, 'properties.current.hint'], [zh, 'properties.group.general'], [en, 'properties.group.general']]) {
+  assert.ok(source.includes('currentLinetypeScaleCommand'));
+  assert.ok(source.includes('currentLinetypeScaleText'));
+  assert.ok(source.includes('linetypeScale'));
+  assert.ok(source.includes('id="properties-current-linetype-scale"'));
+  assert.ok(source.includes('aria-invalid={scaleInvalid}'));
+  assert.ok(source.includes("t('properties.row.linetype_scale')"));
+  assert.ok(source.includes("t('properties.current.linetype_scale_invalid')"));
+  assert.ok(source.includes('activeScaleOf(shell.status)'));
+  assert.ok(source.includes('shell.status?.ucs'));
+  assert.ok(source.includes('currentUcsIconLabel(t, ucs)'));
+  assert.ok(source.includes("t('properties.group.misc')"));
+  assert.ok(source.includes("t('properties.row.annotation_scale')"));
+  assert.ok(source.includes("t('properties.row.ucs_icon')"));
+  assert.ok(source.includes("t('properties.row.ucs_name')"));
+  assert.ok(source.includes("t('properties.current.misc_hint')"));
+  assert.ok(!source.includes('UCS icon at origin'), 'unmodelled rows are not rendered as fake rows');
+  assert.ok(!source.includes('properties.row.ucs_icon_at_origin'));
+  // General rows follow AutoCAD 2024: Color, Layer, Linetype, Linetype scale,
+  // Lineweight, Transparency; Misc follows General.
+  const order = [
+    'properties.row.color',
+    'properties.row.layer',
+    'properties.row.linetype',
+    'properties.row.linetype_scale',
+    'properties.row.lineweight',
+    'properties.row.transparency',
+    'properties.group.misc',
+  ].map(key => source.indexOf(`t('${key}')`));
+  for (let i = 1; i < order.length; i += 1) {
+    assert.ok(order[i - 1] >= 0 && order[i] > order[i - 1], `row order at index ${i}: ${order}`);
+  }
+  assert.ok(
+    source.indexOf("t('properties.group.misc')") > source.indexOf("t('properties.group.general')"),
+    'Misc follows General in the no-selection body',
+  );
+  for (const [locale, key] of [
+    [zh, 'properties.current.hint'], [en, 'properties.current.hint'],
+    [zh, 'properties.group.general'], [en, 'properties.group.general'],
+    [zh, 'properties.group.misc'], [en, 'properties.group.misc'],
+    [zh, 'properties.row.linetype_scale'], [en, 'properties.row.linetype_scale'],
+    [zh, 'properties.row.annotation_scale'], [en, 'properties.row.annotation_scale'],
+    [zh, 'properties.row.ucs_icon'], [en, 'properties.row.ucs_icon'],
+    [zh, 'properties.row.ucs_name'], [en, 'properties.row.ucs_name'],
+    [zh, 'properties.value.yes'], [en, 'properties.value.yes'],
+    [zh, 'properties.value.no'], [en, 'properties.value.no'],
+    [zh, 'properties.current.misc_hint'], [en, 'properties.current.misc_hint'],
+    [zh, 'properties.current.linetype_scale_invalid'], [en, 'properties.current.linetype_scale_invalid'],
+  ]) {
     assert.equal(typeof locale[key], 'string', key);
     assert.ok(locale[key].trim().length > 0, key);
   }

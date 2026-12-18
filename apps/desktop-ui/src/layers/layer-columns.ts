@@ -1,11 +1,16 @@
-// Layer Properties Manager column visibility (AutoCAD 2024's Column Label
-// Shortcut Menu → Column Names / Restore All Columns to Defaults).
+// Layer Properties Manager column visibility and widths (AutoCAD 2024's Column
+// Label Shortcut Menu → Column Names / Restore All Columns to Defaults, plus
+// the draggable right-hand boundary of every column header).
 //
 // This is a local view over the host's rows, exactly like search, state filter
 // and sort: hiding a column changes neither the drawing's layer table nor the
-// row model. The grid template mirrors the CSS default so hiding a column drops
-// its track together with its cells (the palette sets the inline variable only
-// while customized; the default layout stays byte-identical to the stylesheet).
+// row model. Resizing a column is the same kind of local view state: a wider or
+// narrower track changes only this session's layout, is never persisted and
+// never sends an IPC request. The grid template mirrors the CSS default so
+// hiding a column drops its track together with its cells and resizing swaps
+// only that one track for a pixel width (the palette sets the inline variable
+// only while customized; the default layout stays byte-identical to the
+// stylesheet).
 import type { ContextMenuModel, ContextMenuItem } from '../commands/context-menu.ts';
 
 export type LayerColumnKey =
@@ -43,6 +48,21 @@ export const LAYER_COLUMNS: readonly LayerColumnSpec[] = Object.freeze([
 /** The actions column is always present (row controls stay reachable). */
 export const LAYER_ACTIONS_WIDTH = '56px';
 
+/** Bounds and keyboard step (px) for a user-resized column track. */
+export const LAYER_COLUMN_MIN_WIDTH = 24;
+export const LAYER_COLUMN_MAX_WIDTH = 480;
+export const LAYER_COLUMN_KEYBOARD_STEP = 8;
+
+/**
+ * Per-column pixel widths chosen by a drag or arrow key. A key that is absent
+ * keeps the column's default CSS expression (`column.width`), which is why the
+ * default state is the empty object — it serializes to the fixture template.
+ */
+export type LayerColumnWidths = Readonly<Partial<Record<LayerColumnKey, number>>>;
+
+/** No column resized: every track keeps its default CSS expression. */
+export const DEFAULT_LAYER_COLUMN_WIDTHS: LayerColumnWidths = Object.freeze({});
+
 export type LayerColumnVisibility = Readonly<Record<LayerColumnKey, boolean>>;
 
 /** All columns visible: the default inventory. */
@@ -74,9 +94,13 @@ export function isLayerColumnVisible(visibility: LayerColumnVisibility, key: Lay
   return visibility[key] !== false;
 }
 
-/** Whether any column differs from the default all-visible state. */
-export function layerColumnsCustomized(visibility: LayerColumnVisibility): boolean {
-  return LAYER_COLUMNS.some(column => !isLayerColumnVisible(visibility, column.key));
+/** Whether any column differs from the default all-visible, default-width state. */
+export function layerColumnsCustomized(
+  visibility: LayerColumnVisibility,
+  widths: LayerColumnWidths = DEFAULT_LAYER_COLUMN_WIDTHS,
+): boolean {
+  return LAYER_COLUMNS.some(column =>
+    !isLayerColumnVisible(visibility, column.key) || layerColumnWidth(widths, column.key) !== null);
 }
 
 /** Toggle one column; the input record is never mutated. */
@@ -84,10 +108,56 @@ export function toggleLayerColumn(visibility: LayerColumnVisibility, key: LayerC
   return { ...visibility, [key]: !isLayerColumnVisible(visibility, key) };
 }
 
+/** Clamp a candidate width into the supported range and round to whole pixels. */
+export function clampLayerColumnWidth(width: number): number {
+  if (!Number.isFinite(width)) return LAYER_COLUMN_MIN_WIDTH;
+  const rounded = Math.round(width);
+  return Math.min(LAYER_COLUMN_MAX_WIDTH, Math.max(LAYER_COLUMN_MIN_WIDTH, rounded));
+}
+
+/** The numeric width a column starts from before any drag (first px in the expression). */
+export function layerColumnDefaultWidth(column: LayerColumnSpec): number {
+  const match = /(\d+(?:\.\d+)?)px/.exec(column.width);
+  if (!match) return LAYER_COLUMN_MIN_WIDTH;
+  return clampLayerColumnWidth(Number(match[1]));
+}
+
+/** The user-resized width for one column, or `null` while it keeps its default track. */
+export function layerColumnWidth(widths: LayerColumnWidths, key: LayerColumnKey): number | null {
+  const value = widths[key];
+  if (typeof value !== 'number') return null;
+  return clampLayerColumnWidth(value);
+}
+
+/** One column's grid track: the fixed pixel width once resized, else the CSS default. */
+export function layerColumnWidthExpression(column: LayerColumnSpec, widths: LayerColumnWidths): string {
+  const width = layerColumnWidth(widths, column.key);
+  return width === null ? column.width : `${width}px`;
+}
+
+/** Record a user-chosen width for one column; the input record is never mutated. */
+export function setLayerColumnWidth(
+  widths: LayerColumnWidths,
+  key: LayerColumnKey,
+  width: number,
+): LayerColumnWidths {
+  return { ...widths, [key]: clampLayerColumnWidth(width) };
+}
+
+/** Restore every column to its default CSS track (Restore All Columns to Defaults). */
+export function resetLayerColumnWidths(): LayerColumnWidths {
+  return DEFAULT_LAYER_COLUMN_WIDTHS;
+}
+
 /** The CSS grid template for the visible columns plus the fixed actions cell. */
-export function layerGridTemplate(visibility: LayerColumnVisibility): string {
+export function layerGridTemplate(
+  visibility: LayerColumnVisibility,
+  widths: LayerColumnWidths = DEFAULT_LAYER_COLUMN_WIDTHS,
+): string {
   return [
-    ...LAYER_COLUMNS.filter(column => isLayerColumnVisible(visibility, column.key)).map(column => column.width),
+    ...LAYER_COLUMNS
+      .filter(column => isLayerColumnVisible(visibility, column.key))
+      .map(column => layerColumnWidthExpression(column, widths)),
     LAYER_ACTIONS_WIDTH,
   ].join(' ');
 }
@@ -104,8 +174,8 @@ function columnItem(visibility: LayerColumnVisibility, column: LayerColumnSpec):
 
 /**
  * AutoCAD's column-label shortcut menu: one checkable item per column plus
- * Restore All Columns to Defaults. Maximize/Optimize/Freeze width actions are
- * deliberately absent until this build has resizable/frozen columns.
+ * Restore All Columns to Defaults, which the palette applies to both visibility
+ * and widths. Maximize/Optimize/Freeze width actions are still absent.
  */
 export function layerColumnMenu(visibility: LayerColumnVisibility): ContextMenuModel {
   return {

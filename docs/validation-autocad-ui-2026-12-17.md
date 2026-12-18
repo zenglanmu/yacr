@@ -3088,3 +3088,118 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 - 边界：透明度令牌为会话状态（不持久化到图纸）；渲染层对显式透明度是否实际生效取决于既有渲染器，
   本轮只证明存储属性与创建漏斗 stamp；许可 AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为
   Xvfb + X11 XTEST 虚拟显示；其它载体运行时 **NOT VERIFIED**。
+
+## 71. 第六十九轮（2026-12-18）：多 lane 并行——Drafting Settings 对话框、属性框 Misc/LTSCALE、图层列宽拖拽、Parametric 面板接线
+
+- **官方 2024 参考（仓库外只读）**：本轮由调研 lane 从 AutoCAD 2024 ENU AutoCAD-Core Help 下载真实
+  截图与文字到 `/tmp/opencode/autocad-2024-ref/`（`NOTES.md` 592 行，含逐项页面 URL、原始图片 URL
+  与可见英文标签原文；**未提交进仓库**，也未写入 `docs/evidence`）：
+  - Drafting Settings Dialog Box：`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-A2CA18D5-E772-4146-B1AF-6DD3B93D794D.htm`
+    与 7 个页签子页（Snap and Grid / Polar Tracking / Object Snap / 3D Object Snap / Dynamic Input /
+    Quick Properties / Selection Cycling）。**2024 没有独立 Object Snap Tracking 页**（F11 在
+    Object Snap 页，`Object Snap Tracking Settings` 分组在 Polar Tracking 页）；底部按钮左侧
+    `Options...`、右侧 `OK` `Cancel` `Help`。
+  - Properties No selection：`About Object Properties Tools`（`GUID-81585857-...htm`，截图
+    `GUID-4356BFAA-...png`）的 General / 3D Visualization / Plot style / View / Misc 分组与行序；
+    General 行序为 Color, Layer, Linetype, Linetype scale, Lineweight, Transparency, Thickness。
+  - Layer Properties Manager：`GUID-B297EBD9-D68C-47E1-87CE-1B3798496599.htm`（列头可拖拽列宽；
+    列标签快捷菜单含 `Maximize All Columns` / `Maximize Column` / `Optimize all columns` /
+    `Optimize column` / `Freeze column (or Unfreeze column)` / `Restore All Columns to Defaults`）。
+- **A. Drafting Settings 对话框（`DSETTINGS`）**：
+  - 新 chrome-local surface `draftingSettings`（`chrome/surfaces.ts` 的 `openDraftingSettings`/
+    `closeDraftingSettings`）；`local-selectors.ts` 把 `DSETTINGS` 路由到 `{ kind: 'draftingSettings' }`，
+    `OPTIONS` 仍走 Options 对话框（`{ kind: 'options', tab: null }`）；`App.tsx` / `ChromeSurfaces.tsx`
+    接线并渲染 `components/DraftingSettingsDialog.tsx` + `drafting-settings.css`。
+  - 7 页签（官方顺序与中英文名）：Snap and Grid / Polar Tracking / Object Snap / 3D Object Snap /
+    Dynamic Input / Quick Properties / Selection Cycling。底部 `Options...`（真实
+    `shell.openOptionsPopup()`）、`OK`（应用待提交的 SNAPUNIT 草稿后关闭）、`Cancel`（丢弃草稿并关闭）、
+    `Help`（禁用 + 明确提示本宿主无帮助查看器）；Escape / 背景点击关闭；tabs 键盘方向键/Home/End。
+  - 真实数据与写入：Snap On (F9) ← `status.snapGridEnabled` → `SETVAR SNAP ON|OFF`；Grid On (F7) ←
+    `status.gridEnabled` → `SETVAR GRID ON|OFF`；Snap spacing ← `status.snapSpacing` →
+    `SETVAR SNAPUNIT <positive decimal>`（本地 `^\d+(?:\.\d+)?$` 且有限>0）；Object Snap On (F3) ←
+    `status.snapEnabled`，仅在目标状态与当前不同时发真实 `OSNAP`；Dynamic Input 的 Pointer Input
+    (`dynMode` bit1)、Dimension Input (bit2) 与 Dynamic Prompts (`dynamicPrompt`) 走既有
+    `writeSetting(invoke, 'dynMode'|'dynamicPrompt', …)` → `cad_set_setting`，写入后以 `cad_status`
+    回显为准。所有未建模项（Grid X/Y spacing、Snap type、Polar spacing、Polar Tracking F10、
+    Object Snap Tracking F11、逐项捕捉模式、3D Object Snap F4、Quick Properties、Selection Cycling）
+    在对应页显示明确未建模提示，不绘制假控件。
+  - `draw.kind.dsettings.hint` 更新为“打开草稿设置对话框”说明；`options-drafting-link.test.ts`、
+    `extended-wave10.test.ts` 的旧契约同步更新；新增 `test/drafting-settings.test.ts`。
+- **B. 属性框无选择态：General 顺序 + Linetype scale + Misc 分组**：
+  - 宿主 `CadCurrentProperties` 新增 `linetype_scale: f64`（camelCase `linetypeScale`），在
+    `snapshot.rs` 从 `database.linetype_scale()` 投影；`utility_arguments.rs` 新增测试
+    `current_properties_project_the_drawing_linetype_scale`（基线、`SETVAR LTSCALE 2.5` 写入、wire 键、
+    非法值拒绝不改 header、Viewer 拒绝）。
+  - 前端 `CadCurrentProperties.linetypeScale?` 可选严格校验（有限正数，旧宿主缺省容忍）；纯函数
+    `isPositiveDecimalText` / `currentLinetypeScaleCommand` / `currentLinetypeScaleText` /
+    `currentUcsIconLabel`。
+  - `PropertiesPalette.tsx`：General 重排为 **颜色 → 图层 → 线型 → 线型比例 → 线宽 → 透明度**
+    （AutoCAD 2024 行序）；新增 Linetype scale 文本行，Enter/blur 提交 `SETVAR LTSCALE <值>`，本地
+    非法时 `aria-invalid` + 错误行且不发送，Esc 取消草稿，宿主值/文档变化重置草稿；新增可折叠
+    **杂项 (Misc)** 分组，只显示真实宿主值：Annotation scale（`activeScale.name`）、UCS icon On
+    （`ucs.iconVisible` → 是/否）、UCS Name（`ucs.name`）；未建模项（UCS icon at origin、UCS per
+    viewport、Thickness、3D Visualization / Plot style / View 组）不显示并在提示中明示省略。
+  - 中英新增 `properties.group.misc`、`properties.row.linetype_scale`、`properties.row.annotation_scale`、
+    `properties.row.ucs_icon`、`properties.row.ucs_name`、`properties.value.yes`、`properties.value.no`、
+    `properties.current.misc_hint`、`properties.current.linetype_scale_invalid` 并更新
+    `properties.current.hint`。
+- **C. 图层特性管理器列宽拖拽**：
+  - `layers/layer-columns.ts` 新增 `LayerColumnWidths`、`DEFAULT_LAYER_COLUMN_WIDTHS`、
+    `LAYER_COLUMN_MIN_WIDTH=24`、`LAYER_COLUMN_MAX_WIDTH=480`、`LAYER_COLUMN_KEYBOARD_STEP=8` 及纯函数
+    `clampLayerColumnWidth` / `layerColumnDefaultWidth` / `layerColumnWidth` /
+    `layerColumnWidthExpression` / `setLayerColumnWidth` / `resetLayerColumnWidths`；
+    `layerGridTemplate(visibility, widths?)` 仅在用户调整某列后把该轨道换成固定 px，默认状态与 CSS
+    模板保持逐字节一致；`layerColumnsCustomized` 同时考虑列宽。
+  - 新组件 `components/LayerColumnResizer.tsx`：表头右边界把手（`.layers__resizer`），pointer
+    capture / pointercancel / lostpointercapture / blur / 卸载清理，拖拽期间阻止表头排序；键盘
+    `role="separator"`、`aria-orientation="vertical"`、`aria-valuemin/max/now`、`tabIndex=0`、左右方向键
+    8px 步长；无 IPC、无 host 写入、无持久化。`LayersPalette.tsx` 为 10 个数据列接把手（隐藏列
+    不渲染），`--layers-grid` 内联纳入列宽；`恢复所有默认列` 同时复位列可见性与列宽；
+    `layers-palette.css` 增加把手/拖拽态样式。
+  - 中英新增 `layers.column.resize` / `layers.columns.resize_hint`；`test/layer-columns.test.ts` 扩为
+    8 项（clamp/模板/源码契约/CSS/i18n）。
+- **D. Parametric 功能区 Geometric / Dimensional 面板与 CONCENTRIC 准入**：
+  - 新增 `ribbon/parametric-panels.ts`：`PARAMETRIC_GEOMETRIC_PANEL` 用真实命令
+    `GEOMCONSTRAINT COINCIDENT|CONCENTRIC|PARALLEL|PERPENDICULAR|HORIZONTAL|VERTICAL|EQUAL` +
+    `DELCONSTRAINT`；未建模的 AutoConstrain/Collinear/Fix/Tangent/Smooth/Symmetric 用
+    `pendingKey` 禁用项（明确拒绝句，无 dispatch token）。`PARAMETRIC_DIMENSIONAL_PANEL` 的唯一可点
+    按钮为裸 `DIMCONSTRAINT`（Smart Dimension，宿主注释确认的 ribbon 入口），其余 DC* 变体为
+    `pendingKey` 禁用项（说明需带值命令行），不发非法参数。`panel-items.ts` 移除两个 `pending()`
+    定义并 re-export 新模块；`PARAMETRIC_MANAGE_PANEL` 不动。
+  - 前端准入修正：`argument-constraint-grammar.ts` 的 `GEOMCONSTRAINT` 闭合词表补 `CONCENTRIC`/`CONC`
+    （与宿主 `constraint_arguments.rs::parse_geomconstraint_kind` 对齐）；`constraint-argument.test.ts`
+    补测试。
+  - 宿主 `ConstraintGlyphs` 补 `CONCENTRIC` 映射（glyph `◎` + `constraint.kind.concentric`）。
+  - `test/fixtures/autocad-2024-drafting.json` 的 `pendingPanels` 移除 `geometric`/`dimensional`；
+    新增 `test/ribbon-parametric-panels.test.ts`（8 项）；`autocad-structure.test.ts` /
+    `mobile-layout.test.ts` 注释同步。中英新增 22 键（`constraint.kind.concentric/collinear/fix/
+    tangent/smooth/symmetric/linear/aligned`、`ribbon.parametric.*`）。
+- **E. 合并遗留清理**：删除 `apps/desktop-ui/test/vendor-plugin-hvac-equipment.test.ts`（上一合并已把
+  该测试族与 `vendor-plugin-fixtures.ts` 迁入 `plugins/tch/test/`，只剩此文件引用已删除的 fixtures
+  导致整套 `npm test` 失败）；插件测试本体在 `plugins/tch/test/` 保持不动。另对
+  `LayerColumnResizer` 的 `setPointerCapture` 做 `try/catch`，使合成 PointerEvent 探针也能驱动拖拽。
+
+### 第六十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2729 passed / 0 failed**（含 4 个 tsconfig 检查） |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1138 passed / 0 failed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**；无遗留进程 |
+| `check-i18n.py`（**5539 keys**）/ `check-file-size.py`（**5727 files**）/ naming / architecture（42 packages）/ command-docs / tauri-capabilities / fixture-manifest / test-capture-full / test-autocad-ui-baseline / `git diff --check` | 全部通过 |
+| 聚焦截图 `r69-props-misc-{dark,light}.png`（`example01.dxf`） | 读回 groups=`[常规, 杂项]`、General 行序 `颜色,图层,线型,线型比例,线宽,透明度`、Misc `注释比例 1:1 / UCS 图标开 否 / UCS 名称 World`；输入线型比例 `2.5` 回车后宿主 `linetypeScale=2.5`、输入框回读 `2.5` |
+| 聚焦截图 `r69-drafting-settings-{dark,light}.png` | 对话框打开、7 页签中英文名与官方一致；`Snap On` 切换后宿主 `snapGridEnabled=true`；Snap spacing 输入 `2.5` 应用后 `snapSpacing=2.5`；切到动态输入页关闭 Pointer Input 后宿主 `dynMode=2`（3→2）；最终回到 Snap and Grid 页 |
+| 聚焦截图 `r69-layer-resize-{dark,light}.png` | 10 个 resizer（status/name/visibility/freeze/lock/color/linetype/lineweight/transparency/plot）；默认 `--layers-grid` 为空；color 列 ArrowRight 后 `aria-valuenow 82→90`、模板含 `90px`；拖动 name 列 +60px 后模板含 `170px`、拖拽中 section 含 `is-resizing-column`；恢复默认后模板清空、color 回到 `82` |
+| 聚焦截图 `r69-parametric-{dark,light}.png` | 参数化页 3 面板：几何约束 8 个可点（重合/同心/平行/垂直/水平/竖直/相等/删除约束）+6 个 pending 禁用（自动约束/共线/固定/相切/平滑/对称）；标注约束 1 个可点（智能尺寸）+8 个 pending；管理 1 个可点（参数管理器）；`pendingNote=false` |
+
+边界：许可 AutoCAD 2024 截图仅作结构/措辞依据（仓库外，未提交），逐像素 baseline 对照仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Drafting Settings 仅真实接线已建模的
+Snap/Grid/Snap spacing/Object Snap 开关与动态输入三项，其余页为明确未建模提示，`Help` 禁用；
+属性框无选择态仍缺 Thickness、UCS icon at origin、UCS per viewport、3D Visualization/Plot style/View
+分组（未建模、不显示假数据）；列宽为本地会话视图状态（不持久化），未实现 Maximize/Optimize/Freeze
+column 动作；Parametric 面板只接线上述真实命令，带值 `DIMCONSTRAINT` 变体未做可点按钮。

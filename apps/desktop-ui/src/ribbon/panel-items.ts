@@ -340,8 +340,6 @@ export const OUTPUT_EXPORT_PANEL = panel('export', 'ribbon.panel.export', [
 // The reference Add-Ins tab's plugin manager is the shared File > Plugins entry,
 // so the tab keeps only the vendor/loader placeholder this build cannot service.
 
-export const PARAMETRIC_GEOMETRIC_PANEL = pending('geometric', 'ribbon.panel.geometric');
-export const PARAMETRIC_DIMENSIONAL_PANEL = pending('dimensional', 'ribbon.panel.dimensional');
 export const PARAMETRIC_MANAGE_PANEL = panel('parametric_manage', 'ribbon.panel.parametric_manage', [
   // The Parameters Manager surface. It is chrome-local (`SHELL_ACTIONS.parameters`)
   // because the panel reads `cad_param_list` and writes through the
@@ -393,3 +391,4 @@ export const ADDINS_VENDOR_PANEL = pending('vendor', 'ribbon.panel.vendor');
 
 // Panels imported whole from their own modules.
 export { BIM_PANEL, INTERFACE_PANEL };
+export { PARAMETRIC_DIMENSIONAL_PANEL, PARAMETRIC_GEOMETRIC_PANEL } from './parametric-panels.ts';
