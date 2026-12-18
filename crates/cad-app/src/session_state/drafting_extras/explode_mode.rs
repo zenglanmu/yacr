@@ -451,6 +451,20 @@ impl DraftingExtras {
         self.current_lineweight = value;
     }
 
+    /// The session `TEXTSTYLE` current-text-style token (default `Standard`).
+    ///
+    /// New TEXT/MTEXT/TOLERANCE/ATTDEF/SHAPE entities resolve their style row
+    /// through this name. Session state only: never written to the drawing.
+    pub fn current_text_style(&self) -> &str {
+        &self.current_text_style
+    }
+
+    /// Store the `TEXTSTYLE` token (validated against the drawing's style table
+    /// by the `SETVAR` writer). Session state only.
+    pub fn set_current_text_style(&mut self, value: String) {
+        self.current_text_style = value;
+    }
+
     /// The stored CHAMFER/FILLET construction modes (session state only).
     ///
     /// See [`CornerModes`] for the exact meaning of each consumed field.

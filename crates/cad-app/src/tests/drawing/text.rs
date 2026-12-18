@@ -14,12 +14,19 @@ use cad_connector_acadrust::export::{
 use cad_connector_acadrust::{AcadrustImporter, ImportLimits, ImportRequest, Importer};
 
 mod create_text_converts_the_session_degrees_once_in;
+mod current_text_style;
 mod text_app;
 pub(crate) use create_text_converts_the_session_degrees_once_in::{
     create_text_converts_the_session_degrees_once_into_stored_radians,
     create_text_refuses_a_forced_non_finite_rotation_and_writes_nothing,
     create_text_stores_a_negative_rotation_verbatim_without_wrapping,
     the_text_creation_parameter_channel_refuses_by_name_and_writes_nothing,
+};
+pub(crate) use current_text_style::{
+    attdef_follows_the_session_textstyle_token,
+    created_text_and_mtext_follow_the_session_textstyle_token,
+    tolerance_and_shape_follow_the_session_textstyle_token,
+    unresolved_textstyle_keeps_the_documented_style_id_zero_fallback,
 };
 pub(crate) use text_app::{
     a_created_text_exports_as_text_and_reimports, create_text,

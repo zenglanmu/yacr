@@ -35,6 +35,8 @@ export interface LayerRowItemProps {
   readonly form: LayerForm | null;
   /** The row whose details line is open, by name. */
   readonly detailsFor: string | null;
+  /** Whether this row is part of the local multi-selection. */
+  readonly selected: boolean;
   /** The open form's text (the rename field's value). */
   readonly draft: string;
   /** The panel's own refusal (a blank name), as a catalog key. */
@@ -57,6 +59,8 @@ export interface LayerRowItemProps {
   readonly onCloseDetails: () => void;
   /** Open the row's right-click menu at a viewport point (CSS px). */
   readonly onOpenContextMenu: (layer: LayerRow, x: number, y: number) => void;
+  /** A press on the row body (not one of its controls) updates the selection. */
+  readonly onSelect: (layer: LayerRow, click: { readonly toggle?: boolean; readonly range?: boolean }) => void;
   readonly onOpenRename: (layer: LayerRow) => void;
   readonly onOpenDelete: (layer: LayerRow) => void;
   readonly onConfirmDelete: (layer: LayerRow, index: number) => void;
@@ -71,6 +75,7 @@ export function LayerRowItem({
   busy,
   form,
   detailsFor,
+  selected,
   draft,
   draftError,
   eyeRefs,
@@ -90,6 +95,7 @@ export function LayerRowItem({
   onToggleDetails,
   onCloseDetails,
   onOpenContextMenu,
+  onSelect,
   onOpenRename,
   onOpenDelete,
   onConfirmDelete,
@@ -359,9 +365,19 @@ export function LayerRowItem({
   return (
     <li
       key={layer.name}
-      className={rowClass(layer, editing)}
+      className={[rowClass(layer, editing), selected ? 'is-selected' : ''].filter(Boolean).join(' ')}
+      data-selected={selected ? 'true' : undefined}
       aria-current={layer.current ? 'true' : undefined}
       onFocus={() => onCursor(index)}
+      // A press on the row body (name cell, blank cells) updates the local
+      // multi-selection; presses on its own controls keep their job. Ctrl/Meta
+      // toggles one row and Shift extends from the anchor. Double-clicking the
+      // name still opens the rename field through the name cell's own handler.
+      onClick={event => {
+        if (!(event.target instanceof HTMLElement)) return;
+        if (event.target.closest('button, input, select, textarea, a, label, .layers__details, .layers__confirm')) return;
+        onSelect(layer, { toggle: event.ctrlKey || event.metaKey, range: event.shiftKey });
+      }}
       // Right-click opens the row's shortcut menu at the pointer. An open rename
       // field keeps its native text menu, so the row does not steal that press.
       onContextMenu={event => {

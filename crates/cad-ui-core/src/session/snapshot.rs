@@ -505,6 +505,13 @@ impl CadSession {
             let view_size = viewport
                 .map(|viewport| viewport.logical_size)
                 .unwrap_or([0.0, 0.0]);
+            let text_style_options: Vec<String> =
+                database.styles().map(|style| style.name.clone()).collect();
+            let text_height = controller
+                .session
+                .tool_parameter(cad_app::ToolParameter::TextHeight)
+                .number()
+                .filter(|height| height.is_finite() && *height > 0.0);
             CadCurrentProperties {
                 color_aci: extras.current_color(),
                 linetype,
@@ -514,6 +521,9 @@ impl CadSession {
                 transparency: extras.current_transparency().to_string(),
                 transparency_options: cad_app::property_value::transparency_options(),
                 linetype_scale: database.linetype_scale(),
+                text_style: extras.current_text_style().to_string(),
+                text_style_options,
+                text_height,
                 view_extent: None,
             }
             .with_view_extent(view_camera, view_size)

@@ -777,7 +777,9 @@ export function parseCadStatus(value: unknown): CadStatus {
     if (!optionalString('linetype') || !optionalStringList('linetypeOptions')
       || !optionalString('lineweight') || !optionalStringList('lineweightOptions')
       || !optionalString('transparency') || !optionalStringList('transparencyOptions')
-      || !optionalPositiveNumber('linetypeScale')) {
+      || !optionalPositiveNumber('linetypeScale')
+      || !optionalString('textStyle') || !optionalStringList('textStyleOptions')
+      || !optionalPositiveNumber('textHeight')) {
       throw Error('CAD_STATUS_INVALID');
     }
     if (current.viewExtent !== undefined) parseCadViewExtent(current.viewExtent);

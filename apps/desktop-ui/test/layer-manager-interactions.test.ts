@@ -13,7 +13,14 @@ import {
   sortLayers,
   sortStateKey,
 } from '../src/layers/layer-sort.ts';
-import { LAYER_MENU_IDS, LAYER_MENU_SECTIONS, layerContextMenu, layerSelectCommand } from '../src/layers/layer-menu.ts';
+import {
+  LAYER_MENU_IDS,
+  LAYER_MENU_ORDER,
+  LAYER_MENU_PENDING_IDS,
+  LAYER_MENU_SECTIONS,
+  layerContextMenu,
+  layerSelectCommand,
+} from '../src/layers/layer-menu.ts';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 
 /** One layer row exactly as the Rust `CadLayer` serializes it. */
@@ -146,66 +153,65 @@ test('string attributes sort case-insensitively with empty values always last', 
 
 // --- context menu model --------------------------------------------------
 
-test('layerContextMenu: stable sections, ids and labels for a plain row', () => {
-  const model = layerContextMenu(row('WALLS'), false);
+test('layerContextMenu: official 24 items, stable sections and local-only commands', () => {
+  const model = layerContextMenu(row('WALLS'));
   assert.deepEqual(model.sections.map(section => section.id), [...LAYER_MENU_SECTIONS]);
-  assert.deepEqual(model.sections.map(section => section.id), ['layer.manage', 'layer.select', 'layer.flags', 'layer.details']);
   const items = model.sections.flatMap(section => section.items);
-  assert.deepEqual(items.map(item => item.id), [
-    'layer.set_current', 'layer.rename', 'layer.delete', 'layer.select_all',
-    'layer.visibility', 'layer.freeze', 'layer.lock', 'layer.plot',
-    'layer.attributes',
-  ]);
-  assert.deepEqual(items.map(item => item.id), [
-    LAYER_MENU_IDS.setCurrent, LAYER_MENU_IDS.rename, LAYER_MENU_IDS.delete,
-    LAYER_MENU_IDS.selectAll,
-    LAYER_MENU_IDS.visibility, LAYER_MENU_IDS.freeze, LAYER_MENU_IDS.lock,
-    LAYER_MENU_IDS.plot, LAYER_MENU_IDS.attributes,
-  ]);
-  // A plain row: everything is enabled and the labels describe the actions.
-  assert.ok(items.every(item => item.enabled === true), 'all items are enabled when idle');
+  assert.equal(items.length, 24);
+  assert.deepEqual(items.map(item => item.id), [...LAYER_MENU_ORDER]);
   assert.ok(items.every(item => item.command === null), 'layer items are local, not routed commands');
-  const keyById = Object.fromEntries(items.map(item => [item.id, item.key]));
-  assert.equal(keyById['layer.set_current'], 'layers.set_current');
-  assert.equal(keyById['layer.rename'], 'layers.rename');
-  assert.equal(keyById['layer.delete'], 'layers.delete');
-  assert.equal(keyById['layer.select_all'], 'layers.select_all');
-  assert.equal(keyById['layer.visibility'], 'layers.visibility_off');
-  assert.equal(keyById['layer.freeze'], 'layers.freeze');
-  assert.equal(keyById['layer.lock'], 'layers.lock');
-  assert.equal(keyById['layer.plot'], 'layers.no_plot');
-  assert.equal(keyById['layer.attributes'], 'layers.attributes');
-});
-
-test('layerContextMenu: labels follow the row state, current and layer 0 disable items, busy disables writes', () => {
-  const hiddenFrozenLockedNoPlot = row('DIMS', {
-    current: true, visible: false, frozen: true, locked: true, plottable: false,
-  });
-  const items = layerContextMenu(hiddenFrozenLockedNoPlot, false).sections.flatMap(section => section.items);
-  const byId = Object.fromEntries(items.map(item => [item.id, item]));
-  assert.equal(byId['layer.set_current'].enabled, false, 'the current layer cannot be set current again');
-  assert.equal(byId['layer.delete'].enabled, true, 'a non-default layer may be deleted');
-  assert.equal(byId['layer.visibility'].key, 'layers.visibility_on');
-  assert.equal(byId['layer.freeze'].key, 'layers.thaw');
-  assert.equal(byId['layer.lock'].key, 'layers.unlock');
-  assert.equal(byId['layer.plot'].key, 'layers.plottable');
-
-  const defaultLayer = layerContextMenu(row('0'), false).sections.flatMap(section => section.items);
-  const defaultDelete = defaultLayer.find(item => item.id === 'layer.delete');
-  assert.equal(defaultDelete.enabled, false, 'layer 0 is never offered for deletion');
-
-  const busyItems = layerContextMenu(row('WALLS'), true).sections.flatMap(section => section.items);
-  for (const item of busyItems) {
-    if (item.id === 'layer.attributes') {
-      assert.equal(item.enabled, true, 'opening the details line is local and stays available');
+  // A plain row enables the real actions and disables every pending one.
+  const pendingIds = new Set([...LAYER_MENU_PENDING_IDS]);
+  for (const item of items) {
+    if (pendingIds.has(item.id)) {
+      assert.equal(item.enabled, false, `${item.id} is pending`);
+      assert.equal(typeof item.pendingKey, 'string', `${item.id} names its refusal`);
     } else {
-      assert.equal(item.enabled, false, `${item.id} is disabled while a write is in flight`);
+      assert.equal(item.pendingKey, undefined, `${item.id} carries no pending refusal`);
     }
   }
-  // A busy current row keeps both reasons for set_current disabled.
-  const busyCurrent = layerContextMenu(row('WALLS', { current: true }), true)
-    .sections.flatMap(section => section.items);
-  assert.equal(busyCurrent.find(item => item.id === 'layer.set_current').enabled, false);
+  assert.deepEqual([...pendingIds], [
+    'layer.show_filters_in_layer_list', 'layer.change_description', 'layer.remove_from_group_filter',
+    'layer.reset_xref_layer_properties', 'layer.reconcile_layer', 'layer.remove_viewport_overrides',
+    'layer.new_layer_frozen_in_all_viewports', 'layer.vp_freeze_layer',
+    'layer.vp_thaw_layer_in_all_viewports', 'layer.isolate_selected_layers',
+    'layer.merge_selected_layers_to',
+  ]);
+  assert.equal(LAYER_MENU_IDS.showFilterTree, 'layer.show_filter_tree');
+  assert.equal(LAYER_MENU_IDS.restoreLayerState, 'layer.restore_layer_state');
+});
+
+test('layerContextMenu: state checks, layer 0, busy writes and local actions', () => {
+  const currentRow = row('DIMS', { current: true });
+  const byId = Object.fromEntries(
+    layerContextMenu(currentRow).sections.flatMap(section => section.items).map(item => [item.id, item]),
+  );
+  assert.equal(byId['layer.set_current'].enabled, false, 'the current layer cannot be set current again');
+  assert.equal(byId['layer.delete_layer'].enabled, true, 'a non-default layer may be deleted');
+  assert.equal(byId['layer.show_filter_tree'].checked, false);
+  assert.equal(byId['layer.invert_layer_filter'].checked, false);
+
+  const defaultLayer = layerContextMenu(row('0')).sections.flatMap(section => section.items);
+  assert.equal(defaultLayer.find(item => item.id === 'layer.delete_layer').enabled, false, 'layer 0 is never offered for deletion');
+
+  const idleItems = Object.fromEntries(
+    layerContextMenu(row('WALLS')).sections.flatMap(section => section.items).map(item => [item.id, item]),
+  );
+  const busyItems = layerContextMenu(row('WALLS'), { busy: true }).sections.flatMap(section => section.items);
+  for (const item of busyItems) {
+    if (item.id === 'layer.set_current' || item.id === 'layer.new_layer'
+      || item.id === 'layer.rename_layer' || item.id === 'layer.delete_layer') {
+      assert.equal(item.enabled, false, `${item.id} writes and is disabled while busy`);
+    } else if (item.pendingKey === undefined) {
+      assert.equal(item.enabled, idleItems[item.id].enabled, `${item.id} is a local view action: busy does not disable it`);
+    }
+  }
+  const toggled = Object.fromEntries(
+    layerContextMenu(row('WALLS'), { filtersOpen: true, invertFilter: true })
+      .sections.flatMap(section => section.items).map(item => [item.id, item]),
+  );
+  assert.equal(toggled['layer.show_filter_tree'].checked, true);
+  assert.equal(toggled['layer.invert_layer_filter'].checked, true);
 });
 
 // --- markup / CSS / catalog contracts ------------------------------------
@@ -217,18 +223,20 @@ test('the palette portals the shared ContextMenu and wires the row context-menu 
   assert.ok(palette.includes("import { ContextMenu } from './ContextMenu.tsx';"));
   assert.ok(palette.includes('createPortal('), 'the menu is portalled');
   assert.ok(palette.includes('document.body'), 'out of the clipping palette window');
-  assert.ok(palette.includes('layerContextMenu(menuLayer, controlsBusy)'), 'the pure model builds the menu');
+  assert.ok(palette.includes('layerContextMenu(menuLayer, {'), 'the pure model builds the menu from the palette state');
+  assert.ok(palette.includes('filtersOpen,'));
+  assert.ok(palette.includes('invertFilter,'));
+  assert.ok(palette.includes('selected: rowSelection.selected,'));
   assert.ok(palette.includes('onRun={item => runLayerMenu(item, menuLayer)}'));
-  assert.ok(palette.includes('layerSelectCommand(layer.name)'));
-  assert.ok(palette.includes('shell.submitCommand(line)'));
+  assert.ok(palette.includes('runLayerMenuAction(item.id, layer, {'));
   assert.ok(palette.includes('onDismiss={options => dismissLayerMenu(options.restoreFocus === true)}'));
-  // Stable ids are mapped to the existing row handlers; nothing dispatches IPC.
+  // Real actions map to the existing handlers; pending ids dispatch nothing.
   for (const handler of [
-    'makeCurrent(layer)', 'openRename(layer)', 'openDelete(layer)', 'toggleVisibility(layer)',
-    "toggleFlag(layer, 'frozen', flagPayload(!layer.frozen))",
-    "toggleFlag(layer, 'locked', flagPayload(!layer.locked))",
-    "toggleFlag(layer, 'plottable', flagPayload(!layer.plottable))",
-    'toggleDetails(layer)',
+    'setCurrent: makeCurrent', 'newLayer: openCreate', 'rename: openRename', 'delete: openDelete',
+    'toggleFilters: () => setFiltersOpen(open => !open)',
+    'toggleInvertFilter: () => setInvertFilter(value => !value)',
+    'openLayerStates: () => setStatesOpen(true)',
+    'selectAll: rowSelection.selectAllRows', 'clearAll: rowSelection.clearSelection',
   ]) {
     assert.ok(palette.includes(handler), `the menu runs ${handler}`);
   }
@@ -272,6 +280,7 @@ test('the header band renders buttons and the sorting helper stays local and pur
   assert.equal(menu.includes('invoke'), false);
   assert.equal(menu.includes('onClick'), false, 'the model holds no callbacks');
   assert.ok(menu.includes("command: null"));
+  assert.equal(menu.includes('cad_set_layer'), false, 'the menu never invents a host write');
 });
 
 test('the sorting and menu styles reuse the chrome tokens without fixed positioning', async () => {
@@ -333,6 +342,7 @@ test('layerSelectCommand quotes spaced names and refuses quotes/control characte
   assert.equal(layerSelectCommand('   '), null);
   assert.equal(layerSelectCommand('a"b'), null);
   assert.equal(layerSelectCommand('a\nb'), null);
-  const quoted = layerContextMenu(row('hatch "quoted"'), false).sections.flatMap(section => section.items);
-  assert.equal(quoted.find(item => item.id === LAYER_MENU_IDS.selectAll).enabled, false);
+  const quoted = layerContextMenu(row('hatch "quoted"')).sections.flatMap(section => section.items);
+  assert.equal(quoted.find(item => item.id === LAYER_MENU_IDS.selectAll).enabled, true,
+    'Select All is the local row-selection action, not a QSELECT line');
 });

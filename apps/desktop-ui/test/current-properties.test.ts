@@ -50,6 +50,9 @@ test('the additive currentProperties block is validated when present and tolerat
       transparency: '40',
       transparencyOptions: ['ByLayer', '40'],
       linetypeScale: 2.5,
+      textStyle: 'Title',
+      textStyleOptions: ['Standard', 'Title'],
+      textHeight: 2.5,
     },
   });
   assert.equal(full.currentProperties?.linetype, 'DASHED');
@@ -57,7 +60,13 @@ test('the additive currentProperties block is validated when present and tolerat
   assert.equal(full.currentProperties?.transparency, '40');
   assert.deepEqual(full.currentProperties?.transparencyOptions, ['ByLayer', '40']);
   assert.equal(full.currentProperties?.linetypeScale, 2.5);
+  assert.equal(full.currentProperties?.textStyle, 'Title');
+  assert.deepEqual(full.currentProperties?.textStyleOptions, ['Standard', 'Title']);
+  assert.equal(full.currentProperties?.textHeight, 2.5);
   assert.equal(parsed.currentProperties?.linetypeScale, undefined, 'an older host omits linetypeScale');
+  assert.equal(parsed.currentProperties?.textStyle, undefined, 'an older host omits textStyle');
+  assert.equal(parsed.currentProperties?.textStyleOptions, undefined, 'an older host omits textStyleOptions');
+  assert.equal(parsed.currentProperties?.textHeight, undefined, 'an older host omits textHeight');
   for (const bad of [
     { colorAci: -1 }, { colorAci: 257 }, { colorAci: 1.5 }, { colorAci: '3' }, {},
     { colorAci: 1, linetype: 3 }, { colorAci: 1, linetypeOptions: [1] },
@@ -66,6 +75,12 @@ test('the additive currentProperties block is validated when present and tolerat
     { colorAci: 1, linetypeScale: 0 }, { colorAci: 1, linetypeScale: -1 },
     { colorAci: 1, linetypeScale: '1' }, { colorAci: 1, linetypeScale: null },
     { colorAci: 1, linetypeScale: NaN }, { colorAci: 1, linetypeScale: Infinity },
+    { colorAci: 1, textStyle: 7 }, { colorAci: 1, textStyle: null },
+    { colorAci: 1, textStyleOptions: 'Standard' },
+    { colorAci: 1, textStyleOptions: ['Standard', 7] },
+    { colorAci: 1, textHeight: 0 }, { colorAci: 1, textHeight: -1 },
+    { colorAci: 1, textHeight: '2.5' }, { colorAci: 1, textHeight: null },
+    { colorAci: 1, textHeight: NaN }, { colorAci: 1, textHeight: Infinity },
   ]) {
     assert.throws(
       () => parseCadStatus({ ...baseStatus, currentProperties: bad }),

@@ -88,7 +88,7 @@ pub(crate) use next_transaction_id::{
     class_name, corner_frame, corner_tolerance, current_dim_style, distance, geometry_kind,
     is_finite_point, is_multiline_text_source, next_transaction_id, offset_tolerance, plan_chamfer,
     point_from, resolve_created_text_style, resolve_created_text_style_named, retarget,
-    straight_line, unit_xy, CornerFrame, TwoLineEdit, TwoLineInput, TEXT_STYLE_NAME,
+    straight_line, unit_xy, CornerFrame, TwoLineEdit, TwoLineInput,
 };
 pub(crate) use plan_fillet::{
     normalize_signed, offset_arc, offset_circle, offset_line, plan_fillet,

@@ -181,9 +181,11 @@ impl CadViewExtent {
 /// selected (AutoCAD's Properties palette empty state).
 ///
 /// Only facts this build really stores are present: the session `COLOR`,
-/// `CELTYPE`, `CELWEIGHT` and `CETRANSPARENCY` tokens plus the drawing header's
-/// `$LTSCALE` (`linetype_scale`, read from the authoritative drawing database).
-/// The host projects the real value rather than a fabricated default.
+/// `CELTYPE`, `CELWEIGHT`, `CETRANSPARENCY` and `TEXTSTYLE` tokens, the session
+/// `TEXTSIZE` text height plus the drawing header's `$LTSCALE`
+/// (`linetype_scale`, read from the authoritative drawing database) and the
+/// drawing's real text-style table rows. The host projects the real value rather
+/// than a fabricated default.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadCurrentProperties {
@@ -209,6 +211,17 @@ pub struct CadCurrentProperties {
     /// Always finite and positive: the header setter refuses anything else, and
     /// the `LTSCALE`/`SETVAR LTSCALE` write path is the one setter.
     pub linetype_scale: f64,
+    /// The session `TEXTSTYLE` token: the current text style new text objects
+    /// resolve (`Standard` until set). Session state only.
+    pub text_style: String,
+    /// Every real text-style table row name in the open drawing, in the
+    /// database's own order. Empty when the drawing stores no style row — never
+    /// an invented `Standard` entry.
+    pub text_style_options: Vec<String>,
+    /// The session `TEXTSIZE` text height (`ToolParameter::TextHeight`), or
+    /// absent when the parameter does not hold a finite positive number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_height: Option<f64>,
     /// The active 2D viewport's visible extent (AutoCAD's no-selection View
     /// group), or absent without a document / on an older host / in a 3D view.
     #[serde(skip_serializing_if = "Option::is_none")]

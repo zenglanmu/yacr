@@ -70,7 +70,8 @@ test('the catalog names use the reference localization', async () => {
   const zh = await readCatalog('zh-CN');
   assert.equal(zh['ribbon.annotate'], '注释', 'AutoCAD zh-CN calls the tab 注释, not 批注');
   for (const key of ['ribbon.home', 'ribbon.insert', 'ribbon.annotate', 'ribbon.parametric',
-    'ribbon.view', 'ribbon.manage', 'ribbon.output', 'ribbon.addins']) {
+    'ribbon.view', 'ribbon.manage', 'ribbon.output', 'ribbon.addins', 'ribbon.collaborate',
+    'ribbon.express']) {
     assert.equal(typeof zh[key], 'string', key);
   }
 });

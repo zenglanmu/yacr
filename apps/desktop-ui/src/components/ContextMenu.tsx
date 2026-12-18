@@ -162,6 +162,10 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
           {section.items.map(item => {
             const index = indexById.get(item.id) ?? -1;
             const disabled = item.enabled !== true;
+            // A pending item names why it cannot run, in the same catalog the
+            // label comes from; the disabled button shows that sentence as its
+            // tooltip instead of silently offering a dead press.
+            const pending = item.pendingKey ? t(item.pendingKey) : undefined;
             return (
               <button
                 key={item.id}
@@ -177,6 +181,8 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
                   index === activeIndex ? 'is-active' : '',
                 ].filter(Boolean).join(' ')}
                 aria-disabled={disabled ? 'true' : undefined}
+                title={pending}
+                data-pending-key={item.pendingKey}
                 onMouseEnter={() => { if (!disabled) setActiveIndex(index); }}
                 onClick={() => { if (!disabled) onRun(item); }}
               >

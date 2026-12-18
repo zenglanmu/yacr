@@ -42,6 +42,10 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "CELTYPE",
     "CELWEIGHT",
     "CETRANSPARENCY",
+    // `TEXTSTYLE` is the session current text style new TEXT/MTEXT/TOLERANCE/
+    // ATTDEF/SHAPE entities resolve. The writer validates the name against the
+    // open drawing's style table and writes no geometry.
+    "TEXTSTYLE",
 ];
 /// The three shell settings `SETVAR` can **write** but not read.
 ///

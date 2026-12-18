@@ -180,8 +180,10 @@
       pointerContextMenu(probeA, 'PROBE_A row');
       var contextMenu = await waitFor(function () { return document.querySelector('.context-menu'); }, 1500);
       record('row-right-click-opens-context-menu', !!contextMenu, { menu: !!contextMenu });
-      var setCurrent = menuItemByText('.context-menu__item', '设为当前');
-      if (!setCurrent) setCurrent = menuItemByText('.context-menu__item', 'Set current');
+      var setCurrent = menuItemByText('.context-menu__item', '置为当前')
+        || menuItemByText('.context-menu__item', 'Set Current')
+        || menuItemByText('.context-menu__item', '设为当前')
+        || menuItemByText('.context-menu__item', 'Set current');
       pointerClick(setCurrent, 'context set-current item');
       await sleep(700);
       var layersAfterCurrent = await invoke('cad_layers');
@@ -241,7 +243,9 @@
       var zeroRow = rowByName('0');
       pointerContextMenu(zeroRow, 'layer 0 row');
       await waitFor(function () { return document.querySelector('.context-menu'); }, 1500);
-      var setCurrentZero = menuItemByText('.context-menu__item', '设为当前')
+      var setCurrentZero = menuItemByText('.context-menu__item', '置为当前')
+        || menuItemByText('.context-menu__item', 'Set Current')
+        || menuItemByText('.context-menu__item', '设为当前')
         || menuItemByText('.context-menu__item', 'Set current');
       pointerClick(setCurrentZero, 'context set-current layer 0');
       await sleep(800);

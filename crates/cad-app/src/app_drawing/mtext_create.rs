@@ -140,7 +140,7 @@ impl Application {
                 .documents
                 .get(&command.document)
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-            resolve_created_text_style(document.drawing.as_ref())
+            resolve_created_text_style(document.drawing.as_ref(), session)
         };
         let geometry = SemanticGeometry::Text {
             text: newlines_to_paragraph_breaks(text),

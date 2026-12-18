@@ -126,11 +126,13 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
     let before = revision(&app);
     let outcome = execute(&mut app, &mut session, ExtendedCommandId::SysVarDialog)
         .expect("SYSVDLG is admitted");
-    // Eleven pre-existing values plus the session tokens `ELEV`/`FSMODE` and
-    // `EXPLMODE`/`EXPMODE` (modelled, always have a value, and are listed like
-    // every other modelled variable). `CVPORT`/`INSBASE`/`LIMMIN`/`LIMMAX` stay
-    // `not_stored` in the demo document, so they add no `sysvdlg.value` row.
-    assert_eq!(count_code(&outcome, "sysvdlg.value"), 13);
+    // Nine pre-existing values plus the session tokens `ELEV`/`FSMODE`,
+    // `EXPLMODE`/`EXPMODE`, the four current-property tokens
+    // (`CECOLOR`/`CELTYPE`/`CELWEIGHT`/`CETRANSPARENCY`) and `TEXTSTYLE` are
+    // modelled, always have a value, and are listed like every other modelled
+    // variable. `CVPORT`/`INSBASE`/`LIMMIN`/`LIMMAX` stay `not_stored` in the
+    // demo document, so they add no `sysvdlg.value` row.
+    assert_eq!(count_code(&outcome, "sysvdlg.value"), 18);
     assert_eq!(count_code(&outcome, "sysvarmonitor.value"), 0);
     for name in [
         "PDMODE",
@@ -146,6 +148,11 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
         "FSMODE",
         "EXPLMODE",
         "EXPMODE",
+        "CECOLOR",
+        "CELTYPE",
+        "CELWEIGHT",
+        "CETRANSPARENCY",
+        "TEXTSTYLE",
     ] {
         assert!(
             outcome

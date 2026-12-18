@@ -44,6 +44,12 @@ export interface ContextMenuItem {
   readonly enabled: boolean;
   /** Present on checkable rows (status-bar customization); absent elsewhere. */
   readonly checked?: boolean;
+  /**
+   * Present on an item this build cannot execute: a catalog key naming the
+   * refusal sentence the overlay shows as the disabled item's title. The item
+   * stays visible and disabled — it never runs and never claims success.
+   */
+  readonly pendingKey?: string;
 }
 
 export interface ContextMenuSection {

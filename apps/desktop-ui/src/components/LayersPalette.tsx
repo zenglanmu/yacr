@@ -69,7 +69,7 @@ import { useI18n, useShell } from '../context.ts';
 import { filterLayers, nextFocusIndex } from '../layers/layers.ts';
 import type { LayerRow } from '../layers/layers.ts';
 import { sharedLayersStore } from '../layers/shared-store.ts';
-import { colorPayload, EMPTY_MARK_SUMMARY, flagPayload, layerMarkSummary, layerSwatch } from '../layers/layer-attributes.ts';
+import { colorPayload, EMPTY_MARK_SUMMARY, layerMarkSummary, layerSwatch } from '../layers/layer-attributes.ts';
 import { LayerDetails } from './LayerDetails.tsx';
 import { layersPaletteMessage } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
@@ -88,7 +88,8 @@ import { ContextMenu } from './ContextMenu.tsx';
 import type { ContextMenuItem } from '../commands/context-menu.ts';
 import { nextSort, sortActionKey, sortLayers, sortStateKey } from '../layers/layer-sort.ts';
 import type { LayerSort, LayerSortKey } from '../layers/layer-sort.ts';
-import { LAYER_MENU_IDS, layerContextMenu, layerSelectCommand } from '../layers/layer-menu.ts';
+import { layerContextMenu, runLayerMenuAction } from '../layers/layer-menu.ts';
+import { useLayerRowSelection } from '../layers/use-layer-row-selection.ts';
 import {
   DEFAULT_LAYER_COLUMN_VISIBILITY,
   DEFAULT_LAYER_COLUMN_WIDTHS,
@@ -176,6 +177,7 @@ export function LayersPalette() {
   const [columnMenu, setColumnMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const columnsRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const paletteRef = useRef<HTMLElement | null>(null);
   const columnScrollRef = useRef(0);
   const statesTriggerRef = useRef<HTMLButtonElement | null>(null);
   // The open right-click menu: which row (by name) and where the press was, in
@@ -209,6 +211,10 @@ export function LayersPalette() {
     [state.layers, stateRows, invertFilter],
   );
   const rows = useMemo(() => sortLayers(viewRows, sort), [viewRows, sort]);
+  // Multi-selection over the rows the list currently shows (Ctrl/Shift presses
+  // and the official Select All family). Local view state only; pruned when the
+  // host table drops a name and cleared when another drawing opens.
+  const rowSelection = useLayerRowSelection(state.layers, rows, shell.documentLabel ?? null);
   const searching = query.trim().length > 0;
   const currentLayer = state.layers.find(layer => layer.current)?.name ?? null;
   const firstRead = state.phase === 'idle' || state.phase === 'loading';
@@ -345,6 +351,18 @@ export function LayersPalette() {
     searchRef.current?.focus?.({ preventScroll: true });
   };
 
+  // AutoCAD's "Layer Filters" entry: open the Filters pane when it is closed
+  // and focus the active filter row. This is the same pane the left toolbar
+  // filter toggle shows; there is no separate filter picker to invent.
+  const focusFilterList = () => {
+    setFiltersOpen(true);
+    const focus = () => {
+      paletteRef.current?.querySelector<HTMLButtonElement>('.layers__filter-item.is-active')?.focus?.();
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focus);
+    else focus();
+  };
+
   const restoreColumnFocus = () => {
     const focusColumn = () => {
       const root = columnsRef.current;
@@ -430,6 +448,14 @@ export function LayersPalette() {
     // A field inside a row (the rename input) owns its own keys: the caret has to
     // keep Arrow/Home/End, so the roving cursor stands down while it has focus.
     if (event.target instanceof HTMLElement && event.target.tagName === 'INPUT') return;
+    // Escape clears the row selection first; an empty selection lets the shell
+    // see the key as usual.
+    if (event.key === 'Escape' && !event.defaultPrevented && rowSelection.selected.size > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      rowSelection.clearSelection();
+      return;
+    }
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -587,6 +613,10 @@ export function LayersPalette() {
    * fixed children (the same reason the colour chooser portals).
    */
   const openLayerMenu = (layer: LayerRow, x: number, y: number) => {
+    // Right-clicking outside the current selection selects only that row first,
+    // the same way AutoCAD's layer list does; a row already in a multi-selection
+    // keeps the whole selection.
+    if (!rowSelection.selected.has(layer.name)) rowSelection.setSelection([layer.name]);
     setLayerMenu({ layer: layer.name, x, y });
   };
 
@@ -606,51 +636,42 @@ export function LayersPalette() {
   /**
    * Run one context-menu item through the row handlers the cells already use.
    * The menu closes first; a rename or delete form then takes focus through its
-   * own existing effect, and a flag toggle goes through the single-flight store.
+   * own existing effect, a local view toggle updates its state, and a selection
+   * item rewrites the local row selection. Pending ids dispatch nothing.
    */
   const runLayerMenu = (item: ContextMenuItem, layer: LayerRow) => {
     setLayerMenu(null);
-    switch (item.id) {
-      case LAYER_MENU_IDS.setCurrent:
-        makeCurrent(layer);
-        break;
-      case LAYER_MENU_IDS.rename:
-        openRename(layer);
-        break;
-      case LAYER_MENU_IDS.delete:
-        openDelete(layer);
-        break;
-      case LAYER_MENU_IDS.selectAll: {
-        const line = layerSelectCommand(layer.name);
-        if (line !== null) void shell.submitCommand(line);
-        break;
-      }
-      case LAYER_MENU_IDS.visibility:
-        toggleVisibility(layer);
-        break;
-      case LAYER_MENU_IDS.freeze:
-        toggleFlag(layer, 'frozen', flagPayload(!layer.frozen));
-        break;
-      case LAYER_MENU_IDS.lock:
-        toggleFlag(layer, 'locked', flagPayload(!layer.locked));
-        break;
-      case LAYER_MENU_IDS.plot:
-        toggleFlag(layer, 'plottable', flagPayload(!layer.plottable));
-        break;
-      case LAYER_MENU_IDS.attributes:
-        toggleDetails(layer);
-        break;
-      default:
-        break;
-    }
+    runLayerMenuAction(item.id, layer, {
+      setCurrent: makeCurrent,
+      newLayer: openCreate,
+      rename: openRename,
+      delete: openDelete,
+      toggleFilters: () => setFiltersOpen(open => !open),
+      openFilters: focusFilterList,
+      toggleInvertFilter: () => setInvertFilter(value => !value),
+      selectAll: rowSelection.selectAllRows,
+      clearAll: rowSelection.clearSelection,
+      selectAllButCurrent: rowSelection.selectAllButCurrentRows,
+      invertSelection: rowSelection.invertRowSelection,
+      openLayerStates: () => setStatesOpen(true),
+    });
   };
 
   const menuLayer = layerMenu === null
     ? null
     : rows.find(layer => layer.name === layerMenu.layer) ?? null;
   const menuModel = useMemo(
-    () => (menuLayer ? layerContextMenu(menuLayer, controlsBusy) : null),
-    [menuLayer, controlsBusy],
+    () => (menuLayer
+      ? layerContextMenu(menuLayer, {
+        busy: controlsBusy,
+        filtersOpen,
+        invertFilter,
+        selected: rowSelection.selected,
+        rows,
+        canCreate,
+      })
+      : null),
+    [menuLayer, controlsBusy, filtersOpen, invertFilter, rowSelection.selected, rows, canCreate],
   );
   const columnMenuModel = useMemo(
     () => layerColumnMenu(columnVisibility, { order: columnOrder, current: currentColumn, frozenThrough }),
@@ -747,7 +768,7 @@ export function LayersPalette() {
 
   return (
     <>
-    <section className={['palette', 'layers', controlsBusy ? 'is-busy' : '', resizingColumn ? 'is-resizing-column' : '', ...hiddenColumnClasses].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
+    <section ref={paletteRef} className={['palette', 'layers', controlsBusy ? 'is-busy' : '', resizingColumn ? 'is-resizing-column' : '', ...hiddenColumnClasses].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
       <LayersPaletteTools
         canCreate={canCreate}
         form={form}
@@ -795,6 +816,12 @@ export function LayersPalette() {
           const left = event.currentTarget.scrollLeft;
           columnScrollRef.current = left;
           if (frozenThrough !== null && left !== columnScroll) setColumnScroll(left);
+        }}
+        onClick={event => {
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+          if (target.closest('.layers__row') || target.closest('.layers__columns')) return;
+          if (rowSelection.selected.size > 0) rowSelection.clearSelection();
         }}
         style={bodyStyle}
       >
@@ -867,6 +894,7 @@ export function LayersPalette() {
                   busy={controlsBusy}
                   form={form}
                   detailsFor={detailsFor}
+                  selected={rowSelection.selected.has(layer.name)}
                   draft={draft}
                   draftError={draftError}
                   eyeRefs={eyeRefs}
@@ -886,6 +914,7 @@ export function LayersPalette() {
                   onToggleDetails={toggleDetails}
                   onCloseDetails={closeDetails}
                   onOpenContextMenu={openLayerMenu}
+                  onSelect={rowSelection.selectRow}
                   onOpenRename={openRename}
                   onOpenDelete={openDelete}
                   onConfirmDelete={confirmDelete}

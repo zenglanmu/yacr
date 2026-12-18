@@ -387,6 +387,43 @@ impl CadSession {
                 }
                 self.accept_session_mode()
             }
+            // `TEXTSTYLE` is the session current text style new text entities
+            // resolve. The requested name must exist in the open drawing's own
+            // style table (exact first, then the database's case-insensitive
+            // match); the table's spelling is stored. Session-only: no drawing
+            // write, revision bump, history entry or undo step.
+            "TEXTSTYLE" => {
+                let controller = self.core.controller.borrow();
+                if controller.session.app_mode() == cad_app::AppMode::Viewer {
+                    return self.refuse_argument(format!(
+                        "setvar.viewer_write: {name} is an authoring session token; Viewer mode may report it but not set it"
+                    ));
+                }
+                let Some(drawing) = controller.drawing() else {
+                    return self.refuse_argument(format!(
+                        "setvar.no_document: SETVAR {name} needs an open drawing to validate the value"
+                    ));
+                };
+                let requested = value.trim();
+                if requested.is_empty() || requested.chars().any(char::is_control) {
+                    return invalid("one existing text style name");
+                }
+                let Some(style) = drawing.style_by_name(requested) else {
+                    return self.refuse_argument(format!(
+                        "setvar.unknown_text_style: the drawing has no text style named '{requested}'; SETVAR {name} changed nothing"
+                    ));
+                };
+                let canonical = style.name.clone();
+                drop(controller);
+                self.core.record_command(SETVAR_SELECTOR);
+                self.core
+                    .controller
+                    .borrow_mut()
+                    .session
+                    .drafting_extras
+                    .set_current_text_style(canonical);
+                self.accept_session_mode()
+            }
             // `ELEV` and `FSMODE` are session tokens (the create funnel and `FS`
             // read them): each write rides the same command the typed setter line
             // dispatches, so there is exactly one setter and no drawing write.

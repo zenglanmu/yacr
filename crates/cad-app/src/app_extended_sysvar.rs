@@ -54,7 +54,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 21] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 22] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -89,6 +89,10 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 21] = [
     "CELTYPE",
     "CELWEIGHT",
     "CETRANSPARENCY",
+    // `TEXTSTYLE` is the session current text-style token the create funnel
+    // resolves; session-only, validated against the open drawing's style table
+    // by `SETVAR`/`SYSVDLG` before it is stored.
+    "TEXTSTYLE",
 ];
 
 /// What a modelled variable reads as right now.
@@ -144,6 +148,10 @@ pub fn modelled_system_variable(
         ),
         "CETRANSPARENCY" => ModelledValue::Value(
             session.drafting_extras.current_transparency().to_string(),
+            "string",
+        ),
+        "TEXTSTYLE" => ModelledValue::Value(
+            session.drafting_extras.current_text_style().to_string(),
             "string",
         ),
         "TEXTSIZE" => match session.tool_parameter(ToolParameter::TextHeight) {

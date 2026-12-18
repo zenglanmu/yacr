@@ -82,7 +82,7 @@ impl Application {
                     .documents
                     .get(&command.document)
                     .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-                resolve_created_text_style(document.drawing.as_ref()).1
+                resolve_created_text_style(document.drawing.as_ref(), session).1
             }
         };
         let Some(font) = font else {

@@ -1,10 +1,16 @@
 // The AutoCAD 2024 "Drafting & Annotation" tab order (ADR-0053 D7).
 //
 // Reference order: Home | Insert | Annotate | Parametric | View | Manage |
-// Output | Add-ins. `file` is this build's extension (AutoCAD's File is the
-// application menu): it stays first so every existing entry point keeps its
-// place. Each tab names its reference panels first, then this build's extension
-// panels (BIM, standard views, view state, display, diagnostics).
+// Output | Add-ins | Collaborate | Express Tools. The 2024 "About the Ribbon"
+// image shows Collaborate immediately after Add-ins (its right edge is cropped
+// in the supplied capture, after the Collaborate label); the 2024 "To Work With
+// Express Tools" / "EXPRESSTOOLS" pages confirm the Express Tools tab but give
+// no 2024 screenshot or panel list, so its position after Collaborate and its
+// panel grouping are this build's organisation (see `express-panels.ts`).
+// `file` is this build's extension (AutoCAD's File is the application menu): it
+// stays first so every existing entry point keeps its place. Each tab names its
+// reference panels first, then this build's extension panels (BIM, standard
+// views, view state, display, diagnostics).
 //
 // The panel data lives in `panel-items.ts`; this module is only the order. A
 // bottom-of-file `ribbonTab()` keeps `shell.ribbonTab` resolution in one place,
@@ -20,7 +26,14 @@ import {
   ANNOTATE_TABLE_PANEL,
   ANNOTATE_TEXT_PANEL,
   BIM_PANEL,
+  COLLABORATE_SHARE_PANEL,
   DRAW_PANEL,
+  EXPRESS_BLOCKS_PANEL,
+  EXPRESS_DIMENSION_PANEL,
+  EXPRESS_MODIFY_PANEL,
+  EXPRESS_REPORTS_PANEL,
+  EXPRESS_TEXT_PANEL,
+  EXPRESS_TOOLS_PANEL,
   FILE_PANEL,
   FILE_UTILITIES_PANEL,
   HOME_ANNOTATION_PANEL,
@@ -146,6 +159,23 @@ export const RIBBON_TABS: readonly RibbonTab[] = Object.freeze<RibbonTab[]>([
     id: 'addins',
     labelKey: 'ribbon.addins',
     panels: [ADDINS_VENDOR_PANEL],
+  },
+  {
+    id: 'collaborate',
+    labelKey: 'ribbon.collaborate',
+    panels: [COLLABORATE_SHARE_PANEL],
+  },
+  {
+    id: 'express',
+    labelKey: 'ribbon.express',
+    panels: [
+      EXPRESS_TEXT_PANEL,
+      EXPRESS_BLOCKS_PANEL,
+      EXPRESS_MODIFY_PANEL,
+      EXPRESS_DIMENSION_PANEL,
+      EXPRESS_REPORTS_PANEL,
+      EXPRESS_TOOLS_PANEL,
+    ],
   },
 ]);
 

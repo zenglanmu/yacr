@@ -13,7 +13,8 @@ import type { IconName } from '../icons.tsx';
 import { dimStyleSetCommand } from '../properties/dimension-style.ts';
 
 /** The gallery kinds this build renders. */
-export type RibbonGalleryKind = 'layers' | 'visualStyles' | 'currentColor' | 'dimStyle';
+export type RibbonGalleryKind =
+  | 'layers' | 'visualStyles' | 'currentColor' | 'dimStyle' | 'textStyle';
 
 /** One gallery declared as panel data (rendered by `RibbonGalleryButton`). */
 export interface RibbonGallerySpec {
@@ -61,6 +62,21 @@ export const DIM_STYLE_GALLERY: RibbonGallerySpec = Object.freeze({
   kind: 'dimStyle',
   labelKey: 'ribbon.current_dim_style',
   hintKey: 'ribbon.current_dim_style.hint',
+});
+
+/**
+ * The Annotate > Text panel's Text Style drop-down (`SETVAR TEXTSTYLE`), Find
+ * text field (`FIND <needle>`) and text height field (`SETVAR TEXTSIZE`).
+ *
+ * AutoCAD's Text panel names the current text style and offers the drawing's
+ * stored styles; the three controls share one gallery slot on the panel, and
+ * every value comes from `cad_status.currentProperties`.
+ */
+export const TEXT_STYLE_GALLERY: RibbonGallerySpec = Object.freeze({
+  id: 'text-style-gallery',
+  kind: 'textStyle',
+  labelKey: 'ribbon.current_text_style',
+  hintKey: 'ribbon.current_text_style.hint',
 });
 
 /** One selectable row of the Dimension Style drop-down. */
@@ -118,6 +134,89 @@ export function dimStyleGalleryView(
     return isCurrent === row.current ? row : Object.freeze({ ...row, current: isCurrent });
   });
   return Object.freeze({ current, rows: Object.freeze(marked) });
+}
+
+/** One selectable row of the Text Style drop-down. */
+export interface TextStyleGalleryRow {
+  readonly name: string;
+  /** Whether the host's current `TEXTSTYLE` token names this row. */
+  readonly current: boolean;
+  /** Whether `SETVAR TEXTSTYLE <name>` can be spelled safely. */
+  readonly selectable: boolean;
+}
+
+/** The Text Style drop-down's trigger name and rows. */
+export interface TextStyleGalleryView {
+  /** The current style name the host reports (`currentProperties.textStyle`). */
+  readonly current: string;
+  readonly rows: readonly TextStyleGalleryRow[];
+}
+
+const CONTROL_CHAR = /[\u0000-\u001f\u007f]/;
+
+/** `SETVAR TEXTSTYLE <name>`, or `null` when the name cannot be sent. */
+export function textStyleSetCommand(rawName: unknown): string | null {
+  const name = String(rawName ?? '').trim();
+  if (name.length === 0 || CONTROL_CHAR.test(name)) return null;
+  return `SETVAR TEXTSTYLE ${name}`;
+}
+
+/**
+ * `SETVAR TEXTSIZE <height>`, or `null` when the typed height is outside the
+ * host's positive-decimal grammar (`digits[.digits]`, no sign/exponent, finite
+ * and strictly positive). Mirrors `parse_positive_decimal` in the host.
+ */
+export function textHeightSetCommand(raw: unknown): string | null {
+  const text = String(raw ?? '').trim();
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return `SETVAR TEXTSIZE ${text}`;
+}
+
+/**
+ * The host-projected text height as display/input text (`0.2000` style), or
+ * `''` when the host reported no usable value. No UI default is invented.
+ */
+export function textHeightText(value: unknown): string {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '';
+  return value.toFixed(4);
+}
+
+/**
+ * The Text Style drop-down state derived from `cad_status.currentProperties`.
+ *
+ * Reads the host's `textStyle` (current token) and `textStyleOptions` (the
+ * drawing's real style table rows); an absent drawing, a loading session, an
+ * absent current name or an empty row list answers `null`, so the ribbon renders
+ * no fake control. A row whose name the SETVAR grammar cannot carry is listed
+ * but marked unselectable instead of being silently rewritten.
+ */
+export function textStyleGalleryView(
+  status: Record<string, unknown> | null | undefined,
+): TextStyleGalleryView | null {
+  if (!status || status.loading === true) return null;
+  const documentLabel = status.documentLabel;
+  if (typeof documentLabel !== 'string' || documentLabel.length === 0) return null;
+  const propsRaw = status.currentProperties;
+  if (!propsRaw || typeof propsRaw !== 'object' || Array.isArray(propsRaw)) return null;
+  const props = propsRaw as Record<string, unknown>;
+  const reported = typeof props.textStyle === 'string' ? props.textStyle.trim() : '';
+  if (reported.length === 0) return null;
+  const rawOptions = Array.isArray(props.textStyleOptions) ? props.textStyleOptions : [];
+  const rows: TextStyleGalleryRow[] = [];
+  for (const raw of rawOptions) {
+    if (typeof raw !== 'string' || raw.trim().length === 0) continue;
+    const matchesCurrent = raw === reported
+      || raw.toLowerCase() === reported.toLowerCase();
+    rows.push(Object.freeze({
+      name: raw,
+      current: matchesCurrent,
+      selectable: textStyleSetCommand(raw) !== null,
+    }));
+  }
+  if (rows.length === 0) return null;
+  return Object.freeze({ current: reported, rows: Object.freeze(rows) });
 }
 
 /** The `openMenu` key one panel's gallery owns (disjoint from item ids). */

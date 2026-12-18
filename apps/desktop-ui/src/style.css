@@ -986,6 +986,42 @@ button, input, select { font: inherit; color: inherit; }
 }
 .ribbon-dstyle__menu { min-width: 180px; }
 
+/* Text Style / text height / Find text (Annotate > Text) ----------------- */
+/* AutoCAD's Text panel head stacks the current text-style field, the Find text
+   box and the TEXTSIZE height field; three 20px rows fit the fixed ribbon body.
+   The style menu is portalled like the other galleries, so opening it never
+   changes the fixed ribbon band height. */
+.ribbon-tstyle {
+  flex: none; align-self: flex-start; margin: 2px 8px 0 0;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.ribbon-tstyle__trigger {
+  display: inline-flex; align-items: center; gap: 4px;
+  width: 148px; height: 20px; padding: 0 4px;
+  background: var(--field); color: var(--text);
+  border: 1px dashed var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui); font-size: 10.5px; cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+.ribbon-tstyle__trigger:hover { background: var(--well-hi); border-color: var(--text-muted); }
+.ribbon-tstyle__trigger:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.ribbon-tstyle.is-open .ribbon-tstyle__trigger { background: var(--pressed); border-color: var(--accent); }
+.ribbon-tstyle__trigger > .icon { flex: none; color: var(--text-muted); }
+.ribbon-tstyle__name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+.ribbon-tstyle__input {
+  width: 148px; height: 20px; padding: 0 4px; min-width: 0;
+  background: var(--field); color: var(--text);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui); font-size: 10.5px;
+}
+.ribbon-tstyle__input::placeholder { color: var(--text-muted); }
+.ribbon-tstyle__input:hover { border-color: var(--text-muted); }
+.ribbon-tstyle__input:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.ribbon-tstyle__menu { min-width: 180px; }
+
 /* Drawing tabs ----------------------------------------------------------- */
 .doctabs {
   display: flex; align-items: center; gap: 8px;

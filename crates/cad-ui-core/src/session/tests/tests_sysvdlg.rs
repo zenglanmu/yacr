@@ -82,6 +82,45 @@ fn sysvdlg_reads_and_edits_through_the_one_command_path() {
         .command("SYSVDLG PLOTSTYLE")
         .expect_err("an unmodelled name is refused");
     assert!(error.contains("sysvdlg.unknown_variable"), "{error}");
+
+    // TEXTSTYLE is in the closed set: read the default, edit to an existing
+    // derived style, refuse an absent one and an empty name.
+    session
+        .command("STYLE NEW Title")
+        .expect("create a second text style for the token test");
+    session
+        .command("SYSVDLG TEXTSTYLE")
+        .expect("the default TEXTSTYLE read is admitted");
+    let error = session
+        .command("SYSVDLG TEXTSTYLE Missing")
+        .expect_err("an absent text style is refused");
+    assert!(error.contains("sysvdlg.unknown_text_style"), "{error}");
+    let error = session
+        .command("SYSVDLG TEXTSTYLE \"\"")
+        .expect_err("an empty text style name is refused");
+    assert!(error.contains("sysvdlg.invalid_value"), "{error}");
+    assert_eq!(
+        session
+            .core
+            .controller
+            .borrow()
+            .session
+            .current_text_style_name(),
+        "Standard",
+        "refusals changed nothing"
+    );
+    session
+        .command("SYSVDLG TEXTSTYLE Title")
+        .expect("an existing text style applies");
+    assert_eq!(
+        session
+            .core
+            .controller
+            .borrow()
+            .session
+            .current_text_style_name(),
+        "Title"
+    );
 }
 
 #[test]
@@ -95,6 +134,15 @@ fn sysvdlg_saves_and_restores_a_versioned_file() {
         .command("SYSVDLG SNAPUNIT 25")
         .expect("session edit");
     session
+        .command("STYLE NEW Title")
+        .expect("create a second text style for the round trip");
+    session
+        .command("STYLE NEW Other")
+        .expect("create a third text style to change away from");
+    session
+        .command("SYSVDLG TEXTSTYLE Title")
+        .expect("session text-style edit");
+    session
         .command(&format!("SYSVDLG SAVE {path_text}"))
         .expect("save");
     let text = std::fs::read_to_string(&path).expect("the settings file exists");
@@ -103,16 +151,29 @@ fn sysvdlg_saves_and_restores_a_versioned_file() {
     assert_eq!(file["version"], 1);
     assert_eq!(file["variables"]["PDMODE"], "3");
     assert_eq!(file["variables"]["SNAPUNIT"], "25");
+    assert_eq!(file["variables"]["TEXTSTYLE"], "Title");
 
     session.command("SYSVDLG PDMODE 0").expect("change header");
     session
         .command("SYSVDLG SNAPUNIT 10")
         .expect("change session");
     session
+        .command("SYSVDLG TEXTSTYLE Other")
+        .expect("change the text style");
+    session
         .command(&format!("SYSVDLG RESTORE {path_text}"))
         .expect("restore");
     assert_eq!(pdmode(&session), 3);
     assert_eq!(session.core.controller.borrow().snap_spacing(), 25.0);
+    assert_eq!(
+        session
+            .core
+            .controller
+            .borrow()
+            .session
+            .current_text_style_name(),
+        "Title"
+    );
 }
 
 #[test]

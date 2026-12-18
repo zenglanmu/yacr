@@ -1,6 +1,6 @@
 {
   "reference": "AutoCAD 2024 Drafting & Annotation (zh-CN)",
-  "note": "Transcribed from the official ribbon: reference tab/panel order. `file` is this build's extension tab (AutoCAD uses the application menu) and is listed separately. Panels marked in extensionPanels are this build's own additions, kept after the reference panels of their tab.",
+  "note": "Transcribed from the official ribbon: reference tab/panel order. `file` is this build's extension tab (AutoCAD uses the application menu) and is listed separately. Panels marked in extensionPanels are this build's own additions, kept after the reference panels of their tab. Collaborate follows the 2024 About the Ribbon image; Express Tools follows the documented tab but its panel grouping is this build's own because the 2024 Help has no Express Tools ribbon screenshot or panel list.",
   "extensionTabs": [
     "file"
   ],
@@ -86,6 +86,23 @@
       "id": "addins",
       "panels": [
         "vendor"
+      ]
+    },
+    {
+      "id": "collaborate",
+      "panels": [
+        "share"
+      ]
+    },
+    {
+      "id": "express",
+      "panels": [
+        "express_text",
+        "express_blocks",
+        "express_modify",
+        "express_dimension",
+        "express_reports",
+        "express_tools"
       ]
     }
   ],

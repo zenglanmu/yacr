@@ -183,7 +183,7 @@ impl Application {
                 .documents
                 .get(&command.document)
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-            resolve_created_text_style(document.drawing.as_ref())
+            resolve_created_text_style(document.drawing.as_ref(), session)
         };
         let geometries = frame_geometries(payload.origin, &cells, height, style, font)?;
         let mut outcome =

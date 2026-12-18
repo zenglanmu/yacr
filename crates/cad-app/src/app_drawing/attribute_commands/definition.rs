@@ -17,8 +17,12 @@ use cad_domain::{AttributeDefinition, AttributeText, TextAlignH, TextAlignV, Tex
 
 /// The text style/font a new definition resolves through (the same rule TEXT and
 /// MTEXT creation use).
-fn resolved_text(drawing: &DrawingDatabase, payload: &AttributeDefinitionCommand) -> AttributeText {
-    let (style, font) = super::super::resolve_created_text_style(drawing);
+fn resolved_text(
+    drawing: &DrawingDatabase,
+    session: &SessionState,
+    payload: &AttributeDefinitionCommand,
+) -> AttributeText {
+    let (style, font) = super::super::resolve_created_text_style(drawing, session);
     AttributeText {
         position: payload.position,
         height: payload.height,
@@ -183,7 +187,7 @@ pub(super) fn attdef(
         default_value: payload.default_value.clone(),
         flags: payload.flags,
         order,
-        text: resolved_text(&candidate, payload),
+        text: resolved_text(&candidate, session, payload),
         source_handle: None,
     };
     let id = candidate.allocate_entity_id();
@@ -267,7 +271,7 @@ pub(super) fn attredef(
         default_value: payload.default_value.clone(),
         flags: payload.flags,
         order,
-        text: resolved_text(&candidate, payload),
+        text: resolved_text(&candidate, session, payload),
         source_handle: existing.and_then(|index| current[index].1.source_handle.clone()),
     };
     let mut new_definitions = current.clone();

@@ -216,8 +216,9 @@ export interface CadViewExtent {
 /**
  * The current-property values that new objects inherit while nothing is
  * selected (`cad_status.currentProperties`): the session COLOR/CELTYPE/
- * CELWEIGHT/CETRANSPARENCY tokens and the drawing header's `$LTSCALE`. The
- * block is absent without a document or on an older host.
+ * CELWEIGHT/CETRANSPARENCY/TEXTSTYLE tokens, the session TEXTSIZE height, the
+ * drawing's real text-style table rows and the drawing header's `$LTSCALE`.
+ * The block is absent without a document or on an older host.
  */
 export interface CadCurrentProperties {
   /** `0` = ByBlock, `1..=255` = ACI palette, `256` = ByLayer. */
@@ -239,6 +240,22 @@ export interface CadCurrentProperties {
    * Optional for an older host that omits the field.
    */
   readonly linetypeScale?: number;
+  /**
+   * The session `TEXTSTYLE` token: the text style new text objects resolve
+   * (`Standard` until set). Optional for an older host that omits the field.
+   */
+  readonly textStyle?: string;
+  /**
+   * Every real text-style table row name in the open drawing (no symbolic
+   * entries and no fabricated default). Optional for an older host.
+   */
+  readonly textStyleOptions?: readonly string[];
+  /**
+   * The session `TEXTSIZE` text height (`ToolParameter::TextHeight`), finite
+   * and strictly positive. Optional: absent on an older host or when the
+   * parameter does not hold a positive number.
+   */
+  readonly textHeight?: number;
   /**
    * The active 2D viewport's visible extent (AutoCAD's no-selection View
    * group). Optional: absent for a 3D view, without a document, or on an older

@@ -395,6 +395,12 @@
 .layers__row:focus-within { --layers-row-bg: var(--pressed); }
 .layers__row.is-current { border-left-color: var(--accent); }
 .layers__row.is-current .layers__name { color: var(--text); font-weight: 600; }
+/* Multi-selection (Ctrl/Shift press or the Layer List Shortcut Menu's Select
+   All family): a stable fill independent of hover, with the name at full
+   contrast; the current layer keeps its accent border. */
+.layers__row.is-selected,
+.layers__row.is-selected:hover { --layers-row-bg: var(--well-hi); }
+.layers__row.is-selected .layers__name { color: var(--text); }
 .layers__row.is-editing,
 .layers__row.is-editing:hover { --layers-row-bg: var(--pressed); }
 /* Hidden layers are de-emphasised, not unreadable: muted text and a dimmed

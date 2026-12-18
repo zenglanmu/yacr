@@ -17,7 +17,7 @@ import { OPTIONS_KEYS } from '../options/options.ts';
 import { STANDARD_VIEWS } from '../cad/view3d.ts';
 import { HOME_MODIFY_ITEMS, SOLID_MODIFY_ITEM } from './ribbon-modify.ts';
 import { LAYER_PANEL_ITEMS } from './layers-panel.ts';
-import { CURRENT_COLOR_GALLERY, DIM_STYLE_GALLERY, LAYER_GALLERY, VISUAL_STYLES_GALLERY } from './gallery.ts';
+import { CURRENT_COLOR_GALLERY, DIM_STYLE_GALLERY, LAYER_GALLERY, TEXT_STYLE_GALLERY, VISUAL_STYLES_GALLERY } from './gallery.ts';
 import type { RibbonGallerySpec } from './gallery.ts';
 import { BIM_PANEL } from './bim-panel.ts';
 import { ANNOTATE_TEXT_COMMAND_ITEMS } from './annotate-text-commands.ts';
@@ -248,7 +248,7 @@ export const ANNOTATE_TEXT_PANEL = panel('text', 'ribbon.panel.text', [
   // Extension: the font registry is an annotation dependency, not a reference
   // panel of its own.
   { id: 'FONTS', labelKey: 'resources.fonts', icon: 'font', command: 'FONTS' },
-]);
+], { gallery: TEXT_STYLE_GALLERY });
 
 export const ANNOTATE_DIMENSION_PANEL = panel('dimension', 'ribbon.panel.dimension', [
   { id: 'DIMLINEAR', labelKey: 'draw.kind.dimlinear', icon: 'dimlinear', command: 'DIMLINEAR', large: true },
@@ -413,6 +413,30 @@ export const MANAGE_CUSTOMIZATION_PANEL = pending('customization', 'ribbon.panel
 export const OUTPUT_SEND_PANEL = pending('send', 'ribbon.panel.send');
 export const ADDINS_VENDOR_PANEL = pending('vendor', 'ribbon.panel.vendor');
 
+// --- Collaborate: Share ------------------------------------------------------
+//
+// The 2024 "About the Ribbon" image puts Collaborate after Add-ins, and the
+// 2024 "To Share a View From AutoCAD or AutoCAD LT" page names its command path
+// as Collaborate tab > Share panel > Shared Views. Shared Views has no model in
+// this build, so the item is disabled with its own refusal sentence and carries
+// no dispatch token — never a fake command.
+export const COLLABORATE_SHARE_PANEL = panel('share', 'ribbon.panel.share', [
+  {
+    id: 'SHAREDVIEWS',
+    labelKey: 'ribbon.share.shared_views',
+    icon: 'reference',
+    pendingKey: 'ribbon.share.shared_views.pending',
+  },
+]);
+
 // Panels imported whole from their own modules.
 export { BIM_PANEL, INTERFACE_PANEL };
 export { PARAMETRIC_DIMENSIONAL_PANEL, PARAMETRIC_GEOMETRIC_PANEL } from './parametric-panels.ts';
+export {
+  EXPRESS_BLOCKS_PANEL,
+  EXPRESS_DIMENSION_PANEL,
+  EXPRESS_MODIFY_PANEL,
+  EXPRESS_REPORTS_PANEL,
+  EXPRESS_TEXT_PANEL,
+  EXPRESS_TOOLS_PANEL,
+} from './express-panels.ts';

@@ -11,4 +11,9 @@ impl crate::SessionState {
     pub fn set_explode_mode(&mut self, value: bool) {
         self.drafting_extras.set_explode_mode(value);
     }
+
+    /// The session's current text-style name (`Standard` until set).
+    pub fn current_text_style_name(&self) -> &str {
+        self.drafting_extras.current_text_style()
+    }
 }

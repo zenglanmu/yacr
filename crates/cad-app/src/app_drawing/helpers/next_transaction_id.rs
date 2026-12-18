@@ -64,9 +64,6 @@ pub(crate) fn geometry_kind(geometry: &SemanticGeometry) -> &'static str {
 pub(crate) fn is_multiline_text_source(entity: &DbEntity) -> bool {
     entity.object.type_key == text_policy::MTEXT_TYPE_KEY
 }
-/// The text style `TEXT`/`MTEXT` creation resolves by name before falling back to
-/// the documented `StyleId(0)` entry (ADR 0019 F.1).
-pub(crate) const TEXT_STYLE_NAME: &str = "Standard";
 /// Resolve the session's current DIMSTYLE row for a create command.
 ///
 /// The name comes from [`SessionState::current_dim_style_name`] (`DIMSTYLE SET`
@@ -85,15 +82,20 @@ pub(crate) fn current_dim_style(
     })?;
     Ok((name.to_string(), style))
 }
-/// Resolve the `(style, font)` pair a **created** text entity stores.
+/// Resolve the `(style, font)` pair a **created** text entity stores from the
+/// session's current text style token (`TEXTSTYLE`).
 ///
-/// The single style path for both text-creation commands: `Standard` by name,
-/// else the documented `StyleId(0)` fallback, else no resolved row — in which
-/// case the style id is `0` and the font key is `None` (the import path's own
-/// convention). Nothing is invented: a drawing without the style stores what the
-/// fallback actually is.
-pub(crate) fn resolve_created_text_style(drawing: &DrawingDatabase) -> (StyleId, Option<String>) {
-    resolve_created_text_style_named(drawing, TEXT_STYLE_NAME)
+/// The single style path for every text-creating command: the session's
+/// [`SessionState::current_text_style_name`] by name, else the documented
+/// `StyleId(0)` fallback, else no resolved row — in which case the style id is
+/// `0` and the font key is `None` (the import path's own convention). Nothing
+/// is invented: a drawing without the style stores what the fallback actually
+/// is.
+pub(crate) fn resolve_created_text_style(
+    drawing: &DrawingDatabase,
+    session: &SessionState,
+) -> (StyleId, Option<String>) {
+    resolve_created_text_style_named(drawing, session.current_text_style_name())
 }
 /// Resolve `(style, font)` for a **named** current text style.
 ///

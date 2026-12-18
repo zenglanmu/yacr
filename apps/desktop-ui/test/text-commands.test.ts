@@ -108,11 +108,12 @@ test('the annotate panel carries the three buttons and TCASE five mode rows', ()
   assert.equal(combined.icon, 'copy');
   assert.equal(combined.variants, undefined, 'v1 has no settings dialog to offer');
 
-  // They are annotate affordances only, and the ribbon reaches every base
-  // selector plus the five argument rows.
+  // They live on the Annotate panels and repeat in the Express Tools tab's
+  // Text panel by design; the ribbon reaches every base selector plus the five
+  // argument rows.
   for (const tab of RIBBON_TABS) {
     for (const panel of tab.panels) {
-      if (panel.id === 'annotation' || panel.id === 'text') continue;
+      if (panel.id === 'annotation' || panel.id === 'text' || panel.id === 'express_text') continue;
       for (const id of ['TORIENT', 'TCASE', 'TXT2MTXT']) {
         assert.equal(
           panel.items.some(item => item.command === id),

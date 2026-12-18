@@ -20,8 +20,9 @@ impl Application {
     /// * a non-finite position, or a non-finite/non-positive height;
     /// * a missing active layer (the shared create funnel).
     ///
-    /// The **style** is the drawing's `Standard` text style (the `StyleId(0)`
-    /// entry as the documented fallback) and its first resource key becomes the
+    /// The **style** is the session's current `TEXTSTYLE` text style (the
+    /// `Standard` default, the `StyleId(0)` entry as the documented fallback) and
+    /// its first resource key becomes the
     /// font key, so the stored text is drawn with the style's face; the resolution
     /// is [`resolve_created_text_style`], the same one MTEXT creation uses. The
     /// **alignment** is the style default (left/baseline): the `Style` table
@@ -82,7 +83,8 @@ impl Application {
             )));
         }
         // The style is resolved from the authoritative drawing, never fabricated:
-        // `Standard` by name, else the documented `StyleId(0)` fallback, else no
+        // the session's current `TEXTSTYLE` token by name, else the documented
+        // `StyleId(0)` fallback, else no
         // style at all (the import path's own convention). The resolution is
         // shared with MTEXT creation so the two cannot disagree.
         let (style, font) = {
@@ -91,7 +93,7 @@ impl Application {
                 .documents
                 .get(&command.document)
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-            resolve_created_text_style(document.drawing.as_ref())
+            resolve_created_text_style(document.drawing.as_ref(), session)
         };
         let geometry = SemanticGeometry::Text {
             text: text.clone(),

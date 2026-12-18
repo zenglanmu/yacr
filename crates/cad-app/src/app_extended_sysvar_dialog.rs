@@ -177,6 +177,9 @@ impl Application {
                 .drafting_extras
                 .set_current_transparency(transparency);
         }
+        if let Some(text_style) = parsed.text_style {
+            session.drafting_extras.set_current_text_style(text_style);
+        }
 
         let mut rows: Vec<Diagnostic> = assignments
             .iter()
@@ -294,6 +297,7 @@ struct ParsedAssignments {
     linetype: Option<String>,
     lineweight: Option<String>,
     transparency: Option<String>,
+    text_style: Option<String>,
 }
 
 impl ParsedAssignments {
@@ -472,6 +476,18 @@ impl ParsedAssignments {
                                 ))
                             })?,
                     );
+                }
+                "TEXTSTYLE" => {
+                    let requested = value.trim();
+                    if requested.is_empty() || requested.chars().any(char::is_control) {
+                        return Err(invalid_value(&name, value, "one existing text style name"));
+                    }
+                    let style = drawing.style_by_name(requested).ok_or_else(|| {
+                        CadError::InvalidInput(format!(
+                            "sysvdlg.unknown_text_style: the drawing has no text style named                              '{requested}'; nothing was written"
+                        ))
+                    })?;
+                    parsed.text_style = Some(style.name.clone());
                 }
                 _ => unreachable!("the closed set was checked above"),
             }

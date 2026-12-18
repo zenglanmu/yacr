@@ -287,6 +287,16 @@ pub struct DraftingExtras {
     /// path reads (`true` = initial value `1`, decompose the representable
     /// subset; `false` refuses a non-uniform INSERT by name). Session-only.
     pub(crate) explode_mode: bool,
+    /// `TEXTSTYLE`: the current text style name new TEXT/MTEXT/TOLERANCE/
+    /// ATTDEF/SHAPE entities resolve through (`Standard` until set).
+    ///
+    /// The create funnel reads this token and resolves it against the
+    /// drawing's own style table (missing row keeps the documented `StyleId(0)`
+    /// fallback). It is session state only: no database write, revision bump,
+    /// history entry or undo step. The `SETVAR TEXTSTYLE` writer validates the
+    /// requested name against the open drawing before storing the table's
+    /// spelling.
+    pub(crate) current_text_style: String,
 }
 impl Default for DraftingExtras {
     fn default() -> Self {
@@ -330,6 +340,7 @@ impl Default for DraftingExtras {
             current_linetype: "ByLayer".to_string(),
             current_lineweight: "ByLayer".to_string(),
             explode_mode: true,
+            current_text_style: "Standard".to_string(),
         }
     }
 }

@@ -3299,3 +3299,104 @@ Center Z 取相机 target.z；3D Visualization/Plot style/Thickness/UCS icon at 
 仍未建模不显示。Ribbon：Dimensions 面板仅新增 Dimension Style 下拉，尚未做 Dim layer override
 下拉、Linear 类型下拉、Quick/Continue 与右侧小图标；Clipboard 面板项序依据 2024 Help 文字与
 Autodesk 技巧电子书（无官方 2024 Clipboard 截图）；Paste Special/OLE 未建模不提供。
+
+## 73. 第七十一轮（2026-12-18）：多 lane——Annotate Text 面板（TEXTSTYLE/TEXTSIZE/Find text）、图层行右键菜单 24 项与行多选、Collaborate/Express Tools 选项卡
+
+- **官方 2024 参考（仓库外只读）**：第 3 轮调研 `/tmp/opencode/autocad-2024-ref/NOTES-ROUND3.md` + `r3-*.png`：
+  - Annotate > Text 面板（`r2-annotate-text-panel.png`）：`Multiline Text` 大按钮 + `Text Style` 下拉（`Standard`）
+    + `Find text` + 文字高度（`0.2000`）；官方页 `To Set the Current Text Style` /
+    `About Text Styles`：`Click Annotate tab Text panel Text Style drop-down list.`；TEXTSTYLE sysvar 初始
+    `Standard`（Drawing/String），TEXTSIZE sysvar 初始 `0.2000 (imperial) / 2.5000 (metric)`（Drawing/Real）。
+  - Layer List Shortcut Menu 24 项（`GUID-B297EBD9-...htm` 的 Layer List Shortcut Menu 段，逐项行为原文已核对）。
+  - OSMODE 2024 位值表（供后续）：1 ENDpoint, 2 MIDpoint, 4 CENter, 8 NODe, 16 QUAdrant, 32 INTersection,
+    64 INSertion, 128 PERpendicular, 256 TANgent, 512 NEArest, 1024 Geometric CEnter,
+    2048 APParent Intersection, 4096 EXTension, 8192 PARallel, 16384 suppress running snaps；初始 `4133`。
+  - Layer States Manager 2024 截图（`r3-layer-states-manager.png`）：列 `Name / Space / Same as DWG / Description`，
+    按钮 `New... / Update / Edit... / Rename / Delete / Import... / Export...`，`Restore options` 与 11 项
+    `Layer properties to restore` 等（本轮只记录，未实现）。
+  - Express Tools：2024 Help 无选项卡截图、未枚举 ribbon 面板布局；Express Tools Reference 85 条命令。
+- **A. Annotate > Text 面板 / 当前文字样式（TEXTSTYLE）**：
+  - 宿主 `DraftingExtras` 新增 `current_text_style: String`（默认 `Standard`）；`SETVAR TEXTSTYLE <name>`
+    校验图纸 style 表存在、Viewer 拒绝、不写图形/revision/undo；`MODELLED_VARIABLES` 与
+    `MODELLED_SYSTEM_VARIABLES` 加入 `TEXTSTYLE`（22 项），`SYSVDLG` 读取/APPLY/SAVE/RESTORE 同步。
+  - 创建漏斗：`resolve_created_text_style(drawing, session)` 改读会话令牌（移除硬编码 `TEXT_STYLE_NAME`，
+    保留 `StyleId(0)` 回退）；TEXT/MTEXT/TOLERANCE/ATTDEF/SHAPE 全部接线；新增
+    `crates/cad-app/src/tests/drawing/text/current_text_style.rs`（4 项：SETVAR 拒绝/接受、TEXT/MTEXT
+    style 来自令牌、默认仍 Standard）。
+  - `cad_status.currentProperties` 增 `textStyle`、`textStyleOptions`（图纸真实 style 表名）与可选
+    `textHeight`（`ToolParameter::TextHeight` 的真实值；非正/不可读省略）；前端可选严格校验。
+  - 新 `components/RibbonTextStyle.tsx`（`gallery.kind='textStyle'`，`TEXT_STYLE_GALLERY` 挂
+    `ANNOTATE_TEXT_PANEL`）：Text Style 触发 + 列表（选择非当前行 → `SETVAR TEXTSTYLE <name>` 经真实
+    命令漏斗）；文字高度输入（Enter/blur → `SETVAR TEXTSIZE <positive decimal>`，本地正数校验，显示 4 位
+    小数）；`Find text` 输入（Enter → `findCommand(needle)` 生成的 `FIND <text>`，经 `shell.canCommand`
+    准入后提交，空/控制字符/含 `=>` 本地拒绝）；无数据不渲染、无乐观镜像。原 10 个 Text 面板项顺序不变。
+  - 中英新增 9 键（`ribbon.current_text_style{,.hint,.current,.list,.invalid_name}`、
+    `ribbon.text_height{,.hint}`、`ribbon.find_text{,.hint}`）；新 `test/ribbon-text-style.test.ts`。
+- **B. 图层列表右键菜单（官方 24 项）+ 图层行多选**：
+  - `layers/layer-menu.ts` 重写：官方 24 项顺序/英文标签（`Show Filter Tree`, `Show Filters in Layer
+    List`, `Set Current`, `New Layer`, `Rename Layer`, `Delete Layer`, `Change Description`,
+    `Remove from Group Filter`, `Reset Xref Layer Properties for`, `Reconcile Layer`,
+    `Remove Viewport Overrides For`, `New Layer Frozen in All Viewports`, `VP Freeze Layer`,
+    `VP Thaw Layer in All Viewports`, `Isolate Selected Layers`, `Merge Selected Layer(s) To`,
+    `Select All`, `Clear All`, `Select All But Current`, `Invert Selection`, `Invert Layer Filter`,
+    `Layer Filters`, `Save Layer States`, `Restore Layer State`）。
+  - 13 项真实动作：Show Filter Tree（与 filter 图标同一 `filtersOpen`，菜单 checked 同源）、
+    Set Current / New Layer / Rename Layer / Delete Layer（既有行处理器）、Select All / Clear All /
+    Select All But Current / Invert Selection（基于新增图层行多选）、Invert Layer Filter（与 Invert
+    filter 同源 checked）、Layer Filters（打开 Filters 面板并聚焦）、Save Layer States / Restore Layer
+    State（打开既有 Layer States Manager）。
+  - 11 项未建模动作为禁用项：`ContextMenuItem` 新增可选 `pendingKey`，`ContextMenu` 把拒绝句作为
+    title 展示，分发器不执行（Show Filters in Layer List、Change Description、Remove from Group
+    Filter、Reset Xref Layer Properties for、Reconcile Layer、Remove Viewport Overrides For、New Layer
+    Frozen in All Viewports、VP Freeze Layer、VP Thaw Layer in All Viewports、Isolate Selected Layers、
+    Merge Selected Layer(s) To）。
+  - **图层行多选**：新增 `layers/layer-row-selection.ts`（纯 set 运算）与 `layers/use-layer-row-selection.ts`；
+    点击行/名称选中，Ctrl/Meta 切换，Shift 按锚点范围选择（Ctrl+Shift 叠加），Esc/空白清除，
+    `.layers__row.is-selected` 高亮；右键未选中行先单选该行；删除/重命名/换文档后裁剪或清空。
+  - 中英新增 35 键（24 label + 11 pending）；新 `test/layer-row-menu.test.ts`，同步
+    `layer-manager-interactions.test.ts`。探针 `scripts/lib/autocad-ui-probe/scenario.js` 的
+    Set Current 项匹配更新为新官方标签（`置为当前` / `Set Current`）。
+- **C. Ribbon：Collaborate 与 Express Tools 选项卡**：
+  - `RIBBON_TABS` 追加 `collaborate`（在 addins 之后，有 2024 About the Ribbon 图依据）与 `express`
+    （在 collaborate 之后；2024 Help 只确认 “Express Tools tab”，无截图证明精确顺序）。当前 11 个页签：
+    `file | home | insert | annotate | parametric | view | manage | output | addins | collaborate | express`。
+  - Collaborate：`COLLABORATE_SHARE_PANEL`（`Share` / 共享）含 `Shared Views`（pendingKey 禁用项，无
+    command，拒绝句明确“未建模共享视图；不会发送任何命令”）。
+  - Express Tools：新 `ribbon/express-panels.ts`，6 个面板（分组为本构建按命令族自定，已在注释与
+    fixture note 声明非官方布局）：Text（TORIENT, TCASE[T/U/L/S/G], TXT2MTXT, TEXTMASK, TEXTUNMASK）、
+    Blocks（BCOUNT, BLOCK, BURST, BTRIM, BEXTEND, CLIPIT）、Modify（EXTRIM, TREX[TRIM/EXTEND],
+    MPEDIT[CLOSE/OPEN/REVERSE], CDORDER, FLATTEN）、Dimension（DIMREASSOC）、Reports（XDLIST, XLIST,
+    ACADINFO, EDITTIME, JULIAN）、Tools（SSX, ALIASEDIT, SYSVDLG, TFRAMES, DWGLOG）。所有可点 token 均
+    为真实实现（非 refusal、在 HOST_NAMES、`isSupportedCommand` 为真）；命名拒绝/typed-only 命令不放
+    可点按钮。既有 Annotate Text / Home Modify 的 Express 项保留。
+  - 中英新增 11 键；新 `test/ribbon-express-tab.test.ts`（8 项）；更新 `autocad-structure.test.ts`、
+    `text-commands.test.ts`、`test/fixtures/autocad-2024-drafting.json`。
+- **D. 聚焦实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：
+  `r3-text-panel-{dark,light}.png`、`r3-rowmenu-{dark,light}.png`、`r3-tabs-dark.png`。
+
+### 第七十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2768 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1143 passed / 0 failed / 1 ignored** |
+| `cargo test -p cad-app --lib current_text_style` / `style_tables` / `extended_reports2` / `text` | **4 / 15 / 16 / 315 passed** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **5632 keys** / file-size **5738** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r3-text-panel-{dark,light}`（`example01.dxf`，Annotate 页） | 面板标题 `文字`、trigger `当前文字样式：Standard`、2 个输入框、高度 `2.5000`；`STYLE NEW QA` 后列表 7 行（`Standard, textstyle0..4, QA`）；点 `QA` 后宿主 `currentProperties.textStyle='QA'`、trigger 回读 `QA`、菜单关闭；高度改 `3.5` 回车后宿主 `textHeight=3.5`、输入框 `3.5000` |
+| 聚焦读回 `r3-rowmenu-{dark,light}`（`LAYER`，右键 `hatch` 行） | 菜单 24 项、11 项禁用；`Show Filter Tree` 关闭→复选框取消→再开恢复（filters 面板消失/回归）；`Select All` 8 行、`Clear All` 0 行、`Select All But Current` 7 行；最终菜单保持打开 |
+| 聚焦读回 `r3-tabs-dark`（`example01.dxf`） | 页签 11 个：`文件, 常用, 插入, 注释, 参数化, 视图, 管理, 输出, 附加模块, 协作, Express 工具`；协作页 1 面板 `共享` 含禁用 `共享视图`；Express 页 6 面板 `文字(5)/块(6)/修改(5)/标注(1)/报告(5)/工具(5)` |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外，未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Text 面板：`Find text` 走 `FIND <text>` 报告式
+命令（不是预填 FindReplaceDialog）；TEXTSIZE 的“当前文字样式固定高度时无效”规则未建模；TEXTSTYLE 为
+会话令牌（不随图保存）。图层行菜单：11 项 xref/VP/说明/组过滤器/合并/隔离未建模保持 pending；图层多选
+为本地视图状态；`Layer Filters` 映射为 Filters 面板显示/聚焦；Save/Restore Layer State 均打开 Layer
+States Manager（尚无 Update/Edit/Rename/Import/Export）。Ribbon：Express Tools 面板分组/面板名无 2024
+官方截图依据；Express 命令只选取仓库真实实现的子集；Collaborate 仅有 Share/Shared Views（pending），
+未做其他 Collaborate 面板；Express Tools 页签精确顺序无 2024 截图证明。
