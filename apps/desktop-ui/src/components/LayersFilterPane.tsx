@@ -6,15 +6,17 @@
 // row sets the state filter and the "Invert filter" checkbox complements the
 // matched rows.
 //
-// The header carries the official Filters toolbar entries New Property Filter
-// and New Group Filter as disabled pending buttons: user property/group
-// filters are not persisted or modelled in this build, so they never fake a
-// create action. Right-clicking the filter list opens the shared ContextMenu
-// with the official Filter List Shortcut Menu order; Visibility (Off/On/Thaw/
-// Freeze) and Lock (Lock/Unlock) write the host's stored off/frozen/locked
-// flags through `store.setProperty` for the layers the selected filter shows,
-// and every unmodelled entry stays disabled with a pending sentence. Every
-// label comes from the catalog.
+// The header carries the official Filters toolbar entries: New Property Filter
+// really opens the Layer Filter Properties dialog (whose fields stay disabled
+// pending while this build has no named user filter storage), while New Group
+// Filter stays a disabled pending button (group filters need a drag/multi-select
+// model this build does not have). Right-clicking the filter list opens the
+// shared ContextMenu with the official Filter List Shortcut Menu order;
+// Visibility (Off/On/Thaw/Freeze) and Lock (Lock/Unlock) write the host's
+// stored off/frozen/locked flags through `store.setProperty` for the layers the
+// selected filter shows, New Properties Filter and Properties open the same
+// dialog, and every unmodelled entry stays disabled with a pending sentence.
+// Every label comes from the catalog.
 import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../context.ts';
@@ -29,6 +31,7 @@ import { sharedLayersStore } from '../layers/shared-store.ts';
 import { filterListContextMenu, runLayerFilterMenuAction } from '../layers/layer-filter-menu.ts';
 import type { LayerFilterMenuFlagKey } from '../layers/layer-filter-menu.ts';
 import { ContextMenu } from './ContextMenu.tsx';
+import { LayerFilterPropertiesDialog } from './LayerFilterPropertiesDialog.tsx';
 import type { ContextMenuItem } from '../commands/context-menu.ts';
 
 export interface LayersFilterPaneProps {
@@ -48,7 +51,9 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
   const store = sharedLayersStore();
   const layersState = useSyncExternalStore(store.subscribe, store.getState);
   const asideRef = useRef<HTMLElement | null>(null);
+  const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<FilterMenuAnchor | null>(null);
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
 
   // How many layers the selected filter shows right now: zero leaves the real
   // flag writes disabled (there is nothing to write), and a busy store's
@@ -79,14 +84,34 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
   };
 
   const restoreFilterFocus = () => {
-    asideRef.current
-      ?.querySelector<HTMLButtonElement>('.layers__filter-item.is-active')
-      ?.focus?.({ preventScroll: true });
+    const activeRow = asideRef.current?.querySelector<HTMLButtonElement>('.layers__filter-item.is-active');
+    const firstRow = asideRef.current?.querySelector<HTMLButtonElement>('.layers__filter-item:not([disabled])');
+    (activeRow ?? firstRow)?.focus?.({ preventScroll: true });
   };
 
   const dismissFilterMenu = (restoreFocus: boolean) => {
     setMenuAnchor(null);
     if (restoreFocus) restoreFilterFocus();
+  };
+
+  // Opening the dialog keeps the trigger (toolbar button) so closing can hand
+  // focus back; a menu open has no element trigger, so close returns to the
+  // filter list's active row (or the list itself).
+  const openPropertiesDialog = (trigger: HTMLElement | null) => {
+    dialogTriggerRef.current = trigger;
+    setMenuAnchor(null);
+    setPropertiesOpen(true);
+  };
+
+  const closePropertiesDialog = () => {
+    setPropertiesOpen(false);
+    const trigger = dialogTriggerRef.current;
+    dialogTriggerRef.current = null;
+    if (trigger && trigger.isConnected) {
+      trigger.focus?.({ preventScroll: true });
+      return;
+    }
+    restoreFilterFocus();
   };
 
   // Sequential single-flight writes: the store refuses a second mutation while
@@ -110,6 +135,7 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
     const names = filterLayersByState(store.getState().layers, filter).map(row => row.name);
     runLayerFilterMenuAction(item.id, {
       setFlag: (flag, value) => { void writeFilterFlag(names, flag, value); },
+      openPropertiesDialog: () => openPropertiesDialog(null),
     });
   };
 
@@ -135,10 +161,11 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
           <button
             type="button"
             className="layers__filter-tool"
-            disabled
-            title={toolPending}
+            title={t('layers.filter_props.open_tooltip')}
+            aria-haspopup="dialog"
+            aria-expanded={propertiesOpen}
             aria-label={t('layers.filters.new_property_filter')}
-            data-pending-key="layers.filters.pending.filter_model"
+            onClick={event => openPropertiesDialog(event.currentTarget)}
           >
             {t('layers.filters.new_property_filter')}
           </button>
@@ -235,6 +262,9 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
           onDismiss={options => dismissFilterMenu(options.restoreFocus === true)}
         />,
         document.body,
+      ) : null}
+      {propertiesOpen ? (
+        <LayerFilterPropertiesDialog onClose={closePropertiesDialog} />
       ) : null}
     </>
   );

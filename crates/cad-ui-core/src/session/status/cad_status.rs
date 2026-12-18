@@ -394,6 +394,16 @@ pub struct CadStatus {
     pub camera: Option<CadCamera>,
     /// The current selection; always present, never `null`.
     pub selection: CadSelection,
+    /// Stable identity of the current selection: sorted selected refs
+    /// (`entity:instance-path[#sub-element]`), or **absent** when nothing is
+    /// selected.
+    ///
+    /// Additive and optional: the Quick Properties automatic-display state
+    /// keys a manual dismissal on this identity, so editing a selected
+    /// object's properties never looks like a new selection. Older hosts omit
+    /// the field and the chrome falls back to the selection rows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selection_key: Option<String>,
     /// One tab per **paper-space** layout, in the authoritative descriptor
     /// order; always present, never `null`. The synthetic `LayoutId(0)` "Model"
     /// descriptor is excluded because model space is its own tab.
@@ -454,6 +464,22 @@ pub struct CadStatus {
     /// bits are stored and preserved verbatim but take no part in filtering.
     /// Written with `SETVAR OSMODE <n>`; independent of [`Self::snap_enabled`].
     pub osnap_mode: u16,
+    /// The session Quick Properties mode (`QPMODE`), always present.
+    ///
+    /// Session/display state only; the AutoCAD 2024 initial value is `-1`
+    /// (off but retained). `0` = off for all objects, `1` = on for all objects,
+    /// `2` = only objects with CUI-supported quick properties (this build has
+    /// no CUI object list, so the chrome treats it as all objects and says
+    /// so), negative = off but the value is stored. Written with
+    /// `SETVAR QPMODE <n>`.
+    pub qp_mode: i16,
+    /// The session Quick Properties location mode (`QPLOCATION`), always
+    /// present. `0` = cursor-dependent (initial value), `1` = static.
+    ///
+    /// Session state only; written with `SETVAR QPLOCATION <n>`. Stored and
+    /// projected verbatim; this build does not yet move the floating palette
+    /// with the pointer.
+    pub qp_location: u8,
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

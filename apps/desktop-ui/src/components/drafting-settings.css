@@ -283,3 +283,77 @@
   .drafting-settings__tab { padding: 3px 6px; font-size: 10.5px; }
   .drafting-settings__osnap-layout { gap: 8px; flex-wrap: wrap; }
 }
+/* Quick Properties / Selection Cycling / Dynamic Input placeholders:
+   radio rows, disabled pending groups and the compact preview boxes. */
+.drafting-settings__radio-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: pointer;
+}
+.drafting-settings__radio-row input[type="radio"] { margin: 0; accent-color: var(--accent); }
+.drafting-settings__radio-row input:disabled,
+.drafting-settings__check input:disabled { cursor: default; }
+.drafting-settings__pending-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px dashed var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+.drafting-settings__pending-group input:disabled,
+.drafting-settings__pending-group .drafting-settings__radio-row,
+.drafting-settings__pending-group .drafting-settings__check,
+.drafting-settings__pending-row {
+  color: var(--text-muted);
+}
+.drafting-settings__pending-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 24px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.drafting-settings__pending-label { color: var(--text-muted); }
+.drafting-settings__preview-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  height: 20px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--chrome-3);
+  font-size: 9.5px;
+}
+.drafting-settings__pending-tag {
+  padding: 0 4px;
+  color: var(--text-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.drafting-settings__inline-input {
+  width: 78px;
+  min-height: 22px;
+  padding: 2px 6px;
+  background: var(--field);
+  color: var(--text-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.drafting-settings__inline-input:disabled { opacity: .75; }

@@ -52,6 +52,7 @@ import { useBimPanelOpen } from '../bim/use-bim-panel.ts';
 import { closeParamsPanel } from '../params/panel.ts';
 import { useParamsPanelOpen } from '../params/use-params-panel.ts';
 import { useQuickPropertiesOpen } from '../properties/use-quick-properties-panel.ts';
+import { useQuickPropertiesAuto } from '../properties/use-quick-properties-auto.ts';
 import { QuickPropertiesWindow } from './QuickPropertiesWindow.tsx';
 import { toolOptionsActive } from '../tools/tool-options.ts';
 import { closeRecorderPanel } from '../recorder/panel.ts';
@@ -71,6 +72,11 @@ import { useActiveSidebarId } from '../plugins/ui-plugins.ts';
 export function Workspace() {
   const { t } = useI18n();
   const shell = useShell();
+  // Fold cad_status.qpMode and the real selection into the Quick Properties
+  // store so QPMODE > 0 automatically shows the palette on a non-empty
+  // selection and hides it when the selection clears (keyed dismissal keeps a
+  // manual close closed while the selection is unchanged).
+  useQuickPropertiesAuto(shell.status);
   const viewer = shell.viewerMode;
   const showStart = !shell.documentVisible;
   // The BIM browse panel is a module-store flag (`bim/panel.ts`) so the ribbon

@@ -392,6 +392,42 @@ impl CadSession {
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
         // session state; the snap candidate paths filter by its modelled bits.
         status.osnap_mode = self.core.controller.borrow().osnap_mode();
+        // The session Quick Properties tokens (AutoCAD 2024 initial values
+        // -1 and 0): live session state, never a persisted preference.
+        status.qp_mode = self.core.controller.borrow().qp_mode();
+        status.qp_location = self.core.controller.borrow().qp_location();
+        // The real selection identity (sorted selected refs), absent when
+        // nothing is selected. The Quick Properties automatic-display state
+        // keys its dismissal on this identity, so a property edit on the same
+        // selection never looks like a new selection.
+        status.selection_key = {
+            let controller = self.core.controller.borrow();
+            let refs = controller.selection().refs();
+            if refs.is_empty() {
+                None
+            } else {
+                let mut parts: Vec<String> = refs
+                    .iter()
+                    .map(|reference| {
+                        let instance = reference
+                            .instance
+                            .0
+                            .iter()
+                            .map(|entity| entity.0.to_string())
+                            .collect::<Vec<_>>()
+                            .join("/");
+                        let mut part = format!("{}:{instance}", reference.entity.0);
+                        if let Some(sub_element) = &reference.sub_element {
+                            part.push('#');
+                            part.push_str(&sub_element.source_key);
+                        }
+                        part
+                    })
+                    .collect();
+                parts.sort();
+                Some(parts.join(","))
+            }
+        };
         // Real live open progress (running only) from the host snapshot, so the
         // chrome can show a determinate/indeterminate bar without inventing data.
         status.import_progress = self

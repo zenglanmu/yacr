@@ -1,0 +1,273 @@
+/* Object Selection Filters dialog (AutoCAD 2024 layout). Portalled to body;
+   chrome tokens keep both themes. Every builder/named control is a visibly
+   disabled pending placeholder; only Cancel (and the header close) are live. */
+.selection-filter__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+.selection-filter {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+}
+.selection-filter:focus { outline: none; }
+.selection-filter__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+.selection-filter__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selection-filter__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.selection-filter__pending {
+  margin: 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--line-strong, var(--line));
+  border-radius: var(--radius);
+  background: var(--chrome);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.selection-filter__notice {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.selection-filter__section-title {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+}
+.selection-filter__list {
+  display: flex;
+  align-items: center;
+  min-height: 96px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome);
+}
+.selection-filter__list-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.selection-filter__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 10px;
+  align-items: start;
+}
+.selection-filter__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.selection-filter__group-title {
+  padding: 0 4px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+}
+.selection-filter__label {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.selection-filter__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.selection-filter__properties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome);
+}
+.selection-filter__property-heading {
+  grid-column: 1 / -1;
+  padding: 2px 2px 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+}
+.selection-filter__option {
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selection-filter__option[disabled] {
+  opacity: .62;
+  cursor: not-allowed;
+}
+.selection-filter__control {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.selection-filter__control[disabled] {
+  opacity: .68;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.selection-filter__control[data-pending="true"] {
+  border-style: dashed;
+}
+.selection-filter__expression {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.selection-filter__expression-field {
+  height: auto;
+  padding: 4px 6px;
+  resize: none;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  line-height: 1.4;
+}
+.selection-filter__select-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.selection-filter__axis {
+  display: grid;
+  grid-template-columns: 22px 52px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.selection-filter__axis-label {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.selection-filter__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.selection-filter__wide { width: 100%; }
+.selection-filter__management {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.selection-filter__list-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.selection-filter__named-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.selection-filter__named-row .selection-filter__label { white-space: nowrap; }
+.selection-filter__footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--chrome-3);
+}
+.selection-filter__footer-hint {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.selection-filter__footer .ui-button { min-width: 76px; }
+.selection-filter__footer .ui-button[disabled] {
+  opacity: .62;
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .selection-filter__columns { grid-template-columns: minmax(0, 1fr); }
+  .selection-filter__properties { grid-template-columns: minmax(0, 1fr); }
+}

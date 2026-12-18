@@ -36,6 +36,8 @@ export interface ChromeSurfaceState {
   readonly namedViews: boolean;
   /** The Quick Select dialog (bare `QSELECT` / Properties header / CAD menu). */
   readonly quickSelect: boolean;
+  /** The Object Selection Filters dialog (bare `FILTER`). */
+  readonly selectionFilter: boolean;
   /** The Drawing Properties dialog (bare `DWGPROPS`). */
   readonly drawingProperties: boolean;
   /** The Image Adjust dialog (bare `IMAGEADJUST`). */
@@ -108,6 +110,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   findReplace: false,
   namedViews: false,
   quickSelect: false,
+  selectionFilter: false,
   drawingProperties: false,
   imageAdjust: false,
   dimensionStyle: false,
@@ -222,6 +225,17 @@ export function openQuickSelect(): void {
 export function closeQuickSelect(): void {
   if (!state.quickSelect) return;
   publish({ ...state, quickSelect: false });
+}
+
+/** Open the Object Selection Filters dialog, closing other chrome floats. */
+export function openSelectionFilter(): void {
+  publish({ ...CLOSED, selectionFilter: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Object Selection Filters dialog; already closed is a success. */
+export function closeSelectionFilter(): void {
+  if (!state.selectionFilter) return;
+  publish({ ...state, selectionFilter: false });
 }
 
 /** Open the Drawing Properties dialog, closing other chrome floats. */

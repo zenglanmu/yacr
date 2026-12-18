@@ -280,6 +280,149 @@ fn setvar_osm_mode_defaults_to_4133_writes_the_session_and_projects_status() {
 }
 
 #[test]
+fn setvar_qp_mode_and_location_default_project_and_refuse_invalid_values() {
+    let session = fresh_session();
+    let before = drawing(&session).revision();
+    // AutoCAD 2024's initial values: QPMODE -1 (off but retained) and
+    // QPLOCATION 0 (cursor-dependent).
+    assert_eq!(session.core.controller.borrow().session.qp_mode(), -1);
+    assert_eq!(session.core.controller.borrow().session.qp_location(), 0);
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.qp_mode, -1);
+    assert_eq!(status.qp_location, 0);
+    let wire = serde_json::to_value(&status).expect("status serializes");
+    assert_eq!(wire["qpMode"], -1);
+    assert_eq!(wire["qpLocation"], 0);
+    // No selection: the additive selection identity is absent.
+    assert!(status.selection_key.is_none());
+
+    // Report form: both names are in the modelled closed set.
+    session
+        .command("SETVAR QPMODE")
+        .expect("SETVAR QPMODE report is admitted");
+    session
+        .command("SETVAR QPLOCATION")
+        .expect("SETVAR QPLOCATION report is admitted");
+    let rows = session.snapshot(None, None, 0).system_variables;
+    let qp_mode = rows
+        .iter()
+        .find(|row| row.name == "QPMODE")
+        .expect("QPMODE is in the projected modelled closed set");
+    assert_eq!(qp_mode.value.as_deref(), Some("-1"));
+    assert_eq!(qp_mode.kind.as_deref(), Some("integer"));
+    let qp_location = rows
+        .iter()
+        .find(|row| row.name == "QPLOCATION")
+        .expect("QPLOCATION is in the projected modelled closed set");
+    assert_eq!(qp_location.value.as_deref(), Some("0"));
+    assert_eq!(qp_location.kind.as_deref(), Some("integer"));
+
+    // Write form: session state only, no drawing revision and no history.
+    for (text, expected) in [
+        ("SETVAR QPMODE 0", 0),
+        ("SETVAR QPMODE 1", 1),
+        ("SETVAR QPMODE 2", 2),
+        ("SETVAR QPMODE -1", -1),
+        ("SETVAR QPMODE -32768", -32768),
+        ("SETVAR QPMODE 32767", 32767),
+        ("SETVAR QPMODE 1", 1),
+    ] {
+        session.command(text).expect("QPMODE write is admitted");
+        assert_eq!(
+            session.core.controller.borrow().session.qp_mode(),
+            expected,
+            "{text}"
+        );
+        assert_eq!(drawing(&session).revision(), before);
+    }
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.qp_mode, 1);
+    assert_eq!(serde_json::to_value(&status).unwrap()["qpMode"], 1);
+
+    session
+        .command("SETVAR QPLOCATION 1")
+        .expect("QPLOCATION static is admitted");
+    assert_eq!(session.core.controller.borrow().session.qp_location(), 1);
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.qp_location, 1);
+    assert_eq!(serde_json::to_value(&status).unwrap()["qpLocation"], 1);
+    session
+        .command("SETVAR QPLOCATION 0")
+        .expect("QPLOCATION cursor-dependent is admitted");
+    assert_eq!(session.core.controller.borrow().session.qp_location(), 0);
+    assert_eq!(drawing(&session).revision(), before);
+
+    // A real selection reports one stable identity for the same selected refs.
+    session
+        .command("SELECTALL")
+        .expect("SELECTALL selects the demo geometry");
+    let selected = session.snapshot(None, None, 0);
+    let key = selected
+        .selection_key
+        .clone()
+        .expect("a non-empty selection has an identity key");
+    assert!(!key.is_empty());
+    assert_eq!(
+        serde_json::to_value(&selected).unwrap()["selectionKey"],
+        key
+    );
+    session
+        .command("SELECTALL")
+        .expect("SELECTALL again keeps the same selection");
+    assert_eq!(
+        session.snapshot(None, None, 0).selection_key.as_deref(),
+        Some(key.as_str())
+    );
+
+    // Invalid QPMODE forms are refused by a stable named reason and change
+    // nothing (the stored value stays 1).
+    for bad in [
+        "SETVAR QPMODE 32768",
+        "SETVAR QPMODE -32769",
+        "SETVAR QPMODE 1.5",
+        "SETVAR QPMODE 1 2",
+        "SETVAR QPMODE ON",
+        "SETVAR QPMODE +1",
+        "SETVAR QPMODE 99999999999999999999",
+    ] {
+        let error = session.command(bad).unwrap_err();
+        assert!(error.contains("setvar.invalid_value"), "{bad}: {error}");
+        assert_eq!(session.core.controller.borrow().session.qp_mode(), 1);
+    }
+    // QPLOCATION accepts only 0 or 1; every other integer or word is refused.
+    for bad in [
+        "SETVAR QPLOCATION 2",
+        "SETVAR QPLOCATION -1",
+        "SETVAR QPLOCATION 1.5",
+        "SETVAR QPLOCATION ON",
+        "SETVAR QPLOCATION 1 0",
+    ] {
+        let error = session.command(bad).unwrap_err();
+        assert!(error.contains("setvar.invalid_value"), "{bad}: {error}");
+        assert_eq!(session.core.controller.borrow().session.qp_location(), 0);
+    }
+    assert_eq!(drawing(&session).revision(), before);
+
+    // Both tokens are display-state session state like OSMODE: Viewer may
+    // write them and the drawing is untouched.
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .set_mode(cad_app::AppMode::Viewer)
+        .expect("switch to Viewer");
+    session
+        .command("SETVAR QPMODE 2")
+        .expect("Viewer may set QPMODE");
+    session
+        .command("SETVAR QPLOCATION 1")
+        .expect("Viewer may set QPLOCATION");
+    assert_eq!(session.core.controller.borrow().session.qp_mode(), 2);
+    assert_eq!(session.core.controller.borrow().session.qp_location(), 1);
+    assert_eq!(drawing(&session).revision(), before);
+}
+
+#[test]
 fn current_properties_project_the_drawing_linetype_scale() {
     let session = fresh_session();
     let baseline = drawing(&session).linetype_scale();

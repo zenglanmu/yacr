@@ -586,6 +586,12 @@ export function parseCadStatus(value: unknown): CadStatus {
   parseCadUnits(status.units);
   // The selection block is always present; a malformed one is rejected outright.
   parseSelection(status.selection);
+  // The selection identity is optional for older hosts, but when present it
+  // must be a real non-empty string (the chrome keys dismissal on it).
+  if (status.selectionKey !== undefined
+    && !(typeof status.selectionKey === 'string' && status.selectionKey.length > 0)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // Idle hover preview is optional for older hosts, but a present flag must be a
   // real boolean rather than a truthy string the UI would render as "on".
   if (status.hoverPreview !== undefined && typeof status.hoverPreview !== 'boolean') {
@@ -604,6 +610,24 @@ export function parseCadStatus(value: unknown): CadStatus {
       && Number.isInteger(status.osnapMode)
       && status.osnapMode >= 0
       && status.osnapMode <= 32767)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // The Quick Properties mode is optional for older hosts, but when present it
+  // must be one integer in -32768..=32767: fractional, oversized or non-numeric
+  // values are contract violations, never a guessed mode. Negative values are
+  // valid (off but retained).
+  if (status.qpMode !== undefined
+    && !(typeof status.qpMode === 'number'
+      && Number.isInteger(status.qpMode)
+      && status.qpMode >= -32768
+      && status.qpMode <= 32767)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // The Quick Properties location is optional for older hosts, but when
+  // present it must be exactly 0 (cursor-dependent) or 1 (static).
+  if (status.qpLocation !== undefined
+    && !(typeof status.qpLocation === 'number'
+      && (status.qpLocation === 0 || status.qpLocation === 1))) {
     throw Error('CAD_STATUS_INVALID');
   }
   // The FIND dialog switches are optional for older hosts (and omitted without

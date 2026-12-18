@@ -54,7 +54,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 23] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 25] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -97,6 +97,12 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 23] = [
     // value 4133). Session-only: the snap candidate paths filter by the six
     // modelled bits; the rest are stored and preserved verbatim.
     "OSMODE",
+    // `QPMODE`/`QPLOCATION` are the session Quick Properties tokens (AutoCAD
+    // 2024 initial values -1 and 0): the chrome reads them from `cad_status`
+    // and the Drafting Settings Quick Properties page writes them through
+    // `SETVAR`. Session-only; nothing is written to the drawing.
+    "QPMODE",
+    "QPLOCATION",
 ];
 
 /// What a modelled variable reads as right now.
@@ -126,6 +132,8 @@ pub fn modelled_system_variable(
         "SNAP" => ModelledValue::Value(session.snap_grid_enabled().to_string(), "boolean"),
         "ORTHO" => ModelledValue::Value(session.ortho_enabled().to_string(), "boolean"),
         "OSMODE" => ModelledValue::Value(session.osnap_mode().to_string(), "integer"),
+        "QPMODE" => ModelledValue::Value(session.qp_mode().to_string(), "integer"),
+        "QPLOCATION" => ModelledValue::Value(session.qp_location().to_string(), "integer"),
         // `ELEV` is the session elevation the create funnel applies to every new
         // entity; `FSMODE` is the `FS` chain mode. Neither is drawing state: the
         // values live in `SessionState::drafting_extras`.

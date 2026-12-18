@@ -244,4 +244,108 @@ impl SessionState {
         self.ortho_enabled = !self.ortho_enabled;
         self.ortho_enabled
     }
+
+    /// AutoCAD 2024's initial `QPMODE` value (`-1`): automatic Quick Properties
+    /// display is off but the setting is retained.
+    pub const DEFAULT_QP_MODE: i16 = -1;
+    /// The smallest accepted `QPMODE` value (signed 16-bit minimum).
+    pub const QP_MODE_MIN: i32 = -32768;
+    /// The largest accepted `QPMODE` value (signed 16-bit maximum).
+    pub const QP_MODE_MAX: i32 = 32767;
+    /// `QPMODE` value: automatic Quick Properties display off for all objects.
+    pub const QP_MODE_OFF: i16 = 0;
+    /// `QPMODE` value: automatic Quick Properties display on for all objects.
+    pub const QP_MODE_ALL: i16 = 1;
+    /// `QPMODE` value: only objects with CUI-supported quick properties.
+    ///
+    /// This build has no CUI object list, so the chrome treats this value as
+    /// "all objects" and says so; the stored value is preserved.
+    pub const QP_MODE_CUI_SUPPORTED: i16 = 2;
+    /// AutoCAD 2024's initial `QPLOCATION` value (`0`): cursor-dependent.
+    pub const DEFAULT_QP_LOCATION: u8 = 0;
+    /// `QPLOCATION` value: display relative to the cursor position.
+    pub const QP_LOCATION_CURSOR: u8 = 0;
+    /// `QPLOCATION` value: fixed (static) display position.
+    pub const QP_LOCATION_STATIC: u8 = 1;
+
+    /// Parse one `QPMODE` value: one ASCII integer in `-32768..=32767`.
+    ///
+    /// The optional leading `-` is the only sign accepted; a `+`, fraction,
+    /// exponent, extra word or an integer outside the signed 16-bit range is
+    /// refused (`None`). Nothing is clamped. Negative values are kept verbatim
+    /// (stored, behaviour off); `0`/`1`/`2` keep their documented meanings and
+    /// any other positive value behaves as "on for all objects".
+    pub fn parse_qp_mode(text: &str) -> Option<i16> {
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let digits = trimmed.strip_prefix('-').unwrap_or(trimmed);
+        if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        trimmed
+            .parse::<i32>()
+            .ok()
+            .filter(|value| (Self::QP_MODE_MIN..=Self::QP_MODE_MAX).contains(value))
+            .map(|value| value as i16)
+    }
+
+    /// Parse one `QPLOCATION` value: exactly `0` or `1`.
+    ///
+    /// A sign, fraction, word or any other integer is refused (`None`); the
+    /// closed domain is the two documented modes.
+    pub fn parse_qp_location(text: &str) -> Option<u8> {
+        let trimmed = text.trim();
+        if trimmed.is_empty() || !trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        trimmed
+            .parse::<u32>()
+            .ok()
+            .filter(|value| *value <= u32::from(Self::QP_LOCATION_STATIC))
+            .map(|value| value as u8)
+    }
+
+    /// The session Quick Properties mode (`QPMODE`).
+    pub fn qp_mode(&self) -> i16 {
+        self.qp_mode
+    }
+
+    /// Set the session Quick Properties mode (`SETVAR QPMODE <n>`).
+    ///
+    /// Session state only: no database write, no revision bump, no history
+    /// entry and no persisted preference. Every value in `-32768..=32767` is
+    /// stored verbatim (including negative values and `2`); an integer outside
+    /// that range is refused explicitly (never clamped).
+    pub fn set_qp_mode(&mut self, mode: i32) -> CadResult<()> {
+        if !(Self::QP_MODE_MIN..=Self::QP_MODE_MAX).contains(&mode) {
+            return Err(CadError::InvalidInput(format!(
+                "qp_mode.invalid_value: QPMODE needs one integer in {}..={}, got {mode}",
+                Self::QP_MODE_MIN,
+                Self::QP_MODE_MAX
+            )));
+        }
+        self.qp_mode = mode as i16;
+        Ok(())
+    }
+
+    /// The session Quick Properties location mode (`QPLOCATION`).
+    pub fn qp_location(&self) -> u8 {
+        self.qp_location
+    }
+
+    /// Set the session Quick Properties location mode (`SETVAR QPLOCATION <n>`).
+    ///
+    /// Session state only: `0` (cursor-dependent) and `1` (static) are the
+    /// closed domain; any other value is an explicit refusal (never clamped).
+    pub fn set_qp_location(&mut self, location: u8) -> CadResult<()> {
+        if location > Self::QP_LOCATION_STATIC {
+            return Err(CadError::InvalidInput(format!(
+                "qp_location.invalid_value: QPLOCATION needs 0 (cursor-dependent) or 1 (static), got {location}"
+            )));
+        }
+        self.qp_location = location;
+        Ok(())
+    }
 }

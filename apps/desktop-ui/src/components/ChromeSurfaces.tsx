@@ -17,6 +17,7 @@ import {
   closeNamedViews,
   closeQuickCalc,
   closeQuickSelect,
+  closeSelectionFilter,
   closeDrawingProperties,
   closeDimensionStyle,
   closeMultileaderStyle,
@@ -53,6 +54,7 @@ import { ToolPalettesPanel } from './ToolPalettesPanel.tsx';
 import { PerformanceAnalyzerPanel } from './PerformanceAnalyzerPanel.tsx';
 import { QuickCalcDialog } from './QuickCalcDialog.tsx';
 import { QuickSelectDialog } from './QuickSelectDialog.tsx';
+import { ObjectSelectionFiltersDialog } from './ObjectSelectionFiltersDialog.tsx';
 import { DrawingPropertiesDialog } from './DrawingPropertiesDialog.tsx';
 import { DimensionStyleDialog } from './DimensionStyleDialog.tsx';
 import { MultileaderStyleDialog } from './MultileaderStyleDialog.tsx';
@@ -98,6 +100,9 @@ export function ChromeSurfaces() {
       ) : null}
       {state.quickCalc ? <QuickCalcDialog onClose={closeQuickCalc} /> : null}
       {state.quickSelect ? <QuickSelectDialog onClose={closeQuickSelect} /> : null}
+      {state.selectionFilter ? (
+        <ObjectSelectionFiltersDialog onClose={closeSelectionFilter} />
+      ) : null}
       {state.drawingProperties ? <DrawingPropertiesDialog onClose={closeDrawingProperties} /> : null}
       {state.dimensionStyle ? <DimensionStyleDialog onClose={closeDimensionStyle} /> : null}
       {state.multileaderStyle ? <MultileaderStyleDialog onClose={closeMultileaderStyle} /> : null}

@@ -1,0 +1,214 @@
+/* Layer Filter Properties modal (AutoCAD 2024 Layer Properties Manager ->
+ * New Property Filter / Filter List menu New Properties Filter & Properties).
+ * Portalled to body; all fields, row buttons, OK and Help are disabled pending
+ * placeholders while this build has no named user filter storage. */
+.layer-filter-props__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+.layer-filter-props {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+}
+.layer-filter-props:focus { outline: none; }
+.layer-filter-props__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+.layer-filter-props__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.layer-filter-props__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.layer-filter-props__pending {
+  margin: 0;
+  padding: 5px 7px;
+  color: var(--text-dim);
+  background: var(--well);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.layer-filter-props__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.layer-filter-props__section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.layer-filter-props__label {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+}
+.layer-filter-props__label::after { content: ':'; }
+.layer-filter-props__name {
+  width: min(240px, 100%);
+  height: 22px;
+  padding: 0 6px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.layer-filter-props__name:disabled,
+.layer-filter-props__control:disabled {
+  color: var(--text-dim);
+  cursor: not-allowed;
+  opacity: .8;
+}
+.layer-filter-props__semantics {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.layer-filter-props__grid-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  background: var(--field);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.layer-filter-props__grid {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: collapse;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.layer-filter-props__grid th,
+.layer-filter-props__grid td {
+  padding: 2px 5px;
+  text-align: left;
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+.layer-filter-props__grid th {
+  color: var(--text);
+  background: var(--chrome-3);
+  font-weight: 600;
+}
+.layer-filter-props__grid tbody tr:last-child td { border-bottom: 0; }
+.layer-filter-props__grid th:last-child,
+.layer-filter-props__grid td:last-child { border-right: 0; }
+.layer-filter-props__control {
+  width: 100%;
+  min-width: 64px;
+  height: 20px;
+  padding: 0 4px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.layer-filter-props__control--operator { min-width: 48px; }
+.layer-filter-props__row-actions {
+  width: 44px;
+  text-align: center !important;
+}
+.layer-filter-props__rows-tools {
+  display: flex;
+  justify-content: flex-start;
+}
+.layer-filter-props__status-cell { width: 26px; }
+.layer-filter-props__status {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #4a9eff;
+  border-radius: 1px;
+}
+.layer-filter-props__name-cell {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.layer-filter-props__color-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.layer-filter-props__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(var(--shadow-rgb), .35);
+  border-radius: 1px;
+}
+.layer-filter-props__swatch[data-color='cyan'] { background: #00e5e5; }
+.layer-filter-props__swatch[data-color='red'] { background: #ff2d2d; }
+.layer-filter-props__swatch[data-color='160'] { background: #3b6cff; }
+.layer-filter-props__swatch[data-color='blue'] { background: #0000ff; }
+.layer-filter-props__footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: var(--chrome-3);
+  border-top: 1px solid var(--line);
+}
+.layer-filter-props__spacer { flex: 1 1 auto; }
+.layer-filter-props__ok:disabled,
+.layer-filter-props__help:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}

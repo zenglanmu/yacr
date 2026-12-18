@@ -138,6 +138,14 @@ export interface CadStatus {
    */
   readonly navigation?: CadNavigationSettings;
   readonly selection: CadSelection;
+  /**
+   * Stable identity of the current selection (sorted selected refs), or
+   * absent when nothing is selected / on an older host. The Quick Properties
+   * automatic-display state keys its manual dismissal on this identity, so
+   * editing a selected object's properties never looks like a new selection.
+   * Optional: when absent the chrome falls back to the selection rows.
+   */
+  readonly selectionKey?: string;
   readonly tool?: CadTool | null;
   readonly hoverPreview?: boolean;
   readonly snapEnabled?: boolean;
@@ -150,6 +158,22 @@ export interface CadStatus {
    * and preserved verbatim. Optional so an older host payload still parses.
    */
   readonly osnapMode?: number;
+  /**
+   * The session Quick Properties mode (`QPMODE`), an integer
+   * `-32768..=32767`. AutoCAD 2024's initial value is `-1` (automatic display
+   * off but retained). `0` = off for all objects, `1` = on for all objects,
+   * `2` = only objects with CUI-supported quick properties (this host has no
+   * CUI object list, so it behaves as all objects), negative = off but the
+   * value is stored. Optional so an older host payload still parses.
+   */
+  readonly qpMode?: number;
+  /**
+   * The session Quick Properties location mode (`QPLOCATION`): `0` =
+   * cursor-dependent (initial value), `1` = static. Optional so an older host
+   * payload still parses; this host stores and projects it but does not yet
+   * move the palette with the pointer.
+   */
+  readonly qpLocation?: number;
   readonly gridEnabled: boolean;
   readonly snapGridEnabled: boolean;
   /** Session grid-snap spacing in drawing units (finite, strictly positive). */
@@ -419,6 +443,52 @@ export function statusOsnapMode(
   return typeof mode === 'number' && Number.isInteger(mode) && mode >= 0 && mode <= OSNAP_MODE_MAX
     ? mode
     : null;
+}
+
+/** The smallest valid `QPMODE` value (signed 16-bit minimum). */
+export const QP_MODE_MIN = -32768;
+/** The largest valid `QPMODE` value (signed 16-bit maximum). */
+export const QP_MODE_MAX = 32767;
+/** `QPLOCATION` value: display relative to the cursor. */
+export const QP_LOCATION_CURSOR = 0;
+/** `QPLOCATION` value: fixed display position. */
+export const QP_LOCATION_STATIC = 1;
+
+/**
+ * The status's real `QPMODE`, or `null` when the host did not report a valid
+ * one. Absence is an explicit "cannot report" (disables the Quick Properties
+ * controls), never a guessed default.
+ */
+export function statusQpMode(
+  status: Partial<CadStatus> | null | undefined,
+): number | null {
+  const mode = status?.qpMode;
+  return typeof mode === 'number' && Number.isInteger(mode)
+    && mode >= QP_MODE_MIN && mode <= QP_MODE_MAX
+    ? mode
+    : null;
+}
+
+/**
+ * The status's real `QPLOCATION`, or `null` when the host did not report a
+ * valid one. Only `0` (cursor-dependent) and `1` (static) are valid.
+ */
+export function statusQpLocation(
+  status: Partial<CadStatus> | null | undefined,
+): number | null {
+  const location = status?.qpLocation;
+  return location === QP_LOCATION_CURSOR || location === QP_LOCATION_STATIC
+    ? location
+    : null;
+}
+
+/**
+ * Whether `QPMODE` turns automatic Quick Properties display on: any positive
+ * value (1 = all objects, 2 = CUI-supported, which this host treats as all
+ * objects). 0 and negative values are off; a negative value stays stored.
+ */
+export function qpModeAutoEnabled(mode: number): boolean {
+  return mode > 0;
 }
 
 /** Whether `mode` enables the bit for one modelled snap mode. */

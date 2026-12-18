@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import {
   LAYER_FILTER_MENU_ACTIONS,
+  LAYER_FILTER_MENU_DIALOG_IDS,
   LAYER_FILTER_MENU_IDS,
   LAYER_FILTER_MENU_ORDER,
   LAYER_FILTER_MENU_PENDING_IDS,
@@ -29,12 +30,12 @@ const OFFICIAL_TOP = [
   ['layer_filter.viewport', 'layers.filter_menu.viewport', 'Viewport', 'pending-parent'],
   ['layer_filter.isolate_group', 'layers.filter_menu.isolate_group', 'Isolate Group', 'pending-parent'],
   ['layer_filter.reset_xref_layer_properties', 'layers.filter_menu.reset_xref_layer_properties', 'Reset Xref Layer Properties', 'pending'],
-  ['layer_filter.new_properties_filter', 'layers.filter_menu.new_properties_filter', 'New Properties Filter', 'pending'],
+  ['layer_filter.new_properties_filter', 'layers.filter_menu.new_properties_filter', 'New Properties Filter', 'dialog'],
   ['layer_filter.new_group_filter', 'layers.filter_menu.new_group_filter', 'New Group Filter', 'pending'],
   ['layer_filter.convert_to_group_filter', 'layers.filter_menu.convert_to_group_filter', 'Convert to Group Filter', 'pending'],
   ['layer_filter.rename', 'layers.filter_menu.rename', 'Rename', 'pending'],
   ['layer_filter.delete', 'layers.filter_menu.delete', 'Delete', 'pending'],
-  ['layer_filter.properties', 'layers.filter_menu.properties', 'Properties', 'pending'],
+  ['layer_filter.properties', 'layers.filter_menu.properties', 'Properties', 'dialog'],
   ['layer_filter.select_layers', 'layers.filter_menu.select_layers', 'Select Layers', 'pending-parent'],
 ];
 
@@ -87,6 +88,11 @@ const REAL_IDS = [
   'layer_filter.visibility.freeze',
   'layer_filter.lock.lock',
   'layer_filter.lock.unlock',
+];
+
+const DIALOG_IDS = [
+  'layer_filter.new_properties_filter',
+  'layer_filter.properties',
 ];
 
 test('the filter menu has the official 12 top-level entries in exact order with official English labels', async () => {
@@ -154,10 +160,28 @@ test('real Visibility/Lock submenu entries write stored flags and are disabled o
   }
 });
 
+test('New Properties Filter and Properties are real dialog entries, enabled even when flag writes are blocked', async () => {
+  assert.deepEqual([...LAYER_FILTER_MENU_DIALOG_IDS], DIALOG_IDS);
+  for (const context of [{ busy: false, layerCount: 3 }, { layerCount: 0 }, { busy: true, layerCount: 4 }]) {
+    const map = byId(filterListContextMenu(context));
+    for (const id of DIALOG_IDS) {
+      const item = map[id];
+      assert.equal(item.enabled, true, `${id} is enabled for ${JSON.stringify(context)}`);
+      assert.equal(item.pendingKey, undefined, `${id} is not pending`);
+      assert.equal(item.command, null, `${id} stays local`);
+    }
+  }
+  const tree = Object.fromEntries(LAYER_FILTER_MENU_TREE.map(node => [node.id, node]));
+  for (const id of DIALOG_IDS) {
+    assert.equal(tree[id].openDialog, 'layer-filter-properties');
+  }
+  assert.equal(tree[LAYER_FILTER_MENU_IDS.newGroupFilter].openDialog, undefined);
+});
+
 test('unmodelled entries are disabled with resolvable pending sentences and never run', async () => {
   const menu = filterListContextMenu({ busy: false, layerCount: 5 });
   const map = byId(menu);
-  const pendingIds = OFFICIAL_FLAT_ORDER.filter(id => !REAL_IDS.includes(id));
+  const pendingIds = OFFICIAL_FLAT_ORDER.filter(id => !REAL_IDS.includes(id) && !DIALOG_IDS.includes(id));
   assert.deepEqual([...LAYER_FILTER_MENU_PENDING_IDS], pendingIds);
   for (const id of pendingIds) {
     const item = map[id];
@@ -176,9 +200,13 @@ test('unmodelled entries are disabled with resolvable pending sentences and neve
   }
 });
 
-test('the dispatcher routes the six real entries and returns false for pending or unknown ids', () => {
+test('the dispatcher routes the six real flag entries and the two dialog entries, and returns false for pending or unknown ids', () => {
   const calls = [];
-  const actions = { setFlag: (flag, value) => calls.push([flag, value]) };
+  const dialogCalls = [];
+  const actions = {
+    setFlag: (flag, value) => calls.push([flag, value]),
+    openPropertiesDialog: () => dialogCalls.push('open'),
+  };
   const expected = [
     ['layer_filter.visibility.off', ['off', true]],
     ['layer_filter.visibility.on', ['off', false]],
@@ -192,11 +220,17 @@ test('the dispatcher routes the six real entries and returns false for pending o
     assert.deepEqual(calls.at(-1), call, id);
   }
   assert.equal(calls.length, expected.length);
-  for (const id of OFFICIAL_FLAT_ORDER.filter(entry => !REAL_IDS.includes(entry))) {
+  for (const id of DIALOG_IDS) {
+    assert.equal(runLayerFilterMenuAction(id, actions), true, id);
+  }
+  assert.equal(dialogCalls.length, DIALOG_IDS.length);
+  assert.equal(calls.length, expected.length, 'dialog entries do not write flags');
+  for (const id of OFFICIAL_FLAT_ORDER.filter(entry => !REAL_IDS.includes(entry) && !DIALOG_IDS.includes(entry))) {
     assert.equal(runLayerFilterMenuAction(id, actions), false, `${id} is pending`);
   }
   assert.equal(runLayerFilterMenuAction('layer_filter.future', actions), false);
   assert.equal(calls.length, expected.length, 'pending and unknown ids dispatch nothing');
+  assert.equal(dialogCalls.length, DIALOG_IDS.length, 'pending and unknown ids open no dialog');
 });
 
 test('the model is pure data and the pane wires it through the shared ContextMenu', async () => {
@@ -208,5 +242,7 @@ test('the model is pure data and the pane wires it through the shared ContextMen
   assert.ok(pane.includes('filterListContextMenu({ busy: layersState.busy, layerCount: matchedCount })'));
   assert.ok(pane.includes('runLayerFilterMenuAction(item.id, {'));
   assert.ok(pane.includes('setFlag: (flag, value) =>'));
+  assert.ok(pane.includes('openPropertiesDialog: () => openPropertiesDialog(null)'));
+  assert.ok(pane.includes("import { LayerFilterPropertiesDialog } from './LayerFilterPropertiesDialog.tsx';"));
   assert.equal(/[\u3400-\u9fff]/.test(menuSource), false);
 });

@@ -130,6 +130,26 @@ pub struct SessionState {
     /// master switch [`Self::snap_enabled`] (F3/`OSNAP`) still wins: when it is
     /// off no candidate is returned regardless of the bitcode.
     pub(crate) osnap_mode: u16,
+    /// The session Quick Properties mode (`QPMODE`), default
+    /// [`SessionState::DEFAULT_QP_MODE`] = **-1** — AutoCAD 2024's documented
+    /// initial value.
+    ///
+    /// Session state only: writing it never touches the drawing, the revision
+    /// or `cad-history`. `0` turns the automatic Quick Properties palette off
+    /// for every selected object, `1` turns it on for every object, `2` means
+    /// "only objects with CUI-supported quick properties" (this build has no
+    /// CUI object list, so its behaviour is the same as `1` for all objects),
+    /// and a negative value is stored verbatim with the behaviour of off. The
+    /// chrome reads this token; it never mirrors it locally.
+    pub(crate) qp_mode: i16,
+    /// The session Quick Properties location mode (`QPLOCATION`), default
+    /// [`SessionState::DEFAULT_QP_LOCATION`] = **0** (cursor-dependent).
+    ///
+    /// Session state only: `0` = display relative to the cursor, `1` = fixed
+    /// position. Stored and projected verbatim; this build does not yet move
+    /// the floating window with the pointer, so the stored value alone does
+    /// not change the palette placement.
+    pub(crate) qp_location: u8,
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

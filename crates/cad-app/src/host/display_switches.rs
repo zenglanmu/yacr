@@ -58,6 +58,34 @@ impl HostController {
         self.session.set_osnap_mode(mode)
     }
 
+    /// The session `QPMODE` token (session state only).
+    ///
+    /// Defaults to -1; 0/1/2 and negative values keep their documented
+    /// meanings (negative = off but retained).
+    pub fn qp_mode(&self) -> i16 {
+        self.session.qp_mode()
+    }
+
+    /// Set the session `QPMODE` token (`SETVAR QPMODE <n>`).
+    ///
+    /// Session state only: no database write, no history entry and no change
+    /// to any persisted preference, so it is allowed in Viewer and Work.
+    pub fn set_qp_mode(&mut self, mode: i32) -> CadResult<()> {
+        self.session.set_qp_mode(mode)
+    }
+
+    /// The session `QPLOCATION` token (session state only).
+    ///
+    /// Defaults to 0 (cursor-dependent); 1 is static.
+    pub fn qp_location(&self) -> u8 {
+        self.session.qp_location()
+    }
+
+    /// Set the session `QPLOCATION` token (`SETVAR QPLOCATION <n>`).
+    pub fn set_qp_location(&mut self, location: u8) -> CadResult<()> {
+        self.session.set_qp_location(location)
+    }
+
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

@@ -3837,3 +3837,95 @@ Mid-string；AutoCorrect/排序/系统变量搜索/命名内容搜索/Content Ty
 `navigator.clipboard.readText`（不可用则禁用）；子菜单为单层切换非悬停嵌套；`INPUTSEARCHOPTIONS` 命令本身仍未接。
 Options 壳页：字段/控件类型为官方文本近似，全部只读参考占位。New Page Setup：命名页面设置未建模，OK 禁用。
 本轮无 Rust 源码改动（仅 i18n JSON）。
+
+## 79. 第七十七轮（2026-12-18）：多 lane——QPMODE/QPLOCATION 与 Drafting Settings 页签、Layer Filter Properties、布局菜单、FILTER 对话框
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/NOTES-ROUND6.md` §5（QPMODE/QPLOCATION/SELECTIONCYCLING
+  与 Drafting Settings 三页签字段）+ `r6-dsettings-{quick-properties,selection-cycling,dynamic-input}-tab.png`、
+  `r6-quick-properties-palette.png`；NOTES-ROUND4/6 §3 + `r4-layer-filter-properties-dialog*.png`；
+  `r6-layout-tab-menu-2024.png`、`r6-layout-context-menu-2024.png` + NOTES §2；`r4-object-selection-filters-dialog.png`
+  + NOTES-ROUND5 §1。
+- **A. QPMODE / QPLOCATION + Quick Properties 自动显示 + Drafting Settings 页签（Rust + TS）**：
+  - Rust：`SessionState` 新增 `qp_mode: i16`（范围 -32768..=32767，初始 **-1**）与 `qp_location: u8`（0/1，
+    初始 0）；`SETVAR QPMODE|QPLOCATION` 加入 modelled 闭集（23→**25** 项）、`SYSVDLG` 同步、非法值
+    `setvar.invalid_value`/`sysvdlg.invalid_value`、仅会话状态（不写图/不增 revision/undo）；`cad_status.qpMode`
+    与 `cad_status.qpLocation` 始终投影；新增可选 `cad_status.selectionKey`（排序后真实选择 ref 身份，空选择省略）。
+  - 前端：严格可选 int 解析；`properties/quick-properties-auto.ts` 纯状态机 + `use-quick-properties-auto.ts`
+    hook（挂在 `Workspace.tsx`，未新增 surface/selector）；可见性
+    `manualOpen || (qpMode>0 && selectionKey!=null && dismissedSelectionKey!==selectionKey)`：QPMODE>0 且
+    选择非空自动显示、选择清空自动隐藏、QPMODE<=0 不自动显示、手动 `QUICKPROPERTIES` 独立保留、手动关闭后按
+    当前 selectionKey 记 dismissed（选择变化或 QPMODE 开关切换清除）。QPMODE=2 无 CUI 对象列表按所有对象处理
+    并原样保留值。
+  - QPLOCATION：仅存储+投影（项目无共享指针位置状态，未做真实跟随）；页签位置控件禁用+pending。
+  - Drafting Settings：**Quick Properties** 页真实接线 `Display the Quick Properties Palette on selection
+    (CTRL+SHIFT+P)`（↔`SETVAR QPMODE 1|0`）与 `All objects` 单选（↔QPMODE 1）；`Only objects with specified
+    properties`、Palette Location 组（Cursor-dependent/Static/Quadrant Top-Right/50 px）、Palette behavior
+    （Collapse palette automatically/Minimum number of rows 3）禁用+pending；**Selection Cycling** 页全部官方
+    字段禁用占位+pending（未新增 SELECTIONCYCLING）；**Dynamic Input** 页保留 3 个真实开关并补官方其余字段
+    禁用占位（Pointer/Dimension Input 预览+Settings...、Dynamic Prompts 预览+Settings...、Show additional tips、
+    Drafting Tooltip Appearance...）；`DraftingSettingsDialog.tsx` 拆到 858 行。39 i18n 键；新
+    `test/quick-properties-auto.test.ts`。
+  - Rust 验证：`cargo test -p cad-ui-core --lib` **1149 passed / 1 ignored**；`cargo test -p cad-app --lib`
+    **3998 passed / 3 ignored**；`cargo check --workspace --all-targets --locked` 与 `cargo fmt --all` 通过。
+- **B. Layer Filter Properties 对话框（`LayerFilterPropertiesDialog.tsx` 294 行 + css + `LayersFilterPane.tsx` +
+  `layers/layer-filter-menu.ts`）**：
+  - 官方布局：标题 `图层过滤器特性`；`Filter name`（placeholder `Annotation`）、`Filter definition`
+    行列表（Property/Operator/Value + 行删除 + `Add row`，行内 AND/行间 OR 说明）、`Filter preview` 表
+    （Status/Name/On/Freeze/Lock/Plot/Color + 官方 Annotation 示例行）、`OK`/`Cancel`/`Help`。
+  - 宿主无命名/用户过滤器存储 → 除 `Cancel` 外控件全部 `disabled` + `data-pending="true"`，可见 pending 说明；
+    `Cancel`/Escape/背景关闭，焦点归还触发按钮。
+  - 入口：面板头部 `New Property Filter` 改为真实打开；菜单 `New Properties Filter` 与 `Properties` 变为真实打开
+    （`openDialog`）；`New Group Filter` 仍 pending；Visibility/Lock 6 个真实写项与菜单顺序不变。50 i18n 键；
+    layer* 测试 173 pass。
+- **C. 布局标签条 hamburger 菜单 + 官方右键菜单项（`layout/layout-menu.ts` 265 行 + `LayoutTabs.tsx` 383 行 +
+  `style.css` 布局段 `.layouttabs__menu` 22×22）**：
+  - Hamburger 菜单（标签条最左）：`New Layout`（真实：复用 inline 表单/`LAYOUT NEW`）、`From Template...`(pending)、
+    `Page Setup Manager...`（真实 `openPageSetup()`）、`Select All Layouts`(pending)、
+    `Publish Selected Layouts...`(pending)、`Dock above Status Bar`/`Dock Inline with Status Bar`(pending)、
+    真实布局列表（`Model` + 各真实布局行，当前 `checked`，点击 = `MODEL`/`SPACE #<id>`；unsupported 禁用）。
+  - 右键菜单最终顺序：Activate layout、Rename layout…、Copy layout…、Delete layout…、Move or Copy...(pending)、
+    Select All Layouts(pending)、**Activate Previous Layout（真实：`LayoutTabs` 记录上一个活动 tab key，
+    可派发时启用，否则状态禁用）**、**Activate Model Tab（真实 `MODEL`）**、Page Setup Manager...（真实）、
+    Plot...、Publish Selected Layouts...(pending)、Drafting Standard Setup...(pending)、Import Layout as
+    Sheet...(pending)、Export Layout to Model...(pending)、Export、New layout…、布局列表（真实）。21 i18n 键；
+    layout* 测试 75 pass。
+- **D. Object Selection Filters 对话框（`ObjectSelectionFiltersDialog.tsx` 373 行 + css 273 + `cad/selection-filter-dialog.ts`
+  180 行；local-selectors/surfaces/App/ChromeSurfaces）**：
+  - 裸 `FILTER`（单 token）经 local selector 打开新 `selectionFilter` surface；`FILTER (AND ...)`/`FILTER LAYER ...`/
+    `-FILTER`/`SSX` 不拦截；`admitCommandText('FILTER')` 与 `ARGUMENT_COMMANDS` 不变；无文档可打开并提示、Apply 禁用。
+  - 布局：标题 `对象选择过滤器`；pending 说明；Filter list 空占位（`role=listbox` `aria-disabled`
+    `data-pending`）；`Select Filter` 区：`Filter Property List` 10 个官方属性 + 8 个逻辑运算符（Begin/End
+    AND/OR/XOR/NOT）禁用按钮；表达式只读区显示 `FILTER (AND (LAYER = "Walls") ...)` 并说明宿主已支持命令行
+    表达式但对话框构建器未建模；属性下拉/`Select...`/X/Y/Z 行（`=`+文本）/`Add to List`/`Substitute`/
+    `Add Selected Object <` 禁用；右侧 `Edit Item`/`Delete`/`Clear List` 禁用；`Named Filters`：`Current` 下拉
+    禁用 `<None>`、`Save As...`（禁用输入 maxLength 18）、`Delete Current Filter List` 禁用；底部
+    `Apply` 禁用+pending、`Cancel` 关闭、`Help` 禁用+pending。39 控件 37 disabled；55 i18n 键；新测试 8 项。
+- **E. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：`r9-qptab-{dark,light}.png`、
+  `r9-qpauto-{dark,light}.png`、`r9-filterprops-{dark,light}.png`、`r9-layoutmenu-{dark,light}.png`、
+  `r9-filterdialog-{dark,light}.png`。
+
+### 第七十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2917 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1149 passed / 0 failed / 1 ignored** |
+| `cargo test -p cad-app --lib --locked` | exit 0；**3998 passed / 0 failed / 3 ignored** |
+| `cargo fmt --all -- --check` / `cargo check --workspace --all-targets --locked`（lane 运行） | 通过 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **6450 keys** / file-size **5774+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r9-qptab-{dark,light}`（`DSETTINGS` → 快捷特性页） | 7 页签顺序不变；初始 `qpMode=-1, qpLocation=0`；勾选 `Display the Quick Properties Palette on selection` → `qpMode=1`；页内 `data-pending` 18 处；`qp-display`/`qp-all-objects` 可用，`qp-specified` 与位置/行为字段禁用 |
+| 聚焦读回 `r9-qpauto-{dark,light}`（`SETVAR QPMODE 1` + `SELECTALL`） | `qpMode=1`、`selectionKey` 存在、`[data-testid="quick-properties"]` 可见（自动显示 Quick Properties） |
+| 聚焦读回 `r9-filterprops-{dark,light}`（`LAYER` → 新建特性过滤器） | 工具栏 `新建特性过滤器` 可用、`新建组过滤器` 禁用；菜单 `新建特性过滤器` 与 `特性` 可用、其余 pending；对话框标题 `图层过滤器特性`、13 控件 12 disabled（取消可用）、pending 说明可见 |
+| 聚焦读回 `r9-layoutmenu-{dark,light}` | hamburger `新建布局(可用), 从样板...(禁用), 页面设置管理器...(可用), 选择所有布局(禁用), 发布选中的布局...(禁用), 停靠…(禁用×2), ✓模型, Layout1, Layout2`；右键菜单 17 项：`激活布局, 重命名布局…, 复制布局…, 删除布局…, 移动或复制...(禁), 选择所有布局(禁), 激活上一个布局(当前禁用—无历史), 激活模型标签(当前为模型故禁), 页面设置管理器..., 出图, 发布…(禁), 绘图标准设置...(禁), 将布局作为图纸导入...(禁), 将布局导出到模型...(禁), 导出…, 新建布局…, ✓模型, Layout1, Layout2` |
+| 聚焦读回 `r9-filterdialog-{dark,light}`（`FILTER`） | 标题 `对象选择过滤器`；39 控件 37 disabled（取消可用）；标题 `过滤器列表/选择过滤器/命名过滤器`；按钮 `应用`(禁)/`取消`/`帮助`(禁)；pending 说明可见 |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。QPMODE：2 无 CUI 对象列表按所有对象、QPLOCATION 仅存储
+无真实光标定位、Selection Cycling 未建模、Dynamic Input 仅显示型；Layer Filter Properties 全部只读占位、
+无用户/命名过滤器；布局菜单 Move/Copy、Publish、Drafting Standard Setup、Import/Export Layout、From Template、
+Select All Layouts、Docking 未建模；Activate Previous 为本地会话记录（重启后无历史）；FILTER 对话框无构建器/
+命名过滤器，Apply 永远禁用，真实入口为命令行 `FILTER <expr>`。

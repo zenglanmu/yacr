@@ -1,14 +1,29 @@
 // Whether the compact Quick Properties palette is open.
 //
-// The flag is a module-level store (like the Parameters Manager panel): the
-// typed `QUICKPROPERTIES` selector, the palette's own close control and the
-// Workspace subscriber all read one owner. The compact layout keeps the full
-// Properties sheet, so this desktop-only surface is never mounted there.
+// The state is a module-level store (like the Parameters Manager panel): the
+// typed `QUICKPROPERTIES` selector, the palette's own close control, the
+// Workspace subscriber and the status-driven automatic path all read one owner.
+// Visibility is derived by the pure state machine in `quick-properties-auto.ts`
+// (`manualOpen || auto`), so the automatic QPMODE path and the explicit toggle
+// can never disagree. The compact layout keeps the full Properties sheet, so
+// this desktop-only surface is never mounted there.
+import { statusQpMode } from '../cad/cad-status-shape.ts';
+import type { CadStatus } from '../cad/cad-status-shape.ts';
+import {
+  initialQuickPropertiesAutoState,
+  manualCloseQuickProperties,
+  manualOpenQuickProperties,
+  quickPropertiesSelectionKey,
+  quickPropertiesVisible,
+  withQuickPropertiesStatus,
+} from './quick-properties-auto.ts';
+import type { QuickPropertiesAutoState } from './quick-properties-auto.ts';
+
 const LISTENERS = new Set<() => void>();
-let open = false;
+let state: QuickPropertiesAutoState = initialQuickPropertiesAutoState();
 
 export function quickPropertiesPanelSnapshot(): boolean {
-  return open;
+  return quickPropertiesVisible(state);
 }
 
 export function subscribeQuickPropertiesPanel(listener: () => void): () => void {
@@ -16,20 +31,37 @@ export function subscribeQuickPropertiesPanel(listener: () => void): () => void 
   return () => { LISTENERS.delete(listener); };
 }
 
-function publish(next: boolean): void {
-  if (open === next) return;
-  open = next;
+function setState(next: QuickPropertiesAutoState): void {
+  if (next === state) return;
+  const wasVisible = quickPropertiesVisible(state);
+  state = next;
+  if (quickPropertiesVisible(state) === wasVisible) return;
   for (const listener of [...LISTENERS]) listener();
 }
 
 export function openQuickPropertiesPanel(): void {
-  publish(true);
+  setState(manualOpenQuickProperties(state));
 }
 
 export function closeQuickPropertiesPanel(): void {
-  publish(false);
+  setState(manualCloseQuickProperties(state));
 }
 
 export function resetQuickPropertiesPanel(): void {
-  publish(false);
+  state = initialQuickPropertiesAutoState();
+}
+
+/**
+ * Fold the host status into the palette state (called from the Workspace
+ * status effect). Only `cad_status.qpMode` and the real selection block are
+ * read; an older host without `qpMode` simply never auto-shows.
+ */
+export function syncQuickPropertiesStatus(
+  status: Partial<CadStatus> | null | undefined,
+): void {
+  setState(withQuickPropertiesStatus(
+    state,
+    statusQpMode(status),
+    quickPropertiesSelectionKey(status?.selection, status?.selectionKey),
+  ));
 }

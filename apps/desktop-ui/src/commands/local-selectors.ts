@@ -42,6 +42,7 @@ import { isOptionsCommand } from '../options/options.ts';
 import { isFindReplaceDialogCommand } from '../search/find-replace.ts';
 import { isNamedViewsDialogCommand } from '../cad/named-views.ts';
 import { isQuickSelectDialogCommand } from '../properties/quick-select.ts';
+import { isSelectionFilterDialogCommand } from '../cad/selection-filter-dialog.ts';
 import { isPurgeDialogCommand } from './purge-dialog.ts';
 import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
@@ -115,6 +116,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'findReplace' }
   | { readonly kind: 'namedViews' }
   | { readonly kind: 'quickSelect' }
+  /** Open the AutoCAD 2024-style Object Selection Filters dialog (bare `FILTER`). */
+  | { readonly kind: 'selectionFilter' }
   /** Open the AutoCAD 2024-style Purge dialog (bare `PURGE`). */
   | { readonly kind: 'purge' }
   /** Open the AutoCAD 2024-style Plot dialog (bare `PLOT` or `PRINT`). */
@@ -264,6 +267,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isFindReplaceDialogCommand(text)) return { kind: 'findReplace' };
   if (isNamedViewsDialogCommand(text)) return { kind: 'namedViews' };
   if (isQuickSelectDialogCommand(text)) return { kind: 'quickSelect' };
+  if (isSelectionFilterDialogCommand(text)) return { kind: 'selectionFilter' };
   if (isPurgeDialogCommand(text)) return { kind: 'purge' };
   if (isPlotDialogCommand(text)) return { kind: 'plot' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
@@ -379,6 +383,8 @@ export interface LocalSelectorHost {
   readonly openNamedViews: () => void;
   /** Open the Quick Select dialog (bare `QSELECT`, Properties header, CAD menu). */
   readonly openQuickSelect: () => void;
+  /** Open the Object Selection Filters dialog (bare `FILTER`; argument forms stay the host's). */
+  readonly openSelectionFilter: () => void;
   /** Open the Purge dialog (bare `PURGE`; typed `PURGE <KIND>` stays the host's). */
   readonly openPurge: () => void;
   /** Open the Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
@@ -494,6 +500,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openFindReplace,
     openNamedViews,
     openQuickSelect,
+    openSelectionFilter,
     openPurge,
     openPlot,
     openDrawingProperties,
@@ -566,6 +573,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'findReplace': openFindReplace(); break;
       case 'namedViews': openNamedViews(); break;
       case 'quickSelect': openQuickSelect(); break;
+      case 'selectionFilter': openSelectionFilter(); break;
       case 'purge': openPurge(); break;
       case 'plot': openPlot(); break;
       case 'drawingProperties': openDrawingProperties(); break;
@@ -661,6 +669,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openProperties,
     openLayers,
     openFonts,
+    openSelectionFilter,
     openAbout,
     setCleanScreen,
     setDynamicPrompt,

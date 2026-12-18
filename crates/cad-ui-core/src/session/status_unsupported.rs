@@ -40,6 +40,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         adapter: None,
         camera: None,
         selection: CadSelection::empty(),
+        selection_key: None,
         constraint_glyphs: Vec::new(),
         constraint_count: 0,
         // No authoritative document means no paper layouts at all, and the only
@@ -63,6 +64,10 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         snap_enabled: false,
         // No session runs no snap mode bitcode at all.
         osnap_mode: 0,
+        // The documented session defaults for a status assembled without a
+        // session: QPMODE -1 (off, retained) and QPLOCATION 0.
+        qp_mode: cad_app::SessionState::DEFAULT_QP_MODE,
+        qp_location: cad_app::SessionState::DEFAULT_QP_LOCATION,
         grid_enabled: false,
         // No session means no installed grid-snap switch to advertise…
         snap_grid_enabled: false,

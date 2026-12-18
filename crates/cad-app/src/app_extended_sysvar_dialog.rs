@@ -141,6 +141,12 @@ impl Application {
         if let Some(mode) = parsed.osnap_mode {
             session.set_osnap_mode(mode)?;
         }
+        if let Some(mode) = parsed.qp_mode {
+            session.set_qp_mode(i32::from(mode))?;
+        }
+        if let Some(location) = parsed.qp_location {
+            session.set_qp_location(location)?;
+        }
         if let Some(height) = parsed.text_size {
             session.set_tool_parameter(ToolParameter::TextHeight, ToolValue::Number(height))?;
         }
@@ -291,6 +297,8 @@ struct ParsedAssignments {
     snap: Option<bool>,
     ortho: Option<bool>,
     osnap_mode: Option<u16>,
+    qp_mode: Option<i16>,
+    qp_location: Option<u8>,
     text_size: Option<f64>,
     wipeout: Option<WipeoutFrames>,
     cvport: Option<usize>,
@@ -358,6 +366,17 @@ impl ParsedAssignments {
                     parsed.osnap_mode =
                         Some(SessionState::parse_osnap_mode(value).ok_or_else(|| {
                             invalid_value(&name, value, "one integer in 0..=32767")
+                        })?)
+                }
+                "QPMODE" => {
+                    parsed.qp_mode = Some(SessionState::parse_qp_mode(value).ok_or_else(|| {
+                        invalid_value(&name, value, "one integer in -32768..=32767")
+                    })?)
+                }
+                "QPLOCATION" => {
+                    parsed.qp_location =
+                        Some(SessionState::parse_qp_location(value).ok_or_else(|| {
+                            invalid_value(&name, value, "0 (cursor-dependent) or 1 (static)")
                         })?)
                 }
                 "TEXTSIZE" => {

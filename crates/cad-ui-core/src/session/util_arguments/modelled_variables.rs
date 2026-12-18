@@ -15,6 +15,12 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // the drawing; the six modelled bits filter snap candidates and every
     // other bit is stored and preserved verbatim.
     "OSMODE",
+    // `QPMODE`/`QPLOCATION` are the session Quick Properties tokens (AutoCAD
+    // 2024 initial values -1 and 0): the quick-properties auto-display path
+    // reads them from `cad_status` and these writes are session-only, never
+    // touching the drawing.
+    "QPMODE",
+    "QPLOCATION",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

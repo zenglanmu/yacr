@@ -12,7 +12,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { ContextMenu } from './ContextMenu.tsx';
-import { LAYOUT_MENU_IDS, layoutDeleteConfirmMenu, layoutTabMenu } from '../layout/layout-menu.ts';
+import {
+  LAYOUT_MENU_IDS,
+  LAYOUT_SWITCH_PREFIX,
+  layoutDeleteConfirmMenu,
+  layoutHamburgerMenu,
+  layoutSwitchItemId,
+  layoutTabMenu,
+} from '../layout/layout-menu.ts';
+import type { ContextMenuItem } from '../commands/context-menu.ts';
 import { openPageSetup } from '../chrome/surfaces.ts';
 import { useI18n, useShell } from '../context.ts';
 import { layoutCopyCommand, layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
@@ -25,23 +33,46 @@ function tabLabel(t: Translator, tab: LayoutTabView): string {
   return name.length > 0 ? name : t('layout.tab.unnamed');
 }
 
-export function LayoutTabs() {
-  const { t } = useI18n();
-  const shell = useShell();
-  const [creating, setCreating] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [menu, setMenu] = useState<{
+type LayoutMenuState =
+  | {
+    readonly kind: 'tab';
     readonly tab: LayoutTabView;
     readonly x: number;
     readonly y: number;
     readonly phase: 'main' | 'confirmDelete';
-  } | null>(null);
+  }
+  | {
+    readonly kind: 'hamburger';
+    readonly x: number;
+    readonly y: number;
+  };
+
+export function LayoutTabs() {
+  const { t } = useI18n();
+  const shell = useShell();
+  const tabs = layoutTabsView(shell.status);
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [menu, setMenu] = useState<LayoutMenuState | null>(null);
   const [renaming, setRenaming] = useState<{ readonly id: number; readonly draft: string } | null>(null);
   const [copying, setCopying] = useState<{ readonly id: number; readonly draft: string } | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const renameRef = useRef<HTMLInputElement | null>(null);
   const copyRef = useRef<HTMLInputElement | null>(null);
+  // "Activate Previous Layout" is local chrome state: the host owns the active
+  // space (`activeSpace`), so the strip remembers the tab that was active
+  // before the current one and swaps that memory on every real switch.
+  const activeTab = tabs.find(tab => tab.active) ?? null;
+  const activeTabKey = activeTab === null ? null : layoutSwitchItemId(activeTab);
+  const activeTabKeyRef = useRef<string | null>(activeTabKey);
+  const [previousKey, setPreviousKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (activeTabKeyRef.current === activeTabKey) return;
+    const prior = activeTabKeyRef.current;
+    activeTabKeyRef.current = activeTabKey;
+    if (prior !== null) setPreviousKey(prior);
+  }, [activeTabKey]);
   useEffect(() => {
     if (creating) inputRef.current?.focus?.({ preventScroll: true });
   }, [creating]);
@@ -58,8 +89,10 @@ export function LayoutTabs() {
     }
   }, [copying]);
   if (shell.viewerMode) return null;
-  const tabs = layoutTabsView(shell.status);
   const canCreate = shell.canCommand('LAYOUT NEW Layout1');
+  const previousTab = previousKey === null
+    ? null
+    : tabs.find(tab => layoutSwitchItemId(tab) === previousKey) ?? null;
   function cancelCreate() {
     setCreating(false);
     setDraft('');
@@ -93,38 +126,58 @@ export function LayoutTabs() {
     setCopying(null);
     void shell.submitCommand(line);
   }
-  function runMenu(itemId: string): void {
+  function openHamburger(event: React.MouseEvent<HTMLElement>): void {
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenu({ kind: 'hamburger', x: rect.left, y: rect.top });
+  }
+  function runMenu(item: ContextMenuItem): void {
     const current = menu;
     if (!current) return;
-    if (current.phase === 'confirmDelete') {
+    if (current.kind === 'tab' && current.phase === 'confirmDelete') {
       setMenu(null);
-      if (itemId === LAYOUT_MENU_IDS.deleteYes) {
+      if (item.id === LAYOUT_MENU_IDS.deleteYes) {
         const line = layoutDeleteCommand(current.tab.name ?? '');
         if (line !== null) void shell.submitCommand(line);
       }
       return;
     }
-    switch (itemId) {
+    // The bottom layout list is real data in both menus: a row dispatches the
+    // tab's own switch line (`MODEL` / `SPACE #<id>`) through the same funnel
+    // as clicking the tab itself.
+    if (item.id.startsWith(LAYOUT_SWITCH_PREFIX)) {
+      setMenu(null);
+      if (item.command !== null) shell.runCommand(item.command);
+      return;
+    }
+    switch (item.id) {
       case LAYOUT_MENU_IDS.activate:
         setMenu(null);
-        if (current.tab.command !== null) shell.runCommand(current.tab.command);
+        if (current.kind === 'tab' && current.tab.command !== null) {
+          shell.runCommand(current.tab.command);
+        }
         break;
       case LAYOUT_MENU_IDS.rename:
         setMenu(null);
-        if (current.tab.id !== null) {
+        if (current.kind === 'tab' && current.tab.id !== null) {
           setCopying(null);
           setRenaming({ id: current.tab.id, draft: current.tab.name ?? '' });
         }
         break;
       case LAYOUT_MENU_IDS.copy:
         setMenu(null);
-        if (current.tab.id !== null) {
+        if (current.kind === 'tab' && current.tab.id !== null) {
           setRenaming(null);
           setCopying({ id: current.tab.id, draft: '' });
         }
         break;
       case LAYOUT_MENU_IDS.delete:
-        setMenu({ ...current, phase: 'confirmDelete' });
+        if (current.kind === 'tab') setMenu({ ...current, phase: 'confirmDelete' });
+        break;
+      case LAYOUT_MENU_IDS.activateModelTab:
+      case LAYOUT_MENU_IDS.activatePrevious:
+        setMenu(null);
+        if (item.command !== null) shell.runCommand(item.command);
         break;
       case LAYOUT_MENU_IDS.pageSetupManager:
         setMenu(null);
@@ -152,14 +205,29 @@ export function LayoutTabs() {
   }
   const menuModel = menu === null
     ? null
-    : menu.phase === 'confirmDelete'
-      ? layoutDeleteConfirmMenu()
-      : layoutTabMenu(menu.tab, canCreate, {
-        plot: shell.canCommand('PLOT'),
-        export: shell.canCommand('EXPORT'),
-      });
+    : menu.kind === 'hamburger'
+      ? layoutHamburgerMenu(tabs, canCreate)
+      : menu.phase === 'confirmDelete'
+        ? layoutDeleteConfirmMenu()
+        : layoutTabMenu(menu.tab, canCreate, {
+          plot: shell.canCommand('PLOT'),
+          export: shell.canCommand('EXPORT'),
+          tabs,
+          previous: previousTab,
+        });
   return (
     <div className="region region--layouttabs layouttabs app-region" aria-label={t('layout.panel')}>
+      <IconButton
+        className="layouttabs__menu"
+        icon="menu"
+        size="xs"
+        iconSize={13}
+        label={t('layout.menu.label')}
+        title={t('layout.menu.label')}
+        aria-haspopup="menu"
+        aria-expanded={menu?.kind === 'hamburger'}
+        onClick={openHamburger}
+      />
       <div className="layouttabs__list" role="tablist" aria-label={t('layout.panel')}>
         {tabs.map(tab => {
           const label = tabLabel(t, tab);
@@ -253,7 +321,7 @@ export function LayoutTabs() {
                 event.preventDefault();
                 setRenaming(null);
                 setCopying(null);
-                setMenu({ tab, x: event.clientX, y: event.clientY, phase: 'main' });
+                setMenu({ kind: 'tab', tab, x: event.clientX, y: event.clientY, phase: 'main' });
               }}
             >
               {tab.id === null ? null : <Icon name="layers" size={13} />}
@@ -306,7 +374,7 @@ export function LayoutTabs() {
         <ContextMenu
           menu={menuModel}
           anchor={{ x: menu.x, y: menu.y }}
-          onRun={item => runMenu(item.id)}
+          onRun={runMenu}
           onDismiss={() => setMenu(null)}
         />
       ) : null}

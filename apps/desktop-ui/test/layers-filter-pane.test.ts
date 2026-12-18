@@ -55,7 +55,7 @@ test('the filter pane lists the official predefined filters first and then the s
   assert.ok(zh['layers.filters.state_group'].trim() && en['layers.filters.state_group'].trim());
 });
 
-test('the Filters toolbar carries the disabled pending New Property/Group Filter buttons', async () => {
+test('New Property Filter opens the Layer Filter Properties dialog while New Group Filter stays pending', async () => {
   const pane = await readModule('components/LayersFilterPane.tsx');
   assert.ok(pane.includes('layers__filters-tools'));
   assert.ok(pane.includes('role="toolbar"'));
@@ -66,23 +66,47 @@ test('the Filters toolbar carries the disabled pending New Property/Group Filter
   assert.ok(pane.includes('data-pending-key="layers.filters.pending.filter_model"'));
   assert.ok(pane.includes('title={toolPending}'));
   assert.ok(pane.includes("const toolPending = t('layers.filters.pending.filter_model');"));
-  // Both toolbar buttons are disabled pending controls and carry no onClick:
-  // there is no fake create action and no dialog to open.
+  // The first toolbar button really opens the dialog; the second stays a
+  // disabled pending control with no handler (group filters are unmodelled).
   const toolButtons = pane.split('className="layers__filter-tool"').slice(1);
   assert.equal(toolButtons.length, 2, 'two official toolbar buttons');
-  for (const chunk of toolButtons) {
-    const button = chunk.slice(0, chunk.indexOf('</button>'));
-    assert.ok(button.includes('disabled'), 'the toolbar button is disabled');
-    assert.equal(button.includes('onClick'), false, 'a pending toolbar button has no fake handler');
-  }
+  const propertyButton = toolButtons[0].slice(0, toolButtons[0].indexOf('</button>'));
+  assert.equal(propertyButton.includes('disabled'), false, 'New Property Filter is live');
+  assert.equal(propertyButton.includes('data-pending-key'), false, 'the trigger is not pending');
+  assert.ok(propertyButton.includes('aria-haspopup="dialog"'));
+  assert.ok(propertyButton.includes('aria-expanded={propertiesOpen}'));
+  assert.ok(propertyButton.includes("onClick={event => openPropertiesDialog(event.currentTarget)}"));
+  assert.ok(propertyButton.includes("t('layers.filter_props.open_tooltip')"));
+  const groupButton = toolButtons[1].slice(0, toolButtons[1].indexOf('</button>'));
+  assert.ok(groupButton.includes('disabled'), 'New Group Filter stays disabled');
+  assert.equal(groupButton.includes('onClick'), false, 'a pending toolbar button has no fake handler');
+  assert.ok(groupButton.includes('data-pending-key="layers.filters.pending.filter_model"'));
   for (const key of ['layers.filters.new_property_filter', 'layers.filters.new_group_filter',
-    'layers.filters.toolbar', 'layers.filters.pending.filter_model']) {
+    'layers.filters.toolbar', 'layers.filters.pending.filter_model',
+    'layers.filter_props.open_tooltip']) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
     assert.ok(zh[key].trim() && en[key].trim(), key);
   }
   assert.equal(en['layers.filters.new_property_filter'], 'New Property Filter');
   assert.equal(en['layers.filters.new_group_filter'], 'New Group Filter');
+});
+
+test('the pane portals the dialog on toolbar/menu entry and returns focus on close', async () => {
+  const pane = await readModule('components/LayersFilterPane.tsx');
+  assert.ok(pane.includes("import { LayerFilterPropertiesDialog } from './LayerFilterPropertiesDialog.tsx';"));
+  assert.ok(pane.includes('const [propertiesOpen, setPropertiesOpen] = useState(false);'));
+  assert.ok(pane.includes('const dialogTriggerRef = useRef<HTMLElement | null>(null);'));
+  assert.ok(pane.includes('const openPropertiesDialog = (trigger: HTMLElement | null) => {'));
+  assert.ok(pane.includes('const closePropertiesDialog = () => {'));
+  assert.ok(pane.includes('setPropertiesOpen(true)'));
+  assert.ok(pane.includes('setPropertiesOpen(false)'));
+  assert.ok(pane.includes('dialogTriggerRef.current = trigger;'));
+  assert.ok(pane.includes('trigger.focus?.({ preventScroll: true });'));
+  assert.ok(pane.includes('restoreFilterFocus();'));
+  assert.ok(pane.includes('openPropertiesDialog: () => openPropertiesDialog(null)'));
+  assert.ok(pane.includes('{propertiesOpen ? ('));
+  assert.ok(pane.includes('<LayerFilterPropertiesDialog onClose={closePropertiesDialog} />'));
 });
 
 test('the pane portals the shared ContextMenu for the filter list and writes real flag actions', async () => {

@@ -82,6 +82,7 @@ pub(crate) fn assemble_status(
         adapter,
         camera: if has_document { camera } else { None },
         selection,
+        selection_key: None,
         constraint_glyphs: Vec::new(),
         constraint_count: 0,
         layouts,
@@ -104,6 +105,8 @@ pub(crate) fn assemble_status(
         // documented AutoCAD 2024 initial value for a status assembled without
         // one.
         osnap_mode: cad_app::SessionState::DEFAULT_OSNAP_MODE,
+        qp_mode: cad_app::SessionState::DEFAULT_QP_MODE,
+        qp_location: cad_app::SessionState::DEFAULT_QP_LOCATION,
         grid_enabled,
         snap_grid_enabled,
         snap_spacing,

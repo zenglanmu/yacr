@@ -275,3 +275,83 @@ fn sysvdlg_reads_edits_validates_and_round_trips_the_osm_mode_bitcode() {
         assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4097);
     }
 }
+
+#[test]
+fn sysvdlg_reads_edits_validates_and_round_trips_quick_properties_tokens() {
+    let session = sysvdlg_session();
+    let dir = temp_dir("qpmode");
+    let path = dir.join("qpvars.json");
+    let path_text = path.to_string_lossy().to_string();
+
+    // AutoCAD 2024 initial values: QPMODE -1, QPLOCATION 0.
+    assert_eq!(session.core.controller.borrow().session.qp_mode(), -1);
+    assert_eq!(session.core.controller.borrow().session.qp_location(), 0);
+    session
+        .command("SYSVDLG QPMODE")
+        .expect("the default QPMODE read is admitted");
+    session
+        .command("SYSVDLG QPLOCATION")
+        .expect("the default QPLOCATION read is admitted");
+
+    // Apply: 2 (CUI-supported) and a negative retained value are stored
+    // verbatim; QPLOCATION takes 0 or 1.
+    session
+        .command("SYSVDLG QPMODE 2")
+        .expect("QPMODE apply is admitted");
+    assert_eq!(session.core.controller.borrow().session.qp_mode(), 2);
+    session
+        .command("SYSVDLG QPMODE -5")
+        .expect("negative QPMODE is retained");
+    assert_eq!(session.core.controller.borrow().session.qp_mode(), -5);
+    session
+        .command("SYSVDLG QPLOCATION 1")
+        .expect("QPLOCATION apply is admitted");
+    assert_eq!(session.core.controller.borrow().session.qp_location(), 1);
+
+    // SYSVDLG SAVE includes both tokens and RESTORE applies them again.
+    session
+        .command(&format!("SYSVDLG SAVE {path_text}"))
+        .expect("save");
+    let file: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("settings file exists"))
+            .expect("valid JSON");
+    assert_eq!(file["variables"]["QPMODE"], "-5");
+    assert_eq!(file["variables"]["QPLOCATION"], "1");
+    std::fs::write(
+        &path,
+        r#"{"format":"yacr.sysvar","version":1,"variables":{"QPMODE":"2","QPLOCATION":"0"}}"#,
+    )
+    .expect("write minimal restore fixture");
+    session.command("SYSVDLG QPMODE 0").expect("change QPMODE");
+    assert_eq!(session.core.controller.borrow().session.qp_mode(), 0);
+    session
+        .command(&format!("SYSVDLG RESTORE {path_text}"))
+        .expect("restore");
+    assert_eq!(session.core.controller.borrow().session.qp_mode(), 2);
+    assert_eq!(session.core.controller.borrow().session.qp_location(), 0);
+
+    // Out-of-range / non-integer values refuse before any write.
+    for bad in [
+        "SYSVDLG QPMODE 32768",
+        "SYSVDLG QPMODE -32769",
+        "SYSVDLG QPMODE 1.5",
+        "SYSVDLG QPMODE ON",
+        "SYSVDLG QPMODE +1",
+    ] {
+        let error = session.command(bad).expect_err("invalid QPMODE refused");
+        assert!(error.contains("sysvdlg.invalid_value"), "{bad}: {error}");
+        assert_eq!(session.core.controller.borrow().session.qp_mode(), 2);
+    }
+    for bad in [
+        "SYSVDLG QPLOCATION 2",
+        "SYSVDLG QPLOCATION -1",
+        "SYSVDLG QPLOCATION 1.5",
+        "SYSVDLG QPLOCATION ON",
+    ] {
+        let error = session
+            .command(bad)
+            .expect_err("invalid QPLOCATION refused");
+        assert!(error.contains("sysvdlg.invalid_value"), "{bad}: {error}");
+        assert_eq!(session.core.controller.borrow().session.qp_location(), 0);
+    }
+}
