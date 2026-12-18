@@ -35,6 +35,12 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // Session-only, same storage the typed `EXPLODE MODE 0|1` line writes.
     "EXPLMODE",
     "EXPMODE",
+    // Session current-property tokens: CECOLOR routes through the existing
+    // `COLOR` command; CELTYPE/CELWEIGHT validate against the drawing's
+    // linetype table / canonical lineweight list and drive the create funnel.
+    "CECOLOR",
+    "CELTYPE",
+    "CELWEIGHT",
 ];
 /// The three shell settings `SETVAR` can **write** but not read.
 ///

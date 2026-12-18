@@ -128,6 +128,16 @@ pub struct CadCurrentProperties {
     /// The session current colour ACI: `0` = ByBlock, `1..=255` = indexed
     /// palette, `256` = ByLayer (the documented `COLOR` token domain).
     pub color_aci: i16,
+    /// The session `CELTYPE` token: `ByLayer`, `ByBlock`, or a linetype name.
+    pub linetype: String,
+    /// Every linetype value this drawing accepts (symbols + table entries), so
+    /// the Properties palette/Ribbon select never offers an unrepresentable value.
+    pub linetype_options: Vec<String>,
+    /// The session `CELWEIGHT` token: `ByLayer`, `ByBlock`, `Default`, or a
+    /// canonical millimetre string.
+    pub lineweight: String,
+    /// Every lineweight value the shared create grammar accepts.
+    pub lineweight_options: Vec<String>,
 }
 
 /// The `cad_status` snapshot consumed by the frontend.

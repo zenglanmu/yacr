@@ -326,6 +326,64 @@ impl CadSession {
                     .set_explode_mode(value);
                 self.accept_session_mode()
             }
+            // `CECOLOR` is the system-variable spelling of the existing session
+            // `COLOR` token: route through the one COLOR command so the ACI
+            // domain and Viewer refusal stay identical.
+            "CECOLOR" => match super::super::commands::parse_color_argument(value) {
+                Ok(payload) => self.dispatch_typed_argument(
+                    SETVAR_SELECTOR,
+                    CommandId::Extended(ExtendedCommandId::Color),
+                    payload,
+                ),
+                Err(reason) => self.refuse_argument(reason),
+            },
+            // `CELTYPE`/`CELWEIGHT` are session current-property tokens for new
+            // objects. Validate against the open drawing's own linetype table /
+            // canonical lineweight list through the property grammar, then store
+            // the normalized token; no drawing write, revision or undo entry.
+            "CELTYPE" | "CELWEIGHT" => {
+                let controller = self.core.controller.borrow();
+                if controller.session.app_mode() == cad_app::AppMode::Viewer {
+                    return self.refuse_argument(format!(
+                        "setvar.viewer_write: {name} is an authoring session token; Viewer mode                          may report it but not set it"
+                    ));
+                }
+                let Some(drawing) = controller.drawing() else {
+                    return self.refuse_argument(format!(
+                        "setvar.no_document: SETVAR {name} needs an open drawing to validate the                          value"
+                    ));
+                };
+                let key = if name == "CELTYPE" {
+                    "linetype"
+                } else {
+                    "lineweight"
+                };
+                let canonical = match cad_app::property_value::canonical_value(&drawing, key, value)
+                {
+                    Ok(canonical) => canonical,
+                    Err(error) => {
+                        return self
+                            .refuse_argument(super::super::diagnostics::cad_error_text(&error))
+                    }
+                };
+                drop(controller);
+                self.core.record_command(SETVAR_SELECTOR);
+                {
+                    let mut controller = self.core.controller.borrow_mut();
+                    if name == "CELTYPE" {
+                        controller
+                            .session
+                            .drafting_extras
+                            .set_current_linetype(canonical);
+                    } else {
+                        controller
+                            .session
+                            .drafting_extras
+                            .set_current_lineweight(canonical);
+                    }
+                }
+                self.accept_session_mode()
+            }
             // `ELEV` and `FSMODE` are session tokens (the create funnel and `FS`
             // read them): each write rides the same command the typed setter line
             // dispatches, so there is exactly one setter and no drawing write.

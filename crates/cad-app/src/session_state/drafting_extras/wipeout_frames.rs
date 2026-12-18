@@ -194,7 +194,7 @@ impl CornerModes {
     }
 }
 /// The drafting display flags and session tokens the extended batches own.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DraftingExtras {
     /// `QTEXT`: draw text as a placeholder rectangle instead of its glyphs.
     /// Consumed by the display build (`render_scene::DisplaySettings::qtext`).
@@ -271,6 +271,14 @@ pub struct DraftingExtras {
     /// `ByBlock` and `1..=255` stores that ACI's resolved sRGB colour. It is
     /// session state only — nothing here is written to the drawing.
     pub(crate) current_color: i16,
+    /// `CELTYPE`: session current linetype token (`ByLayer` default, `ByBlock`,
+    /// or a linetype name resolved against the drawing at write time). Session
+    /// state only; the create funnel stamps it on every new entity.
+    pub(crate) current_linetype: String,
+    /// `CELWEIGHT`: session current lineweight token (`ByLayer` default,
+    /// `ByBlock`, `Default`, or a canonical millimetre string). Session state
+    /// only; the create funnel stamps it on every new entity.
+    pub(crate) current_lineweight: String,
     /// `EXPLMODE`: AutoCAD's non-uniformly scaled block switch the EXPLODE
     /// path reads (`true` = initial value `1`, decompose the representable
     /// subset; `false` refuses a non-uniform INSERT by name). Session-only.
@@ -314,6 +322,8 @@ impl Default for DraftingExtras {
             corner_modes: CornerModes::default(),
             lweight_display: true,
             current_color: 256,
+            current_linetype: "ByLayer".to_string(),
+            current_lineweight: "ByLayer".to_string(),
             explode_mode: true,
         }
     }

@@ -2,11 +2,11 @@
 // is selected (AutoCAD 2024: "If no objects are selected, you can view and
 // change the current properties to be used for all new objects").
 //
-// Only facts this build really stores are modelled: the session `COLOR` token
-// projected as `cad_status.currentProperties.colorAci` and the active layer from
-// the shared layers store. Linetype/lineweight/transparency have no session
-// token in this build, so they are deliberately absent (the palette hint says
-// so) rather than invented as ByLayer values.
+// Only facts this build really stores are modelled: the session `COLOR`,
+// `CELTYPE` and `CELWEIGHT` tokens projected as `cad_status.currentProperties`
+// and the active layer from the shared layers store. Transparency has no
+// session token in this build, so it is deliberately absent (the palette hint
+// says so) rather than invented as ByLayer.
 import type { Translator } from '../i18n.ts';
 import type { LayersState } from '../layers/layers-wire.ts';
 
@@ -48,4 +48,21 @@ export function currentLayerName(state: LayersState | null | undefined): string 
   const current = state.layers.find(row => row.current)?.name;
   if (current) return current;
   return typeof state.active === 'string' ? state.active : '';
+}
+
+/**
+ * Translate a chosen linetype/lineweight value into the typed `SETVAR` command
+ * that writes the session token. Values come from the host's own option list;
+ * a blank or multi-line value is refused locally (no malformed line is sent).
+ */
+export function currentLinetypeCommand(value: string): string | null {
+  const text = value.trim();
+  if (!text || /[\r\n]/.test(text)) return null;
+  return `SETVAR CELTYPE ${text}`;
+}
+
+export function currentLineweightCommand(value: string): string | null {
+  const text = value.trim();
+  if (!text || /[\r\n]/.test(text)) return null;
+  return `SETVAR CELWEIGHT ${text}`;
 }

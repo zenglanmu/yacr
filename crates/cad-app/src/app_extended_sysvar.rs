@@ -54,7 +54,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 17] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 20] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -82,6 +82,12 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 17] = [
     // drawing.
     "EXPLMODE",
     "EXPMODE",
+    // Session current-property tokens read by the Properties palette / Ribbon:
+    // `CECOLOR` uses the existing session COLOR ACI, `CELTYPE`/`CELWEIGHT` are
+    // the session tokens the create funnel stamps on every new entity.
+    "CECOLOR",
+    "CELTYPE",
+    "CELWEIGHT",
 ];
 
 /// What a modelled variable reads as right now.
@@ -118,6 +124,22 @@ pub fn modelled_system_variable(
         "EXPLMODE" | "EXPMODE" => ModelledValue::Value(
             if session.explode_mode() { "1" } else { "0" }.to_string(),
             "integer",
+        ),
+        "CECOLOR" => ModelledValue::Value(
+            match session.drafting_extras.current_color() {
+                256 => "BYLAYER".to_string(),
+                0 => "BYBLOCK".to_string(),
+                aci => aci.to_string(),
+            },
+            "string",
+        ),
+        "CELTYPE" => ModelledValue::Value(
+            session.drafting_extras.current_linetype().to_string(),
+            "string",
+        ),
+        "CELWEIGHT" => ModelledValue::Value(
+            session.drafting_extras.current_lineweight().to_string(),
+            "string",
         ),
         "TEXTSIZE" => match session.tool_parameter(ToolParameter::TextHeight) {
             ToolValue::Number(height) => ModelledValue::Value(height.to_string(), "real"),

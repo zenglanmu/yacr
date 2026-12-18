@@ -482,14 +482,23 @@ impl CadSession {
             .edge_color();
         // The session current-property tokens for the Properties palette's
         // no-selection state; absent without a document.
-        status.current_properties = drawing.as_ref().map(|_| CadCurrentProperties {
-            color_aci: self
-                .core
-                .controller
-                .borrow()
-                .session
-                .drafting_extras
-                .current_color(),
+        status.current_properties = drawing.as_ref().map(|database| {
+            let controller = self.core.controller.borrow();
+            let extras = &controller.session.drafting_extras;
+            let linetype = extras.current_linetype().to_string();
+            let mut linetype_options = vec!["ByLayer".to_string(), "ByBlock".to_string()];
+            for entry in database.linetypes() {
+                if !linetype_options.iter().any(|name| name == &entry.name) {
+                    linetype_options.push(entry.name.clone());
+                }
+            }
+            CadCurrentProperties {
+                color_aci: extras.current_color(),
+                linetype,
+                linetype_options,
+                lineweight: extras.current_lineweight().to_string(),
+                lineweight_options: cad_app::property_value::lineweight_options(),
+            }
         });
         // The document's own UNITS settings, projected once for the readouts.
         // `None` without a document; never a UI-side default.

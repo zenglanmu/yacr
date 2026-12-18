@@ -359,3 +359,62 @@ fn set_session_color(app: &mut Application, session: &mut SessionState, aci: i16
     )
     .unwrap_or_else(|error| panic!("COLOR {aci} must store: {error:?}"));
 }
+
+/// `SETVAR CELTYPE`/`CELWEIGHT` are session creation inputs: the shared create
+/// funnel stamps the resolved linetype/lineweight on every new entity, while the
+/// default `ByLayer` tokens still stage nothing beyond the pre-token path.
+#[test]
+fn current_linetype_and_lineweight_tokens_reach_created_entities() {
+    let (mut app, mut session) = application_with_document();
+    session
+        .drafting_extras
+        .set_current_linetype("ByBlock".to_string());
+    session
+        .drafting_extras
+        .set_current_lineweight("0.35".to_string());
+
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateLine,
+        CommandPayload::Points(vec![point(0.0, 0.0), point(10.0, 0.0)]),
+    )
+    .expect("creation succeeds");
+    let id = EntityId(outcome.objects[0].0);
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let attributes = drawing.entity_render_attributes(id);
+    assert_eq!(
+        attributes.linetype,
+        cad_db::EntityLineType::ByBlock,
+        "the session CELTYPE token is stamped on the new row"
+    );
+    assert_eq!(
+        attributes.lineweight,
+        cad_db::EntityLineWeight::Explicit(0.35),
+        "the session CELWEIGHT token is stamped on the new row"
+    );
+    assert_eq!(
+        attributes.color,
+        cad_db::EntityColor::ByLayer,
+        "the untouched COLOR token stays symbolic ByLayer"
+    );
+
+    session
+        .drafting_extras
+        .set_current_linetype("ByLayer".to_string());
+    session
+        .drafting_extras
+        .set_current_lineweight("ByLayer".to_string());
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateCircle,
+        CommandPayload::Points(vec![point(0.0, 0.0), point(5.0, 0.0)]),
+    )
+    .expect("creation succeeds");
+    let id = EntityId(outcome.objects[0].0);
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let attributes = drawing.entity_render_attributes(id);
+    assert_eq!(attributes.linetype, cad_db::EntityLineType::ByLayer);
+    assert_eq!(attributes.lineweight, cad_db::EntityLineWeight::ByLayer);
+}

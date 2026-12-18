@@ -5352,10 +5352,12 @@
   "layers.filter.used": "All used layers",
   "properties.group.general": "General",
   "properties.current.unknown": "Not reported",
-  "properties.current.hint": "Current settings for new objects: the session colour token (COLOR) and the active layer are host-backed; linetype, lineweight, and transparency have no session token in this build and are not shown.",
+  "properties.current.hint": "Current settings for new objects: layer, color (COLOR), linetype (CELTYPE), and lineweight (CELWEIGHT) are host-backed; transparency has no session token in this build and is not shown.",
   "ribbon.current_color": "Current color",
   "ribbon.current_color.hint": "Change the session current color (COLOR) inherited by new objects",
   "layers.columns.reset": "Restore All Columns to Defaults",
   "layers.filters.title": "Filters",
-  "layers.filters.toggle": "Show or hide the filter list"
+  "layers.filters.toggle": "Show or hide the filter list",
+  "ribbon.current_linetype.hint": "Change the session current linetype (CELTYPE) inherited by new objects",
+  "ribbon.current_lineweight.hint": "Change the session current lineweight (CELWEIGHT) inherited by new objects"
 }

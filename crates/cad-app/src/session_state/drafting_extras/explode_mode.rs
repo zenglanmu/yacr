@@ -420,6 +420,27 @@ impl DraftingExtras {
         Ok(())
     }
 
+    /// The session `CELTYPE` current-linetype token (default `ByLayer`).
+    pub fn current_linetype(&self) -> &str {
+        &self.current_linetype
+    }
+
+    /// Store the canonical `CELTYPE` token (validated against the drawing by
+    /// the `SETVAR` writer).
+    pub fn set_current_linetype(&mut self, value: String) {
+        self.current_linetype = value;
+    }
+
+    /// The session `CELWEIGHT` current-lineweight token (default `ByLayer`).
+    pub fn current_lineweight(&self) -> &str {
+        &self.current_lineweight
+    }
+
+    /// Store the canonical `CELWEIGHT` token (validated by the `SETVAR` writer).
+    pub fn set_current_lineweight(&mut self, value: String) {
+        self.current_lineweight = value;
+    }
+
     /// The stored CHAMFER/FILLET construction modes (session state only).
     ///
     /// See [`CornerModes`] for the exact meaning of each consumed field.

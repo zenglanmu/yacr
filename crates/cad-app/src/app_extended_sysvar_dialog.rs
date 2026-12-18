@@ -163,6 +163,15 @@ impl Application {
         if let Some(enabled) = parsed.explode_mode {
             session.set_explode_mode(enabled);
         }
+        if let Some(aci) = parsed.color_aci {
+            session.drafting_extras.set_current_color(aci)?;
+        }
+        if let Some(linetype) = parsed.linetype {
+            session.drafting_extras.set_current_linetype(linetype);
+        }
+        if let Some(lineweight) = parsed.lineweight {
+            session.drafting_extras.set_current_lineweight(lineweight);
+        }
 
         let mut rows: Vec<Diagnostic> = assignments
             .iter()
@@ -276,6 +285,9 @@ struct ParsedAssignments {
     elev: Option<f64>,
     fs_mode: Option<bool>,
     explode_mode: Option<bool>,
+    color_aci: Option<i16>,
+    linetype: Option<String>,
+    lineweight: Option<String>,
 }
 
 impl ParsedAssignments {
@@ -401,6 +413,49 @@ impl ParsedAssignments {
                         parse_bool(value)
                             .ok_or_else(|| invalid_value(&name, value, "ON, OFF, 1 or 0"))?,
                     )
+                }
+                "CECOLOR" => {
+                    let aci = if value.eq_ignore_ascii_case("BYLAYER") {
+                        256
+                    } else if value.eq_ignore_ascii_case("BYBLOCK") {
+                        0
+                    } else {
+                        value.parse::<i16>().map_err(|_| {
+                            invalid_value(
+                                &name,
+                                value,
+                                "BYLAYER, BYBLOCK or an ACI integer in 0..=256",
+                            )
+                        })?
+                    };
+                    if !(0..=256).contains(&aci) {
+                        return Err(invalid_value(
+                            &name,
+                            value,
+                            "BYLAYER, BYBLOCK or an ACI integer in 0..=256",
+                        ));
+                    }
+                    parsed.color_aci = Some(aci);
+                }
+                "CELTYPE" => {
+                    parsed.linetype = Some(
+                        crate::property_value::canonical_value(drawing, "linetype", value)
+                            .map_err(|error| {
+                                CadError::InvalidInput(format!(
+                                    "sysvdlg.invalid_value: {name}: {error}"
+                                ))
+                            })?,
+                    );
+                }
+                "CELWEIGHT" => {
+                    parsed.lineweight = Some(
+                        crate::property_value::canonical_value(drawing, "lineweight", value)
+                            .map_err(|error| {
+                                CadError::InvalidInput(format!(
+                                    "sysvdlg.invalid_value: {name}: {error}"
+                                ))
+                            })?,
+                    );
                 }
                 _ => unreachable!("the closed set was checked above"),
             }

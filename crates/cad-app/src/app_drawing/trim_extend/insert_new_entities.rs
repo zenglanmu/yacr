@@ -26,7 +26,7 @@ impl Application {
             layer,
             space,
             display,
-            color,
+            style,
             type_key,
             label,
         } = insert;
@@ -92,22 +92,19 @@ impl Application {
 
         let transaction = next_transaction_id();
         // One display state per inserted row: the captured OFFSET state applies to
-        // the first (single) entity, the session colour to every row, and
-        // `None` stages nothing at all.
-        let color_state = color.map(|color| {
-            let mut state = cad_db::EntityDisplayState::default();
-            state.attributes.color = color;
-            state
-        });
+        // the first (single) entity, the session current-property style
+        // (COLOR/CELTYPE/CELWEIGHT) to every row, and `None` stages nothing at all.
         let display_states: Vec<Option<cad_db::EntityDisplayState>> = (0..entities.len())
-            .map(|index| match (&display, &color_state) {
-                (Some(display), Some(color)) if index == 0 => {
+            .map(|index| match (&display, &style) {
+                (Some(display), Some(style)) if index == 0 => {
                     let mut merged = display.clone();
-                    merged.attributes.color = color.attributes.color;
+                    merged.attributes.color = style.attributes.color;
+                    merged.attributes.linetype = style.attributes.linetype.clone();
+                    merged.attributes.lineweight = style.attributes.lineweight;
                     Some(merged)
                 }
                 (Some(display), _) if index == 0 => Some(display.clone()),
-                (_, Some(color)) => Some(color.clone()),
+                (_, Some(style)) => Some(style.clone()),
                 _ => None,
             })
             .collect();

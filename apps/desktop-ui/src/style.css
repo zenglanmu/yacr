@@ -862,10 +862,26 @@ button, input, select { font: inherit; color: inherit; }
 /* AutoCAD's Properties ribbon panel head: swatch + current value + chevron,
    opening the shared ColorChooser portalled to the viewport. Same 26px height
    and tokens as the current-layer combo beside it. */
-.ribbon-color { flex: none; align-self: flex-start; margin: 2px 8px 0 0; }
+/* Current-property stack (Home > Properties): AutoCAD's Properties panel head
+   stacks colour, linetype and lineweight controls; three 20px rows fit the
+   fixed ribbon body next to the panel title. */
+.ribbon-props { flex: none; align-self: flex-start; margin: 2px 8px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.ribbon-props__row { position: relative; display: flex; }
+.ribbon-props .ribbon-color__trigger,
+.ribbon-props__select { width: 132px; height: 20px; font-size: 10.5px; }
+.ribbon-props__select {
+  padding: 0 3px;
+  background: var(--field); color: var(--text);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+.ribbon-props__select:hover { border-color: var(--text-muted); }
+.ribbon-props__select:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.ribbon-color { flex: none; align-self: flex-start; margin: 0; }
 .ribbon-color__trigger {
-  display: inline-flex; align-items: center; gap: 5px;
-  width: 132px; height: 26px; padding: 0 6px;
+  display: inline-flex; align-items: center; gap: 4px;
+  width: 132px; height: 20px; padding: 0 4px;
   background: var(--field); color: var(--text);
   border: 1px solid var(--line-soft); border-radius: var(--radius);
   font-family: var(--font-ui); font-size: 11px; cursor: pointer;

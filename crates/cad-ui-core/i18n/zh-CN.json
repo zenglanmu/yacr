@@ -5352,10 +5352,12 @@
   "layers.filter.used": "已使用的图层",
   "properties.group.general": "常规",
   "properties.current.unknown": "未报告",
-  "properties.current.hint": "新对象的当前设置：本构建仅保存会话颜色令牌（COLOR）与当前图层；线型、线宽与透明度尚无会话令牌，因此不显示。",
+  "properties.current.hint": "新对象的当前设置：当前图层、颜色（COLOR）、线型（CELTYPE）与线宽（CELWEIGHT）均由宿主保存；透明度尚无会话令牌，因此不显示。",
   "ribbon.current_color": "当前颜色",
   "ribbon.current_color.hint": "更改新对象继承的会话当前颜色（COLOR）",
   "layers.columns.reset": "恢复所有默认列",
   "layers.filters.title": "过滤器",
-  "layers.filters.toggle": "显示或隐藏过滤器列表"
+  "layers.filters.toggle": "显示或隐藏过滤器列表",
+  "ribbon.current_linetype.hint": "更改新对象继承的会话当前线型（CELTYPE）",
+  "ribbon.current_lineweight.hint": "更改新对象继承的会话当前线宽（CELWEIGHT）"
 }

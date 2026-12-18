@@ -205,4 +205,12 @@ export interface CadPopup {
 export interface CadCurrentProperties {
   /** `0` = ByBlock, `1..=255` = ACI palette, `256` = ByLayer. */
   readonly colorAci: number;
+  /** The session CELTYPE token (`ByLayer`, `ByBlock`, or a linetype name). */
+  readonly linetype?: string;
+  /** Every linetype value the host accepts for CELTYPE (symbols + table). */
+  readonly linetypeOptions?: readonly string[];
+  /** The session CELWEIGHT token (symbol or canonical millimetre string). */
+  readonly lineweight?: string;
+  /** Every lineweight value the host accepts for CELWEIGHT. */
+  readonly lineweightOptions?: readonly string[];
 }

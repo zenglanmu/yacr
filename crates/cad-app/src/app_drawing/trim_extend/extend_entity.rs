@@ -192,13 +192,14 @@ impl Application {
         label: &str,
     ) -> CadResult<CommandOutcome> {
         let geometry = Self::elevate_new_geometry(geometry, session.drafting_extras.elev())?;
+        let style = self.current_create_style(session, command)?;
         self.commit_new_entity_in(
             command,
             geometry,
             session.active_layer,
             SpaceId::Model,
             None,
-            new_entity_color(session)?,
+            style,
             label,
         )
     }
@@ -221,6 +222,7 @@ impl Application {
         label: &str,
     ) -> CadResult<CommandOutcome> {
         let geometry = Self::elevate_new_geometry(geometry, session.drafting_extras.elev())?;
+        let style = self.current_create_style(session, command)?;
         self.insert_new_entities(
             command,
             vec![geometry],
@@ -228,7 +230,7 @@ impl Application {
                 layer: session.active_layer,
                 space: SpaceId::Model,
                 display: None,
-                color: new_entity_color(session)?,
+                style,
                 type_key: Some(type_key),
                 label,
             },
@@ -252,13 +254,14 @@ impl Application {
         label: &str,
     ) -> CadResult<CommandOutcome> {
         let geometries = Self::elevate_new_geometries(geometries, session.drafting_extras.elev())?;
+        let style = self.current_create_style(session, command)?;
         self.commit_new_entities_in(
             command,
             geometries,
             session.active_layer,
             SpaceId::Model,
             None,
-            new_entity_color(session)?,
+            style,
             label,
         )
     }
@@ -297,7 +300,7 @@ impl Application {
                 layer,
                 space,
                 display,
-                color: None,
+                style: None,
                 type_key,
                 label,
             },
@@ -318,10 +321,27 @@ impl Application {
         layer: LayerId,
         space: SpaceId,
         display: Option<cad_db::EntityDisplayState>,
-        color: Option<cad_db::EntityColor>,
+        style: Option<cad_db::EntityDisplayState>,
         label: &str,
     ) -> CadResult<CommandOutcome> {
-        self.commit_new_entities_in(command, vec![geometry], layer, space, display, color, label)
+        self.commit_new_entities_in(command, vec![geometry], layer, space, display, style, label)
+    }
+
+    /// The session current-property style (`COLOR`/`CELTYPE`/`CELWEIGHT`)
+    /// resolved against the command document's own linetype table.
+    fn current_create_style(
+        &self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<Option<cad_db::EntityDisplayState>> {
+        let document = self
+            .workspace
+            .documents
+            .get(&command.document)
+            .ok_or_else(|| {
+                CadError::InvalidInput(format!("document {} is not open", command.document.0))
+            })?;
+        new_entity_style(document.drawing.as_ref(), session)
     }
 
     /// Insert a batch of new entities into `layer`/`space` in one transaction.
@@ -345,7 +365,7 @@ impl Application {
         layer: LayerId,
         space: SpaceId,
         display: Option<cad_db::EntityDisplayState>,
-        color: Option<cad_db::EntityColor>,
+        style: Option<cad_db::EntityDisplayState>,
         label: &str,
     ) -> CadResult<CommandOutcome> {
         self.insert_new_entities(
@@ -355,7 +375,7 @@ impl Application {
                 layer,
                 space,
                 display,
-                color,
+                style,
                 type_key: None,
                 label,
             },

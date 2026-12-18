@@ -43,6 +43,8 @@ import {
   currentColorLabel,
   currentColorValue,
   currentLayerName,
+  currentLinetypeCommand,
+  currentLineweightCommand,
 } from '../properties/current-properties.ts';
 import { EMPTY_ENTRY, RowEditor } from './PropertiesRowEditor.tsx';
 import type { EditEntry } from './PropertiesRowEditor.tsx';
@@ -52,6 +54,7 @@ import { propertiesView } from '../properties/properties-view.ts';
 import { quickPropertiesView } from '../properties/quick-properties.ts';
 import type { PropertyRowView } from '../properties/properties-view.ts';
 import type { CadSelectionRow } from '../cad/cad-status.ts';
+import type { CadCurrentProperties } from '../cad/cad-status-types.ts';
 import {
   PROPERTY_ERRORS,
   propertyCommit,
@@ -275,10 +278,14 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   // The strip names the current selection without inventing a type: the view
   // already chose the host's `type` row, the multi count, or `null` for empty.
   const contextLabel = view.contextLabel ?? view.countLabel ?? t('properties.empty');
-  const currentProps = shell.status?.currentProperties ?? null;
+  const currentProps = (shell.status?.currentProperties ?? null) as CadCurrentProperties | null;
   const currentColorAci = currentProps?.colorAci ?? null;
   const currentLayer = currentLayerName(layersState);
   const currentLayerOptions = layersState.layers.map(layer => layer.name);
+  const currentLinetype = currentProps?.linetype;
+  const currentLinetypeOptions = currentProps?.linetypeOptions ?? [];
+  const currentLineweight = currentProps?.lineweight;
+  const currentLineweightOptions = currentProps?.lineweightOptions ?? [];
   const currentGeneralOpen = !collapsed.general;
 
   return (
@@ -390,6 +397,46 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                         >
                           <span className="properties__readonly">{currentColorLabel(t, currentColorAci)}</span>
                         </ColorField>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof currentLinetype === 'string' && currentLinetypeOptions.length > 0 ? (
+                    <div className="properties__row is-editable">
+                      <dt><label htmlFor="properties-current-linetype">{t('properties.row.linetype')}</label></dt>
+                      <dd>
+                        <select
+                          id="properties-current-linetype"
+                          className="properties__select"
+                          value={currentLinetype}
+                          onChange={event => {
+                            const command = currentLinetypeCommand(event.target.value);
+                            if (command !== null) void shell.submitCommand(command);
+                          }}
+                        >
+                          {currentLinetypeOptions.map(option => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof currentLineweight === 'string' && currentLineweightOptions.length > 0 ? (
+                    <div className="properties__row is-editable">
+                      <dt><label htmlFor="properties-current-lineweight">{t('properties.row.lineweight')}</label></dt>
+                      <dd>
+                        <select
+                          id="properties-current-lineweight"
+                          className="properties__select"
+                          value={currentLineweight}
+                          onChange={event => {
+                            const command = currentLineweightCommand(event.target.value);
+                            if (command !== null) void shell.submitCommand(command);
+                          }}
+                        >
+                          {currentLineweightOptions.map(option => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
                       </dd>
                     </div>
                   ) : null}

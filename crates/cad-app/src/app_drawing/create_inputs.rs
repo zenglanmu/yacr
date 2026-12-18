@@ -20,10 +20,10 @@ pub(crate) struct NewEntityInsert<'a> {
     /// A captured display state (render attributes + dynamic-visibility
     /// membership); only the single-entity OFFSET path captures one.
     pub(super) display: Option<cad_db::EntityDisplayState>,
-    /// The session `COLOR` colour stamped on the inserted rows; `None` stages no
-    /// display state at all, which is exactly the pre-`COLOR` behaviour (the
-    /// entity keeps the symbolic `ByLayer` default).
-    pub(super) color: Option<cad_db::EntityColor>,
+    /// The session current-property display state (COLOR/CELTYPE/CELWEIGHT)
+    /// stamped on the inserted rows; `None` stages no display state at all,
+    /// which is exactly the pre-token behaviour.
+    pub(super) style: Option<cad_db::EntityDisplayState>,
     /// The stored `type_key` override; `None` = [`class_name`].
     pub(super) type_key: Option<&'a str>,
     /// The transaction / undo label (also used in refusal messages).
@@ -58,4 +58,71 @@ pub(super) fn new_entity_color(session: &SessionState) -> CadResult<Option<cad_d
                 ))
             }),
     }
+}
+
+/// The full session current-property display state for one newly created
+/// entity: the session `COLOR` token plus `CELTYPE`/`CELWEIGHT` resolved against
+/// the drawing's own tables through the shared property grammar.
+///
+/// `None` means every token is its default `ByLayer`: no display state is
+/// staged, byte-identical to the pre-token create path. Any non-default token
+/// produces one state carrying all three attributes, so a created entity gets
+/// exactly what the Properties palette/Ribbon shows as current.
+pub(super) fn new_entity_style(
+    drawing: &cad_db::DrawingDatabase,
+    session: &SessionState,
+) -> CadResult<Option<cad_db::EntityDisplayState>> {
+    let mut state = cad_db::EntityDisplayState::default();
+    let mut any = false;
+    if let Some(color) = new_entity_color(session)? {
+        state.attributes.color = color;
+        any = true;
+    }
+    match crate::property_value::parse(
+        drawing,
+        "linetype",
+        session.drafting_extras.current_linetype(),
+    )? {
+        crate::property_value::PropertyValue::Linetype(
+            crate::property_value::LinetypeTarget::ByLayer,
+        ) => {}
+        crate::property_value::PropertyValue::Linetype(
+            crate::property_value::LinetypeTarget::ByBlock,
+        ) => {
+            state.attributes.linetype = cad_db::EntityLineType::ByBlock;
+            any = true;
+        }
+        crate::property_value::PropertyValue::Linetype(
+            crate::property_value::LinetypeTarget::Named { name, pattern },
+        ) => {
+            state.attributes.linetype = cad_db::EntityLineType::Explicit {
+                name,
+                pattern,
+                scale: 1.0,
+            };
+            any = true;
+        }
+        _ => {
+            return Err(CadError::Invariant(
+                "linetype.current: session CELTYPE did not resolve to a linetype".into(),
+            ))
+        }
+    }
+    match crate::property_value::parse(
+        drawing,
+        "lineweight",
+        session.drafting_extras.current_lineweight(),
+    )? {
+        crate::property_value::PropertyValue::Lineweight(cad_db::EntityLineWeight::ByLayer) => {}
+        crate::property_value::PropertyValue::Lineweight(weight) => {
+            state.attributes.lineweight = weight;
+            any = true;
+        }
+        _ => {
+            return Err(CadError::Invariant(
+                "lineweight.current: session CELWEIGHT did not resolve to a lineweight".into(),
+            ))
+        }
+    }
+    Ok(any.then_some(state))
 }

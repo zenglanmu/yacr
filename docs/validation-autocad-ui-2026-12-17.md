@@ -2981,3 +2981,64 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
   默认展开 150px 面板会使 640px 默认宽下的图层表出现横向滚动（官方同样如此，可收起或拉宽）；
   许可 AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体
   运行时 **NOT VERIFIED**。
+
+## 69. 第六十七轮（2026-12-18）：会话当前线型/线宽令牌（CELTYPE/CELWEIGHT）与 Ribbon/属性框控件
+
+- **官方依据**：AutoCAD 2024 Help《About Object Properties Tools》Ribbon Properties 面板与无选择态
+  当前属性；官方 350×582 Properties 面板截图（No selection 态 General 组）与 Ribbon 截图
+  （Properties 面板三行下拉：颜色、线型、线宽）。
+- **宿主会话令牌（Rust）**：
+  - `DraftingExtras` 新增 `current_linetype`（`CELTYPE`，默认 `ByLayer`）与
+    `current_lineweight`（`CELWEIGHT`，默认 `ByLayer`）及访问/设置方法；
+    `current_color`（`CECOLOR` 别名走既有 `COLOR` 命令）保持原域。
+  - `SETVAR` 闭集（cad-ui-core `MODELLED_VARIABLES` / cad-app `MODELLED_SYSTEM_VARIABLES`
+    17→20 项）加入 `CECOLOR`、`CELTYPE`、`CELWEIGHT`：`CECOLOR` 路由既有 `COLOR` 命令；
+    `CELTYPE`/`CELWEIGHT` 通过 `property_value::canonical_value` 对当前图纸的线型表与规范线宽表
+    校验并规范化（拒绝 `property.unknown_linetype`/`property.invalid_value`），Viewer 模式按
+    `setvar.viewer_write` 拒绝，不写图形/不产生 revision/undo。
+  - `SYSVDLG` 保存/恢复与批量 APPLY 同步支持这三个会话令牌（`app_extended_sysvar_dialog.rs`），
+    修复全量 `cad-ui-core` 测试里的 closed-set unreachable 分支。
+  - **创建漏斗**：`create_inputs.rs` 新增 `new_entity_style(drawing, session)`，按 `COLOR` +
+    `CELTYPE`（解析为 `EntityLineType::Explicit/ByBlock/ByLayer`）+ `CELWEIGHT`（显式/Default/
+    符号）构造 `EntityDisplayState`；全默认时仍返回 `None`（不 stage，旧行为不变）。`NewEntityInsert`
+    的 `color` 改为 `style: Option<EntityDisplayState>`，模型与布局创建、typed/batch 与 OFFSET
+    合并路径统一走它（OFFSET 首实体保留源状态并覆盖这三项当前属性；ADDSELECTED 复制路径仍传
+    `style: None`）。
+  - `cad_status.currentProperties` 增加：`linetype`、`linetypeOptions`（`ByLayer`/`ByBlock` +
+    图纸线型表名，去重）、`lineweight`、`lineweightOptions`（共享
+    `property_value::lineweight_options()` 27 项）。前端 `CadCurrentProperties` 与
+    `parseCadStatus` 对新增字段做可选严格校验（旧宿主缺省容忍）。
+  - Rust 测试：`utility_arguments.rs` 新增 SETVAR CECOLOR/CELTYPE/CELWEIGHT 读写/校验/Viewer
+    拒绝/无 revision 断言；`create_color.rs` 新增当前线型/线宽实际落到新建 LINE/CIRCLE 属性及
+    ByLayer 复位测试。
+- **前端 Properties 面板与 Ribbon Properties 面板**：
+  - `current-properties.ts` 新增 `currentLinetypeCommand` / `currentLineweightCommand`
+    （`SETVAR CELTYPE <value>` / `SETVAR CELWEIGHT <value>`，空/多行本地拒绝）。
+  - 属性框无选择 “常规” 分组新增 **线型** 与 **线宽** 行：选项完全来自宿主
+    `linetypeOptions`/`lineweightOptions`，select 变更经 `shell.submitCommand` 发送
+    `SETVAR`；提示文案更新为仅透明度无会话令牌不显示。
+  - `RibbonCurrentColor.tsx` 扩展为三行堆叠（`.ribbon-props`）：颜色触发（共享 ColorChooser）
+    + 线型 select + 线宽 select，各 132×20px 与官方 Properties 面板三行下拉同构，仍在固定
+    92px Ribbon 带内；单测与 README 级契约更新。
+  - 中英新增 `ribbon.current_linetype.hint` / `ribbon.current_lineweight.hint`，更新
+    `properties.current.hint`（共 **5361 keys**）。
+- **验证**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2850 passed / 0 failed**
+  - `cargo test -p cad-ui-core --lib --locked` → **1137 passed / 1 ignored**
+  - `cargo test -p cad-app --lib create_color --locked` → **9 passed / 0 failed**（含新用例）
+  - `cargo test -p cad-app --lib current_linetype_and_lineweight_tokens --locked` → **1 passed**
+  - `cargo check --workspace --all-targets --locked` → exit 0；`cargo fmt --all -- --check` → exit 0
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5361 keys**）/ `check-file-size.py`（5742 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过
+  - 聚焦截图 `r67-props-tokens-{dark,light}.png`（`example01.dxf`，本地不提交）读回：
+    - 初始：`{colorAci:256, linetype:"ByLayer", lineweight:"ByLayer", linetypeOptionCount:21, lineweightOptionCount:27}`，Ribbon 2 个 select 值 `["ByLayer","ByLayer"]`，属性框两行同值；
+    - 通过 Ribbon 线宽下拉选 `0.35`：宿主 `lineweight="0.35"`；
+    - 通过属性框线型下拉选 `Continuous`：宿主 `linetype="Continuous"`，Ribbon select 同步为 `["Continuous","0.35"]`，属性框同步 `Continuous / 0.35`。
+- 边界：透明度仍无会话令牌，提示明确说明且不显示伪控件；`CELTYPE` 仅接受当前图纸线型表已存在名字或
+  符号（无现成名可在键入式 `LINETYPE CREATE` 后选择，面板下拉按当前宿主选项实时投影）；许可
+  AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体运行时
+  **NOT VERIFIED**。

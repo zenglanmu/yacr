@@ -15,7 +15,7 @@
 
 use super::*;
 
-use super::create_inputs::new_entity_color;
+use super::create_inputs::new_entity_style;
 
 impl Application {
     /// Insert exactly one new entity into paper `layout` in one transaction /
@@ -35,7 +35,6 @@ impl Application {
         label: &str,
     ) -> CadResult<CommandOutcome> {
         let geometry = Self::elevate_new_geometry(geometry, session.drafting_extras.elev())?;
-        let color = new_entity_color(session)?;
         let document_id = command.document;
         let document = self
             .workspace
@@ -78,11 +77,7 @@ impl Application {
             geometry,
             draw_order: base_order,
         };
-        let display_state = color.map(|color| {
-            let mut state = cad_db::EntityDisplayState::default();
-            state.attributes.color = color;
-            state
-        });
+        let display_state = new_entity_style(drawing, session)?;
         let transaction = next_transaction_id();
         let change_set = {
             let mut staged = drawing.begin_drawing_transaction(label, transaction)?;

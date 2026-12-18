@@ -116,6 +116,65 @@ fn setvar_writes_route_through_the_existing_variable_handlers() {
 }
 
 #[test]
+fn setvar_current_property_tokens_validate_against_the_drawing_and_project() {
+    let session = fresh_session();
+    let before = drawing(&session).revision();
+    session
+        .command("SETVAR CECOLOR 3")
+        .expect("CECOLOR routes through the existing COLOR command");
+    session
+        .command("SETVAR CELTYPE BYBLOCK")
+        .expect("CELTYPE BYBLOCK is valid without a linetype table entry");
+    session
+        .command("SETVAR CELWEIGHT 0.35")
+        .expect("CELWEIGHT accepts a canonical millimetre value");
+    assert_eq!(
+        drawing(&session).revision(),
+        before,
+        "session current-property tokens never write the drawing"
+    );
+    let status = session.snapshot(None, None, 0);
+    let properties = status.current_properties.expect("document projection");
+    assert_eq!(properties.color_aci, 3);
+    assert_eq!(properties.linetype, "ByBlock");
+    assert_eq!(properties.lineweight, "0.35");
+    assert!(properties
+        .linetype_options
+        .iter()
+        .any(|name| name == "ByLayer"));
+    assert!(properties
+        .linetype_options
+        .iter()
+        .any(|name| name == "ByBlock"));
+    assert!(properties
+        .lineweight_options
+        .iter()
+        .any(|value| value == "0.35"));
+
+    let error = session.command("SETVAR CELTYPE NOPE").unwrap_err();
+    assert!(error.contains("property.unknown_linetype"), "{error}");
+    let error = session.command("SETVAR CELWEIGHT 0.37").unwrap_err();
+    assert!(error.contains("property.invalid_value"), "{error}");
+    assert_eq!(
+        session
+            .snapshot(None, None, 0)
+            .current_properties
+            .unwrap()
+            .linetype,
+        "ByBlock"
+    );
+
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .set_mode(cad_app::AppMode::Viewer)
+        .expect("switch to Viewer");
+    let refused = session.command("SETVAR CELTYPE BYLAYER").unwrap_err();
+    assert!(refused.contains("setvar.viewer_write"), "{refused}");
+}
+
+#[test]
 fn setvar_refuses_a_bad_value_or_variable_by_name() {
     let session = fresh_session();
     let before = drawing(&session).revision();

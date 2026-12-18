@@ -131,6 +131,29 @@ pub fn is_supported_key(key: &str) -> bool {
     SUPPORTED_KEYS.contains(&key)
 }
 
+/// Canonicalize one `(key, value)` pair against `database` using the same
+/// grammar the property write path owns, or return its refusal unchanged.
+///
+/// Used by the session `SETVAR CELTYPE` / `CELWEIGHT` writers: they validate
+/// and normalize through this one parser instead of duplicating the linetype
+/// table lookup or the lineweight list.
+pub fn canonical_value(database: &DrawingDatabase, key: &str, value: &str) -> CadResult<String> {
+    match parse(database, key, value)? {
+        PropertyValue::Layer(id) => database
+            .layer(id)
+            .map(|layer| layer.name.clone())
+            .ok_or_else(|| CadError::Invariant("property.layer_missing".into())),
+        PropertyValue::Color(color) => Ok(color_value(color)),
+        PropertyValue::Linetype(target) => Ok(match target {
+            LinetypeTarget::ByLayer => "ByLayer".to_string(),
+            LinetypeTarget::ByBlock => "ByBlock".to_string(),
+            LinetypeTarget::Named { name, .. } => name,
+        }),
+        PropertyValue::Lineweight(weight) => Ok(lineweight_value(weight)),
+        PropertyValue::Transparency(transparency) => Ok(transparency_value(transparency)),
+    }
+}
+
 /// Whether the write path accepts `value` for `key` against `database`.
 ///
 /// This is the parser's own verdict, exposed for the read side: a row may

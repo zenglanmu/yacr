@@ -10,6 +10,8 @@ import {
   currentColorLabel,
   currentColorValue,
   currentLayerName,
+  currentLinetypeCommand,
+  currentLineweightCommand,
 } from '../src/properties/current-properties.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -30,7 +32,23 @@ test('the additive currentProperties block is validated when present and tolerat
   assert.equal(parseCadStatus({ ...baseStatus }).currentProperties, undefined);
   const parsed = parseCadStatus({ ...baseStatus, currentProperties: { colorAci: 256 } });
   assert.equal(parsed.currentProperties?.colorAci, 256);
-  for (const bad of [{ colorAci: -1 }, { colorAci: 257 }, { colorAci: 1.5 }, { colorAci: '3' }, {}]) {
+  const full = parseCadStatus({
+    ...baseStatus,
+    currentProperties: {
+      colorAci: 1,
+      linetype: 'DASHED',
+      linetypeOptions: ['ByLayer', 'DASHED'],
+      lineweight: '0.35',
+      lineweightOptions: ['ByLayer', '0.35'],
+    },
+  });
+  assert.equal(full.currentProperties?.linetype, 'DASHED');
+  assert.deepEqual(full.currentProperties?.lineweightOptions, ['ByLayer', '0.35']);
+  for (const bad of [
+    { colorAci: -1 }, { colorAci: 257 }, { colorAci: 1.5 }, { colorAci: '3' }, {},
+    { colorAci: 1, linetype: 3 }, { colorAci: 1, linetypeOptions: [1] },
+    { colorAci: 1, lineweight: null }, { colorAci: 1, lineweightOptions: 'ByLayer' },
+  ]) {
     assert.throws(
       () => parseCadStatus({ ...baseStatus, currentProperties: bad }),
       /CAD_STATUS_INVALID/,
@@ -53,6 +71,13 @@ test('color/layer helpers are honest about the session token and the active laye
   for (const refused of ['aci:257', 'aci:-1', 'aci:1.5', '#ff0000', 'RED', '', 'aci:1000']) {
     assert.equal(currentColorCommand(refused), null, refused);
   }
+  assert.equal(currentLinetypeCommand('DASHED'), 'SETVAR CELTYPE DASHED');
+  assert.equal(currentLinetypeCommand('Long Dash'), 'SETVAR CELTYPE Long Dash');
+  assert.equal(currentLinetypeCommand(''), null);
+  assert.equal(currentLinetypeCommand('DASHED\nX'), null);
+  assert.equal(currentLineweightCommand('0.35'), 'SETVAR CELWEIGHT 0.35');
+  assert.equal(currentLineweightCommand('ByLayer'), 'SETVAR CELWEIGHT ByLayer');
+  assert.equal(currentLineweightCommand('  '), null);
   const state = {
     phase: 'ready', active: 'WALLS', overridden: 0, busy: false, error: null,
     layers: [
@@ -74,6 +99,10 @@ test('the palette renders the no-selection section from real host status and lay
   assert.ok(source.includes('currentColorCommand(picked)'));
   assert.ok(source.includes("shell.submitCommand(command)"));
   assert.ok(source.includes('layersStore.setActive(name)'));
+  assert.ok(source.includes('currentLinetypeCommand(event.target.value)'));
+  assert.ok(source.includes('currentLineweightCommand(event.target.value)'));
+  assert.ok(source.includes('id="properties-current-linetype"'));
+  assert.ok(source.includes('id="properties-current-lineweight"'));
   assert.ok(source.includes("t('properties.current.hint')"));
   for (const [locale, key] of [[zh, 'properties.current.hint'], [en, 'properties.current.hint'], [zh, 'properties.group.general'], [en, 'properties.group.general']]) {
     assert.equal(typeof locale[key], 'string', key);

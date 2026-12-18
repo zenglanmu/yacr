@@ -743,6 +743,15 @@ export function parseCadStatus(value: unknown): CadStatus {
       || (current.colorAci as number) < 0 || (current.colorAci as number) > 256) {
       throw Error('CAD_STATUS_INVALID');
     }
+    const optionalString = (field: string): boolean =>
+      current[field] === undefined || (typeof current[field] === 'string');
+    const optionalStringList = (field: string): boolean =>
+      current[field] === undefined
+      || (Array.isArray(current[field]) && (current[field] as unknown[]).every(entry => typeof entry === 'string'));
+    if (!optionalString('linetype') || !optionalStringList('linetypeOptions')
+      || !optionalString('lineweight') || !optionalStringList('lineweightOptions')) {
+      throw Error('CAD_STATUS_INVALID');
+    }
   }
   if (status.ucsNamed !== undefined
     && (!Array.isArray(status.ucsNamed) || !status.ucsNamed.every(isNamedUcs))) {
