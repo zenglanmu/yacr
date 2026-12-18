@@ -60,6 +60,11 @@ export const OPTIONS_KEYS = Object.freeze({
   apply: 'dialog.options.apply',
   ok: 'dialog.options.ok',
   cancel: 'dialog.options.cancel',
+  help: 'dialog.options.help',
+  helpPending: 'dialog.options.help_pending',
+  currentProfile: 'dialog.options.current_profile',
+  currentDrawing: 'dialog.options.current_drawing',
+  profileUnmodelled: 'dialog.options.profile_unmodelled',
   close: 'dialog.options.close',
   retry: 'dialog.options.retry',
   loading: 'dialog.options.loading',
@@ -79,6 +84,14 @@ export interface OptionTab {
   readonly labelKey: string;
   readonly icon: string;
   /**
+   * An unmodelled official tab: it owns no settings field and renders the
+   * pending panel naming the official groups this build does not model.
+   *
+   * Without this flag [`optionsTabs`] would drop the tab for owning no field,
+   * which would hide the pending boundary instead of stating it.
+   */
+  readonly pending?: boolean;
+  /**
    * The tab draws its own content instead of the staged settings list.
    *
    * `plugins` is the one such tab: its rows are not `cad_settings` keys, its
@@ -90,23 +103,53 @@ export interface OptionTab {
 }
 
 /**
- * The tab rail, AutoCAD order. `fields` are resolved from [`OPTIONS_FIELDS`] so
- * a control cannot appear in two places; see [`optionsTabs`] for the filtered
- * list the dialog actually renders (empty tabs are dropped, except the
+ * The tab bar, official 2024 order, followed by this build's Plugins extension.
+ * `fields` are resolved from [`OPTIONS_FIELDS`] so a control cannot appear in
+ * two places; see [`optionsTabs`] for the filtered list the dialog actually
+ * renders (empty tabs are dropped, except the pending shells and the
  * self-rendered Plugins tab).
  *
- * Plugins sits last, after the settings tabs: it is the only tab whose changes
- * are not staged and restart-gated, so it must not read as one more settings
- * page.
+ * Plugins sits last, after the official settings tabs: it is the only tab whose
+ * changes are not staged and restart-gated, so it must not read as one more
+ * settings page. `system`, `modeling3d` and `profiles` are unmodelled shells;
+ * `files` keeps the fonts rows and shows the pending statement for the rest of
+ * its official groups.
  */
 export const OPTIONS_TABS: readonly OptionTab[] = Object.freeze<OptionTab[]>([
-  { id: 'display', labelKey: 'options.tab.display', icon: 'grid' },
-  { id: 'drafting', labelKey: 'options.tab.drafting', icon: 'snap' },
-  { id: 'plot', labelKey: 'options.tab.plot', icon: 'printer' },
   { id: 'files', labelKey: 'options.tab.files', icon: 'open' },
+  { id: 'display', labelKey: 'options.tab.display', icon: 'grid' },
+  { id: 'openSave', labelKey: 'options.tab.openSave', icon: 'save' },
+  { id: 'plot', labelKey: 'options.tab.plot', icon: 'printer' },
+  { id: 'system', labelKey: 'options.tab.system', icon: 'settings', pending: true },
   { id: 'user', labelKey: 'options.tab.user', icon: 'language' },
+  { id: 'drafting', labelKey: 'options.tab.drafting', icon: 'snap' },
+  { id: 'modeling3d', labelKey: 'options.tab.modeling3d', icon: 'view', pending: true },
+  { id: 'selection', labelKey: 'options.tab.selection', icon: 'select' },
+  { id: 'profiles', labelKey: 'options.tab.profiles', icon: 'properties', pending: true },
   { id: 'plugins', labelKey: 'options.tab.plugins', icon: 'settings', selfRendered: true },
 ]);
+
+/**
+ * Old or alternate page ids a shell entry may still hand to
+ * [`requestOptionsTab`]. The dialog resolves them before selecting a tab; an
+ * id outside this table and the tab list falls back to the first tab.
+ *
+ * `drafting` and `files` keep their ids (the tabs still exist), so they need no
+ * alias: `drafting` now means the official Drafting page and `files` the
+ * official Files page. The three aliases below cover semantic entries that no
+ * longer name a single tab (`Units & Files` was split across `user` and
+ * `openSave`).
+ */
+export const OPTIONS_TAB_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  'drafting-selection': 'drafting',
+  draftingSelection: 'drafting',
+  'open-and-save': 'openSave',
+  openAndSave: 'openSave',
+  'units-files': 'user',
+  unitsFiles: 'user',
+  units: 'user',
+  modeling: 'modeling3d',
+});
 
 /**
  * The complete control table.
@@ -199,8 +242,10 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     helpKey: 'options.help.snapEnabled',
   },
   {
+    // Selection preview: official Selection > Preview. It stays with the
+    // selection rows instead of the drafting page.
     id: 'hoverPreview',
-    tab: 'drafting',
+    tab: 'selection',
     kind: 'bool',
     wire: 'hoverPreview',
     key: 'hoverPreview',
@@ -230,8 +275,9 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     helpKey: 'options.help.snapSpacing',
   },
   {
+    // Official Selection > Pickbox Size.
     id: 'pickboxSize',
-    tab: 'drafting',
+    tab: 'selection',
     kind: 'number',
     wire: 'pickboxSize',
     key: 'pickboxSize',
@@ -242,8 +288,12 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     helpKey: 'options.help.pickboxSize',
   },
   {
+    // Aperture box of the selecting cursor. The official Drafting page also
+    // lists "Aperture Size"; this build keeps the aperture with the other
+    // selection rows (pickbox / preview / drag) so the Selection page carries
+    // the complete pointer feedback.
     id: 'apertureSize',
-    tab: 'drafting',
+    tab: 'selection',
     kind: 'number',
     wire: 'apertureSize',
     key: 'apertureSize',
@@ -257,9 +307,10 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     // The 2D input scheme: when on, a primary-button drag pans instead of
     // box-selecting. The `cad_settings` field, the `cad_set_setting` key and the
     // persisted leaf are the same camelCase `leftDragPans`, and the host
-    // re-validates every write.
+    // re-validates every write. It changes what dragging in the drawing area
+    // does to a selection window, so it belongs with the Selection rows.
     id: 'leftDragPans',
-    tab: 'drafting',
+    tab: 'selection',
     kind: 'bool',
     wire: 'leftDragPans',
     key: 'leftDragPans',
@@ -279,6 +330,10 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     // (`25.0..=200.0`, no integer requirement), so a hand-edited `60.5` is a
     // legal host value. The integer editor would seed it as "not reported" and
     // make the real setting uneditable; the decimal editor seeds and writes it.
+    //
+    // The official 3D Modeling page is an unmodelled shell in this build, so
+    // the orbit and two-finger rows stay on Drafting rather than being placed
+    // beside controls the host does not model.
     id: 'orbitSensitivity',
     tab: 'drafting',
     kind: 'real',
@@ -353,7 +408,7 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     // Container before payload: the DXF row precedes the ACIS row, matching how
     // a saved file nests them (a DXF wraps whatever 3DSOLID payload it holds).
     id: 'dxfVersion',
-    tab: 'plot',
+    tab: 'openSave',
     kind: 'select',
     wire: 'dxfVersion',
     key: 'dxfVersion',
@@ -367,7 +422,7 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     // DXF row above: it changes only the encoding of the payload the next save
     // writes, never which solids are exportable and never the open drawing.
     id: 'acisVersion',
-    tab: 'plot',
+    tab: 'openSave',
     kind: 'select',
     wire: 'acisVersion',
     key: 'acisVersion',
@@ -454,4 +509,3 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
 export const FIELD_BY_ID = new Map<string, OptionField>(OPTIONS_FIELDS.map(field => [field.id, field]));
 
 export const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
-

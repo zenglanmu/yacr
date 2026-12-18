@@ -1,4 +1,5 @@
-// AutoCAD Page Setup dialog (bare PAGESETUP).
+// AutoCAD Page Setup dialog (the Manager's `Modify...` form; also the surface
+// a host/test opens for one layout).
 //
 // Lists the drawing's paper layouts and edits the layout's stored page setup
 // (paper name, width/height, scale and rotation). Apply dispatches the existing
@@ -26,21 +27,29 @@ import './page-setup.css';
 
 export interface PageSetupDialogProps {
   readonly onClose: () => void;
+  /** The Manager's selected layout; ignored when it is not a real layout row. */
+  readonly initialLayout?: string | null;
 }
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
-export function PageSetupDialog({ onClose }: PageSetupDialogProps) {
+export function PageSetupDialog({ onClose, initialLayout = null }: PageSetupDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
   const layouts = useMemo(() => pageSetupLayouts(shell.status), [shell.status?.layouts]);
-  const [selected, setSelected] = useState<string | null>(() => initialPageSetupLayout(shell.status));
+  const [selected, setSelected] = useState<string | null>(() => (
+    typeof initialLayout === 'string' && layouts.some(layout => layout.name === initialLayout)
+      ? initialLayout
+      : initialPageSetupLayout(shell.status)
+  ));
   const [draft, setDraft] = useState<PageSetupDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const firstFieldRef = useRef<HTMLInputElement | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
   const activeLayoutId = shell.status?.activeSpace?.kind === 'paper' ? shell.status.activeSpace.id : null;
 
@@ -66,6 +75,17 @@ export function PageSetupDialog({ onClose }: PageSetupDialogProps) {
     const fallback = initialPageSetupLayout(shell.status);
     if (selected !== fallback) setSelected(fallback);
   }, [layouts, selected, shell.status?.activeSpace]);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    (firstFieldRef.current ?? sectionRef.current)?.focus?.({ preventScroll: true });
+    return () => {
+      const target = previousFocusRef.current;
+      if (target && target.isConnected !== false) target.focus?.({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     setDraft(null);
@@ -119,6 +139,8 @@ export function PageSetupDialog({ onClose }: PageSetupDialogProps) {
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
+        ref={sectionRef}
+        tabIndex={-1}
         className="page-setup"
         role="dialog"
         aria-modal="true"

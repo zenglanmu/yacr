@@ -56,7 +56,7 @@ import { DrawingPropertiesDialog } from './DrawingPropertiesDialog.tsx';
 import { DimensionStyleDialog } from './DimensionStyleDialog.tsx';
 import { MultileaderStyleDialog } from './MultileaderStyleDialog.tsx';
 import { TextStyleDialog } from './TextStyleDialog.tsx';
-import { PageSetupDialog } from './PageSetupDialog.tsx';
+import { PageSetupManagerDialog } from './PageSetupManagerDialog.tsx';
 import { UcsManagerDialog } from './UcsManagerDialog.tsx';
 import { ScaleListDialog } from './ScaleListDialog.tsx';
 import { MultilineStyleDialog } from './MultilineStyleDialog.tsx';
@@ -100,7 +100,7 @@ export function ChromeSurfaces() {
       {state.dimensionStyle ? <DimensionStyleDialog onClose={closeDimensionStyle} /> : null}
       {state.multileaderStyle ? <MultileaderStyleDialog onClose={closeMultileaderStyle} /> : null}
       {state.textStyle ? <TextStyleDialog onClose={closeTextStyle} /> : null}
-      {state.pageSetup ? <PageSetupDialog onClose={closePageSetup} /> : null}
+      {state.pageSetup ? <PageSetupManagerDialog onClose={closePageSetup} /> : null}
       {state.ucsManager ? <UcsManagerDialog onClose={closeUcsManager} /> : null}
       {state.scaleList ? <ScaleListDialog onClose={closeScaleListDialog} /> : null}
       {state.multilineStyle ? <MultilineStyleDialog onClose={closeMultilineStyleDialog} /> : null}

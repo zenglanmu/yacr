@@ -2,8 +2,9 @@
 //
 // Split out of `options.ts` so both files stay inside the file-size gate. The
 // rows, their closed token set and the one cross-field rule live here; the table
-// itself (`OPTIONS_FIELDS`) splices them in at the `files` tab position, so the
-// rendering order is still declared in exactly one place.
+// itself (`OPTIONS_FIELDS`) splices them in at their declaration position, so
+// the rendering order is still declared in exactly one place. Each row names
+// its own official page (`user` for the units, `openSave` for recovery).
 
 /** One entry of the staged-settings table (see `options.ts`). */
 export type OptionField =
@@ -62,14 +63,22 @@ interface OptionWritableField extends OptionFieldBase {
  */
 export const UNIT_TOKENS: readonly string[] = Object.freeze(['drawing', 'mm', 'cm', 'm', 'in', 'ft']);
 
-/** The `files` tab's units/recovery rows, in rendering order. */
+/**
+ * The units and recovery rows, in rendering order.
+ *
+ * They no longer share one page: the units move to the official User
+ * Preferences page (Insertion Scale) and the recovery interval to Open and Save
+ * (File Safety Precautions > Automatic Save). The table splices this list in at
+ * its declaration position, so the rendering order is still declared in one
+ * place.
+ */
 export const UNIT_FIELDS: readonly OptionField[] = Object.freeze<OptionField[]>([
   {
     // The document's units (ADR-0037 D9). Both rows are the same closed token
     // set; the host refuses a typed display unit over the untyped `drawing`
     // source, and [`unitPairError`] mirrors that one cross-field rule.
     id: 'drawingUnit',
-    tab: 'files',
+    tab: 'user',
     kind: 'select',
     wire: 'drawingUnit',
     key: 'drawingUnit',
@@ -80,7 +89,7 @@ export const UNIT_FIELDS: readonly OptionField[] = Object.freeze<OptionField[]>(
   },
   {
     id: 'displayUnit',
-    tab: 'files',
+    tab: 'user',
     kind: 'select',
     wire: 'displayUnit',
     key: 'displayUnit',
@@ -93,7 +102,7 @@ export const UNIT_FIELDS: readonly OptionField[] = Object.freeze<OptionField[]>(
     // Decimal places the displayed lengths use (`ui.units.decimalPlaces`).
     // The host's range is `0..=8`; an out-of-range value is refused by name.
     id: 'unitPrecision',
-    tab: 'files',
+    tab: 'user',
     kind: 'number',
     wire: 'unitPrecision',
     key: 'unitPrecision',
@@ -108,7 +117,7 @@ export const UNIT_FIELDS: readonly OptionField[] = Object.freeze<OptionField[]>(
     // (`ui.recovery.intervalSeconds`). `0` turns the snapshot writes off and
     // discards the current one; 3600 is the host's ceiling.
     id: 'recoveryInterval',
-    tab: 'files',
+    tab: 'openSave',
     kind: 'number',
     wire: 'recoveryInterval',
     key: 'recoveryInterval',

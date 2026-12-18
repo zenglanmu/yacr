@@ -107,19 +107,26 @@ function recordingInvoke(handler) {
 
 // --- the control table -----------------------------------------------------
 
-test('the tabs are AutoCAD order and each one owns at least one real control', () => {
-  assert.deepEqual(OPTIONS_TABS.map(tab => tab.id), ['display', 'drafting', 'plot', 'files', 'user', 'plugins']);
+test('the tabs are the official 2024 order plus the Plugins extension', () => {
+  assert.deepEqual(OPTIONS_TABS.map(tab => tab.id), [
+    'files', 'display', 'openSave', 'plot', 'system', 'user', 'drafting', 'modeling3d',
+    'selection', 'profiles', 'plugins',
+  ]);
   assert.deepEqual(tabById('drafting').labelKey, 'options.tab.drafting');
   assert.equal(tabById('nope'), null);
-  // Every settings tab has a field, so nothing is rendered as an empty page; a
-  // tab that lost its last control would be dropped by `optionsTabs()`. The
-  // Plugins tab is the one self-rendered page: it owns no `OptionsField` and is
-  // kept by its own flag instead.
+  // Every settings tab has a field, the unmodelled shells state their pending
+  // boundary, and the Plugins tab draws its own content. A tab that lost its
+  // last control and owns none of those flags would be dropped by
+  // `optionsTabs()`.
   const rendered = optionsTabs();
-  assert.deepEqual(rendered.map(tab => tab.id), ['display', 'drafting', 'plot', 'files', 'user', 'plugins']);
+  assert.deepEqual(rendered.map(tab => tab.id), OPTIONS_TABS.map(tab => tab.id));
   for (const tab of rendered) {
     if (tab.selfRendered) {
       assert.deepEqual(fieldsForTab(tab.id), [], `${tab.id} must not also own settings fields`);
+      continue;
+    }
+    if (tab.pending) {
+      assert.deepEqual(fieldsForTab(tab.id), [], `${tab.id} is an unmodelled shell, not a settings page`);
       continue;
     }
     assert.ok(fieldsForTab(tab.id).length > 0, `${tab.id} would be empty`);
@@ -151,17 +158,25 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
     'snapHints', 'gpuStorageDisabled', 'gpuBudgetPercent', 'msaaMode',
   ]);
   assert.deepEqual(fieldsForTab('drafting').map(field => field.id), [
-    'snapEnabled', 'hoverPreview', 'snapSpacing', 'pickboxSize', 'apertureSize', 'leftDragPans',
-    'orbitSensitivity', 'orbitPoleMode', 'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
+    'snapEnabled', 'snapSpacing', 'orbitSensitivity', 'orbitPoleMode',
+    'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
   ]);
-  assert.deepEqual(fieldsForTab('plot').map(field => field.id), [
-    'plotFormat', 'dxfVersion', 'acisVersion',
+  assert.deepEqual(fieldsForTab('selection').map(field => field.id), [
+    'hoverPreview', 'pickboxSize', 'apertureSize', 'leftDragPans',
+  ]);
+  assert.deepEqual(fieldsForTab('plot').map(field => field.id), ['plotFormat']);
+  assert.deepEqual(fieldsForTab('openSave').map(field => field.id), [
+    'dxfVersion', 'acisVersion', 'importMaxMeshEdges', 'recoveryInterval',
   ]);
   assert.deepEqual(fieldsForTab('files').map(field => field.id), [
-    'importMaxMeshEdges', 'drawingUnit', 'displayUnit', 'unitPrecision', 'recoveryInterval',
     'fontsDir', 'fontsDirEffective',
   ]);
-  assert.deepEqual(fieldsForTab('user').map(field => field.id), ['language', 'wgpuBackend', 'formatNoticeEnabled']);
+  assert.deepEqual(fieldsForTab('user').map(field => field.id), [
+    'drawingUnit', 'displayUnit', 'unitPrecision', 'language', 'wgpuBackend', 'formatNoticeEnabled',
+  ]);
+  for (const shell of ['system', 'modeling3d', 'profiles']) {
+    assert.deepEqual(fieldsForTab(shell), [], `${shell} must stay an unmodelled shell`);
+  }
 });
 
 test('each control is the editor its backend value really needs', () => {

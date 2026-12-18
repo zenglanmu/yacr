@@ -69,7 +69,10 @@ async function readPluginsSource() {
 }
 
 test('the Plugins tab is registered last, self-rendered and owns no settings field', () => {
-  assert.deepEqual(OPTIONS_TABS.map(tab => tab.id), ['display', 'drafting', 'plot', 'files', 'user', 'plugins']);
+  assert.deepEqual(OPTIONS_TABS.map(tab => tab.id), [
+    'files', 'display', 'openSave', 'plot', 'system', 'user', 'drafting', 'modeling3d',
+    'selection', 'profiles', 'plugins',
+  ]);
   const tab = tabById('plugins');
   assert.equal(tab.labelKey, 'options.tab.plugins');
   assert.equal(tab.icon, 'settings');
@@ -123,7 +126,7 @@ test('File > Plugins hands the next Options mount its page exactly once', async 
   assert.equal(takeOptionsTab(), null);
 
   const dialog = await readModule('components/OptionsDialog.tsx');
-  assert.ok(dialog.includes('const requested = takeOptionsTab();'));
+  assert.ok(dialog.includes('const requested = resolveOptionsTabId(takeOptionsTab());'));
   assert.match(dialog, /tabs\.some\(entry => entry\.id === requested\)/);
   assert.ok(dialog.includes('takeOptionsTab,'), 'the page handoff is read from the model');
 

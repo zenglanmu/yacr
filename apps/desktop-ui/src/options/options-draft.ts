@@ -4,8 +4,8 @@ import { fieldVisible } from './gpu-fields.ts';
 import { unitPairError } from './unit-fields.ts';
 import type { OptionField } from './unit-fields.ts';
 import {
-  FIELD_BY_ID, HEX_COLOUR, LOCALE_CHOICES, OPTIONS_FIELDS, OPTIONS_KEYS, OPTIONS_TABS,
-  SETTINGS_ERROR,
+  FIELD_BY_ID, HEX_COLOUR, LOCALE_CHOICES, OPTIONS_FIELDS, OPTIONS_KEYS, OPTIONS_TAB_ALIASES,
+  OPTIONS_TABS, SETTINGS_ERROR,
 } from './options-tables.ts';
 import type { OptionTab } from './options-tables.ts';
 
@@ -34,18 +34,35 @@ export function tabById(id: string): OptionTab | null {
   return OPTIONS_TABS.find(tab => tab.id === id) ?? null;
 }
 
+/**
+ * Resolve a requested page id to a tab this build renders.
+ *
+ * An exact tab id wins; then the legacy alias table (a semantic entry such as
+ * `unitsFiles` that no longer names one tab); anything else is `null`, so the
+ * dialog falls back to the first tab instead of rendering an empty panel.
+ */
+export function resolveOptionsTabId(id: string | null | undefined): string | null {
+  if (typeof id !== 'string' || id.length === 0) return null;
+  const mapped = OPTIONS_TAB_ALIASES[id] ?? id;
+  return tabById(mapped) ? mapped : null;
+}
+
 /** The fields of one tab, in declaration order. */
 export function fieldsForTab(tabId: string): OptionField[] {
   return OPTIONS_FIELDS.filter(field => field.tab === tabId);
 }
 
 /**
- * The tabs the dialog renders: tabs that own at least one field, plus the
- * self-rendered tabs (`plugins`), which draw their own content. A settings tab
- * with no backend control is dropped, never shown as an empty page.
+ * The tabs the dialog renders: tabs that own at least one field, the pending
+ * shells (`system`, `modeling3d`, `profiles`) that state the unmodelled
+ * boundary, plus the self-rendered tabs (`plugins`), which draw their own
+ * content. A settings tab with no backend control and no pending statement is
+ * dropped, never shown as an empty page.
  */
 export function optionsTabs(): OptionTab[] {
-  return OPTIONS_TABS.filter(tab => tab.selfRendered === true || fieldsForTab(tab.id).length > 0);
+  return OPTIONS_TABS.filter(
+    tab => tab.selfRendered === true || tab.pending === true || fieldsForTab(tab.id).length > 0,
+  );
 }
 
 /** The initial draft for a settings snapshot (string-valued text controls). */

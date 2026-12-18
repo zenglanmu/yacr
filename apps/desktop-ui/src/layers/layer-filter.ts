@@ -1,19 +1,41 @@
-// The Layer Properties Manager's state filter (a local view over the host's
-// rows, like the search text and column sort).
+// The Layer Properties Manager's filter model: AutoCAD 2024's seven predefined
+// filters plus this build's own stored-state filters, all a local view over the
+// host's rows (like the search text and column sort).
 //
-// AutoCAD groups its layer list with state filters (All / On / Off / Frozen /
-// Locked / ...). This build exposes the real stored states the wire already
-// carries, never an inferred one: off and frozen are the stored flags (both
-// also hide through the visibility path), locked is stored-only, and
-// "temporary override" is the host's own per-row override marker.
+// The predefined block follows the official order and labels exactly: All,
+// All non-Xref Layers, All Used Layers, Xref, Xref Overrides, Viewport
+// Overrides, Unreconciled New Layers. Only the predicates the host actually
+// models are enabled: All, All Used Layers (the host's `used` projection), and
+// All non-Xref Layers (this build has no xref-layer concept, so every row the
+// host exposes is a non-xref layer and the entry says so in its hint). Xref,
+// Xref Overrides, Viewport Overrides and Unreconciled New Layers are disabled
+// pending placeholders — never a click that promises a filter the host cannot
+// evaluate.
+//
+// The secondary group keeps the real stored states the wire carries: off and
+// frozen are the stored flags (both also hide through the visibility path),
+// locked is stored-only, and "temporary override" is the host's own per-row
+// override marker. Nothing is inferred.
 import type { LayerRow } from './layers-wire.ts';
 
-/** The state filters offered in the toolbar select. */
-export type LayerFilterKey = 'all' | 'used' | 'on' | 'off' | 'frozen' | 'locked' | 'overridden';
+/** The building-block filters offered in the panel. */
+export type LayerFilterKey =
+  | 'all'
+  | 'non_xref'
+  | 'used'
+  | 'on'
+  | 'off'
+  | 'frozen'
+  | 'locked'
+  | 'overridden';
 
-/** The filters in select order. */
+/**
+ * The real (runnable) filters in presentation order: the official predefined
+ * entries this build can evaluate, then the secondary state group.
+ */
 export const LAYER_FILTER_KEYS: readonly LayerFilterKey[] = Object.freeze([
   'all',
+  'non_xref',
   'used',
   'on',
   'off',
@@ -22,15 +44,99 @@ export const LAYER_FILTER_KEYS: readonly LayerFilterKey[] = Object.freeze([
   'overridden',
 ]);
 
+/** The secondary "this build's state filters" group, in presentation order. */
+export const LAYER_STATE_FILTER_KEYS: readonly LayerFilterKey[] = Object.freeze([
+  'on',
+  'off',
+  'frozen',
+  'locked',
+  'overridden',
+]);
+
+/** One predefined filter entry in the pane's top block. */
+export interface LayerPredefinedFilter {
+  /** Stable entry id (also the pending contract key when disabled). */
+  readonly id: string;
+  /** The filter key for a runnable entry; `null` for a disabled placeholder. */
+  readonly key: LayerFilterKey | null;
+  /** The catalog key for the official label. */
+  readonly labelKey: string;
+  /** Whether this build can honestly evaluate the filter. */
+  readonly enabled: boolean;
+  /** Present when disabled: the catalog key naming why it cannot run. */
+  readonly pendingKey?: string;
+  /** Optional explanatory hint rendered as the button title. */
+  readonly hintKey?: string;
+}
+
+/**
+ * AutoCAD 2024's seven predefined filters, in official order.
+ *
+ * `non_xref` is real: the host has no xref-layer concept, so every row in its
+ * layer table is already a non-xref layer; its hint states that instead of
+ * pretending the host evaluates xref provenance.
+ */
+export const LAYER_PREDEFINED_FILTERS: readonly LayerPredefinedFilter[] = Object.freeze([
+  Object.freeze({
+    id: 'all',
+    key: 'all',
+    labelKey: 'layers.filter.all',
+    enabled: true,
+  }),
+  Object.freeze({
+    id: 'non_xref',
+    key: 'non_xref',
+    labelKey: 'layers.filter.non_xref',
+    enabled: true,
+    hintKey: 'layers.filter.non_xref_hint',
+  }),
+  Object.freeze({
+    id: 'used',
+    key: 'used',
+    labelKey: 'layers.filter.used',
+    enabled: true,
+  }),
+  Object.freeze({
+    id: 'xref',
+    key: null,
+    labelKey: 'layers.filter.xref',
+    enabled: false,
+    pendingKey: 'layers.filter.pending.xref',
+  }),
+  Object.freeze({
+    id: 'xref_overrides',
+    key: null,
+    labelKey: 'layers.filter.xref_overrides',
+    enabled: false,
+    pendingKey: 'layers.filter.pending.xref_overrides',
+  }),
+  Object.freeze({
+    id: 'viewport_overrides',
+    key: null,
+    labelKey: 'layers.filter.viewport_overrides',
+    enabled: false,
+    pendingKey: 'layers.filter.pending.viewport_overrides',
+  }),
+  Object.freeze({
+    id: 'unreconciled_new',
+    key: null,
+    labelKey: 'layers.filter.unreconciled_new',
+    enabled: false,
+    pendingKey: 'layers.filter.pending.unreconciled_new',
+  }),
+]);
+
 /** The catalog key naming one filter option. */
 export function layerFilterLabelKey(key: LayerFilterKey): string {
   return `layers.filter.${key}`;
 }
 
-/** Whether a row matches one state filter. `all` keeps every row. */
+/** Whether a row matches one state filter. `all` and `non_xref` keep every row. */
 export function matchesLayerFilter(row: LayerRow, filter: LayerFilterKey): boolean {
   switch (filter) {
     case 'all': return true;
+    // The host models no xref layers, so every row it exposes is non-xref.
+    case 'non_xref': return true;
     // AutoCAD's predefined "All Used Layers": the host's usage projection, never
     // inferred from visibility or stored flags.
     case 'used': return row.used === true;
@@ -49,7 +155,7 @@ export function matchesLayerFilter(row: LayerRow, filter: LayerFilterKey): boole
  * hiding every row.
  */
 export function filterLayersByState(rows: readonly LayerRow[], filter: LayerFilterKey): LayerRow[] {
-  if (filter === 'all') return rows.length === 0 ? [] : [...rows];
+  if (filter === 'all' || filter === 'non_xref') return [...rows];
   if (!(LAYER_FILTER_KEYS as readonly string[]).includes(filter)) return [...rows];
   return rows.filter(row => matchesLayerFilter(row, filter));
 }

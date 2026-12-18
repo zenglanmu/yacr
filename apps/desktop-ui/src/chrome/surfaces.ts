@@ -46,7 +46,7 @@ export interface ChromeSurfaceState {
   readonly multileaderStyle: boolean;
   /** The Text Style Manager dialog (bare STYLE). */
   readonly textStyle: boolean;
-  /** The Page Setup dialog (bare PAGESETUP). */
+  /** The Page Setup Manager (bare PAGESETUP; its Modify... opens the form). */
   readonly pageSetup: boolean;
   /** The UCS Manager dialog (bare UCSMAN). */
   readonly ucsManager: boolean;
@@ -276,12 +276,12 @@ export function closeTextStyle(): void {
   publish({ ...state, textStyle: false });
 }
 
-/** Open the Page Setup dialog, closing other chrome floats. */
+/** Open the Page Setup Manager, closing other chrome floats. */
 export function openPageSetup(): void {
   publish({ ...CLOSED, pageSetup: true, quickViewRevision: state.quickViewRevision });
 }
 
-/** Close the Page Setup dialog; already closed is a success. */
+/** Close the Page Setup Manager; already closed is a success. */
 export function closePageSetup(): void {
   if (!state.pageSetup) return;
   publish({ ...state, pageSetup: false });

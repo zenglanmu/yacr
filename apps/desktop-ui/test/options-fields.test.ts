@@ -206,17 +206,17 @@ test('the snap spacing is a decimal drafting row, written through cad_set_settin
   assert.ok(dialog.includes('t(field.unitKey)'));
 });
 
-test('the left drag scheme is a generic boolean drafting row, written through cad_set_setting', async () => {
+test('the left drag scheme is a generic boolean selection row, written through cad_set_setting', async () => {
   const field = fieldById('leftDragPans');
   assert.equal(field.kind, 'bool');
-  assert.equal(field.tab, 'drafting');
+  assert.equal(field.tab, 'selection');
   // The snapshot field, the write key and the persisted leaf are the same
   // camelCase spelling, so the three cannot drift apart.
   assert.equal(field.wire, 'leftDragPans');
   assert.equal(field.key, 'leftDragPans');
   assert.equal(field.labelKey, 'options.field.leftDragPans');
   assert.equal(field.helpKey, 'options.help.leftDragPans');
-  assert.ok(fieldsForTab('drafting').includes(field));
+  assert.ok(fieldsForTab('selection').includes(field));
 
   // Seeded from the host snapshot, never from a local default.
   const wire = snapshot({ leftDragPans: true });

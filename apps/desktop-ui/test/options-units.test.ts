@@ -1,8 +1,9 @@
 // The units / recovery rows of the Options table (ADR-0037 D9/D12).
 //
 // Split out of `options.test.ts` so both files stay inside the file-size gate;
-// what is pinned here is the `files` tab block itself, the cross-field rule the
-// host also enforces, and the copy both catalogs must carry.
+// what is pinned here is where the units/recovery rows live after the official
+// 2024 split (`user` for units, `openSave` for recovery), the cross-field rule
+// the host also enforces, and the copy both catalogs must carry.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTranslator } from '../src/i18n.ts';
@@ -32,20 +33,34 @@ function snapshot(overrides: Record<string, unknown> = {}): Record<string, unkno
   };
 }
 
-test('the files tab holds one units block and the recovery interval', () => {
-  // Declaration order is the rendering order: the four unit rows read as one
-  // block under the tab heading, then the fonts override and its effective value.
+test('the units block lives on User Preferences and recovery on Open and Save', () => {
+  // Official semantics: Insertion Scale rows belong to User Preferences, while
+  // the recovery snapshot interval belongs to Open and Save (File Safety
+  // Precautions > Automatic Save).
   assert.deepEqual(
-    fieldsForTab('files').map(field => [field.id, field.kind, field.wire, field.key]),
+    fieldsForTab('openSave').map(field => [field.id, field.kind, field.wire, field.key]),
     [
+      ['dxfVersion', 'select', 'dxfVersion', 'dxfVersion'],
+      ['acisVersion', 'select', 'acisVersion', 'acisVersion'],
       ['importMaxMeshEdges', 'number', 'importMaxMeshEdges', 'importMaxMeshEdges'],
+      ['recoveryInterval', 'number', 'recoveryInterval', 'recoveryInterval'],
+    ],
+  );
+  assert.deepEqual(
+    fieldsForTab('user').map(field => [field.id, field.kind, field.wire, field.key]),
+    [
       ['drawingUnit', 'select', 'drawingUnit', 'drawingUnit'],
       ['displayUnit', 'select', 'displayUnit', 'displayUnit'],
       ['unitPrecision', 'number', 'unitPrecision', 'unitPrecision'],
-      ['recoveryInterval', 'number', 'recoveryInterval', 'recoveryInterval'],
-      // The fonts rows read the host's two keys: the saved choice is edited (and
-      // written as `fontsDir`), the directory in use stays report-only
-      // (`options-fonts-dir.test.ts`).
+      ['language', 'locale', undefined, undefined],
+      ['wgpuBackend', 'select', 'wgpu_backend', 'wgpu_backend'],
+      ['formatNoticeEnabled', 'bool', 'formatNoticeEnabled', 'formatNoticeEnabled'],
+    ],
+  );
+  // The fonts block stays on the official Files page.
+  assert.deepEqual(
+    fieldsForTab('files').map(field => [field.id, field.kind, field.wire, field.key]),
+    [
       ['fontsDir', 'path', 'fontsDirOverride', 'fontsDir'],
       ['fontsDirEffective', 'readonly', 'fontsDir', undefined],
     ],
@@ -57,7 +72,7 @@ test('the files tab holds one units block and the recovery interval', () => {
     assert.deepEqual(field.choices, ['drawing', 'mm', 'cm', 'm', 'in', 'ft']);
     assert.deepEqual(field.choices, UNIT_TOKENS);
     assert.equal(field.choiceKeyPrefix, 'options.unitToken');
-    assert.equal(field.tab, 'files');
+    assert.equal(field.tab, 'user');
   }
   assert.deepEqual(UNIT_TOKENS, ['drawing', 'mm', 'cm', 'm', 'in', 'ft']);
   // The numeric rows carry the host's own bounds and a unit suffix.
@@ -110,17 +125,20 @@ test('the units block seeds, diffs and writes under the shared camelCase keys', 
   );
 });
 
-test('the files tab and every unit token have real copy in both catalogs', () => {
-  // The tab now holds units/recovery as well as the fonts folder, and its label
-  // says so.
-  assert.equal(zh['options.tab.files'], '单位与文件');
-  assert.equal(en['options.tab.files'], 'Units & Files');
+test('the official tabs and every unit token have real copy in both catalogs', () => {
+  // The official tab labels are used verbatim (bilingual catalogs).
+  assert.equal(zh['options.tab.files'], '文件');
+  assert.equal(en['options.tab.files'], 'Files');
+  assert.equal(zh['options.tab.openSave'], '打开和保存');
+  assert.equal(en['options.tab.openSave'], 'Open and Save');
+  assert.equal(zh['options.tab.user'], '用户系统配置');
+  assert.equal(en['options.tab.user'], 'User Preferences');
   for (const choice of UNIT_TOKENS) {
     const key = `options.unitToken.${choice}`;
     assert.notEqual(tEn(key), key, 'the raw key must never be rendered');
     assert.ok(zh[key].trim().length > 0, `zh-CN is missing ${key}`);
   }
-  for (const field of fieldsForTab('files')) {
+  for (const field of [...fieldsForTab('user'), ...fieldsForTab('openSave'), ...fieldsForTab('files')]) {
     for (const key of [field.labelKey, field.helpKey, 'unitKey' in field ? field.unitKey : null]) {
       if (!key) continue;
       assert.ok(en[key].trim().length > 0, `en is missing ${key}`);

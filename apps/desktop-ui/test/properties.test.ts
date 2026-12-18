@@ -329,24 +329,87 @@ test('a multi-selection says above the sections that a change applies to all obj
   assert.match(source, /placeholder: \(row\.mixed && entry\.draft === null \? row\.mixedText : null\) \?\? undefined/);
 });
 
-test('the selection strip is a read-only status output, not a fake dropdown', async () => {
+test('the Object Type display is a read-only combobox, not a fake dropdown', async () => {
   const source = await readModule('components/PropertiesPalette.tsx');
-  assert.ok(source.includes('<output'), 'the strip is a read-only output element');
+  assert.ok(source.includes('<output'), 'the Object Type display is an output element');
   assert.ok(source.includes("'properties__context'"));
   assert.ok(source.includes('view.contextLabel'));
-  assert.ok(source.includes("aria-label={t('properties.panel')}"));
+  assert.ok(source.includes("aria-label={t('properties.topbar.object_type')}"));
   assert.ok(source.includes('properties__context-label'));
   // The empty state's own copy still lives in the strip when nothing is selected;
   // a multi-selection's count comes from `countLabel` there and is not printed a
   // second time in the band below.
   assert.ok(source.includes("view.contextLabel ?? view.countLabel ?? t('properties.empty')"));
   assert.equal(source.includes('properties__count'), false, 'the count is not duplicated under the strip');
-  // No fake combobox/listbox role, click handler or dropdown chevron on it.
+  // The read-only combobox announces its static role and never pretends to open
+  // a list: no popup, no options, no click handler and no dropdown chevron.
   const strip = source.slice(source.indexOf('<output'), source.indexOf('</output>'));
-  assert.ok(!strip.includes('role="combobox"'));
+  assert.ok(strip.includes('role="combobox"'));
+  assert.ok(strip.includes('aria-readonly="true"'));
+  assert.ok(!strip.includes('aria-haspopup'), 'no popup is advertised');
+  assert.ok(!strip.includes('<option'));
+  assert.ok(!strip.includes('<select'));
   assert.ok(!strip.includes('<button'));
   assert.ok(!strip.includes('onClick'));
   assert.ok(!strip.includes('chevronDown'), 'a non-interactive strip draws no dropdown chevron');
+});
+
+test('the topbar carries the official 2024 controls in order, honest about what is pending', async () => {
+  const source = await readModule('components/PropertiesPalette.tsx');
+  const topbarStart = source.indexOf('<div className="properties__topbar">');
+  const topbarEnd = source.indexOf('className="palette__body properties__body"', topbarStart);
+  assert.ok(topbarStart > 0 && topbarEnd > topbarStart, 'one topbar precedes the body');
+  const topbar = source.slice(topbarStart, topbarEnd);
+  // Official order: Object Type -> Toggle Value of PICKADD Sysvar -> Select
+  // Objects -> Quick Select.
+  const objectType = topbar.indexOf('<output');
+  const pickadd = topbar.indexOf("t('properties.topbar.pickadd')");
+  const selectObjects = topbar.indexOf("t('properties.topbar.select_objects')");
+  const quickSelect = topbar.indexOf('onClick={openQuickSelect}');
+  assert.ok(objectType > 0, 'Object Type first');
+  assert.ok(pickadd > objectType, 'PICKADD follows Object Type');
+  assert.ok(selectObjects > pickadd, 'Select Objects follows PICKADD');
+  assert.ok(quickSelect > selectObjects, 'Quick Select last');
+  // The two unmodelled controls are disabled pending buttons with a described
+  // pending reason and no click handler.
+  const pickaddBlock = topbar.slice(pickadd, selectObjects);
+  assert.ok(pickaddBlock.includes('disabled'));
+  assert.ok(!pickaddBlock.includes('onClick'), 'PICKADD never pretends to toggle');
+  assert.ok(pickaddBlock.includes('aria-describedby="properties-topbar-pending"'));
+  assert.ok(pickaddBlock.includes("title={t('properties.topbar.pickadd_pending')}"));
+  const quickBlock = topbar.slice(quickSelect - 260, quickSelect + 120);
+  const selectBlock = topbar.slice(selectObjects, quickSelect);
+  assert.ok(selectBlock.includes('disabled'));
+  assert.ok(!selectBlock.includes('onClick'), 'Select Objects never pretends to select');
+  assert.ok(selectBlock.includes('aria-describedby="properties-topbar-pending"'));
+  assert.ok(selectBlock.includes("title={t('properties.topbar.select_objects_pending')}"));
+  // Exactly one real Quick Select trigger remains in the whole palette (no
+  // duplicate button left behind in the header actions).
+  assert.equal(source.split('onClick={openQuickSelect}').length - 1, 1);
+  assert.equal(source.split("t('draw.kind.qselect')").length - 1, 1);
+  assert.ok(quickBlock.includes('onClick={openQuickSelect}'));
+  // One shared accessible pending description for the disabled buttons.
+  assert.ok(topbar.includes('id="properties-topbar-pending"'));
+  assert.ok(topbar.includes("t('properties.topbar.pending_note')"));
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'properties.topbar.object_type',
+      'properties.topbar.pickadd',
+      'properties.topbar.select_objects',
+      'properties.topbar.quick_select_tip',
+      'properties.topbar.pickadd_pending',
+      'properties.topbar.select_objects_pending',
+      'properties.topbar.pending_note',
+    ]) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+  assert.equal(en['properties.topbar.object_type'], 'Object Type');
+  assert.equal(en['properties.topbar.pickadd'], 'Toggle Value of PICKADD Sysvar');
+  assert.equal(en['properties.topbar.select_objects'], 'Select Objects');
+  assert.equal(en['draw.kind.qselect'], 'Quick Select');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
 });
 
 test('the selected palette states the unmodelled official rows below the sections', async () => {

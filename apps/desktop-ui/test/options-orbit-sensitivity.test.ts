@@ -48,7 +48,10 @@ test('the orbit sensitivity is a generic real percentage row, written through ca
   assert.equal(field.tab, 'drafting');
   // It sits directly after the 2D input scheme: both are drag-behaviour rows.
   const drafting = fieldsForTab('drafting').map(entry => entry.id);
-  assert.equal(drafting.indexOf('orbitSensitivity'), drafting.indexOf('leftDragPans') + 1);
+  // The orbit rows stay on Drafting (the 3D Modeling page is a pending shell);
+  // the selection drag scheme moved to Selection.
+  assert.equal(drafting.indexOf('orbitPoleMode'), drafting.indexOf('orbitSensitivity') + 1);
+  assert.ok(fieldsForTab('selection').includes(fieldById('leftDragPans')));
   // The snapshot field and the write key are the same camelCase spelling; the
   // control's own id is the shorter label-facing name.
   assert.equal(field.wire, 'orbitSensitivityPercent');

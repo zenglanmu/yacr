@@ -13,6 +13,7 @@ import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { ContextMenu } from './ContextMenu.tsx';
 import { LAYOUT_MENU_IDS, layoutDeleteConfirmMenu, layoutTabMenu } from '../layout/layout-menu.ts';
+import { openPageSetup } from '../chrome/surfaces.ts';
 import { useI18n, useShell } from '../context.ts';
 import { layoutCopyCommand, layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
 import type { LayoutTabView } from '../layout/layout-tabs.ts';
@@ -124,6 +125,12 @@ export function LayoutTabs() {
         break;
       case LAYOUT_MENU_IDS.delete:
         setMenu({ ...current, phase: 'confirmDelete' });
+        break;
+      case LAYOUT_MENU_IDS.pageSetupManager:
+        setMenu(null);
+        // Same surface the bare PAGESETUP selector opens, so the menu entry
+        // and the typed word reach the one Page Setup Manager.
+        openPageSetup();
         break;
       case LAYOUT_MENU_IDS.create:
         setMenu(null);

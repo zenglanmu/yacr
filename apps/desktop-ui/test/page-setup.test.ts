@@ -9,6 +9,7 @@ import {
   PAGE_SETUP_ROTATIONS,
   formatPageSetupNumber,
   initialPageSetupLayout,
+  initialPageSetupManagerSelection,
   isPageSetupDialogCommand,
   pageSetupChanged,
   pageSetupCommand,
@@ -16,6 +17,11 @@ import {
   pageSetupFieldErrorKey,
   pageSetupLayoutErrorKey,
   pageSetupLayouts,
+  pageSetupManagerCurrentLayout,
+  pageSetupManagerDetails,
+  pageSetupManagerModel,
+  pageSetupManagerRows,
+  pageSetupSetCurrentCommand,
 } from '../src/cad/page-setup.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -121,7 +127,8 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
   assert.ok(surfaces.includes('export function openPageSetup()'));
   assert.ok(surfaces.includes('export function closePageSetup()'));
   const chrome = await readModule('components/ChromeSurfaces.tsx');
-  assert.ok(chrome.includes('{state.pageSetup ? <PageSetupDialog onClose={closePageSetup} /> : null}'));
+  assert.ok(chrome.includes("import { PageSetupManagerDialog } from './PageSetupManagerDialog.tsx'"));
+  assert.ok(chrome.includes('{state.pageSetup ? <PageSetupManagerDialog onClose={closePageSetup} /> : null}'));
   const app = await readModule('App.tsx');
   assert.ok(app.includes('openPageSetup,'));
   const selectors = await readModule('commands/local-selectors.ts');
@@ -137,6 +144,145 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
       'page_setup.provenance.imported', 'page_setup.provenance.authored',
       'page_setup.provenance.default', 'page_setup.rotation.0', 'page_setup.rotation.90',
       'page_setup.rotation.180', 'page_setup.rotation.270']) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+});
+
+test('Page Setup Manager model projects real layouts, details and real/pending actions', () => {
+  const status = {
+    documentLabel: 'plan.dwg',
+    layouts: [
+      layout('Layout1', 1, { paper: null }),
+      layout('Layout2', 2, {
+        paper: { ...paper, name: 'A3', width: 420, height: 297, scaleNumerator: 1, scaleDenominator: 2, rotation: 90 },
+      }),
+      layout('Locked', 3, { supported: false }),
+    ],
+    activeSpace: { kind: 'paper', id: 2 },
+  };
+  assert.deepEqual(pageSetupManagerCurrentLayout(status), { kind: 'paper', name: 'Layout2' });
+  assert.deepEqual(pageSetupManagerCurrentLayout({ ...status, activeSpace: { kind: 'model' } }), { kind: 'model', name: null });
+  assert.deepEqual(pageSetupManagerCurrentLayout({ layouts: status.layouts, activeSpace: { kind: 'model' } }), { kind: 'none', name: null });
+  assert.equal(pageSetupManagerCurrentLayout({ ...status, activeSpace: { kind: 'paper', id: 99 } }).name, null);
+
+  const rows = pageSetupManagerRows(status);
+  assert.deepEqual(rows.map(row => [row.id, row.label, row.current]), [
+    [1, '*Layout1*', false],
+    [2, '*Layout2*', true],
+    [3, '*Locked*', false],
+  ]);
+  assert.equal(initialPageSetupManagerSelection(status), 2);
+  assert.equal(initialPageSetupManagerSelection({ ...status, activeSpace: { kind: 'model' } }), 1);
+  assert.equal(initialPageSetupManagerSelection(null), null);
+
+  const model = pageSetupManagerModel(status, 1);
+  assert.equal(model.selected?.id, 1);
+  assert.equal(model.currentLayout.name, 'Layout2');
+  assert.equal(model.currentPageSetupName, null);
+  assert.equal(model.buttons.setCurrent.enabled, true);
+  assert.equal(model.buttons.setCurrent.command, 'SPACE #1');
+  assert.equal(model.buttons.modify.enabled, true);
+  assert.equal(model.buttons.create.enabled, false);
+  assert.equal(model.buttons.create.pendingKey, 'page_setup_manager.pending.new');
+  assert.equal(model.buttons.importSetup.enabled, false);
+  assert.equal(model.buttons.importSetup.pendingKey, 'page_setup_manager.pending.import');
+  assert.equal(model.buttons.help.enabled, false);
+  assert.equal(model.buttons.help.pendingKey, 'page_setup_manager.pending.help');
+  assert.equal(model.buttons.close.enabled, true);
+  assert.equal(model.displayWhenCreatingNewLayout.enabled, false);
+  assert.equal(model.displayWhenCreatingNewLayout.pendingKey, 'page_setup_manager.pending.display_new_layout');
+
+  const locked = pageSetupManagerModel(status, 3);
+  assert.equal(locked.buttons.setCurrent.enabled, false);
+  assert.equal(locked.buttons.setCurrent.command, null);
+  assert.equal(locked.buttons.modify.enabled, false);
+  const active = pageSetupManagerModel(status, 2);
+  assert.equal(active.buttons.setCurrent.enabled, false);
+  assert.equal(active.buttons.setCurrent.command, null);
+  assert.equal(pageSetupSetCurrentCommand(rows[0]), 'SPACE #1');
+  assert.equal(pageSetupSetCurrentCommand(rows[1]), null);
+  assert.equal(pageSetupSetCurrentCommand(rows[2]), null);
+  assert.equal(pageSetupSetCurrentCommand(null), null);
+
+  const details = pageSetupManagerDetails(rows[1]);
+  assert.equal(details.find(detail => detail.id === 'paper_name')?.value, 'A3');
+  assert.equal(details.find(detail => detail.id === 'width')?.value, '420 mm');
+  assert.equal(details.find(detail => detail.id === 'height')?.value, '297 mm');
+  assert.equal(details.find(detail => detail.id === 'scale')?.value, '1:2');
+  assert.equal(details.find(detail => detail.id === 'rotation')?.value, '90°');
+  for (const id of ['device_name', 'plotter', 'plot_style_table', 'plot_area', 'where', 'description']) {
+    const row = details.find(detail => detail.id === id);
+    assert.equal(row?.pending, true, id);
+    assert.equal(row?.value, null, id);
+    assert.equal(row?.valueKey, 'page_setup_manager.pending.not_modeled', id);
+  }
+  const noPaper = pageSetupManagerDetails(rows[0]);
+  assert.equal(noPaper.some(detail => detail.id === 'paper_name'), false);
+  assert.equal(noPaper.every(detail => detail.pending), true);
+});
+
+test('Page Setup Manager dialog contract: official fields, real actions and pending placeholders', async () => {
+  const manager = await readModule('components/PageSetupManagerDialog.tsx');
+  const dialog = await readModule('components/PageSetupDialog.tsx');
+  assert.ok(manager.includes('createPortal('));
+  assert.ok(manager.includes('role="dialog"'));
+  assert.ok(manager.includes('aria-modal="true"'));
+  assert.ok(manager.includes('data-testid="page-setup-manager"'));
+  assert.ok(manager.includes('pageSetupManagerModel(shell.status, selectedId)'));
+  assert.ok(manager.includes('shell.runCommand(setCurrentCommand)'));
+  assert.ok(manager.includes('<PageSetupDialog initialLayout={editing} onClose={() => setEditing(null)} />'));
+  assert.ok(manager.includes("event.key !== 'Escape'"));
+  assert.ok(manager.includes('previousFocusRef'));
+  assert.ok(manager.includes('sectionRef.current?.focus?.({ preventScroll: true })'));
+  assert.ok(manager.includes('data-pending="true"'));
+  assert.ok(manager.includes('disabled={!setCurrentEnabled}'));
+  assert.ok(manager.includes('disabled={!model.buttons.create.enabled}'));
+  assert.ok(manager.includes('disabled={!model.buttons.modify.enabled}'));
+  assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));
+  assert.ok(manager.includes('disabled={!model.buttons.help.enabled}'));
+  assert.ok(manager.includes("import './page-setup.css'"));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(manager), false, 'no hardcoded CJK');
+  const labels = [
+    'page_setup_manager.set_current',
+    'page_setup_manager.new',
+    'page_setup_manager.modify',
+    'page_setup_manager.import',
+  ];
+  let at = -1;
+  for (const key of labels) {
+    const index = manager.indexOf(`t('${key}')`);
+    assert.ok(index > at, `${key} appears in official button order`);
+    at = index;
+  }
+  assert.ok(manager.indexOf("t('page_setup_manager.close')") < manager.indexOf("t('page_setup_manager.help')"));
+  assert.ok(dialog.includes('readonly initialLayout?: string | null'));
+  assert.ok(dialog.includes('initialLayout = null'));
+  assert.ok(dialog.includes('layouts.some(layout => layout.name === initialLayout)'));
+  assert.ok(dialog.includes('previousFocusRef'));
+  assert.ok(dialog.includes('firstFieldRef.current ?? sectionRef.current'));
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'layout.menu.page_setup_manager', 'page_setup_manager.title',
+      'page_setup_manager.current_layout', 'page_setup_manager.current_layout_none',
+      'page_setup_manager.page_setups', 'page_setup_manager.current_page_setup',
+      'page_setup_manager.none', 'page_setup_manager.current',
+      'page_setup_manager.set_current', 'page_setup_manager.new',
+      'page_setup_manager.modify', 'page_setup_manager.import',
+      'page_setup_manager.close', 'page_setup_manager.help',
+      'page_setup_manager.details', 'page_setup_manager.no_selection',
+      'page_setup_manager.empty', 'page_setup_manager.display_new_layout',
+      'page_setup_manager.pending_badge', 'page_setup_manager.pending.not_modeled',
+      'page_setup_manager.pending.new', 'page_setup_manager.pending.import',
+      'page_setup_manager.pending.help', 'page_setup_manager.pending.display_new_layout',
+      'page_setup_manager.detail.device_name', 'page_setup_manager.detail.plotter',
+      'page_setup_manager.detail.plot_style_table', 'page_setup_manager.detail.paper_name',
+      'page_setup_manager.detail.width', 'page_setup_manager.detail.height',
+      'page_setup_manager.detail.scale', 'page_setup_manager.detail.rotation',
+      'page_setup_manager.detail.plot_area', 'page_setup_manager.detail.where',
+      'page_setup_manager.detail.description',
+    ]) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }

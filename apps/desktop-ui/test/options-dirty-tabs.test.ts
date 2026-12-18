@@ -13,7 +13,12 @@ test('dirtyTabs maps staged field ids to unique rail tabs', () => {
   assert.deepEqual(dirtyTabs(['backgroundModel']), ['display']);
   assert.deepEqual(dirtyTabs(['backgroundModel', 'grid', 'snapEnabled', 'snapSpacing']), ['display', 'drafting']);
   // Declaration order of the dirty ids, not the global tab table order.
-  assert.deepEqual(dirtyTabs(['drawingUnit', 'backgroundModel']), ['files', 'display']);
+  assert.deepEqual(dirtyTabs(['drawingUnit', 'backgroundModel']), ['user', 'display']);
+  // The split drafting/selection and files/openSave pages map through the same
+  // field table: a staged row marks the official page it now lives on.
+  assert.deepEqual(dirtyTabs(['pickboxSize']), ['selection']);
+  assert.deepEqual(dirtyTabs(['recoveryInterval']), ['openSave']);
+  assert.deepEqual(dirtyTabs(['dxfVersion']), ['openSave']);
   // Unknown ids and the locale row (user tab) are handled by the same table.
   assert.deepEqual(dirtyTabs(['nope']), []);
   assert.deepEqual(dirtyTabs(['language']), ['user']);

@@ -1,9 +1,13 @@
-// Options dialog: the AutoCAD-style settings dialog (ADR 0021 D1 shape).
+// Options dialog: the official 2024-style settings dialog (ADR 0021 D1 shape).
 // Rendered inside `PopupOverlay` for `kind: 'options'`; the shared overlay chrome
 // owns the title, the close button and Escape.
 //
-// Structure: a left tab rail and one content column, then the footer's
-// Apply / Apply-and-close (OK) / Cancel row. Everything the dialog edits is
+// Structure: the profile/drawing info line, a horizontal official 2024 tab bar
+// (`Files → Display → Open and Save → Plot and Publish → System → User
+// Preferences → Drafting → 3D Modeling → Selection → Profiles`, then this
+// build's Plugins extension), the page content, then the footer in official
+// order (OK / Cancel / Apply / Help, Help disabled with a pending reason).
+// Everything the dialog edits is
 // **staged**: `cad_settings` is the baseline, the controls edit a local draft,
 // and only Apply/OK send the diff through `cad_set_setting` and re-read the
 // snapshot. Cancel and Escape (owned by `PopupOverlay`) discard the draft and close.
@@ -27,12 +31,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '../host/invoke.ts';
 import { Icon } from '../icons.tsx';
-import type { IconName } from '../icons.tsx';
 import { Button } from './primitives.tsx';
 import { OptionsPlugins } from './OptionsPlugins.tsx';
 import { OptionsRow } from './OptionsFields.tsx';
 import { OptionControl } from './OptionControl.tsx';
-import { OptionsFooter } from './OptionsFooter.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { storeLocale } from '../i18n.ts';
 import type { Locale } from '../i18n.ts';
@@ -41,6 +43,7 @@ import { fontsDirKnown, fontsDirMissing, pickDirectory, pickerAvailable } from '
 import {
   OPTIONS_FIELDS,
   OPTIONS_KEYS,
+  OPTIONS_UNSET_VALUE,
   applyFailureView,
   applyPayload,
   dirtyFields,
@@ -53,6 +56,7 @@ import {
   optionsErrorView,
   optionsTabs,
   readSettings,
+  resolveOptionsTabId,
   settleSettings,
   settingErrorCode,
   takeOptionsTab,
@@ -60,33 +64,22 @@ import {
   validateField,
   writeAll,
 } from '../options/options.ts';
-import type { OptionField, OptionTab, OptionsDraft, SettingsSnapshot } from '../options/options.ts';
+import type { OptionTab, OptionsDraft, SettingsSnapshot } from '../options/options.ts';
+import {
+  PENDING_BODY_KEY,
+  PENDING_TITLE_KEY,
+  pendingGroups,
+  pendingTab,
+} from '../options/options-pending.ts';
 import {
   DIALOG_FOOT,
-  OPTIONS_BADGE,
-  OPTIONS_BODY,
-  OPTIONS_CHECKBOX,
   OPTIONS_CONTENT,
-  OPTIONS_CONTROL,
-  OPTIONS_FIELD,
-  OPTIONS_FIELD_FOCUS,
-  OPTIONS_FIELD_INVALID,
   OPTIONS_FOOT_ERROR,
   OPTIONS_FOOT_NOTE,
-  OPTIONS_HELP,
-  OPTIONS_HELP_INVALID,
-  OPTIONS_LABEL,
-  OPTIONS_LABEL_INVALID,
-  OPTIONS_RAIL,
-  OPTIONS_ROW,
-  OPTIONS_ROW_RULE,
   OPTIONS_STATE,
-  OPTIONS_SWATCH,
-  OPTIONS_TAB,
-  OPTIONS_TAB_ACTIVE,
   OPTIONS_UNIT,
-  OPTIONS_WELL,
 } from '../popup/popup-layout.ts';
+import './options.css';
 
 const PANEL_ID = 'cad-options-panel';
 
@@ -109,7 +102,7 @@ interface OptionsDialogProps {
 
 export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const { t, locale, setLocale } = useI18n();
-  const { status } = useShell();
+  const { status, documentLabel } = useShell();
   // Which carrier the host reported — never the build target. A directory picker
   // is a native-shell capability, so the editable fonts row exists only on
   // `native-below`; on `dom-canvas` (Web, X11/XWayland) and on a mode the chrome
@@ -122,10 +115,11 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const [draft, setDraft] = useState<OptionsDraft | null>(null);
   const [baselineLocale, setBaselineLocale] = useState<Locale>(locale);
   // A shell entry (File > Plugins) can ask for one page before this dialog
-  // mounts. The request is read once, and an id this build does not know falls
-  // back to the first tab instead of rendering an empty panel.
+  // mounts. The request is read once and resolved through the alias table; an
+  // id this build does not know falls back to the first tab instead of
+  // rendering an empty panel.
   const [activeTab, setActiveTab] = useState<string | null>(() => {
-    const requested = takeOptionsTab();
+    const requested = resolveOptionsTabId(takeOptionsTab());
     return requested && tabs.some(entry => entry.id === requested) ? requested : tabs[0]?.id ?? null;
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -288,23 +282,23 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
     if (after === 'close') onClose();
   }, [baselineLocale, busy, draft, onClose, setLocale, settings, t]);
 
-  // Roving-tab keyboard support for the rail: Up/Down (and Left/Right) move the
-  // selection, Home/End jump to the ends. Focus follows, so the rail is usable
-  // without a pointer.
+  // Roving-tab keyboard support for the horizontal tab list: Left/Right move
+  // the selection, Home/End jump to the ends. Focus follows, so the tab bar is
+  // usable without a pointer.
   const moveTab = useCallback((target: OptionTab | undefined, focus: boolean) => {
     if (!target) return;
     setActiveTab(target.id);
     if (focus) document.getElementById(`options-tab-${target.id}`)?.focus();
   }, []);
 
-  const onRailKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+  const onTabListKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex(tab => tab.id === activeTab);
     if (index === -1) return;
     const last = tabs.length - 1;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+    if (event.key === 'ArrowRight') {
       event.preventDefault();
       moveTab(tabs[index === last ? 0 : index + 1], true);
-    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+    } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
       moveTab(tabs[index === 0 ? last : index - 1], true);
     } else if (event.key === 'Home') {
@@ -334,34 +328,61 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const hasLocalErrors = Object.keys(fieldErrors).length > 0;
   const failure = notice ?? (closeFailure ? { code: 'popup.close_failed', text: closeFailure } : null);
 
+  const onCommit = useCallback((after: 'apply' | 'close') => {
+    void commit(after);
+  }, [commit]);
 
-  const panelHeading = tab ? tabs.find(entry => entry.id === tab)?.labelKey : null;
+  const tabEntry = tab ? tabs.find(entry => entry.id === tab) ?? null : null;
   const pluginsTab = tab === 'plugins';
-  const heading = panelHeading ? (
-    <p
-      style={{
-        margin: '0 0 2px',
-        fontSize: 10.5,
-        letterSpacing: '.5px',
-        textTransform: 'uppercase',
-        color: 'var(--text-muted)',
-      }}
-    >
-      {t(panelHeading)}
-    </p>
+  // An unmodelled shell tab owns no settings field and renders only its
+  // pending statement, so it must not wait for (or fail with) `cad_settings`.
+  const shellTab = tabEntry?.pending === true;
+  const pending = pendingTab(tab) ? (
+    <section className="options-pending" aria-label={t(PENDING_TITLE_KEY)}>
+      <p className="options-pending__title">
+        <Icon name="info" size={13} />
+        <span>{t(PENDING_TITLE_KEY)}</span>
+      </p>
+      <p className="options-pending__body">
+        {t(PENDING_BODY_KEY, { tab: tabEntry ? t(tabEntry.labelKey) : '' })}
+      </p>
+      <ul className="options-pending__list">
+        {pendingGroups(tab, t).map(group => (
+          <li key={group} className="options-pending__item">{group}</li>
+        ))}
+      </ul>
+    </section>
   ) : null;
+  const drawingName = typeof documentLabel === 'string' && documentLabel.trim().length > 0
+    ? documentLabel
+    : null;
+  const profileValue = OPTIONS_UNSET_VALUE;
   const label = t(OPTIONS_KEYS.title);
 
   return (
     <>
-      <div className="options-body" style={OPTIONS_BODY}>
+      <div className="options-shell options-body">
+        <div className="options-info">
+          <div className="options-info__item">
+            <Icon name="app" size={14} />
+            <span className="options-info__label">{t(OPTIONS_KEYS.currentProfile)}</span>
+            <span className="options-info__value" title={profileValue}>{profileValue}</span>
+            <span className="options-info__pending">{t(OPTIONS_KEYS.profileUnmodelled)}</span>
+          </div>
+          <div className="options-info__item">
+            <Icon name="new" size={14} />
+            <span className="options-info__label">{t(OPTIONS_KEYS.currentDrawing)}</span>
+            <span className="options-info__value" title={drawingName ?? undefined}>
+              {drawingName ?? OPTIONS_UNSET_VALUE}
+            </span>
+          </div>
+        </div>
         <div
           role="tablist"
-          aria-orientation="vertical"
+          aria-orientation="horizontal"
           aria-label={label}
-          className="options-rail"
-          style={OPTIONS_RAIL}
-          onKeyDown={onRailKeyDown}
+          className="options-rail options-tabs"
+          onKeyDown={onTabListKeyDown}
         >
           {tabs.map(entry => {
             const selected = entry.id === tab;
@@ -375,15 +396,13 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
                 aria-selected={selected}
                 aria-controls={PANEL_ID}
                 tabIndex={selected ? 0 : -1}
-                className="ui-button options-tab"
-                style={selected ? { ...OPTIONS_TAB, ...OPTIONS_TAB_ACTIVE } : OPTIONS_TAB}
+                className="options-tab"
                 aria-label={modified
                   ? t('options.tab.modified_aria', { tab: t(entry.labelKey) })
                   : undefined}
                 title={modified ? t('options.tab.modified') : undefined}
                 onClick={() => setActiveTab(entry.id)}
               >
-                <Icon name={entry.icon as IconName} size={14} />
                 <span className="ui-button__label">{t(entry.labelKey)}</span>
                 {modified ? <span className="options-tab__dirty" aria-hidden="true" /> : null}
               </button>
@@ -400,10 +419,9 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
           style={OPTIONS_CONTENT}
         >
           {pluginsTab ? (
-            <>
-              {heading}
-              <OptionsPlugins />
-            </>
+            <OptionsPlugins />
+          ) : shellTab ? (
+            pending
           ) : phase.kind === 'loading' ? (
             <div style={OPTIONS_STATE} role="status" aria-live="polite">
               <Icon name="spinner" size={20} className="spin" />
@@ -421,7 +439,6 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
             </div>
           ) : (
             <>
-              {heading}
               {fields.map((field, index) => {
                 const error = fieldErrors[field.id] ? optionsErrorView(fieldErrors[field.id], t) : null;
                 // On a carrier without local directories the effective row says
@@ -456,21 +473,69 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
                   </OptionsRow>
                 );
               })}
+              {pending}
             </>
           )}
         </div>
       </div>
-      <OptionsFooter
-        failure={failure}
-        pluginsTab={pluginsTab}
-        dirtyCount={dirtyCount}
-        busy={busy}
-        ready={ready}
-        hasLocalErrors={hasLocalErrors}
-        onClose={onClose}
-        onApply={() => { void commit('apply'); }}
-        onCommit={after => { void commit(after); }}
-      />
+      <footer style={DIALOG_FOOT}>
+        {failure ? (
+          <p
+            className="palette__error"
+            role="alert"
+            title={failure.code}
+            style={OPTIONS_FOOT_ERROR}
+          >
+            {failure.text}
+          </p>
+        ) : pluginsTab && dirtyCount === 0 ? (
+          // Plugin changes are already saved on the host; with no staged
+          // settings edits the only pending fact is the next launch. A staged
+          // edit from another tab still shows its count below, so switching to
+          // this tab can never hide unapplied work.
+          <p style={OPTIONS_FOOT_NOTE}>{t('plugins.restartShort')}</p>
+        ) : (
+          <p style={OPTIONS_FOOT_NOTE}>
+            {dirtyCount > 0
+              ? t(OPTIONS_KEYS.changed, { count: dirtyCount })
+              : t(OPTIONS_KEYS.noChanges)}
+          </p>
+        )}
+        {busy ? <span style={OPTIONS_UNIT}>{t(OPTIONS_KEYS.saving)}</span> : null}
+        <Button
+          variant="solid"
+          // OK keeps closing when the settings snapshot could not be read: the
+          // Plugins tab is usable on its own and must not trap the dialog open.
+          disabled={busy || (!pluginsTab && !ready)}
+          aria-busy={busy || undefined}
+          onClick={() => {
+            // The Plugins tab is usable while `cad_settings` is still loading or
+            // failed; `commit` would return early with no draft and leave the
+            // dialog open forever, so that case closes directly.
+            if (pluginsTab && !ready) {
+              onClose();
+              return;
+            }
+            onCommit('close');
+          }}
+        >
+          {t(OPTIONS_KEYS.ok)}
+        </Button>
+        <Button onClick={onClose}>{t(OPTIONS_KEYS.cancel)}</Button>
+        <Button
+          icon="check"
+          iconSize={14}
+          // Apply stays the global staged-settings action. On the Plugins tab
+          // it is disabled only because no settings draft is dirty; it is never
+          // repurposed to apply plugin changes (those are already saved).
+          disabled={!ready || busy || dirtyCount === 0 || hasLocalErrors}
+          aria-busy={busy || undefined}
+          onClick={() => { void commit('apply'); }}
+        >
+          {t(OPTIONS_KEYS.apply)}
+        </Button>
+        <Button disabled title={t(OPTIONS_KEYS.helpPending)}>{t(OPTIONS_KEYS.help)}</Button>
+      </footer>
     </>
   );
 }

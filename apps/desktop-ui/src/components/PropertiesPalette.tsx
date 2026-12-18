@@ -351,15 +351,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
               title={t('quick_properties.open_full')}
               onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}
             />
-          ) : (
-            <IconButton
-              icon="filter"
-              size="xs"
-              label={t('draw.kind.qselect')}
-              title={t('draw.kind.qselect')}
-              onClick={openQuickSelect}
-            />
-          )}
+          ) : null}
           <IconButton
             icon="close"
             size="xs"
@@ -371,22 +363,62 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
           />
         </span>
       </header>
-      {/* Selection context strip: a read-only display, not a control. It is an
-          `<output>` (implicit status role), so there is no pointer cursor, no
-          hover state and no chevron pretending it opens a dropdown. */}
-      <output
-        className={[
-          'properties__context',
-          view.kind === 'empty' ? 'is-empty' : '',
-          view.kind === 'multi' ? 'is-multi' : '',
-        ].filter(Boolean).join(' ')}
-        aria-label={t('properties.panel')}
-        aria-live="polite"
-        title={contextLabel}
-      >
-        <Icon name="select" size={12} className="properties__context-icon" />
-        <span className="properties__context-label">{contextLabel}</span>
-      </output>
+      {/* Official 2024 topbar, left to right: Object Type (read-only combobox
+          display), Toggle Value of PICKADD Sysvar, Select Objects, Quick Select.
+          The Object Type field shows the host's own context label and opens no
+          dropdown — no options, no chevron. PICKADD and Select Objects are
+          disabled pending buttons: the host models neither the PICKADD system
+          variable nor a palette selection mode, so they carry a title/description
+          instead of a click handler. Quick Select is the single real trigger. */}
+      <div className="properties__topbar">
+        <output
+          className={[
+            'properties__context',
+            view.kind === 'empty' ? 'is-empty' : '',
+            view.kind === 'multi' ? 'is-multi' : '',
+          ].filter(Boolean).join(' ')}
+          role="combobox"
+          aria-readonly="true"
+          aria-label={t('properties.topbar.object_type')}
+          aria-live="polite"
+          title={t('properties.topbar.object_type')}
+        >
+          <Icon name="select" size={12} className="properties__context-icon" />
+          <span className="properties__context-label">{contextLabel}</span>
+        </output>
+        {!quick ? (
+          <>
+            <span className="properties__topbar-actions">
+              <IconButton
+                icon="copy"
+                size="xs"
+                label={t('properties.topbar.pickadd')}
+                title={t('properties.topbar.pickadd_pending')}
+                disabled
+                aria-describedby="properties-topbar-pending"
+              />
+              <IconButton
+                icon="selectAll"
+                size="xs"
+                label={t('properties.topbar.select_objects')}
+                title={t('properties.topbar.select_objects_pending')}
+                disabled
+                aria-describedby="properties-topbar-pending"
+              />
+              <IconButton
+                icon="filter"
+                size="xs"
+                label={t('draw.kind.qselect')}
+                title={t('properties.topbar.quick_select_tip')}
+                onClick={openQuickSelect}
+              />
+            </span>
+            <p id="properties-topbar-pending" className="sr-only">
+              {t('properties.topbar.pending_note')}
+            </p>
+          </>
+        ) : null}
+      </div>
       <div className="palette__body properties__body">
         {view.kind === 'empty' && !quick && currentProps ? (
           <>

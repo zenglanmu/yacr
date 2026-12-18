@@ -46,9 +46,13 @@ test('the tab menu enables only real actions and delete asks once', () => {
   const paper = layoutTabMenu(tab(), true);
   assert.deepEqual(paper.sections.flatMap(section => section.items.map(item => item.id)), [
     LAYOUT_MENU_IDS.activate, LAYOUT_MENU_IDS.rename, LAYOUT_MENU_IDS.copy, LAYOUT_MENU_IDS.delete,
+    LAYOUT_MENU_IDS.pageSetupManager,
     LAYOUT_MENU_IDS.plot, LAYOUT_MENU_IDS.export, LAYOUT_MENU_IDS.create,
   ]);
   assert.ok(paper.sections[0].items.every(item => item.enabled));
+  const pageSetup = paper.sections[0].items.find(item => item.id === LAYOUT_MENU_IDS.pageSetupManager);
+  assert.equal(pageSetup?.key, 'layout.menu.page_setup_manager');
+  assert.equal(pageSetup?.enabled, true, 'Page Setup Manager is a real entry in every tab state');
   assert.equal(paper.sections[2].items[0].key, 'layout.menu.new');
   const output = layoutTabMenu(tab(), true, { plot: false, export: true });
   const outputById = id => output.sections.flatMap(section => section.items).find(item => item.id === id);
@@ -67,11 +71,13 @@ test('the tab menu enables only real actions and delete asks once', () => {
   assert.equal(modelItems.find(item => item.id === LAYOUT_MENU_IDS.activate).enabled, true);
   assert.equal(modelItems.find(item => item.id === LAYOUT_MENU_IDS.rename).enabled, false);
   assert.equal(modelItems.find(item => item.id === LAYOUT_MENU_IDS.delete).enabled, false);
+  assert.equal(modelItems.find(item => item.id === LAYOUT_MENU_IDS.pageSetupManager).enabled, true);
 
   const unsupported = layoutTabMenu(tab({ supported: false, command: null }), true);
   const unsupportedItems = unsupported.sections.flatMap(section => section.items);
   assert.equal(unsupportedItems.find(item => item.id === LAYOUT_MENU_IDS.activate).enabled, false);
   assert.equal(unsupportedItems.find(item => item.id === LAYOUT_MENU_IDS.delete).enabled, false);
+  assert.equal(unsupportedItems.find(item => item.id === LAYOUT_MENU_IDS.pageSetupManager).enabled, true);
 
   const confirm = layoutDeleteConfirmMenu();
   assert.deepEqual(confirm.sections[0].items.map(item => [item.id, item.key]), [
@@ -84,6 +90,7 @@ test('LayoutTabs wires right-click rename/delete/activate through the shared men
   const component = await readModule('components/LayoutTabs.tsx');
   assert.ok(component.includes("import { ContextMenu } from './ContextMenu.tsx'"));
   assert.ok(component.includes("import { LAYOUT_MENU_IDS, layoutDeleteConfirmMenu, layoutTabMenu } from '../layout/layout-menu.ts'"));
+  assert.ok(component.includes("import { openPageSetup } from '../chrome/surfaces.ts'"));
   assert.ok(component.includes('onContextMenu={event => {'));
   assert.ok(component.includes("phase: 'main'"));
   assert.ok(component.includes('layoutRenameCommand(tab.name ?? \'\', renaming.draft)'));
@@ -96,12 +103,15 @@ test('LayoutTabs wires right-click rename/delete/activate through the shared men
   assert.ok(component.includes("export: shell.canCommand('EXPORT')"));
   assert.ok(component.includes("shell.runCommand('PLOT')"));
   assert.ok(component.includes("shell.runCommand('EXPORT')"));
+  assert.ok(component.includes('case LAYOUT_MENU_IDS.pageSetupManager:'));
+  assert.ok(component.includes('openPageSetup();'));
   assert.ok(component.includes('shell.runCommand(current.tab.command)'));
   assert.ok(component.includes('className="layout-tab is-editing"'));
   assert.ok(component.includes("t('layout.rename')"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(component), false, 'no hardcoded CJK');
   for (const key of ['layout.menu.activate', 'layout.menu.rename', 'layout.menu.delete',
-    'layout.menu.new', 'layout.menu.copy', 'layout.rename', 'layout.copy_name', 'layout.delete_yes', 'dialog.options.cancel']) {
+    'layout.menu.new', 'layout.menu.copy', 'layout.menu.page_setup_manager',
+    'layout.rename', 'layout.copy_name', 'layout.delete_yes', 'dialog.options.cancel']) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
   }

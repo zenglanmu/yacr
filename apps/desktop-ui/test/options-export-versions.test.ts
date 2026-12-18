@@ -52,15 +52,18 @@ test('the export version selectors are save-time rows, written through cad_set_s
     await readModule('components/OptionsFields.tsx'),
     await readModule('components/OptionControl.tsx'),
   ].join('\n');
-  // Both rows live on the same page as the plot format, container before payload,
-  // and after the existing row (this change adds rows, it does not reorder the page).
-  const plot = fieldsForTab('plot').map(field => field.id);
-  assert.equal(plot.indexOf('dxfVersion'), plot.indexOf('plotFormat') + 1);
-  assert.equal(plot.indexOf('acisVersion'), plot.indexOf('dxfVersion') + 1);
+  // The two save-time version rows live on the official Open and Save page
+  // (File Save), container before payload; the plot format stays on Plot and
+  // Publish.
+  const openSave = fieldsForTab('openSave').map(field => field.id);
+  assert.equal(openSave.indexOf('dxfVersion'), 0);
+  assert.equal(openSave.indexOf('acisVersion'), openSave.indexOf('dxfVersion') + 1);
+  assert.ok(fieldsForTab('plot').includes(fieldById('plotFormat')));
+  assert.equal(fieldsForTab('plot').includes(fieldById('dxfVersion')), false);
 
   const dxf = fieldById('dxfVersion');
   assert.equal(dxf.kind, 'select');
-  assert.equal(dxf.tab, 'plot');
+  assert.equal(dxf.tab, 'openSave');
   // The snapshot field, the write key and the persisted leaf share one spelling.
   assert.equal(dxf.wire, 'dxfVersion');
   assert.equal(dxf.key, 'dxfVersion');
@@ -75,7 +78,7 @@ test('the export version selectors are save-time rows, written through cad_set_s
 
   const acis = fieldById('acisVersion');
   assert.equal(acis.kind, 'select');
-  assert.equal(acis.tab, 'plot');
+  assert.equal(acis.tab, 'openSave');
   assert.equal(acis.wire, 'acisVersion');
   assert.equal(acis.key, 'acisVersion');
   assert.deepEqual(acis.choices, ['7.0', '21.0']);

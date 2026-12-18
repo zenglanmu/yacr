@@ -3664,3 +3664,85 @@ Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Purge：无逐项候�
 Layer Settings：宿主无这些设置模型，全部控件只读禁用（官方参考默认值占位）；无运行时写入或读取。
 Select Color：仍为锚定 popover（非 modal，无 OK/Cancel/Help、旧/新色块）；True Color 无官方色域方块/
 亮度滑条/`Color model` 下拉；仅传 `custom` 的调用方可用真彩色；Color Books 未建模。
+
+## 77. 第七十五轮（2026-12-18）：多 lane——Options 官方框架、Page Setup Manager、图层过滤器面板、Properties 顶栏
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/NOTES-ROUND6.md` §1–§4 +
+  `r6-options-*.png`、`r6-page-setup-manager.png`、`r6-page-setup-dialog.png`、`r6-layout-*-menu-2024.png`、
+  `r6-layer-filters-pane-2024.png`、`r4-layer-filters-pane.png`、`r6-properties-controls-numbered.png`、
+  `r6-properties-topbar-crop.png`。
+- **A. Options 对话框官方框架（`OptionsDialog.tsx` + 新 `options.css` + `options/options-tables.ts` 等）**：
+  - 顶部水平页签条（`role=tablist`，Left/Right/Home/End roving），官方 10 页签顺序 + 本构建扩展 `plugins`：
+    `Files → Display → Open and Save → Plot and Publish → System → User Preferences → Drafting →
+    3D Modeling → Selection → Profiles → Plugins`（zh：文件/显示/打开和保存/打印和发布/系统/用户系统配置/
+    绘图/三维建模/选择集/配置/插件）。
+  - 顶部信息行 `Current profile:`（显示 `—` + “此宿主未建模”，不伪造 profile 名）与 `Current drawing:`
+    （真实 `documentLabel`）；底部官方顺序 `OK` / `Cancel` / `Apply` / `Help`（Help 禁用+pending）。
+  - 字段归类（全部保留且可编辑、settings keys 不变）：display 保留；原 drafting 拆为 `drafting`
+    （对象捕捉、捕捉间距、3D 旋转灵敏度/极点行为/双指手势——3D Modeling 为壳故留此）与 `selection`
+    （悬停预览、拾取框大小、对象捕捉靶框、左键拖动平移）；原 plot → plot；原 files 拆分：dxfVersion/
+    acisVersion/recoveryInterval/importMaxMeshEdges → `openSave`、drawingUnit/displayUnit/unitPrecision →
+    `user`、fontsDir/fontsDirEffective → `files`（真实可编辑）；原 user → user。新壳页 `system`/
+    `modeling3d`/`profiles` 与 `files` 其余官方分组显示 pending notice + 官方分组参考列表，无可写控件。
+  - 旧页签 id 兼容映射（`options-draft.ts` `resolveOptionsTabId` + `OPTIONS_TAB_ALIASES`）：
+    `draftingSelection`→drafting、`openAndSave`→openSave、`unitsFiles`/`units`→user、`modeling`→modeling3d；
+    未知 id 落首个页签。新增 `options-pending.ts`；`test/options-dialog-shell.test.ts` 8 项 +
+    更新 8 个 options 测试。中英 20 键更新/新增。
+- **B. Page Setup Manager（新 `PageSetupManagerDialog.tsx` + `cad/page-setup.ts` + 布局菜单）**：
+  - 裸 `PAGESETUP` → Manager（surface `pageSetup` 渲染目标改为 Manager；`PAGESETUP <layout> ...` 不变）。
+    Manager 布局：标题 `Page Setup Manager`；`Current layout:`（模型 / 当前 paper 布局名 / 无文档 `—`）；
+    `Page setups` 列表来自真实 `cad_status.layouts`（`*Layout1*` 等 + `Current` 标记）；`Current page setup:
+    <None>`（命名页面设置未建模，真实空值）；`Selected page setup details` 显示真实 paper 名称/宽/高/
+    打印比例/旋转，`Device name`/`Plotter`/`Plot style table`/`Plot area`/`Where`/`Description` 禁用占位；
+    `Display when creating a new layout` 禁用占位+pending；按钮 `Set Current`（真实：`SPACE #<id>`/
+    `MODEL` 与布局标签同路径，仅非当前且 supported）、`New...`/`Import...`/`Help` 禁用+pending
+    （已核对 PSETUPIN 仅同图复制、跨图未实现）、`Modify...` → 既有 `PageSetupDialog`（新增可选
+    `initialLayout` 预选所选布局，表单原行为不变）、`Close`。
+  - 布局标签右键菜单在 Activate/Rename/Copy/Delete 之后、Plot/Export 之前新增真实
+    `Page Setup Manager...`（id `layout.page_setup_manager`，调用 `openPageSetup()` 与裸 PAGESETUP
+    同一 Manager）；官方截图中其余缺失项本轮省略未加假入口。35 i18n 键；`page-setup.test.ts`、
+    `layout-context-menu.test.ts` 更新。
+- **C. 图层过滤器面板（`LayersFilterPane.tsx` + `layers/layer-filter.ts` + 新 `layers/layer-filter-menu.ts`）**：
+  - 面板顶部按官方顺序显示 7 个预定义：`All`（真实）、`All non-Xref Layers`（真实=全部行，title 说明
+    外部参照层未建模、当前均为非参照层）、`All Used Layers`（真实复用 used）、`Xref`、`Xref Overrides`、
+    `Viewport Overrides`、`Unreconciled New Layers`（禁用+pending）；之后次级分组“本构建状态过滤器”
+    `on/off/frozen/locked/overridden` 真实；`Invert Filter` 复选框与 `data-filter`/`aria-pressed` 保留。
+  - 面板头部新增 `New Property Filter`、`New Group Filter` 禁用+pending 按钮。
+  - Filter List 右键菜单（共享 `ContextMenu`；右键或 ContextMenu/Shift+F10）：官方 12 顶层项 + 子项
+    （Visibility→Off/On/Thaw/Freeze；Lock→Lock/Unlock；Viewport→VP Freeze/VP Thaw；Isolate Group→
+    All Viewports/Active Viewport Only；Select Layers→Add/Replace）；**真实 6 项**：Visibility 的 Off/On/
+    Thaw/Freeze 与 Lock 的 Lock/Unlock 经 `sharedLayersStore().setProperty` 顺序写当前过滤器匹配层的
+    `off`/`frozen`/`locked`（无匹配层或 busy 时禁用）；其余全部禁用+pending。`LayersPalette.tsx` 未改
+    （982 行）。46 i18n 键；`layer-filter.test.ts`、`layers-filter-pane.test.ts` 更新 + 新
+    `layer-filter-menu.test.ts`。
+- **D. Properties 顶栏（`PropertiesPalette.tsx` + `properties-palette.css`）**：
+  - 新 `.properties__topbar`：`Object Type` 只读组合框（`<output role=combobox aria-readonly=true>`，
+    沿用真实 `contextLabel`/`countLabel`，无选项/无 chevron）→ 三图标按钮官方顺序
+    `Toggle Value of PICKADD Sysvar`（禁用+pending）、`Select Objects`（禁用+pending）、
+    `Quick Select`（真实 `openQuickSelect`，从 head-actions 迁入且全文件仅一处）；头部 close/quick
+    open_full 保留；quick 变体不渲染三按钮。7 i18n 键；`properties.test.ts` 更新。
+
+### 第七十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2851 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked`（仅 i18n 重新嵌入） | exit 0；**1147 passed / 0 failed / 1 ignored** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **6013 keys** / file-size **5760+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r7-options-{dark,light}`（`OPTIONS`） | 11 页签顺序 `文件,显示,打开和保存,打印和发布,系统,用户系统配置,绘图,三维建模,选择集,配置,插件`；信息行 `当前配置：—此宿主未建模`、`当前图形：…example01.dxf`；Selection 字段 `悬停预览,拾取框大小,对象捕捉靶框,左键拖动平移`；Drafting 字段 `对象捕捉,捕捉间距,三维旋转灵敏度,…`；System 壳页 pending 说明可见 |
+| 聚焦读回 `r7-pagesetup-{dark,light}`（`PAGESETUP`） | 标题 `页面设置管理器`；当前布局 `模型`；列表 `*Layout1*`,`*Layout2*`；按钮 `关闭` 可用、`帮助` 禁用；详情 `设备名称/绘图仪/打印样式表/纸张名称 ISO_A4_(210.00_x_297.00_MM)/宽度 210 mm/高度 297 mm/打印比例 1:1/旋转 0°`；`修改...` 真实打开 Page Setup 表单（随后关闭，截图停在 Manager） |
+| 聚焦读回 `r7-layerfilters-{dark,light}`（`LAYER`） | 预定义 `全部/所有非外部参照图层/所有已使用图层`（真实）+`外部参照/外部参照替代/视口替代/未协调的新图层`（禁用 pending）；分组 `本构建状态过滤器`；工具栏 `新建特性过滤器/新建组过滤器` 禁用；右键菜单父项与子项按官方序，`关闭/打开/解冻/冻结/锁定/解锁` 可用，其余 pending |
+| 聚焦读回 `r7-topbar-{dark,light}`（`PROPERTIES`） | 顶栏 context `未选择`（role=combobox、aria-readonly=true）；按钮顺序 `切换 PICKADD 系统变量值`(禁用)、`选择对象`(禁用)、`快速选择`(可用)；点击 Quick Select 真实打开 `.quick-select` 对话框 |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Options：`system`/`modeling3d`/`profiles` 纯壳、
+`files` 仅字体目录可编辑、`openSave`/`user`/`selection` 的字段归位是本构建对官方页签的近似映射；
+Current profile 未建模。Page Setup Manager：命名页面设置/New/Import/跨图/Display when creating a new
+layout/设备与打印样式等未建模；布局菜单其它官方条目省略。图层过滤器：`All non-Xref Layers` 语义基于
+宿主不建模 xref 层；用户特性/组过滤器与命名过滤器未建模（菜单相关项 pending）；仅 Visibility/Lock
+6 个子项为真实写。Properties 顶栏：PICKADD 与 Select Objects 未建模（禁用 pending）；Object Type 只读
+不可下拉。本轮无 Rust 源码改动（仅 i18n JSON）。

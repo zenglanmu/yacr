@@ -22,10 +22,10 @@ const en = await readCatalog('en');
 
 const BASELINE = 16_000_000;
 
-test('the import edge budget is a generic numeric row on the files tab', async () => {
+test('the import edge budget is a generic numeric row on the Open and Save tab', async () => {
   const field = fieldById('importMaxMeshEdges');
   assert.equal(field.kind, 'number');
-  assert.equal(field.tab, 'files');
+  assert.equal(field.tab, 'openSave');
   assert.equal(field.wire, 'importMaxMeshEdges');
   assert.equal(field.key, 'importMaxMeshEdges');
   assert.equal(field.min, 100_000);
@@ -33,7 +33,7 @@ test('the import edge budget is a generic numeric row on the files tab', async (
   assert.equal(field.unitKey, 'options.unit.segments');
   assert.equal(field.labelKey, 'options.field.importMaxMeshEdges');
   assert.equal(field.helpKey, 'options.help.importMaxMeshEdges');
-  assert.ok(fieldsForTab('files').includes(field));
+  assert.ok(fieldsForTab('openSave').includes(field));
 
   // No bespoke editor: the shared number row renders it like every other count.
   const dialog = [

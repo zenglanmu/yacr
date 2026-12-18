@@ -120,6 +120,7 @@ export type LocalSelectorResult =
   | { readonly kind: 'dimensionStyle' }
   | { readonly kind: 'multileaderStyle' }
   | { readonly kind: 'textStyle' }
+  /** Open the Page Setup Manager (bare `PAGESETUP`). */
   | { readonly kind: 'pageSetup' }
   | { readonly kind: 'ucsManager' }
   | { readonly kind: 'scaleList' }
@@ -384,7 +385,7 @@ export interface LocalSelectorHost {
   readonly openMultileaderStyle: () => void;
   /** Open the Text Style Manager (bare STYLE). */
   readonly openTextStyle: () => void;
-  /** Open the Page Setup dialog (bare PAGESETUP). */
+  /** Open the Page Setup Manager (bare PAGESETUP; its Modify... opens the form). */
   readonly openPageSetup: () => void;
   /** Open the UCS Manager (bare UCSMAN). */
   readonly openUcsManager: () => void;

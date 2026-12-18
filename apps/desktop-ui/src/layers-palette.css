@@ -178,6 +178,35 @@
   border-bottom: 1px solid var(--line-soft);
   flex: none;
 }
+/* Official Filters toolbar (New Property Filter / New Group Filter): both are
+   disabled pending placeholders, so the strip stays visually quiet. */
+.layers__filters-tools {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  padding: 2px 2px 4px;
+  flex: none;
+}
+.layers__filter-tool {
+  flex: 1 1 100%;
+  min-width: 0;
+  min-height: 20px;
+  padding: 1px 4px;
+  background: transparent; color: var(--text-disabled);
+  border: 1px dashed var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui); font-size: 10px; line-height: 1.15;
+  text-align: left;
+  white-space: normal;
+}
+.layers__filter-tool:disabled { cursor: not-allowed; opacity: .65; }
+.layers__filter-group {
+  list-style: none;
+  margin-top: 4px;
+  padding: 6px 4px 2px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 9.5px; letter-spacing: .3px;
+  text-transform: uppercase;
+  flex: none;
+}
 .layers__filter-tree {
   list-style: none; margin: 0; padding: 2px 0 0;
   display: flex; flex-direction: column; gap: 1px;
@@ -195,6 +224,10 @@
 }
 .layers__filter-node + .layers__filter-node .layers__filter-item { padding-left: 18px; }
 .layers__filter-item:hover { background: var(--hover); color: var(--text); }
+.layers__filter-item.is-pending,
+.layers__filter-item.is-pending:hover {
+  background: transparent; color: var(--text-disabled); cursor: not-allowed;
+}
 .layers__filter-item:focus-visible {
   outline: none; box-shadow: inset 0 0 0 1px var(--focus); color: var(--text);
 }
@@ -209,6 +242,17 @@
   color: var(--text-muted);
 }
 .layers__filters-toggle { width: 22px; height: 22px; flex: none; }
+
+/* Filter List Shortcut Menu cascades: the shared ContextMenu renders a flat
+   list, so the official submenu children (Visibility / Lock / Viewport /
+   Isolate Group / Select Layers) are indented under their disabled parent. */
+.context-menu__item[id^="cad-context-item-layer_filter.visibility."],
+.context-menu__item[id^="cad-context-item-layer_filter.lock."],
+.context-menu__item[id^="cad-context-item-layer_filter.viewport."],
+.context-menu__item[id^="cad-context-item-layer_filter.isolate_group."],
+.context-menu__item[id^="cad-context-item-layer_filter.select_layers."] {
+  padding-left: 22px;
+}
 
 /* Body + table grid ------------------------------------------------------ */
 /* The body owns no padding: the column band and rows run edge to edge. Its own

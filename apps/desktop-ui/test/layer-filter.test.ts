@@ -1,9 +1,12 @@
-// Layer Properties Manager state filter contract: pure rows + toolbar source.
+// Layer Properties Manager filter contract: official predefined order, state
+// filters, pure rows and pane source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import {
   LAYER_FILTER_KEYS,
+  LAYER_PREDEFINED_FILTERS,
+  LAYER_STATE_FILTER_KEYS,
   filterLayersByState,
   invertLayerRows,
   layerFilterLabelKey,
@@ -42,9 +45,63 @@ const ROWS = [
   row('HIDDEN_BOTH', { off: true, frozen: true, visible: false }),
 ];
 
+test('the seven official predefined filters appear in official order with honest enablement', async () => {
+  const official = [
+    ['all', 'layers.filter.all', 'All', true],
+    ['non_xref', 'layers.filter.non_xref', 'All non-Xref Layers', true],
+    ['used', 'layers.filter.used', 'All Used Layers', true],
+    ['xref', 'layers.filter.xref', 'Xref', false],
+    ['xref_overrides', 'layers.filter.xref_overrides', 'Xref Overrides', false],
+    ['viewport_overrides', 'layers.filter.viewport_overrides', 'Viewport Overrides', false],
+    ['unreconciled_new', 'layers.filter.unreconciled_new', 'Unreconciled New Layers', false],
+  ];
+  assert.deepEqual(LAYER_PREDEFINED_FILTERS.map(entry => entry.id), official.map(entry => entry[0]));
+  assert.deepEqual(LAYER_PREDEFINED_FILTERS.map(entry => entry.labelKey), official.map(entry => entry[1]));
+  assert.deepEqual(LAYER_PREDEFINED_FILTERS.map(entry => entry.enabled), official.map(entry => entry[3]));
+  assert.deepEqual(
+    LAYER_PREDEFINED_FILTERS.map(entry => entry.key),
+    ['all', 'non_xref', 'used', null, null, null, null],
+  );
+  for (const [id, labelKey, label, enabled] of official) {
+    assert.equal(en[labelKey], label, `official English label for ${id}`);
+    assert.equal(typeof zh[labelKey], 'string', `zh-CN ${labelKey}`);
+    assert.ok(zh[labelKey].trim().length > 0, `zh-CN ${labelKey} is not blank`);
+  }
+  // The unmodelled entries are disabled with a resolvable pending sentence;
+  // the real entries carry no pending sentence.
+  for (const entry of LAYER_PREDEFINED_FILTERS) {
+    if (entry.enabled) {
+      assert.equal(entry.pendingKey, undefined, `${entry.id} is real`);
+    } else {
+      assert.equal(entry.key, null, `${entry.id} has no runnable key`);
+      assert.equal(typeof entry.pendingKey, 'string', `${entry.id} names a pending reason`);
+      assert.equal(typeof en[entry.pendingKey], 'string', `en ${entry.pendingKey}`);
+      assert.equal(typeof zh[entry.pendingKey], 'string', `zh-CN ${entry.pendingKey}`);
+    }
+  }
+  // All non-Xref Layers is real because the host has no xref-layer concept, and
+  // its hint must say so instead of pretending the host evaluates xref origin.
+  const nonXref = LAYER_PREDEFINED_FILTERS[1];
+  assert.equal(typeof nonXref.hintKey, 'string');
+  assert.equal(typeof en[nonXref.hintKey], 'string');
+  assert.equal(typeof zh[nonXref.hintKey], 'string');
+  assert.ok(/xref/i.test(en[nonXref.hintKey]), 'the hint names the unmodelled xref concept');
+});
+
+test('the secondary state group keeps the real stored-state filters without duplicating used', () => {
+  assert.deepEqual(LAYER_STATE_FILTER_KEYS, ['on', 'off', 'frozen', 'locked', 'overridden']);
+  assert.deepEqual(LAYER_FILTER_KEYS, [
+    'all', 'non_xref', 'used', 'on', 'off', 'frozen', 'locked', 'overridden',
+  ]);
+  assert.equal(LAYER_STATE_FILTER_KEYS.includes('used'), false);
+  assert.equal(LAYER_STATE_FILTER_KEYS.includes('all'), false);
+});
+
 test('each state filter selects exactly the stored state it names', () => {
-  assert.deepEqual(LAYER_FILTER_KEYS, ['all', 'used', 'on', 'off', 'frozen', 'locked', 'overridden']);
   assert.deepEqual(filterLayersByState(ROWS, 'all').map(r => r.name), [
+    '0', 'WALLS', 'OFF_LAYER', 'FROZEN_LAYER', 'LOCKED_LAYER', 'HIDDEN_BOTH',
+  ]);
+  assert.deepEqual(filterLayersByState(ROWS, 'non_xref').map(r => r.name), [
     '0', 'WALLS', 'OFF_LAYER', 'FROZEN_LAYER', 'LOCKED_LAYER', 'HIDDEN_BOTH',
   ]);
   assert.deepEqual(filterLayersByState(ROWS, 'on').map(r => r.name), ['0', 'WALLS', 'LOCKED_LAYER']);
@@ -85,6 +142,7 @@ test('filtering is non-mutating and an unknown state keeps the whole list', () =
   const unknown = filterLayersByState(ROWS, 'future_state');
   assert.deepEqual(unknown.map(r => r.name), ROWS.map(r => r.name));
   assert.deepEqual(filterLayersByState([], 'locked'), []);
+  assert.deepEqual(filterLayersByState([], 'non_xref'), []);
 });
 
 test('AutoCAD Invert filter complements a filtered view against the full host list', async () => {
@@ -114,7 +172,9 @@ test('the filter pane and palette pipeline wire the state filter before sorting'
   const palette = await readModule('components/LayersPalette.tsx');
   assert.ok(tools.includes("t('layers.filters.toggle')"));
   assert.ok(pane.includes("t('layers.filters.title')"));
-  assert.ok(pane.includes('LAYER_FILTER_KEYS.map'));
+  assert.ok(pane.includes('LAYER_PREDEFINED_FILTERS.map'));
+  assert.ok(pane.includes('LAYER_STATE_FILTER_KEYS.map'));
+  assert.ok(pane.includes('t(entry.labelKey)'));
   assert.ok(pane.includes('layerFilterLabelKey(key)'));
   assert.ok(palette.includes('<LayersFilterPane'));
   assert.ok(palette.includes('filter={stateFilter}'));

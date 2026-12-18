@@ -32,16 +32,19 @@ export { UNIT_TOKENS, UNIT_FIELDS } from './unit-fields.ts';
 
 export type { OptionTab } from './options-tables.ts';
 export {
-  ACIS_VERSIONS, DXF_VERSIONS, LOCALE_CHOICES, OPTIONS_FIELDS, OPTIONS_KEYS, OPTIONS_TABS,
-  PLOT_FORMATS, SETTINGS_ERROR, WGPU_BACKENDS,
+  ACIS_VERSIONS, DXF_VERSIONS, LOCALE_CHOICES, OPTIONS_FIELDS, OPTIONS_KEYS, OPTIONS_TAB_ALIASES,
+  OPTIONS_TABS, PLOT_FORMATS, SETTINGS_ERROR, WGPU_BACKENDS,
 } from './options-tables.ts';
 
 export type { OptionsDraft, SettingWrite, SettingsSnapshot } from './options-draft.ts';
 export {
   applyPayload, dirtyFields, dirtyTabs, draftFromSettings, fieldById, fieldsForTab, languageChanged,
   normalizeValue, optionsErrorView, optionsTabs, parseIntegerText, parseRealText,
-  settingErrorCode, tabById, validateDraft, validateField,
+  resolveOptionsTabId, settingErrorCode, tabById, validateDraft, validateField,
 } from './options-draft.ts';
+
+/** The value the info line shows when the host reports no name (never a fake one). */
+export const OPTIONS_UNSET_VALUE = '\u2014';
 
 /** The IPC that reads the effective `cad_settings` snapshot. */
 export const SETTINGS_READ_COMMAND = 'cad_settings';
@@ -263,4 +266,3 @@ export function takeOptionsTab(): string | null {
 export function resetOptionsTabForTests(): void {
   pendingOptionsTab = null;
 }
-

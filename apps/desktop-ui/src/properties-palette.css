@@ -11,17 +11,28 @@
 .properties .palette__head { border-bottom: 1px solid var(--line); }
 .properties__head-actions { display: inline-flex; align-items: center; gap: 1px; flex: none; }
 .properties__body { padding: 0; }
-/* Selection context strip: a read-only combo-like display, not a control. It is
-   an `<output>` outside the scrolling body, so the current object stays visible
-   while the grid scrolls; no pointer cursor, hover or chevron pretends it opens
-   a dropdown. */
+/* Topbar (AutoCAD 2024 order): Object Type read-only combobox display, then the
+   PICKADD / Select Objects / Quick Select icon buttons. The strip sits outside
+   the scrolling body so the current object stays visible while the grid
+   scrolls. It is a read-only `<output role="combobox" aria-readonly>`: no
+   pointer cursor, hover, chevron or option list pretends it opens a dropdown. */
+.properties__topbar {
+  display: flex; align-items: center; gap: 4px;
+  flex: 0 0 auto; min-width: 0;
+  padding: 3px 6px;
+  background: var(--chrome-2);
+  border-bottom: 1px solid var(--line);
+}
+.properties__topbar-actions { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+.properties__topbar-actions .ui-icon-button:disabled { color: var(--text-disabled); }
 .properties__context {
   display: flex; align-items: center; gap: 6px;
-  flex: 0 0 auto; min-width: 0;
-  margin: 0; padding: 0 8px;
-  height: 24px;
+  flex: 1 1 auto; min-width: 0;
+  margin: 0; padding: 0 6px;
+  height: 22px;
   background: var(--field);
-  border-bottom: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 2px;
   color: var(--text);
   font-family: var(--font-mono); font-size: 11px;
   font-variant-numeric: tabular-nums;

@@ -18,7 +18,11 @@ import type { OptionField } from './unit-fields.ts';
  */
 export const ORBIT_POLE_MODES: readonly string[] = Object.freeze(['clamp', 'free', 'roll']);
 
-/** The `drafting` tab's orbit pole row, spliced in right after `orbitSensitivity`. */
+/**
+ * The orbit pole row on the Drafting page, spliced in right after
+ * `orbitSensitivity`. The official 3D Modeling page is an unmodelled shell in
+ * this build, so the orbit rows stay on Drafting.
+ */
 export const ORBIT_POLE_FIELDS: readonly OptionField[] = Object.freeze<OptionField[]>([
   {
     id: 'orbitPoleMode',

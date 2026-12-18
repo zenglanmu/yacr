@@ -14,6 +14,7 @@ export const LAYOUT_MENU_IDS = Object.freeze({
   rename: 'layout.rename',
   copy: 'layout.copy',
   delete: 'layout.delete',
+  pageSetupManager: 'layout.page_setup_manager',
   create: 'layout.create',
   plot: 'layout.plot',
   export: 'layout.export',
@@ -30,7 +31,7 @@ export interface LayoutOutputAdmission {
   readonly export: boolean;
 }
 
-/** Main layout-tab context menu (Activate / Rename / Delete / New / Plot / Export). */
+/** Main layout-tab context menu (Activate / Rename / Delete / Page Setup Manager / New / Plot / Export). */
 export function layoutTabMenu(
   tab: LayoutTabView,
   canCreate: boolean,
@@ -46,6 +47,10 @@ export function layoutTabMenu(
           item(LAYOUT_MENU_IDS.rename, 'layout.menu.rename', paper),
           item(LAYOUT_MENU_IDS.copy, 'layout.menu.copy', paper),
           item(LAYOUT_MENU_IDS.delete, 'layout.menu.delete', paper),
+          // The official 2024 layout context menu places Page Setup Manager...
+          // above Plot...; it is real in every tab state (the Manager itself
+          // reports the no-document state).
+          item(LAYOUT_MENU_IDS.pageSetupManager, 'layout.menu.page_setup_manager', true),
         ],
       },
       {
