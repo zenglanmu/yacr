@@ -17,7 +17,7 @@ import { OPTIONS_KEYS } from '../options/options.ts';
 import { STANDARD_VIEWS } from '../cad/view3d.ts';
 import { HOME_MODIFY_ITEMS, SOLID_MODIFY_ITEM } from './ribbon-modify.ts';
 import { LAYER_PANEL_ITEMS } from './layers-panel.ts';
-import { CURRENT_COLOR_GALLERY, LAYER_GALLERY, VISUAL_STYLES_GALLERY } from './gallery.ts';
+import { CURRENT_COLOR_GALLERY, DIM_STYLE_GALLERY, LAYER_GALLERY, VISUAL_STYLES_GALLERY } from './gallery.ts';
 import type { RibbonGallerySpec } from './gallery.ts';
 import { BIM_PANEL } from './bim-panel.ts';
 import { ANNOTATE_TEXT_COMMAND_ITEMS } from './annotate-text-commands.ts';
@@ -146,6 +146,10 @@ export const HOME_BLOCK_PANEL = panel('block', 'ribbon.panel.block', [
 
 export const HOME_PROPERTIES_PANEL = panel('properties', 'properties.panel', [
   { id: 'PROPERTIES', labelKey: 'properties.panel', icon: 'properties', action: 'properties', large: true },
+  // AutoCAD 2024's command reference puts Match Properties on Home > Properties
+  // ("Click Home tab > Properties panel > Match Properties"), not the Clipboard
+  // panel the older tips listed: the painter reads and writes entity properties.
+  { id: 'MATCHPROP', labelKey: 'draw.kind.matchprop', icon: 'matchprop', command: 'MATCHPROP' },
   { id: 'LIST', labelKey: 'draw.kind.list', icon: 'list', command: 'LIST', hintKey: 'draw.kind.list.hint' },
   { id: 'MASSPROP', labelKey: 'draw.kind.massprop', icon: 'massprop', command: 'MASSPROP', hintKey: 'draw.kind.massprop.hint' },
 ], { launcher: true, launcherCommand: 'PROPERTIES', gallery: CURRENT_COLOR_GALLERY });
@@ -176,11 +180,31 @@ export const HOME_UTILITIES_PANEL = panel('utilities', 'ribbon.panel.utilities',
   { id: 'STATUS', labelKey: 'draw.kind.status', icon: 'report', command: 'STATUS', hintKey: 'draw.kind.status.hint' },
 ]);
 
+// The Home > Clipboard panel in AutoCAD 2024's reference order: Paste leads as
+// the large split button whose caret offers Paste as Block and Paste to Original
+// Coordinates, followed by Cut, Copy Clip and Copy with Base Point. Every row is
+// a real router selector in the clipboard family; Paste Special/OLE linking has
+// no host model, so no caret row promises it. Cut with Base Point stays on its
+// Ctrl+Shift+X chord and shortcut menu (the reference panel has no tile for it),
+// Select All lives on Ctrl+A and the shortcut menu, and Match Properties belongs
+// to Home > Properties (the 2024 command reference's placement).
 export const HOME_CLIPBOARD_PANEL = panel('clipboard', 'ribbon.panel.clipboard', [
-  { id: 'SELECTALL', labelKey: 'selection.all', icon: 'selectAll', command: 'SELECTALL', large: true },
-  { id: 'COPY', labelKey: 'draw.kind.copy', icon: 'copy', command: 'COPY' },
-  { id: 'PASTEBLOCK', labelKey: 'draw.kind.pasteblock', icon: 'copy', command: 'PASTEBLOCK' },
-  { id: 'MATCHPROP', labelKey: 'draw.kind.matchprop', icon: 'matchprop', command: 'MATCHPROP' },
+  {
+    id: 'PASTECLIP',
+    labelKey: 'draw.kind.pasteclip',
+    icon: 'paste',
+    command: 'PASTECLIP',
+    large: true,
+    hintKey: 'draw.kind.pasteclip.hint',
+    variants: [
+      { id: 'PASTECLIP', labelKey: 'draw.kind.pasteclip', icon: 'paste', command: 'PASTECLIP', hintKey: 'draw.kind.pasteclip.hint' },
+      { id: 'PASTEBLOCK', labelKey: 'draw.kind.pasteblock', icon: 'copy', command: 'PASTEBLOCK', hintKey: 'draw.kind.pasteblock.hint' },
+      { id: 'PASTEORIG', labelKey: 'draw.kind.pasteorig', icon: 'copy', command: 'PASTEORIG', hintKey: 'draw.kind.pasteorig.hint' },
+    ],
+  },
+  { id: 'CUTCLIP', labelKey: 'draw.kind.cutclip', icon: 'cut', command: 'CUTCLIP', hintKey: 'draw.kind.cutclip.hint' },
+  { id: 'COPYCLIP', labelKey: 'draw.kind.copyclip', icon: 'copy', command: 'COPYCLIP', hintKey: 'draw.kind.copyclip.hint' },
+  { id: 'COPYBASE', labelKey: 'draw.kind.copybase', icon: 'copy', command: 'COPYBASE', hintKey: 'draw.kind.copybase.hint' },
 ]);
 
 // --- Insert: Block | Block Definition | Reference | Import | Data | Linking
@@ -238,7 +262,7 @@ export const ANNOTATE_DIMENSION_PANEL = panel('dimension', 'ribbon.panel.dimensi
   { id: 'DIMCONTINUE', labelKey: 'draw.kind.dimcontinue', icon: 'dimcontinue', command: 'DIMCONTINUE', large: true },
   { id: 'DIMROTATED', labelKey: 'draw.kind.dimrotated', icon: 'dimrotated', command: 'DIMROTATED', large: true },
   { id: 'DIMSPACE', labelKey: 'draw.kind.dimspace', icon: 'dimspace', command: 'DIMSPACE', large: true },
-]);
+], { gallery: DIM_STYLE_GALLERY });
 
 export const ANNOTATE_LEADER_PANEL = panel('leader', 'ribbon.panel.leader', [
   { id: 'MLEADER', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER', large: true },

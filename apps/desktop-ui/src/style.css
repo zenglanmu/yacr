@@ -961,6 +961,31 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--chrome-2);
 }
 
+/* Dimension Style drop-down (Annotate > Dimension) ----------------------- */
+/* AutoCAD's Dimensions panel head: the current dimension style name with a
+   drop-down chevron, opening the drawing's stored styles. Same 26px field
+   height as the other gallery triggers; the dashed frame marks the style
+   field. The menu is portalled to the viewport like the other galleries, so
+   opening it never changes the fixed ribbon band height. */
+.ribbon-dstyle { flex: none; align-self: flex-start; margin: 2px 8px 0 0; }
+.ribbon-dstyle__trigger {
+  display: inline-flex; align-items: center; gap: 5px;
+  width: 148px; height: 26px; padding: 0 6px;
+  background: var(--field); color: var(--text);
+  border: 1px dashed var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui); font-size: 11px; cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+.ribbon-dstyle__trigger:hover { background: var(--well-hi); border-color: var(--text-muted); }
+.ribbon-dstyle__trigger:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.ribbon-dstyle.is-open .ribbon-dstyle__trigger { background: var(--pressed); border-color: var(--accent); }
+.ribbon-dstyle__trigger > .icon { flex: none; color: var(--text-muted); }
+.ribbon-dstyle__name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+.ribbon-dstyle__menu { min-width: 180px; }
+
 /* Drawing tabs ----------------------------------------------------------- */
 .doctabs {
   display: flex; align-items: center; gap: 8px;

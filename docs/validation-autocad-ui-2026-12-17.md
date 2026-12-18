@@ -3203,3 +3203,99 @@ Snap/Grid/Snap spacing/Object Snap 开关与动态输入三项，其余页为明
 属性框无选择态仍缺 Thickness、UCS icon at origin、UCS per viewport、3D Visualization/Plot style/View
 分组（未建模、不显示假数据）；列宽为本地会话视图状态（不持久化），未实现 Maximize/Optimize/Freeze
 column 动作；Parametric 面板只接线上述真实命令，带值 `DIMCONSTRAINT` 变体未做可点按钮。
+
+## 72. 第七十轮（2026-12-18）：多 lane 并行——图层列菜单/自定义列对话框、属性框 View 分组、Annotate 标注样式与 Home 剪贴板面板
+
+- **官方 2024 参考（仓库外只读）**：第 2 轮调研产物在 `/tmp/opencode/autocad-2024-ref/NOTES-ROUND2.md`
+  与 11 张 `r2-*.png`（未提交仓库）。要点：
+  - Annotate > Dimensions 面板存在 `Dimension Style` 下拉（`Click Annotate tab Dimensions panel Dimension
+    Style.`，官方页 `GUID-38A3E134-...htm` / `To Set the Current Dimension Style`），面板标题为复数
+    `Dimensions`；同面板还有 Dim layer override 下拉、`Linear`（Dimension Types：Linear, Aligned,
+    Angular, Arc Length, Radius, Diameter, Jogged, Ordinate）、`Quick`、`Continue` 等（本轮未做）。
+  - Home > Clipboard 面板：2024 Help 文字确认 `Paste`（下拉 `Paste Special` / `Paste as Block` /
+    `Paste to Original Coordinates`）、`Copy Clip`；`Cut` 的 2024 Help 页面写在 Utilities 面板但
+    Autodesk 官方技巧电子书与 GstarCAD 等将其列在 Clipboard 面板；`Match Properties` 的 2024
+    command reference 明确在 `Home tab > Properties panel > Match Properties`。2024 Help 没有该面板
+    官方截图，完整项序以文字与电子书为准。
+  - 图层列标签菜单 8 项顺序、`Customize Layer Columns` 对话框（`Check the columns you want to display.`
+    + 13 列默认序 + Move Up/Move Down/Select All/Clear All/OK/Cancel/Help）已在 NOTES §3 核实。
+  - 后续素材：Plot / Purge / Layer Settings 对话框截图与标签列表、Annotate > Text 面板、Ribbon
+    选项卡（含 Collaborate 与 Express Tools）已记录供后续轮次使用。
+- **A. 图层特性管理器列（官方列序 + 列菜单动作 + Customize 对话框）**：
+  - 官方默认列序：Status, Name, On, Freeze, Lock, **Plot**, Color, Linetype, Lineweight,
+    Transparency（`plot` 从末尾移到 `lock` 与 `color` 间）。`layer-columns.ts` 新增 `LayerColumnOrder`
+    与 `normalizeLayerColumnOrder` / `moveLayerColumn` / `visibleLayerColumnKeys` /
+    `layerColumnOrderCustomized`、`setAllLayerColumnsVisible`、`LayerColumnMeasurement` +
+    `layerColumnFitWidth` / `fitLayerColumnWidths`、`frozenLayerColumnKeys`；新增 `layer-measure.ts`
+    做真实 DOM 测量（`canvas.measureText`，无 2D context 退回隐藏 span；图标/色块用
+    `getBoundingClientRect`；padding/border/flex gap 读 computed style，无硬编码宽度）。
+  - 列标签快捷菜单 17 项（官方顺序）：Column Names 的 10 个复选项（按当前列序）→ `Customize` →
+    `Maximize All Columns` → `Maximize Column` → `Optimize all columns` → `Optimize column` →
+    `Freeze column`（已冻结时 `Unfreeze column`）→ `Restore All Columns to Defaults`；菜单记录当前列
+    （右键所在 / 键盘焦点列）供单列动作使用；`layers.options` 全部本地会话状态、零 IPC。
+  - Maximize（表头+内容）与 Optimize（仅内容）用真实测量宽度；Freeze 为真实实现：冻结边界列及
+    其左侧可见列，通过 `.layers__body` 的 `scrollLeft` 反向 `translateX(var(--layers-freeze-shift))`
+    保持可见（不透明行底色 + 边界投影），隐藏边界列自动解除冻结。
+  - 新 `LayerColumnCustomizeDialog.tsx` + `layer-columns-dialog.css`（palette-local portal，同
+    LayerStatesDialog 模式）：`role=dialog`、10 列复选清单（按当前顺序）、Move Up / Move Down /
+    Select All / Clear All、OK（应用可见性+顺序）/ Cancel（丢弃草稿）/ Help（禁用 + 明确 pending
+    说明）；Escape/背景点击关闭；初始焦点与焦点归还沿用既有对话框惯例。
+  - `LayersPalette.tsx`（953 行）表头与 `LayerRowItem.tsx`（518 行）行单元格改为按 order 映射渲染，
+    单元格带 `data-column`/`data-frozen` 等；`layers-palette.css` 更新默认 `--layers-grid` 并移除固定
+    `grid-column` 编号；`test/fixtures/autocad-ui-layout.json` 的模板与列序同步。中英新增 18 键。
+  - 既有 `layer-columns.test.ts`/`layer-manager-interactions.test.ts` 更新，新增
+    `test/layer-column-customize.test.ts`。
+- **B. 属性框无选择态 View 分组（真实宿主投影）**：
+  - `cad_status.currentProperties.viewExtent` 可选块：`{centerX, centerY, centerZ, height, width}`，
+    来自 2D 视口相机 `Camera2dParams.center`（`centerZ` = 相机 `target.z`）与
+    `logical_size × world_per_px`；仅当活动视口有有效正交 2D 相机且所有值有限/正时投影，3D/perspective
+    或无文档时省略。Rust 在 `view_status.rs` 新增 4 个测试（投影与相机一致、ZOOM 跟随且 3D 省略、
+    无文档缺省、非有限/非正拒绝）。
+  - 前端 `CadViewExtent` + `viewExtentOf` + `parseCadViewExtent` 严格校验（旧宿主缺省容忍）与
+    `currentViewExtentText`（最多 4 位小数、去尾零）；Properties 无选择态分组顺序为
+    **General → View → Misc**，View 行：Center X / Center Y / Center Z / Height / Width（只读真实值，
+    无值时显示未报告）；Misc 提示更新为列出仍未建模的 3D Visualization/Plot style/Thickness/
+    UCS icon at origin/UCS per viewport。中英新增 6 键并更新 `misc_hint`。
+- **C. Ribbon 对齐**：
+  - 新增 `RibbonDimStyle.tsx`（`DIM_STYLE_GALLERY`，`gallery.kind='dimStyle'`）挂到
+    `ANNOTATE_DIMENSION_PANEL`：trigger 显示 `cad_status.dimStyle`，菜单列出全部 `dimStyles[]`，
+    选择非当前行经既有 `dimStyleSetCommand` → `shell.submitCommand('DIMSTYLE SET <name>')` 走真实
+    命令漏斗；无文档/空列表/无当前名不渲染；无乐观镜像；非法名称行禁用。原 11 个标注按钮顺序不变。
+    `ribbon.panel.dimension` 英文对齐为 `Dimensions`。
+  - `HOME_CLIPBOARD_PANEL` 按官方重排为：`PASTECLIP`（large，variants `PASTECLIP`/`PASTEBLOCK`/
+    `PASTEORIG`）→ `CUTCLIP` → `COPYCLIP` → `COPYBASE`。`MATCHPROP` 依 2024 command reference 移到
+    `HOME_PROPERTIES_PANEL`（`PROPERTIES` 之后，保留 Modify 面板既有按钮）；`SELECTALL` 留在 Ctrl+A/
+    快捷菜单，`CUTBASE` 留在 Ctrl+Shift+X/快捷菜单；标签英文对齐 `Paste as Block` /
+    `Paste to Original Coordinates`、`Match Properties`。新增 `ribbon-dim-style.test.ts`、
+    `ribbon-clipboard-panel.test.ts` 并更新 `paste-block` / `command-suggestions` /
+    `ribbon-layer-gallery` / `inquiry-commands` / `chrome-affordances` /
+    `commands-affordances-draw-modify` / `ribbon-menubar`。中英新增 13 键 + 更新 6 个标签值。
+- **D. 合并后的完整门禁与实机读回**见下表；`docs/evidence/autocad-ui-2026-12-17/` 本地截图（不提交）：
+  `r69-layer-cols-{dark,light}.png`、`r2-props-view-{dark,light}.png`、`r2-ribbon-{dark,light}.png`。
+
+### 第七十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2748 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1142 passed / 0 failed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **5577 keys** / file-size **5732** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r69-layer-cols-{dark,light}`（`example01.dxf`，`LAYER`） | 默认列序 `status,name,visibility,freeze,lock,plot,color,linetype,lineweight,transparency`；列菜单 17 项（10 复选 + 自定义/最大化所有列/最大化列/优化所有列/优化列/冻结列/恢复默认）；对 `color` 执行 Maximize Column 后模板 `… 69px 82px …`；Freeze column 后 7 个冻结表头 + 56 个冻结行单元格；Customize 对话框 10 行、8 个按钮（帮助禁用）；取消勾选 `plot` + 把 `color` 上移并 OK 后表头顺序变为 `… lock,color,linetype…`（plot 隐藏）、模板同步；恢复默认后列序与模板复原 |
+| 聚焦读回 `r2-props-view-{dark,light}`（`PROPERTIES` 无选择） | 分组 `["常规","视图","杂项"]`；View 行 `中心 X 83.2163 / 中心 Y 10.8494 / 中心 Z 0 / 高度 187.2163 / 宽度 463.7859`，与宿主 `currentProperties.viewExtent`（centerX 83.216333…, height 187.216333…, width 463.785917…）一致；Misc 仍为 `注释比例 1:1 / UCS 图标开 否 / UCS 名称 World` |
+| 聚焦读回 `r2-ribbon-{dark,light}`（`example01.dxf`） | Annotate 页 Dimensions 面板标题 `标注`、`11` 个原按钮；`DIMSTYLE NEW QA` + `DIMSTYLE SET Standard` 后 trigger 显示 `Standard`，菜单行 `Standard(当前)/QCADDimStyle/QA`，点击 `QA` 后宿主 `cad_status.dimStyle='QA'`、trigger 回读 `QA`、菜单关闭；Home 页 Clipboard 面板 `粘贴/剪切/复制剪辑/带基点复制` 4 按钮 + Paste 下拉 `粘贴/粘贴为块/粘贴到原坐标` |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外，未提交），逐像素 baseline 对照仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。图层列：Plot Style/New VP Freeze/Description
+与 5 个 VP 列仍未建模不显示；Maximize/Optimize 只测可见列；Freeze 以 `scrollLeft` 反向平移实现，
+读回只证明了冻结单元格数量/属性与滚动处理接线，未做真实滚轮/拖动横向滚动下的逐像素验证；列宽/
+顺序/可见性/冻结均为本地会话视图状态，不持久化。Properties：View 组仅 2D 正交相机可投影，
+Center Z 取相机 target.z；3D Visualization/Plot style/Thickness/UCS icon at origin/UCS per viewport
+仍未建模不显示。Ribbon：Dimensions 面板仅新增 Dimension Style 下拉，尚未做 Dim layer override
+下拉、Linear 类型下拉、Quick/Continue 与右侧小图标；Clipboard 面板项序依据 2024 Help 文字与
+Autodesk 技巧电子书（无官方 2024 Clipboard 截图）；Paste Special/OLE 未建模不提供。

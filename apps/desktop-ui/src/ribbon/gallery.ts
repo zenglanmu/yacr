@@ -10,9 +10,10 @@
 // unit-testable without a window.
 import type { LayerRow, LayersState } from '../layers/layers.ts';
 import type { IconName } from '../icons.tsx';
+import { dimStyleSetCommand } from '../properties/dimension-style.ts';
 
 /** The gallery kinds this build renders. */
-export type RibbonGalleryKind = 'layers' | 'visualStyles' | 'currentColor';
+export type RibbonGalleryKind = 'layers' | 'visualStyles' | 'currentColor' | 'dimStyle';
 
 /** One gallery declared as panel data (rendered by `RibbonGalleryButton`). */
 export interface RibbonGallerySpec {
@@ -47,6 +48,77 @@ export const CURRENT_COLOR_GALLERY: RibbonGallerySpec = Object.freeze({
   labelKey: 'ribbon.current_color',
   hintKey: 'ribbon.current_color.hint',
 });
+
+/**
+ * The Annotate > Dimension panel's Dimension Style drop-down (`DIMSTYLE SET`).
+ *
+ * AutoCAD's Dimensions panel head lists the drawing's stored dimension styles
+ * and names the current one; choosing another style sends the real
+ * `DIMSTYLE SET <name>` line through the command funnel.
+ */
+export const DIM_STYLE_GALLERY: RibbonGallerySpec = Object.freeze({
+  id: 'dim-style-gallery',
+  kind: 'dimStyle',
+  labelKey: 'ribbon.current_dim_style',
+  hintKey: 'ribbon.current_dim_style.hint',
+});
+
+/** One selectable row of the Dimension Style drop-down. */
+export interface DimStyleGalleryRow {
+  readonly name: string;
+  /** Whether the host currently flags this row as the current style. */
+  readonly current: boolean;
+  /** Whether `DIMSTYLE SET <name>` can be spelled safely for the host parser. */
+  readonly selectable: boolean;
+}
+
+/** The Dimension Style drop-down's trigger name and rows. */
+export interface DimStyleGalleryView {
+  /** The current style name the host reports (`cad_status.dimStyle`). */
+  readonly current: string;
+  readonly rows: readonly DimStyleGalleryRow[];
+}
+
+/**
+ * The Dimension Style drop-down state derived from `cad_status`.
+ *
+ * Reads the host's `dimStyle` (current style name) and `dimStyles[]` rows; an
+ * absent drawing, a loading session, an empty row list or a missing current name
+ * answers `null`, so the ribbon renders no fake control. A row whose name the
+ * host grammar cannot accept (quotes/control characters) stays listed but is
+ * marked unselectable rather than being silently rewritten.
+ */
+export function dimStyleGalleryView(
+  status: Record<string, unknown> | null | undefined,
+): DimStyleGalleryView | null {
+  if (!status || status.loading === true) return null;
+  const documentLabel = status.documentLabel;
+  if (typeof documentLabel !== 'string' || documentLabel.length === 0) return null;
+  const rawRows = Array.isArray(status.dimStyles) ? status.dimStyles : [];
+  const rows: DimStyleGalleryRow[] = [];
+  for (const raw of rawRows) {
+    if (!raw || typeof raw !== 'object') continue;
+    const row = raw as { readonly name?: unknown; readonly current?: unknown };
+    if (typeof row.name !== 'string' || row.name.trim().length === 0) continue;
+    rows.push(Object.freeze({
+      name: row.name,
+      current: row.current === true,
+      selectable: dimStyleSetCommand(row.name) !== null,
+    }));
+  }
+  if (rows.length === 0) return null;
+  const reported = typeof status.dimStyle === 'string' ? status.dimStyle.trim() : '';
+  const flagged = rows.find(row => row.current) ?? null;
+  const current = reported.length > 0 ? reported : flagged?.name ?? null;
+  if (current === null) return null;
+  // The host's `dimStyle` name and the row's own `current` flag are the two
+  // authorities; when only the name is present, mark the matching row.
+  const marked = rows.map(row => {
+    const isCurrent = row.current || row.name === current;
+    return isCurrent === row.current ? row : Object.freeze({ ...row, current: isCurrent });
+  });
+  return Object.freeze({ current, rows: Object.freeze(marked) });
+}
 
 /** The `openMenu` key one panel's gallery owns (disjoint from item ids). */
 export function galleryMenuId(panelId: string): string {

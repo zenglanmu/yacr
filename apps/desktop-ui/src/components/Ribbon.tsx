@@ -31,6 +31,7 @@ import { RibbonMenuBar } from './RibbonMenuBar.tsx';
 import { RibbonLayerGallery } from './RibbonLayerGallery.tsx';
 import { RibbonVisualStylesGallery } from './RibbonVisualStylesGallery.tsx';
 import { RibbonCurrentColor } from './RibbonCurrentColor.tsx';
+import { RibbonDimStyle } from './RibbonDimStyle.tsx';
 import { galleryMenuId } from '../ribbon/gallery.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { ShellValue } from '../context.ts';
@@ -318,6 +319,13 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
           />
         ) : null}
         {panel.gallery?.kind === 'currentColor' ? <RibbonCurrentColor /> : null}
+        {panel.gallery?.kind === 'dimStyle' ? (
+          <RibbonDimStyle
+            open={galleryOpen}
+            onToggle={() => setOpenMenu(galleryOpen ? null : galleryKey)}
+            onClose={() => setOpenMenu(null)}
+          />
+        ) : null}
         {groups.map((group, index) => (
           <div
             key={`${panel.id}-${index}`}
@@ -526,7 +534,7 @@ export function Ribbon() {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenMenu(null); };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (!target?.closest?.('.ribbon-panel__menu') && !target?.closest?.('.ribbon-gallery') && !target?.closest?.('.ribbon-gallery__menu') && !target?.closest?.('.ribbon-vstyle')) setOpenMenu(null);
+      if (!target?.closest?.('.ribbon-panel__menu') && !target?.closest?.('.ribbon-gallery') && !target?.closest?.('.ribbon-gallery__menu') && !target?.closest?.('.ribbon-vstyle') && !target?.closest?.('.ribbon-dstyle')) setOpenMenu(null);
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown);

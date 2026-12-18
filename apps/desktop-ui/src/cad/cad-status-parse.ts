@@ -14,6 +14,7 @@ import type {
   CadCamera,
   CadPendingPrompt,
   CadUcs,
+  CadViewExtent,
   CadViewOrientation,
   CadViewRange,
   WorldPoint,
@@ -162,6 +163,26 @@ export function parseCadViewRange(value: unknown): CadViewRange | null {
     }
   }
   return value as CadViewRange;
+}
+
+/**
+ * Parse the additive `viewExtent` block (nested in `currentProperties`): the
+ * active 2D viewport's real visible extent. A present block must carry three
+ * finite centre coordinates and strictly positive finite height/width; a
+ * malformed block is a contract violation, never a guessed view.
+ */
+export function parseCadViewExtent(value: unknown): CadViewExtent {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  const extent = value as Record<string, unknown>;
+  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
+  if (!finite(extent.centerX) || !finite(extent.centerY) || !finite(extent.centerZ)
+    || !finite(extent.height) || !finite(extent.width)
+    || (extent.height as number) <= 0 || (extent.width as number) <= 0) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  return value as CadViewExtent;
 }
 
 /**
@@ -759,6 +780,7 @@ export function parseCadStatus(value: unknown): CadStatus {
       || !optionalPositiveNumber('linetypeScale')) {
       throw Error('CAD_STATUS_INVALID');
     }
+    if (current.viewExtent !== undefined) parseCadViewExtent(current.viewExtent);
   }
   if (status.ucsNamed !== undefined
     && (!Array.isArray(status.ucsNamed) || !status.ucsNamed.every(isNamedUcs))) {

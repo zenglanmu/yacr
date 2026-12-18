@@ -217,10 +217,12 @@ test('MATCHPROP sits with the selection-acting modify commands and needs a sourc
     assert.equal(order[at - 1], 'EXPLODE', `${tabId}: ${id} follows EXPLODE`);
     assert.equal(order[at - 2], 'ERASE', `${tabId}: ERASE precedes EXPLODE`);
   }
-  // It is a modify action only: no draw/annotate/view panel dispatches it.
+  // It is a modify action plus the official Home > Properties placement (the
+  // 2024 command reference's "Home tab > Properties panel > Match Properties");
+  // no draw/annotate/view panel dispatches it.
   for (const tab of RIBBON_TABS) {
     for (const panel of tab.panels) {
-      if (panel.id === 'modify' || panel.id === 'clipboard') continue;
+      if (panel.id === 'modify' || panel.id === 'properties') continue;
       assert.equal(panel.items.some(item => item.command === id), false, `${tab.id}/${panel.id} must not dispatch ${id}`);
     }
   }

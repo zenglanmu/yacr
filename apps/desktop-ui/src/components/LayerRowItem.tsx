@@ -1,9 +1,12 @@
 // One layer row of the layers palette, split out of `LayersPalette.tsx` so that
 // file stays under the code-file ceiling. The row is the table line: every
-// AutoCAD-style column is a real cell (status, name, On, Freeze, Lock, Color,
-// Linetype, Lineweight, Transparency, Plot) plus a trailing actions cell. Every
-// control calls the palette's own handler, the row's name-derived marks come from
-// `layer-attributes.ts`, and the details line is `LayerDetails`.
+// AutoCAD-style column is a real cell (Status, Name, On, Freeze, Lock, Plot,
+// Color, Linetype, Lineweight, Transparency) plus a trailing actions cell. The
+// cells render in the palette's current column order (`columns`), each carrying
+// its `data-column` (for width measurement) and `data-frozen` (for the frozen
+// column band). Every control calls the palette's own handler, the row's
+// name-derived marks come from `layer-attributes.ts`, and the details line is
+// `LayerDetails`.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -17,10 +20,15 @@ import type { LayerRow } from '../layers/layers.ts';
 import { deletableLayer } from '../layers/layer-labels.ts';
 import { LAYER_COLOR_SYMBOLS } from '../color/color-value.ts';
 import { LayerDetails } from './LayerDetails.tsx';
+import type { LayerColumnKey } from '../layers/layer-columns.ts';
 
 export interface LayerRowItemProps {
   readonly layer: LayerRow;
   readonly index: number;
+  /** Visible modelled columns in the palette's current order. */
+  readonly columns: readonly LayerColumnKey[];
+  /** The frozen columns (the frozen column and every visible column to its left). */
+  readonly frozenColumns: readonly LayerColumnKey[];
   /** The store's single-flight flag. */
   readonly busy: boolean;
   /** The one inline form (at most one), so this row knows if it owns it. */
@@ -58,6 +66,8 @@ export interface LayerRowItemProps {
 export function LayerRowItem({
   layer,
   index,
+  columns,
+  frozenColumns,
   busy,
   form,
   detailsFor,
@@ -102,6 +112,250 @@ export function LayerRowItem({
   const detailsOpen = detailsFor === layer.name;
   const colorValue = layer.color.aci !== null ? `aci:${layer.color.aci}` : layer.color.rgb;
   const colorText = layer.color.aci !== null ? `aci:${layer.color.aci}` : layer.color.rgb;
+  const frozen = new Set(frozenColumns);
+  const frozenAttr = (key: LayerColumnKey) => (frozen.has(key) ? 'true' : undefined);
+  const frozenEdgeAttr = (key: LayerColumnKey) => (
+    frozenColumns.length > 0 && frozenColumns[frozenColumns.length - 1] === key ? 'true' : undefined
+  );
+
+  // One cell per modelled column; the palette decides their order and which
+  // columns are shown, so the fixed JSX order is gone while every cell keeps
+  // its existing class names and controls.
+  const renderCell = (key: LayerColumnKey): React.ReactNode => {
+    switch (key) {
+      case 'status':
+        return (
+          /* Status: the current layer carries the green check; every other row keeps
+             the same check as a real button so a press makes it the current layer. */
+          <span
+            className="layers__cell layers__cell--status"
+            data-column="status"
+            data-frozen={frozenAttr('status')}
+            data-frozen-edge={frozenEdgeAttr('status')}
+          >
+            {layer.current ? (
+              <span
+                className="layers__status-icon"
+                role="img"
+                aria-label={t('layers.current')}
+                title={t('layers.current')}
+              >
+                <Icon name="check" size={13} />
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="layers__status-button"
+                aria-label={t('layers.set_current')}
+                aria-describedby={nameId}
+                aria-disabled={busy || undefined}
+                title={t('layers.set_current')}
+                onClick={() => onMakeCurrent(layer)}
+              >
+                <Icon name="check" size={13} />
+              </button>
+            )}
+          </span>
+        );
+
+      case 'name':
+        return (
+          /* The name cell keeps the row's `nameId` whether it shows the name or the
+             rename field, so every `aria-describedby` that points at it stays
+             resolvable while the field is open. */
+          renaming ? (
+            <input
+              id={nameId}
+              ref={renameFieldRef}
+              type="text"
+              className="layers__rename"
+              data-column="name"
+              data-frozen={frozenAttr('name')}
+              data-frozen-edge={frozenEdgeAttr('name')}
+              value={draft}
+              aria-label={t('layers.name_label')}
+              aria-invalid={draftError ? true : undefined}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={event => { onDraft(event.target.value); onDraftError(null); }}
+              onKeyDown={event => onFieldKeyDown(event, () => { void onSubmitRename(layer); })}
+            />
+          ) : (
+            <span
+              className="layers__name-cell"
+              data-column="name"
+              data-frozen={frozenAttr('name')}
+              data-frozen-edge={frozenEdgeAttr('name')}
+              onDoubleClick={() => onOpenRename(layer)}
+            >
+              <span className="layers__name" id={nameId} title={layer.name}>{layer.name}</span>
+              {layer.overridden ? (
+                <span
+                  className="layers__chip is-temp"
+                  title={t('layers.override_count', { count: 1 })}
+                >
+                  {t('layers.overridden_marker')}
+                </span>
+              ) : null}
+            </span>
+          )
+        );
+
+      case 'visibility':
+        return (
+          /* On: temporarily unavailable, never `disabled`: a disabled button
+             drops the keyboard focus it just had, which would break the
+             roving cursor right after every toggle. */
+          <button
+            type="button"
+            data-column="visibility"
+            data-frozen={frozenAttr('visibility')}
+            data-frozen-edge={frozenEdgeAttr('visibility')}
+            ref={node => { eyeRefs.current[index] = node; }}
+            className={['layers__eye', layer.visible ? '' : 'is-off'].filter(Boolean).join(' ')}
+            aria-label={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
+            aria-describedby={nameId}
+            aria-disabled={busy || undefined}
+            title={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
+            onClick={() => onToggleVisibility(layer)}
+          >
+            <Icon name={layer.visible ? 'lightbulb' : 'lightbulbOff'} size={14} />
+          </button>
+        );
+
+      case 'freeze':
+        return (
+          /* Freeze: toggles the stored `frozen` flag through the one write path;
+             the hint says that today it hides through the same visibility path. */
+          <button
+            type="button"
+            data-column="freeze"
+            data-frozen={frozenAttr('freeze')}
+            data-frozen-edge={frozenEdgeAttr('freeze')}
+            className={['layers__flag', 'layers__flag--freeze', layer.frozen ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
+            aria-label={layer.frozen ? t('layers.thaw') : t('layers.freeze')}
+            aria-describedby={nameId}
+            aria-disabled={busy || undefined}
+            title={t('layers.frozen.hint')}
+            onClick={() => onToggleFlag(layer, 'frozen', flagPayload(!layer.frozen))}
+          >
+            <Icon name={layer.frozen ? 'snowflake' : 'sun'} size={13} />
+          </button>
+        );
+
+      case 'lock':
+        return (
+          /* Lock: stored only; the hint states exactly what the flag refuses. */
+          <button
+            type="button"
+            data-column="lock"
+            data-frozen={frozenAttr('lock')}
+            data-frozen-edge={frozenEdgeAttr('lock')}
+            className={['layers__flag', 'layers__flag--lock', layer.locked ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
+            aria-label={layer.locked ? t('layers.unlock') : t('layers.lock')}
+            aria-describedby={nameId}
+            aria-disabled={busy || undefined}
+            title={t('layers.locked.hint')}
+            onClick={() => onToggleFlag(layer, 'locked', flagPayload(!layer.locked))}
+          >
+            <Icon name={layer.locked ? 'lock' : 'unlock'} size={13} />
+          </button>
+        );
+
+      case 'plot':
+        return (
+          /* Plot: stored only; `aria-pressed` is the row's own state and the hint
+             says plotting does not read the flag yet. */
+          <button
+            type="button"
+            data-column="plot"
+            data-frozen={frozenAttr('plot')}
+            data-frozen-edge={frozenEdgeAttr('plot')}
+            className={['layers__flag', 'layers__flag--plot', layer.plottable ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
+            aria-label={layer.plottable ? t('layers.plottable') : t('layers.no_plot')}
+            aria-pressed={layer.plottable}
+            aria-describedby={nameId}
+            aria-disabled={busy || undefined}
+            title={layer.plottable ? t('layers.plottable.hint') : t('layers.no_plot.hint')}
+            onClick={() => onToggleFlag(layer, 'plottable', flagPayload(!layer.plottable))}
+          >
+            <Icon name="printer" size={13} />
+          </button>
+        );
+
+      case 'color':
+        return (
+          /* Color: the shared in-DOM chooser (`ColorChooser.tsx`) writes one layer
+             property per pick and keeps the ACI identity (`aci:N`). The compact
+             text beside the swatch is the host's own spelling, never a name guess. */
+          <span
+            data-column="color"
+            data-frozen={frozenAttr('color')}
+            data-frozen-edge={frozenEdgeAttr('color')}
+            className={['layers__color', swatch.fromColor ? '' : 'is-tone'].filter(Boolean).join(' ')}
+            title={swatch.fromColor
+              ? t('layers.color.reported', { color: swatch.color })
+              : t('layers.color.marker')}
+          >
+            <ColorField
+              value={colorValue}
+              label={t('layers.color')}
+              symbols={LAYER_COLOR_SYMBOLS}
+              custom={colorPayload}
+              busy={busy}
+              paint={swatch.color}
+              onPick={value => onPickColor(layer, value)}
+            >
+              <span className="layers__color-text" title={t('layers.color')}>{colorText}</span>
+            </ColorField>
+          </span>
+        );
+
+      case 'linetype':
+        return (
+          /* Read-only stored attributes, verbatim from the host's projection. */
+          <span
+            className="layers__attr-cell layers__attr-cell--linetype"
+            data-column="linetype"
+            data-frozen={frozenAttr('linetype')}
+            data-frozen-edge={frozenEdgeAttr('linetype')}
+            title={layer.linetype || undefined}
+          >
+            {layer.linetype || '\u2014'}
+          </span>
+        );
+
+      case 'lineweight':
+        return (
+          <span
+            className="layers__attr-cell layers__attr-cell--lineweight"
+            data-column="lineweight"
+            data-frozen={frozenAttr('lineweight')}
+            data-frozen-edge={frozenEdgeAttr('lineweight')}
+            title={layer.lineweight || undefined}
+          >
+            {layer.lineweight || '\u2014'}
+          </span>
+        );
+
+      case 'transparency':
+        return (
+          <span
+            className="layers__attr-cell layers__attr-cell--transparency"
+            data-column="transparency"
+            data-frozen={frozenAttr('transparency')}
+            data-frozen-edge={frozenEdgeAttr('transparency')}
+            title={layer.transparency || undefined}
+          >
+            {layer.transparency || '\u2014'}
+          </span>
+        );
+
+      default:
+        return null;
+    }
+  };
+
   return (
     <li
       key={layer.name}
@@ -142,166 +396,7 @@ export function LayerRowItem({
         }
         : undefined}
     >
-      {/* Status: the current layer carries the green check; every other row keeps
-          the same check as a real button so a press makes it the current layer. */}
-      <span className="layers__cell layers__cell--status">
-        {layer.current ? (
-          <span
-            className="layers__status-icon"
-            role="img"
-            aria-label={t('layers.current')}
-            title={t('layers.current')}
-          >
-            <Icon name="check" size={13} />
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="layers__status-button"
-            aria-label={t('layers.set_current')}
-            aria-describedby={nameId}
-            aria-disabled={busy || undefined}
-            title={t('layers.set_current')}
-            onClick={() => onMakeCurrent(layer)}
-          >
-            <Icon name="check" size={13} />
-          </button>
-        )}
-      </span>
-
-      {/* The name cell keeps the row's `nameId` whether it shows the name or the
-          rename field, so every `aria-describedby` that points at it stays
-          resolvable while the field is open. */}
-      {renaming ? (
-        <input
-          id={nameId}
-          ref={renameFieldRef}
-          type="text"
-          className="layers__rename"
-          value={draft}
-          aria-label={t('layers.name_label')}
-          aria-invalid={draftError ? true : undefined}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={event => { onDraft(event.target.value); onDraftError(null); }}
-          onKeyDown={event => onFieldKeyDown(event, () => { void onSubmitRename(layer); })}
-        />
-      ) : (
-        <span
-          className="layers__name-cell"
-          onDoubleClick={() => onOpenRename(layer)}
-        >
-          <span className="layers__name" id={nameId} title={layer.name}>{layer.name}</span>
-          {layer.overridden ? (
-            <span
-              className="layers__chip is-temp"
-              title={t('layers.override_count', { count: 1 })}
-            >
-              {t('layers.overridden_marker')}
-            </span>
-          ) : null}
-        </span>
-      )}
-
-      {/* On: temporarily unavailable, never `disabled`: a disabled button
-          drops the keyboard focus it just had, which would break the
-          roving cursor right after every toggle. */}
-      <button
-        type="button"
-        ref={node => { eyeRefs.current[index] = node; }}
-        className={['layers__eye', layer.visible ? '' : 'is-off'].filter(Boolean).join(' ')}
-        aria-label={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
-        aria-describedby={nameId}
-        aria-disabled={busy || undefined}
-        title={layer.visible ? t('layers.visibility_off') : t('layers.visibility_on')}
-        onClick={() => onToggleVisibility(layer)}
-      >
-        <Icon name={layer.visible ? 'lightbulb' : 'lightbulbOff'} size={14} />
-      </button>
-
-      {/* Freeze: toggles the stored `frozen` flag through the one write path;
-          the hint says that today it hides through the same visibility path. */}
-      <button
-        type="button"
-        className={['layers__flag', 'layers__flag--freeze', layer.frozen ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
-        aria-label={layer.frozen ? t('layers.thaw') : t('layers.freeze')}
-        aria-describedby={nameId}
-        aria-disabled={busy || undefined}
-        title={t('layers.frozen.hint')}
-        onClick={() => onToggleFlag(layer, 'frozen', flagPayload(!layer.frozen))}
-      >
-        <Icon name={layer.frozen ? 'snowflake' : 'sun'} size={13} />
-      </button>
-
-      {/* Lock: stored only; the hint states exactly what the flag refuses. */}
-      <button
-        type="button"
-        className={['layers__flag', 'layers__flag--lock', layer.locked ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
-        aria-label={layer.locked ? t('layers.unlock') : t('layers.lock')}
-        aria-describedby={nameId}
-        aria-disabled={busy || undefined}
-        title={t('layers.locked.hint')}
-        onClick={() => onToggleFlag(layer, 'locked', flagPayload(!layer.locked))}
-      >
-        <Icon name={layer.locked ? 'lock' : 'unlock'} size={13} />
-      </button>
-
-      {/* Color: the shared in-DOM chooser (`ColorChooser.tsx`) writes one layer
-          property per pick and keeps the ACI identity (`aci:N`). The compact
-          text beside the swatch is the host's own spelling, never a name guess. */}
-      <span
-        className={['layers__color', swatch.fromColor ? '' : 'is-tone'].filter(Boolean).join(' ')}
-        title={swatch.fromColor
-          ? t('layers.color.reported', { color: swatch.color })
-          : t('layers.color.marker')}
-      >
-        <ColorField
-          value={colorValue}
-          label={t('layers.color')}
-          symbols={LAYER_COLOR_SYMBOLS}
-          custom={colorPayload}
-          busy={busy}
-          paint={swatch.color}
-          onPick={value => onPickColor(layer, value)}
-        >
-          <span className="layers__color-text" title={t('layers.color')}>{colorText}</span>
-        </ColorField>
-      </span>
-
-      {/* Read-only stored attributes, verbatim from the host's projection. */}
-      <span
-        className="layers__attr-cell layers__attr-cell--linetype"
-        title={layer.linetype || undefined}
-      >
-        {layer.linetype || '\u2014'}
-      </span>
-      <span
-        className="layers__attr-cell layers__attr-cell--lineweight"
-        title={layer.lineweight || undefined}
-      >
-        {layer.lineweight || '\u2014'}
-      </span>
-      <span
-        className="layers__attr-cell layers__attr-cell--transparency"
-        title={layer.transparency || undefined}
-      >
-        {layer.transparency || '\u2014'}
-      </span>
-
-      {/* Plot: stored only; `aria-pressed` is the row's own state and the hint
-          says plotting does not read the flag yet. */}
-      <button
-        type="button"
-        className={['layers__flag', 'layers__flag--plot', layer.plottable ? 'is-on' : 'is-off'].filter(Boolean).join(' ')}
-        aria-label={layer.plottable ? t('layers.plottable') : t('layers.no_plot')}
-        aria-pressed={layer.plottable}
-        aria-describedby={nameId}
-        aria-disabled={busy || undefined}
-        title={layer.plottable ? t('layers.plottable.hint') : t('layers.no_plot.hint')}
-        onClick={() => onToggleFlag(layer, 'plottable', flagPayload(!layer.plottable))}
-      >
-        <Icon name="printer" size={13} />
-      </button>
+      {columns.map(key => <React.Fragment key={key}>{renderCell(key)}</React.Fragment>)}
 
       {/* Row actions. The space is reserved at all times, so the table columns
           never move; the buttons themselves are revealed on hover or on

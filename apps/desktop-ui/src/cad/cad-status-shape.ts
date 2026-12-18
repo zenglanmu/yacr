@@ -17,6 +17,7 @@ import type {
   CadNamedUcs,
   CadRuntimeAlias,
   CadUcs,
+  CadViewExtent,
   CadViewOrientation,
   CadViewRange,
   WorldPoint,
@@ -347,6 +348,17 @@ export function activeScaleOf(
   status: Partial<CadStatus> | null | undefined,
 ): CadActiveScaleStatus | null {
   return status?.activeScale ?? null;
+}
+
+/**
+ * The active 2D viewport's visible extent (`currentProperties.viewExtent`), or
+ * `null` when the host reported none (a 3D view, no document, or an older
+ * host). Never derived from a UI-side default.
+ */
+export function viewExtentOf(
+  status: Partial<CadStatus> | null | undefined,
+): CadViewExtent | null {
+  return status?.currentProperties?.viewExtent ?? null;
 }
 
 /** The selected TABLE style snapshot, or `null` when none is reported. */

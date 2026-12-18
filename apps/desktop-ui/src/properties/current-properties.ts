@@ -108,6 +108,18 @@ export function currentLinetypeScaleText(value: number | null | undefined): stri
 }
 
 /**
+ * A host-projected view-extent number as display text: up to four decimal
+ * places with trailing zeros trimmed (AutoCAD's palette shows values such as
+ * `2630.0488` / `2996.944` / `0`). A non-finite or absent value answers `''`
+ * so the caller renders its not-reported label instead of a fabricated number.
+ */
+export function currentViewExtentText(value: number | null | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '';
+  const text = value.toFixed(4).replace(/\.?0+$/, '');
+  return text === '-0' || text === '' ? '0' : text;
+}
+
+/**
  * The localized Yes/No for the host's `ucs.iconVisible`, or the explicit
  * not-reported label when no UCS block was projected. Never guesses an icon.
  */

@@ -221,8 +221,17 @@ test('every ribbon command id and label key exists in the shared catalog', async
   const ids = ribbonCommandIds();
   assert.ok(ids.length >= 15, `ribbon should reference many commands, saw ${ids.length}`);
   const known = new Set(COMMAND_CATALOG.map(command => command.id));
+  // The clipboard family COPYCLIP/CUTCLIP/PASTECLIP is host router vocabulary
+  // with no COMMAND_CATALOG row (the same deliberate split as the contextual
+  // clipboard menus); the Home > Clipboard panel still offers them as real
+  // selectors, so admission — not a catalog row — is their authority.
+  const hostOnly = new Set(['COPYCLIP', 'CUTCLIP', 'PASTECLIP']);
   for (const id of ids) {
     if (known.has(id)) continue;
+    if (hostOnly.has(id)) {
+      assert.ok(HOST_NAMES.includes(id), `${id} must be in the host router vocabulary`);
+      continue;
+    }
     // The one other class a ribbon token may belong to is an **argument form**
     // (`ZOOM WINDOW`, `ZOOM PREVIOUS`): the host advertises only the base
     // selector (`ZOOM`), so there is deliberately **no catalog row** and no

@@ -58,6 +58,9 @@
 //    strings come from `layer-attributes.ts` (pure, unit-tested); what a flag
 //    *does* is catalog copy (`layers.<flag>.hint`), never a claim only a comment
 //    makes.
+//  * **Columns are a local view.** Visibility, order, widths and the frozen
+//    band come from `layer-columns.ts` and stay in this component's state: they
+//    never write the layer table, never call the host and are not persisted.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -76,6 +79,7 @@ import { LayersFilterPane } from './LayersFilterPane.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayerStatesDialog } from './LayerStatesDialog.tsx';
 import { LayerColumnResizer } from './LayerColumnResizer.tsx';
+import { LayerColumnCustomizeDialog } from './LayerColumnCustomizeDialog.tsx';
 import { filterLayersByState, invertLayerRows, layerFilterLabelKey } from '../layers/layer-filter.ts';
 import type { LayerFilterKey } from '../layers/layer-filter.ts';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
@@ -88,22 +92,30 @@ import { LAYER_MENU_IDS, layerContextMenu, layerSelectCommand } from '../layers/
 import {
   DEFAULT_LAYER_COLUMN_VISIBILITY,
   DEFAULT_LAYER_COLUMN_WIDTHS,
+  DEFAULT_LAYER_COLUMN_ORDER,
   LAYER_COLUMN_KEYBOARD_STEP,
   LAYER_COLUMN_MAX_WIDTH,
   LAYER_COLUMN_MIN_WIDTH,
   LAYER_COLUMNS,
   LAYER_COLUMN_MENU_IDS,
+  fitLayerColumnWidths,
+  frozenLayerColumnKeys,
+  isLayerColumnKey,
   isLayerColumnVisible,
   layerColumnMenu,
   layerColumnDefaultWidth,
+  layerColumnSpec,
   layerColumnWidth,
   layerColumnsCustomized,
   layerGridTemplate,
+  normalizeLayerColumnOrder,
   resetLayerColumnWidths,
   setLayerColumnWidth,
   toggleLayerColumn,
+  visibleLayerColumnKeys,
 } from '../layers/layer-columns.ts';
-import type { LayerColumnKey, LayerColumnVisibility, LayerColumnWidths } from '../layers/layer-columns.ts';
+import type { LayerColumnKey, LayerColumnOrder, LayerColumnVisibility, LayerColumnWidths } from '../layers/layer-columns.ts';
+import { measureLayerColumns } from '../layers/layer-measure.ts';
 
 export function LayersPalette() {
   const { t } = useI18n();
@@ -153,9 +165,18 @@ export function LayersPalette() {
   // Local column widths from header-edge drags / arrow keys. Only a resized
   // column gets a fixed pixel track; everything else keeps its CSS expression.
   const [columnWidths, setColumnWidths] = useState<LayerColumnWidths>(DEFAULT_LAYER_COLUMN_WIDTHS);
+  // Local column order (Customize Layer Columns), the frozen boundary and the
+  // focused/right-clicked column the single-column actions address.
+  const [columnOrder, setColumnOrder] = useState<LayerColumnOrder>(DEFAULT_LAYER_COLUMN_ORDER);
+  const [frozenThrough, setFrozenThrough] = useState<LayerColumnKey | null>(null);
+  const [currentColumn, setCurrentColumn] = useState<LayerColumnKey | null>(null);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [columnScroll, setColumnScroll] = useState(0);
   const [resizingColumn, setResizingColumn] = useState<LayerColumnKey | null>(null);
   const [columnMenu, setColumnMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const columnsRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const columnScrollRef = useRef(0);
   const statesTriggerRef = useRef<HTMLButtonElement | null>(null);
   // The open right-click menu: which row (by name) and where the press was, in
   // viewport CSS px. The menu itself is measured and placed by `ContextMenu`.
@@ -310,17 +331,29 @@ export function LayersPalette() {
     (detailsTriggers.current.get(name) ?? searchRef.current)?.focus?.();
   }, [detailsFor]);
 
+  // Hiding or reordering can take the frozen boundary with it; a stale freeze
+  // would silently freeze nothing, so drop it instead.
+  useEffect(() => {
+    if (frozenThrough === null) return;
+    if (visibleLayerColumnKeys(columnOrder, columnVisibility).includes(frozenThrough)) return;
+    setFrozenThrough(null);
+    setColumnScroll(0);
+  }, [columnOrder, columnVisibility, frozenThrough]);
+
   const clearSearch = () => {
     setQuery('');
     searchRef.current?.focus?.({ preventScroll: true });
   };
 
   const restoreColumnFocus = () => {
-    const focusFirstVisibleSort = () => {
-      columnsRef.current?.querySelector<HTMLButtonElement>('.layers__sort')?.focus?.({ preventScroll: true });
+    const focusColumn = () => {
+      const root = columnsRef.current;
+      const selector = currentColumn ? `[data-column="${currentColumn}"] .layers__sort` : '.layers__sort';
+      const button = root?.querySelector<HTMLButtonElement>(selector) ?? root?.querySelector<HTMLButtonElement>('.layers__sort');
+      button?.focus?.({ preventScroll: true });
     };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusFirstVisibleSort);
-    else focusFirstVisibleSort();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusColumn);
+    else focusColumn();
   };
 
   const openColumnMenu = (x: number, y: number) => {
@@ -332,17 +365,57 @@ export function LayersPalette() {
     if (restoreFocus) restoreColumnFocus();
   };
 
+  // The right-clicked / focused header cell is the "current column" for
+  // Maximize Column, Optimize column and Freeze column.
+  const focusColumnAt = (target: EventTarget | null) => {
+    const element = target instanceof Element ? target : null;
+    const cell = element?.closest<HTMLElement>('[data-column]') ?? null;
+    const key = cell?.dataset.column ?? null;
+    if (isLayerColumnKey(key) && isLayerColumnVisible(columnVisibility, key)) setCurrentColumn(key);
+  };
+
   const runColumnMenu = (item: ContextMenuItem) => {
+    const current = currentColumn;
     setColumnMenu(null);
     if (item.id === LAYER_COLUMN_MENU_IDS.reset) {
       setColumnVisibility(DEFAULT_LAYER_COLUMN_VISIBILITY);
       setColumnWidths(resetLayerColumnWidths());
+      setColumnOrder(DEFAULT_LAYER_COLUMN_ORDER);
+      setFrozenThrough(null);
+      setColumnScroll(0);
       setResizingColumn(null);
     } else if (item.id.startsWith(LAYER_COLUMN_MENU_IDS.togglePrefix)) {
       const key = item.id.slice(LAYER_COLUMN_MENU_IDS.togglePrefix.length) as LayerColumnKey;
       setColumnVisibility(current => toggleLayerColumn(current, key));
+    } else if (item.id === LAYER_COLUMN_MENU_IDS.customize) {
+      setCustomizeOpen(true);
+    } else if (
+      item.id === LAYER_COLUMN_MENU_IDS.maximizeAll ||
+      item.id === LAYER_COLUMN_MENU_IDS.maximize ||
+      item.id === LAYER_COLUMN_MENU_IDS.optimizeAll ||
+      item.id === LAYER_COLUMN_MENU_IDS.optimize
+    ) {
+      const mode = item.id === LAYER_COLUMN_MENU_IDS.maximizeAll || item.id === LAYER_COLUMN_MENU_IDS.maximize
+        ? 'maximize'
+        : 'optimize';
+      const all = item.id === LAYER_COLUMN_MENU_IDS.maximizeAll || item.id === LAYER_COLUMN_MENU_IDS.optimizeAll;
+      const visible = visibleLayerColumnKeys(columnOrder, columnVisibility);
+      const keys = all ? visible : (current !== null && visible.includes(current) ? [current] : []);
+      const body = bodyRef.current;
+      if (body && keys.length > 0) {
+        const measurements = measureLayerColumns(body, keys);
+        setColumnWidths(widths => fitLayerColumnWidths(widths, measurements, mode, keys));
+      }
+    } else if (item.id === LAYER_COLUMN_MENU_IDS.freeze) {
+      if (frozenThrough !== null) {
+        setFrozenThrough(null);
+        setColumnScroll(0);
+      } else if (current !== null && isLayerColumnVisible(columnVisibility, current)) {
+        setFrozenThrough(current);
+        setColumnScroll(columnScrollRef.current);
+      }
     }
-    restoreColumnFocus();
+    if (item.id !== LAYER_COLUMN_MENU_IDS.customize) restoreColumnFocus();
   };
 
   const focusRow = (index: number) => {
@@ -579,11 +652,38 @@ export function LayersPalette() {
     () => (menuLayer ? layerContextMenu(menuLayer, controlsBusy) : null),
     [menuLayer, controlsBusy],
   );
-  const columnMenuModel = useMemo(() => layerColumnMenu(columnVisibility), [columnVisibility]);
-  const customizedColumns = layerColumnsCustomized(columnVisibility, columnWidths);
+  const columnMenuModel = useMemo(
+    () => layerColumnMenu(columnVisibility, { order: columnOrder, current: currentColumn, frozenThrough }),
+    [columnVisibility, columnOrder, currentColumn, frozenThrough],
+  );
+  const customizedColumns = layerColumnsCustomized(columnVisibility, columnWidths, columnOrder);
+  const visibleColumns = visibleLayerColumnKeys(columnOrder, columnVisibility);
+  const frozenColumns = frozenLayerColumnKeys(columnOrder, columnVisibility, frozenThrough);
   const hiddenColumnClasses = LAYER_COLUMNS
     .filter(column => !isLayerColumnVisible(columnVisibility, column.key))
     .map(column => `is-hide-${column.key}`);
+  const bodyStyle = customizedColumns || frozenThrough !== null
+    ? ({
+      ...(customizedColumns ? { '--layers-grid': layerGridTemplate(columnVisibility, columnWidths, columnOrder) } : {}),
+      ...(frozenThrough !== null ? { '--layers-freeze-shift': `${columnScroll}px` } : {}),
+    } as React.CSSProperties)
+    : undefined;
+
+  /** The catalog label of one column, in source-literal keys so i18n scans see them. */
+  const columnLabel = (key: LayerColumnKey): string => {
+    switch (key) {
+      case 'status': return t('layers.column.status');
+      case 'name': return t('layers.column.name');
+      case 'visibility': return t('layers.column.visibility');
+      case 'freeze': return t('layers.column.freeze');
+      case 'lock': return t('layers.column.lock');
+      case 'plot': return t('layers.column.plot');
+      case 'color': return t('layers.column.color');
+      case 'linetype': return t('layers.column.linetype');
+      case 'lineweight': return t('layers.column.lineweight');
+      case 'transparency': return t('layers.column.transparency');
+    }
+  };
 
   /**
    * One sortable column header button. The caret appears only on the active
@@ -688,9 +788,15 @@ export function LayersPalette() {
         />
       ) : null}
       <div
+        ref={bodyRef}
         className="palette__body layers__body"
         aria-busy={firstRead ? true : undefined}
-        style={customizedColumns ? ({ '--layers-grid': layerGridTemplate(columnVisibility, columnWidths) } as React.CSSProperties) : undefined}
+        onScroll={event => {
+          const left = event.currentTarget.scrollLeft;
+          columnScrollRef.current = left;
+          if (frozenThrough !== null && left !== columnScroll) setColumnScroll(left);
+        }}
+        style={bodyStyle}
       >
         <LayersPaletteStatus
           message={message}
@@ -716,58 +822,38 @@ export function LayersPalette() {
               ref={columnsRef}
               className="layers__columns"
               title={t('layers.sort.hint')}
+              onFocus={event => focusColumnAt(event.target)}
               onContextMenu={event => {
                 event.preventDefault();
+                focusColumnAt(event.target);
                 openColumnMenu(event.clientX, event.clientY);
               }}
               onKeyDown={event => {
                 if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
                 event.preventDefault();
                 const target = event.target instanceof HTMLElement ? event.target : event.currentTarget;
+                focusColumnAt(target);
                 const rect = target.getBoundingClientRect();
                 openColumnMenu(rect.left + 8, rect.bottom);
               }}
             >
-              <span className={sortCellClass('status', 'current')}>
-                {sortButton('current', t('layers.column.status'))}
-                {columnResizer('status')}
-              </span>
-              <span className={sortCellClass('name', 'name')}>
-                {sortButton('name', t('layers.column.name'))}
-                {columnResizer('name')}
-              </span>
-              <span className={sortCellClass('visibility', 'visible')}>
-                {sortButton('visible', t('layers.column.visibility'))}
-                {columnResizer('visibility')}
-              </span>
-              <span className={sortCellClass('freeze', 'frozen')}>
-                {sortButton('frozen', t('layers.column.freeze'))}
-                {columnResizer('freeze')}
-              </span>
-              <span className={sortCellClass('lock', 'locked')}>
-                {sortButton('locked', t('layers.column.lock'))}
-                {columnResizer('lock')}
-              </span>
-              <span className={sortCellClass('color', 'color')}>
-                {sortButton('color', t('layers.column.color'))}
-                {columnResizer('color')}
-              </span>
-              <span className={sortCellClass('linetype', 'linetype')}>
-                {sortButton('linetype', t('layers.column.linetype'))}
-                {columnResizer('linetype')}
-              </span>
-              <span className={sortCellClass('lineweight', 'lineweight')}>
-                {sortButton('lineweight', t('layers.column.lineweight'))}
-                {columnResizer('lineweight')}
-              </span>
-              <span className={sortCellClass('transparency', 'transparency')}>
-                {sortButton('transparency', t('layers.column.transparency'))}
-                {columnResizer('transparency')}
-              </span>
-              <span className={sortCellClass('plot', 'plot')}>
-                {sortButton('plot', t('layers.column.plot'))}
-                {columnResizer('plot')}
-              </span>
+              {visibleColumns.map(key => {
+                const column = layerColumnSpec(key);
+                const frozen = frozenColumns.includes(key) ? 'true' : undefined;
+                const edge = frozenColumns.length > 0 && frozenColumns[frozenColumns.length - 1] === key ? 'true' : undefined;
+                return (
+                  <span
+                    key={key}
+                    data-column={key}
+                    data-frozen={frozen}
+                    data-frozen-edge={edge}
+                    className={sortCellClass(key, column.sortKey)}
+                  >
+                    {sortButton(column.sortKey, columnLabel(key))}
+                    {columnResizer(key)}
+                  </span>
+                );
+              })}
               <span className="layers__column layers__column--actions" />
             </div>
             <ul className="layers__list" aria-busy={controlsBusy || undefined} onKeyDown={onListKeyDown}>
@@ -776,6 +862,8 @@ export function LayersPalette() {
                   key={layer.name}
                   layer={layer}
                   index={index}
+                  columns={visibleColumns}
+                  frozenColumns={frozenColumns}
                   busy={controlsBusy}
                   form={form}
                   detailsFor={detailsFor}
@@ -842,6 +930,22 @@ export function LayersPalette() {
           statesTriggerRef.current?.focus?.({ preventScroll: true });
         }}
         onChanged={() => { void store.load(); }}
+      />
+    ) : null}
+    {customizeOpen ? (
+      <LayerColumnCustomizeDialog
+        order={columnOrder}
+        visibility={columnVisibility}
+        onApply={(nextOrder, nextVisibility) => {
+          setColumnOrder(normalizeLayerColumnOrder(nextOrder));
+          setColumnVisibility(nextVisibility);
+          setCustomizeOpen(false);
+          restoreColumnFocus();
+        }}
+        onClose={() => {
+          setCustomizeOpen(false);
+          restoreColumnFocus();
+        }}
       />
     ) : null}
     </>

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
-import { parseCadStatus } from '../src/cad/cad-status.ts';
+import { parseCadStatus, parseCadViewExtent } from '../src/cad/cad-status.ts';
 import { createTranslator } from '../src/i18n.ts';
 import {
   currentColorCommand,
@@ -16,9 +16,10 @@ import {
   currentLineweightCommand,
   currentTransparencyCommand,
   currentUcsIconLabel,
+  currentViewExtentText,
   isPositiveDecimalText,
 } from '../src/properties/current-properties.ts';
-import { activeScaleOf } from '../src/cad/cad-status-shape.ts';
+import { activeScaleOf, viewExtentOf } from '../src/cad/cad-status-shape.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -155,6 +156,62 @@ test('misc rows read the existing host activeScale and ucs projections without i
   assert.equal(bare.ucs, undefined, 'an older host omits the ucs block, rendered as not reported');
 });
 
+test('the optional viewExtent block is strictly validated and omitted by older hosts', () => {
+  const bare = parseCadStatus({ ...baseStatus, currentProperties: { colorAci: 256 } });
+  assert.equal(
+    bare.currentProperties?.viewExtent,
+    undefined,
+    'an older host omits viewExtent and the block stays absent',
+  );
+  assert.equal(viewExtentOf(bare), null, 'an absent extent reads as null, not zeros');
+
+  const extent = { centerX: 10.5, centerY: -2, centerZ: 0, height: 600, width: 800 };
+  const parsed = parseCadStatus({
+    ...baseStatus,
+    currentProperties: { colorAci: 256, viewExtent: extent },
+  });
+  assert.deepEqual(parsed.currentProperties?.viewExtent, extent);
+  assert.equal(viewExtentOf(parsed)?.width, 800);
+  assert.equal(viewExtentOf(parsed)?.centerZ, 0);
+  assert.equal(viewExtentOf({ ...parsed, currentProperties: null }), null);
+  assert.equal(parseCadViewExtent(extent).height, 600);
+
+  for (const bad of [
+    null, [], '800', 42,
+    { centerX: 1, centerY: 2, centerZ: 0, height: 600 },
+    { centerX: 1, centerY: 2, centerZ: 0, width: 800 },
+    { centerX: '1', centerY: 2, centerZ: 0, height: 600, width: 800 },
+    { centerX: 1, centerY: 2, centerZ: null, height: 600, width: 800 },
+    { centerX: Number.NaN, centerY: 2, centerZ: 0, height: 600, width: 800 },
+    { centerX: 1, centerY: 2, centerZ: 0, height: 0, width: 800 },
+    { centerX: 1, centerY: 2, centerZ: 0, height: 600, width: -1 },
+    { centerX: 1, centerY: 2, centerZ: 0, height: Number.POSITIVE_INFINITY, width: 800 },
+  ]) {
+    assert.throws(
+      () => parseCadStatus({ ...baseStatus, currentProperties: { colorAci: 256, viewExtent: bad } }),
+      /CAD_STATUS_INVALID/,
+      JSON.stringify(bad),
+    );
+  }
+});
+
+test('view extent numbers format to at most four decimals without inventing values', () => {
+  assert.equal(currentViewExtentText(0), '0');
+  assert.equal(currentViewExtentText(-0), '0');
+  assert.equal(currentViewExtentText(2630.0488), '2630.0488');
+  assert.equal(currentViewExtentText(1666.1766), '1666.1766');
+  assert.equal(currentViewExtentText(2996.944), '2996.944');
+  assert.equal(currentViewExtentText(4685.3632), '4685.3632');
+  assert.equal(currentViewExtentText(1), '1');
+  assert.equal(currentViewExtentText(1.23456), '1.2346');
+  assert.equal(currentViewExtentText(1000), '1000');
+  assert.equal(currentViewExtentText(-0.00001), '0');
+  assert.equal(currentViewExtentText(undefined), '');
+  assert.equal(currentViewExtentText(null), '');
+  assert.equal(currentViewExtentText(Number.NaN), '');
+  assert.equal(currentViewExtentText(Number.POSITIVE_INFINITY), '');
+});
+
 test('the palette renders the no-selection section from real host status and layers', async () => {
   const source = await readModule('components/PropertiesPalette.tsx');
   assert.ok(source.includes('shell.status?.currentProperties'));
@@ -186,10 +243,25 @@ test('the palette renders the no-selection section from real host status and lay
   assert.ok(source.includes("t('properties.row.ucs_icon')"));
   assert.ok(source.includes("t('properties.row.ucs_name')"));
   assert.ok(source.includes("t('properties.current.misc_hint')"));
+  assert.ok(source.includes('viewExtentOf(shell.status)'));
+  assert.ok(source.includes('currentViewExtentText'));
+  assert.ok(source.includes("t('properties.group.view')"));
+  assert.ok(source.includes("t('properties.row.view_center_x')"));
+  assert.ok(source.includes("t('properties.row.view_center_y')"));
+  assert.ok(source.includes("t('properties.row.view_center_z')"));
+  assert.ok(source.includes("t('properties.row.view_height')"));
+  assert.ok(source.includes("t('properties.row.view_width')"));
+  assert.ok(source.includes("t('properties.current.view_hint')"));
+  assert.ok(!source.includes('properties.row.thickness'), 'Thickness is not a rendered row');
+  assert.ok(!source.includes('properties.group.plot_style'), 'Plot style is not a rendered group');
+  assert.ok(!source.includes('3D Visualization'), '3D Visualization is not a rendered group');
+  assert.ok(!source.includes('Plot style'), 'Plot style is not rendered as a fake group');
+  assert.ok(!source.includes('properties.row.ucs_icon_at_origin'));
+  assert.ok(!source.includes('UCS per viewport'));
   assert.ok(!source.includes('UCS icon at origin'), 'unmodelled rows are not rendered as fake rows');
   assert.ok(!source.includes('properties.row.ucs_icon_at_origin'));
   // General rows follow AutoCAD 2024: Color, Layer, Linetype, Linetype scale,
-  // Lineweight, Transparency; Misc follows General.
+  // Lineweight, Transparency; then View (Center X/Y/Z, Height, Width) and Misc.
   const order = [
     'properties.row.color',
     'properties.row.layer',
@@ -197,6 +269,12 @@ test('the palette renders the no-selection section from real host status and lay
     'properties.row.linetype_scale',
     'properties.row.lineweight',
     'properties.row.transparency',
+    'properties.group.view',
+    'properties.row.view_center_x',
+    'properties.row.view_center_y',
+    'properties.row.view_center_z',
+    'properties.row.view_height',
+    'properties.row.view_width',
     'properties.group.misc',
   ].map(key => source.indexOf(`t('${key}')`));
   for (let i = 1; i < order.length; i += 1) {
@@ -205,6 +283,11 @@ test('the palette renders the no-selection section from real host status and lay
   assert.ok(
     source.indexOf("t('properties.group.misc')") > source.indexOf("t('properties.group.general')"),
     'Misc follows General in the no-selection body',
+  );
+  assert.ok(
+    source.indexOf("t('properties.group.view')") > source.indexOf("t('properties.group.general')")
+      && source.indexOf("t('properties.group.view')") < source.indexOf("t('properties.group.misc')"),
+    'View sits between General and Misc',
   );
   for (const [locale, key] of [
     [zh, 'properties.current.hint'], [en, 'properties.current.hint'],
@@ -218,8 +301,28 @@ test('the palette renders the no-selection section from real host status and lay
     [zh, 'properties.value.no'], [en, 'properties.value.no'],
     [zh, 'properties.current.misc_hint'], [en, 'properties.current.misc_hint'],
     [zh, 'properties.current.linetype_scale_invalid'], [en, 'properties.current.linetype_scale_invalid'],
+    [zh, 'properties.group.view'], [en, 'properties.group.view'],
+    [zh, 'properties.row.view_center_x'], [en, 'properties.row.view_center_x'],
+    [zh, 'properties.row.view_center_y'], [en, 'properties.row.view_center_y'],
+    [zh, 'properties.row.view_center_z'], [en, 'properties.row.view_center_z'],
+    [zh, 'properties.row.view_height'], [en, 'properties.row.view_height'],
+    [zh, 'properties.row.view_width'], [en, 'properties.row.view_width'],
+    [zh, 'properties.current.view_hint'], [en, 'properties.current.view_hint'],
   ]) {
     assert.equal(typeof locale[key], 'string', key);
     assert.ok(locale[key].trim().length > 0, key);
+  }
+  assert.equal(en['properties.group.view'], 'View');
+  assert.equal(en['properties.row.view_center_x'], 'Center X');
+  assert.equal(en['properties.row.view_center_y'], 'Center Y');
+  assert.equal(en['properties.row.view_center_z'], 'Center Z');
+  assert.equal(en['properties.row.view_height'], 'Height');
+  assert.equal(en['properties.row.view_width'], 'Width');
+  // The omitted groups/rows are named honestly in the misc hint of both catalogs.
+  for (const omitted of ['3D Visualization', 'Plot style', 'Thickness', 'UCS icon at origin', 'UCS per viewport']) {
+    assert.ok(en['properties.current.misc_hint'].includes(omitted), omitted);
+  }
+  for (const omitted of ['三维可视化', '打印样式', '厚度', 'UCS 图标位于原点', 'UCS 每个视口']) {
+    assert.ok(zh['properties.current.misc_hint'].includes(omitted), omitted);
   }
 });

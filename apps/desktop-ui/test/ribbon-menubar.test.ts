@@ -162,7 +162,7 @@ test('a section caption that repeats the menu title is suppressed', async () => 
   assert.ok(properties, 'the Properties section must exist');
   assert.equal(properties.rows[0].item.labelKey, properties.titleKey, 'the first row carries the panel name');
   assert.equal(properties.caption, false, 'a caption repeating its own first row is dropped');
-  assert.equal(properties.rows.length, 3, 'every row still renders');
+  assert.equal(properties.rows.length, 4, 'every row still renders (PROPERTIES, MATCHPROP, LIST, MASSPROP)');
   // A caption that names something the first row does not keeps its header.
   const annotation = entries.find(entry => entry.id === 'annotation');
   assert.notEqual(annotation.rows[0].item.labelKey, annotation.titleKey);

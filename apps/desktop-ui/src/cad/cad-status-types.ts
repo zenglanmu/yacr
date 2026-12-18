@@ -198,6 +198,22 @@ export interface CadPopup {
 }
 
 /**
+ * The active 2D viewport's visible extent (`currentProperties.viewExtent`).
+ *
+ * The centre is the authoritative camera target (including its real world Z),
+ * and `height`/`width` are the viewport's logical pixel size times the camera's
+ * world-units-per-pixel. Absent for a 3D view, without a document, or on an
+ * older host — never a fabricated extent.
+ */
+export interface CadViewExtent {
+  readonly centerX: number;
+  readonly centerY: number;
+  readonly centerZ: number;
+  readonly height: number;
+  readonly width: number;
+}
+
+/**
  * The current-property values that new objects inherit while nothing is
  * selected (`cad_status.currentProperties`): the session COLOR/CELTYPE/
  * CELWEIGHT/CETRANSPARENCY tokens and the drawing header's `$LTSCALE`. The
@@ -223,4 +239,10 @@ export interface CadCurrentProperties {
    * Optional for an older host that omits the field.
    */
   readonly linetypeScale?: number;
+  /**
+   * The active 2D viewport's visible extent (AutoCAD's no-selection View
+   * group). Optional: absent for a 3D view, without a document, or on an older
+   * host; when present every field is a real host projection.
+   */
+  readonly viewExtent?: CadViewExtent;
 }

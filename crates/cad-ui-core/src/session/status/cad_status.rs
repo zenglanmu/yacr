@@ -116,6 +116,67 @@ pub struct CadSystemVariableStatus {
     pub watched: bool,
 }
 
+/// The active 2D viewport's visible extent (`cad_status.currentProperties.viewExtent`).
+///
+/// Projected from the authoritative viewport camera and logical size: the
+/// centre is the camera target's world point (`center_z` is its real world Z),
+/// and `height`/`width` are the logical pixel extent times the camera's
+/// world-units-per-pixel. Absent when there is no document, when the active
+/// viewport is not a valid orthographic 2D camera (for example a 3D orbit
+/// view), or when any input is non-finite/non-positive — never a fabricated
+/// extent.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadViewExtent {
+    /// World X of the view centre (the camera target).
+    pub center_x: f64,
+    /// World Y of the view centre (the camera target).
+    pub center_y: f64,
+    /// World Z of the view centre (the camera target's real Z).
+    pub center_z: f64,
+    /// Visible height in world units (`logical_size[1] * world_per_px`).
+    pub height: f64,
+    /// Visible width in world units (`logical_size[0] * world_per_px`).
+    pub width: f64,
+}
+
+impl CadViewExtent {
+    /// Project a validated 2D camera and the viewport's logical size, or `None`
+    /// when any value is non-finite or non-positive (no guessed fallback).
+    pub(crate) fn from_camera(
+        params: cad_app::Camera2dParams,
+        logical_size: [f64; 2],
+    ) -> Option<Self> {
+        let [center_x, center_y, center_z] = [params.center.x, params.center.y, params.center.z];
+        let [logical_width, logical_height] = logical_size;
+        let world_per_px = params.world_per_px;
+        if !(center_x.is_finite()
+            && center_y.is_finite()
+            && center_z.is_finite()
+            && world_per_px.is_finite()
+            && world_per_px > 0.0
+            && logical_width.is_finite()
+            && logical_height.is_finite()
+            && logical_width > 0.0
+            && logical_height > 0.0)
+        {
+            return None;
+        }
+        let width = logical_width * world_per_px;
+        let height = logical_height * world_per_px;
+        if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
+            return None;
+        }
+        Some(Self {
+            center_x,
+            center_y,
+            center_z,
+            height,
+            width,
+        })
+    }
+}
+
 /// The current-property values that new objects inherit while nothing is
 /// selected (AutoCAD's Properties palette empty state).
 ///
@@ -148,6 +209,26 @@ pub struct CadCurrentProperties {
     /// Always finite and positive: the header setter refuses anything else, and
     /// the `LTSCALE`/`SETVAR LTSCALE` write path is the one setter.
     pub linetype_scale: f64,
+    /// The active 2D viewport's visible extent (AutoCAD's no-selection View
+    /// group), or absent without a document / on an older host / in a 3D view.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view_extent: Option<CadViewExtent>,
+}
+
+impl CadCurrentProperties {
+    /// Attach the projected 2D view extent from the active viewport's camera
+    /// parameters and logical pixel size, or leave it absent when the caller
+    /// has no valid 2D camera (no document, 3D perspective view, or a
+    /// non-finite/non-positive size).
+    pub(crate) fn with_view_extent(
+        mut self,
+        camera: Option<cad_app::Camera2dParams>,
+        logical_size: [f64; 2],
+    ) -> Self {
+        self.view_extent =
+            camera.and_then(|params| CadViewExtent::from_camera(params, logical_size));
+        self
+    }
 }
 
 /// The `cad_status` snapshot consumed by the frontend.

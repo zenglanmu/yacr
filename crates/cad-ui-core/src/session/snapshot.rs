@@ -492,6 +492,19 @@ impl CadSession {
                     linetype_options.push(entry.name.clone());
                 }
             }
+            // The active 2D viewport's real visible extent: the camera target
+            // (including its world Z) and the logical pixel size times the
+            // camera's world-per-pixel. A 3D/perspective or non-finite viewport
+            // projects `None` (the block is omitted, never fabricated).
+            let viewport = controller
+                .application
+                .workspace
+                .viewports
+                .get(&controller.viewport_id);
+            let view_camera = viewport.and_then(|viewport| viewport.camera.camera2d_params().ok());
+            let view_size = viewport
+                .map(|viewport| viewport.logical_size)
+                .unwrap_or([0.0, 0.0]);
             CadCurrentProperties {
                 color_aci: extras.current_color(),
                 linetype,
@@ -501,7 +514,9 @@ impl CadSession {
                 transparency: extras.current_transparency().to_string(),
                 transparency_options: cad_app::property_value::transparency_options(),
                 linetype_scale: database.linetype_scale(),
+                view_extent: None,
             }
+            .with_view_extent(view_camera, view_size)
         });
         // The document's own UNITS settings, projected once for the readouts.
         // `None` without a document; never a UI-side default.

@@ -49,8 +49,9 @@ import {
   currentLineweightCommand,
   currentTransparencyCommand,
   currentUcsIconLabel,
+  currentViewExtentText,
 } from '../properties/current-properties.ts';
-import { activeScaleOf } from '../cad/cad-status-shape.ts';
+import { activeScaleOf, viewExtentOf } from '../cad/cad-status-shape.ts';
 import { EMPTY_ENTRY, RowEditor } from './PropertiesRowEditor.tsx';
 import type { EditEntry } from './PropertiesRowEditor.tsx';
 import { useI18n, useShell } from '../context.ts';
@@ -298,9 +299,13 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   const currentTransparency = currentProps?.transparency;
   const currentTransparencyOptions = currentProps?.transparencyOptions ?? [];
   const currentGeneralOpen = !collapsed.general;
+  const currentViewOpen = !collapsed.view;
   const currentMiscOpen = !collapsed.misc;
   const activeScale = activeScaleOf(shell.status);
   const ucs = shell.status?.ucs ?? null;
+  const viewExtent = viewExtentOf(shell.status);
+  const viewNumberText = (value: number | undefined): string =>
+    currentViewExtentText(value) || t('properties.current.unknown');
   const hostLinetypeScaleText = currentLinetypeScaleText(currentProps?.linetypeScale);
   const scaleValue = scaleDraft ?? hostLinetypeScaleText;
   const scaleInvalid = scaleDraft !== null && currentLinetypeScaleCommand(scaleDraft) === null;
@@ -540,6 +545,77 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                       {t('layers.write_failed')}
                     </p>
                   ) : null}
+                </>
+              ) : null}
+            </section>
+            <section
+              className="properties__group properties__current properties__current-view"
+              aria-labelledby="properties-group-view"
+            >
+              <h3 id="properties-group-view" className="properties__group-title">
+                <button
+                  type="button"
+                  className="properties__group-toggle"
+                  aria-expanded={currentViewOpen}
+                  onClick={() => toggleSection('view')}
+                >
+                  <span className="properties__group-label">{t('properties.group.view')}</span>
+                  <Icon
+                    name={currentViewOpen ? 'chevronDown' : 'chevronRight'}
+                    size={11}
+                    className="properties__group-chevron"
+                  />
+                </button>
+              </h3>
+              {currentViewOpen ? (
+                <>
+                  <dl className="properties__rows">
+                    {/* AutoCAD 2024 View order: Center X, Center Y, Center Z,
+                        Height, Width — real host camera/viewport projections. */}
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.view_center_x')}</span></dt>
+                      <dd>
+                        <span className="properties__readonly">
+                          {viewNumberText(viewExtent?.centerX)}
+                        </span>
+                      </dd>
+                    </div>
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.view_center_y')}</span></dt>
+                      <dd>
+                        <span className="properties__readonly">
+                          {viewNumberText(viewExtent?.centerY)}
+                        </span>
+                      </dd>
+                    </div>
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.view_center_z')}</span></dt>
+                      <dd>
+                        <span className="properties__readonly">
+                          {viewNumberText(viewExtent?.centerZ)}
+                        </span>
+                      </dd>
+                    </div>
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.view_height')}</span></dt>
+                      <dd>
+                        <span className="properties__readonly">
+                          {viewNumberText(viewExtent?.height)}
+                        </span>
+                      </dd>
+                    </div>
+                    <div className="properties__row">
+                      <dt><span>{t('properties.row.view_width')}</span></dt>
+                      <dd>
+                        <span className="properties__readonly">
+                          {viewNumberText(viewExtent?.width)}
+                        </span>
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="properties__hint properties__current-hint">
+                    {t('properties.current.view_hint')}
+                  </p>
                 </>
               ) : null}
             </section>

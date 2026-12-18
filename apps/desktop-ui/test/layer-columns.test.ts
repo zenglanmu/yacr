@@ -28,14 +28,14 @@ const en = await readCatalog('en');
 
 test('the default grid template matches the stylesheet and hiding drops one track', async () => {
   const css = await readModule('layers-palette.css');
-  const defaultTemplate = '28px minmax(110px, 1fr) 30px 30px 30px 82px 82px 66px 72px 34px 56px';
+  const defaultTemplate = '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 56px';
   assert.ok(css.includes(`--layers-grid: ${defaultTemplate};`), 'CSS default stays the fixture grid');
   assert.equal(layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY), defaultTemplate);
   assert.equal(layerColumnsCustomized(DEFAULT_LAYER_COLUMN_VISIBILITY), false);
   const noLinetype = toggleLayerColumn(DEFAULT_LAYER_COLUMN_VISIBILITY, 'linetype');
   assert.equal(isLayerColumnVisible(noLinetype, 'linetype'), false);
   assert.equal(isLayerColumnVisible(DEFAULT_LAYER_COLUMN_VISIBILITY, 'linetype'), true, 'inputs are not mutated');
-  assert.equal(layerGridTemplate(noLinetype), '28px minmax(110px, 1fr) 30px 30px 30px 82px 66px 72px 34px 56px');
+  assert.equal(layerGridTemplate(noLinetype), '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 66px 72px 56px');
   assert.equal(layerColumnsCustomized(noLinetype), true);
   const hiddenAll = LAYER_COLUMNS.reduce((acc, column) => toggleLayerColumn(acc, column.key), DEFAULT_LAYER_COLUMN_VISIBILITY);
   assert.equal(layerGridTemplate(hiddenAll), '56px', 'the actions column always remains');
@@ -43,12 +43,20 @@ test('the default grid template matches the stylesheet and hiding drops one trac
 
 test('the column-label menu models real checked toggles and reset', () => {
   const menu = layerColumnMenu(DEFAULT_LAYER_COLUMN_VISIBILITY);
-  assert.equal(menu.sections.length, 2);
+  assert.equal(menu.sections.length, 3);
   const visibilityItems = menu.sections[0].items;
   assert.deepEqual(visibilityItems.map(item => item.id), LAYER_COLUMNS.map(column => `${LAYER_COLUMN_MENU_IDS.togglePrefix}${column.key}`));
   assert.ok(visibilityItems.every(item => item.checked === true));
   assert.ok(visibilityItems.every(item => item.enabled));
-  assert.equal(menu.sections[1].items[0].id, LAYER_COLUMN_MENU_IDS.reset);
+  assert.deepEqual(menu.sections[1].items.map(item => item.id), [
+    LAYER_COLUMN_MENU_IDS.customize,
+    LAYER_COLUMN_MENU_IDS.maximizeAll,
+    LAYER_COLUMN_MENU_IDS.maximize,
+    LAYER_COLUMN_MENU_IDS.optimizeAll,
+    LAYER_COLUMN_MENU_IDS.optimize,
+    LAYER_COLUMN_MENU_IDS.freeze,
+  ]);
+  assert.equal(menu.sections[2].items[0].id, LAYER_COLUMN_MENU_IDS.reset);
   const hidden = layerColumnMenu(toggleLayerColumn(DEFAULT_LAYER_COLUMN_VISIBILITY, 'color'));
   assert.equal(hidden.sections[0].items.find(item => item.id.endsWith('.color'))?.checked, false);
   for (const column of LAYER_COLUMNS) {
@@ -62,7 +70,7 @@ test('the palette wires the local column menu without touching host writes', asy
   const palette = await readModule('components/LayersPalette.tsx');
   const css = await readModule('layers-palette.css');
   assert.ok(palette.includes('onContextMenu={event => {'));
-  assert.ok(palette.includes('layerColumnMenu(columnVisibility)'));
+  assert.ok(palette.includes('layerColumnMenu(columnVisibility, { order: columnOrder, current: currentColumn, frozenThrough })'));
   assert.ok(palette.includes('toggleLayerColumn(current, key)'));
   assert.ok(palette.includes('DEFAULT_LAYER_COLUMN_VISIBILITY'));
   assert.ok(palette.includes('hiddenColumnClasses'));
@@ -92,7 +100,7 @@ test('column widths clamp to the supported range and keep the default template u
   assert.equal(layerColumnWidthExpression(colorColumn, DEFAULT_LAYER_COLUMN_WIDTHS), '82px');
   assert.equal(
     layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY, DEFAULT_LAYER_COLUMN_WIDTHS),
-    '28px minmax(110px, 1fr) 30px 30px 30px 82px 82px 66px 72px 34px 56px',
+    '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 56px',
   );
   assert.equal(layerColumnsCustomized(DEFAULT_LAYER_COLUMN_VISIBILITY, DEFAULT_LAYER_COLUMN_WIDTHS), false);
 });
@@ -106,20 +114,20 @@ test('resizing one column swaps only that track and resets with the default stat
   assert.equal(layerColumnsCustomized(DEFAULT_LAYER_COLUMN_VISIBILITY, resized), true);
   assert.equal(
     layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY, resized),
-    '28px minmax(110px, 1fr) 30px 30px 30px 120px 82px 66px 72px 34px 56px',
+    '28px minmax(110px, 1fr) 30px 30px 30px 34px 120px 82px 66px 72px 56px',
     'only the resized column becomes a fixed pixel track',
   );
   const clamped = setLayerColumnWidth(setLayerColumnWidth(DEFAULT_LAYER_COLUMN_WIDTHS, 'plot', 2), 'name', 9999);
   assert.equal(
     layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY, clamped),
-    '28px 480px 30px 30px 30px 82px 82px 66px 72px 24px 56px',
+    '28px 480px 30px 30px 30px 24px 82px 82px 66px 72px 56px',
   );
   // A hidden column drops its track even when a width is stored for it.
   const hiddenWithWidth = toggleLayerColumn(DEFAULT_LAYER_COLUMN_VISIBILITY, 'linetype');
   const mixed = setLayerColumnWidth(DEFAULT_LAYER_COLUMN_WIDTHS, 'color', 150);
   assert.equal(
     layerGridTemplate(hiddenWithWidth, mixed),
-    '28px minmax(110px, 1fr) 30px 30px 30px 150px 66px 72px 34px 56px',
+    '28px minmax(110px, 1fr) 30px 30px 30px 34px 150px 66px 72px 56px',
   );
   // Restoring the defaults drops both visibility and width customizations.
   assert.equal(
@@ -161,8 +169,8 @@ test('the palette wires local column widths, hides handles for hidden columns, a
   assert.ok(palette.includes('if (!column || !isLayerColumnVisible(columnVisibility, key)) return null;'));
   assert.ok(palette.includes('onResize={next => setColumnWidths(current => setLayerColumnWidth(current, key, next))}'));
   assert.ok(palette.includes('setColumnWidths(resetLayerColumnWidths())'), 'Restore All Columns to Defaults resets widths too');
-  assert.ok(palette.includes('layerColumnsCustomized(columnVisibility, columnWidths)'));
-  assert.ok(palette.includes('layerGridTemplate(columnVisibility, columnWidths)'));
+  assert.ok(palette.includes('layerColumnsCustomized(columnVisibility, columnWidths, columnOrder)'));
+  assert.ok(palette.includes('layerGridTemplate(columnVisibility, columnWidths, columnOrder)'));
   assert.ok(palette.includes("resizingColumn ? 'is-resizing-column' : ''"));
   assert.equal(palette.includes('localStorage'), false, 'column widths are not persisted');
   assert.equal(css.includes('.layers__resizer {'), true);

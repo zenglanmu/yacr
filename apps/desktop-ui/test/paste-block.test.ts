@@ -64,27 +64,28 @@ test('PASTEBLOCK is catalogued beside the clipboard family under the shared copy
   assert.equal(admitCommandText('PASTEBLOCK', { status: loaded }).kind, 'admitted');
 });
 
-test('the ribbon offers it as a small button in the Home clipboard panel, with no variant popover', () => {
+test('the ribbon offers it in the Home clipboard panel Paste drop-down', () => {
   const home = ribbonTab('home');
   const panel = home.panels.find(candidate => candidate.id === 'clipboard');
   assert.ok(panel, 'the Home tab keeps its clipboard panel');
-  const index = panel.items.findIndex(item => item.id === 'PASTEBLOCK');
-  assert.ok(index >= 0, 'the clipboard panel must offer PASTEBLOCK');
-  const item = panel.items[index];
-  assert.equal(item.command, 'PASTEBLOCK');
-  assert.equal(item.labelKey, 'draw.kind.pasteblock');
-  assert.equal(item.icon, 'copy');
-  // Small button (no `large`) and no caret: one pick is the whole input, the block
-  // name is generated, and there is no scale/rotation/parameter to choose.
-  assert.notEqual(item.large, true);
-  assert.equal(item.variants, undefined);
-  // It sits directly beside COPY, the clipboard command it complements, and the
-  // shipped rows keep their relative order.
-  assert.equal(panel.items[index - 1].id, 'COPY');
-  const shippedOrder = panel.items
-    .filter(candidate => candidate.id !== 'PASTEBLOCK')
-    .map(candidate => candidate.id);
-  assert.deepEqual(shippedOrder, ['SELECTALL', 'COPY', 'MATCHPROP']);
+  const paste = panel.items.find(item => item.id === 'PASTECLIP');
+  assert.ok(paste, 'the clipboard panel leads with the Paste split button');
+  assert.equal(paste.command, 'PASTECLIP');
+  assert.equal(paste.large, true);
+  // The Paste caret lists the three real paste shapes; Paste as Block is a
+  // variant row, not a second standalone tile.
+  const variants = paste.variants ?? [];
+  assert.deepEqual(variants.map(variant => variant.id), ['PASTECLIP', 'PASTEBLOCK', 'PASTEORIG']);
+  const block = variants.find(variant => variant.id === 'PASTEBLOCK');
+  assert.ok(block, 'the Paste drop-down must offer PASTEBLOCK');
+  assert.equal(block.command, 'PASTEBLOCK');
+  assert.equal(block.labelKey, 'draw.kind.pasteblock');
+  assert.equal(block.icon, 'copy');
+  assert.equal(block.variants, undefined);
+  // No standalone PASTEBLOCK tile duplicates the caret row, and the panel keeps
+  // AutoCAD 2024's reference item order.
+  assert.equal(panel.items.some(item => item.id === 'PASTEBLOCK'), false);
+  assert.deepEqual(panel.items.map(item => item.id), ['PASTECLIP', 'CUTCLIP', 'COPYCLIP', 'COPYBASE']);
 });
 
 test('the shortcut menu carries the third paste beside Paste and Paste original', () => {
@@ -182,9 +183,9 @@ test('both catalogs carry the same four keys with block-specific, honest copy', 
     assert.ok(en[key].trim().length > 0, `${key} is empty in en`);
   }
   // The command name, in the two places the user reads a name.
-  assert.equal(en['draw.kind.pasteblock'], 'Paste as block');
+  assert.equal(en['draw.kind.pasteblock'], 'Paste as Block');
   assert.equal(zh['draw.kind.pasteblock'], '粘贴为块');
-  assert.equal(en['tool.draw.pasteblock'], 'Paste as block');
+  assert.equal(en['tool.draw.pasteblock'], 'Paste as Block');
   assert.equal(zh['tool.draw.pasteblock'], '粘贴为块');
   // The prompt names the one pick, and says it is the pasted **block**'s insertion
   // point — not the plain paste's, which is relative to the clipboard's base point.
@@ -199,7 +200,7 @@ test('both catalogs carry the same four keys with block-specific, honest copy', 
   assert.notEqual(zh['tool.prompt.pasteblock.insertion'], zh['tool.prompt.pasteclip.insertion']);
   // The menu row is the same "paste as block" choice as the ribbon/tool name, and
   // is not the plain paste.
-  assert.equal(en['menu.clipboard.pasteblock'], 'Paste as block');
+  assert.equal(en['menu.clipboard.pasteblock'], 'Paste as Block');
   assert.equal(zh['menu.clipboard.pasteblock'], '粘贴为块');
   assert.notEqual(en['menu.clipboard.pasteblock'], en['menu.clipboard.paste']);
   assert.notEqual(zh['menu.clipboard.pasteblock'], zh['menu.clipboard.paste']);

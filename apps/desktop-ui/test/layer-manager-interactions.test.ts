@@ -256,8 +256,11 @@ test('the header band renders buttons and the sorting helper stays local and pur
   assert.ok(palette.includes('nextSort(current, key)'));
   assert.ok(palette.includes('const [sort, setSort] = useState<LayerSort | null>(null);'));
   assert.ok(palette.includes('<span className="layers__column layers__column--actions" />'));
-  assert.ok(palette.includes("sortCellClass('status', 'current')"), 'status sorts by current/status');
-  assert.ok(palette.includes("sortButton('name', t('layers.column.name'))"));
+  assert.ok(palette.includes('sortCellClass(key, column.sortKey)'), 'each header cell keeps its column modifier and sort key');
+  assert.ok(palette.includes('sortButton(column.sortKey, columnLabel(key))'), 'each header button sorts the mapped column');
+  assert.ok(palette.includes("case 'status': return t('layers.column.status');"), 'status sorts by current/status');
+  assert.ok(palette.includes("case 'name': return t('layers.column.name');"), 'the name label comes from the catalog');
+  assert.ok(palette.includes('{visibleColumns.map(key => {'), 'the header band renders in the custom column order');
   assert.equal(palette.includes('aria-hidden="true">\n'), false, 'the band is not hidden');
   assert.ok(palette.includes('className="layers__columns"'));
   assert.ok(palette.includes("title={t('layers.sort.hint')}"), 'the band keeps its sort hint title');

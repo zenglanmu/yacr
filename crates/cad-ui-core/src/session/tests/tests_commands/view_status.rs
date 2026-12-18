@@ -160,3 +160,166 @@ fn the_theme_and_navigation_switches_are_host_truth() {
     assert_eq!(wire["pinchZoomDeadzonePx"], serde_json::json!(12));
     assert_eq!(wire["pinchSwitchChannel"], serde_json::json!(true));
 }
+
+#[test]
+fn the_current_properties_view_extent_projects_the_real_2d_camera_and_logical_size() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let (camera, kind) = viewport_camera(&session);
+    assert_eq!(kind, cad_app::ProjectionKind::TwoD);
+    let params = camera
+        .camera2d_params()
+        .expect("the demo plan camera is renderable 2D");
+    let logical = canvas_logical_size(&session);
+    let status = session.snapshot(None, None, 0);
+    let properties = status
+        .current_properties
+        .expect("a document projects currentProperties");
+    let extent = properties
+        .view_extent
+        .expect("a 2D viewport projects its real visible extent");
+    assert_eq!(extent.center_x, params.center.x);
+    assert_eq!(extent.center_y, params.center.y);
+    assert_eq!(extent.center_z, params.center.z);
+    assert!(extent.width > 0.0 && extent.height > 0.0);
+    assert!(
+        (extent.width - logical[0] * params.world_per_px).abs() < 1e-9,
+        "width is the logical width times world-per-pixel"
+    );
+    assert!(
+        (extent.height - logical[1] * params.world_per_px).abs() < 1e-9,
+        "height is the logical height times world-per-pixel"
+    );
+    let wire = serde_json::to_value(&properties).expect("currentProperties serializes");
+    let extent_wire = &wire["viewExtent"];
+    assert_eq!(extent_wire["centerX"].as_f64(), Some(params.center.x));
+    assert_eq!(extent_wire["centerY"].as_f64(), Some(params.center.y));
+    assert_eq!(extent_wire["centerZ"].as_f64(), Some(params.center.z));
+    assert_eq!(
+        extent_wire["width"].as_f64(),
+        Some(logical[0] * params.world_per_px)
+    );
+    assert_eq!(
+        extent_wire["height"].as_f64(),
+        Some(logical[1] * params.world_per_px)
+    );
+}
+
+#[test]
+fn the_view_extent_tracks_a_real_zoom_and_is_omitted_in_a_3d_view() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let before = session
+        .snapshot(None, None, 0)
+        .current_properties
+        .expect("document projection")
+        .view_extent
+        .expect("2D extent");
+    session.command("ZOOM 2").expect("ZOOM 2 is admitted");
+    let after = session
+        .snapshot(None, None, 0)
+        .current_properties
+        .expect("document projection")
+        .view_extent
+        .expect("still a 2D extent");
+    assert!((after.width - before.width / 2.0).abs() < 1e-9);
+    assert!((after.height - before.height / 2.0).abs() < 1e-9);
+    assert_eq!(after.center_x, before.center_x);
+    assert_eq!(after.center_y, before.center_y);
+    assert_eq!(after.center_z, before.center_z);
+
+    // The 3D orbit view is perspective, so there is no 2D extent to report:
+    // the optional block is omitted instead of keeping the stale 2D numbers.
+    session
+        .command("SWITCH2D3D")
+        .expect("SWITCH2D3D is admitted");
+    let properties = session
+        .snapshot(None, None, 0)
+        .current_properties
+        .expect("the document is still open");
+    assert_eq!(
+        properties.view_extent, None,
+        "a 3D perspective view never fabricates a 2D extent"
+    );
+    let wire = serde_json::to_value(&properties).expect("currentProperties serializes");
+    assert!(
+        wire.get("viewExtent").is_none(),
+        "an absent extent is omitted from the wire: {wire}"
+    );
+}
+
+#[test]
+fn a_closed_document_has_no_current_properties_or_view_extent() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    session.command("CLOSE").expect("CLOSE is admitted");
+    let status = session.snapshot(None, None, 0);
+    assert!(status.current_properties.is_none());
+    let wire = serde_json::to_value(&status).expect("status serializes");
+    assert!(wire.get("currentProperties").is_none());
+    assert!(wire.get("viewExtent").is_none());
+}
+
+#[test]
+fn the_view_extent_constructor_refuses_non_finite_or_non_positive_inputs() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let base = session
+        .snapshot(None, None, 0)
+        .current_properties
+        .expect("document projection");
+    let point = cad_domain::Point3 {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let valid = cad_app::Camera2dParams {
+        center: point,
+        world_per_px: 2.0,
+    };
+    let extent = base
+        .clone()
+        .with_view_extent(Some(valid), [800.0, 600.0])
+        .view_extent
+        .expect("a valid camera and logical size project an extent");
+    assert_eq!(extent.center_x, 1.0);
+    assert_eq!(extent.center_y, 2.0);
+    assert_eq!(extent.center_z, 3.0);
+    assert_eq!(extent.width, 1600.0);
+    assert_eq!(extent.height, 1200.0);
+    for (params, size) in [
+        (
+            cad_app::Camera2dParams {
+                center: cad_domain::Point3 {
+                    x: f64::NAN,
+                    y: 2.0,
+                    z: 3.0,
+                },
+                world_per_px: 2.0,
+            },
+            [800.0, 600.0],
+        ),
+        (
+            cad_app::Camera2dParams {
+                center: point,
+                world_per_px: 0.0,
+            },
+            [800.0, 600.0],
+        ),
+        (valid, [0.0, 600.0]),
+        (valid, [800.0, -1.0]),
+        (valid, [f64::INFINITY, 600.0]),
+    ] {
+        assert_eq!(
+            base.clone()
+                .with_view_extent(Some(params), size)
+                .view_extent,
+            None,
+            "invalid camera/size input never projects an extent"
+        );
+    }
+}

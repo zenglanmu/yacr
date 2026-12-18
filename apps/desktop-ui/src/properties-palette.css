@@ -189,6 +189,10 @@
 .properties__current .color-field .properties__readonly { flex: 1 1 auto; min-width: 0; }
 .properties__current-hint { padding: 3px 8px 5px; }
 .properties__current .properties__row-error { padding: 0 8px 4px; }
+/* View group (AutoCAD's no-selection View): read-only host camera values
+   between General and Misc, on the same flat two-column grid and hint inset. */
+.properties__current-view .properties__row { grid-template-columns: 42% minmax(0, 1fr); }
+.properties__current-view .properties__hint { padding: 3px 8px 5px; }
 /* Misc group (AutoCAD's no-selection Misc): read-only host facts under General,
    so its rows reuse the same flat two-column grid and hint inset. */
 .properties__current-misc .properties__row { grid-template-columns: 42% minmax(0, 1fr); }
