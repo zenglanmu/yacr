@@ -7,11 +7,20 @@ import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { isDwgPropsArgument, splitQuotedTokens } from '../src/commands/argument-drawing-properties-grammar.ts';
 import {
+  DRAWING_PROPERTY_FIELDS,
+  DRAWING_PROPERTY_GENERAL_ATTRIBUTES,
+  DRAWING_PROPERTY_GENERAL_FIELDS,
+  DRAWING_PROPERTY_STATISTICS_FIELDS,
+  DRAWING_PROPERTY_SUMMARY_PENDING_FIELDS,
+  DRAWING_PROPERTY_TABS,
   customPropertyCommand,
+  customPropertyDraftErrorKey,
   customPropertyNameErrorKey,
   drawingPropertiesPlan,
   drawingPropertiesSnapshot,
   drawingPropertyCommand,
+  drawingPropertyLabelKey,
+  drawingPropertyTabLabelKey,
   isDrawingPropertiesDialogCommand,
 } from '../src/properties/drawing-properties.ts';
 
@@ -64,9 +73,29 @@ test('drawing properties commands quote names and refuse quote/control values', 
   assert.equal(customPropertyNameErrorKey('a"b', []), 'drawing_properties.error.name_invalid');
   assert.equal(customPropertyNameErrorKey('project', ['Project']), 'drawing_properties.error.duplicate');
   assert.equal(customPropertyNameErrorKey('Owner', ['Project']), null);
+  assert.equal(customPropertyDraftErrorKey('', '', []), 'drawing_properties.error.name_required');
+  assert.equal(customPropertyDraftErrorKey('Owner', '', ['Project']), null, 'an empty value is allowed');
+  assert.equal(customPropertyDraftErrorKey('project', 'x', ['Project']), 'drawing_properties.error.duplicate');
+  assert.equal(customPropertyDraftErrorKey('Owner', 'a"b', []), 'drawing_properties.error.quotes');
+  assert.equal(customPropertyDraftErrorKey('a"b', 'x', []), 'drawing_properties.error.name_invalid');
 });
 
 test('the dialog snapshot normalizes status metadata and plans changed lines only', () => {
+  // Official 2024 order: General, Summary, Statistics, Custom; Summary fields
+  // Title → Subject → Author → Keywords → Comments, then Hyperlink base.
+  assert.deepEqual([...DRAWING_PROPERTY_TABS], ['general', 'summary', 'statistics', 'custom']);
+  assert.deepEqual([...DRAWING_PROPERTY_FIELDS], ['title', 'subject', 'author', 'keywords', 'comments']);
+  assert.deepEqual([...DRAWING_PROPERTY_SUMMARY_PENDING_FIELDS], ['hyperlink_base']);
+  assert.deepEqual([...DRAWING_PROPERTY_GENERAL_FIELDS], [
+    'file_name', 'type', 'location', 'size', 'msdos_name', 'created', 'modified', 'accessed',
+  ]);
+  assert.deepEqual([...DRAWING_PROPERTY_GENERAL_ATTRIBUTES], ['read_only', 'hidden', 'archive', 'system']);
+  assert.deepEqual([...DRAWING_PROPERTY_STATISTICS_FIELDS], [
+    'created', 'modified', 'last_saved_by', 'revision_number', 'total_editing_time',
+  ]);
+  assert.equal(drawingPropertyTabLabelKey('general'), 'drawing_properties.tab.general');
+  assert.equal(drawingPropertyLabelKey('hyperlink_base'), 'drawing_properties.field.hyperlink_base');
+
   const empty = drawingPropertiesSnapshot(null);
   assert.deepEqual(empty.fields, { title: '', author: '', subject: '', keywords: '', comments: '' });
   assert.deepEqual(empty.custom, []);
@@ -98,6 +127,11 @@ test('the dialog snapshot normalizes status metadata and plans changed lines onl
     customValues: {}, added: [], removed: ['Project'],
   });
   assert.deepEqual(clearing.lines, ['DWGPROPS TITLE ""', 'DWGPROPS CUSTOM Project ""']);
+  const ordered = drawingPropertiesPlan(current, {
+    fields: { ...current.fields, author: 'A. Drafter', subject: 'Stage 3' },
+    customValues: {}, added: [], removed: [],
+  });
+  assert.deepEqual(ordered.lines, ['DWGPROPS SUBJECT Stage 3', 'DWGPROPS AUTHOR A. Drafter']);
   const bad = drawingPropertiesPlan(current, {
     fields: { ...current.fields, title: 'Bad "quote"' }, customValues: {}, added: [], removed: [],
   });
@@ -105,6 +139,21 @@ test('the dialog snapshot normalizes status metadata and plans changed lines onl
   assert.equal(bad.errorKey, 'drawing_properties.error.quotes');
   for (const catalog of [zh, en]) {
     for (const key of ['drawing_properties.title', 'drawing_properties.summary',
+      'drawing_properties.tabs_label', 'drawing_properties.tab.general',
+      'drawing_properties.tab.summary', 'drawing_properties.tab.statistics',
+      'drawing_properties.tab.custom', 'drawing_properties.field.hyperlink_base',
+      'drawing_properties.field.file_name',
+      'drawing_properties.field.type', 'drawing_properties.field.location',
+      'drawing_properties.field.size', 'drawing_properties.field.msdos_name',
+      'drawing_properties.field.created', 'drawing_properties.field.modified',
+      'drawing_properties.field.accessed', 'drawing_properties.field.attributes',
+      'drawing_properties.field.read_only', 'drawing_properties.field.hidden',
+      'drawing_properties.field.archive', 'drawing_properties.field.system',
+      'drawing_properties.field.last_saved_by', 'drawing_properties.field.revision_number',
+      'drawing_properties.field.total_editing_time', 'drawing_properties.not_modelled',
+      'drawing_properties.general_pending', 'drawing_properties.statistics_pending',
+      'drawing_properties.hyperlink_pending', 'drawing_properties.add_custom.title',
+      'drawing_properties.custom.delete', 'drawing_properties.custom.add',
       'drawing_properties.field.title', 'drawing_properties.field.author',
       'drawing_properties.field.subject', 'drawing_properties.field.keywords',
       'drawing_properties.field.comments', 'drawing_properties.custom.empty',
@@ -124,8 +173,25 @@ test('the Drawing Properties dialog mounts through the shared chrome surface', a
   assert.ok(dialog.includes('drawingPropertiesSnapshot(shell.status)'));
   assert.ok(dialog.includes('drawingPropertiesPlan(current'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
-  assert.ok(dialog.includes('customPropertyNameErrorKey(newName, existing)'));
+  assert.ok(dialog.includes('DRAWING_PROPERTY_TABS'));
+  assert.ok(dialog.includes('role="tablist"'));
+  assert.ok(dialog.includes('role="tab"'));
+  assert.ok(dialog.includes('role="tabpanel"'));
+  assert.ok(dialog.includes('data-pending="true"'));
+  assert.ok(dialog.includes("t('drawing_properties.not_modelled')"));
+  assert.ok(dialog.includes('AddCustomPropertyDialog'));
+  assert.ok(dialog.includes('customPropertyNameErrorKey') === false);
+  assert.ok(dialog.includes("t('dialog.options.help')"));
+  assert.ok(dialog.includes("t('dialog.options.ok')"));
+  assert.ok(dialog.includes("t('dialog.options.cancel')"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  const addDialog = await readModule('components/AddCustomPropertyDialog.tsx');
+  assert.ok(addDialog.includes('createPortal('));
+  assert.ok(addDialog.includes('document.body'));
+  assert.ok(addDialog.includes('customPropertyDraftErrorKey(name, value, existingNames)'));
+  assert.ok(addDialog.includes('onAdd(name.trim(), value.trim())'));
+  assert.ok(addDialog.includes("t('drawing_properties.add_custom.title')"));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(addDialog), false, 'no hardcoded CJK');
   const surfaces = await readModule('components/ChromeSurfaces.tsx');
   assert.ok(surfaces.includes('{state.drawingProperties ? <DrawingPropertiesDialog onClose={closeDrawingProperties} /> : null}'));
   const app = await readModule('App.tsx');

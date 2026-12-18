@@ -4024,3 +4024,128 @@ QPLOCATION=1 或从未收到 pointermove 时回退静态；窗口显示后指针
 改位。Drafting Settings 的 Polar Tracking/3D Object Snap/Selection Cycling 仍全占位，Snap and Grid 仅 3 个真实控件；
 QPMODE/QPLOCATION 仍为会话变量（不持久化）。INPUTSEARCHOPTIONS 仅前端本地偏好对话框，宿主命令仍具名拒绝，
 `-INPUTSEARCHOPTIONS` 未接。本轮无 Rust 源码改动（仅 i18n JSON）。
+
+## 81. 第七十九轮（2026-12-18）：多 lane——Dimension Style 7 页签与 Compare、QuickCalc 扩能、Units/PointStyle/ImageAdjust/ScaleList、DWGPROPS/AliasEditor/LayerWalk、MLeader 3 页签
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/NOTES-ROUND7.md`（§1 DimStyle、§4 MLeader、
+  §6 ScaleList、§7 Units、§10 DrawingProperties、§11 LayerWalk、§12 ImageAdjust、§13 PointStyle、
+  §15 AliasEditor、§16 QuickCalc）+ `r7-*.png`（40 张）。
+- **A. Dimension Style Manager（7 页签 + Compare）**：
+  - 文件：`DimensionStyleDialog.tsx` 554、新 `DimensionStyleModify.tsx` 462、新 `DimensionStyleCompare.tsx` 169、
+    `properties/dimension-style.ts` 530、新 `dimension-style-layout.ts` 490、新 `dimension-style-compare.ts` 86、
+    `dimension-style.css` 616；211 i18n 键。
+  - Manager：`Current dimension style` 行、`Styles:` 列表、`List:`（All styles 真实；Styles in use 禁用 pending）、
+    `Don't list styles in Xrefs` pending、`Preview of:` 只读数值摘要（DIMTXT/DIMASZ/DIMSCALE/DIMDEC/DIMTXSTY，
+    明示无渲染预览）、`Description`、按钮 `Set Current`/`New...`/`Modify...`/`Override...`(pending)/`Compare...`/
+    `Close`/`Help`(pending)，保留 Rename/Delete；New 表单标题/Copy of <base>/Start With 真实，Annotative/Use for pending。
+  - Modify 官方 7 页签 `Lines`/`Symbols and Arrows`/`Text`/`Fit`/`Primary Units`/`Alternate Units`/`Tolerances`：
+    33 个真实 host 字段全部保留可编辑并归位（DIMCLRD/DIMDLE/DIMDLI/DIMSD1/2/DIMCONTINUEMODE/DIMCLRE/DIMSE1/2/
+    DIMEXE/DIMEXO；DIMASZ + DIMCEN（派生的 None/Mark/Line 三态）；DIMTXSTY/DIMCLRT/DIMTXT/DIMTAD/DIMJUST/DIMGAP/
+    DIMTVP/DIMTIH/DIMTOH；DIMATFIT/DIMTIX/DIMSCALE/DIMTOFL；DIMLUNIT/DIMDEC/DIMDSEP/DIMRND/DIMPOST/DIMLFAC/DIMZIN）；
+    65 个未建模官方字段（7/7/4/5/12/14/16 分布）全部 `disabled`+`data-pending` 占位+每页 pending 清单。
+    `OK` = 原 Apply 语义（`DIMSTYLE MODIFY` diff 计划），校验/错误路径保留；Cancel 丢弃 draft；Reset 保留；
+    Modify 视图 header 关闭等价 Cancel。
+  - `Compare Dimension Styles` 只读对话框：`Compare:`/`With:` 真实 dimStyles 下拉；结果表列
+    Description/Variable/Compare/With，仅列出 33 字段归一化后差异（按变量名排序，布尔 ON/OFF）；无差异说明；
+    `Copy to Clipboard` 真实（制表符报告；剪贴板不可用/失败显示错误）；Close、Help pending；Escape 分层关闭
+    （Compare→Modify→内联表单→Manager）；不写样式。
+  - 读回 `r11-dimstyle-*`：标题 `标注样式管理器`；按钮 `Standard当前/QCADDimStyle/重命名.../删除(禁)/置为当前(禁)/
+    新建.../修改.../替代...(禁)/比较...(可)/关闭/帮助(禁)`；Compare 打开标题 `比较标注样式`；Modify 页签
+    `直线,符号和箭头,文字,调整,主单位,换算单位,公差`；Lines 页 `data-pending` 16 处。
+- **B. QuickCalc 扩能（History / Units Conversion / Variables / 新函数）**：
+  - 文件：`QuickCalcDialog.tsx` 545；新 `properties/quickcalc-{engine,history,variables,units}.ts`（354/72/179/142）、
+    新 `components/quickcalc-panels.tsx` 328；`style.css` quickcalc 段 +115；新 `test/quickcalc-features.test.ts`；
+    43 i18n 键。
+  - History：有效提交（Enter/`=` 且结果有限）记录 `{expression,result}`，最新在上、上限 50；点击回填表达式并
+    聚焦；可清空；模块级会话 store 跨关闭/重开保留。Units Conversion：`Units type`/`Convert from`/`Convert to`/
+    `Value to convert`/`Converted value` 实时；类别 Length(m,mm,cm,km,in,ft,yd,mi)、Area(m²,mm²,cm²,km²,in²,
+    ft²,yd²,ha,acre)、Volume(m³,mm³,cm³,L,mL,in³,ft³,yd³)、Angle(deg,rad,grad,arcmin,arcsec)，非法输入显示
+    Invalid number；其它类别不伪造。Variables：真实默认变量 `Phi=π`；表达式支持变量名/`$Name`（大小写不敏感）；
+    新建/编辑（名称+值表达式）/删除；名称规则（字母开头、字母数字下划线、≤64、大小写无关唯一、禁与内置常量/函数
+    冲突）；`dee`/`ile`/`mee`/`nee` 几何示例以 pending chips 列出（无点拾取不伪造）；Organize/Retrieve pending。
+    新函数 `log10`、`10^x`、`e^x`、`r2d`、`d2r`、`rnd`、`trunc`；数字区 `√`；原有函数/内存/角度/复制保留。
+  - 读回 `r11-quickcalc-*`：分区 `历史,单位换算,变量`；`2+3` → 历史 `2+3= 5`；单位换算结果区可见；变量区按钮
+    `组织变量,取回变量,Phi,编辑,删除,新建变量`。
+- **C. Units / PointStyle / ImageAdjust / ScaleList**：
+  - Units：`UnitsDialog` 330 + 新 `UnitsDirectionDialog` 206 + `cad/units-direction.ts` 130 + `units-sample-output.ts` 65；
+    `Sample Output` 真实派生（5 长度格式 + 5 角度格式，含 base/clockwise 影响）；`Direction...` 打开独立
+    `Direction Control`（East 0.00/North 90.00/West 180.00/South 270.00/Other + Angle + Pick/Type；写入既有
+    `UNITS ANGLE DIRECTION <preset|other X> <CW|CCW>`；Pick an Angle 禁用 pending）；`Insertion scale`/`Lighting`/
+    Help 禁用 pending；`lengthUnit` 保留在 Length 组并标注 host 扩展（不冒充 Insertion scale）；原内联 Base direction 移除。
+  - PointStyle：`PointStyleDialog` 324 + 新 `cad/point-style-grid.ts` 71：官方 4 行×5 列 20 点样式网格
+    （none/dot/…/bez 语义映射 PDMODE 0–4/32–36/64–68/96–100 不变）、relative `%`、OK/Cancel、Reset 扩展、
+    PDMODE/PDSIZE 预览标 host 扩展；Help pending。
+  - ImageAdjust：`ImageAdjustDialog` 249：Dark/Light、Low/High、Min/Max 端点文字；Monochrome 标注 host 扩展；
+    Image Preview 只读占位+pending（不伪造预览）；Help pending。
+  - ScaleList：`ScaleListDialog` 523 + 新 `cad/scale-list-status.ts` 35：状态行 `1 paper unit = N drawing units`；
+    Add.../Edit... 子对话框（Scale name / Paper units / Drawing units；Add 真实 `SCALELISTEDIT ADD`；Edit 名称真实
+    `SCALELISTEDIT RENAME`，比例字段禁用 pending）；Delete 真实；Move Up/Move Down/Reset/Help pending。
+  - 59 i18n 键；`test/{units-dialog,point-style,image-adjust,scale-list}.test.ts` 27 pass。
+  - 读回 `r11-units-*`：Sample `1.500, 2.000, 0.000` / `45°`；按钮 `重置(禁)/确定(禁)/取消/方向.../帮助(禁)`；
+    pending 6；Direction 标题 `方向控制`、5 个单选真实、`拾取角度` 禁用。
+- **D. DrawingProperties / AliasEditor / LayerWalk**：
+  - DrawingProperties（`DrawingPropertiesDialog.tsx` 487 + 新 `AddCustomPropertyDialog.tsx` 98）：页签
+    `General/Summary/Statistics/Custom`；Summary 字段序 Title→Subject→Author→Keywords→Comments，Hyperlink base
+    禁用 pending；Custom 列表真实 + `Add...` 独立对话框（名称必填/唯一/引号与控制字符校验、值可空，走既有
+    staged 新增）+ Delete 真实；General/Statistics 只读占位（Not modelled，不伪造文件元数据/时间）；Help pending。
+  - AliasEditor（`AliasEditorDialog.tsx` 688 + `cad/alias-editor.ts`）：页签 `Command Aliases`(真实)/`Shell Commands`
+    (占位 pending)；`Edit` 固定为 `ALIASEDIT REMOVE <old>` 后 `ALIASEDIT ADD <new> <target>`，ADD 失败自动
+    `ALIASEDIT ADD <old> <oldtarget>` 恢复（成功报 edit_rolled_back、失败 edit_partial）；`Confirm changes`
+    会话级（默认开，门控 Remove/Edit）；`OK` 提交草稿后关闭、`Apply` 提交并保留（无有效草稿禁用）、`Close`
+    仅关闭（即时写不可丢弃，note_immediate 说明）、Help pending。
+  - LayerWalk（`LayerWalkDialog.tsx` 465 + `layers/layer-walk.ts`）：标题 `Layer Walk ({count} layers)`；`Invert
+    Selection` 真实（工具条+菜单）；保留集对应 checkbox/Always Show，保留行显示 `*`（data-always-show），双击切换；
+    Layer List 右键共享 ContextMenu，官方 12 项：前六真实（Hold Selection/Release Selection/Release All/Clear All/
+    Select All/Invert Selection），后六禁用 pending（Select Unreferenced/Save Layer State/Inspect/Copy as Filter/
+    Save Current Filter/Delete Current Filter）；`Restore on Exit` 真实（默认关；勾选后 Escape/背景/关闭图标/
+    Close 先走既有 Restore `LAYUNISO` 并等待回读，失败保持打开并报错）；Filter/Select Objects/Purge 占位 pending；
+    菜单层 z-index 抬至 62（`.layer-walk__menu-layer`）。
+  - 80 i18n 键；`test/{drawing-properties,alias-editor,layer-walk}.test.ts` 16 pass。
+  - 读回 `r11-smallsb-*`：DWGPROPS 页签 `常规,摘要,统计,自定义`（pending 23）；Alias 页签 `命令别名,Shell 命令`
+    （按钮含 添加.../移除/编辑..., pending 9）；LayerWalk 标题 `图层漫游（8 个图层）`、含 `全选/全部清除/反向选择/
+    选择对象/清理/…/全部恢复`（pending 6）。
+- **E. Multileader Style Manager（3 页签）**：
+  - 文件：`MultileaderStyleDialog.tsx` 599、新 `MultileaderStyleModifyDialog.tsx` 270、`properties/mleader-style.ts`
+    295、新 `mleader-style-layout.ts` 243、`mleader-style.css` 476；87 i18n 键；`test/mleader-style.test.ts` 427 +
+    `mleader-tool.test.ts` 更新。
+  - Manager：`Current multileader style:` 行、`Styles:` 列表、`List:`（All Styles 真实；Styles in Use pending）、
+    `Preview of:` 只读 9 字段摘要、按钮 `Set Current`/`New...`/`Modify...`/`Delete`（Rename... 保留为显式扩展）、
+    `Close`/`Help`(pending)；Create New 内联表单 `New Style Name`/`Start With`/`Annotative`(pending)/`Use for`(pending)/
+    `Continue`；Delete 二次确认。
+  - Modify `修改多重引线样式：<name>`：页签 `Leader Format`/`Leader Structure`/`Content`（ARIA 键盘导航）；9 真实字段
+    归位：pathType→Leader Format General Type；arrowheadSize→Arrowhead Size；doglegLength→Leader Structure Set
+    landing distance（注记 DOGLEG_LENGTH 与官方 landing distance 语义差异）；textHeight/textStyleName/textAngleType/
+    contentType/leftAttachment/landingGap→Content 对应项（注记 textAngle 为枚举、leftAttachment 为 0–10 索引、
+    landingGap 单一值）；其余官方字段 disabled+data-pending（每页 pending 说明）。`OK` = 原 submitModify
+    （`MLEADERSTYLE MODIFY <name> ...`），成功清空草稿并回 Manager；Cancel 丢弃；Reset 恢复快照；校验/错误保留。
+  - 读回 `r11-mleader-*`：标题 `多重引线样式管理器`；按钮 `Standard当前/置为当前(禁)/新建.../修改.../删除(禁)/
+    重命名.../关闭/帮助(禁)`；Modify 页签 `引线格式,引线结构,内容`；`data-pending` 12 处。
+- **F. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：`r11-dimstyle-{dark,light}.png`、
+  `r11-quickcalc-{dark,light}.png`、`r11-units-{dark,light}.png`、`r11-mleader-{dark,light}.png`、
+  `r11-smallsb-{dark,light}.png`。
+
+### 第七十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2979 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | 发现 `i18n::tests::catalogs_have_matching_placeholders` 失败：`dim_style.description.other` zh/en 占位符顺序不一致 → 经 `/tmp/yacr_i18n_add.py` 修正 zh 文案后 exit 0；**1149 passed / 0 failed / 1 ignored** |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0（i18n 修正后再次构建通过） |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **6985 keys** / file-size **5792+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回见上文 A–E 各节（`r11-*`） | 已列 |
+| 逐文件行数：新增/改动最大 688 行（AliasEditor）/616（dimension-style.css）/599（MLeader manager）等，全部 ≤1000 | 已核对 |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。DimStyle：Styles in use/Don't list in Xrefs/Override/
+Annotative/Use for/Help 与 Alternate Units/Tolerances 全组占位，65 个官方字段未建模；Preview 为文本摘要。
+QuickCalc：无 Apply 到 Properties/命令行、无分数/英制混合输入、无顶部 common operations 工具栏；dee/ile/mee/nee
+几何示例与 Organize/Retrieve pending；单位换算仅列表四类。Units：Insertion scale/Lighting/Pick an Angle 未建模；
+PointStyle/ImageAdjust/ScaleList：预览、Move Up/Down/Reset、比例编辑等未建模。DrawingProperties：General/
+Statistics/Hyperlink base 未建模；AliasEditor：Shell Commands 未建模、Edit 为 remove+add 两写（非原子）、
+Close 不能丢弃已写更改；LayerWalk：Filter/Select Objects/Purge/未引用/图层状态/命名过滤器未建模。
+MLeader：12 个页签级 pending + 其余官方字段占位、Styles in Use/Annotative/Use for 未建模；9 个真实字段语义
+注记见上。本轮无 Rust 源码改动（仅 i18n JSON；cargo 测试重嵌入）。

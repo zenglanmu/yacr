@@ -15,6 +15,22 @@ import {
   unitsDraft,
   unitsDraftErrorKey,
 } from '../src/cad/units-dialog.ts';
+import {
+  BASE_ANGLE_OPTIONS,
+  directionBaseDegrees,
+  directionDegreesText,
+  directionDraft,
+  directionDraftErrorKey,
+  directionPlan,
+  draftDegreesText,
+  presetDegrees,
+  presetDegreesLabel,
+} from '../src/cad/units-direction.ts';
+import {
+  SAMPLE_LENGTHS,
+  sampleUnitsFormat,
+  unitsSampleOutput,
+} from '../src/cad/units-sample-output.ts';
 
 setCommandCatalog([...HOST_NAMES]);
 
@@ -222,4 +238,152 @@ test('the Drawing Units dialog mounts through the shared chrome surface and keys
   }
   assert.match(en['draw.kind.units.hint'], /dialog/i);
   assert.match(en['draw.kind.dashunits.hint'], /report/i);
+});
+
+test('Direction Control maps base angles, validates Other and preserves the clockwise sense', () => {
+  assert.deepEqual(
+    BASE_ANGLE_OPTIONS.map(option => [option.preset, option.degrees]),
+    [['east', 0], ['north', 90], ['west', 180], ['south', 270]],
+  );
+  assert.equal(presetDegreesLabel('east'), '0.00');
+  assert.equal(presetDegreesLabel('north'), '90.00');
+  assert.equal(presetDegreesLabel('west'), '180.00');
+  assert.equal(presetDegreesLabel('south'), '270.00');
+  assert.equal(presetDegreesLabel('other'), null);
+  assert.equal(presetDegrees('south'), 270);
+  assert.equal(presetDegrees('other'), null);
+
+  const draft = directionDraft(base);
+  assert.deepEqual(draft, { preset: 'east', degrees: '0' });
+  assert.deepEqual(directionPlan(base, draft), {
+    command: null, errorKey: null, changed: false, baseDegrees: 0,
+  });
+  assert.deepEqual(directionPlan(base, { preset: 'north', degrees: '90' }), {
+    command: 'UNITS ANGLE DIRECTION north CCW', errorKey: null, changed: true, baseDegrees: 90,
+  });
+  assert.deepEqual(directionPlan({ ...base, angleClockwise: true }, { preset: 'other', degrees: '45.5' }), {
+    command: 'UNITS ANGLE DIRECTION other 45.5 CW', errorKey: null, changed: true, baseDegrees: 45.5,
+  });
+  assert.deepEqual(directionDraft({ ...base, angleBaseDegrees: 45.5 }), {
+    preset: 'other', degrees: '45.5',
+  });
+  const unchangedOther = directionPlan(
+    { ...base, angleBaseDegrees: 45.5 },
+    { preset: 'other', degrees: '45.5' },
+  );
+  assert.equal(unchangedOther.changed, false);
+  assert.equal(unchangedOther.command, null);
+
+  assert.equal(directionDraftErrorKey({ preset: 'other', degrees: 'abc' }), 'units_direction.error.angle');
+  assert.equal(directionDraftErrorKey({ preset: 'other', degrees: 'Infinity' }), 'units_direction.error.angle');
+  assert.equal(directionDraftErrorKey({ preset: 'other', degrees: '1e2' }), null);
+  assert.equal(directionDraftErrorKey({ preset: 'north', degrees: 'junk' }), null);
+  assert.equal(directionBaseDegrees({ preset: 'other', degrees: '45' }), 45);
+  assert.equal(directionBaseDegrees({ preset: 'other', degrees: 'bad' }), null);
+  assert.equal(directionDegreesText({ preset: 'other', degrees: ' 45.50 ' }), '45.5');
+  assert.equal(directionDegreesText({ preset: 'other', degrees: 'bad' }), null);
+  assert.equal(draftDegreesText(draft, 'north'), '90');
+  assert.equal(draftDegreesText({ preset: 'north', degrees: '90' }, 'other'), '90');
+  const invalid = directionPlan(base, { preset: 'other', degrees: 'nope' });
+  assert.equal(invalid.command, null);
+  assert.equal(invalid.errorKey, 'units_direction.error.angle');
+  assert.equal(invalid.changed, false);
+});
+
+test('Sample Output derives real length and angle samples from the draft', () => {
+  assert.deepEqual(SAMPLE_LENGTHS, [1.5, 2, 0]);
+  const draft = unitsDraft(base);
+  const decimal = unitsSampleOutput(draft);
+  assert.equal(decimal.valid, true);
+  assert.equal(decimal.lengthText, '1.5000, 2.0000, 0.0000');
+  assert.equal(decimal.angleText, '45.0000\u00B0');
+
+  const arch = unitsSampleOutput({
+    ...draft,
+    lengthFormat: 'architectural',
+    lengthPrecision: '4',
+    angleFormat: 'surveyors_units',
+    anglePrecision: '1',
+  });
+  assert.equal(arch.valid, true);
+  assert.equal(arch.lengthText, `0'-1 1/2", 0'-2", 0'-0"`);
+  assert.equal(arch.angleText, `N 45d0'0.0" E`);
+
+  const fractional = unitsSampleOutput({ ...draft, lengthFormat: 'fractional', lengthPrecision: '1' });
+  assert.equal(fractional.lengthText, '1 1/2, 2, 0');
+  const scientific = unitsSampleOutput({ ...draft, lengthFormat: 'scientific', lengthPrecision: '2' });
+  assert.equal(scientific.lengthText, '1.50E+00, 2.00E+00, 0.00E+00');
+  const engineering = unitsSampleOutput({ ...draft, lengthFormat: 'engineering', lengthPrecision: '2' });
+  assert.equal(engineering.lengthText, `0'-1.50", 0'-2.00", 0'-0.00"`);
+
+  const rotated = unitsSampleOutput({ ...draft, directionPreset: 'north', angleClockwise: false });
+  assert.equal(rotated.angleText, '315.0000\u00B0');
+  const clockwise = unitsSampleOutput({ ...draft, angleFormat: 'degrees_minutes_seconds', anglePrecision: '0', angleClockwise: true });
+  assert.equal(clockwise.angleText, `315d0'0"`);
+
+  assert.equal(sampleUnitsFormat({ ...draft, lengthPrecision: '9' }), null);
+  assert.deepEqual(unitsSampleOutput({ ...draft, lengthPrecision: '9' }), {
+    valid: false, lengthText: null, angleText: null,
+  });
+  assert.deepEqual(unitsSampleOutput({ ...draft, directionPreset: 'other', directionDegrees: 'abc' }), {
+    valid: false, lengthText: null, angleText: null,
+  });
+});
+
+test('Drawing Units renders the official groups in order, real Sample Output and pending controls', async () => {
+  const dialog = await readModule('components/UnitsDialog.tsx');
+  const groupOrder = [
+    'units_dialog.section_length',
+    'units_dialog.section_angle',
+    'units_dialog.section_insertion_scale',
+    'units_dialog.section_sample_output',
+    'units_dialog.section_lighting',
+  ];
+  const indexes = groupOrder.map(key => dialog.indexOf(key));
+  assert.ok(indexes.every(index => index >= 0), 'every official group is rendered');
+  assert.deepEqual([...indexes].sort((left, right) => left - right), indexes, 'official group order');
+  assert.ok(dialog.includes('unitsSampleOutput(activeDraft)'));
+  assert.ok(dialog.includes('units_dialog.direction_button'));
+  assert.ok(dialog.includes('UnitsDirectionDialog'));
+  assert.ok(dialog.includes("t('dialog.options.ok')"));
+  assert.ok(dialog.includes("t('dialog.options.cancel')"));
+  assert.ok(dialog.includes("t('dialog.options.help')"));
+  assert.ok(dialog.includes("t('dialog.options.help_pending')"));
+  assert.ok(dialog.includes('id="units-insertion-scale"'));
+  assert.ok(dialog.includes('id="units-lighting-units"'));
+  assert.equal(dialog.includes('id="units-direction-preset"'), false, 'inline Base direction removed');
+  assert.equal(dialog.includes('id="units-direction-degrees"'), false, 'inline Base angle removed');
+  assert.ok(dialog.includes("t('units_dialog.length_unit_ext')"), 'lengthUnit is labelled as a host extension');
+  assert.ok((dialog.match(/data-pending="true"/g) ?? []).length >= 5, 'pending controls carry data-pending');
+
+  const direction = await readModule('components/UnitsDirectionDialog.tsx');
+  assert.ok(direction.includes('createPortal('));
+  assert.ok(direction.includes('await shell.submitCommand(command)'));
+  assert.ok(direction.includes("t('units_direction.base_angle')"));
+  assert.ok(direction.includes("t('units_direction.angle')"));
+  assert.ok(direction.includes("t('units_direction.pick_type')"));
+  assert.ok(direction.includes("t('units_direction.pick')"));
+  assert.ok(direction.includes('data-pending="true"'));
+  assert.ok(direction.includes("disabled={disabled || activeDraft.preset !== 'other'}"));
+  assert.ok(direction.includes("t('dialog.options.ok')"));
+  assert.ok(direction.includes("t('dialog.options.cancel')"));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(direction), false, 'no hardcoded CJK');
+
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'units_dialog.direction_button', 'units_dialog.section_insertion_scale',
+      'units_dialog.insertion_scale_label', 'units_dialog.insertion_scale_pending',
+      'units_dialog.pending_value', 'units_dialog.section_sample_output',
+      'units_dialog.sample_length', 'units_dialog.sample_angle',
+      'units_dialog.section_lighting', 'units_dialog.lighting_label',
+      'units_dialog.lighting_pending', 'units_dialog.length_unit_ext',
+      'units_dialog.length_unit_ext_note', 'units_dialog.pending_note',
+      'units_direction.title', 'units_direction.base_angle', 'units_direction.angle',
+      'units_direction.pick_type', 'units_direction.pick', 'units_direction.pick_pending',
+      'units_direction.hint', 'units_direction.error.angle', 'units_direction.error.failed',
+    ]) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
 });

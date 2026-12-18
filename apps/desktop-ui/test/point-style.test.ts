@@ -21,6 +21,14 @@ import {
   pointStyleDraftErrorKey,
   pointStyleState,
 } from '../src/cad/point-style.ts';
+import {
+  POINT_GRID_COLUMNS,
+  POINT_GRID_ROWS,
+  POINT_STYLE_GRID,
+  pointGridCellFor,
+  pointGridCellFromMode,
+  pointGridSelectedIndex,
+} from '../src/cad/point-style-grid.ts';
 
 setCommandCatalog([...HOST_NAMES]);
 
@@ -163,4 +171,61 @@ test('the Point Style dialog mounts through the shared chrome surface and keys e
   }
   assert.match(en['draw.kind.ptype.hint'], /Point Style dialog/i);
   assert.match(en['draw.kind.ptype.hint'], /NOT IMPLEMENTED/i);
+});
+
+test('the 4x5 point-style grid maps all 20 displays onto the unchanged PDMODE bits', () => {
+  assert.equal(POINT_STYLE_GRID.length, 20);
+  assert.deepEqual(POINT_GRID_ROWS, ['none', 'circle', 'square', 'both']);
+  assert.deepEqual(POINT_GRID_COLUMNS, ['dot', 'none', 'plus', 'cross', 'tick']);
+  assert.deepEqual(POINT_STYLE_GRID.slice(0, 5).map(cell => cell.mode), [0, 1, 2, 3, 4]);
+  assert.deepEqual(POINT_STYLE_GRID.slice(5, 10).map(cell => cell.mode), [32, 33, 34, 35, 36]);
+  assert.deepEqual(POINT_STYLE_GRID.slice(10, 15).map(cell => cell.mode), [64, 65, 66, 67, 68]);
+  assert.deepEqual(POINT_STYLE_GRID.slice(15, 20).map(cell => cell.mode), [96, 97, 98, 99, 100]);
+  assert.equal(new Set(POINT_STYLE_GRID.map(cell => `${cell.row}:${cell.column}`)).size, 20);
+  assert.equal(new Set(POINT_STYLE_GRID.map(cell => cell.mode)).size, 20);
+  for (const cell of POINT_STYLE_GRID) {
+    assert.equal(pointGridCellFor(cell.base, cell.surround)?.key, cell.key);
+    assert.equal(pointGridCellFromMode(cell.mode)?.key, cell.key);
+    assert.equal(encodePointMode(cell.base, cell.surround), cell.mode);
+    const decoded = decodePointMode(cell.mode);
+    assert.equal(decoded.base, cell.base);
+    assert.equal(decoded.surround, cell.surround);
+    assert.equal(decoded.supported, true);
+  }
+  assert.equal(pointGridCellFor(null, 'circle'), null);
+  assert.equal(pointGridCellFromMode(5), null);
+  assert.equal(pointGridSelectedIndex('cross', 'circle'), 8);
+  assert.equal(pointGridSelectedIndex(null, 'none'), -1);
+});
+
+test('the Point Style dialog renders the official 4x5 grid, % suffix and OK/Cancel/Help', async () => {
+  const dialog = await readModule('components/PointStyleDialog.tsx');
+  assert.ok(dialog.includes('POINT_STYLE_GRID.map'));
+  assert.ok(dialog.includes('data-point-mode={cell.mode}'));
+  assert.ok(dialog.includes('pointGridCellFor(activeDraft.base, activeDraft.surround)'));
+  assert.ok(dialog.includes("t('point_style.point_size')"));
+  assert.ok(dialog.includes("t('point_style.size_relative_radio')"));
+  assert.ok(dialog.includes("t('point_style.size_absolute_radio')"));
+  assert.ok(dialog.includes("t('point_style.size_default_radio')"));
+  assert.ok(dialog.includes("t('point_style.size_default_note')"));
+  assert.ok(dialog.includes('point-style__unit'));
+  assert.ok(dialog.includes("activeDraft.sizeMode === 'relative'"));
+  assert.ok(dialog.includes("t('dialog.options.ok')"));
+  assert.ok(dialog.includes("t('dialog.options.cancel')"));
+  assert.ok(dialog.includes("t('dialog.options.help')"));
+  assert.ok(dialog.includes("t('dialog.options.help_pending')"));
+  assert.ok(dialog.includes('data-pending="true"'));
+  assert.ok(dialog.includes('point_style.extension_badge'));
+  assert.equal(dialog.includes('point-style__tiles'), false, 'old two-group tiles removed');
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'point_style.grid_section', 'point_style.grid_label', 'point_style.point_size',
+      'point_style.size_relative_radio', 'point_style.size_absolute_radio',
+      'point_style.size_default_radio', 'point_style.size_default_note',
+      'point_style.extension_badge',
+    ]) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
 });

@@ -129,3 +129,38 @@ test('the Image Adjust dialog mounts through the shared chrome surface and keys 
     }
   }
 });
+
+test('the Image Adjust dialog uses official endpoint captions, a preview placeholder and extension notes', async () => {
+  const dialog = await readModule('components/ImageAdjustDialog.tsx');
+  for (const key of [
+    'image_adjust.endpoint.brightness_low', 'image_adjust.endpoint.brightness_high',
+    'image_adjust.endpoint.contrast_low', 'image_adjust.endpoint.contrast_high',
+    'image_adjust.endpoint.fade_low', 'image_adjust.endpoint.fade_high',
+  ]) {
+    assert.ok(dialog.includes(key), key);
+  }
+  assert.ok(dialog.includes('image_adjust.preview_title'));
+  assert.ok(dialog.includes('image_adjust.preview_placeholder'));
+  assert.ok(dialog.includes('image_adjust.preview_pending'));
+  assert.ok(dialog.includes('image_adjust.extension_badge'));
+  assert.ok(dialog.includes('image_adjust.monochrome_extension'));
+  assert.ok(dialog.includes('data-pending="true"'));
+  assert.ok(dialog.includes("t('dialog.options.ok')"));
+  assert.ok(dialog.includes("t('dialog.options.cancel')"));
+  assert.ok(dialog.includes("t('dialog.options.help')"));
+  assert.ok(dialog.includes("t('dialog.options.help_pending')"));
+  assert.ok(dialog.includes('await shell.submitCommand(command)'));
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'image_adjust.endpoint.brightness_low', 'image_adjust.endpoint.brightness_high',
+      'image_adjust.endpoint.contrast_low', 'image_adjust.endpoint.contrast_high',
+      'image_adjust.endpoint.fade_low', 'image_adjust.endpoint.fade_high',
+      'image_adjust.preview_title', 'image_adjust.preview_placeholder',
+      'image_adjust.preview_pending', 'image_adjust.extension_badge',
+      'image_adjust.monochrome_extension',
+    ]) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+});

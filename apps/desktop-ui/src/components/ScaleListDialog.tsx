@@ -4,8 +4,17 @@
 // from `cad_status.scales` / `cad_status.activeScale` and dispatches the
 // existing typed commands `SCALELISTEDIT ADD`, `RENAME` and `DELETE`. The host
 // owns name uniqueness, ratio rules, reference cascades, the delete refusal and
-// the non-undoable revision; RESET has no default template in this build, so
-// the dialog offers no fake Reset button.
+// the non-undoable revision.
+//
+// Official 2024 layout: Edit Drawing Scales, the Scale List, the selected-row
+// status line (`1 paper unit = N drawing units`), the Add... / Edit... /
+// Move Up / Move Down / Delete / Reset action column, and OK / Cancel / Help.
+// Add... and Edit... open the official Add Scale / Edit Scale subdialogs
+// (Scale name, Scale properties with Paper units = Drawing units). The ratio
+// fields in Edit Scale are read-only because the host grammar has no ratio
+// edit; Move Up, Move Down, Reset, ratio editing and temporary xref scales are
+// not modelled and render disabled with pending reasons. Help is disabled with
+// a pending reason.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -24,13 +33,14 @@ import {
   scaleRenameCommand,
   scaleTypedEditable,
 } from '../cad/scale-list.ts';
+import { scaleStatusLine } from '../cad/scale-list-status.ts';
 import './scale-list.css';
 
 export interface ScaleListDialogProps {
   readonly onClose: () => void;
 }
 
-type InlineMode = 'none' | 'add' | 'rename' | 'delete';
+type InlineMode = 'none' | 'add' | 'edit' | 'delete';
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
@@ -51,16 +61,22 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
   const [addName, setAddName] = useState('');
   const [addPaper, setAddPaper] = useState('1');
   const [addDrawing, setAddDrawing] = useState('1');
-  const [renameName, setRenameName] = useState('');
+  const [editName, setEditName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
   const addNameRef = useRef<HTMLInputElement | null>(null);
-  const renameNameRef = useRef<HTMLInputElement | null>(null);
+  const editNameRef = useRef<HTMLInputElement | null>(null);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
 
   const selectedRow = rows.find(row => row.name === selected) ?? null;
   const editable = selectedRow !== null && scaleTypedEditable(selectedRow.name);
+  const status = selectedRow ? scaleStatusLine(selectedRow) : null;
+  const statusText = status === null
+    ? t('scale_list.status_none')
+    : status.key === 'scale_list.status_line_single'
+      ? t('scale_list.status_line_single', { paper: status.paper, drawing: status.drawing })
+      : t('scale_list.status_line_plural', { paper: status.paper, drawing: status.drawing });
 
   useEffect(() => {
     const pending = pendingRef.current;
@@ -84,9 +100,9 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
 
   useEffect(() => {
     if (mode === 'add') addNameRef.current?.focus?.({ preventScroll: true });
-    if (mode === 'rename') {
-      renameNameRef.current?.focus?.({ preventScroll: true });
-      renameNameRef.current?.select?.();
+    if (mode === 'edit') {
+      editNameRef.current?.focus?.({ preventScroll: true });
+      editNameRef.current?.select?.();
     }
   }, [mode]);
 
@@ -95,11 +111,16 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
+      if (mode === 'add' || mode === 'edit') {
+        setMode('none');
+        setError(null);
+        return;
+      }
       onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [onClose, mode]);
 
   async function run(line: string | null, pendingName: string | null = null): Promise<boolean> {
     if (line === null) {
@@ -130,10 +151,15 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
     setError(null);
   }
 
-  function openRename() {
+  function openEdit() {
     if (!selectedRow || !editable) return;
-    setRenameName(selectedRow.name);
-    setMode('rename');
+    setEditName(selectedRow.name);
+    setMode('edit');
+    setError(null);
+  }
+
+  function closeSub() {
+    setMode('none');
     setError(null);
   }
 
@@ -154,17 +180,17 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
     }
   }
 
-  async function submitRename(event: React.FormEvent<HTMLFormElement>) {
+  async function submitEdit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedRow || !editable) return;
-    const errorKey = scaleNameErrorKey(renameName, rows.map(row => row.name), selectedRow.name);
+    const errorKey = scaleNameErrorKey(editName, rows.map(row => row.name), selectedRow.name);
     if (errorKey !== null) {
       setError(t(errorKey));
       return;
     }
-    const next = renameName.trim();
+    const next = editName.trim();
     if (next === selectedRow.name) {
-      setMode('none');
+      closeSub();
       return;
     }
     await run(scaleRenameCommand(selectedRow.name, next), next);
@@ -177,8 +203,10 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
 
   const disabled = busy || !hasDocument;
   const unavailableTitle = selectedRow && !editable ? t('scale_list.typed_unavailable') : undefined;
+  const pendingTitle = t('scale_list.pending_title');
+  const subOpen = mode === 'add' || mode === 'edit';
 
-  return createPortal(
+  const mainDialog = createPortal(
     <div
       className="scale-list__backdrop"
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
@@ -227,6 +255,30 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
                     ))}
                   </ul>
                 )}
+                <p className="scale-list__status" data-testid="scale-list-status">{statusText}</p>
+                {selectedRow && !editable ? (
+                  <p className="scale-list__warning">{t('scale_list.typed_unavailable')}</p>
+                ) : null}
+                {mode === 'delete' && selectedRow ? (
+                  <div className="scale-list__confirm" role="alert">
+                    <span>{t('scale_list.delete_confirm', { name: selectedRow.name })}</span>
+                    <Button
+                      size="xs"
+                      variant="solid"
+                      icon="trash"
+                      iconSize={13}
+                      disabled={busy}
+                      onClick={() => { void confirmDelete(); }}
+                    >
+                      {t('scale_list.delete')}
+                    </Button>
+                    <Button size="xs" disabled={busy} onClick={closeSub}>
+                      {t('dialog.options.cancel')}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+              <div className="scale-list__right">
                 <div className="scale-list__actions">
                   <Button
                     size="xs"
@@ -243,9 +295,25 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
                     iconSize={13}
                     disabled={disabled || !selectedRow || !editable}
                     title={unavailableTitle}
-                    onClick={openRename}
+                    onClick={openEdit}
                   >
-                    {t('scale_list.rename')}
+                    {t('scale_list.edit')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    disabled
+                    data-pending="true"
+                    title={pendingTitle}
+                  >
+                    {t('scale_list.move_up')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    disabled
+                    data-pending="true"
+                    title={pendingTitle}
+                  >
+                    {t('scale_list.move_down')}
                   </Button>
                   <Button
                     size="xs"
@@ -257,110 +325,18 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
                   >
                     {t('scale_list.delete')}
                   </Button>
+                  <Button
+                    size="xs"
+                    disabled
+                    data-pending="true"
+                    title={pendingTitle}
+                  >
+                    {t('scale_list.reset')}
+                  </Button>
                 </div>
-                {selectedRow && !editable ? (
-                  <p className="scale-list__warning">{t('scale_list.typed_unavailable')}</p>
-                ) : null}
-                {mode === 'add' ? (
-                  <form className="scale-list__inline" onSubmit={event => { void submitAdd(event); }}>
-                    <h4 className="scale-list__inline-title">{t('scale_list.add_title')}</h4>
-                    <label className="scale-list__field scale-list__field--wide">
-                      <span>{t('scale_list.add_name')}</span>
-                      <input
-                        id="scale-list-add-name"
-                        ref={addNameRef}
-                        type="text"
-                        value={addName}
-                        autoComplete="off"
-                        spellCheck={false}
-                        disabled={busy}
-                        onChange={event => { setAddName(event.target.value); setError(null); }}
-                      />
-                    </label>
-                    <div className="scale-list__ratio-fields">
-                      <label className="scale-list__field">
-                        <span>{t('scale_list.add_paper')}</span>
-                        <input
-                          id="scale-list-add-paper"
-                          type="text"
-                          inputMode="decimal"
-                          value={addPaper}
-                          autoComplete="off"
-                          spellCheck={false}
-                          disabled={busy}
-                          onChange={event => { setAddPaper(event.target.value); setError(null); }}
-                        />
-                      </label>
-                      <label className="scale-list__field">
-                        <span>{t('scale_list.add_drawing')}</span>
-                        <input
-                          id="scale-list-add-drawing"
-                          type="text"
-                          inputMode="decimal"
-                          value={addDrawing}
-                          autoComplete="off"
-                          spellCheck={false}
-                          disabled={busy}
-                          onChange={event => { setAddDrawing(event.target.value); setError(null); }}
-                        />
-                      </label>
-                    </div>
-                    <div className="scale-list__inline-actions">
-                      <Button type="submit" variant="solid" size="xs" disabled={busy}>
-                        {t('scale_list.create')}
-                      </Button>
-                      <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
-                        {t('tool.cancel')}
-                      </Button>
-                    </div>
-                  </form>
-                ) : null}
-                {mode === 'rename' && selectedRow ? (
-                  <form className="scale-list__inline" onSubmit={event => { void submitRename(event); }}>
-                    <h4 className="scale-list__inline-title">{t('scale_list.rename_title')}</h4>
-                    <label className="scale-list__field scale-list__field--wide">
-                      <span>{t('scale_list.add_name')}</span>
-                      <input
-                        id="scale-list-rename-name"
-                        ref={renameNameRef}
-                        type="text"
-                        value={renameName}
-                        autoComplete="off"
-                        spellCheck={false}
-                        disabled={busy}
-                        onChange={event => { setRenameName(event.target.value); setError(null); }}
-                      />
-                    </label>
-                    <div className="scale-list__inline-actions">
-                      <Button type="submit" variant="solid" size="xs" disabled={busy}>
-                        {t('scale_list.apply_rename')}
-                      </Button>
-                      <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
-                        {t('tool.cancel')}
-                      </Button>
-                    </div>
-                  </form>
-                ) : null}
-                {mode === 'delete' && selectedRow ? (
-                  <div className="scale-list__confirm" role="alert">
-                    <span>{t('scale_list.delete_confirm', { name: selectedRow.name })}</span>
-                    <Button
-                      size="xs"
-                      variant="solid"
-                      icon="trash"
-                      iconSize={13}
-                      disabled={busy}
-                      onClick={() => { void confirmDelete(); }}
-                    >
-                      {t('scale_list.delete')}
-                    </Button>
-                    <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
-                      {t('dialog.options.cancel')}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-              <div className="scale-list__right">
+                <p className="scale-list__pending-note" data-pending="true">
+                  {t('scale_list.pending_note')}
+                </p>
                 <div className="scale-list__card">
                   <h3 className="scale-list__card-title">{t('scale_list.selected_section')}</h3>
                   {selectedRow ? (
@@ -405,13 +381,143 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
               </div>
             </div>
           )}
-          {error !== null ? <p className="scale-list__error" role="alert">{error}</p> : null}
+          {error !== null && !subOpen ? (
+            <p className="scale-list__error" role="alert">{error}</p>
+          ) : null}
         </div>
         <footer className="scale-list__footer">
-          <Button onClick={onClose}>{t('dialog.options.close')}</Button>
+          <Button type="button" variant="solid" onClick={onClose}>{t('dialog.options.ok')}</Button>
+          <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+          <Button
+            type="button"
+            disabled
+            data-pending="true"
+            title={t('dialog.options.help_pending')}
+          >
+            {t('dialog.options.help')}
+          </Button>
         </footer>
       </section>
     </div>,
     document.body,
+  );
+
+  const subDialog = subOpen
+    ? createPortal(
+        <div
+          className="scale-list__sub-backdrop"
+          onPointerDown={event => { if (event.target === event.currentTarget) closeSub(); }}
+        >
+          <section
+            className="scale-list__subdialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="scale-list-sub-heading"
+            data-testid="scale-list-subdialog"
+          >
+            <header className="scale-list__sub-head">
+              <h2 id="scale-list-sub-heading">
+                {mode === 'add' ? t('scale_list.add_dialog_title') : t('scale_list.edit_title')}
+              </h2>
+            </header>
+            <form
+              className="scale-list__sub-form"
+              onSubmit={event => { void (mode === 'add' ? submitAdd(event) : submitEdit(event)); }}
+            >
+              <div className="scale-list__sub-body">
+                <fieldset className="scale-list__sub-group">
+                  <legend>{t('scale_list.group_scale_name')}</legend>
+                  <label className="scale-list__field scale-list__field--wide">
+                    <span>{t('scale_list.name_label')}</span>
+                    <input
+                      id={mode === 'add' ? 'scale-list-add-name' : 'scale-list-edit-name'}
+                      ref={mode === 'add' ? addNameRef : editNameRef}
+                      type="text"
+                      value={mode === 'add' ? addName : editName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      disabled={busy}
+                      onChange={event => {
+                        if (mode === 'add') setAddName(event.target.value);
+                        else setEditName(event.target.value);
+                        setError(null);
+                      }}
+                    />
+                  </label>
+                </fieldset>
+                <fieldset className="scale-list__sub-group">
+                  <legend>{t('scale_list.group_scale_properties')}</legend>
+                  <div className="scale-list__ratio-fields">
+                    <label className="scale-list__field">
+                      <span>{t('scale_list.paper_label')}</span>
+                      <input
+                        id="scale-list-add-paper"
+                        type="text"
+                        inputMode="decimal"
+                        value={mode === 'add' ? addPaper : formatScaleNumber(selectedRow?.paperUnits)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={busy || mode === 'edit'}
+                        data-pending={mode === 'edit' ? 'true' : undefined}
+                        title={mode === 'edit' ? t('scale_list.ratio_edit_pending') : undefined}
+                        onChange={event => { setAddPaper(event.target.value); setError(null); }}
+                      />
+                    </label>
+                    <span className="scale-list__equals">=</span>
+                    <label className="scale-list__field">
+                      <span>{t('scale_list.drawing_label')}</span>
+                      <input
+                        id="scale-list-add-drawing"
+                        type="text"
+                        inputMode="decimal"
+                        value={mode === 'add' ? addDrawing : formatScaleNumber(selectedRow?.drawingUnits)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={busy || mode === 'edit'}
+                        data-pending={mode === 'edit' ? 'true' : undefined}
+                        title={mode === 'edit' ? t('scale_list.ratio_edit_pending') : undefined}
+                        onChange={event => { setAddDrawing(event.target.value); setError(null); }}
+                      />
+                    </label>
+                  </div>
+                  {mode === 'edit' ? (
+                    <p className="scale-list__pending-note" data-pending="true">
+                      {t('scale_list.ratio_edit_pending')}
+                    </p>
+                  ) : null}
+                </fieldset>
+                {error !== null ? (
+                  <p className="scale-list__error" role="alert">{error}</p>
+                ) : null}
+              </div>
+              <footer className="scale-list__sub-footer">
+                <Button type="submit" variant="solid" size="xs" disabled={busy}>
+                  {t('dialog.options.ok')}
+                </Button>
+                <Button type="button" size="xs" disabled={busy} onClick={closeSub}>
+                  {t('dialog.options.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  disabled
+                  data-pending="true"
+                  title={t('dialog.options.help_pending')}
+                >
+                  {t('dialog.options.help')}
+                </Button>
+              </footer>
+            </form>
+          </section>
+        </div>,
+        document.body,
+      )
+    : null;
+
+  return (
+    <>
+      {mainDialog}
+      {subDialog}
+    </>
   );
 }

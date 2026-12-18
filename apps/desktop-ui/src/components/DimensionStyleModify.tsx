@@ -1,0 +1,462 @@
+// Modify Dimension Style: official 2024 seven-tab form. Each tab follows the
+// official group order; stored host fields stay editable, unmodeled official
+// fields render disabled with `data-pending="true"` and a visible note.
+import React, { useRef, useState } from 'react';
+import { Button } from './primitives.tsx';
+import { useI18n } from '../context.ts';
+import type { CadDimStyleStatus } from '../cad/cad-status.ts';
+import {
+  DIM_STYLE_PREVIEW_FIELDS,
+  DIM_STYLE_TEXT_VERTICAL_OPTIONS,
+  DIM_STYLE_UNIT_FORMAT_OPTIONS,
+  dimStyleApplyCenterMarkKind,
+  dimStyleApplyFitOption,
+  dimStyleApplyTextAlignment,
+  dimStyleCenterMarkKind,
+  dimStyleFieldErrorKey,
+  dimStyleFieldInputMode,
+  dimStyleFieldKind,
+  dimStyleFieldLabelKey,
+  dimStyleFitOption,
+  dimStyleTextAlignment,
+} from '../properties/dimension-style.ts';
+import type {
+  DimStyleCenterMarkKind,
+  DimStyleDraft,
+  DimStyleField,
+  DimStyleFitOption,
+  DimStyleModifyPlan,
+  DimStyleTextAlignment,
+} from '../properties/dimension-style.ts';
+import {
+  DIM_STYLE_TABS,
+  dimStyleTabLayout,
+  dimStyleTabPending,
+} from '../properties/dimension-style-layout.ts';
+import type {
+  DimStyleFieldEntry,
+  DimStyleLayoutEntry,
+  DimStylePendingEntry,
+  DimStyleTabId,
+} from '../properties/dimension-style-layout.ts';
+
+export interface DimensionStyleModifyProps {
+  readonly style: CadDimStyleStatus;
+  readonly draft: DimStyleDraft;
+  readonly plan: DimStyleModifyPlan;
+  readonly textStyleOptions: readonly string[];
+  readonly disabled: boolean;
+  readonly busy: boolean;
+  readonly canReset: boolean;
+  readonly error: string | null;
+  readonly onDraftChange: (updater: (draft: DimStyleDraft) => DimStyleDraft) => void;
+  readonly onOk: () => void;
+  readonly onCancel: () => void;
+  readonly onReset: () => void;
+}
+
+const CENTER_MARK_OPTIONS: readonly { readonly value: DimStyleCenterMarkKind; readonly labelKey: string }[] = [
+  { value: 'none', labelKey: 'dim_style.center_mark.none' },
+  { value: 'mark', labelKey: 'dim_style.center_mark.mark' },
+  { value: 'line', labelKey: 'dim_style.center_mark.line' },
+];
+
+const ALIGNMENT_OPTIONS: readonly { readonly value: Exclude<DimStyleTextAlignment, 'mixed'>; readonly labelKey: string }[] = [
+  { value: 'horizontal', labelKey: 'dim_style.alignment.horizontal' },
+  { value: 'aligned', labelKey: 'dim_style.alignment.aligned' },
+  { value: 'iso', labelKey: 'dim_style.alignment.iso' },
+];
+
+const FIT_OPTION_OPTIONS: readonly { readonly value: Exclude<DimStyleFitOption, 'custom'>; readonly labelKey: string }[] = [
+  { value: 'either', labelKey: 'dim_style.fit_options.either' },
+  { value: 'arrows', labelKey: 'dim_style.fit_options.arrows' },
+  { value: 'text', labelKey: 'dim_style.fit_options.text' },
+  { value: 'both', labelKey: 'dim_style.fit_options.both' },
+  { value: 'between', labelKey: 'dim_style.fit_options.between' },
+];
+
+export function DimensionStyleModify({
+  style,
+  draft,
+  plan,
+  textStyleOptions,
+  disabled,
+  busy,
+  canReset,
+  error,
+  onDraftChange,
+  onOk,
+  onCancel,
+  onReset,
+}: DimensionStyleModifyProps) {
+  const { t } = useI18n();
+  const [activeTab, setActiveTab] = useState<DimStyleTabId>('lines');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const layout = dimStyleTabLayout(activeTab);
+  const groups = layout?.groups ?? [];
+  const pending = dimStyleTabPending(activeTab);
+
+  function setField(field: DimStyleField, value: string) {
+    onDraftChange(current => ({ ...current, [field]: value }));
+  }
+
+  function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const count = DIM_STYLE_TABS.length;
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % count;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + count) % count;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = count - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    setActiveTab(DIM_STYLE_TABS[next].id);
+    tabRefs.current[next]?.focus?.({ preventScroll: true });
+  }
+
+  function renderPending(entry: DimStylePendingEntry, index: number): React.ReactNode {
+    const label = t(entry.labelKey);
+    const badge = <span className="dim-style__pending-tag">{t('dim_style.pending_badge')}</span>;
+    const key = `${entry.id}-${index}`;
+    if (entry.control === 'checkbox') {
+      return (
+        <label key={key} className="dim-style__check dim-style__pending" data-pending="true" title={t('dim_style.pending_tip')}>
+          <input type="checkbox" defaultChecked={false} disabled data-pending="true" />
+          <span>{label}</span>{badge}
+        </label>
+      );
+    }
+    if (entry.control === 'select') {
+      return (
+        <label key={key} className="dim-style__field dim-style__pending" data-pending="true" title={t('dim_style.pending_tip')}>
+          <span>{label}{badge}</span>
+          <select defaultValue="" disabled data-pending="true" aria-label={label}>
+            <option value="">{entry.reference ?? t('dim_style.pending_badge')}</option>
+          </select>
+        </label>
+      );
+    }
+    if (entry.control === 'radio-group' || entry.control === 'radio') {
+      const options = entry.options ?? [];
+      return (
+        <div
+          key={key}
+          className="dim-style__radio-group dim-style__pending"
+          role="radiogroup"
+          aria-label={label}
+          data-pending="true"
+          title={t('dim_style.pending_tip')}
+        >
+          <span className="dim-style__sub-label">{label}{badge}</span>
+          {options.length === 0 ? (
+            <label className="dim-style__radio">
+              <input type="radio" name={`dim-style-pending-${entry.id}`} defaultChecked={false} disabled data-pending="true" />
+              <span>{t('dim_style.pending_badge')}</span>
+            </label>
+          ) : options.map(option => (
+            <label key={option.labelKey} className="dim-style__radio">
+              <input type="radio" name={`dim-style-pending-${entry.id}`} defaultChecked={false} disabled data-pending="true" />
+              <span>{t(option.labelKey)}</span>
+            </label>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <label key={key} className="dim-style__field dim-style__pending" data-pending="true" title={t('dim_style.pending_tip')}>
+        <span>{label}{badge}</span>
+        <input
+          type="text"
+          defaultValue={entry.reference ?? ''}
+          placeholder={t('dim_style.pending_badge')}
+          disabled
+          data-pending="true"
+          aria-label={label}
+        />
+      </label>
+    );
+  }
+
+  function renderField(entry: DimStyleFieldEntry): React.ReactNode {
+    const field = entry.field;
+    const labelKey = entry.labelKey ?? dimStyleFieldLabelKey(field);
+    const value = draft[field];
+    const errorKey = dimStyleFieldErrorKey(field, value);
+    const kind = dimStyleFieldKind(field);
+    const inputId = `dim-style-${field}`;
+    const invalidClass = errorKey !== null ? 'is-invalid' : '';
+    if (kind === 'boolean') {
+      return (
+        <label key={field} className={['dim-style__check', invalidClass].filter(Boolean).join(' ')}>
+          <input
+            id={inputId}
+            type="checkbox"
+            checked={value === 'true'}
+            disabled={disabled}
+            onChange={event => setField(field, event.target.checked ? 'true' : 'false')}
+          />
+          <span>{t(labelKey)}</span>
+        </label>
+      );
+    }
+    if (field === 'textVertical') {
+      return (
+        <label key={field} className={['dim-style__field', invalidClass].filter(Boolean).join(' ')}>
+          <span>{t(labelKey)}</span>
+          <select
+            id={inputId}
+            value={value}
+            disabled={disabled}
+            onChange={event => setField(field, event.target.value)}
+          >
+            {DIM_STYLE_TEXT_VERTICAL_OPTIONS.map(option => (
+              <option key={option} value={option}>{t(`dim_style.text_vertical.${option}`)}</option>
+            ))}
+          </select>
+        </label>
+      );
+    }
+    if (field === 'textStyleName') {
+      return (
+        <label key={field} className={['dim-style__field', invalidClass].filter(Boolean).join(' ')}>
+          <span>{t(labelKey)}</span>
+          <select
+            id={inputId}
+            value={value}
+            disabled={disabled}
+            onChange={event => setField(field, event.target.value)}
+          >
+            {textStyleOptions.map(name => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+      );
+    }
+    if (entry.control === 'unitFormat' && field === 'linearUnitFormat') {
+      const options = DIM_STYLE_UNIT_FORMAT_OPTIONS.includes(value)
+        ? DIM_STYLE_UNIT_FORMAT_OPTIONS
+        : [...DIM_STYLE_UNIT_FORMAT_OPTIONS, value];
+      return (
+        <label key={field} className={['dim-style__field', invalidClass].filter(Boolean).join(' ')}>
+          <span>{t(labelKey)}</span>
+          <select
+            id={inputId}
+            value={value}
+            disabled={disabled}
+            onChange={event => setField(field, event.target.value)}
+          >
+            {options.map(option => (
+              <option key={option} value={option}>
+                {DIM_STYLE_UNIT_FORMAT_OPTIONS.includes(option)
+                  ? t(`dim_style.unit_format.${option}`)
+                  : t('dim_style.unit_format.custom', { value: option })}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    }
+    return (
+      <label key={field} className={['dim-style__field', invalidClass].filter(Boolean).join(' ')}>
+        <span>{t(labelKey)}</span>
+        <input
+          id={inputId}
+          type="text"
+          inputMode={dimStyleFieldInputMode(field)}
+          value={value}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={disabled}
+          aria-invalid={errorKey !== null || undefined}
+          onChange={event => setField(field, event.target.value)}
+        />
+      </label>
+    );
+  }
+
+  function renderCenterMarkType(): React.ReactNode {
+    const current = dimStyleCenterMarkKind(draft);
+    return (
+      <div
+        className="dim-style__radio-group"
+        role="radiogroup"
+        aria-label={t('dim_style.center_mark.type')}
+        data-control="centerMarkType"
+      >
+        <span className="dim-style__sub-label">{t('dim_style.center_mark.type')}</span>
+        {CENTER_MARK_OPTIONS.map(option => (
+          <label key={option.value} className="dim-style__radio">
+            <input
+              type="radio"
+              name="dim-style-center-mark-type"
+              id={`dim-style-centerMarkType-${option.value}`}
+              checked={current === option.value}
+              disabled={disabled}
+              onChange={() => onDraftChange(value => dimStyleApplyCenterMarkKind(value, option.value))}
+            />
+            <span>{t(option.labelKey)}</span>
+          </label>
+        ))}
+        <span className="dim-style__preview-note">{t('dim_style.center_mark.note')}</span>
+      </div>
+    );
+  }
+
+  function renderTextAlignment(): React.ReactNode {
+    const current = dimStyleTextAlignment(draft);
+    return (
+      <div
+        className="dim-style__radio-group"
+        role="radiogroup"
+        aria-label={t('dim_style.group.text_alignment')}
+        data-control="textAlignment"
+      >
+        {ALIGNMENT_OPTIONS.map(option => (
+          <label key={option.value} className="dim-style__radio">
+            <input
+              type="radio"
+              name="dim-style-text-alignment"
+              id={`dim-style-alignment-${option.value}`}
+              checked={current === option.value}
+              disabled={disabled}
+              onChange={() => onDraftChange(value => dimStyleApplyTextAlignment(value, option.value))}
+            />
+            <span>{t(option.labelKey)}</span>
+          </label>
+        ))}
+        {current === 'mixed' ? (
+          <span className="dim-style__preview-note">{t('dim_style.alignment.mixed')}</span>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderFitOptions(): React.ReactNode {
+    const current = dimStyleFitOption(draft);
+    return (
+      <div
+        className="dim-style__radio-group"
+        role="radiogroup"
+        aria-label={t('dim_style.group.fit_options')}
+        data-control="fitOptions"
+      >
+        {FIT_OPTION_OPTIONS.map(option => (
+          <label key={option.value} className="dim-style__radio">
+            <input
+              type="radio"
+              name="dim-style-fit-option"
+              id={`dim-style-fit-${option.value}`}
+              checked={current === option.value}
+              disabled={disabled}
+              onChange={() => onDraftChange(value => dimStyleApplyFitOption(value, option.value))}
+            />
+            <span>{t(option.labelKey)}</span>
+          </label>
+        ))}
+        {current === 'custom' ? (
+          <span className="dim-style__preview-note">{t('dim_style.fit_options.custom')}</span>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderEntry(entry: DimStyleLayoutEntry, index: number): React.ReactNode {
+    if (entry.kind === 'pending') return renderPending(entry, index);
+    if (entry.kind === 'field') return renderField(entry);
+    if (entry.kind === 'centerMarkType') return <React.Fragment key="centerMarkType">{renderCenterMarkType()}</React.Fragment>;
+    if (entry.kind === 'textAlignment') return <React.Fragment key="textAlignment">{renderTextAlignment()}</React.Fragment>;
+    return <React.Fragment key="fitOptions">{renderFitOptions()}</React.Fragment>;
+  }
+
+  return (
+    <form
+      className="dim-style__modify"
+      aria-label={t('dim_style.modify_title', { name: style.name })}
+      onSubmit={event => { event.preventDefault(); onOk(); }}
+    >
+      <div className="dim-style__tabs" role="tablist" aria-label={t('dim_style.tabs_label')}>
+        {DIM_STYLE_TABS.map((tab, index) => {
+          const selected = tab.id === activeTab;
+          return (
+            <button
+              key={tab.id}
+              ref={node => { tabRefs.current[index] = node; }}
+              type="button"
+              role="tab"
+              id={`dim-style-tab-${tab.id}`}
+              aria-selected={selected}
+              aria-controls="dim-style-tabpanel"
+              tabIndex={selected ? 0 : -1}
+              className={['dim-style__tab', selected ? 'is-active' : ''].filter(Boolean).join(' ')}
+              data-tab={tab.id}
+              disabled={disabled}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={event => onTabKeyDown(event, index)}
+            >
+              {t(tab.labelKey)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="dim-style__modify-body">
+        <div className="dim-style__modify-main">
+          <div
+            className="dim-style__tabpanel"
+            role="tabpanel"
+            id="dim-style-tabpanel"
+            aria-labelledby={`dim-style-tab-${activeTab}`}
+            tabIndex={0}
+          >
+            {groups.map(group => (
+              <fieldset key={group.id} className="dim-style__group">
+                <legend>{t(group.labelKey)}</legend>
+                <div className="dim-style__group-grid">
+                  {group.entries.map((entry, index) => renderEntry(entry, index))}
+                </div>
+              </fieldset>
+            ))}
+            {pending.length > 0 ? (
+              <p className="dim-style__pending-note" data-pending="true">
+                {t('dim_style.pending_note', { items: pending.map(entry => t(entry.labelKey)).join(', ') })}
+              </p>
+            ) : null}
+            {plan.errorKey !== null ? (
+              <p className="dim-style__error" role="alert">{t(plan.errorKey)}</p>
+            ) : null}
+          </div>
+        </div>
+        <aside className="dim-style__preview">
+          <h3 className="dim-style__preview-title">{t('dim_style.preview_of', { name: style.name })}</h3>
+          <div className="dim-style__preview-box">
+            <dl className="dim-style__preview-grid">
+              {DIM_STYLE_PREVIEW_FIELDS.map(field => (
+                <React.Fragment key={field}>
+                  <dt>{t(dimStyleFieldLabelKey(field))}</dt>
+                  <dd>{draft[field]}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+            <p className="dim-style__preview-note">{t('dim_style.preview_note')}</p>
+          </div>
+          <p className="dim-style__preview-note">{t('dim_style.reset_note')}</p>
+        </aside>
+      </div>
+      {error !== null ? <p className="dim-style__error dim-style__error--modify" role="alert">{error}</p> : null}
+      <footer className="dim-style__footer dim-style__footer--modify">
+        <Button size="xs" disabled={disabled || !canReset} onClick={onReset}>{t('dim_style.reset')}</Button>
+        <span className="dim-style__footer-spacer" />
+        <Button
+          type="submit"
+          variant="solid"
+          size="xs"
+          disabled={disabled || !plan.changed || plan.errorKey !== null}
+          aria-busy={busy || undefined}
+        >
+          {t('dim_style.ok')}
+        </Button>
+        <Button size="xs" onClick={onCancel} disabled={busy}>{t('dialog.options.cancel')}</Button>
+        <Button size="xs" disabled data-pending="true" title={t('dim_style.pending_tip')}>{t('dim_style.help')}</Button>
+      </footer>
+    </form>
+  );
+}

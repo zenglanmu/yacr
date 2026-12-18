@@ -9,6 +9,8 @@ import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import {
   MLEADER_STYLE_FIELDS,
+  MLEADER_STYLE_LIST_FILTERS,
+  MLEADER_STYLE_MANAGER_ACTIONS,
   currentMLeaderStyle,
   isMLeaderStyleDialogCommand,
   mleaderStyleDeleteCommand,
@@ -20,10 +22,20 @@ import {
   mleaderStyleNameErrorKey,
   mleaderStyleNewCommand,
   mleaderStyleOptionKey,
+  mleaderStylePreviewRows,
   mleaderStyleRenameCommand,
   mleaderStyleRows,
   mleaderStyleSetCommand,
 } from '../src/properties/mleader-style.ts';
+import {
+  MLEADER_STYLE_TABS,
+  mleaderStyleGroupRows,
+  mleaderStylePendingRows,
+  mleaderStyleRealRows,
+  mleaderStyleTab,
+  mleaderStyleTabForField,
+  mleaderStyleTabRows,
+} from '../src/properties/mleader-style-layout.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -191,6 +203,17 @@ test('the Multileader Style Manager mounts through the shared chrome surface and
       'mleader_style.error.invalid_name', 'mleader_style.error.duplicate', 'mleader_style.error.number',
       'mleader_style.error.positive', 'mleader_style.error.nonnegative', 'mleader_style.error.integer',
       'mleader_style.error.integer_range', 'mleader_style.error.option', 'mleader_style.error.failed',
+      'mleader_style.current_style', 'mleader_style.list', 'mleader_style.list_all',
+      'mleader_style.list_in_use', 'mleader_style.list_pending', 'mleader_style.preview_of',
+      'mleader_style.preview_summary', 'mleader_style.preview_note', 'mleader_style.modify',
+      'mleader_style.rename_extension', 'mleader_style.help', 'mleader_style.help_pending',
+      'mleader_style.close', 'mleader_style.create_new_title', 'mleader_style.new_style_name',
+      'mleader_style.start_with', 'mleader_style.annotative', 'mleader_style.use_for',
+      'mleader_style.use_for_pending', 'mleader_style.continue', 'mleader_style.modify_title',
+      'mleader_style.tabs_label', 'mleader_style.ok', 'mleader_style.cancel',
+      'mleader_style.pending.field', 'mleader_style.pending.notice',
+      'mleader_style.note.dogleg', 'mleader_style.note.landingGap',
+      'mleader_style.note.leftAttachment', 'mleader_style.note.textAngle',
       'draw.kind.mleaderstyle.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
@@ -208,5 +231,197 @@ test('the Multileader Style Manager mounts through the shared chrome surface and
     ]) {
       assert.equal(typeof catalog[key], 'string', key);
     }
+  }
+});
+
+test('Modify Multileader Style has three official tabs and maps all nine host fields', () => {
+  assert.deepEqual(MLEADER_STYLE_TABS.map(tab => tab.id), ['leaderFormat', 'leaderStructure', 'content']);
+  assert.deepEqual(MLEADER_STYLE_TABS.map(tab => tab.labelKey), [
+    'mleader_style.tab.leaderFormat', 'mleader_style.tab.leaderStructure', 'mleader_style.tab.content',
+  ]);
+  for (const tab of MLEADER_STYLE_TABS) {
+    assert.equal(tab.pendingNoticeKey, 'mleader_style.pending.notice');
+  }
+  assert.deepEqual(mleaderStyleTab('leaderFormat').groups.map(g => g.id), ['general', 'arrowhead', 'leaderBreak']);
+  assert.deepEqual(mleaderStyleTab('leaderStructure').groups.map(g => g.id), ['constraints', 'landing', 'scale']);
+  assert.deepEqual(mleaderStyleTab('content').groups.map(g => g.id),
+    ['multileaderType', 'textOptions', 'leaderConnection', 'blockOptions']);
+  const connection = mleaderStyleTab('content').groups.find(g => g.id === 'leaderConnection');
+  assert.deepEqual(connection.subgroups.map(g => g.id), ['horizontalAttachment', 'verticalAttachment']);
+  assert.equal(mleaderStyleGroupRows(connection).every(row => row.kind === 'real' || row.kind === 'pending'), true);
+
+  assert.deepEqual(mleaderStyleRealRows('leaderFormat').map(row => row.field), ['pathType', 'arrowheadSize']);
+  assert.deepEqual(mleaderStyleRealRows('leaderStructure').map(row => row.field), ['doglegLength']);
+  assert.deepEqual(mleaderStyleRealRows('content').map(row => row.field),
+    ['contentType', 'textStyleName', 'textAngleType', 'textHeight', 'leftAttachment', 'landingGap']);
+  const mapped = MLEADER_STYLE_TABS.flatMap(tab => mleaderStyleRealRows(tab.id).map(row => row.field));
+  assert.equal(mapped.length, 9);
+  assert.deepEqual([...mapped].sort(), [...MLEADER_STYLE_FIELDS].sort());
+  for (const field of MLEADER_STYLE_FIELDS) {
+    assert.notEqual(mleaderStyleTabForField(field), null, field);
+  }
+  assert.equal(mleaderStyleTabForField('pathType'), 'leaderFormat');
+  assert.equal(mleaderStyleTabForField('arrowheadSize'), 'leaderFormat');
+  assert.equal(mleaderStyleTabForField('doglegLength'), 'leaderStructure');
+  assert.equal(mleaderStyleTabForField('contentType'), 'content');
+  assert.equal(mleaderStyleTabForField('textHeight'), 'content');
+  assert.equal(mleaderStyleTabForField('textStyleName'), 'content');
+  assert.equal(mleaderStyleTabForField('textAngleType'), 'content');
+  assert.equal(mleaderStyleTabForField('leftAttachment'), 'content');
+  assert.equal(mleaderStyleTabForField('landingGap'), 'content');
+
+  const byField = new Map();
+  for (const tab of MLEADER_STYLE_TABS) {
+    for (const row of mleaderStyleTabRows(tab.id)) {
+      if (row.kind === 'real') byField.set(row.field, row);
+    }
+  }
+  assert.equal(byField.get('pathType').labelKey, 'mleader_style.row.type');
+  assert.equal(byField.get('arrowheadSize').labelKey, 'mleader_style.row.arrowheadSize');
+  assert.equal(byField.get('doglegLength').labelKey, 'mleader_style.row.landingDistance');
+  assert.equal(byField.get('contentType').labelKey, 'mleader_style.row.multileaderType');
+  assert.equal(byField.get('textStyleName').labelKey, 'mleader_style.row.textStyle');
+  assert.equal(byField.get('textAngleType').labelKey, 'mleader_style.row.textAngle');
+  assert.equal(byField.get('textHeight').labelKey, 'mleader_style.row.textHeight');
+  assert.equal(byField.get('leftAttachment').labelKey, 'mleader_style.row.leftAttachment');
+  assert.equal(byField.get('landingGap').labelKey, 'mleader_style.row.landingGap');
+  assert.equal(byField.get('doglegLength').noteKey, 'mleader_style.note.dogleg');
+  assert.equal(byField.get('landingGap').noteKey, 'mleader_style.note.landingGap');
+  assert.equal(byField.get('leftAttachment').noteKey, 'mleader_style.note.leftAttachment');
+  assert.equal(byField.get('textAngleType').noteKey, 'mleader_style.note.textAngle');
+});
+
+test('official fields without a host variable are pending rows with disabled reference controls', () => {
+  const pendingIds = id => mleaderStylePendingRows(id).map(row => row.id);
+  assert.deepEqual(pendingIds('leaderFormat'), [
+    'pending.color', 'pending.linetype', 'pending.lineweight',
+    'pending.arrowheadSymbol', 'pending.breakSize',
+  ]);
+  assert.deepEqual(pendingIds('leaderStructure'), [
+    'pending.maxLeaderPoints', 'pending.firstSegmentAngle', 'pending.secondSegmentAngle',
+    'pending.autoLanding', 'pending.annotative', 'pending.scaleToLayout', 'pending.specifyScale',
+  ]);
+  assert.deepEqual(pendingIds('content'), [
+    'pending.defaultText', 'pending.textStyleButton', 'pending.textColor',
+    'pending.alwaysLeftJustify', 'pending.frameText',
+    'pending.rightAttachment', 'pending.extendLeader',
+    'pending.topAttachment', 'pending.bottomAttachment', 'pending.verticalLandingGap',
+    'pending.sourceBlock', 'pending.blockAttachment', 'pending.blockColor', 'pending.blockScale',
+  ]);
+  for (const tab of MLEADER_STYLE_TABS) {
+    for (const row of mleaderStylePendingRows(tab.id)) {
+      assert.equal(row.pendingKey, 'mleader_style.pending.field', row.id);
+      assert.equal(typeof row.labelKey, 'string');
+      assert.ok(['text', 'select', 'checkbox', 'button'].includes(row.control), row.id);
+    }
+    for (const row of mleaderStyleRealRows(tab.id)) {
+      assert.equal(typeof row.labelKey, 'string');
+    }
+  }
+  assert.equal(mleaderStylePendingRows('leaderFormat').find(row => row.id === 'pending.color').referenceKey,
+    'mleader_style.ref.byblock');
+  assert.equal(mleaderStylePendingRows('leaderFormat').find(row => row.id === 'pending.arrowheadSymbol').referenceKey,
+    'mleader_style.ref.closedFilled');
+  assert.equal(mleaderStylePendingRows('leaderStructure').find(row => row.id === 'pending.autoLanding').control,
+    'checkbox');
+  assert.equal(mleaderStylePendingRows('content').find(row => row.id === 'pending.textStyleButton').control,
+    'button');
+});
+
+test('the Manager model keeps the official action order, List filter and preview summary', () => {
+  assert.deepEqual(MLEADER_STYLE_MANAGER_ACTIONS.map(action => action.id),
+    ['setCurrent', 'new', 'modify', 'delete']);
+  assert.deepEqual(MLEADER_STYLE_MANAGER_ACTIONS.map(action => action.labelKey), [
+    'mleader_style.set_current', 'mleader_style.new', 'mleader_style.modify', 'mleader_style.delete',
+  ]);
+  assert.equal(MLEADER_STYLE_LIST_FILTERS.length, 2);
+  assert.equal(MLEADER_STYLE_LIST_FILTERS[0].id, 'all');
+  assert.equal(MLEADER_STYLE_LIST_FILTERS[0].enabled, true);
+  assert.equal(MLEADER_STYLE_LIST_FILTERS[0].pendingKey, null);
+  assert.equal(MLEADER_STYLE_LIST_FILTERS[1].enabled, false);
+  assert.equal(MLEADER_STYLE_LIST_FILTERS[1].pendingKey, 'mleader_style.list_pending');
+
+  const rows = mleaderStylePreviewRows(mleaderStyleDraft(styleRow));
+  assert.equal(rows.length, 9);
+  assert.deepEqual(rows.map(row => row.field), MLEADER_STYLE_FIELDS);
+  assert.equal(rows.find(row => row.field === 'pathType').optionKey, 'mleader_style.path.straight');
+  assert.equal(rows.find(row => row.field === 'contentType').optionKey, 'mleader_style.content.mtext');
+  assert.equal(rows.find(row => row.field === 'textAngleType').optionKey, 'mleader_style.angle.horizontal');
+  assert.equal(rows.find(row => row.field === 'textHeight').optionKey, null);
+  assert.equal(rows.find(row => row.field === 'textHeight').value, '0.18');
+  const invalid = mleaderStylePreviewRows({ ...mleaderStyleDraft(styleRow), pathType: 'CURVED' });
+  assert.equal(invalid.find(row => row.field === 'pathType').optionKey, null);
+  assert.equal(invalid.find(row => row.field === 'pathType').value, 'CURVED');
+});
+
+test('every tab, group, row and note key exists in both catalogs', () => {
+  for (const catalog of [zh, en]) {
+    const checkGroup = groupSpec => {
+      assert.equal(typeof catalog[groupSpec.titleKey], 'string', groupSpec.titleKey);
+      assert.ok(catalog[groupSpec.titleKey].trim().length > 0, groupSpec.titleKey);
+      for (const row of groupSpec.rows) {
+        assert.equal(typeof catalog[row.labelKey], 'string', row.labelKey);
+        assert.ok(catalog[row.labelKey].trim().length > 0, row.labelKey);
+        if (row.kind === 'pending') {
+          assert.equal(typeof catalog[row.pendingKey], 'string', row.pendingKey);
+          if (row.referenceKey !== undefined) {
+            assert.equal(typeof catalog[row.referenceKey], 'string', row.referenceKey);
+          }
+        } else if (row.noteKey !== undefined) {
+          assert.equal(typeof catalog[row.noteKey], 'string', row.noteKey);
+        }
+      }
+      for (const subgroup of groupSpec.subgroups ?? []) checkGroup(subgroup);
+    };
+    for (const tab of MLEADER_STYLE_TABS) {
+      assert.equal(typeof catalog[tab.labelKey], 'string', tab.labelKey);
+      assert.equal(typeof catalog[tab.pendingNoticeKey], 'string', tab.pendingNoticeKey);
+      for (const groupSpec of tab.groups) checkGroup(groupSpec);
+    }
+  }
+});
+
+test('Manager and Modify source follow the official layout, pending markers and OK/Cancel semantics', async () => {
+  const dialog = await readModule('components/MultileaderStyleDialog.tsx');
+  const modify = await readModule('components/MultileaderStyleModifyDialog.tsx');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK in dialog');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(modify), false, 'no hardcoded CJK in modify body');
+  for (const token of [
+    "t('mleader_style.current_style')", "t('mleader_style.styles')", "t('mleader_style.list')",
+    'MLEADER_STYLE_LIST_FILTERS', "t('mleader_style.preview_of')", 'mleaderStylePreviewRows(draft)',
+    "t('mleader_style.set_current')", "t('mleader_style.new')", "t('mleader_style.modify')",
+    "t('mleader_style.delete')", "t('mleader_style.close')", "t('mleader_style.help')",
+    "t('mleader_style.help_pending')", "t('mleader_style.modify_title'", 'openModify', 'cancelModify',
+    'MultileaderStyleModifyDialog', 'data-mode=', 'tabIndex={-1}', 'restoreFocusRef',
+    'dialogRef.current?.focus', 'role="dialog"', 'aria-modal="true"', 'aria-labelledby="mleader-style-heading"',
+    'form="mleader-style-modify-form"', "t('mleader_style.ok')", "t('mleader_style.cancel')",
+    "t('mleader_style.reset')", "t('mleader_style.create_new_title')",
+    "t('mleader_style.new_style_name')", "t('mleader_style.start_with')",
+    "t('mleader_style.annotative')", "t('mleader_style.use_for')", "t('mleader_style.continue')",
+    "window.addEventListener('keydown'", 'onPointerDown', 'data-pending="true"',
+  ]) {
+    assert.ok(dialog.includes(token), `dialog missing ${token}`);
+  }
+  const actionBlock = dialog.slice(dialog.indexOf('mleader-style__actions--column'));
+  const actionOrder = ['set_current', 'new', 'modify', 'delete', 'rename']
+    .map(key => actionBlock.indexOf(`t('mleader_style.${key}')`));
+  assert.equal(actionOrder.every(index => index >= 0), true);
+  assert.deepEqual([...actionOrder].sort((a, b) => a - b), actionOrder, 'official button order');
+  assert.match(dialog, /if \(await run\(line\)\) \{\s*setDraft\(null\);\s*setEditing\(false\);/,
+    'OK applies and closes the Modify dialog');
+  assert.match(dialog,
+    /function cancelModify\(\) \{\s*setEditing\(false\);\s*setDraft\(null\);\s*setMode\('none'\);\s*setError\(null\);/,
+    'Cancel discards the draft');
+  assert.match(dialog, /function openModify\(\) \{[\s\S]*?setTab\('leaderFormat'\);[\s\S]*?setEditing\(true\);/);
+  assert.match(dialog, /onClick=\{\(\) => \{ setDraft\(null\); setError\(null\); \}\}/,
+    'Reset restores the stored snapshot');
+  for (const token of [
+    'role="tablist"', 'role="tab"', 'role="tabpanel"', 'aria-selected', 'aria-controls',
+    'MLEADER_STYLE_TABS.map', 'ArrowRight', 'ArrowLeft', 'Home', 'End',
+    'id="mleader-style-modify-form"', 'data-pending="true"', 'disabled',
+    'mleaderStyleFieldErrorKey', 'mleaderStyleOptionKey', 'textStyleOptions', 'onFieldChange',
+    'aria-invalid', 'role="alert"', 'mleader-style__mapnote', 'mleader-style__pending-note',
+  ]) {
+    assert.ok(modify.includes(token), `modify body missing ${token}`);
   }
 });

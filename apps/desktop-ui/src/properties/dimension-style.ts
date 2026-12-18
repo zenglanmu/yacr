@@ -76,6 +76,196 @@ export const DIM_STYLE_BOOLEAN_FIELDS: readonly {
   Object.freeze({ key: 'continueMode', variable: 'DIMCONTINUEMODE' }),
 ]);
 
+/** Every stored field, in the historical model order (21 numeric + 3 misc + 9 boolean). */
+export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
+  'textHeight', 'arrowSize', 'scale', 'decimals',
+  'extOffset', 'extBeyond', 'textGap', 'rounding',
+  'centerMark', 'linearFactor',
+  'textVerticalPosition', 'zeroSuppression', 'linearUnitFormat', 'decimalSeparator',
+  'textJustification', 'textFit', 'dimLineColor', 'extLineColor', 'textColor',
+  'dimLineExtension', 'dimLineIncrement',
+  'textVertical', 'postfix', 'textStyleName',
+  'suppressExt1', 'suppressExt2', 'suppressDim1', 'suppressDim2',
+  'textInsideHorizontal', 'textOutsideHorizontal', 'textInsideExtensions',
+  'textOutsideFlowLine', 'continueMode',
+]);
+
+/** The host variable name for each stored field (used by Compare and labels). */
+export const DIM_STYLE_FIELD_VARIABLES: Readonly<Record<DimStyleField, string>> = Object.freeze({
+  textHeight: 'DIMTXT',
+  arrowSize: 'DIMASZ',
+  scale: 'DIMSCALE',
+  decimals: 'DIMDEC',
+  extOffset: 'DIMEXO',
+  extBeyond: 'DIMEXE',
+  textGap: 'DIMGAP',
+  rounding: 'DIMRND',
+  centerMark: 'DIMCEN',
+  linearFactor: 'DIMLFAC',
+  textVerticalPosition: 'DIMTVP',
+  zeroSuppression: 'DIMZIN',
+  linearUnitFormat: 'DIMLUNIT',
+  decimalSeparator: 'DIMDSEP',
+  textJustification: 'DIMJUST',
+  textFit: 'DIMATFIT',
+  dimLineColor: 'DIMCLRD',
+  extLineColor: 'DIMCLRE',
+  textColor: 'DIMCLRT',
+  dimLineExtension: 'DIMDLE',
+  dimLineIncrement: 'DIMDLI',
+  textVertical: 'DIMTAD',
+  postfix: 'DIMPOST',
+  textStyleName: 'DIMTXSTY',
+  suppressExt1: 'DIMSE1',
+  suppressExt2: 'DIMSE2',
+  suppressDim1: 'DIMSD1',
+  suppressDim2: 'DIMSD2',
+  textInsideHorizontal: 'DIMTIH',
+  textOutsideHorizontal: 'DIMTOH',
+  textInsideExtensions: 'DIMTIX',
+  textOutsideFlowLine: 'DIMTOFL',
+  continueMode: 'DIMCONTINUEMODE',
+});
+
+/** The read-only rows shown in the manager-style `Preview of:` summary. */
+export const DIM_STYLE_PREVIEW_FIELDS: readonly DimStyleField[] = Object.freeze([
+  'textHeight', 'arrowSize', 'scale', 'decimals', 'textStyleName',
+]);
+
+/** The official linear unit-format choices (`DIMLUNIT` 1..5). */
+export const DIM_STYLE_UNIT_FORMAT_OPTIONS: readonly string[] = Object.freeze(['1', '2', '3', '4', '5']);
+
+/** Catalog key for one stored field's label. */
+export function dimStyleFieldLabelKey(field: DimStyleField): string {
+  return `dim_style.field.${field}`;
+}
+
+/** Catalog key for one stored field's Compare description. */
+export function dimStyleFieldDescriptionKey(field: DimStyleField): string {
+  return `dim_style.desc.${field}`;
+}
+
+/** Control family for one stored field. */
+export function dimStyleFieldKind(field: DimStyleField): 'number' | 'boolean' | 'text' | 'select' {
+  if (field === 'textVertical' || field === 'textStyleName') return 'select';
+  if (field === 'postfix') return 'text';
+  if (field in DIM_STYLE_BOOLEAN_DEFAULTS) return 'boolean';
+  return 'number';
+}
+
+/** Keyboard hint for a numeric/text stored field. */
+export function dimStyleFieldInputMode(field: DimStyleField): 'numeric' | 'decimal' | 'text' {
+  if (field === 'postfix' || field === 'textStyleName' || field === 'textVertical') return 'text';
+  const spec = DIM_STYLE_FIELDS.find(candidate => candidate.key === field);
+  return spec?.kind === 'integer' ? 'numeric' : 'decimal';
+}
+
+/** Derived official `Text alignment` choice (`DIMTIH`/`DIMTOH` pair). */
+export type DimStyleTextAlignment = 'horizontal' | 'aligned' | 'iso' | 'mixed';
+
+/** Read the official three-way text alignment from the two stored switches. */
+export function dimStyleTextAlignment(draft: DimStyleDraft): DimStyleTextAlignment {
+  const inside = draft.textInsideHorizontal === 'true';
+  const outside = draft.textOutsideHorizontal === 'true';
+  if (inside && outside) return 'horizontal';
+  if (!inside && !outside) return 'aligned';
+  if (!inside && outside) return 'iso';
+  return 'mixed';
+}
+
+/** Apply one official text-alignment choice to the two stored switches. */
+export function dimStyleApplyTextAlignment(
+  draft: DimStyleDraft,
+  alignment: Exclude<DimStyleTextAlignment, 'mixed'>,
+): DimStyleDraft {
+  if (alignment === 'horizontal') return { ...draft, textInsideHorizontal: 'true', textOutsideHorizontal: 'true' };
+  if (alignment === 'aligned') return { ...draft, textInsideHorizontal: 'false', textOutsideHorizontal: 'false' };
+  return { ...draft, textInsideHorizontal: 'false', textOutsideHorizontal: 'true' };
+}
+
+/** Derived official `Fit options` choice (`DIMATFIT` plus `DIMTIX`). */
+export type DimStyleFitOption = 'either' | 'arrows' | 'text' | 'both' | 'between' | 'custom';
+
+const FIT_OPTION_VALUES: Readonly<Record<'either' | 'arrows' | 'text' | 'both', string>> = Object.freeze({
+  either: '3',
+  arrows: '1',
+  text: '2',
+  both: '0',
+});
+
+/** Read the official Fit-options radio state from `DIMATFIT`/`DIMTIX`. */
+export function dimStyleFitOption(draft: DimStyleDraft): DimStyleFitOption {
+  if (draft.textInsideExtensions === 'true') return 'between';
+  if (draft.textFit === '3') return 'either';
+  if (draft.textFit === '1') return 'arrows';
+  if (draft.textFit === '2') return 'text';
+  if (draft.textFit === '0') return 'both';
+  return 'custom';
+}
+
+/** Apply one official Fit-options choice to `DIMATFIT`/`DIMTIX`. */
+export function dimStyleApplyFitOption(
+  draft: DimStyleDraft,
+  option: Exclude<DimStyleFitOption, 'custom'>,
+): DimStyleDraft {
+  if (option === 'between') return { ...draft, textInsideExtensions: 'true' };
+  return { ...draft, textInsideExtensions: 'false', textFit: FIT_OPTION_VALUES[option] };
+}
+
+/** Derived official `Center marks` type from the sign of `DIMCEN`. */
+export type DimStyleCenterMarkKind = 'none' | 'mark' | 'line';
+
+/** Read the center-mark kind: 0 none, positive mark, negative line. */
+export function dimStyleCenterMarkKind(draft: DimStyleDraft): DimStyleCenterMarkKind {
+  const value = Number(String(draft.centerMark ?? '').trim());
+  if (!Number.isFinite(value) || value === 0) return 'none';
+  return value < 0 ? 'line' : 'mark';
+}
+
+/** Apply a center-mark kind while preserving (or defaulting) the magnitude. */
+export function dimStyleApplyCenterMarkKind(
+  draft: DimStyleDraft,
+  kind: DimStyleCenterMarkKind,
+): DimStyleDraft {
+  if (kind === 'none') return { ...draft, centerMark: '0' };
+  const value = Number(String(draft.centerMark ?? '').trim());
+  const magnitude = Number.isFinite(value) && value !== 0 ? Math.abs(value) : 2.5;
+  return { ...draft, centerMark: String(kind === 'line' ? -magnitude : magnitude) };
+}
+
+/** Manager `List:` choices; only `all` has a host projection in this build. */
+export type DimStyleListFilterId = 'all' | 'inUse';
+
+export interface DimStyleListFilterSpec {
+  readonly id: DimStyleListFilterId;
+  readonly labelKey: string;
+  /** True when the host reports no projection to derive the filter. */
+  readonly pending: boolean;
+}
+
+export const DIM_STYLE_LIST_FILTERS: readonly DimStyleListFilterSpec[] = Object.freeze([
+  Object.freeze({ id: 'all', labelKey: 'dim_style.list.all', pending: false }),
+  Object.freeze({ id: 'inUse', labelKey: 'dim_style.list.in_use', pending: true }),
+]);
+
+/** Whether a manager list filter is unavailable in this build. */
+export function dimStyleListFilterPending(filter: DimStyleListFilterId): boolean {
+  return DIM_STYLE_LIST_FILTERS.find(spec => spec.id === filter)?.pending ?? true;
+}
+
+/**
+ * Apply the manager list filter. `inUse` is a pending host projection (no
+ * per-style usage count exists), so it is a no-op and the manager never lets
+ * the user select it.
+ */
+export function filterDimStyleRows(
+  styles: readonly CadDimStyleStatus[],
+  filter: DimStyleListFilterId,
+): readonly CadDimStyleStatus[] {
+  if (dimStyleListFilterPending(filter)) return styles;
+  return styles;
+}
+
 /** Defaults for the additive fields when an older host omits them. */
 const DIM_STYLE_NUMERIC_DEFAULTS: Readonly<Record<string, number>> = Object.freeze({
   textVerticalPosition: 0,

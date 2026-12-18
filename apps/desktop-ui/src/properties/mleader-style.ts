@@ -49,6 +49,55 @@ export const MLEADER_STYLE_FIELDS: readonly MLeaderStyleField[] = Object.freeze(
 
 export type MLeaderStyleDraft = Readonly<Record<MLeaderStyleField, string>>;
 
+/** The four official Manager buttons, in their official top-to-bottom order. */
+export const MLEADER_STYLE_MANAGER_ACTIONS = Object.freeze([
+  Object.freeze({ id: 'setCurrent', labelKey: 'mleader_style.set_current' }),
+  Object.freeze({ id: 'new', labelKey: 'mleader_style.new' }),
+  Object.freeze({ id: 'modify', labelKey: 'mleader_style.modify' }),
+  Object.freeze({ id: 'delete', labelKey: 'mleader_style.delete' }),
+]);
+
+/**
+ * Manager `List:` filters. `All Styles` is the only real filter: the host
+ * stores no per-style usage counts, so `Styles in Use` stays a disabled
+ * reference option with a pending explanation.
+ */
+export const MLEADER_STYLE_LIST_FILTERS = Object.freeze([
+  Object.freeze({ id: 'all', labelKey: 'mleader_style.list_all', enabled: true, pendingKey: null }),
+  Object.freeze({
+    id: 'inUse',
+    labelKey: 'mleader_style.list_in_use',
+    enabled: false,
+    pendingKey: 'mleader_style.list_pending',
+  }),
+]);
+
+export interface MLeaderStylePreviewRow {
+  readonly field: MLeaderStyleField;
+  readonly labelKey: string;
+  /** The raw draft string (used when the field is invalid or not a select). */
+  readonly value: string;
+  /** Catalog key for the localized option label of a well-formed select value. */
+  readonly optionKey: string | null;
+}
+
+/**
+ * Read-only `Preview of` summary rows for one draft (or the stored draft).
+ * This never invents a leader illustration; it lists the stored values.
+ */
+export function mleaderStylePreviewRows(
+  draft: MLeaderStyleDraft,
+): readonly MLeaderStylePreviewRow[] {
+  return MLEADER_STYLE_FIELDS.map(field => {
+    const value = String(draft[field] ?? '').trim();
+    const select = MLEADER_STYLE_SELECT_FIELDS.find(spec => spec.key === field);
+    const optionKey = select && mleaderStyleFieldErrorKey(field, value) === null
+      ? mleaderStyleOptionKey(select.key, value)
+      : null;
+    return Object.freeze({ field, labelKey: `mleader_style.field.${field}`, value, optionKey });
+  });
+}
+
 export interface MLeaderStyleModifyPlan {
   readonly assignments: readonly (readonly [string, string])[];
   readonly errorKey: string | null;

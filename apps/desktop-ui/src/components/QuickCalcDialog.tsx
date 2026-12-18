@@ -7,8 +7,11 @@
 // where the user put it for the rest of the session (a module-level store, the
 // same idea as the palette windows), so close/reopen restores the position.
 //
-// Three modules own three different jobs:
-//   * `chrome/quick-calc.ts` owns the arithmetic (pure, angle-aware);
+// The pure pieces live outside the chrome:
+//   * `properties/quickcalc-engine.ts` extends the base arithmetic with
+//     variables and the new scientific functions (Angle/History aware);
+//   * `properties/quickcalc-history.ts`, `quickcalc-variables.ts` and
+//     `quickcalc-units.ts` own the History, Variables and Units models;
 //   * `layout/quick-calc-window.ts` owns placement/clamping (pure, no DOM);
 //   * this file owns the chrome, the pointer session and the keyboard.
 //
@@ -40,10 +43,29 @@ import {
   memoryClearCalc,
   memoryRecallCalc,
   setCalcExpression,
+  submitCalc,
   toggleCalcAngle,
   toggleSignCalc,
-} from '../chrome/quick-calc.ts';
-import type { CalcState, CalcUnaryKind } from '../chrome/quick-calc.ts';
+} from '../properties/quickcalc-engine.ts';
+import type { CalcState, CalcUnaryKind } from '../properties/quickcalc-engine.ts';
+import {
+  calcHistorySnapshot,
+  clearCalcHistory,
+  pushCalcHistory,
+  recallCalcHistory,
+  subscribeCalcHistory,
+} from '../properties/quickcalc-history.ts';
+import type { CalcHistoryEntry } from '../properties/quickcalc-history.ts';
+import {
+  subscribeVariables,
+  variableBindings,
+  variablesSnapshot,
+} from '../properties/quickcalc-variables.ts';
+import {
+  QuickCalcHistoryPanel,
+  QuickCalcUnitsPanel,
+  QuickCalcVariablesPanel,
+} from './quickcalc-panels.tsx';
 import {
   QUICKCALC_EDGE_MARGIN,
   clampQuickCalc,
@@ -110,6 +132,10 @@ const TOP_ROWS: readonly (readonly CalcKey[])[] = Object.freeze([
     key('⌫', 'quickcalc.backspace', backspaceCalc, 'action'),
     tokenKey('/', 'quickcalc.divide', '/'),
   ]),
+  Object.freeze([
+    tokenKey('√', 'quickcalc.sci.sqrt', 'sqrt(', 'action'),
+    unaryKey('1/x', 'quickcalc.sci.inverse', 'inverse'),
+  ]),
 ]);
 
 // The familiar numeric block. It is identical in both modes on purpose: a
@@ -168,13 +194,27 @@ const FUNCTION_COLUMNS: readonly (readonly CalcKey[])[] = Object.freeze([
     fnKey('xʸ', 'quickcalc.sci.power', '^'),
   ]),
   Object.freeze([
-    unaryKey('1/x', 'quickcalc.sci.inverse', 'inverse'),
     fnKey('π', 'quickcalc.sci.pi', 'pi'),
     fnKey('e', 'quickcalc.sci.e', 'e'),
   ]),
 ]);
 
 const FUNCTION_KEYS: readonly CalcKey[] = Object.freeze(FUNCTION_COLUMNS.flat());
+
+/**
+ * The additional scientific keys beyond the original three rows: base-10
+ * logarithms/10^x, e^x, angle conversion and rounding. Rendered in their own
+ * five-column grid so the original function strip keeps its column rhythm.
+ */
+const SCIENCE_EXTRA_KEYS: readonly CalcKey[] = Object.freeze([
+  fnKey('log10', 'quickcalc.sci.log10', 'log10('),
+  fnKey('10^x', 'quickcalc.sci.ten_pow', '10^('),
+  fnKey('e^x', 'quickcalc.sci.exp', 'exp('),
+  fnKey('r2d', 'quickcalc.sci.r2d', 'r2d('),
+  fnKey('d2r', 'quickcalc.sci.d2r', 'd2r('),
+  fnKey('rnd', 'quickcalc.sci.rnd', 'rnd('),
+  fnKey('trunc', 'quickcalc.sci.trunc', 'trunc('),
+]);
 
 /** The numeric keypad flattened: top rows then the familiar digit block. */
 const KEYPAD_KEYS: readonly CalcKey[] = Object.freeze([...TOP_ROWS, ...NUMERIC_ROWS].flat());
@@ -264,6 +304,9 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
   const dragRef = useRef<DragSession | null>(null);
   const { panelRef } = useSurfacePanelFocus(onClose);
   const stored = useSyncExternalStore(subscribePlacement, placementSnapshot, placementSnapshot);
+  const historyEntries = useSyncExternalStore(subscribeCalcHistory, calcHistorySnapshot, calcHistorySnapshot);
+  const variables = useSyncExternalStore(subscribeVariables, variablesSnapshot, variablesSnapshot);
+  const bindings = variableBindings(variables);
 
   // Tracking the viewport (not the drawing area) keeps the window on-screen
   // when the OS window is resized or the mobile breakpoint is crossed.
@@ -291,17 +334,47 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
   // resizable), and the whole placement is clamped for the current viewport.
   const view = clampQuickCalc({ ...placed, width }, viewport);
 
-  const preview = calcPreview(calc);
+  const preview = calcPreview(calc, bindings);
   const display = calcDisplay(calc);
+
+  function submit(): void {
+    const submission = submitCalc(calc, bindings);
+    if (submission.entry) pushCalcHistory(submission.entry.expression, submission.entry.result);
+    setCalc(submission.state);
+    setCopyState('idle');
+  }
+
+  function recallHistory(entry: CalcHistoryEntry): void {
+    setCalc(state => setCalcExpression(state, recallCalcHistory(entry)));
+    setCopyState('idle');
+    inputRef.current?.focus();
+  }
+
+  function insertVariable(name: string): void {
+    setCalc(state => {
+      const base = state.expression !== '' ? state.expression : '';
+      return setCalcExpression(state, base + name);
+    });
+    setCopyState('idle');
+    inputRef.current?.focus();
+  }
 
   function run(item: CalcKey): void {
     setCopyState('idle');
+    if (item.tone === 'equals') {
+      submit();
+      return;
+    }
+    if (item.id === 'quickcalc.memory_add') {
+      setCalc(state => memoryAddCalc(state, bindings));
+      return;
+    }
     setCalc(state => item.run(state));
   }
 
   async function copyResult(): Promise<void> {
     try {
-      const copied = await writeClipboardText(calcCopyText(calc));
+      const copied = await writeClipboardText(calcCopyText(calc, bindings));
       setCopyState(copied ? 'copied' : 'failed');
     } catch {
       setCopyState('failed');
@@ -406,6 +479,11 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
       </header>
       <div className="quickcalc-window__body">
         <div className="quickcalc">
+          <QuickCalcHistoryPanel
+            entries={historyEntries}
+            onRecall={recallHistory}
+            onClear={clearCalcHistory}
+          />
           <input
             ref={inputRef}
             className="quickcalc__display"
@@ -422,8 +500,7 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
             onKeyDown={event => {
               if (event.key === 'Enter') {
                 event.preventDefault();
-                setCalc(state => evaluateCalc(state));
-                setCopyState('idle');
+                submit();
               }
             }}
           />
@@ -444,9 +521,16 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
               {FUNCTION_KEYS.map(item => <CalcKeyButton key={item.id} item={item} onRun={run} />)}
             </div>
           ) : null}
+          {scientific ? (
+            <div className="quickcalc__sci-extra">
+              {SCIENCE_EXTRA_KEYS.map(item => <CalcKeyButton key={item.id} item={item} onRun={run} />)}
+            </div>
+          ) : null}
           <div className="quickcalc__keys">
             {KEYPAD_KEYS.map(item => <CalcKeyButton key={item.id} item={item} onRun={run} />)}
           </div>
+          <QuickCalcUnitsPanel />
+          <QuickCalcVariablesPanel onInsert={insertVariable} />
         </div>
       </div>
       <footer className="quickcalc-window__foot">

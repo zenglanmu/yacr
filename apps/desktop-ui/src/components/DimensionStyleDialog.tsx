@@ -1,4 +1,7 @@
-// AutoCAD Dimension Style Manager (bare DIMSTYLE).
+// AutoCAD Dimension Style Manager (bare DIMSTYLE) with the official 2024
+// layout: styles list, List filter, Xrefs checkbox, Preview of, Description,
+// Set Current / New / Modify / Override / Compare, and the seven-tab Modify
+// form plus the read-only Compare Dimension Styles dialog.
 //
 // Reads the stored `cad_status.dimStyles[]` rows and dispatches the existing
 // DIMSTYLE argument commands (SET / NEW / RENAME / DELETE / MODIFY). The host
@@ -11,14 +14,13 @@ import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
-  DIM_STYLE_BOOLEAN_FIELDS,
-  DIM_STYLE_FIELDS,
-  DIM_STYLE_TEXT_VERTICAL_OPTIONS,
+  DIM_STYLE_LIST_FILTERS,
+  DIM_STYLE_PREVIEW_FIELDS,
   currentDimensionStyle,
   dimensionStyleRows,
   dimStyleDeleteCommand,
   dimStyleDraft,
-  dimStyleFieldErrorKey,
+  dimStyleFieldLabelKey,
   dimStyleIsStandard,
   dimStyleModifyCommand,
   dimStyleModifyPlan,
@@ -26,8 +28,12 @@ import {
   dimStyleNewCommand,
   dimStyleRenameCommand,
   dimStyleSetCommand,
+  filterDimStyleRows,
 } from '../properties/dimension-style.ts';
-import type { DimStyleDraft, DimStyleField } from '../properties/dimension-style.ts';
+import type { DimStyleDraft, DimStyleListFilterId } from '../properties/dimension-style.ts';
+import { dimStyleCompareRows } from '../properties/dimension-style-compare.ts';
+import { DimensionStyleModify } from './DimensionStyleModify.tsx';
+import { DimensionStyleCompare } from './DimensionStyleCompare.tsx';
 import { textStyleRows } from '../properties/text-style.ts';
 import './dimension-style.css';
 
@@ -36,6 +42,12 @@ export interface DimensionStyleDialogProps {
 }
 
 type InlineMode = 'none' | 'new' | 'rename' | 'delete';
+type ViewMode = 'manager' | 'modify';
+
+interface CompareTarget {
+  readonly compare: string;
+  readonly with: string;
+}
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
@@ -49,6 +61,9 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   const [selected, setSelected] = useState<string | null>(current?.name ?? styles[0]?.name ?? null);
   const [draft, setDraft] = useState<DimStyleDraft | null>(null);
   const [mode, setMode] = useState<InlineMode>('none');
+  const [view, setView] = useState<ViewMode>('manager');
+  const [listFilter, setListFilter] = useState<DimStyleListFilterId>('all');
+  const [compareTarget, setCompareTarget] = useState<CompareTarget | null>(null);
   const [newName, setNewName] = useState('');
   const [newBase, setNewBase] = useState('');
   const [renameName, setRenameName] = useState('');
@@ -59,17 +74,23 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   const renameNameRef = useRef<HTMLInputElement | null>(null);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
 
+  const visibleStyles = useMemo(() => filterDimStyleRows(styles, listFilter), [styles, listFilter]);
   const selectedStyle = styles.find(style => style.name === selected) ?? null;
   const draftValues = draft ?? (selectedStyle ? dimStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? dimStyleModifyPlan(selectedStyle, draftValues) : null;
   const textStyleOptions = useMemo(() => {
     const names = textStyleRows(shell.status).map(style => style.name);
-    const current = selectedStyle?.textStyleName;
-    if (typeof current === 'string' && current.trim() !== '' && !names.includes(current)) {
-      names.unshift(current);
+    const currentTextStyle = selectedStyle?.textStyleName;
+    if (typeof currentTextStyle === 'string' && currentTextStyle.trim() !== '' && !names.includes(currentTextStyle)) {
+      names.unshift(currentTextStyle);
     }
     return names;
   }, [shell.status?.textStyles, selectedStyle?.textStyleName]);
+
+  const selectedDiffCount = useMemo(() => {
+    if (!selectedStyle || !current || selectedStyle.name === current.name) return 0;
+    return dimStyleCompareRows(current, selectedStyle).length;
+  }, [selectedStyle, current]);
 
   // Keep the selection valid, preferring a just-created/renamed style as soon
   // as the host's next status carries it.
@@ -107,11 +128,25 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
+      if (compareTarget !== null) {
+        setCompareTarget(null);
+        return;
+      }
+      if (view === 'modify') {
+        setDraft(null);
+        setError(null);
+        setView('manager');
+        return;
+      }
+      if (mode !== 'none') {
+        setMode('none');
+        return;
+      }
       onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [onClose, compareTarget, view, mode]);
 
   async function run(line: string | null, pendingName: string | null = null): Promise<boolean> {
     if (line === null) {
@@ -135,8 +170,9 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   function openNew() {
-    setNewBase(selectedStyle?.name ?? current?.name ?? styles[0]?.name ?? '');
-    setNewName('');
+    const base = selectedStyle?.name ?? current?.name ?? styles[0]?.name ?? '';
+    setNewBase(base);
+    setNewName(base === '' ? '' : t('dim_style.copy_of', { base }));
     setMode('new');
     setError(null);
   }
@@ -151,6 +187,33 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   function openDelete() {
     if (!selectedStyle || dimStyleIsStandard(selectedStyle.name)) return;
     setMode('delete');
+    setError(null);
+  }
+
+  function openModify() {
+    if (!selectedStyle) return;
+    setDraft(null);
+    setError(null);
+    setView('modify');
+  }
+
+  function cancelModify() {
+    setDraft(null);
+    setError(null);
+    setView('manager');
+  }
+
+  function openCompare() {
+    const compare = current?.name ?? selectedStyle?.name ?? styles[0]?.name ?? '';
+    let withName = selectedStyle && selectedStyle.name !== compare ? selectedStyle.name : '';
+    if (withName === '') withName = styles.find(style => style.name !== compare)?.name ?? compare;
+    setCompareTarget({ compare, with: withName });
+    setError(null);
+  }
+
+  function changeDraft(updater: (draft: DimStyleDraft) => DimStyleDraft) {
+    if (!selectedStyle) return;
+    setDraft(previous => updater(previous ?? dimStyleDraft(selectedStyle)));
     setError(null);
   }
 
@@ -193,292 +256,299 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
     await run(dimStyleSetCommand(selectedStyle.name));
   }
 
-  async function submitModify(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitModify() {
     if (!selectedStyle || !plan || !plan.changed || plan.errorKey !== null) return;
     const line = dimStyleModifyCommand(selectedStyle.name, plan.assignments);
     if (line === null) {
       setError(t('dim_style.error.invalid_name'));
       return;
     }
-    if (await run(line)) setDraft(null);
-  }
-
-  function updateField(field: DimStyleField, value: string) {
-    if (!selectedStyle) return;
-    setDraft(previous => ({ ...(previous ?? dimStyleDraft(selectedStyle)), [field]: value }));
-    setError(null);
+    if (await run(line)) {
+      setDraft(null);
+      setView('manager');
+    }
   }
 
   const disabled = busy || !hasDocument;
+  const description = (() => {
+    if (!selectedStyle || selectedStyle.current) return t('dim_style.description.current');
+    if (!current) return t('dim_style.description.current');
+    return selectedDiffCount > 0
+      ? t('dim_style.description.other', { count: selectedDiffCount, current: current.name })
+      : t('dim_style.description.same', { current: current.name });
+  })();
+
+  const headerTitle = view === 'modify' && selectedStyle
+    ? t('dim_style.modify_title', { name: selectedStyle.name })
+    : t('dim_style.title');
 
   return createPortal(
-    <div
-      className="dim-style__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
-    >
-      <section
-        className="dim-style"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dim-style-heading"
-        data-testid="dimension-style"
+    <>
+      <div
+        className="dim-style__backdrop"
+        onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
       >
-        <header className="dim-style__head">
-          <h2 id="dim-style-heading"><Icon name="dimlinear" size={15} />{t('dim_style.title')}</h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
-        </header>
-        <div className="dim-style__body">
-          <p className="dim-style__hint">{t('dim_style.hint')}</p>
-          {!hasDocument ? (
-            <p className="dim-style__notice" role="status">{t('dim_style.no_document')}</p>
-          ) : styles.length === 0 ? (
-            <p className="dim-style__notice" role="status">{t('dim_style.empty')}</p>
+        <section
+          className={['dim-style', view === 'modify' ? 'dim-style--modify' : 'dim-style--manager'].join(' ')}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dim-style-heading"
+          data-testid="dimension-style"
+          data-view={view}
+        >
+          <header className="dim-style__head">
+            <h2 id="dim-style-heading"><Icon name="dimlinear" size={15} />{headerTitle}</h2>
+            <IconButton
+              icon="close"
+              size="xs"
+              label={t('dialog.options.close')}
+              onClick={view === 'modify' ? cancelModify : onClose}
+            />
+          </header>
+          {view === 'modify' && selectedStyle && draftValues && plan ? (
+            <DimensionStyleModify
+              style={selectedStyle}
+              draft={draftValues}
+              plan={plan}
+              textStyleOptions={textStyleOptions}
+              disabled={disabled}
+              busy={busy}
+              canReset={draft !== null}
+              error={error}
+              onDraftChange={changeDraft}
+              onOk={() => { void submitModify(); }}
+              onCancel={cancelModify}
+              onReset={() => { setDraft(null); setError(null); }}
+            />
           ) : (
-            <div className="dim-style__layout">
-              <div className="dim-style__left">
-                <h3 className="dim-style__section">{t('dim_style.styles')}</h3>
-                <ul className="dim-style__list" role="list">
-                  {styles.map(style => (
-                    <li key={style.name}>
-                      <button
-                        type="button"
-                        className={['dim-style__row', style.name === selected ? 'is-selected' : ''].filter(Boolean).join(' ')}
-                        aria-pressed={style.name === selected}
-                        aria-current={style.current ? 'true' : undefined}
-                        data-style-name={style.name}
-                        disabled={disabled}
-                        onClick={() => setSelected(style.name)}
-                      >
-                        <span className="dim-style__row-name" title={style.name}>{style.name}</span>
-                        {style.current ? <span className="dim-style__badge">{t('dim_style.current')}</span> : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <div className="dim-style__actions">
-                  <Button
-                    size="xs"
-                    icon="check"
-                    iconSize={13}
-                    disabled={disabled || !selectedStyle || selectedStyle.current}
-                    onClick={() => { void setCurrent(); }}
-                  >
-                    {t('dim_style.set_current')}
-                  </Button>
-                  <Button size="xs" icon="plus" iconSize={13} disabled={disabled || styles.length === 0} onClick={openNew}>
-                    {t('dim_style.new')}
-                  </Button>
-                  <Button size="xs" icon="pencil" iconSize={13} disabled={disabled || !selectedStyle} onClick={openRename}>
-                    {t('dim_style.rename')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    icon="trash"
-                    iconSize={13}
-                    disabled={disabled || !selectedStyle || dimStyleIsStandard(selectedStyle?.name)}
-                    title={dimStyleIsStandard(selectedStyle?.name) ? t('dim_style.standard_undeletable') : undefined}
-                    onClick={openDelete}
-                  >
-                    {t('dim_style.delete')}
-                  </Button>
-                </div>
-                {mode === 'new' ? (
-                  <form className="dim-style__inline" onSubmit={event => { void submitNew(event); }}>
-                    <label className="dim-style__inline-field">
-                      <span>{t('dim_style.new_name')}</span>
-                      <input
-                        id="dim-style-new-name"
-                        ref={newNameRef}
-                        type="text"
-                        value={newName}
-                        autoComplete="off"
-                        spellCheck={false}
-                        disabled={busy}
-                        onChange={event => { setNewName(event.target.value); setError(null); }}
-                      />
-                    </label>
-                    <label className="dim-style__inline-field">
-                      <span>{t('dim_style.base_style')}</span>
-                      <select
-                        id="dim-style-new-base"
-                        value={newBase}
-                        disabled={busy}
-                        onChange={event => setNewBase(event.target.value)}
-                      >
-                        {styles.map(style => (
-                          <option key={style.name} value={style.name}>{style.name}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="dim-style__inline-actions">
-                      <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('dim_style.create')}</Button>
-                      <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('tool.cancel')}</Button>
-                    </div>
-                  </form>
-                ) : null}
-                {mode === 'rename' && selectedStyle ? (
-                  <form className="dim-style__inline" onSubmit={event => { void submitRename(event); }}>
-                    <label className="dim-style__inline-field">
-                      <span>{t('dim_style.rename_name')}</span>
-                      <input
-                        id="dim-style-rename-name"
-                        ref={renameNameRef}
-                        type="text"
-                        value={renameName}
-                        autoComplete="off"
-                        spellCheck={false}
-                        disabled={busy}
-                        onChange={event => { setRenameName(event.target.value); setError(null); }}
-                      />
-                    </label>
-                    <div className="dim-style__inline-actions">
-                      <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('dim_style.apply_rename')}</Button>
-                      <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('tool.cancel')}</Button>
-                    </div>
-                  </form>
-                ) : null}
-                {mode === 'delete' && selectedStyle ? (
-                  <div className="dim-style__confirm" role="alert">
-                    <span>{t('dim_style.delete_confirm', { name: selectedStyle.name })}</span>
-                    <Button
-                      size="xs"
-                      variant="solid"
-                      icon="trash"
-                      iconSize={13}
-                      disabled={busy}
-                      onClick={() => { void confirmDelete(); }}
-                    >
-                      {t('dim_style.delete')}
-                    </Button>
-                    <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
-                      {t('dialog.options.cancel')}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-              <div className="dim-style__right">
-                {selectedStyle && draftValues && plan ? (
+            <>
+              <div className="dim-style__body">
+                <p className="dim-style__hint">{t('dim_style.hint')}</p>
+                {!hasDocument ? (
+                  <p className="dim-style__notice" role="status">{t('dim_style.no_document')}</p>
+                ) : styles.length === 0 ? (
+                  <p className="dim-style__notice" role="status">{t('dim_style.empty')}</p>
+                ) : (
                   <>
-                    <div className="dim-style__detail-head">
-                      <h3 className="dim-style__section" title={selectedStyle.name}>{selectedStyle.name}</h3>
-                      {selectedStyle.current ? <span className="dim-style__badge">{t('dim_style.current')}</span> : null}
-                    </div>
-                    <form className="dim-style__form" onSubmit={event => { void submitModify(event); }}>
-                      <div className="dim-style__fields">
-                        {DIM_STYLE_FIELDS.map(field => {
-                          const fieldError = dimStyleFieldErrorKey(field.key, draftValues[field.key]);
-                          return (
-                            <label
-                              key={field.key}
-                              className={['dim-style__field', fieldError !== null ? 'is-invalid' : ''].filter(Boolean).join(' ')}
-                            >
-                              <span>{t(`dim_style.field.${field.key}`)}</span>
+                    <p className="dim-style__current">
+                      {t('dim_style.current_style', { name: current?.name ?? selectedStyle?.name ?? '' })}
+                    </p>
+                    <div className="dim-style__manager">
+                      <div className="dim-style__manager-left">
+                        <h3 className="dim-style__section">{t('dim_style.styles')}</h3>
+                        <ul className="dim-style__list" role="list" aria-label={t('dim_style.styles')}>
+                          {visibleStyles.map(style => (
+                            <li key={style.name}>
+                              <button
+                                type="button"
+                                className={['dim-style__row', style.name === selected ? 'is-selected' : ''].filter(Boolean).join(' ')}
+                                aria-pressed={style.name === selected}
+                                aria-current={style.current ? 'true' : undefined}
+                                data-style-name={style.name}
+                                disabled={disabled}
+                                onClick={() => setSelected(style.name)}
+                                onDoubleClick={openModify}
+                              >
+                                <span className="dim-style__row-name" title={style.name}>{style.name}</span>
+                                {style.current ? <span className="dim-style__badge">{t('dim_style.current')}</span> : null}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="dim-style__actions-secondary">
+                          <Button size="xs" icon="pencil" iconSize={13} disabled={disabled || !selectedStyle} onClick={openRename}>
+                            {t('dim_style.rename')}
+                          </Button>
+                          <Button
+                            size="xs"
+                            icon="trash"
+                            iconSize={13}
+                            disabled={disabled || !selectedStyle || dimStyleIsStandard(selectedStyle?.name)}
+                            title={dimStyleIsStandard(selectedStyle?.name) ? t('dim_style.standard_undeletable') : undefined}
+                            onClick={openDelete}
+                          >
+                            {t('dim_style.delete')}
+                          </Button>
+                        </div>
+                        {mode === 'new' ? (
+                          <form className="dim-style__inline" onSubmit={event => { void submitNew(event); }}>
+                            <h3 className="dim-style__section">{t('dim_style.new_title')}</h3>
+                            <label className="dim-style__inline-field">
+                              <span>{t('dim_style.new_name')}</span>
                               <input
-                                id={`dim-style-${field.key}`}
+                                id="dim-style-new-name"
+                                ref={newNameRef}
                                 type="text"
-                                inputMode={field.kind === 'integer' ? 'numeric' : 'decimal'}
-                                value={draftValues[field.key]}
+                                value={newName}
                                 autoComplete="off"
                                 spellCheck={false}
-                                disabled={disabled}
-                                aria-invalid={fieldError !== null || undefined}
-                                onChange={event => updateField(field.key, event.target.value)}
+                                disabled={busy}
+                                onChange={event => { setNewName(event.target.value); setError(null); }}
                               />
                             </label>
-                          );
-                        })}
-                        <label className="dim-style__field">
-                          <span>{t('dim_style.field.textVertical')}</span>
-                          <select
-                            id="dim-style-textVertical"
-                            value={draftValues.textVertical}
-                            disabled={disabled}
-                            onChange={event => updateField('textVertical', event.target.value)}
-                          >
-                            {DIM_STYLE_TEXT_VERTICAL_OPTIONS.map(value => (
-                              <option key={value} value={value}>{t(`dim_style.text_vertical.${value}`)}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="dim-style__field">
-                          <span>{t('dim_style.field.textStyleName')}</span>
-                          <select
-                            id="dim-style-textStyleName"
-                            value={draftValues.textStyleName}
-                            disabled={disabled}
-                            onChange={event => updateField('textStyleName', event.target.value)}
-                          >
-                            {textStyleOptions.map(name => (
-                              <option key={name} value={name}>{name}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="dim-style__field">
-                          <span>{t('dim_style.field.postfix')}</span>
-                          <input
-                            id="dim-style-postfix"
-                            type="text"
-                            value={draftValues.postfix}
-                            autoComplete="off"
-                            spellCheck={false}
-                            disabled={disabled}
-                            onChange={event => updateField('postfix', event.target.value)}
-                          />
-                        </label>
-                      </div>
-                      <div className="dim-style__checks">
-                        {DIM_STYLE_BOOLEAN_FIELDS.map(spec => (
-                          <label key={spec.key} className="dim-style__check">
-                            <input
-                              id={`dim-style-${spec.key}`}
-                              type="checkbox"
-                              checked={draftValues[spec.key] === 'true'}
+                            <label className="dim-style__inline-field">
+                              <span>{t('dim_style.start_with')}</span>
+                              <select
+                                id="dim-style-new-base"
+                                value={newBase}
+                                disabled={busy}
+                                onChange={event => setNewBase(event.target.value)}
+                              >
+                                {styles.map(style => (
+                                  <option key={style.name} value={style.name}>{style.name}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="dim-style__check" data-pending="true" title={t('dim_style.pending_tip')}>
+                              <input type="checkbox" defaultChecked={false} disabled data-pending="true" />
+                              <span>{t('dim_style.annotative')}</span>
+                              <span className="dim-style__pending-tag">{t('dim_style.pending_badge')}</span>
+                            </label>
+                            <label className="dim-style__inline-field">
+                              <span>{t('dim_style.use_for')}</span>
+                              <select defaultValue="all" disabled data-pending="true" title={t('dim_style.pending_tip')}>
+                                <option value="all">{t('dim_style.use_for_all')}</option>
+                              </select>
+                            </label>
+                            <p className="dim-style__pending-note" data-pending="true">{t('dim_style.new_pending_note')}</p>
+                            <div className="dim-style__inline-actions">
+                              <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('dim_style.continue')}</Button>
+                              <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('dialog.options.cancel')}</Button>
+                            </div>
+                          </form>
+                        ) : null}
+                        {mode === 'rename' && selectedStyle ? (
+                          <form className="dim-style__inline" onSubmit={event => { void submitRename(event); }}>
+                            <label className="dim-style__inline-field">
+                              <span>{t('dim_style.rename_name')}</span>
+                              <input
+                                id="dim-style-rename-name"
+                                ref={renameNameRef}
+                                type="text"
+                                value={renameName}
+                                autoComplete="off"
+                                spellCheck={false}
+                                disabled={busy}
+                                onChange={event => { setRenameName(event.target.value); setError(null); }}
+                              />
+                            </label>
+                            <div className="dim-style__inline-actions">
+                              <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('dim_style.apply_rename')}</Button>
+                              <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('dialog.options.cancel')}</Button>
+                            </div>
+                          </form>
+                        ) : null}
+                        {mode === 'delete' && selectedStyle ? (
+                          <div className="dim-style__confirm" role="alert">
+                            <span>{t('dim_style.delete_confirm', { name: selectedStyle.name })}</span>
+                            <Button
+                              size="xs"
+                              variant="solid"
+                              icon="trash"
+                              iconSize={13}
+                              disabled={busy}
+                              onClick={() => { void confirmDelete(); }}
+                            >
+                              {t('dim_style.delete')}
+                            </Button>
+                            <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
+                              {t('dialog.options.cancel')}
+                            </Button>
+                          </div>
+                        ) : null}
+                        <div className="dim-style__list-controls">
+                          <label className="dim-style__inline-field">
+                            <span>{t('dim_style.list')}</span>
+                            <select
+                              id="dim-style-list-filter"
+                              value={listFilter}
                               disabled={disabled}
-                              onChange={event => updateField(spec.key, event.target.checked ? 'true' : 'false')}
-                            />
-                            <span>{t(`dim_style.field.${spec.key}`)}</span>
+                              onChange={event => setListFilter(event.target.value as DimStyleListFilterId)}
+                            >
+                              {DIM_STYLE_LIST_FILTERS.map(filter => filter.pending ? (
+                                <option key={filter.id} value={filter.id} disabled>
+                                  {t(filter.labelKey)} ({t('dim_style.pending_badge')})
+                                </option>
+                              ) : (
+                                <option key={filter.id} value={filter.id}>{t(filter.labelKey)}</option>
+                              ))}
+                            </select>
                           </label>
-                        ))}
+                          <label className="dim-style__check" data-pending="true" title={t('dim_style.pending_tip')}>
+                            <input type="checkbox" defaultChecked={false} disabled data-pending="true" />
+                            <span>{t('dim_style.xrefs')}</span>
+                            <span className="dim-style__pending-tag">{t('dim_style.pending_badge')}</span>
+                          </label>
+                          <p className="dim-style__pending-note" data-pending="true">
+                            {t('dim_style.manager_pending_note')}
+                          </p>
+                        </div>
                       </div>
-                      {plan.errorKey !== null ? (
-                        <p className="dim-style__error" role="alert">{t(plan.errorKey)}</p>
-                      ) : null}
-                      <div className="dim-style__modify-actions">
+                      <div className="dim-style__manager-center">
+                        <h3 className="dim-style__preview-title">
+                          {t('dim_style.preview_of', { name: selectedStyle?.name ?? '' })}
+                        </h3>
+                        <div className="dim-style__preview-box" data-testid="dim-style-preview">
+                          {selectedStyle && draftValues ? (
+                            <dl className="dim-style__preview-grid">
+                              {DIM_STYLE_PREVIEW_FIELDS.map(field => (
+                                <React.Fragment key={field}>
+                                  <dt>{t(dimStyleFieldLabelKey(field))}</dt>
+                                  <dd>{draftValues[field]}</dd>
+                                </React.Fragment>
+                              ))}
+                            </dl>
+                          ) : null}
+                          <p className="dim-style__preview-note">{t('dim_style.preview_note')}</p>
+                        </div>
+                        <h3 className="dim-style__section">{t('dim_style.description')}</h3>
+                        <p className="dim-style__description" data-testid="dim-style-description">{description}</p>
+                      </div>
+                      <div className="dim-style__manager-actions">
                         <Button
-                          size="xs"
-                          disabled={disabled || draft === null}
-                          onClick={() => { setDraft(null); setError(null); }}
-                        >
-                          {t('dim_style.reset')}
-                        </Button>
-                        <Button
-                          type="submit"
-                          variant="solid"
                           size="xs"
                           icon="check"
                           iconSize={13}
-                          disabled={disabled || !plan.changed || plan.errorKey !== null}
-                          aria-busy={busy || undefined}
+                          disabled={disabled || !selectedStyle || selectedStyle.current}
+                          onClick={() => { void setCurrent(); }}
                         >
-                          {t('dim_style.apply')}
+                          {t('dim_style.set_current')}
+                        </Button>
+                        <Button size="xs" icon="plus" iconSize={13} disabled={disabled || styles.length === 0} onClick={openNew}>
+                          {t('dim_style.new')}
+                        </Button>
+                        <Button size="xs" icon="pencil" iconSize={13} disabled={disabled || !selectedStyle} onClick={openModify}>
+                          {t('dim_style.modify')}
+                        </Button>
+                        <Button size="xs" disabled data-pending="true" title={t('dim_style.pending_tip')}>
+                          {t('dim_style.override')}
+                        </Button>
+                        <Button size="xs" icon="list" iconSize={13} disabled={disabled || styles.length === 0} onClick={openCompare}>
+                          {t('dim_style.compare')}
                         </Button>
                       </div>
-                    </form>
+                    </div>
                   </>
-                ) : (
-                  <p className="dim-style__notice">{t('dim_style.empty')}</p>
                 )}
+                {error !== null ? <p className="dim-style__error" role="alert">{error}</p> : null}
               </div>
-            </div>
+              <footer className="dim-style__footer">
+                <Button onClick={onClose}>{t('dialog.options.close')}</Button>
+                <Button disabled data-pending="true" title={t('dim_style.pending_tip')}>{t('dim_style.help')}</Button>
+              </footer>
+            </>
           )}
-          {error !== null ? <p className="dim-style__error" role="alert">{error}</p> : null}
-        </div>
-        <footer className="dim-style__footer">
-          <Button onClick={onClose}>{t('dialog.options.close')}</Button>
-        </footer>
-      </section>
-    </div>,
+        </section>
+      </div>
+      {compareTarget !== null ? (
+        <DimensionStyleCompare
+          styles={styles}
+          initialCompare={compareTarget.compare}
+          initialWith={compareTarget.with}
+          onClose={() => setCompareTarget(null)}
+        />
+      ) : null}
+    </>,
     document.body,
   );
 }

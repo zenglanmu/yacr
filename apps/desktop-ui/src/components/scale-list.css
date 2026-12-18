@@ -1,6 +1,8 @@
-/* Edit Drawing Scales modal: stored ACAD_SCALELIST rows and edit actions on
-   the left, selected/active readout on the right. Portalled to body; chrome
-   tokens keep both themes. */
+/* Edit Drawing Scales modal: stored ACAD_SCALELIST list + selected status line
+   on the left, the official Add.../Edit.../Move Up/Move Down/Delete/Reset
+   action column and readouts on the right, and OK / Cancel / Help at the
+   bottom. Add Scale / Edit Scale render as nested subdialogs. Portalled to
+   body; chrome tokens keep both themes. */
 .scale-list__backdrop {
   position: fixed;
   inset: 0;
@@ -14,7 +16,7 @@
 .scale-list {
   display: flex;
   flex-direction: column;
-  width: min(700px, calc(100vw - 32px));
+  width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -67,7 +69,7 @@
 }
 .scale-list__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 10px;
   min-height: 0;
 }
@@ -79,7 +81,6 @@
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: .3px;
-  text-transform: uppercase;
 }
 .scale-list__list {
   display: flex;
@@ -91,7 +92,7 @@
   border-radius: var(--radius);
   background: var(--chrome);
   overflow: hidden;
-  max-height: 190px;
+  max-height: 210px;
   overflow-y: auto;
 }
 .scale-list__row {
@@ -138,53 +139,32 @@
   font-size: 10px;
   font-weight: 400;
 }
-.scale-list__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.scale-list__inline {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 7px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--chrome);
-}
-.scale-list__inline-title {
+.scale-list__status {
   margin: 0;
-  color: var(--text-dim);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
   font-size: 10.5px;
-  font-weight: 600;
+  line-height: 1.4;
 }
-.scale-list__ratio-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.scale-list__field {
+.scale-list__actions {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  color: var(--text-dim);
-  font-family: var(--font-ui);
-  font-size: 10.5px;
+  align-items: stretch;
+  gap: 4px;
 }
-.scale-list__field input {
-  min-width: 0;
-  min-height: 24px;
-  padding: 3px 7px;
+.scale-list__actions .ui-button { justify-content: flex-start; }
+.scale-list__actions .ui-button:disabled { opacity: .55; }
+.scale-list__pending-note {
+  margin: 0;
+  padding: 4px 7px;
+  border-left: 2px solid var(--accent);
   background: var(--field);
-  color: var(--text);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
+  color: var(--text-muted);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
-.scale-list__field input:focus-visible {
-  outline: none;
-  border-color: var(--focus);
-  box-shadow: 0 0 0 1px var(--focus);
-}
-.scale-list__inline-actions { display: flex; align-items: center; gap: 4px; }
 .scale-list__confirm {
   display: flex;
   flex-wrap: wrap;
@@ -285,6 +265,122 @@
   background: var(--chrome-3);
   border-top: 1px solid var(--line);
 }
+
+/* Add Scale / Edit Scale nested subdialogs. */
+.scale-list__sub-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+.scale-list__subdialog {
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+}
+.scale-list__sub-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+.scale-list__sub-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.scale-list__sub-form { display: flex; flex-direction: column; min-height: 0; }
+.scale-list__sub-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.scale-list__sub-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 9px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome);
+}
+.scale-list__sub-group legend {
+  padding: 0 4px;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.scale-list__ratio-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+}
+.scale-list__equals {
+  padding-bottom: 5px;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.scale-list__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.scale-list__field input {
+  min-width: 0;
+  min-height: 24px;
+  padding: 3px 7px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+}
+.scale-list__field input:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.scale-list__field input:disabled { opacity: .65; cursor: not-allowed; }
+.scale-list__sub-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 7px 10px;
+  background: var(--chrome-3);
+  border-top: 1px solid var(--line);
+}
 @media (max-width: 620px) {
   .scale-list__layout { grid-template-columns: minmax(0, 1fr); }
+  .scale-list__actions { flex-direction: row; flex-wrap: wrap; }
 }

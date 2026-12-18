@@ -6,9 +6,13 @@ import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { runtimeAliasesOf } from '../src/cad/cad-status-shape.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import {
+  ALIAS_EDITOR_SHELL_FIELDS,
+  ALIAS_EDITOR_TABS,
   ALIAS_MAX_LEN,
   aliasAddCommand,
+  aliasEditPlan,
   aliasEditorRows,
+  aliasEditorTabLabelKey,
   aliasNameErrorKey,
   aliasRemoveCommand,
   aliasTargetErrorKey,
@@ -67,6 +71,53 @@ test('alias validation mirrors the host shape, essential and conflict rules', ()
   assert.deepEqual(aliasEditorRows(null), []);
 });
 
+test('alias edit plans REMOVE then ADD, restores on failure and validates like an add', () => {
+  const current = { alias: 'QQ', command: 'FIT' };
+  const runtime = [current, { alias: 'WW', command: 'ZOOM' }];
+  const known = ['FIT', 'ZOOM', 'SAVE'];
+  const same = aliasEditPlan(current, { alias: 'QQ', target: 'FIT' }, runtime, [], known);
+  assert.equal(same.changed, false);
+  assert.deepEqual(same.lines, []);
+  assert.equal(same.errorKey, null);
+  assert.equal(same.nextAlias, 'QQ');
+
+  const targetOnly = aliasEditPlan(current, { alias: ' qq ', target: ' zoom ' }, runtime, [], known);
+  assert.equal(targetOnly.changed, true);
+  assert.deepEqual(targetOnly.lines, ['ALIASEDIT REMOVE QQ', 'ALIASEDIT ADD QQ ZOOM']);
+  assert.equal(targetOnly.lines[0].startsWith('ALIASEDIT REMOVE'), true);
+  assert.equal(targetOnly.lines[1].startsWith('ALIASEDIT ADD'), true);
+  assert.equal(targetOnly.restoreLine, 'ALIASEDIT ADD QQ FIT');
+  assert.equal(targetOnly.nextAlias, 'QQ');
+
+  const renamed = aliasEditPlan(current, { alias: 'zz', target: 'FIT' }, runtime, [], known);
+  assert.deepEqual(renamed.lines, ['ALIASEDIT REMOVE QQ', 'ALIASEDIT ADD ZZ FIT']);
+  assert.equal(renamed.restoreLine, 'ALIASEDIT ADD QQ FIT');
+  assert.equal(renamed.nextAlias, 'ZZ');
+
+  const duplicate = aliasEditPlan(current, { alias: 'ww', target: 'FIT' }, runtime, [], known);
+  assert.deepEqual(duplicate.lines, []);
+  assert.equal(duplicate.errorKey, 'alias_editor.error.duplicate');
+  const shipped = aliasEditPlan(current, { alias: 'L', target: 'FIT' }, runtime, ['L', 'C'], known);
+  assert.equal(shipped.errorKey, 'alias_editor.error.shipped_conflict');
+  const essential = aliasEditPlan(current, { alias: 'OPEN', target: 'FIT' }, runtime, [], known);
+  assert.equal(essential.errorKey, 'alias_editor.error.alias_essential');
+  const unknown = aliasEditPlan(current, { alias: 'QQ', target: 'NOPE' }, runtime, [], known);
+  assert.equal(unknown.errorKey, 'alias_editor.error.unknown_target');
+  assert.equal(unknown.restoreLine, 'ALIASEDIT ADD QQ FIT');
+  const missingTarget = aliasEditPlan(current, { alias: 'QQ', target: '' }, runtime, [], known);
+  assert.equal(missingTarget.errorKey, 'alias_editor.error.target_required');
+});
+
+test('the Alias Editor exposes the official two tabs and Shell Commands placeholder fields', () => {
+  assert.deepEqual([...ALIAS_EDITOR_TABS], ['command_aliases', 'shell_commands']);
+  assert.equal(aliasEditorTabLabelKey('command_aliases'), 'alias_editor.tab.command_aliases');
+  assert.equal(aliasEditorTabLabelKey('shell_commands'), 'alias_editor.tab.shell_commands');
+  assert.deepEqual(ALIAS_EDITOR_SHELL_FIELDS.map(field => field.id), ['alias', 'command', 'prompt']);
+  assert.deepEqual(ALIAS_EDITOR_SHELL_FIELDS.map(field => field.labelKey), [
+    'alias_editor.shell.alias', 'alias_editor.shell.command', 'alias_editor.shell.prompt',
+  ]);
+});
+
 test('runtimeAliases status parses strictly and is optional for older hosts', () => {
   const status = parseCadStatus({ ...baseStatus, runtimeAliases: [row] });
   assert.equal(runtimeAliasesOf(status).length, 1);
@@ -88,6 +139,29 @@ test('the Alias Editor mounts through the shared chrome surface and keys exist',
   assert.ok(dialog.includes('aliasEditorRows(shell.status)'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
   assert.ok(dialog.includes("import './alias-editor.css'"));
+  assert.ok(dialog.includes('ALIAS_EDITOR_TABS'));
+  assert.ok(dialog.includes('role="tablist"'));
+  assert.ok(dialog.includes('role="tabpanel"'));
+  assert.ok(dialog.includes('ALIAS_EDITOR_SHELL_FIELDS'));
+  assert.ok(dialog.includes("t('alias_editor.shell_pending')"));
+  assert.ok(dialog.includes('data-pending="true"'));
+  assert.ok(dialog.includes('aliasEditPlan('));
+  assert.ok(dialog.includes('plan.lines[0]'));
+  assert.ok(dialog.includes('plan.lines[1]'));
+  assert.ok(dialog.includes('plan.restoreLine'));
+  assert.ok(dialog.includes('alias_editor.error.edit_rolled_back'));
+  assert.ok(dialog.includes('alias_editor.error.edit_partial'));
+  assert.ok(dialog.includes("t('alias_editor.edit')"));
+  assert.ok(dialog.includes("t('alias_editor.edit_submit')"));
+  assert.ok(dialog.includes("t('alias_editor.edit_form_title'"));
+  assert.ok(dialog.includes("t('alias_editor.edit_confirm'"));
+  assert.ok(dialog.includes('confirmChanges'));
+  assert.ok(dialog.includes("t('alias_editor.confirm_changes')"));
+  assert.ok(dialog.includes("t('alias_editor.note_immediate')"));
+  assert.ok(dialog.includes("t('dialog.options.ok')"));
+  assert.ok(dialog.includes("t('dialog.options.apply')"));
+  assert.ok(dialog.includes("t('dialog.options.close')"));
+  assert.ok(dialog.includes("t('dialog.options.help')"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
   const surfaces = await readModule('chrome/surfaces.ts');
   assert.ok(surfaces.includes('readonly aliasEditor: boolean'));
@@ -101,6 +175,16 @@ test('the Alias Editor mounts through the shared chrome surface and keys exist',
   assert.ok(selectors.includes("case 'aliasEditor': openAliasEditor(); break;"));
   for (const catalog of [zh, en]) {
     for (const key of ['alias_editor.title', 'alias_editor.hint', 'alias_editor.no_document',
+      'alias_editor.tabs_label', 'alias_editor.tab.command_aliases',
+      'alias_editor.tab.shell_commands', 'alias_editor.shell.alias',
+      'alias_editor.shell.command', 'alias_editor.shell.prompt',
+      'alias_editor.shell_pending', 'alias_editor.not_modelled', 'alias_editor.edit',
+      'alias_editor.edit_form_title', 'alias_editor.edit_submit',
+      'alias_editor.edit_confirm', 'alias_editor.edit_confirm_action',
+      'alias_editor.confirm_changes', 'alias_editor.note_immediate',
+      'alias_editor.note_edit', 'alias_editor.error.no_changes',
+      'alias_editor.error.edit_missing', 'alias_editor.error.edit_rolled_back',
+      'alias_editor.error.edit_partial',
       'alias_editor.runtime', 'alias_editor.empty', 'alias_editor.new', 'alias_editor.remove',
       'alias_editor.delete_confirm', 'alias_editor.form_title', 'alias_editor.alias',
       'alias_editor.target', 'alias_editor.add', 'alias_editor.selected_section',

@@ -6,14 +6,20 @@
 // modes/bits are shown as unsupported and never silently rewritten. Header
 // writes are not undoable; PDMODE 0 dot is drawn by the line-only overlay as a
 // small plus approximation.
+//
+// Official 2024 layout: a 4-row x 5-column icon grid of the 20 point displays
+// (rows: no surround, circle, square, circle+square; columns: dot, none, plus,
+// cross, vertical tick), Point Size with its `%` suffix in relative mode, the
+// Set Size Relative to Screen / Set Size in Absolute Units radios, and
+// OK / Cancel / Help. The grid maps one-to-one onto the existing PDMODE bits.
+// The Default (PDSIZE 0) radio, the PDMODE/PDSIZE readout and the boundary note
+// are host extensions and say so; Help is disabled with a pending reason.
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
-  POINT_BASE_STYLES,
-  POINT_SURROUNDS,
   decodePointMode,
   draftPointMode,
   draftPointSize,
@@ -24,7 +30,8 @@ import {
   pointStyleDraftErrorKey,
   pointStyleState,
 } from '../cad/point-style.ts';
-import type { PointBaseKey, PointStyleDraft, PointSurroundKey } from '../cad/point-style.ts';
+import type { PointBaseKey, PointSizeMode, PointStyleDraft, PointSurroundKey } from '../cad/point-style.ts';
+import { POINT_STYLE_GRID, pointGridCellFor } from '../cad/point-style-grid.ts';
 import './point-style.css';
 
 export interface PointStyleDialogProps {
@@ -38,7 +45,6 @@ function reasonText(error: unknown): string {
 function Glyph({ base, surround }: { readonly base: PointBaseKey | null; readonly surround: PointSurroundKey }) {
   const showCircle = surround === 'circle' || surround === 'both';
   const showSquare = surround === 'square' || surround === 'both';
-  const baseKey = base ?? 'none';
   return (
     <svg viewBox="0 0 64 64" className="point-style__svg" aria-hidden="true">
       {showSquare ? (
@@ -47,20 +53,23 @@ function Glyph({ base, surround }: { readonly base: PointBaseKey | null; readonl
       {showCircle ? (
         <circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" strokeWidth="1.6" />
       ) : null}
-      {baseKey === 'dot' || baseKey === 'plus' ? (
+      {base === 'dot' ? (
+        <circle cx="32" cy="32" r="3.2" fill="currentColor" />
+      ) : null}
+      {base === 'plus' ? (
         <>
           <line x1="20" y1="32" x2="44" y2="32" stroke="currentColor" strokeWidth="1.8" />
           <line x1="32" y1="20" x2="32" y2="44" stroke="currentColor" strokeWidth="1.8" />
         </>
       ) : null}
-      {baseKey === 'cross' ? (
+      {base === 'cross' ? (
         <>
           <line x1="21" y1="21" x2="43" y2="43" stroke="currentColor" strokeWidth="1.8" />
           <line x1="43" y1="21" x2="21" y2="43" stroke="currentColor" strokeWidth="1.8" />
         </>
       ) : null}
-      {baseKey === 'tick' ? (
-        <line x1="32" y1="20" x2="32" y2="44" stroke="currentColor" strokeWidth="1.8" />
+      {base === 'tick' ? (
+        <line x1="32" y1="18" x2="32" y2="46" stroke="currentColor" strokeWidth="1.8" />
       ) : null}
     </svg>
   );
@@ -80,6 +89,9 @@ export function PointStyleDialog({ onClose }: PointStyleDialogProps) {
   const changed = state !== null && activeDraft !== null
     && pointStyleDraftChanged(state, activeDraft);
   const command = activeDraft ? pointStyleCommand(activeDraft) : null;
+  const selectedCell = activeDraft
+    ? pointGridCellFor(activeDraft.base, activeDraft.surround)
+    : null;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -96,6 +108,10 @@ export function PointStyleDialog({ onClose }: PointStyleDialogProps) {
     if (!state) return;
     setDraft(previous => ({ ...(previous ?? pointStyleDraft(state)), ...next }));
     setError(null);
+  }
+
+  function setSizeMode(sizeMode: PointSizeMode) {
+    patch({ sizeMode });
   }
 
   async function apply(event: React.FormEvent<HTMLFormElement>) {
@@ -139,67 +155,40 @@ export function PointStyleDialog({ onClose }: PointStyleDialogProps) {
           ) : state === null || activeDraft === null || decoded === null ? (
             <p className="point-style__notice" role="status">{t('point_style.no_style')}</p>
           ) : (
-            <form className="point-style__form" onSubmit={event => { void apply(event); }}>
+            <form id="point-style-form" className="point-style__form" onSubmit={event => { void apply(event); }}>
               <div className="point-style__layout">
                 <div className="point-style__left">
-                  <section className="point-style__card">
-                    <h3 className="point-style__section">{t('point_style.base_section')}</h3>
-                    <div className="point-style__tiles" role="group" aria-label={t('point_style.base_section')}>
-                      {POINT_BASE_STYLES.map(style => (
+                  <div className="point-style__grid" role="group" aria-label={t('point_style.grid_section')}>
+                    {POINT_STYLE_GRID.map(cell => {
+                      const selected = selectedCell?.key === cell.key;
+                      return (
                         <button
-                          key={style.key}
+                          key={cell.key}
                           type="button"
-                          className={['point-style__tile', activeDraft.base === style.key ? 'is-selected' : ''].filter(Boolean).join(' ')}
-                          data-point-base={style.key}
-                          aria-pressed={activeDraft.base === style.key}
+                          className={['point-style__cell', selected ? 'is-selected' : ''].filter(Boolean).join(' ')}
+                          data-point-mode={cell.mode}
+                          data-point-base={cell.base}
+                          data-point-surround={cell.surround}
+                          aria-pressed={selected}
+                          aria-label={t('point_style.grid_label', {
+                            base: t(`point_style.base.${cell.base}`),
+                            surround: t(`point_style.surround.${cell.surround}`),
+                          })}
                           disabled={disabled}
-                          onClick={() => patch({ base: style.key })}
+                          onClick={() => patch({ base: cell.base, surround: cell.surround })}
                         >
-                          <Glyph base={style.key} surround="none" />
-                          <span>{t(`point_style.base.${style.key}`)}</span>
+                          <Glyph base={cell.base} surround={cell.surround} />
                         </button>
-                      ))}
-                    </div>
-                  </section>
-                  <section className="point-style__card">
-                    <h3 className="point-style__section">{t('point_style.surround_section')}</h3>
-                    <div className="point-style__tiles" role="group" aria-label={t('point_style.surround_section')}>
-                      {POINT_SURROUNDS.map(style => (
-                        <button
-                          key={style.key}
-                          type="button"
-                          className={['point-style__tile', activeDraft.surround === style.key ? 'is-selected' : ''].filter(Boolean).join(' ')}
-                          data-point-surround={style.key}
-                          aria-pressed={activeDraft.surround === style.key}
-                          disabled={disabled}
-                          onClick={() => patch({ surround: style.key })}
-                        >
-                          <Glyph base="plus" surround={style.key} />
-                          <span>{t(`point_style.surround.${style.key}`)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
+                      );
+                    })}
+                  </div>
                   <section className="point-style__card">
                     <h3 className="point-style__section">{t('point_style.size_section')}</h3>
-                    <label className="point-style__field">
-                      <span>{t('point_style.size_mode')}</span>
-                      <select
-                        id="point-size-mode"
-                        value={activeDraft.sizeMode}
-                        disabled={disabled}
-                        onChange={event => patch({ sizeMode: event.target.value as PointStyleDraft['sizeMode'] })}
-                      >
-                        <option value="default">{t('point_style.size_mode.default')}</option>
-                        <option value="relative">{t('point_style.size_mode.relative')}</option>
-                        <option value="absolute">{t('point_style.size_mode.absolute')}</option>
-                      </select>
-                    </label>
-                    {activeDraft.sizeMode !== 'default' ? (
-                      <label className="point-style__field">
-                        <span>{t(activeDraft.sizeMode === 'relative'
-                          ? 'point_style.size_relative'
-                          : 'point_style.size_absolute')}</span>
+                    <div className="point-style__size-row">
+                      <label className="point-style__size-label" htmlFor="point-size-value">
+                        {t('point_style.point_size')}
+                      </label>
+                      <span className="point-style__size-field">
                         <input
                           id="point-size-value"
                           type="text"
@@ -207,16 +196,62 @@ export function PointStyleDialog({ onClose }: PointStyleDialogProps) {
                           value={activeDraft.sizeInput}
                           autoComplete="off"
                           spellCheck={false}
-                          disabled={disabled}
+                          disabled={disabled || activeDraft.sizeMode === 'default'}
+                          aria-describedby="point-style-size-default-note"
                           onChange={event => patch({ sizeInput: event.target.value })}
                         />
+                        {activeDraft.sizeMode === 'relative' ? (
+                          <span className="point-style__unit">%</span>
+                        ) : null}
+                      </span>
+                    </div>
+                    <fieldset className="point-style__modes">
+                      <legend>{t('point_style.size_mode')}</legend>
+                      <label className="point-style__radio">
+                        <input
+                          type="radio"
+                          name="point-size-mode"
+                          value="relative"
+                          checked={activeDraft.sizeMode === 'relative'}
+                          disabled={disabled}
+                          onChange={() => setSizeMode('relative')}
+                        />
+                        <span>{t('point_style.size_relative_radio')}</span>
                       </label>
-                    ) : null}
+                      <label className="point-style__radio">
+                        <input
+                          type="radio"
+                          name="point-size-mode"
+                          value="absolute"
+                          checked={activeDraft.sizeMode === 'absolute'}
+                          disabled={disabled}
+                          onChange={() => setSizeMode('absolute')}
+                        />
+                        <span>{t('point_style.size_absolute_radio')}</span>
+                      </label>
+                      <label className="point-style__radio">
+                        <input
+                          type="radio"
+                          name="point-size-mode"
+                          value="default"
+                          checked={activeDraft.sizeMode === 'default'}
+                          disabled={disabled}
+                          onChange={() => setSizeMode('default')}
+                        />
+                        <span>{t('point_style.size_default_radio')}</span>
+                      </label>
+                    </fieldset>
+                    <p id="point-style-size-default-note" className="point-style__note">
+                      {t('point_style.size_default_note')}
+                    </p>
                   </section>
                 </div>
                 <div className="point-style__right">
                   <section className="point-style__card">
-                    <h3 className="point-style__section">{t('point_style.preview_section')}</h3>
+                    <h3 className="point-style__section">
+                      {t('point_style.preview_section')}
+                      <span className="point-style__badge">{t('point_style.extension_badge')}</span>
+                    </h3>
                     <div className="point-style__preview">
                       <Glyph base={activeDraft.base} surround={activeDraft.surround} />
                     </div>
@@ -235,7 +270,10 @@ export function PointStyleDialog({ onClose }: PointStyleDialogProps) {
                     ) : null}
                   </section>
                   <section className="point-style__card">
-                    <h3 className="point-style__section">{t('point_style.boundary_section')}</h3>
+                    <h3 className="point-style__section">
+                      {t('point_style.boundary_section')}
+                      <span className="point-style__badge">{t('point_style.extension_badge')}</span>
+                    </h3>
                     <p className="point-style__note">{t('point_style.boundary_note')}</p>
                   </section>
                 </div>
@@ -244,31 +282,40 @@ export function PointStyleDialog({ onClose }: PointStyleDialogProps) {
                 <p className="point-style__error" role="alert">{t(errorKey)}</p>
               ) : null}
               {error !== null ? <p className="point-style__error" role="alert">{error}</p> : null}
-              <div className="point-style__actions">
-                <Button
-                  size="xs"
-                  disabled={disabled || draft === null}
-                  onClick={() => { setDraft(null); setError(null); }}
-                >
-                  {t('point_style.reset')}
-                </Button>
-                <Button
-                  type="submit"
-                  variant="solid"
-                  size="xs"
-                  icon="check"
-                  iconSize={13}
-                  disabled={disabled || !changed || errorKey !== null}
-                  aria-busy={busy || undefined}
-                >
-                  {t('point_style.apply')}
-                </Button>
-              </div>
             </form>
           )}
         </div>
         <footer className="point-style__footer">
-          <Button onClick={onClose}>{t('dialog.options.close')}</Button>
+          <Button
+            type="button"
+            size="xs"
+            disabled={disabled || draft === null}
+            onClick={() => { setDraft(null); setError(null); }}
+          >
+            {t('point_style.reset')}
+          </Button>
+          <span className="point-style__spacer" />
+          <Button
+            type="submit"
+            form="point-style-form"
+            variant="solid"
+            size="xs"
+            icon="check"
+            iconSize={13}
+            disabled={disabled || !changed || errorKey !== null}
+            aria-busy={busy || undefined}
+          >
+            {t('dialog.options.ok')}
+          </Button>
+          <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+          <Button
+            type="button"
+            disabled
+            data-pending="true"
+            title={t('dialog.options.help_pending')}
+          >
+            {t('dialog.options.help')}
+          </Button>
         </footer>
       </section>
     </div>,

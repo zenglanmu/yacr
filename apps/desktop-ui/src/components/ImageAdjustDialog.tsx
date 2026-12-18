@@ -5,6 +5,15 @@
 // `IMAGEADJUST <brightness> <contrast> <fade> [MONO|COLOR>` / `IMAGEADJUST
 // RESET` grammar. The host remains the authority for selection, range and the
 // display transfer (which is a declared renderer approximation).
+//
+// Official 2024 layout: Brightness between Dark/Light, Contrast between
+// Low/High, Fade between Min/Max, an Image Preview column on the right, and
+// Reset / OK / Cancel / Help at the bottom. Image Preview is NOT MODELLED: the
+// host exposes no pixels/thumbnail channel, so the preview is a read-only
+// disabled placeholder with a pending reason (never a fake image). Monochrome
+// is a host extension, not an official control, and is labelled as such; it
+// still writes the real MONO/COLOR token. Help is disabled with a pending
+// reason.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -23,6 +32,22 @@ import './image-adjust.css';
 export interface ImageAdjustDialogProps {
   readonly onClose: () => void;
 }
+
+/** Official endpoint captions for each slider field. */
+const ENDPOINT_KEYS: Readonly<Record<ImageAdjustField, { readonly low: string; readonly high: string }>> = Object.freeze({
+  brightness: {
+    low: 'image_adjust.endpoint.brightness_low',
+    high: 'image_adjust.endpoint.brightness_high',
+  },
+  contrast: {
+    low: 'image_adjust.endpoint.contrast_low',
+    high: 'image_adjust.endpoint.contrast_high',
+  },
+  fade: {
+    low: 'image_adjust.endpoint.fade_low',
+    high: 'image_adjust.endpoint.fade_high',
+  },
+});
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
@@ -107,60 +132,86 @@ export function ImageAdjustDialog({ onClose }: ImageAdjustDialogProps) {
               <p className="image-adjust__notice" role="status">{t('image_adjust.no_selection')}</p>
             ) : (
               <>
-                <div className="image-adjust__target">
-                  <Icon name="image" size={18} />
-                  <div className="image-adjust__target-text">
-                    <strong title={target.file ?? undefined}>{target.file ?? t('classicimage.fileNone')}</strong>
-                    <span>{t('classicimage.pixels', { width: target.pixels[0], height: target.pixels[1] })}</span>
-                  </div>
-                </div>
-                <div className="image-adjust__fields">
-                  {IMAGE_ADJUST_FIELDS.map((field, index) => (
-                    <div className="image-adjust__row" key={field}>
-                      <label className="image-adjust__label" htmlFor={`image-adjust-${field}`}>
-                        {t(imageAdjustFieldKey(field))}
-                      </label>
-                      <input
-                        ref={index === 0 ? firstRef : undefined}
-                        id={`image-adjust-${field}`}
-                        className="image-adjust__slider"
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={values[field]}
-                        disabled={disabled}
-                        aria-label={t(imageAdjustFieldKey(field))}
-                        onChange={event => updateField(field, event.target.value)}
-                      />
-                      <input
-                        className="image-adjust__number"
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={values[field]}
-                        disabled={disabled}
-                        aria-label={`${t(imageAdjustFieldKey(field))} (%)`}
-                        onChange={event => updateField(field, event.target.value)}
-                      />
-                      <span className="image-adjust__unit">%</span>
+                <div className="image-adjust__layout">
+                  <div className="image-adjust__left">
+                    <div className="image-adjust__target">
+                      <Icon name="image" size={18} />
+                      <div className="image-adjust__target-text">
+                        <strong title={target.file ?? undefined}>{target.file ?? t('classicimage.fileNone')}</strong>
+                        <span>{t('classicimage.pixels', { width: target.pixels[0], height: target.pixels[1] })}</span>
+                      </div>
                     </div>
-                  ))}
+                    <div className="image-adjust__fields">
+                      {IMAGE_ADJUST_FIELDS.map((field, index) => {
+                        const endpoints = ENDPOINT_KEYS[field];
+                        return (
+                          <div className="image-adjust__row" key={field}>
+                            <label className="image-adjust__label" htmlFor={`image-adjust-${field}`}>
+                              {t(imageAdjustFieldKey(field))}
+                            </label>
+                            <span className="image-adjust__endpoint">{t(endpoints.low)}</span>
+                            <input
+                              ref={index === 0 ? firstRef : undefined}
+                              id={`image-adjust-${field}`}
+                              className="image-adjust__slider"
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={1}
+                              value={values[field]}
+                              disabled={disabled}
+                              aria-label={t(imageAdjustFieldKey(field))}
+                              onChange={event => updateField(field, event.target.value)}
+                            />
+                            <span className="image-adjust__endpoint">{t(endpoints.high)}</span>
+                            <input
+                              className="image-adjust__number"
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={1}
+                              value={values[field]}
+                              disabled={disabled}
+                              aria-label={`${t(imageAdjustFieldKey(field))} (%)`}
+                              onChange={event => updateField(field, event.target.value)}
+                            />
+                            <span className="image-adjust__unit">%</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <label className="image-adjust__check">
+                      <input
+                        type="checkbox"
+                        checked={values.monochrome}
+                        disabled={disabled}
+                        onChange={event => {
+                          setDraft({ ...values, monochrome: event.target.checked });
+                          setError(null);
+                        }}
+                      />
+                      <span>{t('image_adjust.monochrome')}</span>
+                      <span className="image-adjust__badge">{t('image_adjust.extension_badge')}</span>
+                    </label>
+                    <p className="image-adjust__extension-note">{t('image_adjust.monochrome_extension')}</p>
+                    <p className="image-adjust__approx">{t('image_adjust.approx')}</p>
+                  </div>
+                  <aside
+                    className="image-adjust__preview"
+                    data-pending="true"
+                    aria-disabled="true"
+                    aria-label={t('image_adjust.preview_title')}
+                  >
+                    <h3 className="image-adjust__preview-title">{t('image_adjust.preview_title')}</h3>
+                    <div className="image-adjust__preview-box">
+                      <Icon name="image" size={28} />
+                      <span>{t('image_adjust.preview_placeholder')}</span>
+                    </div>
+                    <p className="image-adjust__pending" data-pending="true">
+                      {t('image_adjust.preview_pending')}
+                    </p>
+                  </aside>
                 </div>
-                <label className="image-adjust__check">
-                  <input
-                    type="checkbox"
-                    checked={values.monochrome}
-                    disabled={disabled}
-                    onChange={event => {
-                      setDraft({ ...values, monochrome: event.target.checked });
-                      setError(null);
-                    }}
-                  />
-                  <span>{t('image_adjust.monochrome')}</span>
-                </label>
-                <p className="image-adjust__approx">{t('image_adjust.approx')}</p>
               </>
             )}
             {error !== null ? <p className="image-adjust__error" role="alert">{error}</p> : null}
@@ -170,7 +221,6 @@ export function ImageAdjustDialog({ onClose }: ImageAdjustDialogProps) {
               {t('image_adjust.reset')}
             </Button>
             <span className="image-adjust__spacer" />
-            <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
             <Button
               type="submit"
               variant="solid"
@@ -180,6 +230,15 @@ export function ImageAdjustDialog({ onClose }: ImageAdjustDialogProps) {
               aria-busy={busy || undefined}
             >
               {t('dialog.options.ok')}
+            </Button>
+            <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+            <Button
+              type="button"
+              disabled
+              data-pending="true"
+              title={t('dialog.options.help_pending')}
+            >
+              {t('dialog.options.help')}
             </Button>
           </footer>
         </form>

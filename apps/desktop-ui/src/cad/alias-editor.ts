@@ -85,3 +85,102 @@ export function aliasRemoveCommand(rawAlias: unknown): string | null {
   if (aliasShapeErrorKey(rawAlias) !== null) return null;
   return `ALIASEDIT REMOVE ${String(rawAlias ?? '').trim().toUpperCase()}`;
 }
+
+/**
+ * The official Alias Editor tabs. `command_aliases` is the real runtime alias
+ * table; `shell_commands` (DOS/Shell alias + command + prompt) has no host
+ * model and stays a disabled placeholder.
+ */
+export type AliasEditorTab = 'command_aliases' | 'shell_commands';
+
+export const ALIAS_EDITOR_TABS: readonly AliasEditorTab[] = Object.freeze([
+  'command_aliases', 'shell_commands',
+]);
+
+/** Catalog key for one Alias Editor tab label. */
+export function aliasEditorTabLabelKey(tab: AliasEditorTab): string {
+  return `alias_editor.tab.${tab}`;
+}
+
+/**
+ * The official Shell Commands tab fields (DOS alias + command + prompt). The
+ * host has no DOS/Shell alias model, so the dialog renders these labels as
+ * disabled `Not modelled` placeholders.
+ */
+export const ALIAS_EDITOR_SHELL_FIELDS: readonly { readonly id: string; readonly labelKey: string }[] = Object.freeze([
+  Object.freeze({ id: 'alias', labelKey: 'alias_editor.shell.alias' }),
+  Object.freeze({ id: 'command', labelKey: 'alias_editor.shell.command' }),
+  Object.freeze({ id: 'prompt', labelKey: 'alias_editor.shell.prompt' }),
+]);
+
+export interface AliasEditDraft {
+  readonly alias: string;
+  readonly target: string;
+}
+
+export interface AliasEditPlan {
+  /** True when the draft differs from the selected row (or is invalid). */
+  readonly changed: boolean;
+  /** Ordered real host commands: REMOVE the old row, then ADD the new one. */
+  readonly lines: readonly string[];
+  /** Local validation key, or `null` when the edit can run. */
+  readonly errorKey: string | null;
+  /** Command that restores the old row if the ADD after REMOVE fails. */
+  readonly restoreLine: string | null;
+  /** The alias the host will hold after a successful edit. */
+  readonly nextAlias: string;
+}
+
+/**
+ * Plan one Edit submission.
+ *
+ * The host has no rename/patch form: `ALIASEDIT` accepts `ADD <alias> <target>`
+ * and `REMOVE <alias>` (plus `LIST`) and persists each command atomically. An
+ * edit is therefore always **REMOVE the old alias, then ADD the new
+ * alias/target**, in that order: removing first frees the name when the alias
+ * is unchanged or renamed, and adding first would be refused as a duplicate.
+ * `restoreLine` re-adds the old row if the ADD step fails after the REMOVE
+ * already committed. Validation excludes the edited row from the duplicate
+ * check (keeping its own name is not a duplicate) while the host remains the
+ * final authority.
+ */
+export function aliasEditPlan(
+  current: CadRuntimeAlias,
+  draft: AliasEditDraft,
+  runtimeRows: readonly CadRuntimeAlias[] = [],
+  shippedAliases: readonly string[] = [],
+  knownTargets: readonly string[] = [],
+): AliasEditPlan {
+  const oldAlias = String(current?.alias ?? '').trim();
+  const oldTarget = String(current?.command ?? '').trim();
+  const nextAlias = String(draft?.alias ?? '').trim().toUpperCase();
+  const nextTarget = String(draft?.target ?? '').trim().toUpperCase();
+  const restoreLine = aliasAddCommand(oldAlias, oldTarget);
+  if (nextAlias === oldAlias.toUpperCase() && nextTarget === oldTarget.toUpperCase()) {
+    return { changed: false, lines: [], errorKey: null, restoreLine, nextAlias };
+  }
+  const others = (Array.isArray(runtimeRows) ? runtimeRows : [])
+    .filter(row => String(row?.alias ?? '').trim().toUpperCase() !== oldAlias.toUpperCase());
+  const nameError = aliasNameErrorKey(draft?.alias, others, shippedAliases);
+  if (nameError !== null) {
+    return { changed: true, lines: [], errorKey: nameError, restoreLine, nextAlias };
+  }
+  const targetError = aliasTargetErrorKey(draft?.target, knownTargets);
+  if (targetError !== null) {
+    return { changed: true, lines: [], errorKey: targetError, restoreLine, nextAlias };
+  }
+  const removeLine = aliasRemoveCommand(oldAlias);
+  const addLine = aliasAddCommand(draft?.alias, draft?.target);
+  if (removeLine === null || addLine === null) {
+    return {
+      changed: true,
+      lines: [],
+      errorKey: removeLine === null
+        ? 'alias_editor.error.alias_invalid'
+        : 'alias_editor.error.target_invalid',
+      restoreLine,
+      nextAlias,
+    };
+  }
+  return { changed: true, lines: [removeLine, addLine], errorKey: null, restoreLine, nextAlias };
+}

@@ -23,6 +23,7 @@ import {
   scaleToken,
   scaleTypedEditable,
 } from '../src/cad/scale-list.ts';
+import { scaleStatusLine } from '../src/cad/scale-list-status.ts';
 
 setCommandCatalog([...HOST_NAMES]);
 
@@ -171,6 +172,79 @@ test('the Scale List dialog mounts through the shared chrome surface and keys ex
       'scale_list.error.ratio_required', 'scale_list.error.ratio_number',
       'scale_list.error.ratio_positive', 'scale_list.error.failed',
       'draw.kind.scalelistedit.hint', 'draw.kind.dashscalelistedit.hint']) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+});
+
+test('the scale status line derives the official paper/drawing sentence from the stored row', () => {
+  assert.deepEqual(scaleStatusLine({ paperUnits: 1, drawingUnits: 2 }), {
+    key: 'scale_list.status_line_single', paper: '1', drawing: '2',
+  });
+  assert.deepEqual(scaleStatusLine({ paperUnits: 2, drawingUnits: 1 }), {
+    key: 'scale_list.status_line_plural', paper: '2', drawing: '1',
+  });
+  assert.deepEqual(scaleStatusLine({ paperUnits: 0.5, drawingUnits: 2.5 }), {
+    key: 'scale_list.status_line_plural', paper: '0.5', drawing: '2.5',
+  });
+  assert.deepEqual(scaleStatusLine({ paperUnits: 1.0000001, drawingUnits: 100 }), {
+    key: 'scale_list.status_line_single', paper: '1', drawing: '100',
+  });
+});
+
+test('the Scale List dialog shows the status line, official actions and Add/Edit subdialogs', async () => {
+  const dialog = await readModule('components/ScaleListDialog.tsx');
+  assert.ok(dialog.includes('scaleStatusLine(selectedRow)'));
+  assert.ok(dialog.includes("t('scale_list.status_line_single'"));
+  assert.ok(dialog.includes("t('scale_list.status_line_plural'"));
+  assert.ok(dialog.includes("t('scale_list.status_none')"));
+  assert.ok(dialog.includes('data-testid="scale-list-status"'));
+  assert.ok(dialog.includes('await shell.submitCommand(line)'));
+  assert.ok(dialog.includes('scaleAddCommand('));
+  assert.ok(dialog.includes('scaleRenameCommand('));
+  assert.ok(dialog.includes('scaleDeleteCommand('));
+
+  const actionsStart = dialog.indexOf('className="scale-list__actions"');
+  const actionsEnd = dialog.indexOf('scale-list__pending-note', actionsStart);
+  assert.ok(actionsStart >= 0 && actionsEnd > actionsStart);
+  const actionsBlock = dialog.slice(actionsStart, actionsEnd);
+  const buttonOrder = [
+    'scale_list.add', 'scale_list.edit', 'scale_list.move_up',
+    'scale_list.move_down', 'scale_list.delete', 'scale_list.reset',
+  ];
+  const indexes = buttonOrder.map(key => actionsBlock.indexOf(key));
+  assert.ok(indexes.every(index => index >= 0), 'official action labels present');
+  assert.deepEqual([...indexes].sort((left, right) => left - right), indexes, 'official action order');
+  assert.ok((actionsBlock.match(/data-pending="true"/g) ?? []).length >= 3,
+    'Move Up, Move Down and Reset carry data-pending');
+
+  assert.ok(dialog.includes("t('scale_list.add_dialog_title')"));
+  assert.ok(dialog.includes("t('scale_list.edit_title')"));
+  assert.ok(dialog.includes("t('scale_list.group_scale_name')"));
+  assert.ok(dialog.includes("t('scale_list.name_label')"));
+  assert.ok(dialog.includes("t('scale_list.group_scale_properties')"));
+  assert.ok(dialog.includes("t('scale_list.paper_label')"));
+  assert.ok(dialog.includes("t('scale_list.drawing_label')"));
+  assert.ok(dialog.includes("t('scale_list.ratio_edit_pending')"));
+  assert.ok(dialog.includes("t('scale_list.pending_title')"));
+  assert.ok(dialog.includes("t('dialog.options.ok')"));
+  assert.ok(dialog.includes("t('dialog.options.cancel')"));
+  assert.ok(dialog.includes("t('dialog.options.help')"));
+  assert.ok(dialog.includes("t('dialog.options.help_pending')"));
+  assert.ok((dialog.match(/data-pending="true"/g) ?? []).length >= 7);
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'scale_list.edit', 'scale_list.edit_title', 'scale_list.add_dialog_title',
+      'scale_list.group_scale_name', 'scale_list.name_label',
+      'scale_list.group_scale_properties', 'scale_list.paper_label',
+      'scale_list.drawing_label', 'scale_list.ratio_edit_pending',
+      'scale_list.status_line_single', 'scale_list.status_line_plural',
+      'scale_list.status_none', 'scale_list.move_up', 'scale_list.move_down',
+      'scale_list.reset', 'scale_list.pending_note', 'scale_list.pending_title',
+    ]) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }

@@ -76,6 +76,7 @@
 .layer-walk__tools {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
 }
 .layer-walk__search {
@@ -128,16 +129,41 @@
 }
 .layer-walk__row:last-child { border-bottom: 0; }
 .layer-walk__row.is-current { background: var(--chrome-2); }
+.layer-walk__row.is-selected { background: var(--field); }
 .layer-walk__check {
   display: inline-flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
-  min-width: 0;
   cursor: pointer;
 }
 .layer-walk__row.is-current .layer-walk__check { cursor: default; }
 .layer-walk__check input { accent-color: var(--accent); }
+.layer-walk__star {
+  flex: 0 0 9px;
+  width: 9px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.layer-walk__star.is-off { visibility: hidden; }
+.layer-walk__name-button {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.layer-walk__name-button:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--focus); }
+.layer-walk__name-button[aria-pressed="true"] .layer-walk__name { font-weight: 600; }
 .layer-walk__swatch {
   flex: 0 0 auto;
   width: 9px;
@@ -196,3 +222,57 @@
   border-top: 1px solid var(--line);
 }
 .layer-walk__spacer { flex: 1 1 auto; }
+.layer-walk__pending-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.layer-walk__pending-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.layer-walk__pending-input {
+  flex: 0 1 110px;
+  min-width: 70px;
+  height: 22px;
+  padding: 0 6px;
+  background: var(--field);
+  color: var(--text-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  opacity: .65;
+}
+.layer-walk__pending-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.layer-walk__restore-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: pointer;
+}
+.layer-walk__restore-exit input { accent-color: var(--accent); }
+/* The shared ContextMenu paints at z-index 50, so the Layer Walk shortcut menu
+   gets a wrapper stacking context above this modal's backdrop (z-index 60). The
+   wrapper itself lets pointer events through; only the menu receives them. */
+.layer-walk__menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  pointer-events: none;
+}
+.layer-walk__menu-layer .context-menu { pointer-events: auto; }

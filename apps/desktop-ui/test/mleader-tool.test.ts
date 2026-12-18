@@ -268,8 +268,10 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     .map(([, path]) => path.split('/').pop())
     .sort();
   assert.deepEqual(owners, [
-    // The Multileader Style Manager dialog and its style-table projection.
+    // The Multileader Style Manager dialog, its three-tab Modify body and its
+    // style-table/layout projections.
     'MultileaderStyleDialog.tsx',
+    'MultileaderStyleModifyDialog.tsx',
     // The Ribbon imports the contextual Multileader tab module.
     'Ribbon.tsx',
     // The argument grammars of the separate MLEDIT/MLEADER* commands.
@@ -283,7 +285,7 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     'command-text.ts',
     'contextual-mleader.ts',
     'gating-document-scoped.ts',
-    'icons.tsx', 'local-selectors.ts', 'mleader-style.ts', 'panel-items.ts',
+    'icons.tsx', 'local-selectors.ts', 'mleader-style-layout.ts', 'mleader-style.ts', 'panel-items.ts',
     // The BIM domain ribbon lists the generic MLEADER/QLEADER commands in its
     // annotation panel; it is a listing, not a leader-specific code path.
     'ribbon.ts', 'surfaces.ts',
