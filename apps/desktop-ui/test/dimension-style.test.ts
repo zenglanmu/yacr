@@ -540,6 +540,13 @@ test('manager, modify tabs and compare sources match the official layout contrac
   assert.ok(modify.includes("t('dim_style.ok')"));
   assert.ok(modify.includes("t('dim_style.reset')"));
   assert.ok(modify.includes("t('dim_style.pending_note'"));
+  // The unmodelled-field note renders its `{items}` slot item by item so a
+  // short label is never split across two lines (one unbreakable unit each).
+  assert.ok(modify.includes('dim-style__pending-note-item'), 'the pending list is itemised');
+  assert.ok(modify.includes("t('dim_style.pending_note', { items: '' })"),
+    'the sentence keeps the catalog key and passes an empty item slot');
+  assert.equal(modify.includes('pending.map(entry => t(entry.labelKey)).join'), false,
+    'no pre-joined string that the browser may break inside a label');
   assert.ok(modify.includes('onKeyDown={event => onTabKeyDown(event, index)}'));
   assert.ok(compare.includes('dimStyleCompareRows'));
   assert.ok(compare.includes('dimStyleCompareText'));
@@ -554,6 +561,9 @@ test('manager, modify tabs and compare sources match the official layout contrac
   assert.ok(css.includes('.dim-style--compare'));
   assert.ok(css.includes('.dim-style__tabs'));
   assert.ok(css.includes('.dim-style__pending'));
+  const pendingItem = css.slice(css.indexOf('.dim-style__pending-note-item'));
+  assert.ok(pendingItem.includes('white-space: nowrap'),
+    'each pending label stays whole on one line');
 });
 
 test('dimension style i18n covers official tabs, groups, pending fields and compare keys', () => {

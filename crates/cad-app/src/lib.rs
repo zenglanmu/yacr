@@ -21,6 +21,8 @@ use std::{collections::BTreeMap, sync::Arc};
 
 pub mod acad_info;
 pub mod api;
+/// The read-only block-attribute projection behind `cad_status.blockAttributes`.
+pub mod block_attribute_status;
 pub mod camera;
 pub mod view_placement;
 // The ordered import/export connector table (Phase 1: contract + registry only).

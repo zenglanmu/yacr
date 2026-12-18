@@ -194,6 +194,28 @@ fn classic_rows_are_projected_from_their_authorities() {
         status.blocks[1].base_point, None,
         "missing metadata invents no zero base point"
     );
+    // The block-attribute block is present with a document and honestly empty:
+    // this fixture declares no `ATTDEF`, so no block belongs in the manager and
+    // nothing is selected.
+    let block_attributes = status
+        .block_attributes
+        .as_ref()
+        .expect("a document reports the block-attribute read model");
+    assert!(block_attributes.blocks.is_empty());
+    assert!(block_attributes.selected_insert.is_none());
+    let wire = serde_json::to_value(&status).unwrap();
+    assert!(wire["blockAttributes"]["blocks"]
+        .as_array()
+        .expect("camelCase array")
+        .is_empty());
+    assert!(wire["blockAttributes"].get("selectedInsert").is_none());
+    // Without a document the key is omitted entirely (never an empty claim).
+    let document_less = unsupported_status(None);
+    assert!(document_less.block_attributes.is_none());
+    assert!(serde_json::to_value(&document_less)
+        .unwrap()
+        .get("blockAttributes")
+        .is_none());
 
     assert_eq!(status.groups.len(), 1);
     assert_eq!(status.groups[0].name, "Walls");

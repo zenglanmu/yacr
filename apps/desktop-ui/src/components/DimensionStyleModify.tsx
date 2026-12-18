@@ -417,7 +417,19 @@ export function DimensionStyleModify({
             ))}
             {pending.length > 0 ? (
               <p className="dim-style__pending-note" data-pending="true">
-                {t('dim_style.pending_note', { items: pending.map(entry => t(entry.labelKey)).join(', ') })}
+                {/* The sentence keeps its `{items}` slot (one catalog entry, both
+                    locales) but the list itself is rendered item by item: every
+                    label is an unbreakable unit, so a short label never leaves
+                    a lone character on the next line. */}
+                <span className="dim-style__pending-note-lead">
+                  {t('dim_style.pending_note', { items: '' })}
+                </span>
+                {pending.map((entry, index) => (
+                  <React.Fragment key={`${entry.id}-note`}>
+                    {index > 0 ? ', ' : null}
+                    <span className="dim-style__pending-note-item">{t(entry.labelKey)}</span>
+                  </React.Fragment>
+                ))}
               </p>
             ) : null}
             {plan.errorKey !== null ? (

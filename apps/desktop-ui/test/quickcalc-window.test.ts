@@ -41,12 +41,38 @@ const VIEWPORT = { width: 1280, height: 800 };
 test('the scientific card is one key column wider and taller than the basic one', () => {
   assert.equal(QUICKCALC_BASIC_WIDTH, 384);
   assert.equal(QUICKCALC_SCIENTIFIC_WIDTH, 473);
+  assert.equal(QUICKCALC_BASIC_HEIGHT, 470);
+  assert.equal(QUICKCALC_SCIENTIFIC_HEIGHT, 672);
   assert.ok(QUICKCALC_SCIENTIFIC_WIDTH > QUICKCALC_BASIC_WIDTH, 'the function strip needs its own column');
   assert.ok(QUICKCALC_SCIENTIFIC_HEIGHT > QUICKCALC_BASIC_HEIGHT, 'three function rows need height');
   assert.equal(quickCalcNominalWidth('basic'), QUICKCALC_BASIC_WIDTH);
   assert.equal(quickCalcNominalWidth('scientific'), QUICKCALC_SCIENTIFIC_WIDTH);
   assert.equal(quickCalcNominalHeight('basic'), QUICKCALC_BASIC_HEIGHT);
   assert.equal(quickCalcNominalHeight('scientific'), QUICKCALC_SCIENTIFIC_HEIGHT);
+});
+
+test('the scientific anchor covers both function strips above the keypad', () => {
+  // Measured in the real host: the scientific card is the basic card plus two
+  // grids and their two 9px gaps, i.e. 106 + 9 + 69 + 9 = 193px of extra
+  // content. The 552px anchor did not carry them, so the keypad's last rows
+  // (`. =`, `3 + ± 0` and part of the row above) ended up 117px below the
+  // body's visible bottom and only a scroll revealed them.
+  const strips = 106 + 9 + 69 + 9;
+  assert.ok(
+    QUICKCALC_SCIENTIFIC_HEIGHT - QUICKCALC_BASIC_HEIGHT >= strips,
+    'the scientific anchor leaves room for the function strips instead of scrolling the keypad',
+  );
+  // A 1011px-tall host DOM (the measured one) still places the taller card
+  // fully on-screen with the promised 16px gutter at the bottom.
+  const host = { width: 1920, height: 1011 };
+  const placement = defaultQuickCalcGeometry(
+    host,
+    quickCalcWidth('scientific', host.width),
+    quickCalcNominalHeight('scientific'),
+  );
+  assert.equal(placement.left + placement.width, host.width - QUICKCALC_EDGE_MARGIN);
+  assert.equal(placement.top + QUICKCALC_SCIENTIFIC_HEIGHT, host.height - QUICKCALC_EDGE_MARGIN);
+  assert.ok(placement.top > 0, 'the anchor still opens below the header row');
 });
 
 test('the clamp width follows min(nominal, 100vw - 16px)', () => {

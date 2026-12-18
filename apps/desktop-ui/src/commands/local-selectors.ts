@@ -63,6 +63,10 @@ import { isSystemVariablesDialogCommand, isSystemVariableMonitorDialogCommand } 
 import { isPointStyleDialogCommand } from '../cad/point-style.ts';
 import { isTableStyleDialogCommand } from '../cad/table-style.ts';
 import { isInsertTableDialogCommand } from '../cad/insert-table-dialog.ts';
+import {
+  isBattmanDialogCommand,
+  isEnhancedAttributeEditorDialogCommand,
+} from '../cad/block-attribute-dialog.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -152,6 +156,10 @@ export type LocalSelectorResult =
    * `TABLESTYLE`) keep reaching the router, so only the bare token lands here.
    */
   | { readonly kind: 'insertTable' }
+  /** Open the Block Attribute Manager dialog (bare `BATTMAN`). */
+  | { readonly kind: 'blockAttributeManager' }
+  /** Open the Enhanced Attribute Editor dialog (bare `EATTEDIT`). */
+  | { readonly kind: 'enhancedAttributeEditor' }
   /** Open the AutoCAD 2024-style Drafting Settings dialog (`DSETTINGS`). */
   | { readonly kind: 'draftingSettings' }
   | { readonly kind: 'quickProperties' }
@@ -301,6 +309,8 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isPointStyleDialogCommand(text)) return { kind: 'pointStyle' };
   if (isTableStyleDialogCommand(text)) return { kind: 'tableStyle' };
   if (isInsertTableDialogCommand(text)) return { kind: 'insertTable' };
+  if (isBattmanDialogCommand(text)) return { kind: 'blockAttributeManager' };
+  if (isEnhancedAttributeEditorDialogCommand(text)) return { kind: 'enhancedAttributeEditor' };
   if (isDSettingsCommand(text)) return { kind: 'draftingSettings' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
@@ -438,6 +448,10 @@ export interface LocalSelectorHost {
   readonly openTableStyleDialog: () => void;
   /** Open the Insert Table dialog (bare TABLE; every argument form stays the host's). */
   readonly openInsertTable: () => void;
+  /** Open the Block Attribute Manager dialog (bare `BATTMAN`). */
+  readonly openBlockAttributeManager: () => void;
+  /** Open the Enhanced Attribute Editor dialog (bare `EATTEDIT`). */
+  readonly openEnhancedAttributeEditor: () => void;
   /** Open the Drafting Settings dialog (bare DSETTINGS). */
   readonly openDraftingSettings: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
@@ -540,6 +554,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openPointStyleDialog,
     openTableStyleDialog,
     openInsertTable,
+    openBlockAttributeManager,
+    openEnhancedAttributeEditor,
     openDraftingSettings,
     openImageAdjust,
     openQuickProperties,
@@ -615,6 +631,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'pointStyle': openPointStyleDialog(); break;
       case 'tableStyle': openTableStyleDialog(); break;
       case 'insertTable': openInsertTable(); break;
+      case 'blockAttributeManager': openBlockAttributeManager(); break;
+      case 'enhancedAttributeEditor': openEnhancedAttributeEditor(); break;
       case 'draftingSettings': openDraftingSettings(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
@@ -710,6 +728,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openClassicXref,
     openClassicPanel,
     openDraftingSettings,
+    openBlockAttributeManager,
+    openEnhancedAttributeEditor,
     setQuickView,
     closeQuickView,
     refreshQuickView,

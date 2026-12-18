@@ -24,6 +24,7 @@ pub use super::pointcloud_attach_progress::CadPointCloudAttachProgress;
 pub use super::reference_status::CadReferenceStatus;
 pub use super::scene_load::CadSceneLoad;
 
+mod block_attributes;
 mod classic;
 mod document_properties;
 mod multiline_style_status;
@@ -32,6 +33,10 @@ mod style_status;
 mod tool;
 mod tool_params;
 mod units;
+pub use self::block_attributes::{
+    CadBlockAttributeBlockStatus, CadBlockAttributeDefinitionStatus, CadBlockAttributeFlags,
+    CadBlockAttributes, CadInsertAttributeValueStatus, CadSelectedInsertAttributesStatus,
+};
 pub use self::classic::{
     CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,
     CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,

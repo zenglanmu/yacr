@@ -4402,3 +4402,75 @@ UCS Orthographic：Depth/Relative to/右键 Reset·Depth/其余 UCS 图标设置
 测试印证（right），其余五个无逐条端到端宿主测试。多线样式持久化：DWG MLSTYLE 记录未实现；recovery 定时器端到端
 NOT RUN；status 投影 doc 注释仍写 session-only（无线行为影响，待后续清理）。视觉 QA 未做 r14 重拍（NOT RUN），
 仅 Chromium 盒模型 + 源码契约；科学模式 QuickCalc 未验证。
+
+## 86. 第八十三轮（2026-12-19）：块属性 GUI、Tool Palettes View Options、QuickCalc 科学模式、视觉续修、第二轮视觉 QA、第 9–11 轮调研
+
+- **官方参考（仓库外只读）**：NOTES-ROUND8 §4/§6；NOTES-ROUND9（722 行 + 34 图）；NOTES-ROUND10（858 行 + 23 图）；
+  NOTES-ROUND11（451 行 + 6 图 + 110 页）；r9/r10/r11 截图；docs/evidence 近轮截图。
+- **A. 块属性 GUI（Rust 投影 + TS 对话框；`block_attribute_status.rs` 250、`block_attributes.rs` 165、三个对话框 + css + 纯模型 + 测试）**：
+  - `cad_status.blockAttributes` 新可选投影（无文档省略）：`blocks[]`（块名/引用计数/当前空间计数/ATTDEF 行：tag/prompt/default/order/flags）
+    + `selectedInsert`（仅选中恰 1 个顶层 INSERT：entityId/block/属性值行+flags）。`prompt` 对 stale 值诚实为 null；无 ATTDEF 块不列入。
+  - `Block Attribute Manager`：`Block` 下拉真实块名、Tag/Prompt/Default/Modes 真实表、引用计数真实；`Sync` 真实 `ATTSYNC <block>`
+    （引号处理，无法表示时本地拒绝）；`Settings...` 打开配置壳；`选择块/上移/下移/编辑/删除/应用/帮助` pending（无写模型）。
+  - `Block Attribute Settings`：17 个列复选 + 全选/清除 + Emphasize duplicate tags + Apply changes… 全 disabled pending（ATTDISP 语义不同，不假映射）。
+  - `Enhanced Attribute Editor`：Attribute 页真实 Tag/Prompt/Value 列表，非常量行 `Value` 可编辑，`Apply`/`OK` 提交
+    `EATTEDIT <block> "<TAG>=<value>"`（语法依据 `parse_eattedit`；含引号/等号本地拒绝）；Text Options/Properties 全 pending。
+  - 裸 `BATTMAN`/`EATTEDIT` 经 local-selectors/surfaces 打开；带参命令不拦截。i18n 88 键。Rust 测试 cad-ui-core **1150**、
+    cad-app **4008**；tsc/全量前端 3082（本轮最终）通过。
+- **B. Tool Palettes View Options（`tool-palettes.ts` 397 + 3 对话框 + 面板改造 + css + 18 测试）**：
+  - 以 2024 截图为权威：`Image size` 三档 Small/Medium/Large（16/24/32px）真实改变图标；`View style` `Icon only`/`Icon with text`/
+    `List view` 真实（列表复用共享 BlockList）；`Apply to` Current/All Palettes（仅 1 palette，文案如实说明）；`OK` 应用关闭、`Cancel`
+    丢弃草稿；官方无 Apply/Help（未造假）。设置是会话内存，不写 localStorage/不持久化。
+  - 入口：面板头部 View Options 图标按钮 + `more` 菜单 + 面板右键菜单（View Options/Tool Properties/Flyout Options 真实；
+    Allow Docking/Auto-hide/Transparency/Sort By/Customize… pending）；Tool Properties 只读（Name 真实、Color/Linetype 真实当前值、
+    其余 —/pending）；Flyout Options 空态诚实说明。
+- **C. QuickCalc 科学模式（`quick-calc-window.ts` + 测试）**：真实 UI 点击科学按钮回读 `is-scientific`；实测 552 高时键盘底部溢出
+  −117px，修正 `QUICKCALC_SCIENTIFIC_HEIGHT` 552→672（box model 来源注释）；重拍后 dark/light 键盘余量 +3px、无 footer 重叠；
+  基础 470 未动。新截图 `r15-qa-quickcalc-scientific-{dark,light}.png`。
+- **D. 视觉续修（DraftingSettings css、DimensionStyleModify/css、TableStyleDialog/css + 测试）**：
+  - Drafting Settings 7 页签改 `nowrap` + overflow-x + 紧贴下边线；实测 zh 单行、7 页签 top/bottom 一致、下边线连续
+    （en 仍单行但要横向滚动，报告注明）。
+  - DimStyle `pending_note` 改为逐项 `nowrap` span（同 key 未改文案），末项「长度:」不再被折断。
+  - TABLESTYLE 首次真正拍到（需先 NEW→TABLE 3 3 30 8 0 0→SELECTALL）；预览行可见性子句拆 span 修复窄列断行；
+    新截图 `r14-qa-tablestyle-{dark,light}.png`、`r14-qa-tablestyle-modify-*`，无横向溢出。
+- **E. 第二轮视觉 QA（`options.css` + 测试）**：15 个面盒模型测量（zh/en）；唯一确定缺陷：Options 11 个页签在 en 需 765px 而卡片
+  718px、`Plugins` 被裁切——`.options-tabs { flex-wrap: wrap; }` 修复（en 10+1 两行，zh 仍单行；栏高 28→56）。其余候选为正常
+  滚动/设计省略号或校验时机问题（LayerFilterProperties 打开即红字，记录未改）。新截图 `r15-qa-options-*`。
+- **F. 第 9 轮调研（NOTES-ROUND9 722 行 + 34 图 + 57 页）**：Layer Properties Manager（无整窗图，完整控件/过滤器/列菜单/24 项右键）、
+  Layer States Manager（Edit/Select Layers 子对话框）、MTEXT（Richard 工具栏 32 控件、8 面板、Paragraph/Background Mask/Stack/Columns）、
+  Table Editor（7 面板 + Manage Cell Content）、Block Editor（21 控件条带）、Field/Hyperlink（全窗三态）、Plot Style Table Editor
+  （3 页签与官方文字矛盾已注明）、Page Setup 家族。P0 建议：LSM Update/Edit、Table Rows/Columns/Merge、Manage Cell Content、Page Setup 命名设置。
+- **G. 第 10 轮调研（NOTES-ROUND10 858 行 + 23 图 + 30 页）**：Hatch and Gradient 全字段（含 Hatch Pattern Palette 2024 截图实际存在、
+  Hatch Creation 功能区 6 面板 37 控件、Hatch Edit、`-HATCH` 分支）、Options 全 10 页签（修正旧前提：无 Aids/Online；补 22 漏项）、
+  Plot/Purge 原文补齐。P0 建议：Hatch Creation 面板扩参数、Options Files/Profiles/Display 按钮、Plot PDF Options 入口。
+- **H. 第 11 轮调研（NOTES-ROUND11 451 行 + 6 图 + 110 页）**：命令的 2024 ribbon/菜单入口原文 18 条（BATTMAN/UCSMAN/PLOT/PURGE/
+  QUICKCALC/STYLE/TABLESTYLE 等）；发现差距主形态是“命令能开框但 ribbon/状态栏无按钮”；另记录 QUICKCALC 现挂 View▸Interface
+  （官方 Home▸Utilities）、ATTDISP 在 View▸Display 无官方证据、DDPTYPE 字面量缺失等。P0 建议：UCSMAN 入 View▸Coordinates、QUICKCALC 迁移、
+  STYLE 入 Annotate▸Text、MLEADERSTYLE 入 Leaders 下拉、DIMSTYLE 补 Home 入口、DDPTYPE 入 catalog。
+- **I. 实机读回**（docs/evidence 本地不提交）：`r15-battman-{dark,light}.png`、`r15-toolpalettes-options-{dark,light}.png`、
+  `r15-qa-quickcalc-scientific-*`、`r15-qa-options-*`、`r14-qa-{dstabs,dimstyle,tablestyle}*`。
+
+### 第八十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3082 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | **1150 passed / 1 ignored** |
+| `cargo test -p cad-app --lib --locked` | **4008 passed / 3 ignored** |
+| `cargo check --workspace --all-targets --locked` / clippy（改动 crate） | 通过 |
+| `cargo fmt --all -- --check` | 通过 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **7634 keys** / file-size **5835** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+| 聚焦读回 `r15-battman-{dark,light}`（`BATTMAN`，flange.dxf） | 标题 `块属性管理器`；Block 下拉 `Title`；属性表空（该文件 ATTDEF 不在块定义内，诚实空）；按钮 `选择块(禁)/同步/上移(禁)/下移(禁)/编辑...(禁)/删除(禁)/设置.../应用(禁)/确定/取消/帮助(禁)`；pending 7 |
+| 聚焦读回 `r15-toolpalettes-options-{dark,light}`（`TOOLPALETTES` → View Options） | 标题 `视图选项`；字段 `图像大小/视图样式(仅图标/图标和文字/列表视图)/应用到`；按钮 `确定/取消` 可用 |
+| QuickCalc 科学模式读回 | 真实按钮切换 `is-scientific`；窗口 672 高、键盘余量 +3px、无 footer 重叠 |
+| Drafting Settings / DimStyle / TableStyle / Options 读回 | 7 页签单行连续；DimStyle 末项完整；TABLESTYLE 管理器 + 修改无横向溢出；en Options 页签 10+1 两行全部可见 |
+
+边界：许可 AutoCAD 截图仅作内部结构/措辞依据（仓库外，不进入 UI 文案）；逐像素 baseline 仍 **NOT RUN**；Wayland 原生/物理输入、
+其它载体运行时 **NOT VERIFIED**。块属性：仅支持“恰 1 个顶层 INSERT”的选择态；无名块同步/EATTEDIT 本地拒绝；Modes 不显示
+annotative（参考图例无字母）；Text Options/Properties 未投影；ATTDEF 对话框未做。Tool Palettes：设置仅会话内存；ALL palettes
+退化为单 palette；无 Tool Properties 编辑。QuickCalc：历史列表满时仍滚动；基础模式仍有 −6px（既有，未动）；跨平台字体度量未验证。
+视觉 QA：英文 Drafting Settings 页签需横向滚动；LayerFilterProperties 打开即红字（校验时机，未改）；窄窗口 <1024px 未实测；
+证据抓帧仍有合成抖动（见下轮任务）。调研产物均在仓库外只读。

@@ -289,6 +289,9 @@
   font-size: 10px;
   overflow-wrap: anywhere;
 }
+/* Row-visibility answers: each "label: value" clause is one unbreakable unit in
+   the narrow Modify column; the ` · ` separator is where the line breaks. */
+.table-style__summary-clause { white-space: nowrap; }
 .table-style__preview-note {
   margin: 0;
   color: var(--text-muted);

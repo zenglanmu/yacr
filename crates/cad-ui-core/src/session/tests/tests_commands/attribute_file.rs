@@ -596,3 +596,70 @@ fn attout_and_attin_are_admitted_argument_selectors() {
         );
     }
 }
+
+/// `cad_status.blockAttributes`: the real definition rows, the selected
+/// `INSERT`'s values, and the honest omissions (no selection, no document).
+#[test]
+fn block_attributes_project_definitions_and_the_selected_insert() {
+    let (session, ids) =
+        session_with_inserts(Rc::new(NativeFiles), &[vec![("ROOM", "B"), ("FLOOR", "2")]]);
+    select(&session, &[ids[0]]);
+    let status = session.snapshot(None, None, 0);
+    let attributes = status
+        .block_attributes
+        .as_ref()
+        .expect("a document reports the block-attribute rows");
+    assert_eq!(attributes.blocks.len(), 1, "one block owns definitions");
+    let block = &attributes.blocks[0];
+    assert_eq!(block.name.as_deref(), Some("TITLE"));
+    assert_eq!(block.reference_count, 1);
+    assert_eq!(block.current_space_reference_count, 1);
+    let tags: Vec<&str> = block
+        .attributes
+        .iter()
+        .map(|row| row.tag.as_str())
+        .collect();
+    assert_eq!(tags, vec!["ROOM", "FLOOR"]);
+    assert_eq!(block.attributes[0].prompt, "ROOM?");
+    assert!(!block.attributes[0].flags.constant);
+    let selected = attributes
+        .selected_insert
+        .as_ref()
+        .expect("the one selected INSERT");
+    assert_eq!(selected.entity_id, ids[0].0.to_string());
+    assert_eq!(selected.block.as_deref(), Some("TITLE"));
+    assert_eq!(selected.attributes.len(), 2);
+    assert_eq!(selected.attributes[0].prompt.as_deref(), Some("ROOM?"));
+    assert_eq!(selected.attributes[0].value, "B");
+
+    // The wire shape is the additive `blockAttributes` key with camelCase rows.
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["blockAttributes"]["blocks"][0]["name"], "TITLE");
+    assert_eq!(
+        value["blockAttributes"]["blocks"][0]["attributes"][1]["tag"],
+        "FLOOR"
+    );
+    assert_eq!(
+        value["blockAttributes"]["selectedInsert"]["attributes"][1]["value"],
+        "2"
+    );
+
+    // A real typed `EATTEDIT` write is visible on the next status read.
+    session
+        .command("EATTEDIT TITLE ROOM=C")
+        .expect("the selection is one direct INSERT of TITLE");
+    let after = session.snapshot(None, None, 0);
+    let selected = after
+        .block_attributes
+        .as_ref()
+        .and_then(|rows| rows.selected_insert.as_ref())
+        .expect("still selected");
+    assert_eq!(selected.attributes[0].value, "C");
+
+    // No selection: the block rows stay, `selectedInsert` is omitted (never an
+    // empty object that could be mistaken for a selected reference).
+    select(&session, &[]);
+    let cleared = serde_json::to_value(&session.snapshot(None, None, 0)).unwrap();
+    assert_eq!(cleared["blockAttributes"]["blocks"][0]["name"], "TITLE");
+    assert!(cleared["blockAttributes"].get("selectedInsert").is_none());
+}

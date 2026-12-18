@@ -645,6 +645,25 @@ impl CadSession {
         // omitted, and empty for a document that declares none.
         status.references = references;
         status.blocks = blocks;
+        // The block-attribute read model: every block definition that owns an
+        // `ATTDEF` and, when exactly one direct top-level `INSERT` is selected,
+        // that reference's stored values. Both come from the `cad-app` pure
+        // projection (never a UI-side derivation); a session without a drawing
+        // omits the key entirely.
+        status.block_attributes = drawing.as_deref().map(|database| {
+            let controller = self.core.controller.borrow();
+            CadBlockAttributes::from_projection(
+                cad_app::block_attribute_status::block_attribute_blocks(
+                    database,
+                    controller.active_space(),
+                ),
+                cad_app::block_attribute_status::selected_insert_attributes(
+                    database,
+                    controller.document_id,
+                    controller.selection().refs(),
+                ),
+            )
+        });
         status.groups = groups;
         status.views = views;
         status.source_surfaces = source_surfaces;

@@ -26,6 +26,7 @@ import type {
 import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-status.ts';
 import type {
   CadBimFamilyStatus,
+  CadBlockAttributes,
   CadBlockStatus,
   CadDimStyleStatus,
   CadGroupStatus,
@@ -249,6 +250,11 @@ export interface CadStatus {
   readonly references?: readonly CadReferenceStatus[];
   /** Drawing block definitions; absent means `[]`. */
   readonly blocks?: readonly CadBlockStatus[];
+  /**
+   * The block-attribute read model (definitions per block + the selected
+   * `INSERT`'s values); absent without a document or on an older host.
+   */
+  readonly blockAttributes?: CadBlockAttributes | null;
   /** Persisted document groups (`tables/groups.json`); absent means `[]`. */
   readonly groups?: readonly CadGroupStatus[];
   /** Document named views (`tables/views.json`); absent means `[]`. */
@@ -306,6 +312,17 @@ export function referencesOf(status: Partial<CadStatus> | null | undefined): rea
 /** The drawing's block definitions; an omission is an empty list. */
 export function blocksOf(status: Partial<CadStatus> | null | undefined): readonly CadBlockStatus[] {
   return status?.blocks ?? [];
+}
+
+/**
+ * The block-attribute read model, or `null` when the host did not report it
+ * (no document, or an older host). `null` disables the manager/editor instead
+ * of rendering invented rows.
+ */
+export function blockAttributesOf(
+  status: Partial<CadStatus> | null | undefined,
+): CadBlockAttributes | null {
+  return status?.blockAttributes ?? null;
 }
 
 /** The drawing's persisted entity groups; an omission is an empty list. */

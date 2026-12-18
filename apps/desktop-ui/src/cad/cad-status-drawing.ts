@@ -41,6 +41,66 @@ export interface CadBlockStatus {
   readonly basePoint: WorldPoint | null;
 }
 
+/** The real `ATTDEF` flag bits of one definition/value row. */
+export interface CadBlockAttributeFlags {
+  readonly invisible: boolean;
+  readonly constant: boolean;
+  readonly verify: boolean;
+  readonly preset: boolean;
+  readonly lockedPosition: boolean;
+  readonly annotative: boolean;
+}
+
+/** One `ATTDEF` row of a block definition (`blockAttributes.blocks[].attributes[]`). */
+export interface CadBlockAttributeDefinitionStatus {
+  readonly tag: string;
+  /** The stored prompt; `''` when the source left it empty. */
+  readonly prompt: string;
+  readonly defaultValue: string;
+  /** The definition's ordering key (`BATTMAN`/`BATTORDER` order). */
+  readonly order: number;
+  readonly flags: CadBlockAttributeFlags;
+}
+
+/** One block definition that owns attribute definitions (`blockAttributes.blocks[]`). */
+export interface CadBlockAttributeBlockStatus {
+  /** The stored block name, or `null` for a definition without metadata. */
+  readonly name: string | null;
+  /** The block id as a decimal string. */
+  readonly blockId: string;
+  /** Every `INSERT` of this block in the drawing (all spaces). */
+  readonly referenceCount: number;
+  /** The references in the current drawing space. */
+  readonly currentSpaceReferenceCount: number;
+  readonly attributes: readonly CadBlockAttributeDefinitionStatus[];
+}
+
+/** One attribute value of the selected `INSERT` (`blockAttributes.selectedInsert.attributes[]`). */
+export interface CadInsertAttributeValueStatus {
+  readonly tag: string;
+  /** The matching definition's prompt, or `null` for a stale value. */
+  readonly prompt: string | null;
+  readonly value: string;
+  /** The matching definition's flags (the edit authority), or the value's own flags. */
+  readonly flags: CadBlockAttributeFlags;
+}
+
+/** The one selected top-level `INSERT` (`blockAttributes.selectedInsert`). */
+export interface CadSelectedInsertAttributesStatus {
+  readonly entityId: string;
+  /** The referenced block's stored name, or `null` for an unnamed block. */
+  readonly block: string | null;
+  readonly blockId: string;
+  readonly attributes: readonly CadInsertAttributeValueStatus[];
+}
+
+/** The drawing's block-attribute read model (`cad_status.blockAttributes`). */
+export interface CadBlockAttributes {
+  readonly blocks: readonly CadBlockAttributeBlockStatus[];
+  /** Absent/`null` when the selection is not exactly one direct top-level `INSERT`. */
+  readonly selectedInsert?: CadSelectedInsertAttributesStatus | null;
+}
+
 /** One persisted member reference of a document group. */
 export interface CadGroupMember {
   /** The entity id as a decimal string (a `u128` never loses precision). */

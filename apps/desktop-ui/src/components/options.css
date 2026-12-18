@@ -62,6 +62,12 @@
   flex: 0 0 auto;
   display: flex;
   flex-direction: row;
+  /* The eleven official tab labels do not fit the 718px card in every catalog:
+     measured on the real host, the English strip needs 765px (47px over) and was
+     clipping the Plugins tab at the right edge behind a hidden scrollbar. A
+     wrapped second tab row keeps every label readable; the zh-CN strip still
+     fits on one row, so nothing moves there. */
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 1px;
   width: auto;

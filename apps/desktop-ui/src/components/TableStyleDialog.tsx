@@ -83,9 +83,15 @@ function TableStylePreview({
           <div className="table-style__summary-row">
             <dt>{t('table_style.titles_section')}</dt>
             <dd>
-              {t('table_style.title_shown')}: {draft.titleShown ? t('table_style.yes') : t('table_style.no')}
+              {/* One clause per unbreakable span: the narrow Modify column breaks
+                  between the two row-visibility answers, never inside a label. */}
+              <span className="table-style__summary-clause">
+                {t('table_style.title_shown')}: {draft.titleShown ? t('table_style.yes') : t('table_style.no')}
+              </span>
               {' · '}
-              {t('table_style.header_shown')}: {draft.headerShown ? t('table_style.yes') : t('table_style.no')}
+              <span className="table-style__summary-clause">
+                {t('table_style.header_shown')}: {draft.headerShown ? t('table_style.yes') : t('table_style.no')}
+              </span>
             </dd>
           </div>
           {TABLE_ROW_KEYS.map(kind => (

@@ -422,6 +422,19 @@ pub struct CadStatus {
     pub references: Vec<CadReferenceStatus>,
     /// One row per authoritative block definition; always present, never `null`.
     pub blocks: Vec<CadBlockStatus>,
+    /// The drawing's block-attribute read model (definitions per block plus the
+    /// selected `INSERT`'s values), or **absent** without a document.
+    ///
+    /// Additive optional block for the Block Attribute Manager and the Enhanced
+    /// Attribute Editor: `blocks[]` lists every block definition that owns an
+    /// `ATTDEF` with its real fields and reference counts, and `selectedInsert`
+    /// (itself omitted when the selection is not exactly one direct top-level
+    /// `INSERT`) carries that reference's stored values with the prompt and
+    /// flags resolved from the matching definition. Nothing is fabricated: an
+    /// unnamed block reports `name: null`, a stale value reports `prompt: null`,
+    /// and the block that carries no attributes is simply absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block_attributes: Option<CadBlockAttributes>,
     /// One row per **session-only** entity group; always present, never `null`.
     pub groups: Vec<CadGroupStatus>,
     /// One row per document named view (`tables/views.json`), in table order;

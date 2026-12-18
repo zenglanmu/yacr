@@ -173,6 +173,12 @@ test('the Table Style dialog mounts through the shared chrome surface and keys e
   assert.ok(dialog.includes('await shell.submitCommand(plan.command)'));
   assert.ok(dialog.includes("import './table-style.css'"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  // The preview's row-visibility answers are separate unbreakable clauses so the
+  // narrow Modify column wraps between them instead of inside a label.
+  assert.ok(dialog.includes('table-style__summary-clause'), 'the summary clauses are itemised');
+  const css = await readModule('components/table-style.css');
+  const clause = css.slice(css.indexOf('.table-style__summary-clause'));
+  assert.ok(clause.includes('white-space: nowrap'), 'a clause never breaks inside a label');
   const surfaces = await readModule('chrome/surfaces.ts');
   assert.ok(surfaces.includes('readonly tableStyle: boolean'));
   assert.ok(surfaces.includes('export function openTableStyleDialog()'));

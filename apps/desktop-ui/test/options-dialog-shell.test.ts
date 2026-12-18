@@ -92,6 +92,10 @@ test('the tab bar is horizontal with a roving Left/Right/Home/End keyboard', asy
   // the compact layout's chip-row rules still apply.
   const css = await readModule('components/options.css');
   assert.match(css, /\.options-tabs\s*\{[^}]*flex-direction:\s*row/);
+  // The eleven labels need more than the 718px card in the English catalog
+  // (measured 765px on the host, which clipped the Plugins tab), so the strip
+  // wraps onto a second row instead of hiding tabs behind a horizontal scroll.
+  assert.match(css, /\.options-tabs\s*\{[^}]*flex-wrap:\s*wrap/);
   assert.ok(dialog.includes('className="options-rail options-tabs"'));
   assert.ok(dialog.includes("import './options.css';"));
 });

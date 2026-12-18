@@ -44,7 +44,32 @@ export const QUICKCALC_SCIENTIFIC_WIDTH = 473;
  * gap that separates the keypad from the units section below it.
  */
 export const QUICKCALC_BASIC_HEIGHT = 470;
-export const QUICKCALC_SCIENTIFIC_HEIGHT = 552;
+
+/**
+ * The scientific card keeps the *same* content above the keypad and appends two
+ * strips to it, so its anchor is the basic one plus exactly those strips.
+ *
+ * Measured through the real host (WebKitGTK at dpr 1, 1920×1011 DOM) with the
+ * scientific keypad showing: 30px header + 149px above the keypad (history,
+ * display, meta, their 9px gaps and the body's padding) + 106px function grid
+ * (3 rows of 32px + 2×5px) + 9px gap + 69px extras grid (2 rows) + 9px gap +
+ * 254px keypad (7 rows of 32px + 6×5px) + 41px footer + 2px borders = 669px.
+ *
+ * The previous 552px anchor capped the card 117px short of that, so the keypad's
+ * `. =`, `3 + ± 0` and part of the `6 - 1 2` row sat below the body's visible
+ * bottom (the footer's top edge) and only a scroll revealed them. 672 is the
+ * measured 669 plus a 3px guard for the font-metric drift the Windows/macOS
+ * hosts may show. The basic anchor stays at 470 for the placement contract it
+ * already ships with (it leaves 6px of the keypad's last row to scroll).
+ *
+ * Like the basic anchor this one is measured with a fresh History list. Once
+ * History reaches its own 92px cap (`.quickcalc__history-list`), the same 78px
+ * of extra rows push both keypads down (measured: scientific keypad bottom 75px
+ * below the body's visible bottom, basic 84px), so a long session scrolls the
+ * keypad instead of resizing the card. Anchoring for the capped History instead
+ * would need 750px, which no longer fits a 768px-tall laptop window.
+ */
+export const QUICKCALC_SCIENTIFIC_HEIGHT = 672;
 
 /**
  * The gap kept between the window and every viewport edge. It mirrors the CSS

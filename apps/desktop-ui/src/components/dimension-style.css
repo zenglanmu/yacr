@@ -410,7 +410,14 @@
   font-family: var(--font-ui);
   font-size: 10px;
   line-height: 1.4;
+  overflow-wrap: break-word;
 }
+/* Lead sentence + per-item list: each catalog label is one unbreakable unit so
+   a short label never leaves a lone character on the next line. The separator
+   after each item keeps its break opportunity, so lines still break between
+   items instead of inside one. */
+.dim-style__pending-note-lead { white-space: normal; }
+.dim-style__pending-note-item { white-space: nowrap; }
 .dim-style__pending { opacity: .68; }
 .dim-style__pending-tag {
   flex: 0 0 auto;

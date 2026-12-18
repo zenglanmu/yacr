@@ -238,3 +238,19 @@ test('the catalog carries the AutoCAD 2024 pages and every dialog key in both la
   assert.match(en['draw.kind.dsettings.hint'], /Drafting Settings dialog/);
   assert.doesNotMatch(en['draw.kind.dsettings.hint'], /Options dialog/);
 });
+
+test('the seven page tabs stay on one row so the underline is continuous', async () => {
+  const css = await readModule('components/drafting-settings.css');
+  const stripStart = css.indexOf('.drafting-settings__tabs {');
+  const tabStart = css.indexOf('.drafting-settings__tab {');
+  assert.ok(stripStart >= 0 && tabStart > stripStart, 'both rules exist in order');
+  const strip = css.slice(stripStart, tabStart);
+  // A wrapped strip leaves the first row sitting above the border and breaks
+  // the page underline, so the strip is explicitly a one-row scroller.
+  assert.ok(strip.includes('flex-wrap: nowrap'), 'the tab strip never wraps');
+  assert.equal(/flex-wrap:\s*wrap;/.test(strip), false, 'no wrapping rule remains');
+  assert.ok(strip.includes('overflow-x: auto'), 'narrow widths scroll instead of stacking pages');
+  const tab = css.slice(tabStart, css.indexOf('.drafting-settings__tab:hover'));
+  assert.ok(tab.includes('white-space: nowrap'), 'a page label never breaks inside its tab');
+  assert.ok(tab.includes('flex: 0 0 auto'), 'a tab keeps its intrinsic width');
+});

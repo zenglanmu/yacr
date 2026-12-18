@@ -1,0 +1,174 @@
+/* Tool Palettes body: the tile grid both icon view styles draw, its selection
+   action bar, the palette menu and the list host.
+
+   The one number the view options really change is `--tp-icon-size` (set inline
+   from `TOOL_PALETTES_ICON_PX`); `--tp-tile-min` comes from the same state. Both
+   are consumed here, so the dialog's `Image size` resizes the glyphs and the tiles
+   together instead of restyling a label. */
+.tool-palettes {
+  --tp-icon-size: 24px;
+  --tp-tile-min: 72px;
+}
+
+.tool-palettes__tiles {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px 2px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tool-palettes__tile {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: var(--tp-tile-min);
+  max-width: calc(var(--tp-tile-min) * 2.4);
+  min-height: calc(var(--tp-icon-size) + 18px);
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+/* `Icon only` tiles carry no text, so the box is the glyph plus its padding and
+   stays square — the size stop is the whole footprint. */
+.tool-palettes[data-view-style='iconOnly'] .tool-palettes__tile {
+  min-height: calc(var(--tp-icon-size) + 12px);
+}
+.tool-palettes__tile:hover {
+  border-color: var(--line-soft);
+  background: var(--chrome-2);
+}
+.tool-palettes__tile.is-selected {
+  border-color: var(--accent);
+  background: var(--chrome-2);
+}
+.tool-palettes__tile:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.tool-palettes__tile-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  max-width: 100%;
+}
+/* The name keeps step with the glyph: dense at the small stop, still legible
+   beside a 32px image at the large one. */
+.tool-palettes[data-image-size='small'] .tool-palettes__tile-label { font-size: 10px; }
+.tool-palettes[data-image-size='large'] .tool-palettes__tile-label { font-size: 11.5px; }
+
+/* The selection strip under the grid: the tool the palette would report in Tool
+   Properties, its real metadata, and the one Insert door the grid has (the list
+   rows keep their own). */
+.tool-palettes__actionbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 4px 3px;
+  border-top: 1px solid var(--line-soft);
+}
+.tool-palettes__selected {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.tool-palettes__selected-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-palettes__selected-meta {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* `List view` hosts the shared BlockList unchanged; the wrapper only owns the
+   scroll box and the pointer hook that names the pressed row. */
+.tool-palettes__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The palette menu (the reference right-click menu's items). Absolutely placed
+   under the header so it floats over the body without moving the panel; the
+   pending entries stay visible-but-disabled, which is how every unmodelled
+   reference control is reported in this chrome. */
+.tool-palettes__menu {
+  position: absolute;
+  top: 28px;
+  right: 6px;
+  z-index: 5;
+  min-width: 178px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome-2);
+  box-shadow: 0 10px 26px -10px rgba(var(--shadow-rgb), .6);
+}
+.tool-palettes__menu-item {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.tool-palettes__menu-item:hover:not([disabled]) {
+  background: var(--accent);
+  color: var(--chrome);
+}
+.tool-palettes__menu-item:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.tool-palettes__menu-item[disabled] {
+  opacity: .55;
+  cursor: default;
+}
+/* The pending rows' reason, written into the menu itself: a disabled button does
+   not reliably open its tooltip, so the tooltip alone would hide the answer. */
+.tool-palettes__menu-note {
+  margin: 3px 4px 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  line-height: 1.4;
+  white-space: normal;
+}

@@ -33,6 +33,8 @@ import {
   closePointStyleDialog,
   closeTableStyleDialog,
   closeInsertTable,
+  closeBlockAttributeManager,
+  closeEnhancedAttributeEditor,
   closeDraftingSettings,
   closeImageAdjust,
   closeLayerWalk,
@@ -71,6 +73,8 @@ import { SystemVariablesDialog } from './SystemVariablesDialog.tsx';
 import { PointStyleDialog } from './PointStyleDialog.tsx';
 import { TableStyleDialog } from './TableStyleDialog.tsx';
 import { InsertTableDialog } from './InsertTableDialog.tsx';
+import { BlockAttributeManagerDialog } from './BlockAttributeManagerDialog.tsx';
+import { EnhancedAttributeEditorDialog } from './EnhancedAttributeEditorDialog.tsx';
 import { DraftingSettingsDialog } from './DraftingSettingsDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
@@ -127,6 +131,12 @@ export function ChromeSurfaces() {
       {state.pointStyle ? <PointStyleDialog onClose={closePointStyleDialog} /> : null}
       {state.tableStyle ? <TableStyleDialog onClose={closeTableStyleDialog} /> : null}
       {state.insertTable ? <InsertTableDialog onClose={closeInsertTable} /> : null}
+      {state.blockAttributeManager ? (
+        <BlockAttributeManagerDialog onClose={closeBlockAttributeManager} />
+      ) : null}
+      {state.enhancedAttributeEditor ? (
+        <EnhancedAttributeEditorDialog onClose={closeEnhancedAttributeEditor} />
+      ) : null}
       {state.draftingSettings ? <DraftingSettingsDialog onClose={closeDraftingSettings} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}

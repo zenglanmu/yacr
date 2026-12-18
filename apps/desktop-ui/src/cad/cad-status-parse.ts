@@ -231,6 +231,73 @@ function isBlockStatus(value: unknown): boolean {
     && (block.basePoint === null || isWorldPoint(block.basePoint));
 }
 
+/** Whether `value` is the six real `ATTDEF` flag bits. */
+function isBlockAttributeFlags(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const flags = value as Record<string, unknown>;
+  return typeof flags.invisible === 'boolean'
+    && typeof flags.constant === 'boolean'
+    && typeof flags.verify === 'boolean'
+    && typeof flags.preset === 'boolean'
+    && typeof flags.lockedPosition === 'boolean'
+    && typeof flags.annotative === 'boolean';
+}
+
+/** Whether `value` is one well-formed `blockAttributes.blocks[].attributes[]` row. */
+function isBlockAttributeDefinition(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.tag === 'string'
+    && typeof row.prompt === 'string'
+    && typeof row.defaultValue === 'string'
+    && nonNegativeInteger(row.order)
+    && isBlockAttributeFlags(row.flags);
+}
+
+/** Whether `value` is one well-formed `blockAttributes.blocks[]` row. */
+function isBlockAttributeBlock(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const block = value as Record<string, unknown>;
+  return (block.name === null || typeof block.name === 'string')
+    && typeof block.blockId === 'string' && block.blockId.trim() !== ''
+    && nonNegativeInteger(block.referenceCount)
+    && nonNegativeInteger(block.currentSpaceReferenceCount)
+    && Array.isArray(block.attributes)
+    && block.attributes.every(isBlockAttributeDefinition);
+}
+
+/** Whether `value` is one well-formed `blockAttributes.selectedInsert.attributes[]` row. */
+function isInsertAttributeValue(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.tag === 'string'
+    && (row.prompt === null || typeof row.prompt === 'string')
+    && typeof row.value === 'string'
+    && isBlockAttributeFlags(row.flags);
+}
+
+/** Whether `value` is one well-formed `blockAttributes.selectedInsert` block. */
+function isSelectedInsertAttributes(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const insert = value as Record<string, unknown>;
+  return typeof insert.entityId === 'string' && insert.entityId.trim() !== ''
+    && (insert.block === null || typeof insert.block === 'string')
+    && typeof insert.blockId === 'string' && insert.blockId.trim() !== ''
+    && Array.isArray(insert.attributes)
+    && insert.attributes.every(isInsertAttributeValue);
+}
+
+/** Whether `value` is the additive `blockAttributes` read model. */
+function isBlockAttributes(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const attributes = value as Record<string, unknown>;
+  return Array.isArray(attributes.blocks)
+    && attributes.blocks.every(isBlockAttributeBlock)
+    && (attributes.selectedInsert === undefined
+      || attributes.selectedInsert === null
+      || isSelectedInsertAttributes(attributes.selectedInsert));
+}
+
 /** Whether `value` is one well-formed group member row. */
 function isGroupMember(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -720,6 +787,13 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.blocks !== undefined
     && (!Array.isArray(status.blocks) || !status.blocks.every(isBlockStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // Additive: omitted without a document (and by an older host). A present
+  // block is validated strictly so a malformed row can never become a guessed
+  // definition or value in the manager/editor.
+  if (status.blockAttributes !== undefined && status.blockAttributes !== null
+    && !isBlockAttributes(status.blockAttributes)) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.groups !== undefined

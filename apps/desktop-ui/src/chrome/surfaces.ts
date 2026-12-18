@@ -76,6 +76,21 @@ export interface ChromeSurfaceState {
    * surface is opened by the single bare token only.
    */
   readonly insertTable: boolean;
+  /**
+   * The Block Attribute Manager dialog (bare `BATTMAN`).
+   *
+   * Every argument form and the neighbouring attribute words (`ATTDEF`,
+   * `ATTSYNC`, `ATTEDIT`, `EATTEDIT <block> …`, …) keep reaching the router, so
+   * only the bare token opens this surface.
+   */
+  readonly blockAttributeManager: boolean;
+  /**
+   * The Enhanced Attribute Editor dialog (bare `EATTEDIT`).
+   *
+   * The typed `EATTEDIT <block> <TAG>=<value>` form stays the host's command;
+   * only the bare token opens the editor.
+   */
+  readonly enhancedAttributeEditor: boolean;
   /** The Drafting Settings dialog (bare `DSETTINGS`). */
   readonly draftingSettings: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
@@ -140,6 +155,8 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   systemVariableMonitor: false,
   tableStyle: false,
   insertTable: false,
+  blockAttributeManager: false,
+  enhancedAttributeEditor: false,
   draftingSettings: false,
   layerWalk: false,
   purge: false,
@@ -427,6 +444,28 @@ export function openInsertTable(): void {
 export function closeInsertTable(): void {
   if (!state.insertTable) return;
   publish({ ...state, insertTable: false });
+}
+
+/** Open the Block Attribute Manager dialog, closing other chrome floats. */
+export function openBlockAttributeManager(): void {
+  publish({ ...CLOSED, blockAttributeManager: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Block Attribute Manager dialog; already closed is a success. */
+export function closeBlockAttributeManager(): void {
+  if (!state.blockAttributeManager) return;
+  publish({ ...state, blockAttributeManager: false });
+}
+
+/** Open the Enhanced Attribute Editor dialog, closing other chrome floats. */
+export function openEnhancedAttributeEditor(): void {
+  publish({ ...CLOSED, enhancedAttributeEditor: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Enhanced Attribute Editor dialog; already closed is a success. */
+export function closeEnhancedAttributeEditor(): void {
+  if (!state.enhancedAttributeEditor) return;
+  publish({ ...state, enhancedAttributeEditor: false });
 }
 
 /** Open the Drafting Settings dialog, closing other chrome floats. */

@@ -92,6 +92,9 @@ pub(crate) fn assemble_status(
         // authoritative references onto this field (never inferred here).
         references: Vec::new(),
         blocks: Vec::new(),
+        // The session owns the drawing: `CadSession::snapshot` projects the
+        // real block-attribute rows onto this field (never inferred here).
+        block_attributes: None,
         groups: Vec::new(),
         views: Vec::new(),
         source_surfaces: Vec::new(),
