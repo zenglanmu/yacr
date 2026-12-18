@@ -32,10 +32,18 @@
 // and every value cell shares the same flat surface, whichever editor occupies
 // it. Editable inputs are borderless until hovered or focused so the grid reads
 // as an in-place cell editor rather than a stack of wells.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { SelectionTextEditor } from './SelectionTextEditor.tsx';
+import { ColorField } from './ColorChooser.tsx';
+import { sharedLayersStore } from '../layers/shared-store.ts';
+import {
+  currentColorCommand,
+  currentColorLabel,
+  currentColorValue,
+  currentLayerName,
+} from '../properties/current-properties.ts';
 import { EMPTY_ENTRY, RowEditor } from './PropertiesRowEditor.tsx';
 import type { EditEntry } from './PropertiesRowEditor.tsx';
 import { useI18n, useShell } from '../context.ts';
@@ -81,6 +89,12 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   const quick = variant === 'quick';
   const selection = shell.status?.selection ?? null;
   const fullView = propertiesView(selection, t);
+  // The shared layer store supplies the active layer and its choices for the
+  // no-selection current-properties section; the host status carries the session
+  // COLOR token. Both are real host facts, never UI defaults.
+  const layersStore = sharedLayersStore();
+  const layersState = useSyncExternalStore(layersStore.subscribe, layersStore.getState);
+  const documentLabel = shell.documentLabel ?? null;
   const view = quick ? quickPropertiesView(fullView) : fullView;
   const [edits, setEdits] = useState<Record<string, EditEntry>>({});
   // Which sections the user folded away, by backend group. Purely local: a
@@ -92,6 +106,12 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   // reconciler, so the ref is the source the state mirrors (never a stale render
   // closure, never a second commit while one is queued).
   const editsRef = useRef<Record<string, EditEntry>>({});
+
+  // Refresh the layer list when the empty-state current-properties section is
+  // visible (or the document swaps), matching the layer palette's own read.
+  useEffect(() => {
+    if (view.kind === 'empty' && !quick) void layersStore.load();
+  }, [view.kind, quick, layersStore, documentLabel]);
 
   function writeEdits(next: Record<string, EditEntry>) {
     editsRef.current = next;
@@ -255,6 +275,11 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   // The strip names the current selection without inventing a type: the view
   // already chose the host's `type` row, the multi count, or `null` for empty.
   const contextLabel = view.contextLabel ?? view.countLabel ?? t('properties.empty');
+  const currentProps = shell.status?.currentProperties ?? null;
+  const currentColorAci = currentProps?.colorAci ?? null;
+  const currentLayer = currentLayerName(layersState);
+  const currentLayerOptions = layersState.layers.map(layer => layer.name);
+  const currentGeneralOpen = !collapsed.general;
 
   return (
     <section
@@ -311,6 +336,74 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
         <span className="properties__context-label">{contextLabel}</span>
       </output>
       <div className="palette__body properties__body">
+        {view.kind === 'empty' && !quick && currentProps ? (
+          <section className="properties__group properties__current" aria-labelledby="properties-group-general">
+            <h3 id="properties-group-general" className="properties__group-title">
+              <button
+                type="button"
+                className="properties__group-toggle"
+                aria-expanded={currentGeneralOpen}
+                onClick={() => toggleSection('general')}
+              >
+                <span className="properties__group-label">{t('properties.group.general')}</span>
+                <Icon
+                  name={currentGeneralOpen ? 'chevronDown' : 'chevronRight'}
+                  size={11}
+                  className="properties__group-chevron"
+                />
+              </button>
+            </h3>
+            {currentGeneralOpen ? (
+              <>
+                <dl className="properties__rows">
+                  <div className="properties__row is-editable">
+                    <dt><label htmlFor="properties-current-layer">{t('properties.row.layer')}</label></dt>
+                    <dd>
+                      <select
+                        id="properties-current-layer"
+                        className="properties__select"
+                        value={currentLayer}
+                        disabled={currentLayerOptions.length === 0 || layersState.busy}
+                        onChange={event => {
+                          const name = event.target.value;
+                          if (name && name !== currentLayer) void layersStore.setActive(name);
+                        }}
+                      >
+                        {currentLayerOptions.map(name => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                    </dd>
+                  </div>
+                  {currentColorAci !== null ? (
+                    <div className="properties__row is-editable">
+                      <dt><span>{t('properties.row.color')}</span></dt>
+                      <dd>
+                        <ColorField
+                          value={currentColorValue(currentColorAci)}
+                          label={t('properties.row.color')}
+                          symbols={['ByLayer', 'ByBlock']}
+                          onPick={picked => {
+                            const command = currentColorCommand(picked);
+                            if (command !== null) void shell.submitCommand(command);
+                          }}
+                        >
+                          <span className="properties__readonly">{currentColorLabel(t, currentColorAci)}</span>
+                        </ColorField>
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <p className="properties__hint properties__current-hint">{t('properties.current.hint')}</p>
+                {layersState.error?.kind === 'mutation' ? (
+                  <p className="properties__row-error" role="alert" title={layersState.error.reason}>
+                    {t('layers.write_failed')}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </section>
+        ) : null}
         {view.kind !== 'empty' ? (
           <>
             {view.kind === 'multi' ? (

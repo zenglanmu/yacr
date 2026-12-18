@@ -2793,3 +2793,58 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 - 边界：`synthetic-four-lines.dwg` 夹具只有 1 个图层，过滤后的视觉计数为 1/1；多图层
   used/unused 组合由 Rust 投影测试与纯函数测试覆盖。许可 AutoCAD 截图逐像素对比仍 **NOT RUN**
   （仓库外无用户提供截图）；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体运行时 **NOT VERIFIED**。
+
+## 65. 第六十三轮（2026-12-18）：属性框无选择态显示真实当前属性（COLOR + 当前图层）
+
+- **官方依据**：AutoCAD 2024 Help《About Object Properties Tools》
+  （`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-81585857-F1B1-44F4-B7D0-B707386CA721.htm`）
+  的 “Use the Properties Palette”：无选择时应显示并可修改新对象将继承的当前属性；以及官方
+  350×582 Properties 面板截图中的 “No selection” 态。
+- **宿主状态投影（Rust，additive）**：
+  - `cad_status` 新增可选 `currentProperties: { colorAci }`（`CadCurrentProperties`，
+    `skip_serializing_if = "Option::is_none"`）：仅在有文档时投影
+    `drafting_extras.current_color()`（`COLOR` 会话令牌：`0` ByBlock / `1..=255` ACI /
+    `256` ByLayer）；无文档/旧宿主缺省。`assemble_status`、`unsupported_status`、`shell` 测试
+    构造与 `CadStatus` 字段同步；`session::mod`/`status` 导出新类型。
+  - Rust 测试扩展 `color_command_stores_the_one_token_and_bare_color_still_reports`，验证
+    `snapshot().current_properties.color_aci` 随 `COLOR 1` 从 256 变为 1；未虚构线型/线宽/透明度。
+- **前端属性框无选择态（`PropertiesPalette.tsx` / `current-properties.ts` / CSS / i18n）**：
+  - 新增纯模型 `properties/current-properties.ts`：`currentColorValue`（`aci:N`）、
+    `currentColorLabel`（ByLayer/ByBlock/颜色索引/未报告）、`currentColorCommand`（选择器结果 →
+    仅本构建支持的 `COLOR <0..256|ByLayer|ByBlock>`，其他返回 `null` 不发送）、
+    `currentLayerName`（共享图层 store 的 current/active）。
+  - 当 `view.kind === 'empty' && !quick` 且宿主报告 `currentProperties` 时，属性框显示
+    “常规 / General” 可折叠分组：
+    - **图层** 行：真实 `<select>` 列出共享图层 store 的宿主行，切换调用
+      `layersStore.setActive(name)`（`cad_set_active_layer`）；空/忙碌时禁用。
+    - **颜色** 行：共享 `ColorField` + `ColorChooser`（仅 ACI 1..=255 网格与 ByLayer/ByBlock，
+      不含真彩色输入），选择后经 `shell.submitCommand('COLOR …')` 走真实命令漏斗；标签与色块
+      来自宿主投影。
+    - 边界提示 `properties.current.hint` 明示：本构建仅保存会话颜色令牌与当前图层；线型、线宽、
+      透明度尚无会话令牌，因此不显示（不以 ByLayer 伪造）。
+    - 图层变更拒绝沿用共享错误行 `layers.write_failed`；颜色命令拒绝由真实宿主状态呈现。
+  - 中英新增 `properties.group.general`、`properties.current.unknown`、
+    `properties.current.hint`（共 **5354 keys**）；`cad-status-types/shape/parse` 增加可选
+    `currentProperties` 校验（存在时必须为整数 `colorAci` 0..=256，缺省容忍）。
+  - 新增 `test/current-properties.test.ts`（3 项：block 校验/容忍、纯函数与 COLOR 语法、组件
+    真实接线与双语 key）；`test/properties.test.ts` 的 row 切片改为从 `{open ? (` 之后查找
+    `</dl>`（新的无选择分组在其前含一个 `<dl>`）。
+- **验证（触及属性框与 `cad_status` 投影）**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2843 passed / 0 failed**
+  - `cargo test -p cad-ui-core --lib --locked` → **1136 passed / 1 ignored**
+  - `cargo check --workspace --all-targets --locked` → exit 0；`cargo fmt --all -- --check` → exit 0
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5354 keys**）/ `check-file-size.py`（5734 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过。
+  - 聚焦截图 `r63-current-properties-{dark,light}.png`（`scripts/capture-full.sh` + `example01.dxf`，
+    `docs/evidence/` 本地不提交）：无选择打开 `PROPERTIES` 后读回
+    `section=true`、`layerValue="0"`、`layerOptionCount=8`、`colorLabel="ByLayer"`、
+    `currentProperties={colorAci:256}`；键入 `COLOR 3` 后标签变为 `颜色索引 3`、`aci=3`；
+    图层下拉选 `contour` 后宿主 `cad_layers.active="contour"` 且 select 值 `"contour"`。
+- 边界：本构建的当前属性仅颜色令牌与当前图层被宿主保存/可编辑；线型/线宽/透明度无会话令牌，
+  表单明确不显示；`ColorChooser` 不含真彩色输入（`COLOR` 只接受 0..=256/BY*）。许可 AutoCAD
+  截图逐像素对比仍 **NOT RUN**（仓库外无用户提供截图）；OS 探针为 Xvfb + X11 XTEST 虚拟显示；
+  其它载体运行时 **NOT VERIFIED**。

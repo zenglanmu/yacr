@@ -5349,5 +5349,8 @@
   "layers.filter.invert_hint": "显示不符合当前搜索与状态过滤器的图层（仅本地视图，不改图形）",
   "layers.refresh": "刷新图层列表",
   "layers.refresh_hint": "从图形重新读取图层表与图层状态",
-  "layers.filter.used": "已使用的图层"
+  "layers.filter.used": "已使用的图层",
+  "properties.group.general": "常规",
+  "properties.current.unknown": "未报告",
+  "properties.current.hint": "新对象的当前设置：本构建仅保存会话颜色令牌（COLOR）与当前图层；线型、线宽与透明度尚无会话令牌，因此不显示。"
 }

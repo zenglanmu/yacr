@@ -385,7 +385,8 @@ test('the section band is a real disclosure, not a decorative chevron', async ()
   for (const key of ['properties.group.entity', 'properties.group.geometry', 'properties.group.text', 'properties.group.display', 'properties.group.bim', 'properties.group.param']) {
     assert.equal(en[key], en[key][0].toUpperCase() + en[key].slice(1), `${key} is title case`);
   }
-  const rows = source.slice(source.indexOf('{open ? ('), source.indexOf('</dl>'));
+  const rowsStart = source.indexOf('{open ? (');
+  const rows = source.slice(rowsStart, source.indexOf('</dl>', rowsStart));
   assert.ok(rows.includes('className="properties__rows"'), 'the open branch is the row list');
   // A folded section keeps its drafts: they live in `edits`, keyed by row, not in
   // the unmounted editors.

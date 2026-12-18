@@ -71,6 +71,7 @@ pub(crate) fn assemble_status(
         guide_style: None,
         body_edges: None,
         body_edge_color: None,
+        current_properties: None,
         error,
         can_new: capabilities.can_new,
         can_open,

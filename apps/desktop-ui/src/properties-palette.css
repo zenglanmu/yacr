@@ -180,6 +180,15 @@
   font-size: 10.5px; line-height: 1.35; overflow-wrap: anywhere;
 }
 .properties__hint { margin: 0; color: var(--text-muted); font-size: 10.5px; line-height: 1.35; }
+/* No-selection current-properties section (AutoCAD's "No selection" General
+   group): the same flat two-column grid, with a real layer select and the
+   session COLOR chooser, plus an explicit boundary hint for the tokens this
+   build does not store. */
+.properties__current .properties__row { grid-template-columns: 42% minmax(0, 1fr); }
+.properties__current .color-field { min-width: 0; }
+.properties__current .color-field .properties__readonly { flex: 1 1 auto; min-width: 0; }
+.properties__current-hint { padding: 3px 8px 5px; }
+.properties__current .properties__row-error { padding: 0 8px 4px; }
 .properties__mixed { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
 /* The text-content editor is its own block under the sections. It owns its inner
    layout inline, so this is only the inset the sections get from their own

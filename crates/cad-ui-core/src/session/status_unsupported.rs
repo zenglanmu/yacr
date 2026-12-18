@@ -28,6 +28,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         guide_style: None,
         body_edges: None,
         body_edge_color: None,
+        current_properties: None,
         error,
         // No session means no document/command capability at all.
         can_new: false,

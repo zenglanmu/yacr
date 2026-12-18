@@ -116,6 +116,20 @@ pub struct CadSystemVariableStatus {
     pub watched: bool,
 }
 
+/// The session current-property tokens that new objects inherit while nothing
+/// is selected (AutoCAD's Properties palette empty state).
+///
+/// Only facts this build really stores are present: the session `COLOR` token.
+/// Linetype/lineweight/transparency have no session token in this build and are
+/// deliberately absent rather than fabricated as "ByLayer".
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadCurrentProperties {
+    /// The session current colour ACI: `0` = ByBlock, `1..=255` = indexed
+    /// palette, `256` = ByLayer (the documented `COLOR` token domain).
+    pub color_aci: i16,
+}
+
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
@@ -209,6 +223,10 @@ pub struct CadStatus {
     /// colour", which is also the reset state.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body_edge_color: Option<[u8; 3]>,
+    /// The session current-property tokens for the Properties palette's
+    /// no-selection state, or absent without a document / on an older host.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_properties: Option<CadCurrentProperties>,
     pub error: Option<String>,
     /// Whether the host can start a **blank** document right now: the host
     /// advertises the NEW capability and no open/import is in flight

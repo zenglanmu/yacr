@@ -734,6 +734,16 @@ export function parseCadStatus(value: unknown): CadStatus {
   // block must carry finite vectors and a real icon switch: malformed axes are
   // never projected into a guessed icon.
   if (status.ucs !== undefined) parseCadUcs(status.ucs);
+  // Additive current-property tokens (Properties palette empty state): absent on
+  // older hosts, but a present block must carry one real `COLOR` ACI token.
+  if (status.currentProperties !== undefined && status.currentProperties !== null) {
+    const current = status.currentProperties as Record<string, unknown>;
+    if (!current || typeof current !== 'object' || Array.isArray(current)
+      || !Number.isSafeInteger(current.colorAci)
+      || (current.colorAci as number) < 0 || (current.colorAci as number) > 256) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+  }
   if (status.ucsNamed !== undefined
     && (!Array.isArray(status.ucsNamed) || !status.ucsNamed.every(isNamedUcs))) {
     throw Error('CAD_STATUS_INVALID');

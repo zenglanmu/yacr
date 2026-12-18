@@ -119,9 +119,24 @@ fn color_refuses_non_colour_words_with_its_own_argument_code() {
 fn color_command_stores_the_one_token_and_bare_color_still_reports() {
     let session = session_with_fake_files();
     assert_eq!(color_of(&session), 256, "ByLayer is the documented default");
+    assert_eq!(
+        session
+            .snapshot(None, None, 0)
+            .current_properties
+            .map(|properties| properties.color_aci),
+        Some(256),
+        "the status projection carries the real session COLOR token"
+    );
 
     session.command("COLOR 1").expect("COLOR 1 is admitted");
     assert_eq!(color_of(&session), 1, "the typed line stores the ACI");
+    assert_eq!(
+        session
+            .snapshot(None, None, 0)
+            .current_properties
+            .map(|properties| properties.color_aci),
+        Some(1)
+    );
 
     session
         .command("COLOR BYLAYER")

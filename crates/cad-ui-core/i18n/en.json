@@ -5349,5 +5349,8 @@
   "layers.filter.invert_hint": "Show the layers that do not match the current search and state filter (local view only)",
   "layers.refresh": "Refresh layer list",
   "layers.refresh_hint": "Re-read the layer table and layer status from the drawing",
-  "layers.filter.used": "All used layers"
+  "layers.filter.used": "All used layers",
+  "properties.group.general": "General",
+  "properties.current.unknown": "Not reported",
+  "properties.current.hint": "Current settings for new objects: the session colour token (COLOR) and the active layer are host-backed; linetype, lineweight, and transparency have no session token in this build and are not shown."
 }

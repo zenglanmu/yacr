@@ -480,6 +480,17 @@ impl CadSession {
             .session
             .drafting_extras
             .edge_color();
+        // The session current-property tokens for the Properties palette's
+        // no-selection state; absent without a document.
+        status.current_properties = drawing.as_ref().map(|_| CadCurrentProperties {
+            color_aci: self
+                .core
+                .controller
+                .borrow()
+                .session
+                .drafting_extras
+                .current_color(),
+        });
         // The document's own UNITS settings, projected once for the readouts.
         // `None` without a document; never a UI-side default.
         status.units = self

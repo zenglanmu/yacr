@@ -266,9 +266,9 @@ pub use self::settings::{
 use self::status::{assemble_status, cad_tool, document_capabilities};
 pub use self::status::{
     unsupported_status, CadActiveScaleStatus, CadActiveSpace, CadBlockStatus, CadCamera,
-    CadCustomDocumentProperty, CadDimStyleStatus, CadDocumentProperties, CadGroupMember,
-    CadGroupStatus, CadGuideStyle, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,
-    CadImportProgress, CadLayoutPaperStatus, CadLayoutTab, CadMLeaderStyleStatus,
+    CadCurrentProperties, CadCustomDocumentProperty, CadDimStyleStatus, CadDocumentProperties,
+    CadGroupMember, CadGroupStatus, CadGuideStyle, CadImageAdjustStatus, CadImageClipStatus,
+    CadImageStatus, CadImportProgress, CadLayoutPaperStatus, CadLayoutTab, CadMLeaderStyleStatus,
     CadMultilineStyleStatus, CadNamedUcsStatus, CadNavigation, CadPopup, CadReferenceStatus,
     CadRuntimeAliasStatus, CadScaleStatus, CadSelection, CadSelectionRow, CadSpecVisibility,
     CadStatus, CadSystemVariableStatus, CadTableStyleRowStatus, CadTableStyleStatus,

@@ -196,3 +196,13 @@ export interface CadPopup {
   /** Whether the host holds the modal input gate for this popup. */
   readonly modal: boolean;
 }
+
+/**
+ * The session current-property tokens that new objects inherit while nothing is
+ * selected (`cad_status.currentProperties`). Only the session COLOR token is
+ * modelled by this build; absent without a document or on an older host.
+ */
+export interface CadCurrentProperties {
+  /** `0` = ByBlock, `1..=255` = ACI palette, `256` = ByLayer. */
+  readonly colorAci: number;
+}

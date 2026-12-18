@@ -9,6 +9,7 @@ import { parseCadUnits } from './units-format.ts';
 import type {
   CadCamera,
   CadCommandLogEntry,
+  CadCurrentProperties,
   CadPendingPrompt,
   CadPopup,
   CadSelection,
@@ -78,6 +79,8 @@ export interface CadStatus {
   readonly bodyEdges?: boolean | null; readonly bodyEdgeColor?: readonly [number, number, number] | null;
   /** Shared construction-guide style (`GUIDE STYLE`); absent without a document. */
   readonly guideStyle?: { readonly color: readonly [number, number, number]; readonly dashed: boolean } | null;
+  /** Current-property tokens for the Properties palette's empty state; absent without a document. */
+  readonly currentProperties?: CadCurrentProperties | null;
   readonly entityCount: number | null;
   readonly loading: boolean;
   readonly importProgress: CadImportProgress | null;

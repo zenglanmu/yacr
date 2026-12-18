@@ -88,6 +88,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         guide_style: None,
         body_edges: None,
         body_edge_color: None,
+        current_properties: None,
         error: error.map(str::to_string),
         can_new: true,
         can_open: true,
