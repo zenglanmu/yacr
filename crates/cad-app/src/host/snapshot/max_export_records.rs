@@ -33,6 +33,8 @@ pub struct SnapshotInput {
     file_settings: cad_db::DocumentFileSettings,
     /// Live session named UCS table (definition order); overrides the header seed.
     named_ucs: Vec<cad_db::NamedUcsEntry>,
+    /// Live session `MLSTYLE` table; overrides the header seed.
+    multiline_styles: cad_db::DocumentMultilineStyles,
     tables: Vec<(cad_db::TableKind, Vec<serde_json::Value>)>,
 }
 
@@ -67,6 +69,11 @@ impl SnapshotInput {
         snapshot.set_named_ucs(&self.named_ucs).map_err(|error| {
             CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
         })?;
+        snapshot
+            .set_multiline_styles(&self.multiline_styles)
+            .map_err(|error| {
+                CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
+            })?;
         for (kind, rows) in &self.tables {
             snapshot.tables.set(*kind, rows.clone());
         }
@@ -149,6 +156,7 @@ impl HostController {
             embed_resources: document.persistence.header.embed_resources,
             file_settings: self.session.persisted_file_settings(),
             named_ucs: self.session.persisted_named_ucs(),
+            multiline_styles: self.session.persisted_multiline_styles(),
             tables: self.snapshot_tables(document)?,
         })
     }

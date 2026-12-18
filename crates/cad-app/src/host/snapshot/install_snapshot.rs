@@ -300,13 +300,15 @@ impl HostController {
         persistence.header.application_domain = snapshot.header.application_domain;
         persistence.header.embed_resources = snapshot.header.embed_resources;
         persistence.header.revision_offset = 0;
-        // The archive's file-level settings and named UCS table are the
-        // baseline the live session is restored to below; a document with no
-        // such block decodes to the documented defaults.
+        // The archive's file-level settings, named UCS table and `MLSTYLE`
+        // table are the baseline the live session is restored to below; a
+        // document with no such block decodes to the documented defaults.
         let loaded_file_settings = drawing.file_settings().clone();
         let loaded_named_ucs = drawing.named_ucs().to_vec();
+        let loaded_multiline_styles = drawing.multiline_styles().clone();
         persistence.header.file_settings = loaded_file_settings.clone();
         persistence.header.named_ucs = loaded_named_ucs.clone();
+        persistence.header.multiline_styles = loaded_multiline_styles.clone();
         let label = name_hint.unwrap_or_else(|| self.document_name_hint.clone());
         let document = Document {
             id: self.document_id,
@@ -381,12 +383,14 @@ impl HostController {
         self.session.weldment_welds = loaded_welds;
         self.session.weld_profiles = loaded_profiles;
         self.session.weld_symbols = loaded_symbols;
-        // Restore the file-level settings and named UCS table after the
-        // session was rebuilt for the new content identity. The values were
-        // decoded and validated by the header codec; the restore bypasses
-        // command authorization so opening works in either app mode.
+        // Restore the file-level settings, named UCS table and `MLSTYLE` table
+        // after the session was rebuilt for the new content identity. The
+        // values were decoded and validated by the header codec; the restore
+        // bypasses command authorization so opening works in either app mode.
         self.session.restore_file_settings(&loaded_file_settings);
         self.session.restore_named_ucs(loaded_named_ucs);
+        self.session
+            .restore_multiline_styles(&loaded_multiline_styles);
         self.document_name_hint = label;
         // No connector ran: a `.ymodel` open has no import report and no vendor
         // records. A document with persisted semantics owes a `YANS` pass

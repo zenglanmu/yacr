@@ -1,11 +1,13 @@
 // Multiline style model (pure data, no React/DOM).
 //
 // AutoCAD's Multiline Style dialog edits named multiline styles; this build's
-// host models a bounded, session-only MLSTYLE store (name + spacing, at most 16
-// entries) that feeds MLINE. Bare MLSTYLE opens the dialog; typed
+// host models a bounded MLSTYLE table (name + spacing, at most 16 entries) that
+// feeds MLINE and is saved with the drawing (`.ymodel` `document.json` →
+// `variables.multiline_styles`; the default STANDARD table writes no block).
+// Bare MLSTYLE opens the dialog; typed
 // `MLSTYLE LIST` and `MLSTYLE SET <name> <spacing>` keep their real host
-// commands. Element tables, caps/joins and DWG persistence are not modelled and
-// the dialog never fabricates them.
+// commands. Element tables, caps/joins and DWG records are not modelled and the
+// dialog never fabricates them.
 import type { CadMultilineStyleStatus, CadStatus } from './cad-status.ts';
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -18,7 +20,7 @@ export function isMultilineStyleDialogCommand(text: unknown): boolean {
   return String(text ?? '').trim().toUpperCase() === 'MLSTYLE';
 }
 
-/** The session's stored multiline styles, tolerating an older host's omission. */
+/** The document's stored multiline styles, tolerating an older host's omission. */
 export function multilineStyleRows(
   status: Partial<CadStatus> | null | undefined,
 ): readonly CadMultilineStyleStatus[] {

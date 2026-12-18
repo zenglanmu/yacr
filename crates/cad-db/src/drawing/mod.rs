@@ -44,6 +44,7 @@ mod linetype_edit;
 mod linetype_scale;
 mod lock;
 mod material;
+mod multiline_style;
 mod named_delete;
 pub(crate) mod param;
 pub(crate) mod param_build;
@@ -84,6 +85,10 @@ pub use layer_patch::{LayerPatch, LayerRow};
 pub use layout_edit::{LayoutPatch, LayoutRow, ILLEGAL_LAYOUT_NAME_CHARS, MAX_LAYOUT_NAME_CHARS};
 pub use linetype_edit::LinetypePatch;
 pub use material::MaterialPatch;
+pub use multiline_style::{
+    DocumentMultilineStyles, MultilineStyleEntry, DEFAULT_MULTILINE_SPACING,
+    DEFAULT_MULTILINE_STYLE_NAME, MULTILINE_STYLE_CAP, MULTILINE_STYLE_NAME_MAX_CHARS,
+};
 pub use param::{
     ParamBindingPatch, ParamDiagnostic, ParamPatch, ParametricOutcome, PARAM_MAX_CONFIGS,
     PARAM_MAX_CONFIG_BYTES, PARAM_MAX_TABLE_BYTES,
@@ -308,6 +313,15 @@ pub struct DrawingDatabase {
     /// `variables.named_ucs`), in definition order. Empty for a document that
     /// never saved one.
     pub(crate) named_ucs: Vec<NamedUcsEntry>,
+    /// `MLSTYLE` table saved in the header (`document.json` →
+    /// `variables.multiline_styles`): the named styles plus the current one.
+    ///
+    /// Archive/import seed only, like [`Self::file_settings`]: the session
+    /// store owns the table during a live session and `SnapshotInput::build`
+    /// overrides the header from it; an open restores the session from here.
+    /// The default (`STANDARD` at spacing 1) is what an old archive decodes to
+    /// and is never written.
+    pub(crate) multiline_styles: DocumentMultilineStyles,
     /// The source drawing's declared text code page (`$DWGCODEPAGE` /
     /// `DOCUMENT.header.code_page`), exactly as the reader reported it.
     ///

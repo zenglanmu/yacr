@@ -1,6 +1,4 @@
-// AutoCAD UCS dialog (bare UCSMAN).
-//
-// Follows the official 2024 UCS dialog: title `UCS`, three tabs (`Named UCSs`,
+// UCS dialog (bare UCSMAN): title `UCS`, three tabs (`Named UCSs`,
 // `Orthographic UCSs`, `Settings`) and the OK / Cancel / Help footer.
 //
 // The Named UCSs tab is real: it reads the active UCS and the named UCS table
@@ -12,13 +10,23 @@
 // Rename is disabled+pending because the host has no rename syntax. Details
 // opens the separate read-only UCS Details dialog.
 //
-// Orthographic UCSs (six presets, Depth, Relative to, Reset/Depth menu) and
-// Settings (UCS Icon settings + UCS settings) have no host model, so every
-// control is an explicit disabled placeholder with a pending sentence. The
-// named UCS list is saved with the drawing (`.ymodel`); the active work plane
-// and `UCS Previous` history remain session/view state, and the dialog says so.
-// Named operations submit immediately; OK only closes the dialog (no staged
-// apply or undo is fabricated).
+// The Orthographic UCSs tab is real for the six standard presets: selecting a
+// row and pressing Set Current submits that preset's typed `UCS` line
+// (`UCS WORLD` for Top, `UCS 3POINT ...` for the other five), and the current
+// row is derived from `cad_status.ucs` alone, so its Set Current is disabled
+// while it *is* the active plane. Per-preset Depth, `Relative to`, the
+// Reset/Depth shortcut items and the depth dialog stay explicit disabled
+// placeholders.
+//
+// The Settings tab really wires only the icon `On` switch: it reads
+// `cad_status.ucs.iconVisible` and writes `UCSICON ON|OFF`, with no local
+// mirror. The other icon options and both UCS settings stay disabled
+// placeholders showing reference defaults.
+//
+// The named UCS list is saved with the drawing (`.ymodel`); the active work
+// plane and `UCS Previous` history remain session/view state, and the dialog
+// says so. Every real action submits immediately; OK only closes the dialog (no
+// staged apply or undo is fabricated).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -36,8 +44,14 @@ import {
   ucsCurrentNameKey,
   ucsDeleteCommand,
   ucsDialogRows,
+  ucsIconCommand,
+  ucsIconVisible,
   ucsNameErrorKey,
   ucsNamedContextMenu,
+  ucsOrthoCurrentKey,
+  ucsOrthoPlane,
+  ucsOrthoRow,
+  ucsOrthoSetCurrentCommand,
   ucsOrthographicContextMenu,
   ucsRowIsCurrent,
   ucsSaveCommand,
@@ -75,16 +89,21 @@ function reasonText(error: unknown): string {
 function PlaneDetails({
   label,
   plane,
+  nameOverride,
 }: {
   readonly label: string;
   readonly plane: Pick<CadNamedUcs, 'name' | 'origin' | 'xAxis' | 'yAxis' | 'zAxis'>;
+  /** Present for a preset plane, whose name token is a machine key, not a UCS name. */
+  readonly nameOverride?: string;
 }) {
   const { t } = useI18n();
   const nameKey = ucsCurrentNameKey(plane.name);
   return (
     <div className="ucs-manager__card">
       <h3 className="ucs-manager__card-title">{label}</h3>
-      <p className="ucs-manager__plane-name">{nameKey !== null ? t(nameKey) : plane.name}</p>
+      <p className="ucs-manager__plane-name">
+        {nameOverride ?? (nameKey !== null ? t(nameKey) : plane.name)}
+      </p>
       <dl className="ucs-manager__vectors">
         <dt>{t('ucs_manager.origin')}</dt><dd>{formatUcsVector(plane.origin)}</dd>
         <dt>{t('ucs_manager.x_axis')}</dt><dd>{formatUcsVector(plane.xAxis)}</dd>
@@ -93,6 +112,13 @@ function PlaneDetails({
       </dl>
     </div>
   );
+}
+
+/** The read-only Details dialog's input: a real plane plus its display label. */
+interface UcsDetailsState {
+  readonly plane: CadNamedUcs;
+  /** Already-localized label for a preset plane; omitted for a real UCS row. */
+  readonly label?: string;
 }
 
 export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
@@ -122,7 +148,8 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<UcsMenuState | null>(null);
-  const [details, setDetails] = useState<UcsListRow | null>(null);
+  const [details, setDetails] = useState<UcsDetailsState | null>(null);
+  const [orthoSelected, setOrthoSelected] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -134,6 +161,15 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
   const selectedRow = rows.find(row => row.name === selected) ?? null;
   const selectedIsCurrent = selectedRow !== null && ucsRowIsCurrent(selectedRow, activeName);
   const hasSavedRow = rows.some(row => row.kind === 'named');
+  // The active orthographic preset is decided from the host's own plane report,
+  // never from the row that was last clicked.
+  const orthoCurrentKey = ucsOrthoCurrentKey(shell.status);
+  const orthoSelectedKey = orthoSelected ?? orthoCurrentKey ?? UCS_ORTHO_ROWS[0]?.key ?? null;
+  const orthoSelectedRow = ucsOrthoRow(orthoSelectedKey);
+  const orthoIsCurrent = orthoSelectedKey !== null && orthoSelectedKey === orthoCurrentKey;
+  // `null` means the status carries no UCS block: the switch is not readable and
+  // must not pretend to be off.
+  const iconVisible = ucsIconVisible(shell.status);
 
   const menuModel = useMemo(() => {
     if (menu === null) return null;
@@ -294,6 +330,17 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     await setCurrentRow(selectedRow);
   }
 
+  async function setCurrentOrtho() {
+    const line = ucsOrthoSetCurrentCommand(orthoSelectedKey);
+    if (line === null || disabled || orthoIsCurrent) return;
+    await run(line);
+  }
+
+  async function setIconVisible(visible: boolean) {
+    if (disabled || iconVisible === null) return;
+    await run(ucsIconCommand(visible));
+  }
+
   async function deleteSelected() {
     if (confirmDelete === null) return;
     const target = confirmDelete;
@@ -312,7 +359,15 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     if (row === null || !hasDocument) return;
     setMenu(null);
     setError(null);
-    setDetails(row);
+    setDetails({ plane: row });
+  }
+
+  function openOrthoDetails() {
+    const row = orthoSelectedRow;
+    if (row === null || !hasDocument) return;
+    setMenu(null);
+    setError(null);
+    setDetails({ plane: ucsOrthoPlane(row), label: t(row.labelKey) });
   }
 
   function rememberMenuTrigger(target: EventTarget | null) {
@@ -574,76 +629,114 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                 aria-labelledby="ucs-tab-orthographic"
                 hidden={tab !== 'orthographic'}
               >
-                <p className="ucs-manager__current-line">
-                  {t('ucs_manager.current_ucs', { name: activeLabel })}
-                </p>
-                <div className="ucs-manager__layout">
-                  <div className="ucs-manager__left">
-                    <table className="ucs-manager__ortho" aria-label={t('ucs_manager.tab.orthographic')}>
-                      <thead>
-                        <tr>
-                          <th scope="col">{t('ucs_manager.name')}</th>
-                          <th scope="col">{t('ucs_manager.depth')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {UCS_ORTHO_ROWS.map(row => (
-                          <tr
-                            key={row.key}
-                            className="ucs-manager__ortho-row"
-                            tabIndex={0}
-                            aria-disabled="true"
-                            data-pending="true"
-                            data-ortho-row={row.key}
-                            title={t('ucs_manager.pending.orthographic')}
-                            onContextMenu={openOrthoMenu}
-                            onKeyDown={event => openMenuFromKeyboard(event, 'orthographic', null)}
-                          >
-                            <td>{t(row.labelKey)}</td>
-                            <td className="ucs-manager__ortho-depth">{row.depth}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <label className="ucs-manager__field">
-                      <span>{t('ucs_manager.ortho_relative_to')}</span>
-                      <select
-                        disabled
-                        value="world"
-                        aria-describedby="ucs-ortho-pending"
-                        data-pending="true"
-                        onChange={() => {}}
-                      >
-                        <option value="world">{t('ucs_manager.world')}</option>
-                      </select>
-                    </label>
-                  </div>
-                  <div className="ucs-manager__right">
-                    <div className="ucs-manager__side">
-                      <Button
-                        size="xs"
-                        disabled
-                        data-pending="true"
-                        title={t('ucs_manager.pending.orthographic')}
-                        aria-describedby="ucs-ortho-pending"
-                      >
-                        {t('ucs_manager.set_current')}
-                      </Button>
-                      <Button
-                        size="xs"
-                        disabled
-                        data-pending="true"
-                        title={t('ucs_manager.pending.orthographic')}
-                        aria-describedby="ucs-ortho-pending"
-                      >
-                        {t('ucs_manager.details')}
-                      </Button>
-                    </div>
-                    <p id="ucs-ortho-pending" className="ucs-manager__pending-note" data-pending="true">
-                      {t('ucs_manager.pending.orthographic')}
+                {!hasDocument || active === null ? (
+                  <p className="ucs-manager__notice" role="status">{t('ucs_manager.no_document')}</p>
+                ) : (
+                  <>
+                    <p className="ucs-manager__current-line">
+                      {t('ucs_manager.current_ucs', { name: activeLabel })}
                     </p>
-                  </div>
-                </div>
+                    <div className="ucs-manager__layout">
+                      <div className="ucs-manager__left">
+                        <table className="ucs-manager__ortho" aria-label={t('ucs_manager.tab.orthographic')}>
+                          <thead>
+                            <tr>
+                              <th scope="col">{t('ucs_manager.name')}</th>
+                              <th scope="col">{t('ucs_manager.depth')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {UCS_ORTHO_ROWS.map(row => {
+                              const current = row.key === orthoCurrentKey;
+                              const chosen = row.key === orthoSelectedKey;
+                              return (
+                                <tr
+                                  key={row.key}
+                                  className={[
+                                    'ucs-manager__ortho-row',
+                                    chosen ? 'is-selected' : '',
+                                    current ? 'is-current' : '',
+                                  ].filter(Boolean).join(' ')}
+                                  data-ortho-row={row.key}
+                                  onContextMenu={openOrthoMenu}
+                                >
+                                  <td>
+                                    <button
+                                      type="button"
+                                      className="ucs-manager__ortho-name"
+                                      aria-pressed={chosen}
+                                      aria-current={current ? 'true' : undefined}
+                                      data-ucs-ortho={row.key}
+                                      data-ortho-current={current ? 'true' : undefined}
+                                      disabled={disabled}
+                                      onClick={() => { setOrthoSelected(row.key); setError(null); }}
+                                      onKeyDown={event => openMenuFromKeyboard(event, 'orthographic', null)}
+                                    >
+                                      <span className="ucs-manager__row-marker" aria-hidden="true">
+                                        {current ? <Icon name="chevronRight" size={10} /> : null}
+                                      </span>
+                                      <span>{t(row.labelKey)}</span>
+                                      {current ? (
+                                        <span className="ucs-manager__badge">{t('ucs_manager.current')}</span>
+                                      ) : null}
+                                    </button>
+                                  </td>
+                                  <td className="ucs-manager__ortho-depth">{row.depth}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                        <label className="ucs-manager__field">
+                          <span>{t('ucs_manager.ortho_relative_to')}</span>
+                          <select
+                            disabled
+                            value="world"
+                            aria-describedby="ucs-ortho-pending"
+                            data-pending="true"
+                            onChange={() => {}}
+                          >
+                            <option value="world">{t('ucs_manager.world')}</option>
+                          </select>
+                        </label>
+                      </div>
+                      <div className="ucs-manager__right">
+                        <div className="ucs-manager__side">
+                          <Button
+                            size="xs"
+                            icon="check"
+                            iconSize={13}
+                            disabled={disabled || orthoSelectedKey === null || orthoIsCurrent}
+                            data-ortho-set-current="true"
+                            title={orthoIsCurrent ? t('ucs_manager.ortho_already_current') : undefined}
+                            onClick={() => { void setCurrentOrtho(); }}
+                          >
+                            {t('ucs_manager.set_current')}
+                          </Button>
+                          <Button
+                            size="xs"
+                            disabled={!hasDocument || orthoSelectedRow === null}
+                            data-ortho-details="true"
+                            onClick={openOrthoDetails}
+                          >
+                            {t('ucs_manager.details')}
+                          </Button>
+                        </div>
+                        {orthoSelectedRow !== null ? (
+                          <PlaneDetails
+                            label={t('ucs_manager.ortho_preset_section')}
+                            plane={ucsOrthoPlane(orthoSelectedRow)}
+                            nameOverride={t(orthoSelectedRow.labelKey)}
+                          />
+                        ) : null}
+                        <p id="ucs-ortho-pending" className="ucs-manager__pending-note" data-pending="true">
+                          {t('ucs_manager.pending.orthographic')}
+                        </p>
+                        <p className="ucs-manager__instant-note">{t('ucs_manager.ortho_note')}</p>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               <div
@@ -658,24 +751,50 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                     {t('ucs_manager.settings.icon_group')}
                   </h3>
                   {UCS_ICON_SETTINGS_ROWS.map(row => (
-                    <label
-                      key={row.key}
-                      className="ucs-manager__setting"
-                      htmlFor={`ucs-setting-${row.key}`}
-                      title={t('ucs_manager.pending.settings')}
-                    >
-                      <input
-                        id={`ucs-setting-${row.key}`}
-                        type="checkbox"
-                        checked={row.referenceChecked}
-                        disabled
-                        data-pending="true"
-                        aria-describedby="ucs-settings-pending"
-                        onChange={() => {}}
-                      />
-                      <span>{t(row.labelKey)}</span>
-                    </label>
+                    row.wired ? (
+                      <label
+                        key={row.key}
+                        className="ucs-manager__setting"
+                        htmlFor={`ucs-setting-${row.key}`}
+                        title={iconVisible === null
+                          ? t('ucs_manager.settings.icon_unreadable')
+                          : t('ucs_manager.settings.icon_note')}
+                      >
+                        <input
+                          id={`ucs-setting-${row.key}`}
+                          type="checkbox"
+                          checked={iconVisible === true}
+                          disabled={disabled || iconVisible === null}
+                          data-settings-key={row.key}
+                          data-settings-live="true"
+                          aria-describedby="ucs-settings-icon-note"
+                          onChange={event => { void setIconVisible(event.target.checked); }}
+                        />
+                        <span>{t(row.labelKey)}</span>
+                      </label>
+                    ) : (
+                      <label
+                        key={row.key}
+                        className="ucs-manager__setting"
+                        htmlFor={`ucs-setting-${row.key}`}
+                        title={t('ucs_manager.pending.settings')}
+                      >
+                        <input
+                          id={`ucs-setting-${row.key}`}
+                          type="checkbox"
+                          checked={row.referenceChecked}
+                          disabled
+                          data-pending="true"
+                          aria-describedby="ucs-settings-pending"
+                          onChange={() => {}}
+                        />
+                        <span>{t(row.labelKey)}</span>
+                      </label>
+                    )
                   ))}
+                  <p id="ucs-settings-icon-note" className="ucs-manager__instant-note">
+                    {t('ucs_manager.settings.icon_note')}
+                  </p>
                 </section>
                 <section className="ucs-manager__group" aria-labelledby="ucs-settings-ucs-heading">
                   <h3 id="ucs-settings-ucs-heading" className="ucs-manager__group-title">
@@ -736,7 +855,14 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
         </div>
       ) : null}
       {details !== null ? (
-        <UcsDetailsDialog plane={details} onClose={() => setDetails(null)} />
+        <UcsDetailsDialog
+          plane={details.plane}
+          label={details.label}
+          noteKey={details.label === undefined
+            ? 'ucs_manager.details_relative_note'
+            : 'ucs_manager.details_preset_note'}
+          onClose={() => setDetails(null)}
+        />
       ) : null}
     </>,
     document.body,

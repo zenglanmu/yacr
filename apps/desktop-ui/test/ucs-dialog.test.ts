@@ -1,9 +1,12 @@
-// AutoCAD 2024 UCS dialog contract: three official tabs, Named UCSs real
-// model/menu/Details dialog, Orthographic UCSs and Settings disabled
-// placeholders, and the bilingual catalog.
+// UCS dialog contract: three tabs, Named UCSs real model/menu/Details dialog,
+// the six Orthographic presets real through typed `UCS` lines with a host-read
+// current row, the Settings icon `On` switch real through `UCSICON`, and the
+// still-pending Depth / Relative to / Reset / remaining settings placeholders.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
+import { isUcsArgument } from '../src/commands/argument-ucs-grammar.ts';
+import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import {
   UCS_ICON_SETTINGS_ROWS,
   UCS_NAMED_MENU_IDS,
@@ -12,16 +15,24 @@ import {
   UCS_ORTHO_MENU_IDS,
   UCS_ORTHO_MENU_ORDER,
   UCS_ORTHO_ROWS,
+  UCS_ORTHO_TOLERANCE,
   UCS_SETTINGS_ROWS,
   UCS_TABS,
   UCS_WORLD_PLANE,
   ucsCurrentNameKey,
   ucsDetailsOf,
   ucsDialogRows,
+  ucsIconCommand,
+  ucsIconVisible,
   ucsIsUnnamed,
   ucsIsWorldName,
   ucsNamedContextMenu,
+  ucsOrthoCurrentKey,
+  ucsOrthoPlane,
+  ucsOrthoRow,
+  ucsOrthoSetCurrentCommand,
   ucsOrthographicContextMenu,
+  ucsPlaneMatchesPreset,
   ucsRowIsCurrent,
   ucsSetCurrentCommand,
 } from '../src/cad/ucs-manager.ts';
@@ -201,7 +212,27 @@ test('the Named UCSs shortcut menu exposes real Set Current/Delete and pending R
   }
 });
 
-test('Orthographic UCSs pins six disabled rows, Relative to World and Reset/Depth pending', () => {
+/** The exact typed line each preset must submit (derived from the host basis). */
+const PRESET_COMMANDS = {
+  top: 'UCS WORLD',
+  bottom: 'UCS 3POINT 0 0 0 -1 0 0 0 1 0',
+  front: 'UCS 3POINT 0 0 0 1 0 0 0 0 1',
+  back: 'UCS 3POINT 0 0 0 -1 0 0 0 0 1',
+  left: 'UCS 3POINT 0 0 0 0 -1 0 0 0 1',
+  right: 'UCS 3POINT 0 0 0 0 1 0 0 0 1',
+};
+
+/** A `cad_status.ucs`-shaped plane for one preset row. */
+const planeOf = row => ({
+  name: row.key,
+  origin: [...row.origin],
+  xAxis: [...row.xAxis],
+  yAxis: [...row.yAxis],
+  zAxis: [...row.zAxis],
+  iconVisible: true,
+});
+
+test('Orthographic UCSs are six real presets with exact UCS commands and a right-handed basis', () => {
   assert.deepEqual([...UCS_ORTHO_ROWS.map(row => row.key)], [
     'top', 'bottom', 'front', 'back', 'left', 'right',
   ]);
@@ -213,11 +244,95 @@ test('Orthographic UCSs pins six disabled rows, Relative to World and Reset/Dept
     'Top', 'Bottom', 'Front', 'Back', 'Left', 'Right',
   ]);
   for (const row of UCS_ORTHO_ROWS) {
-    assert.equal(row.depth, UCS_ORTHO_DEPTH_PLACEHOLDER);
-    assert.equal(row.depth, '0.0000');
+    assert.equal(row.depth, UCS_ORTHO_DEPTH_PLACEHOLDER, row.key);
+    assert.equal(row.depth, '0.0000', row.key);
+    assert.equal(row.command, PRESET_COMMANDS[row.key], row.key);
+    assert.deepEqual([...row.origin], [0, 0, 0], row.key);
+    assert.equal(ucsOrthoSetCurrentCommand(row.key), PRESET_COMMANDS[row.key], row.key);
+    assert.deepEqual(ucsOrthoRow(row.key), row, row.key);
     assert.equal(typeof en[row.labelKey], 'string', `en ${row.labelKey}`);
     assert.equal(typeof zh[row.labelKey], 'string', `zh ${row.labelKey}`);
+    // Unit-length, mutually orthogonal axes with local Z = X × Y (right-handed,
+    // so the host's `WorkPlane` accepts the basis verbatim).
+    const [x, y, z] = [row.xAxis, row.yAxis, row.zAxis];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    for (const axis of [x, y, z]) {
+      assert.equal(Math.abs(Math.hypot(...axis) - 1) < 1e-12, true, `${row.key} unit axis`);
+    }
+    assert.equal(Math.abs(dot(x, y)) < 1e-12, true, `${row.key} x ⟂ y`);
+    assert.equal(Math.abs(dot(x, z)) < 1e-12, true, `${row.key} x ⟂ z`);
+    assert.equal(Math.abs(dot(y, z)) < 1e-12, true, `${row.key} y ⟂ z`);
+    const cross = [
+      x[1] * y[2] - x[2] * y[1],
+      x[2] * y[0] - x[0] * y[2],
+      x[0] * y[1] - x[1] * y[0],
+    ].map(value => (value === 0 ? 0 : value)); // normalise -0
+    assert.deepEqual(cross, [...z], `${row.key} z = x × y`);
+    // The typed 3POINT line is exactly origin + +X point + +Y point.
+    if (row.command.startsWith('UCS 3POINT ')) {
+      const numbers = row.command.split(' ').slice(2).map(Number);
+      assert.equal(numbers.length, 9, row.key);
+      assert.deepEqual(numbers.slice(0, 3), [...row.origin], row.key);
+      assert.deepEqual(numbers.slice(3, 6), [...x], row.key);
+      assert.deepEqual(numbers.slice(6, 9), [...y], row.key);
+    }
   }
+  // Top is the world plane, so it must be the existing `UCS WORLD` path.
+  assert.equal(UCS_ORTHO_ROWS[0].command, 'UCS WORLD');
+  assert.deepEqual(ucsOrthoPlane(UCS_ORTHO_ROWS[2]), {
+    name: 'front',
+    origin: [0, 0, 0],
+    xAxis: [1, 0, 0],
+    yAxis: [0, 0, 1],
+    zAxis: [0, -1, 0],
+  });
+  assert.equal(ucsOrthoRow('nope'), null);
+  assert.equal(ucsOrthoRow(''), null);
+  assert.equal(ucsOrthoRow(null), null);
+  assert.equal(ucsOrthoSetCurrentCommand('nope'), null);
+
+  // Every Set Current line clears the chrome's own UCS admission gate and
+  // round-trips through the shared funnel byte-for-byte (so the host receives
+  // exactly this text, with the signs the preset needs).
+  for (const row of UCS_ORTHO_ROWS) {
+    const split = splitCommandText(row.command);
+    assert.equal(split.name, 'UCS', row.key);
+    assert.equal(isUcsArgument(split.argument), true, `${row.key} clears the UCS grammar`);
+    assert.equal(commandTextForHost(split, row.command), row.command, row.key);
+  }
+});
+
+test('the current orthographic row is decided from cad_status.ucs inside a stated tolerance', () => {
+  assert.equal(UCS_ORTHO_TOLERANCE, 1e-6);
+  assert.equal(ucsOrthoCurrentKey(status(worldUcs)), 'top', 'World is the Top preset');
+  for (const row of UCS_ORTHO_ROWS) {
+    assert.equal(ucsOrthoCurrentKey(status(planeOf(row))), row.key, row.key);
+  }
+  // A world-oriented plane lifted to z = 5 shares the Top axes but not its
+  // origin, so no row is current (the preset origin is depth 0).
+  assert.equal(ucsOrthoCurrentKey(status({ ...worldUcs, origin: [0, 0, 5] })), null);
+  // A saved/unnamed plane that is not one of the six presets matches nothing.
+  assert.equal(ucsOrthoCurrentKey(status({ ...named, iconVisible: true })), null);
+  assert.equal(ucsOrthoCurrentKey(status({ ...unnamedUcs, origin: [5, 0, 0] })), null,
+    'the Top basis at a shifted origin is not the Top preset (depth 0)');
+  assert.equal(ucsOrthoCurrentKey(null), null);
+  assert.equal(ucsOrthoCurrentKey({}), null);
+  assert.equal(ucsOrthoCurrentKey({ documentLabel: 'x.dwg' }), null);
+
+  const front = UCS_ORTHO_ROWS[2];
+  const nudged = { ...planeOf(front), xAxis: [1, 1e-9, 0] };
+  assert.equal(ucsPlaneMatchesPreset(nudged, front), true, 'a 1e-9 nudge is the same plane');
+  const rotated = { ...planeOf(front), xAxis: [0, 0, 1] };
+  assert.equal(ucsPlaneMatchesPreset(rotated, front), false, 'a 90° rotated basis is another plane');
+  assert.equal(ucsPlaneMatchesPreset({ ...planeOf(front), origin: [1e-3, 0, 0] }, front), false);
+  assert.equal(ucsPlaneMatchesPreset(null, front), false);
+  assert.equal(ucsPlaneMatchesPreset(undefined, front), false);
+  assert.equal(ucsPlaneMatchesPreset({ ...planeOf(front), xAxis: [Number.NaN, 0, 0] }, front), false);
+  assert.equal(ucsPlaneMatchesPreset(nudged, front, 1e-12), false, 'the tolerance is a parameter');
+  assert.equal(ucsOrthoCurrentKey(status({ ...planeOf(front), xAxis: [0, 0, 1] })), null);
+});
+
+test('the Orthographic shortcut menu keeps Reset/Depth pending while Relative to stays pending', () => {
   assert.deepEqual([...UCS_ORTHO_MENU_ORDER], [UCS_ORTHO_MENU_IDS.reset, UCS_ORTHO_MENU_IDS.depth]);
   const menu = ucsOrthographicContextMenu();
   const items = menu.sections.flatMap(section => section.items);
@@ -225,22 +340,37 @@ test('Orthographic UCSs pins six disabled rows, Relative to World and Reset/Dept
   for (const item of items) {
     assert.equal(item.enabled, false, item.id);
     assert.equal(item.command, null, item.id);
-    assert.equal(item.pendingKey, 'ucs_manager.pending.orthographic', item.id);
+    assert.equal(item.pendingKey, 'ucs_manager.pending.ortho_menu', item.id);
   }
   for (const catalog of [en, zh]) {
     for (const key of ['ucs_manager.reset', 'ucs_manager.depth', 'ucs_manager.name',
-      'ucs_manager.ortho_relative_to', 'ucs_manager.world',
-      'ucs_manager.pending.orthographic']) {
+      'ucs_manager.ortho_relative_to', 'ucs_manager.world', 'ucs_manager.ortho_note',
+      'ucs_manager.ortho_preset_section', 'ucs_manager.ortho_already_current',
+      'ucs_manager.details_preset_note',
+      'ucs_manager.pending.orthographic', 'ucs_manager.pending.ortho_menu']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
   assert.equal(en['ucs_manager.ortho_relative_to'], 'Relative to:');
-  assert.equal(en['ucs_manager.pending.orthographic'].includes('<Name> Depth'), true);
-  assert.equal(en['ucs_manager.pending.orthographic'].includes('Select New Origin'), true);
+  // The remaining pending sentence must describe only what is still missing: the
+  // six presets themselves are real now.
+  assert.match(en['ucs_manager.pending.orthographic'], /Depth/);
+  assert.match(en['ucs_manager.pending.orthographic'], /Relative to/);
+  assert.equal(/disabled placeholders/i.test(en['ucs_manager.pending.orthographic']), false);
+  assert.equal(/six presets/i.test(en['ucs_manager.pending.orthographic']), false);
+  assert.match(zh['ucs_manager.pending.orthographic'], /深度/);
+  assert.equal(/六个预设.*禁用/.test(zh['ucs_manager.pending.orthographic']), false);
+  // No reference-product name in any user-visible UCS copy.
+  for (const catalog of [en, zh]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('ucs_manager.')) continue;
+      assert.equal(/autocad|2024/i.test(value), false, key);
+    }
+  }
 });
 
-test('Settings pins the six disabled reference checkboxes in the official groups', () => {
+test('Settings wires only the icon On switch to UCSICON and pins the five pending rows', () => {
   assert.deepEqual([...UCS_ICON_SETTINGS_ROWS.map(row => row.labelKey)], [
     'ucs_manager.settings.on',
     'ucs_manager.settings.icon_origin',
@@ -251,6 +381,8 @@ test('Settings pins the six disabled reference checkboxes in the official groups
     'On', 'Display at UCS origin point', 'Apply to all active viewports', 'Allow Selecting UCS icon',
   ]);
   assert.deepEqual([...UCS_ICON_SETTINGS_ROWS.map(row => row.referenceChecked)], [true, true, false, false]);
+  assert.deepEqual([...UCS_ICON_SETTINGS_ROWS.map(row => row.wired)], [true, false, false, false],
+    'only the icon On switch has a host command');
   assert.deepEqual([...UCS_SETTINGS_ROWS.map(row => row.labelKey)], [
     'ucs_manager.settings.save_viewport',
     'ucs_manager.settings.update_plan',
@@ -259,8 +391,20 @@ test('Settings pins the six disabled reference checkboxes in the official groups
     'Save UCS with viewport', 'Update view to Plan when UCS is changed',
   ]);
   assert.deepEqual([...UCS_SETTINGS_ROWS.map(row => row.referenceChecked)], [true, false]);
+  assert.deepEqual([...UCS_SETTINGS_ROWS.map(row => row.wired)], [false, false]);
+
+  // The live switch reads `cad_status.ucs.iconVisible` and writes UCSICON ON|OFF.
+  assert.equal(ucsIconVisible(status(worldUcs)), true);
+  assert.equal(ucsIconVisible(status(unnamedUcs)), false);
+  assert.equal(ucsIconVisible({}), null, 'no UCS block is "not readable", never false');
+  assert.equal(ucsIconVisible(null), null);
+  assert.equal(ucsIconVisible({ ucs: { ...worldUcs, iconVisible: 'yes' } }), null);
+  assert.equal(ucsIconCommand(true), 'UCSICON ON');
+  assert.equal(ucsIconCommand(false), 'UCSICON OFF');
+
   for (const catalog of [en, zh]) {
     for (const key of ['ucs_manager.settings.icon_group', 'ucs_manager.settings.ucs_group',
+      'ucs_manager.settings.icon_note', 'ucs_manager.settings.icon_unreadable',
       'ucs_manager.pending.settings',
       ...UCS_ICON_SETTINGS_ROWS.map(row => row.labelKey),
       ...UCS_SETTINGS_ROWS.map(row => row.labelKey)]) {
@@ -269,6 +413,10 @@ test('Settings pins the six disabled reference checkboxes in the official groups
     }
   }
   assert.equal(en['ucs_manager.pending.settings'].includes('reference defaults'), true);
+  assert.match(en['ucs_manager.settings.icon_note'], /UCSICON ON\/OFF/);
+  assert.match(zh['ucs_manager.settings.icon_note'], /UCSICON ON\/OFF/);
+  assert.equal(/autocad|2024/i.test(en['ucs_manager.pending.settings']), false);
+  assert.equal(/autocad|2024/i.test(zh['ucs_manager.settings.icon_note']), false);
 });
 
 test('UcsManagerDialog source pins tabs, modal/focus mechanics, pending placeholders and footer', async () => {
@@ -308,9 +456,16 @@ test('UcsManagerDialog source pins tabs, modal/focus mechanics, pending placehol
   assert.ok(dialog.includes('UCS_ICON_SETTINGS_ROWS.map'));
   assert.ok(dialog.includes('UCS_SETTINGS_ROWS.map'));
   assert.ok(dialog.includes('data-pending="true"'));
-  assert.ok(dialog.includes('aria-disabled="true"'));
   assert.ok(dialog.includes('ucs_manager.pending.orthographic'));
+  assert.equal(dialog.includes('ucs_manager.pending.ortho_menu'), false,
+    'the ortho menu pending sentence stays in the model');
   assert.ok(dialog.includes('ucs_manager.pending.settings'));
+  assert.ok(dialog.includes('ucs_manager.ortho_note'));
+  assert.ok(dialog.includes('ucs_manager.ortho_already_current'));
+  assert.ok(dialog.includes('ucs_manager.ortho_preset_section'));
+  assert.ok(dialog.includes('ucs_manager.settings.icon_note'));
+  assert.ok(dialog.includes('ucs_manager.details_preset_note'));
+  assert.ok(dialog.includes('ucs_manager.settings.icon_unreadable'));
   assert.ok(dialog.includes('ucs_manager.pending.world_protected'));
   assert.ok(dialog.includes('ucs_manager.pending.unnamed_current'));
   assert.ok(dialog.includes('ucs_manager.current_ucs'));
@@ -321,7 +476,30 @@ test('UcsManagerDialog source pins tabs, modal/focus mechanics, pending placehol
   assert.ok(dialog.includes('ucs_manager.delete_confirm'));
   assert.ok(dialog.includes('ucs_manager.ok_note'));
   assert.ok(dialog.includes('<UcsDetailsDialog'));
+  assert.ok(dialog.includes('label={details.label}'));
   assert.ok(dialog.includes('openDetails'));
+  assert.ok(dialog.includes('openOrthoDetails'));
+  // Orthographic Set Current and the icon On switch are real: the dialog reads
+  // the host's plane/icon state and submits the model's typed command lines.
+  assert.ok(dialog.includes('ucsOrthoCurrentKey(shell.status)'));
+  assert.ok(dialog.includes('ucsOrthoRow(orthoSelectedKey)'));
+  assert.ok(dialog.includes('ucsOrthoSetCurrentCommand(orthoSelectedKey)'));
+  assert.ok(dialog.includes('ucsOrthoPlane(orthoSelectedRow)'));
+  assert.ok(dialog.includes('ucsIconVisible(shell.status)'));
+  assert.ok(dialog.includes('ucsIconCommand(visible)'));
+  assert.ok(dialog.includes('data-ortho-set-current="true"'));
+  assert.ok(dialog.includes('data-ortho-current={current ? \'true\' : undefined}'));
+  assert.ok(dialog.includes('data-settings-live="true"'));
+  assert.ok(dialog.includes('checked={iconVisible === true}'));
+  assert.ok(dialog.includes('disabled={disabled || iconVisible === null}'));
+  assert.ok(dialog.includes('disabled={disabled || orthoSelectedKey === null || orthoIsCurrent}'));
+  // No literal command line is submitted from the component: every line comes
+  // from the model (the named UCS helpers and the two new preset/icon helpers).
+  assert.equal(/submitCommand\(\s*['"`]UCSICON/.test(dialog), false,
+    'the icon command comes from the model');
+  assert.equal(/submitCommand\(\s*['"`]UCS 3POINT/.test(dialog), false,
+    'the preset commands come from the model');
+  assert.equal(dialog.includes('aria-disabled="true"'), false, 'no ortho row is a disabled placeholder');
   assert.ok(dialog.includes('dialog.options.ok'));
   assert.ok(dialog.includes('dialog.options.cancel'));
   assert.ok(dialog.includes('dialog.options.help'));
@@ -347,6 +525,9 @@ test('UCS Details dialog source is read-only and shows Name/Origin/axes/Relative
     assert.ok(details.includes(`'${key}'`), key);
   }
   assert.ok(details.includes('details.nameKey !== null ? t(details.nameKey) : details.name'));
+  assert.ok(details.includes('label ?? (details.nameKey !== null ? t(details.nameKey) : details.name)'));
+  assert.ok(details.includes('t(noteKey)'));
+  assert.ok(details.includes('noteKey = \'ucs_manager.details_relative_note\''));
   assert.ok(details.includes('t(details.relativeToKey)'));
   assert.ok(details.includes('closeRef.current?.focus({ preventScroll: true })'));
   assert.ok(details.includes('restore.focus({ preventScroll: true })'));

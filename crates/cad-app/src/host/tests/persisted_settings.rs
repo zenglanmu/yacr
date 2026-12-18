@@ -285,3 +285,150 @@ fn a_new_blank_document_clears_named_ucs_and_returns_to_defaults() {
     assert!(!variables.contains_key("named_ucs"));
     assert!(!controller.is_dirty());
 }
+
+// ------------------------------------------------------------ MLSTYLE ----
+#[test]
+fn a_mlstyle_change_marks_the_header_dirty_and_round_trips_through_the_snapshot() {
+    let mut controller = blank();
+    let snapshot_before = controller.snapshot_document().expect("snapshot");
+    assert!(
+        !snapshot_before
+            .header
+            .variables
+            .as_object()
+            .expect("variables object")
+            .contains_key("multiline_styles"),
+        "a blank document writes no multiline_styles block"
+    );
+    assert!(!controller.is_dirty());
+
+    // The real command funnel: no entity or table row moves, so the command
+    // can only dirty the document through the header-only path.
+    let db_revision = controller.drawing().expect("drawing").revision();
+    let document_revision = controller
+        .application
+        .workspace
+        .documents
+        .get(&controller.document_id)
+        .expect("document")
+        .revision();
+    controller
+        .execute(command(
+            &controller,
+            CommandId::MlStyle,
+            CommandPayload::Draw2(Box::new(crate::Draw2Payload::MlStyle(
+                crate::MlStyleCommand::Set {
+                    name: "WALL".into(),
+                    spacing: 2.5,
+                },
+            ))),
+        ))
+        .expect("MLSTYLE SET");
+    assert_eq!(controller.session.ml_styles.current_name(), "WALL");
+    assert!(controller.is_dirty(), "editing MLSTYLE dirties the drawing");
+    assert_eq!(
+        controller.drawing().expect("drawing").revision(),
+        db_revision,
+        "MLSTYLE writes no drawing row: the database revision is untouched"
+    );
+    assert_eq!(
+        controller
+            .application
+            .workspace
+            .documents
+            .get(&controller.document_id)
+            .expect("document")
+            .revision(),
+        cad_domain::Revision(document_revision.0 + 1),
+        "the header-only revision offset records the style edit exactly once"
+    );
+    assert!(controller.dirty_scope().header);
+    assert!(
+        controller.dirty_scope().shards.is_empty()
+            && controller.dirty_scope().prev_shards.is_empty()
+            && controller.dirty_scope().tables.is_empty(),
+        "no shard or table row moved: {:?}",
+        controller.dirty_scope()
+    );
+
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    let block = snapshot.header.variables["multiline_styles"]
+        .as_object()
+        .expect("multiline_styles written");
+    assert_eq!(block["current"], serde_json::Value::from("WALL"));
+    let rows = block["styles"].as_array().expect("style rows");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["name"], serde_json::Value::from("STANDARD"));
+    assert_eq!(
+        rows[1]["spacing"],
+        cad_domain::ymodel::json::encode_f64(2.5)
+    );
+
+    // A durable save adopts the written table as the baseline and cleans.
+    controller.mark_saved(snapshot.revision, None, Vec::new());
+    assert!(!controller.is_dirty());
+    assert!(controller.dirty_scope().is_empty());
+    // Re-applying the same style is not a second dirty mark.
+    controller
+        .session
+        .ml_styles
+        .set("wall", 2.5)
+        .expect("same style, new spelling case");
+    controller.sync_file_settings_dirty();
+    assert_eq!(
+        controller.snapshot_document().expect("snapshot").revision,
+        snapshot.revision,
+        "a case-only re-set does not advance the revision"
+    );
+
+    // A fresh open of the archive restores the whole table, including the
+    // current row.
+    let mut reopened = blank();
+    let mut persistence = crate::PersistenceState::untitled();
+    persistence.saved_revision = snapshot.revision;
+    reopened
+        .install_snapshot(&snapshot, persistence, Some("wall.ymodel".into()))
+        .expect("install snapshot");
+    assert_eq!(reopened.session.ml_styles.styles().len(), 2);
+    assert_eq!(reopened.session.ml_styles.current_name(), "WALL");
+    assert_eq!(reopened.session.ml_styles.current_spacing(), 2.5);
+    assert!(
+        !reopened.is_dirty(),
+        "an opened archive starts clean and matches its own baseline"
+    );
+    let resaved = reopened.snapshot_document().expect("snapshot");
+    assert_eq!(
+        resaved.header.variables["multiline_styles"],
+        snapshot.header.variables["multiline_styles"]
+    );
+}
+
+#[test]
+fn a_new_blank_document_resets_the_multiline_styles_to_standard() {
+    let mut controller = blank();
+    controller
+        .session
+        .ml_styles
+        .set("WALL", 2.5)
+        .expect("MLSTYLE SET");
+    controller.sync_file_settings_dirty();
+    assert!(controller.is_dirty());
+
+    controller.new_blank_document().expect("new blank");
+    assert_eq!(controller.session.ml_styles.styles().len(), 1);
+    assert_eq!(controller.session.ml_styles.current_name(), "STANDARD");
+    assert_eq!(
+        controller.session.ml_styles.current_spacing(),
+        crate::ml_style::DEFAULT_MULTILINE_SPACING
+    );
+    let variables = controller
+        .snapshot_document()
+        .expect("snapshot")
+        .header
+        .variables
+        .as_object()
+        .expect("variables object")
+        .clone();
+    assert!(!variables.contains_key("multiline_styles"));
+    assert!(!controller.is_dirty());
+}

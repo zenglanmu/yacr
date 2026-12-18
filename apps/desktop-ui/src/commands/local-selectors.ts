@@ -62,6 +62,7 @@ import { isAliasEditorDialogCommand } from '../cad/alias-editor.ts';
 import { isSystemVariablesDialogCommand, isSystemVariableMonitorDialogCommand } from '../cad/system-variables.ts';
 import { isPointStyleDialogCommand } from '../cad/point-style.ts';
 import { isTableStyleDialogCommand } from '../cad/table-style.ts';
+import { isInsertTableDialogCommand } from '../cad/insert-table-dialog.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -143,6 +144,14 @@ export type LocalSelectorResult =
   | { readonly kind: 'systemVariableMonitor' }
   | { readonly kind: 'pointStyle' }
   | { readonly kind: 'tableStyle' }
+  /**
+   * Open the Insert Table dialog (bare `TABLE`).
+   *
+   * The argument forms (`TABLE <rows> <cols> <col_width> <row_height> <x> <y>`
+   * and `-TABLE …`) and the sibling table words (`TABLEDIT`, `TABLEEXPORT`,
+   * `TABLESTYLE`) keep reaching the router, so only the bare token lands here.
+   */
+  | { readonly kind: 'insertTable' }
   /** Open the AutoCAD 2024-style Drafting Settings dialog (`DSETTINGS`). */
   | { readonly kind: 'draftingSettings' }
   | { readonly kind: 'quickProperties' }
@@ -291,6 +300,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isSystemVariableMonitorDialogCommand(text)) return { kind: 'systemVariableMonitor' };
   if (isPointStyleDialogCommand(text)) return { kind: 'pointStyle' };
   if (isTableStyleDialogCommand(text)) return { kind: 'tableStyle' };
+  if (isInsertTableDialogCommand(text)) return { kind: 'insertTable' };
   if (isDSettingsCommand(text)) return { kind: 'draftingSettings' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
@@ -426,6 +436,8 @@ export interface LocalSelectorHost {
   readonly openPointStyleDialog: () => void;
   /** Open the Table Style dialog (bare TABLESTYLE). */
   readonly openTableStyleDialog: () => void;
+  /** Open the Insert Table dialog (bare TABLE; every argument form stays the host's). */
+  readonly openInsertTable: () => void;
   /** Open the Drafting Settings dialog (bare DSETTINGS). */
   readonly openDraftingSettings: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
@@ -527,6 +539,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSystemVariableMonitor,
     openPointStyleDialog,
     openTableStyleDialog,
+    openInsertTable,
     openDraftingSettings,
     openImageAdjust,
     openQuickProperties,
@@ -601,6 +614,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'systemVariableMonitor': openSystemVariableMonitor(); break;
       case 'pointStyle': openPointStyleDialog(); break;
       case 'tableStyle': openTableStyleDialog(); break;
+      case 'insertTable': openInsertTable(); break;
       case 'draftingSettings': openDraftingSettings(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;

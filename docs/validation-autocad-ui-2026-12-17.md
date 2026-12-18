@@ -4342,3 +4342,63 @@ Table Style：Set Current/Delete/List、Starting table/Table direction/Cell styl
 Multiline：Rename/Delete/Load/Save 与 Caps/Fill/Elements 未建模（样式会话级）；Load Linetypes：全部加载器未实现仅壳；
 Status annotation scale 只读不可在此修改；Rust 去品牌仅改 message 字面量（协议魔数/稳定 marker/命令 token/注释保留）；
 本轮无新的函数行为改动。第 8 轮调研产物在仓库外只读。
+
+## 85. 第八十二轮（2026-12-18）：多 lane——Insert Table 对话框、UCS 正交 UCS 真实化、多线样式 `.ymodel` 持久化、截图视觉 QA
+
+- **官方参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/NOTES-ROUND8.md §7` + `r8-insert-table-dialog.png`；
+  `NOTES-ROUND7.md §8` UCS；`docs/evidence` 最近截图（r13/r12/r11/r8 等）。
+- **A. Insert Table 对话框（新 `InsertTableDialog.tsx` 500 + `insert-table-dialog.css` 241 + 纯模型 `insert-table-dialog.ts` 324）**：
+  - 裸 `TABLE` 经 chrome-local selector 打开新 surface `insertTable`（带参 `TABLE rows cols ...`、`-TABLE`、`TABLEDIT`、
+    `TABLEEXPORT` 不拦截，`TABLESTYLE` 仍走自己的对话框）；Ribbon TABLE 按钮同入口。
+  - 官方布局：`插入表格`；`表格样式`（显示真实表格快照名，宿主无命名样式表 → 只读 pending）`从空表格开始`（唯一真实分支）、
+    `从数据链接开始`/`从图形中的对象数据开始（数据提取）` pending；`指定插入点`/`指定窗口`（后者 pending）；`插入点 X/Y`
+    （本构建扩展，初值取真实 `cursorWorld` 或 0/0）；`列数`/`列宽`/`数据行`/`行高` 真实可编辑（对齐宿主上限 1000、
+    正有限数、行列积 ≤100000）；`预览` 由真实行列绘制网格；`确定`/`取消`/`帮助`(pending)。
+  - OK 生成 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（默认样例 `TABLE 1 5 2.5 1 0 0`），经既有
+    `shell.submitCommand` 唯一漏斗提交并校验 `ARGUMENT_COMMANDS.TABLE.parse`；失败留在对话框内；成功关闭。i18n 52 键。
+- **B. UCS Orthographic + Settings 真实化（`UcsManagerDialog.tsx` 870、`ucs-manager.ts` 559、`UcsDetailsDialog.tsx` 145、css 558）**：
+  - 六预设命令（基于宿主 `WorkPlane::from_three_points` 与标准视图 `eye_offset` 推导，均通过前端 UCS 准入）：
+    Top=`UCS WORLD`；Bottom=`UCS 3POINT 0 0 0 -1 0 0 0 1 0`；Front=`UCS 3POINT 0 0 0 1 0 0 0 0 1`；
+    Back=`UCS 3POINT 0 0 0 -1 0 0 0 0 1`；Left=`UCS 3POINT 0 0 0 0 -1 0 0 0 1`；Right=`UCS 3POINT 0 0 0 0 1 0 0 0 1`。
+    `Set Current` 真实提交（选中即当前禁用；当前行据 `cad_status.ucs` 四元组容差 `1e-6` 判定并高亮）；`详细信息`
+    只读展示预设定义；Depth/`Relative to`/右键 Reset·Depth/其余图标设置 pending。
+  - Settings：`UCS Icon settings` 的 `On` 真实 `UCSICON ON|OFF`（`cad_status.ucs.iconVisible` 回显；不可读则禁用提示），
+    其余 5 项 pending。新增 7 键/改写 2 键。
+- **C. 多线样式 `.ymodel` 持久化（Rust）**：`document.json` → `variables.multiline_styles`（opt-in；默认 STANDARD@1.0
+  不写 key；`{current, styles:[{name,spacing}]}`；严格解码/未知 key 拒绝/名称唯一 ≤64/spacing>0/≤16 行）；SAVE/Save As/
+  recovery 由 `SnapshotInput` 用 session 覆盖写入，`install_snapshot` 恢复到 `MultilineStyleStore`，新建/导入默认；
+  header-only 脏标记（MLSTYLE 不推进 DB revision，命令后 wrapper 只加一次 `revision_offset+1`，保存清除）。
+  新文件 `cad-db/src/drawing/multiline_style.rs`、`cad-app/src/session_state/multiline_style.rs` 等；未新增
+  format minor（header `variables` 为 opaque 对象）。边界：DWG MLSTYLE 记录仍未实现（不伪造 elements/caps/fill）。
+- **D. 截图视觉 QA（`plot-dialog.css` +6、`quick-calc-window.ts` 常量、`quickcalc-window.test.ts`）**：
+  - 修复 Plot：`.plot-dialog__group > .plot-dialog__value` 的列向 flex-basis 120px 把空值盒拉高（实测 126px→21px），
+    不再把“打印比例”挤出视口；修复 QuickCalc 基础高度 440→470，键盘最后一行不再被切（测试固定值同步）。
+  - 跳过并记录：Drafting Settings 页签折行、DimStyle “度:” 孤字（需改模板，超本 lane 范围）；SysVar 列表滚动裁切属正常；
+    `r13-tableml` 截图实际是多线样式对话框（脚本先 Escape 关了表格样式），表格样式最新截图 **NOT RUN**。
+- **E. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：`r14-inserttable-{dark,light}.png`、
+  `r14-ucsortho-{dark,light}.png`。
+
+### 第八十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3054 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1149 passed / 1 ignored** |
+| `cargo test -p cad-db --lib --locked` | **553 passed / 0 failed** |
+| `cargo test -p cad-app --lib --locked` | **4003 passed / 0 failed / 3 ignored** |
+| `cargo test -p cad-host --lib --locked` | **568 passed / 1 failed**（既有 `vendor_views`，HEAD 已有，未修） |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --all -- --check` / clippy（改动 crate） | 通过 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **7498 keys** / file-size **5830** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过；i18n 中 `AutoCAD`/`2024` 命中 0 |
+| 聚焦读回 `r14-inserttable-{dark,light}`（`TABLE`） | 标题 `插入表格`；字段 `表格样式/从空表格开始/从数据链接开始/从图形中的对象数据开始（数据提取）/预览/指定插入点/指定窗口/插入点 X/Y/列数/列宽/数据行/行高`；按钮 `确定(可用)/取消/帮助(禁)`；默认输入列 5、列宽 2.5、原点 0/0（真实 cursorWorld 缺省） |
+| 聚焦读回 `r14-ucsortho-{dark,light}`（`UCSMAN` → 正交 UCS 页签） | 页签 `命名 UCS/正交 UCS/设置`；六行 `俯视当前/仰视/前视/后视/左视/右视`（各 Depth 0.0000），`俯视` 带 `is-current`；按钮 `设为当前(禁用，当前)/详细信息(可用)/删除(禁)/帮助(禁)`；pending 9 |
+
+边界：许可 AutoCAD 截图仅作内部结构/措辞依据（仓库外，不进入 UI 文案）；逐像素 baseline 仍 **NOT RUN**；Wayland 原生/
+物理输入、其它载体运行时 **NOT VERIFIED**。Insert Table：命名表格样式/创建、Data Link、Data Extraction、窗口插入、
+Title/Header/Data 单元格样式、Help、图中拾取原点（原点为扩展输入框）未实现；`TABLE` 的 rows 即总行数（无标题/表头行）。
+UCS Orthographic：Depth/Relative to/右键 Reset·Depth/其余 UCS 图标设置未建模；六预设轴向由宿主公式推导并有一个宿主
+测试印证（right），其余五个无逐条端到端宿主测试。多线样式持久化：DWG MLSTYLE 记录未实现；recovery 定时器端到端
+NOT RUN；status 投影 doc 注释仍写 session-only（无线行为影响，待后续清理）。视觉 QA 未做 r14 重拍（NOT RUN），
+仅 Chromium 盒模型 + 源码契约；科学模式 QuickCalc 未验证。

@@ -11,6 +11,8 @@ mod draw_plan;
 mod erase_snapshot;
 mod file_settings;
 mod modify_options;
+// The bounded multiline style table's `.ymodel` half (`variables.multiline_styles`).
+mod multiline_style;
 mod navigation;
 // The bounded session-only in-place block edit (`REFEDIT`), split out so this
 // file stays inside the code-size ceiling.

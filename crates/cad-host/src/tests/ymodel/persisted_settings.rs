@@ -130,3 +130,88 @@ pub(crate) fn file_settings_and_named_ucs_survive_save_and_reopen() {
         "the reopened document is clean against its own baseline"
     );
 }
+
+#[test]
+pub(crate) fn multiline_styles_survive_save_and_reopen() {
+    let files = Rc::new(YmodelFiles::default());
+    let core = core_with(files.clone());
+    let (snapshot, bytes) = archived_document();
+    files
+        .disk
+        .borrow_mut()
+        .insert(YMODEL_PATH.to_string(), bytes.clone());
+    let archive = Arc::new(FakeArchive::new(LoadedArchive {
+        snapshot: snapshot.clone(),
+        manifest: manifest(snapshot.revision),
+    }));
+    open_ymodel(&core, archive.clone(), &bytes).expect("open");
+
+    // A blank archive starts on the default table, and opening it must not
+    // look like an edit.
+    assert!(!core.controller.borrow().is_dirty());
+    assert_eq!(
+        core.controller.borrow().session.ml_styles.current_name(),
+        "STANDARD"
+    );
+
+    // The real command funnel: MLSTYLE SET writes no entity or table row, so
+    // the dirty mark can only come from the header-only path.
+    core.command(
+        CommandId::MlStyle,
+        CommandPayload::Draw2(Box::new(cad_app::Draw2Payload::MlStyle(
+            cad_app::MlStyleCommand::Set {
+                name: "WALL".into(),
+                spacing: 2.5,
+            },
+        ))),
+    )
+    .expect("MLSTYLE SET");
+    assert!(
+        core.controller.borrow().is_dirty(),
+        "editing MLSTYLE dirties the drawing"
+    );
+    core.request_save().expect("native save");
+    assert!(
+        !core.controller.borrow().is_dirty(),
+        "a durable save clears dirty"
+    );
+
+    let written = archive
+        .saved
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("the save encoded a snapshot");
+    let block = written
+        .header
+        .variables
+        .as_object()
+        .expect("variables object")
+        .get("multiline_styles")
+        .and_then(serde_json::Value::as_object)
+        .expect("multiline_styles block written")
+        .clone();
+    assert_eq!(block["current"], serde_json::Value::from("WALL"));
+    assert_eq!(
+        block["styles"].as_array().expect("style rows").len(),
+        2,
+        "the default STANDARD row is kept beside the new style"
+    );
+
+    // A fresh host reopens the same archive and restores the table.
+    let reopened = core_with(Rc::new(YmodelFiles::default()));
+    open_ymodel(&reopened, archive, &bytes).expect("reopen");
+    let controller = reopened.controller.borrow();
+    assert_eq!(controller.session.ml_styles.styles().len(), 2);
+    assert_eq!(controller.session.ml_styles.current_name(), "WALL");
+    assert_eq!(controller.session.ml_styles.current_spacing(), 2.5);
+    assert_eq!(
+        controller.session.ml_styles.styles()[0].name,
+        "STANDARD",
+        "definition order survives the round trip"
+    );
+    assert!(
+        !controller.is_dirty(),
+        "the reopened document is clean against its own baseline"
+    );
+}

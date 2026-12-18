@@ -34,9 +34,16 @@ export const QUICKCALC_SCIENTIFIC_WIDTH = 473;
 /**
  * The nominal card heights. They are only used to anchor the first placement
  * (`top = viewport - margin - height`); the real height is content-driven and
- * clamped by the viewport in CSS and by the inline `max-height`.
+ * clamped by the viewport in CSS.
+ *
+ * The CSS cap is `100dvh - top - 16px`, i.e. the *same* nominal height, so the
+ * card can never be taller than this anchor without scrolling. The basic
+ * card's history row + display + meta + the six-row keypad measure ~460px:
+ * anchoring at 440 left the keypad's last row cut in half behind the footer on
+ * a 1080p host, so the anchor carries the measured content height plus the
+ * gap that separates the keypad from the units section below it.
  */
-export const QUICKCALC_BASIC_HEIGHT = 440;
+export const QUICKCALC_BASIC_HEIGHT = 470;
 export const QUICKCALC_SCIENTIFIC_HEIGHT = 552;
 
 /**

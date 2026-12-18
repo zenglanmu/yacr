@@ -68,6 +68,14 @@ export interface ChromeSurfaceState {
   readonly systemVariableMonitor: boolean;
   /** The Table Style dialog (bare TABLESTYLE for one selected table). */
   readonly tableStyle: boolean;
+  /**
+   * The Insert Table dialog (bare `TABLE`).
+   *
+   * Every argument form (`TABLE <rows> …`, `-TABLE …`) and the neighbouring
+   * `TABLEDIT` / `TABLEEXPORT` / `TABLESTYLE` words stay the host's, so this
+   * surface is opened by the single bare token only.
+   */
+  readonly insertTable: boolean;
   /** The Drafting Settings dialog (bare `DSETTINGS`). */
   readonly draftingSettings: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
@@ -131,6 +139,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   pointStyle: false,
   systemVariableMonitor: false,
   tableStyle: false,
+  insertTable: false,
   draftingSettings: false,
   layerWalk: false,
   purge: false,
@@ -407,6 +416,17 @@ export function openTableStyleDialog(): void {
 export function closeTableStyleDialog(): void {
   if (!state.tableStyle) return;
   publish({ ...state, tableStyle: false });
+}
+
+/** Open the Insert Table dialog, closing other chrome floats. */
+export function openInsertTable(): void {
+  publish({ ...CLOSED, insertTable: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Insert Table dialog; already closed is a success. */
+export function closeInsertTable(): void {
+  if (!state.insertTable) return;
+  publish({ ...state, insertTable: false });
 }
 
 /** Open the Drafting Settings dialog, closing other chrome floats. */

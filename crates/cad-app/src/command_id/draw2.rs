@@ -137,7 +137,7 @@ pub struct HelixCommand;
 /// * `mline.invalid_offset` — non-finite offset.
 pub struct MlineCommand;
 
-/// `MLSTYLE` — the bounded, session-only multiline style store.
+/// `MLSTYLE` — the bounded multiline style table saved with the drawing.
 ///
 /// # Input
 ///
@@ -148,9 +148,11 @@ pub struct MlineCommand;
 /// # State
 ///
 /// The store lives on [`crate::SessionState`] (`ml_styles`), is capped at
-/// [`crate::MULTILINE_STYLE_CAP`] (16) entries and is **never** persisted to
-/// the drawing or DWG. The default style is `STANDARD` at spacing `1.0`.
-/// Because it writes no drawing data, the command is legal in Viewer mode.
+/// [`crate::MULTILINE_STYLE_CAP`] (16) entries and is persisted **in the
+/// drawing** (`.ymodel` `document.json` → `variables.multiline_styles`), so a
+/// change marks the document dirty. The default style is `STANDARD` at spacing
+/// `1.0`; a table that is only that default writes no header block. The
+/// command itself writes no entity or table row, so it is legal in Viewer mode.
 ///
 /// # Refusals (before any state change)
 ///
@@ -160,7 +162,8 @@ pub struct MlineCommand;
 /// * `mlstyle.capacity` — creating a seventeenth style.
 ///
 /// NOT IMPLEMENTED: DWG `MLSTYLE` records, element tables, caps/joins,
-/// linetypes and colours.
+/// linetypes and colours. The `.ymodel` block stores exactly name, spacing and
+/// the current style; nothing else is fabricated.
 pub struct MlStyleContract;
 
 /// `TREX` — trim or extend the current selection against itself.

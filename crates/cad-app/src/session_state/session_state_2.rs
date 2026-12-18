@@ -262,10 +262,11 @@ pub struct SessionState {
     /// database id allocator never reuses an id — so an OOPS restore is a new
     /// copy, not the same row back.
     pub(crate) last_erase: Option<EraseSnapshot>,
-    /// The bounded, session-only multiline style store (`MLSTYLE`).
+    /// The bounded multiline style table (`MLSTYLE`).
     ///
-    /// Session/display state only: it feeds `MLINE`'s spacing and is never
-    /// persisted to the drawing, history or preferences. See
+    /// The session owns it while a document is open and it feeds `MLINE`'s
+    /// spacing; it is saved in the drawing (`.ymodel`
+    /// `variables.multiline_styles`) and restored on open. See
     /// [`crate::ml_style`] for the cap and the exact refusals.
     pub ml_styles: crate::MultilineStyleStore,
     /// `SYSVARMONITOR`'s session-only watch set (never drawing data).

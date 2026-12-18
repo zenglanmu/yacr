@@ -1,10 +1,11 @@
 //! Live-session overrides for the file-level header blocks.
 //!
 //! The session is the runtime owner of the named UCS table and the 13
-//! file-level drawing settings; `DrawingDatabase` only carries the
-//! archive/import seed. `HostController` therefore writes the session values
-//! into the snapshot header after the database encode, through these two
-//! methods, using the same codec the database snapshot uses.
+//! file-level drawing settings, and of the `MLSTYLE` multiline style table;
+//! `DrawingDatabase` only carries the archive/import seed. `HostController`
+//! therefore writes the session values into the snapshot header after the
+//! database encode, through these methods, using the same codec the database
+//! snapshot uses.
 
 use serde_json::{Map, Value};
 
@@ -49,6 +50,29 @@ impl DocumentSnapshot {
         })?;
         let value = variables::encode_named_ucs(rows)?;
         variables_map(&mut self.header.variables)?.insert("named_ucs".to_string(), value);
+        Ok(())
+    }
+
+    /// Replace the header's `variables.multiline_styles` block with `styles`.
+    ///
+    /// The documented default table (`STANDARD` at spacing 1) removes the key
+    /// (the opt-in rule), and every other table is validated before it is
+    /// written, so a live session value can never produce an archive the
+    /// decoder would refuse.
+    pub fn set_multiline_styles(
+        &mut self,
+        styles: &crate::DocumentMultilineStyles,
+    ) -> Result<(), SnapshotError> {
+        if styles.is_default() {
+            let map = variables_map(&mut self.header.variables)?;
+            map.remove("multiline_styles");
+            return Ok(());
+        }
+        styles.validate().map_err(|error| {
+            SnapshotError::invalid(format!("document.json variables.multiline_styles: {error}"))
+        })?;
+        let value = variables::encode_multiline_styles(styles);
+        variables_map(&mut self.header.variables)?.insert("multiline_styles".to_string(), value);
         Ok(())
     }
 }

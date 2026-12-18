@@ -52,6 +52,13 @@ pub struct DocumentHeaderMetadata {
     /// The session-owned named UCS table baseline, same role as
     /// [`Self::file_settings`].
     pub named_ucs: Vec<cad_db::NamedUcsEntry>,
+    /// The session-owned `MLSTYLE` table baseline, same role as
+    /// [`Self::file_settings`].
+    ///
+    /// The archive block (`document.json` → `variables.multiline_styles`) is
+    /// opt-in: the default `STANDARD`-at-spacing-1 table writes no key and
+    /// decodes to this default.
+    pub multiline_styles: cad_db::DocumentMultilineStyles,
 }
 
 /// The persistence state of one document slot.

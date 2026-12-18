@@ -67,7 +67,7 @@ test('the clamp width follows min(nominal, 100vw - 16px)', () => {
 
 test('the first placement is a lower-right corner inside the viewport', () => {
   const placement = defaultQuickCalcGeometry(VIEWPORT, quickCalcWidth('basic', VIEWPORT.width));
-  assert.deepEqual(placement, { left: 880, top: 344, width: 384 });
+  assert.deepEqual(placement, { left: 880, top: 314, width: 384 });
   // Fully on-screen with the promised gutter on the right and at the bottom.
   assert.equal(placement.left + placement.width, VIEWPORT.width - QUICKCALC_EDGE_MARGIN);
   assert.equal(placement.top + QUICKCALC_BASIC_HEIGHT, VIEWPORT.height - QUICKCALC_EDGE_MARGIN);
@@ -88,7 +88,7 @@ test('a drag clamps at all four edges', () => {
   // Bottom: the whole header stays reachable inside the viewport.
   assert.equal(moveQuickCalc(start, 0, 10000, VIEWPORT).top, VIEWPORT.height - PALETTE_HEADER_HEIGHT);
   // An interior move is exact and never changes the width.
-  assert.deepEqual(moveQuickCalc(start, -120, -80, VIEWPORT), { left: 760, top: 264, width: 384 });
+  assert.deepEqual(moveQuickCalc(start, -120, -80, VIEWPORT), { left: 760, top: 234, width: 384 });
 });
 
 test('a stored placement is re-clamped after the viewport changes', () => {

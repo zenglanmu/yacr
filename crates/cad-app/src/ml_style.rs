@@ -1,23 +1,24 @@
-//! Session-only bounded multiline style store (`MLSTYLE`).
+//! Bounded multiline style store (`MLSTYLE`), saved with the drawing.
 //!
-//! The store is display/session state: it feeds `MLINE`'s spacing and is never
-//! written to the drawing, history or preferences. The cap is
-//! [`MULTILINE_STYLE_CAP`] entries; creating one more is an explicit
-//! `mlstyle.capacity` refusal, never an eviction that silently changes what a
-//! saved style means.
+//! The store feeds `MLINE`'s spacing and is persisted in the `.ymodel` header
+//! (`document.json` → `variables.multiline_styles`): the session owns the table
+//! while a document is open, the snapshot writes it and an open restores it
+//! (see [`crate::session_state`]). The cap is [`MULTILINE_STYLE_CAP`] entries;
+//! creating one more is an explicit `mlstyle.capacity` refusal, never an
+//! eviction that silently changes what a saved style means.
 //!
 //! Full contract: [`crate::command_id::draw2::MlStyleContract`].
 
 /// The largest number of named multiline styles the session keeps.
-pub const MULTILINE_STYLE_CAP: usize = 16;
+pub const MULTILINE_STYLE_CAP: usize = cad_db::MULTILINE_STYLE_CAP;
 
 /// The longest accepted style name, in characters.
-const MAX_STYLE_NAME_CHARS: usize = 64;
+const MAX_STYLE_NAME_CHARS: usize = cad_db::MULTILINE_STYLE_NAME_MAX_CHARS;
 
 /// The spacing of the default `STANDARD` style, in drawing units.
-pub const DEFAULT_MULTILINE_SPACING: f64 = 1.0;
+pub const DEFAULT_MULTILINE_SPACING: f64 = cad_db::DEFAULT_MULTILINE_SPACING;
 
-/// One named, session-only multiline style.
+/// One named multiline style (name plus line spacing).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MultilineStyle {
     pub name: String,
@@ -53,6 +54,11 @@ impl MultilineStyleStore {
         &self.styles[self.current]
     }
 
+    /// The current style's index into [`Self::styles`].
+    pub fn current_index(&self) -> usize {
+        self.current
+    }
+
     /// The current style name (the `MLSTYLE LIST` marker).
     pub fn current_name(&self) -> &str {
         &self.current().name
@@ -61,6 +67,21 @@ impl MultilineStyleStore {
     /// The spacing `MLINE` uses when its payload supplies none.
     pub fn current_spacing(&self) -> f64 {
         self.current().spacing
+    }
+
+    /// Replace the whole table from an archive's decoded header block.
+    ///
+    /// The header codec already validated the rows (non-empty, unique names,
+    /// finite positive spacing, current index in range), so nothing is
+    /// re-checked or clamped here. An empty row list can only come from a
+    /// caller bug: the store keeps its current content instead of fabricating
+    /// a style.
+    pub fn install(&mut self, styles: Vec<MultilineStyle>, current: usize) {
+        if styles.is_empty() {
+            return;
+        }
+        self.current = current.min(styles.len() - 1);
+        self.styles = styles;
     }
 
     /// Create or update one style and make it current.

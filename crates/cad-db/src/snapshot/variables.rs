@@ -31,6 +31,7 @@
 //!                         cetransparency?, textstyle?} (each field optional;
 //!                         absent = documented default; absent block = all defaults)
 //! named_ucs               absent | [{name, origin, x_axis, y_axis, z_axis}]
+//! multiline_styles        absent | {current, styles: [{name, spacing}]}
 //! document_times          absent | {created_at, updated_at} (Unix seconds)
 //! ```
 //!
@@ -66,6 +67,15 @@
 //! `cvport` is a per-paper-layout array of zero-based markers; a document with
 //! no explicit marker writes none (model space never claims a viewport).
 //!
+//! `multiline_styles` is the `MLSTYLE` table (`CMLSTYLE` names the current
+//! row): `styles` is required and holds every row in definition order,
+//! `current` is the current style's name and defaults to the first row when
+//! absent. It is opt-in like the two blocks above — the default table (one
+//! `STANDARD` style at spacing 1) writes no key and an old archive decodes to
+//! it — and a name that matches no stored row, a duplicate name, an empty
+//! table, a name over the length limit and a non-positive spacing are all
+//! refused rather than repaired.
+//!
 //! Every `f64` goes through [`cad_domain::ymodel::json`], so a legacy non-finite
 //! `$PDSIZE` survives bit-exactly as `{"$f64":"nan"}` instead of forcing the
 //! whole header to be refused. Decoding is strict: an unknown key, a missing key
@@ -94,7 +104,7 @@ use crate::tables::{ActiveAnnotationScale, Scale};
 mod encode_with_times;
 pub(crate) mod new;
 pub(crate) use encode_with_times::{
-    apply_to, encode_active, encode_file_settings, encode_metadata, encode_named_ucs, encode_scale,
-    encode_units_display, encode_with_times, Reader, ROOT,
+    apply_to, encode_active, encode_file_settings, encode_metadata, encode_multiline_styles,
+    encode_named_ucs, encode_scale, encode_units_display, encode_with_times, Reader, ROOT,
 };
 pub(crate) use new::decode_scale;

@@ -327,6 +327,56 @@ impl Reader {
         Ok(out)
     }
 
+    /// Read the `MLSTYLE` table block. A missing key (or `null`) is the
+    /// default `STANDARD` style; inside a present block the `styles` array is
+    /// required, `current` is an optional style name (absent = the first row),
+    /// and every row is validated like an `MLSTYLE SET` would be.
+    pub(crate) fn take_multiline_styles(
+        &mut self,
+        variable: &str,
+    ) -> Result<crate::DocumentMultilineStyles, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(crate::DocumentMultilineStyles::default());
+        };
+        if value.is_null() {
+            return Ok(crate::DocumentMultilineStyles::default());
+        }
+        let context = format!("{} {variable}", self.context);
+        let mut reader = Reader::new(&value, &context)?;
+        let current = reader.opt_string_if_present("current")?;
+        let rows = match reader.take("styles")? {
+            Value::Array(rows) => rows,
+            _ => return Err(reader.error("styles: expected an array of multiline style rows")),
+        };
+        let mut styles = Vec::with_capacity(rows.len());
+        for row in rows {
+            let row_context = format!("{context} styles");
+            let mut row_reader = Reader::new(&row, &row_context)?;
+            let name = row_reader.string("name")?;
+            let spacing = row_reader.f64("spacing")?;
+            row_reader.finish()?;
+            let style = crate::MultilineStyleEntry { name, spacing };
+            style
+                .validate()
+                .map_err(|error| SnapshotError::invalid(format!("{row_context}: {error}")))?;
+            styles.push(style);
+        }
+        reader.finish()?;
+        let index = match current {
+            None => 0,
+            Some(name) => styles
+                .iter()
+                .position(|style| style.name.eq_ignore_ascii_case(&name))
+                .ok_or_else(|| {
+                    SnapshotError::invalid(format!(
+                        "{context}: current style `{name}` is not one of the stored styles"
+                    ))
+                })?,
+        };
+        crate::DocumentMultilineStyles::new(styles, index)
+            .map_err(|error| SnapshotError::invalid(format!("{context}: {error}")))
+    }
+
     /// Read the `DWGPROPS` metadata block. A missing key is "no metadata"; a
     /// present `null` is treated the same way. Inside the block every field is
     /// optional and `custom` must be a string→string object.

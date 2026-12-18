@@ -159,6 +159,12 @@
 }
 .plot-dialog__value,
 .plot-dialog__control { flex: 1 1 120px; }
+/* `120px` is a *row* basis (it widens a field inside `.plot-dialog__row`). A
+   bare value that is a direct child of a group sits on the column axis, where
+   the same basis becomes a 120px-tall empty box (paper size, copies) that
+   pushed the plot-scale/preview groups below the fold, so those values size by
+   their own content instead. */
+.plot-dialog__group > .plot-dialog__value { flex: 0 0 auto; }
 .plot-dialog__value {
   display: inline-block;
   overflow: hidden;

@@ -1,8 +1,11 @@
-// AutoCAD UCS Details dialog (read-only), opened from the UCS dialog's Details
-// button. Shows the real plane basis the host reports for the selected Named
-// UCS row, the built-in World definition or the unnamed current UCS:
+// UCS Details dialog (read-only), opened from the UCS dialog's Details button.
+// Shows the real plane basis the host reports for the selected Named UCS row,
+// the built-in World definition or the unnamed current UCS:
 // Name / Origin / X Axis / Y Axis / Z Axis, with Relative To = World (no base
-// UCS / UCSBASE is modelled by this host). Nothing here edits state.
+// UCS / UCSBASE is modelled by this host). It also shows the definition of a
+// selected orthographic preset, whose `label` is already localized and whose
+// `noteKey` says the values are the preset definition, not live host state.
+// Nothing here edits state.
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -23,10 +26,19 @@ const FOCUSABLE = [
 export interface UcsDetailsDialogProps {
   /** The real plane basis to show (World, a saved named UCS or the unnamed current plane). */
   readonly plane: CadNamedUcs;
+  /** Already-localized display label, used instead of the plane's name token. */
+  readonly label?: string;
+  /** Catalog key of the footer note (defaults to the Relative To note). */
+  readonly noteKey?: string;
   readonly onClose: () => void;
 }
 
-export function UcsDetailsDialog({ plane, onClose }: UcsDetailsDialogProps) {
+export function UcsDetailsDialog({
+  plane,
+  label,
+  noteKey = 'ucs_manager.details_relative_note',
+  onClose,
+}: UcsDetailsDialogProps) {
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -108,7 +120,7 @@ export function UcsDetailsDialog({ plane, onClose }: UcsDetailsDialogProps) {
         <div className="ucs-details__body">
           <dl className="ucs-details__fields">
             <dt>{t('ucs_manager.name')}</dt>
-            <dd>{details.nameKey !== null ? t(details.nameKey) : details.name}</dd>
+            <dd>{label ?? (details.nameKey !== null ? t(details.nameKey) : details.name)}</dd>
             <dt>{t('ucs_manager.origin')}</dt>
             <dd>{details.origin}</dd>
             <dt>{t('ucs_manager.x_axis')}</dt>
@@ -120,7 +132,7 @@ export function UcsDetailsDialog({ plane, onClose }: UcsDetailsDialogProps) {
             <dt>{t('ucs_manager.relative_to')}</dt>
             <dd>{t(details.relativeToKey)}</dd>
           </dl>
-          <p className="ucs-details__note">{t('ucs_manager.details_relative_note')}</p>
+          <p className="ucs-details__note">{t(noteKey)}</p>
         </div>
         <footer className="ucs-details__footer">
           <span className="ucs-details__spacer" />

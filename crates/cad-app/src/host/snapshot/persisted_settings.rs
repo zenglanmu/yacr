@@ -1,6 +1,7 @@
 //! Dirty tracking for the session-owned file-level `.ymodel` settings.
 //!
-//! The 13 file-level system variables and the named UCS table live on
+//! The 13 file-level system variables, the named UCS table and the `MLSTYLE`
+//! multiline style table live on
 //! [`SessionState`] while a document is open; the `.ymodel` header is written
 //! from them by [`crate::host::SnapshotInput::build`] and restored by
 //! [`crate::host::HostController::install_snapshot`]. Changing one of them is a
@@ -33,6 +34,7 @@ impl HostController {
     fn sync_file_settings_inner(&mut self, note_revision: bool) -> bool {
         let current_settings = self.session.persisted_file_settings();
         let current_named = self.session.persisted_named_ucs();
+        let current_styles = self.session.persisted_multiline_styles();
         let Some(document) = self
             .application
             .workspace
@@ -43,11 +45,13 @@ impl HostController {
         };
         if document.persistence.header.file_settings == current_settings
             && document.persistence.header.named_ucs == current_named
+            && document.persistence.header.multiline_styles == current_styles
         {
             return false;
         }
         document.persistence.header.file_settings = current_settings;
         document.persistence.header.named_ucs = current_named;
+        document.persistence.header.multiline_styles = current_styles;
         if note_revision {
             document.note_header_change();
         }
@@ -87,6 +91,7 @@ impl HostController {
     pub fn rebase_file_settings_baseline(&mut self) -> bool {
         let current_settings = self.session.persisted_file_settings();
         let current_named = self.session.persisted_named_ucs();
+        let current_styles = self.session.persisted_multiline_styles();
         let Some(document) = self
             .application
             .workspace
@@ -96,9 +101,11 @@ impl HostController {
             return false;
         };
         let changed = document.persistence.header.file_settings != current_settings
-            || document.persistence.header.named_ucs != current_named;
+            || document.persistence.header.named_ucs != current_named
+            || document.persistence.header.multiline_styles != current_styles;
         document.persistence.header.file_settings = current_settings;
         document.persistence.header.named_ucs = current_named;
+        document.persistence.header.multiline_styles = current_styles;
         changed
     }
 
@@ -112,8 +119,10 @@ impl HostController {
         };
         let settings = document.drawing.file_settings().clone();
         let named = document.drawing.named_ucs().to_vec();
+        let styles = document.drawing.multiline_styles().clone();
         self.session.restore_file_settings(&settings);
         self.session.restore_named_ucs(named);
+        self.session.restore_multiline_styles(&styles);
         self.rebase_file_settings_baseline();
         true
     }

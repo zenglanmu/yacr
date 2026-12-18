@@ -241,7 +241,7 @@ impl Application {
         self.commit_new_entities(session, command, geometries, "create mline")
     }
 
-    /// `MLSTYLE`: report or set one session-only multiline style.
+    /// `MLSTYLE`: report or set one multiline style saved with the drawing.
     pub(crate) fn mlstyle(
         &mut self,
         session: &mut SessionState,
@@ -284,10 +284,10 @@ impl Application {
                 let mut diagnostics = styles;
                 diagnostics.push(Diagnostic {
                     object: None,
-                    code: "mlstyle.list".into(),
-                    message: format!(
-                        "MLSTYLE LIST: {count} session-only style(s); the current one is {current}"
-                    ),
+                        code: "mlstyle.list".into(),
+                        message: format!(
+                            "MLSTYLE LIST: {count} style(s) saved with the drawing; the current one is {current}"
+                        ),
                 });
                 Ok(CommandOutcome {
                     objects: Vec::new(),
@@ -310,7 +310,7 @@ impl Application {
                         object: None,
                         code: "mlstyle.set".into(),
                         message: format!(
-                            "MLSTYLE SET: current style is {} at spacing {} (session-only)",
+                            "MLSTYLE SET: current style is {} at spacing {} (saved with the drawing)",
                             current.name, current.spacing
                         ),
                     }],

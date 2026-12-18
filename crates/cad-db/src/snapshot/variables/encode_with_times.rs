@@ -73,6 +73,15 @@ pub(crate) fn encode_with_times(
     if !db.named_ucs.is_empty() {
         map.insert("named_ucs".to_string(), encode_named_ucs(&db.named_ucs)?);
     }
+    // The `MLSTYLE` table is opt-in the same way: a document whose table is
+    // only the default `STANDARD` style writes no key, so old archives stay
+    // byte-identical and decode to that default.
+    if !db.multiline_styles.is_default() {
+        map.insert(
+            "multiline_styles".to_string(),
+            encode_multiline_styles(&db.multiline_styles),
+        );
+    }
     // The save instants are written only once a real durable save has stamped
     // them. An old archive therefore has no key at all.
     if let Some(value) = times.to_json_value() {
@@ -178,6 +187,31 @@ pub(crate) fn encode_named_ucs(rows: &[NamedUcsEntry]) -> Result<Value, Snapshot
     }
     Ok(Value::Array(out))
 }
+/// The `MLSTYLE` table block: every stored row in definition order plus the
+/// current style's name.
+///
+/// `current` repeats the name of the row it indexes so the block is readable on
+/// its own; the decoder proves it names a stored row (case-insensitively) and
+/// refuses an unknown one instead of silently falling back to the first style.
+pub(crate) fn encode_multiline_styles(styles: &crate::DocumentMultilineStyles) -> Value {
+    let rows: Vec<Value> = styles
+        .styles()
+        .iter()
+        .map(|style| {
+            let mut map = Map::new();
+            map.insert("name".to_string(), Value::from(style.name.as_str()));
+            map.insert("spacing".to_string(), encode_f64(style.spacing));
+            Value::Object(map)
+        })
+        .collect();
+    let mut map = Map::new();
+    map.insert(
+        "current".to_string(),
+        Value::from(styles.current().name.as_str()),
+    );
+    map.insert("styles".to_string(), Value::Array(rows));
+    Value::Object(map)
+}
 /// The `UNITS` dialog's non-unit-context settings.
 pub(crate) fn encode_units_display(units: &crate::UnitsDisplay) -> Value {
     let mut map = Map::new();
@@ -278,6 +312,7 @@ pub(crate) fn apply_to(
     let document_times = reader.take_document_times("document_times")?;
     let file_settings = reader.take_file_settings("file_settings")?;
     let named_ucs = reader.take_named_ucs("named_ucs")?;
+    let multiline_styles = reader.take_multiline_styles("multiline_styles")?;
     reader.finish()?;
 
     db.linetype_scale = linetype_scale;
@@ -294,6 +329,7 @@ pub(crate) fn apply_to(
     db.document_times = document_times;
     db.file_settings = file_settings;
     db.named_ucs = named_ucs;
+    db.multiline_styles = multiline_styles;
 
     // `DrawingDatabase::invalidate_bounds_cache` is `pub(super)` to the
     // `drawing` module, so a sibling module cannot call it. Replacing the memo

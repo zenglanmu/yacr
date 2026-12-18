@@ -859,7 +859,7 @@ pub enum CommandId {
     Helix,
     /// `MLINE` (Work-only): the two-line partial multiline. Contract: [`crate::command_id::draw2::MlineCommand`].
     Mline,
-    /// `MLSTYLE` (session-only): the bounded multiline style store. Contract: [`crate::command_id::draw2::MlStyleContract`].
+    /// `MLSTYLE`: the bounded multiline style table saved with the drawing. Contract: [`crate::command_id::draw2::MlStyleContract`].
     MlStyle,
     /// `TREX` (Work-only): TRIM/EXTEND the selection against itself. Contract: [`crate::command_id::draw2::TrexCommand`].
     Trex,
