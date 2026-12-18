@@ -167,6 +167,143 @@
   overflow-wrap: anywhere;
 }
 
+/* Official group/field placeholders for the unmodelled pages. Every control is
+   rendered disabled and muted; the dashed group boxes read as reference
+   material, never as an editable form. */
+.options-pending__note {
+  margin: 0;
+  min-width: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--accent);
+  border-radius: 3px;
+  background: var(--chrome-2);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.options-pending__group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: transparent;
+}
+.options-pending__group-title {
+  margin: 0;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.options-pending__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.options-pending__label {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.options-pending__control {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.options-pending__input,
+.options-pending__select,
+.options-pending__list {
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--field);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: not-allowed;
+  opacity: .85;
+}
+.options-pending__input { width: 190px; max-width: 100%; }
+.options-pending__select { width: 160px; max-width: 100%; padding-right: 4px; }
+.options-pending__list { width: 190px; max-width: 100%; height: auto; padding: 3px 6px; }
+.options-pending__checkbox,
+.options-pending__radio {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: not-allowed;
+  opacity: .75;
+}
+.options-pending__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.options-pending__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.options-pending__ref {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 1px 5px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.options-pending__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.options-pending__actions--trailing {
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+.options-pending__button {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  background: var(--chrome-2);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: not-allowed;
+  opacity: .85;
+}
+
 /* Compact layout: the info line stacks and the tab row keeps its chip shape
    from `mobile.css`; only the pending statement needs a tighter inset. */
 :root[data-layout="mobile"] .options-info {
@@ -179,4 +316,9 @@
 :root[data-layout="mobile"] .options-pending {
   margin-top: 10px;
   padding: 10px 11px;
+}
+:root[data-layout="mobile"] .options-pending__input,
+:root[data-layout="mobile"] .options-pending__select,
+:root[data-layout="mobile"] .options-pending__list {
+  width: 100%;
 }

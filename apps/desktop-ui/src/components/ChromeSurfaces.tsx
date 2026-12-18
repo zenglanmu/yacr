@@ -35,6 +35,7 @@ import {
   closeImageAdjust,
   closeLayerWalk,
   closePurge,
+  closePlot,
   closeQuickView,
   closeSqlConsole,
   closeToolPalettes,
@@ -69,6 +70,7 @@ import { DraftingSettingsDialog } from './DraftingSettingsDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
+import { PlotDialog } from './PlotDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
 import { NamedViewsDialog } from './NamedViewsDialog.tsx';
 import { WorkspaceSelector, WorkspaceSettingsDialog } from './WorkspaceSurfaces.tsx';
@@ -114,6 +116,7 @@ export function ChromeSurfaces() {
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.purge ? <PurgeDialog onClose={closePurge} /> : null}
+      {state.plot ? <PlotDialog onClose={closePlot} /> : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}
       {state.namedViews ? <NamedViewsDialog onClose={closeNamedViews} /> : null}
       {state.classicXref ? <ClassicXrefPanel onClose={closeClassicXref} /> : null}

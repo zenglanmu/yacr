@@ -118,6 +118,12 @@ export interface CommandLineListInput {
   readonly historyOpen: boolean;
   /** Whether a plugin prompt owns the line: then no command row is offered. */
   readonly promptMode?: boolean;
+  /**
+   * The local `Enable AutoComplete` preference. Absent / `true` keeps the
+   * historical behaviour; `false` closes the suggestion list entirely (the
+   * typed line is submitted as typed).
+   */
+  readonly autoComplete?: boolean;
 }
 
 /**
@@ -128,8 +134,10 @@ export interface CommandLineListInput {
  * plugin prompt is **not** a command draft: the suggestion list stays shut so a
  * host command can never be chosen into an answer line.
  */
-export function commandLineListOpen({ textMode, focused, command, historyOpen, promptMode = false }: CommandLineListInput): boolean {
-  return !textMode && !promptMode && focused && command.trim().length > 0 && !historyOpen;
+export function commandLineListOpen({
+  textMode, focused, command, historyOpen, promptMode = false, autoComplete = true,
+}: CommandLineListInput): boolean {
+  return autoComplete && !textMode && !promptMode && focused && command.trim().length > 0 && !historyOpen;
 }
 
 export interface CommandLineSuggestionInput {
@@ -141,14 +149,16 @@ export interface CommandLineSuggestionInput {
   readonly promptMode?: boolean;
   /** The rendered application domain; absent keeps the host-only historical rule. */
   readonly domain?: DomainId | null;
+  /** The local `Enable Mid-string search` preference (default `true`). */
+  readonly midString?: boolean;
 }
 
 /** The suggestion rows for the current draft; none during a text step or a prompt. */
 export function commandLineSuggestions({
-  textMode, command, history, aliases, promptMode = false, domain = null,
+  textMode, command, history, aliases, promptMode = false, domain = null, midString = true,
 }: CommandLineSuggestionInput): CommandSuggestion[] {
   if (textMode || promptMode) return [];
-  return filterCommandSuggestions(command, { history, aliases, domain });
+  return filterCommandSuggestions(command, { history, aliases, domain, midString });
 }
 
 export interface CommandLineSubmitInput {

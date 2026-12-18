@@ -3746,3 +3746,94 @@ layout/设备与打印样式等未建模；布局菜单其它官方条目省略�
 宿主不建模 xref 层；用户特性/组过滤器与命名过滤器未建模（菜单相关项 pending）；仅 Visibility/Lock
 6 个子项为真实写。Properties 顶栏：PICKADD 与 Select Objects 未建模（禁用 pending）；Object Type 只读
 不可下拉。本轮无 Rust 源码改动（仅 i18n JSON）。
+
+## 78. 第七十六轮（2026-12-18）：多 lane——Plot 对话框、命令行右键菜单与 Input Search Options、Options 壳页详情、New Page Setup
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/r2-plot-dialog.png` + `NOTES-ROUND5.md §4.2`；
+  `r6-commandline-context-menu-recent.png`、`r6-input-search-options-dialog.png` + `NOTES-ROUND6.md §6`；
+  `r6-options-*-tab.png` + `NOTES-ROUND6.md §1`；`r6-new-page-setup.png` + `NOTES-ROUND6.md §2`。
+- **A. Plot 对话框（`PlotDialog.tsx` + `plot-dialog.css` + `cad/plot-dialog.ts`）**：
+  - 裸 `PLOT` 与 `PRINT`（单 token）经 local selector 打开新 `plot` surface；`-PLOT`、`PLOT <args>` 不拦截；
+    无文档时提示并禁用 OK。`PLOT` 仍在宿主命令词表（`admitCommandText('PLOT')` 不变）。
+  - 官方布局：左列 `Page setup`（Name `<None>` + Add...）、`Printer/plotter`（Name/Properties.../Plotter/
+    Where/Description/Plot to file/纸张预览）、`Paper size`、`Number of copies`、`Plot area`（What to plot）、
+    `Plot offset (origin set to printable area)`（X/Y/Center the plot）、`Plot scale`（Fit to paper/Scale/
+    mm=unit/Scale lineweights）、`Preview...`；右列 `Plot style table (pen assignments)`、`Shaded viewport
+    options`（Shade plot/Quality/DPI）、`Plot options` 8 项、`Drawing orientation`（Portrait/Landscape/
+    Plot upside-down/图标）；底部 `Apply to Layout`/`OK`/`Cancel`/`Help`/折叠箭头。
+  - 真实数据（只读+title 说明）：标题 `Plot - <模型/活动布局名>`；`Page setup Name: <None>`；
+    `Paper size` 真实活动布局 paper（`名称 (宽.00 x 高.00 MM)`；model space 回退首个带 paper 布局）；
+    `Plot scale` 真实 `n:d`；`Drawing orientation` 由 rotation 映射（0/180→Portrait，90/270→Landscape）；
+    `Number of copies` `1`。
+  - 其余控件全部 `disabled` + pending 说明（无 defaultChecked 假可改）；`OK` 有文档且非 busy 时直接
+    `invoke('cad_command', { command: 'PLOT' })`（绕开 selector），失败显示 `role=alert`，接受后保持打开显示
+    “已发送宿主，结果以宿主为准”；`Cancel` 关闭；portal/role=dialog/aria-modal/Escape/背景/Tab trap/焦点归还。
+    75 个 `plot_dialog.*` 键；新 `test/plot-dialog.test.ts`。
+- **B. 命令行右键菜单 + Input Search Options（`CommandLine.tsx` + 新 `InputSearchOptionsDialog.tsx` +
+  `commands/input-search-options.ts` + `command-suggestions.ts`/`command-line-model.ts`/`use-command-line.ts`）**：
+  - 右键菜单（右键 / ContextMenu 键 / Shift+F10；共享 `ContextMenu`）官方顺序：`Recent Commands`（真实
+    子菜单：`shell.historyEntries` 中 kind=command、新→旧、按 normalized 去重、最多 10 条；点击填入并提交；
+    无历史/文本模式时禁用说明）、`Input Settings`（真实子菜单：AutoComplete / Mid-string search 勾选联动
+    本地偏好）、`Lines of Prompt History`（pending）、`Input Search Options...`（真实）、`Cut`/`Copy`
+    （选区；剪贴板写成功才删草稿）、`Copy History`（真实复用既有 copyAll）、`Paste`/`Paste to CommandLine`
+    （`navigator.clipboard.readText`；失败报错不伪造；后者替换整行）、`Transparency...`（pending）、
+    `Options...`（真实打开 Options）。子菜单为同一共享 ContextMenu 切换渲染（该组件无嵌套能力）。
+  - `Input Search Options` 对话框（586px 双列官方布局）：真实接线 `Enable AutoComplete`（关时建议列表不显示、
+    Enter 提交原文）、`Enable Mid-string search`（关时仅前缀匹配）、`Suggestion list delay time`（默认 300ms，
+    整数 0..5000 校验，键入后延迟打开列表）；其余（Sort suggestions 频率/字母、Enable AutoCorrect、Remember
+    corrections after 3 mistypes、Search system variables、Separate commands and system variables、Search
+    content at command line + Content Type 六项列表 + 上下箭头）禁用+pending；`OK` 校验保存并关闭、`Cancel`/
+    Escape/背景 丢弃关闭、`Help` 禁用+pending；关闭后焦点归命令行输入。
+  - 本地偏好：`localStorage['yacr.input-search-options']`（本机 profile 级；`{autoComplete, midStringSearch,
+    suggestionDelayMs}` 默认 `{true,true,300}`、逐字段容错、延迟 clamp 0..5000、损坏回退默认）；模块 store +
+    `useSyncExternalStore`，桌面命令行与移动端命令栏共用。55 个 i18n 键；新 `test/commandline-menu.test.ts`
+    16 项；更新 `command-aliases`/`command-line-model`/`text-tool` 断言。
+- **C. Options 壳页详情（`options/options-pending-fields.ts` + `options-pending.ts` + `OptionsDialog.tsx` +
+  `options.css`）**：
+  - `files`：保留字体目录两行真实可编辑；其余官方 Files 分组（支持文件搜索路径、工作支持文件搜索路径、受信任
+    位置、设备驱动程序、工程文件搜索路径、自定义文件、帮助和其他文件名、文字编辑器/字典/字体、打印文件与后台
+    打印、打印机支持文件路径、自动保存文件位置、颜色簿位置、工具选项板位置、日志文件、样板设置/图形样板文件名、
+    打印发布日志等）以 disabled 占位（45 字段 + Browse + 6 个底部按钮）。
+  - `system`：10 组 19 字段（硬件加速、当前定点设备、用户名、触摸体验、布局重生成选项、常规选项、帮助、
+    信息中心、安全、dbConnect 选项）全部 disabled。
+  - `modeling3d`：5 组 20 字段（三维十字光标、视口中显示工具、三维对象、三维导航、动态输入；不含 drafting
+    已有手势字段）。
+  - `profiles`：1 组（Current profile + Available Profiles 列表 + Set Current/Add to List/Rename/Delete/
+    Export/Import/Reset 按钮）全部 disabled。
+  - 所有占位：原生 `input/select/button` `disabled` + `aria-disabled="true"` + `data-pending="true"`，无任何
+    onClick/onChange/onInput/onSubmit；官方参考值以 reference 徽标/placeholder 显示并注明；可见 pending 说明。
+    135 个 i18n 键；新 `test/options-pending-fields.test.ts` + 更新 `options-dialog-shell.test.ts`。
+- **D. New Page Setup 对话框（新 `NewPageSetupDialog.tsx` + `PageSetupManagerDialog.tsx` + `cad/page-setup.ts`）**：
+  - Manager 的 `New...` 从禁用改为真实打开 `New Page Setup`（Manager 保持挂载；Escape 只关 New Page Setup；
+    焦点归 New... 按钮；背景点击仅关 New Page Setup）。
+  - 字段：标题 `New Page Setup`；`Page setup name` 输入 disabled（placeholder 说明未建模）；`Base setup`
+    下拉 disabled，选项 `<None>`（默认）/`<Default output device>`/`<Previous Plot>`；可见 pending 说明；
+    `OK` 禁用+pending、`Cancel` 关闭、`Help` 禁用+pending。纯模型 `NEW_PAGE_SETUP_BASE_OPTIONS`/
+    `NEW_PAGE_SETUP_DEFAULT_BASE`/`newPageSetupModel()`。15 个 `new_page_setup.*` i18n 键；更新 `page-setup.test.ts`。
+- **E. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：`r8-plot-{dark,light}.png`、
+  `r8-cmdline-{dark,light}.png`、`r8-optionsdetails-{dark,light}.png`、`r8-pagesetupnew-{dark,light}.png`。
+
+### 第七十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2886 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked`（仅 i18n 重新嵌入） | exit 0；**1147 passed / 0 failed / 1 ignored** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **6291 keys** / file-size **5765+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r8-plot-{dark,light}`（`PLOT`） | 标题 `打印 - 模型`；11 组按官方序（`页面设置,打印机/绘图仪未建模,图纸尺寸,打印份数,打印区域未建模,打印偏移…,打印比例,打印样式表…,着色视口选项…,打印选项…,图形方向`）；按钮 `应用到布局`(禁用)/`确定`(可用)/`取消`(可用)/`帮助`(禁用)/折叠(禁用)；pending 说明可见 |
+| 聚焦读回 `r8-cmdline-{dark,light}`（右键命令行） | 菜单 11 项按官方序：`最近命令,输入设置,提示历史行数(禁用),输入搜索选项...,剪切(无选区禁用),复制(禁用),复制历史记录,粘贴,粘贴到命令行,透明度...(禁用),选项...`；点击 `输入搜索选项...` 打开对话框（标题 `输入搜索选项`，前两项 checkbox 可用，延迟输入 `300` 可用，其余 disabled，`确定/取消` 可用、`帮助` 禁用）。注：合成脚本下 Recent 子菜单读回为空（合成键入未产生 `historyEntries`），模型由单测固定 |
+| 聚焦读回 `r8-optionsdetails-{dark,light}`（`OPTIONS`） | 页签 11 项；`系统` 页 10 组/19 控件全部 disabled（`硬件加速,当前定点设备,用户名,触摸体验,布局重生成选项,常规选项,帮助,信息中心,安全,dbConnect 选项`）；`三维建模` 页 5 组/22 控件全部 disabled；`文件` 页 128 个 `data-pending` 标记/55 控件（53 disabled；字体目录 2 行真实） |
+| 聚焦读回 `r8-pagesetupnew-{dark,light}`（`PAGESETUP` → `新建...`） | 标题 `新建页面设置`；输入框 disabled（placeholder 未建模说明）；Base setup 下拉 disabled 选项 `<无>,<默认输出设备>,<上一次打印>`（默认 `<无>`）；`确定` 禁用、`取消` 可用、`帮助` 禁用；pending 说明可见；Manager 仍打开 |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Plot：仅页面数据来自真实布局；打印机/绘图仪、Plot area/
+offset/scale 编辑、预览、样式表、着色视口、Plot options、Apply to Layout、Help 未建模；`OK` 只发宿主 PLOT，
+结果以宿主保存/导出流程为准。命令行：Recent Commands 基于本地命令历史；Input Settings 仅 AutoComplete/
+Mid-string；AutoCorrect/排序/系统变量搜索/命名内容搜索/Content Type/透明度/Help 未建模；剪贴板读取需安全上下文
+`navigator.clipboard.readText`（不可用则禁用）；子菜单为单层切换非悬停嵌套；`INPUTSEARCHOPTIONS` 命令本身仍未接。
+Options 壳页：字段/控件类型为官方文本近似，全部只读参考占位。New Page Setup：命名页面设置未建模，OK 禁用。
+本轮无 Rust 源码改动（仅 i18n JSON）。

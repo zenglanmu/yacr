@@ -20,6 +20,21 @@ export interface PageSetupDraft {
 
 export const PAGE_SETUP_ROTATIONS: readonly string[] = Object.freeze(['0', '90', '180', '270']);
 
+/** One `Base setup` entry of the New Page Setup dialog (AutoCAD 2024 order). */
+export interface NewPageSetupBaseOption {
+  readonly id: 'none' | 'default_output_device' | 'previous_plot';
+  readonly labelKey: string;
+}
+
+/** The official 2024 `Base setup` list: `<None>` first, which is the default. */
+export const NEW_PAGE_SETUP_BASE_OPTIONS: readonly NewPageSetupBaseOption[] = Object.freeze([
+  { id: 'none', labelKey: 'new_page_setup.option.none' },
+  { id: 'default_output_device', labelKey: 'new_page_setup.option.default_output_device' },
+  { id: 'previous_plot', labelKey: 'new_page_setup.option.previous_plot' },
+]);
+
+export const NEW_PAGE_SETUP_DEFAULT_BASE = 'none';
+
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
@@ -191,6 +206,60 @@ export interface PageSetupManagerModel {
   };
 }
 
+/** One button of the New Page Setup dialog; a pending button names why it cannot run. */
+export interface NewPageSetupButton {
+  readonly enabled: boolean;
+  readonly pendingKey: string | null;
+}
+
+/**
+ * The New Page Setup projection (AutoCAD 2024 fields).
+ *
+ * The host has no named page-setup model and no page-setup storage: the name
+ * field and the `Base setup` list are disabled pending controls, `OK` and
+ * `Help` are disabled with their pending reason, and only `Cancel` closes.
+ */
+export interface NewPageSetupModel {
+  readonly titleKey: string;
+  readonly nameLabelKey: string;
+  readonly namePlaceholderKey: string;
+  readonly nameEnabled: false;
+  readonly namePendingKey: string;
+  readonly baseLabelKey: string;
+  readonly baseOptions: readonly NewPageSetupBaseOption[];
+  readonly baseSelected: string;
+  readonly baseEnabled: false;
+  readonly basePendingKey: string;
+  readonly pendingNoticeKey: string;
+  readonly buttons: {
+    readonly ok: NewPageSetupButton;
+    readonly cancel: NewPageSetupButton;
+    readonly help: NewPageSetupButton;
+  };
+}
+
+/** The full New Page Setup projection: official fields, all pending/disabled. */
+export function newPageSetupModel(): NewPageSetupModel {
+  return {
+    titleKey: 'new_page_setup.title',
+    nameLabelKey: 'new_page_setup.name',
+    namePlaceholderKey: 'new_page_setup.name_placeholder',
+    nameEnabled: false,
+    namePendingKey: 'new_page_setup.pending.name',
+    baseLabelKey: 'new_page_setup.base_setup',
+    baseOptions: NEW_PAGE_SETUP_BASE_OPTIONS,
+    baseSelected: NEW_PAGE_SETUP_DEFAULT_BASE,
+    baseEnabled: false,
+    basePendingKey: 'new_page_setup.pending.base_setup',
+    pendingNoticeKey: 'new_page_setup.pending.notice',
+    buttons: {
+      ok: { enabled: false, pendingKey: 'new_page_setup.pending.ok' },
+      cancel: { enabled: true, pendingKey: null },
+      help: { enabled: false, pendingKey: 'new_page_setup.pending.help' },
+    },
+  };
+}
+
 function activePaperLayoutId(status: Partial<CadStatus> | null | undefined): number | null {
   const active = status?.activeSpace;
   return active?.kind === 'paper' ? active.id : null;
@@ -349,9 +418,9 @@ export function pageSetupManagerModel(
         pendingKey: null,
       },
       create: {
-        enabled: false,
+        enabled: true,
         command: null,
-        pendingKey: 'page_setup_manager.pending.new',
+        pendingKey: null,
       },
       modify: {
         enabled: selected !== null && selected.supported,

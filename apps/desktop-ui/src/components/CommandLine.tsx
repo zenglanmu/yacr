@@ -41,6 +41,7 @@ import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { CommandField } from './CommandField.tsx';
 import { ContextMenu } from './ContextMenu.tsx';
+import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { useCommandLine } from '../commands/use-command-line.ts';
 import { usePluginEcho } from '../commands/use-plugin-echo.ts';
@@ -49,6 +50,23 @@ import { commandWindowRows } from '../commands/command-window.ts';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { commandWindowText, entryText, isHistoryCopyChord } from '../commands/history-copy.ts';
 import { useHistoryCopy } from '../commands/use-history-copy.ts';
+import { writeClipboardText } from '../clipboard.ts';
+import {
+  COMMAND_LINE_MENU_IDS,
+  applyInputSettingsRow,
+  buildCommandLineMenu,
+  buildInputSettingsMenu,
+  buildRecentCommandsMenu,
+  clipboardReadAvailable,
+  commandLineClipboardText,
+  cutInputSelection,
+  inputSelection,
+  insertIntoInput,
+  readClipboardText,
+  recentCommands,
+  setInputSearchPreferences,
+  useInputSearchPreferences,
+} from '../commands/input-search-options.ts';
 import { historySurfaceReading } from '../history-copy-surface.ts';
 import { isTextEntryTarget } from '../defaults.ts';
 import type { ContextMenuItem, ContextMenuModel } from '../commands/context-menu.ts';
@@ -61,6 +79,23 @@ interface HistoryMenuState {
   readonly x: number;
   readonly y: number;
   readonly key: string | null;
+}
+
+/** Which level of the command-line shortcut menu is showing. */
+type CommandLineSubmenu = 'none' | 'recent' | 'inputSettings';
+
+/**
+ * The command-line shortcut menu's state: the press, the level, and the input
+ * selection the Cut/Copy rows were built for (the selection is a fact of the
+ * press, so the rows cannot offer a cut that a later focus change made empty).
+ */
+interface CommandLineMenuState {
+  readonly x: number;
+  readonly y: number;
+  readonly submenu: CommandLineSubmenu;
+  readonly selection: { readonly start: number; readonly end: number };
+  readonly canPaste: boolean;
+  readonly canPasteToCommandLine: boolean;
 }
 
 export function CommandLine() {
@@ -116,6 +151,13 @@ export function CommandLine() {
   // ask the layout on every press.
   const hovered = useRef(false);
   const [copyMenu, setCopyMenu] = useState<HistoryMenuState | null>(null);
+  // The command line's own shortcut menu and the Input Search Options dialog
+  // it can open. Both are local state of this region: the dialog is not a
+  // chrome surface and writes no host state.
+  const [lineMenu, setLineMenu] = useState<CommandLineMenuState | null>(null);
+  const [inputSearchOpen, setInputSearchOpen] = useState(false);
+  const inputSearch = useInputSearchPreferences();
+  const recent = useMemo(() => recentCommands(shell.historyEntries), [shell.historyEntries]);
   // The row the open menu was pressed on, resolved through the same key the
   // `<li>` carries; `null` when the press hit the panel's padding or head.
   const menuKey = copyMenu?.key ?? null;
@@ -141,6 +183,7 @@ export function CommandLine() {
     // `bindBrowserDefaults` already suppresses the webview's own menu for a
     // non-text target; preventing here keeps that true even if the guards change.
     event.preventDefault();
+    setLineMenu(null);
     const target = event.target as Element | null;
     const holder = target !== null && typeof target.closest === 'function'
       ? target.closest('[data-history-key]')
@@ -148,6 +191,171 @@ export function CommandLine() {
     const key = holder !== null ? holder.getAttribute('data-history-key') : null;
     setCopyMenu({ x: event.clientX, y: event.clientY, key });
   }
+
+  function focusCommandInput() {
+    line.inputRef.current?.focus?.({ preventScroll: true });
+  }
+
+  // The selection the press saw: an `<input>` reports its own offsets, and a
+  // collapsed caret is "no selection" (Cut/Copy stay disabled, like AutoCAD).
+  function pressedSelection(): { start: number; end: number } {
+    const input = line.inputRef.current;
+    const selection = inputSelection(
+      line.value,
+      input !== null ? input.selectionStart : 0,
+      input !== null ? input.selectionEnd : 0,
+    );
+    return { start: selection.start, end: selection.end };
+  }
+
+  function openLineMenuAt(x: number, y: number) {
+    const selection = pressedSelection();
+    const canPaste = clipboardReadAvailable() && !line.disabled;
+    setCopyMenu(null);
+    setLineMenu({
+      x,
+      y,
+      submenu: 'none',
+      selection,
+      canPaste,
+      canPasteToCommandLine: canPaste && !line.textMode && !line.promptMode,
+    });
+  }
+
+  function openLineMenu(event: React.MouseEvent<HTMLDivElement>) {
+    // The history panel has its own copy menu; a press on it never opens the
+    // command-line menu underneath.
+    if (inputSearchOpen) return;
+    const target = event.target as Element | null;
+    if (target !== null && typeof target.closest === 'function' && target.closest('.history-panel') !== null) return;
+    event.preventDefault();
+    openLineMenuAt(event.clientX, event.clientY);
+  }
+
+  // Shift+F10 / the ContextMenu key opens the same menu at the field, so the
+  // menu is reachable without a pointing device.
+  function onCommandLineKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (inputSearchOpen) return;
+    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+    const target = event.target as Element | null;
+    if (target !== null && typeof target.closest === 'function' && target.closest('.history-panel') !== null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const input = line.inputRef.current;
+    const rect = input !== null ? input.getBoundingClientRect() : null;
+    openLineMenuAt(
+      rect !== null ? rect.left + 8 : 16,
+      rect !== null ? rect.bottom - 4 : Math.max(16, window.innerHeight - 48),
+    );
+  }
+
+  function closeLineMenu(focus: boolean) {
+    setLineMenu(null);
+    if (focus) focusCommandInput();
+  }
+
+  async function copySelection(menu: CommandLineMenuState) {
+    const range = inputSelection(line.value, menu.selection.start, menu.selection.end);
+    if (range.text === '') return;
+    const copied = await writeClipboardText(range.text);
+    if (!copied) shell.reportError(t('command.menu.clipboard_write_failed'));
+  }
+
+  async function cutSelection(menu: CommandLineMenuState) {
+    const range = inputSelection(line.value, menu.selection.start, menu.selection.end);
+    if (range.text === '') return;
+    const copied = await writeClipboardText(range.text);
+    if (!copied) {
+      shell.reportError(t('command.menu.clipboard_write_failed'));
+      return;
+    }
+    // Only a confirmed clipboard write removes the text: a failed cut leaves
+    // the draft exactly as the user typed it.
+    line.onChange(cutInputSelection(line.value, range.start, range.end).value);
+    focusCommandInput();
+  }
+
+  async function pasteFromClipboard(menu: CommandLineMenuState, mode: 'insert' | 'replace') {
+    const raw = await readClipboardText();
+    if (raw === null) {
+      shell.reportError(t('command.menu.clipboard_read_failed'));
+      return;
+    }
+    const text = commandLineClipboardText(raw);
+    if (text === '') return;
+    if (mode === 'replace') {
+      // `Paste to CommandLine`: the clipboard text becomes the command line.
+      line.onChange(text);
+    } else {
+      line.onChange(insertIntoInput(line.value, menu.selection.start, menu.selection.end, text).value);
+    }
+  }
+
+  function runLineMenu(item: ContextMenuItem) {
+    const menu = lineMenu;
+    if (menu === null) return;
+    if (menu.submenu === 'recent') {
+      const command = typeof item.command === 'string' && item.command !== '' ? item.command : item.key;
+      closeLineMenu(true);
+      // A recent command is filled into the field and submitted through the one
+      // command funnel, exactly as if it had been typed there.
+      shell.setCommand(command);
+      void shell.submitCommand(command);
+      return;
+    }
+    if (menu.submenu === 'inputSettings') {
+      applyInputSettingsRow(item.id);
+      closeLineMenu(true);
+      return;
+    }
+    switch (item.id) {
+      case COMMAND_LINE_MENU_IDS.recent:
+        setLineMenu({ ...menu, submenu: 'recent' });
+        return;
+      case COMMAND_LINE_MENU_IDS.inputSettings:
+        setLineMenu({ ...menu, submenu: 'inputSettings' });
+        return;
+      case COMMAND_LINE_MENU_IDS.inputSearchOptions:
+        closeLineMenu(false);
+        setInputSearchOpen(true);
+        return;
+      case COMMAND_LINE_MENU_IDS.cut:
+        closeLineMenu(false);
+        void cutSelection(menu);
+        return;
+      case COMMAND_LINE_MENU_IDS.copy:
+        closeLineMenu(true);
+        void copySelection(menu);
+        return;
+      case COMMAND_LINE_MENU_IDS.copyHistory:
+        closeLineMenu(false);
+        copyAll();
+        return;
+      case COMMAND_LINE_MENU_IDS.paste:
+        closeLineMenu(false);
+        void pasteFromClipboard(menu, 'insert').then(focusCommandInput);
+        return;
+      case COMMAND_LINE_MENU_IDS.pasteToCommandLine:
+        closeLineMenu(false);
+        void pasteFromClipboard(menu, 'replace').then(focusCommandInput);
+        return;
+      case COMMAND_LINE_MENU_IDS.options:
+        closeLineMenu(false);
+        shell.openOptionsPopup();
+        return;
+      default:
+        closeLineMenu(false);
+    }
+  }
+
+  // Put focus back on the command input after the Input Search Options dialog
+  // closes (OK, Cancel, Escape or a backdrop press alike).
+  const dialogWasOpen = useRef(false);
+  useEffect(() => {
+    if (dialogWasOpen.current && !inputSearchOpen) line.inputRef.current?.focus?.({ preventScroll: true });
+    dialogWasOpen.current = inputSearchOpen;
+  }, [inputSearchOpen]);
 
   // Ctrl+C / Cmd+C while the history is the reading surface. Capture phase: the
   // shell's window handler maps Ctrl+C to COPYCLIP, and only a press this handler
@@ -251,10 +459,33 @@ export function CommandLine() {
   // the three overlays can never paint on top of each other.
   const promptError = line.promptError;
   const showEcho = !line.listOpen && !shell.historyOpen && (echo.length > 0 || promptError !== null);
+  // The command-line shortcut menu's level: the official top menu, the Recent
+  // Commands submenu (real history, newest first) or the Input Settings submenu
+  // (the two local toggles). The submenu replaces the top level instead of
+  // stacking another menu: the shared ContextMenu owns one keyboard focus and
+  // one key handler, so only one menu is mounted at a time.
+  const lineMenuModel = useMemo<ContextMenuModel | null>(() => {
+    if (lineMenu === null) return null;
+    if (lineMenu.submenu === 'recent') return buildRecentCommandsMenu(recent);
+    if (lineMenu.submenu === 'inputSettings') return buildInputSettingsMenu(inputSearch);
+    return buildCommandLineMenu({
+      recentCount: recent.length,
+      recentAllowed: !line.textMode && !line.promptMode,
+      hasSelection: lineMenu.selection.end > lineMenu.selection.start,
+      hasHistory: windowRows.length > 0,
+      canPaste: lineMenu.canPaste,
+      canPasteToCommandLine: lineMenu.canPasteToCommandLine,
+    });
+  }, [lineMenu, recent, inputSearch, windowRows.length, line.textMode, line.promptMode]);
   if (shell.viewerMode) return null;
 
   return (
-    <div ref={rootRef} className="region region--cmdline commandline app-region">
+    <div
+      ref={rootRef}
+      className="region region--cmdline commandline app-region"
+      onContextMenu={openLineMenu}
+      onKeyDown={onCommandLineKeyDown}
+    >
       {line.promptLine !== null ? (
         // The command-window prompt row (AutoCAD's command window, not its status
         // bar): the **full** current prompt, wrapped to at most two lines above
@@ -484,6 +715,34 @@ export function CommandLine() {
             // own control instead of dropping it on the document body.
             if (restoreFocus) copyButtonRef.current?.focus();
           }}
+        />
+      ) : null}
+      {lineMenu !== null && lineMenuModel !== null ? (
+        // The command-line shortcut menu, on the shared ContextMenu: the same
+        // fixed overlay, keyboard model and placement rule the CAD shortcut
+        // menu uses. The submenu opens one level beside the parent press.
+        <ContextMenu
+          key={lineMenu.submenu}
+          menu={lineMenuModel}
+          anchor={{
+            x: lineMenu.submenu === 'none' ? lineMenu.x : lineMenu.x + 16,
+            y: lineMenu.y,
+          }}
+          onRun={runLineMenu}
+          onDismiss={({ restoreFocus }) => closeLineMenu(restoreFocus === true)}
+        />
+      ) : null}
+      {inputSearchOpen ? (
+        // Portalled to body; Escape/backdrop cancel discards the draft, OK
+        // saves the local preferences and closes. Focus returns to the field
+        // (the effect above watches the close).
+        <InputSearchOptionsDialog
+          preferences={inputSearch}
+          onApply={next => {
+            setInputSearchPreferences(next);
+            setInputSearchOpen(false);
+          }}
+          onClose={() => setInputSearchOpen(false)}
         />
       ) : null}
     </div>

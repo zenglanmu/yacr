@@ -20,6 +20,7 @@ import {
   pageSetupManagerRows,
 } from '../cad/page-setup.ts';
 import { PageSetupDialog } from './PageSetupDialog.tsx';
+import { NewPageSetupDialog } from './NewPageSetupDialog.tsx';
 import './page-setup.css';
 
 export interface PageSetupManagerDialogProps {
@@ -33,6 +34,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     () => initialPageSetupManagerSelection(shell.status),
   );
   const [editing, setEditing] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -61,7 +63,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }, []);
 
   useEffect(() => {
-    if (editing !== null) return;
+    if (editing !== null || creating) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
@@ -70,7 +72,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editing, onClose]);
+  }, [editing, creating, onClose]);
 
   const setCurrentCommand = model.buttons.setCurrent.command;
   const setCurrentAdmitted = setCurrentCommand !== null && shell.canCommand(setCurrentCommand);
@@ -174,10 +176,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                     </Button>
                     <Button
                       size="xs"
-                      disabled={!model.buttons.create.enabled}
-                      title={model.buttons.create.pendingKey !== null
-                        ? t(model.buttons.create.pendingKey)
-                        : undefined}
+                      onClick={() => { setError(null); setCreating(true); }}
                     >
                       {t('page_setup_manager.new')}
                     </Button>
@@ -271,6 +270,9 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       )}
       {editing !== null ? (
         <PageSetupDialog initialLayout={editing} onClose={() => setEditing(null)} />
+      ) : null}
+      {creating ? (
+        <NewPageSetupDialog onClose={() => setCreating(false)} />
       ) : null}
     </>
   );

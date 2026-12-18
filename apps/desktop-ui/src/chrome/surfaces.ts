@@ -72,6 +72,8 @@ export interface ChromeSurfaceState {
   readonly layerWalk: boolean;
   /** The Purge dialog (bare `PURGE`; typed `PURGE <KIND>` stays the host's). */
   readonly purge: boolean;
+  /** The Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
+  readonly plot: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -124,6 +126,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   draftingSettings: false,
   layerWalk: false,
   purge: false,
+  plot: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -417,6 +420,17 @@ export function openPurge(): void {
 export function closePurge(): void {
   if (!state.purge) return;
   publish({ ...state, purge: false });
+}
+
+/** Open the Plot dialog, closing other chrome floats. */
+export function openPlot(): void {
+  publish({ ...CLOSED, plot: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Plot dialog; already closed is a success. */
+export function closePlot(): void {
+  if (!state.plot) return;
+  publish({ ...state, plot: false });
 }
 
 /** Close the Find and Replace Text dialog; already closed is a success. */

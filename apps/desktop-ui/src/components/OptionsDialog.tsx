@@ -37,7 +37,7 @@ import { OptionsRow } from './OptionsFields.tsx';
 import { OptionControl } from './OptionControl.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { storeLocale } from '../i18n.ts';
-import type { Locale } from '../i18n.ts';
+import type { Locale, Translator } from '../i18n.ts';
 import { surfaceModeFromShell } from '../cad/surface.ts';
 import { fontsDirKnown, fontsDirMissing, pickDirectory, pickerAvailable } from '../options/fonts-dir.ts';
 import {
@@ -68,8 +68,13 @@ import type { OptionTab, OptionsDraft, SettingsSnapshot } from '../options/optio
 import {
   PENDING_BODY_KEY,
   PENDING_TITLE_KEY,
-  pendingGroups,
   pendingTab,
+} from '../options/options-pending.ts';
+import type {
+  PendingAction,
+  PendingField,
+  PendingGroup,
+  PendingPage,
 } from '../options/options-pending.ts';
 import {
   DIALOG_FOOT,
@@ -85,6 +90,288 @@ const PANEL_ID = 'cad-options-panel';
 
 /** How often the dialog re-reads `cad_settings` while the host has no session. */
 const LOAD_RETRY_MS = 250;
+
+const PENDING_ID_PREFIX = 'options-pending';
+
+function pendingControlId(page: PendingPage, field: PendingField): string {
+  return `${PENDING_ID_PREFIX}-${page.tab}-${field.id}`;
+}
+
+/** The reference-only note shown next to a disabled pending control. */
+function PendingReference({ text }: { readonly text: string }) {
+  return <span className="options-pending__ref" data-pending="true">{text}</span>;
+}
+
+/**
+ * One disabled official reference control. Every branch renders a disabled
+ * native control with `aria-disabled` and the stable `data-pending` marker,
+ * and none of them carries an event handler: these pages have no write path.
+ */
+function PendingControl({ page, group, field, t }: {
+  readonly page: PendingPage;
+  readonly group: PendingGroup;
+  readonly field: PendingField;
+  readonly t: Translator;
+}) {
+  const id = pendingControlId(page, field);
+  const label = t(field.labelKey);
+  const reference = t(field.referenceKey);
+  const radioName = `${PENDING_ID_PREFIX}-${page.tab}-${group.id}`;
+  const options = field.choices ?? [];
+  switch (field.kind) {
+    case 'checkbox':
+      return (
+        <>
+          <input
+            id={id}
+            type="checkbox"
+            className="options-pending__checkbox"
+            disabled
+            aria-disabled="true"
+            data-pending="true"
+          />
+          <PendingReference text={reference} />
+        </>
+      );
+    case 'radio':
+      return (
+        <>
+          <input
+            id={id}
+            type="radio"
+            name={radioName}
+            className="options-pending__radio"
+            disabled
+            aria-disabled="true"
+            data-pending="true"
+          />
+          <PendingReference text={reference} />
+        </>
+      );
+    case 'radio_group':
+      return (
+        <div
+          className="options-pending__choices"
+          role="radiogroup"
+          aria-labelledby={`${id}-label`}
+          aria-disabled="true"
+          data-pending="true"
+        >
+          {options.map(choice => (
+            <label key={choice.id} className="options-pending__choice" htmlFor={`${id}-${choice.id}`}>
+              <input
+                id={`${id}-${choice.id}`}
+                type="radio"
+                name={radioName}
+                disabled
+                aria-disabled="true"
+                data-pending="true"
+              />
+              <span>{t(choice.labelKey)}</span>
+            </label>
+          ))}
+          <PendingReference text={reference} />
+        </div>
+      );
+    case 'select':
+      return (
+        <>
+          <select
+            id={id}
+            className="select options-pending__select"
+            defaultValue={options[0]?.id ?? ''}
+            disabled
+            aria-disabled="true"
+            data-pending="true"
+          >
+            {options.length > 0
+              ? options.map(choice => (
+                <option key={choice.id} value={choice.id} disabled>{t(choice.labelKey)}</option>
+              ))
+              : <option value="" disabled>{reference}</option>}
+          </select>
+          {options.length > 0 ? <PendingReference text={reference} /> : null}
+        </>
+      );
+    case 'list':
+      return (
+        <select
+          id={id}
+          className="select options-pending__list"
+          size={4}
+          defaultValue=""
+          disabled
+          aria-disabled="true"
+          data-pending="true"
+        >
+          <option value="" disabled>{reference}</option>
+        </select>
+      );
+    case 'text':
+    case 'path':
+      return (
+        <input
+          id={id}
+          type="text"
+          className="options-pending__input"
+          value=""
+          readOnly
+          placeholder={reference}
+          title={reference}
+          disabled
+          aria-disabled="true"
+          data-pending="true"
+        />
+      );
+    case 'button':
+    default:
+      return (
+        <>
+          <button
+            type="button"
+            className="options-pending__button"
+            disabled
+            aria-disabled="true"
+            data-pending="true"
+            title={reference}
+          >
+            {label}
+          </button>
+          <PendingReference text={reference} />
+        </>
+      );
+  }
+}
+
+/** One pending field row: associated label plus its disabled control. */
+function PendingFieldRow({ page, group, field, t, asGroupTitle = false }: {
+  readonly page: PendingPage;
+  readonly group: PendingGroup;
+  readonly field: PendingField;
+  readonly t: Translator;
+  readonly asGroupTitle?: boolean;
+}) {
+  const id = pendingControlId(page, field);
+  const label = t(field.labelKey);
+  const control = <PendingControl page={page} group={group} field={field} t={t} />;
+  if (field.kind === 'button') {
+    return (
+      <div className="options-pending__field" data-pending="true" data-pending-field={field.id}>
+        <span className="options-pending__control">{control}</span>
+      </div>
+    );
+  }
+  if (field.kind === 'radio_group') {
+    return (
+      <div className="options-pending__field" data-pending="true" data-pending-field={field.id}>
+        <span id={`${id}-label`} className="options-pending__label">{label}</span>
+        <span className="options-pending__control">{control}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="options-pending__field" data-pending="true" data-pending-field={field.id}>
+      <label
+        className={asGroupTitle ? 'options-pending__group-title' : 'options-pending__label'}
+        htmlFor={id}
+      >
+        {label}
+      </label>
+      <span className="options-pending__control">{control}</span>
+    </div>
+  );
+}
+
+/** One official group box (or a leaf row when the group title is the label). */
+function PendingGroupBlock({ page, group, t }: {
+  readonly page: PendingPage;
+  readonly group: PendingGroup;
+  readonly t: Translator;
+}) {
+  const leaf = group.fields.length === 1 && group.fields[0].labelKey === group.labelKey;
+  const titleId = `${PENDING_ID_PREFIX}-${page.tab}-${group.id}-title`;
+  return (
+    <section
+      className="options-pending__group"
+      data-pending="true"
+      data-pending-group={group.id}
+      aria-labelledby={leaf ? undefined : titleId}
+    >
+      {leaf ? null : <h4 id={titleId} className="options-pending__group-title">{t(group.labelKey)}</h4>}
+      {group.fields.map(field => (
+        <PendingFieldRow
+          key={field.id}
+          page={page}
+          group={group}
+          field={field}
+          t={t}
+          asGroupTitle={leaf}
+        />
+      ))}
+    </section>
+  );
+}
+
+/** One row of disabled official action buttons (top or bottom of a page). */
+function PendingActions({ actions, placement, t }: {
+  readonly actions: readonly PendingAction[];
+  readonly placement: 'leading' | 'trailing';
+  readonly t: Translator;
+}) {
+  return (
+    <div
+      className={`options-pending__actions options-pending__actions--${placement}`}
+      data-pending="true"
+      data-pending-actions={placement}
+    >
+      {actions.map(action => (
+        <button
+          key={action.id}
+          type="button"
+          className="options-pending__button"
+          disabled
+          aria-disabled="true"
+          data-pending="true"
+          data-pending-action={action.id}
+        >
+          {t(action.labelKey)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The whole pending page body: notice, official groups and action rows. */
+function PendingPageView({ page, tabLabel, t }: {
+  readonly page: PendingPage;
+  readonly tabLabel: string;
+  readonly t: Translator;
+}) {
+  return (
+    <section
+      className="options-pending"
+      aria-label={t(PENDING_TITLE_KEY)}
+      data-pending="true"
+      data-pending-page={page.tab}
+    >
+      <p className="options-pending__title">
+        <Icon name="info" size={13} />
+        <span>{t(PENDING_TITLE_KEY)}</span>
+      </p>
+      <p className="options-pending__body">{t(PENDING_BODY_KEY, { tab: tabLabel })}</p>
+      {page.noticeKey ? <p className="options-pending__note">{t(page.noticeKey)}</p> : null}
+      {page.leadingActions && page.leadingActions.length > 0 ? (
+        <PendingActions actions={page.leadingActions} placement="leading" t={t} />
+      ) : null}
+      {page.groups.map(group => (
+        <PendingGroupBlock key={group.id} page={page} group={group} t={t} />
+      ))}
+      {page.actions && page.actions.length > 0 ? (
+        <PendingActions actions={page.actions} placement="trailing" t={t} />
+      ) : null}
+    </section>
+  );
+}
 
 /** The three load states of the dialog (the snapshot is the fourth, via `draft`). */
 type Phase =
@@ -337,21 +624,16 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   // An unmodelled shell tab owns no settings field and renders only its
   // pending statement, so it must not wait for (or fail with) `cad_settings`.
   const shellTab = tabEntry?.pending === true;
-  const pending = pendingTab(tab) ? (
-    <section className="options-pending" aria-label={t(PENDING_TITLE_KEY)}>
-      <p className="options-pending__title">
-        <Icon name="info" size={13} />
-        <span>{t(PENDING_TITLE_KEY)}</span>
-      </p>
-      <p className="options-pending__body">
-        {t(PENDING_BODY_KEY, { tab: tabEntry ? t(tabEntry.labelKey) : '' })}
-      </p>
-      <ul className="options-pending__list">
-        {pendingGroups(tab, t).map(group => (
-          <li key={group} className="options-pending__item">{group}</li>
-        ))}
-      </ul>
-    </section>
+  const pendingEntry = pendingTab(tab);
+  // The pending page body is pure disabled reference placeholders: the shells
+  // (`system`, `modeling3d`, `profiles`) render only it, and the mixed `files`
+  // page renders its real fonts rows above it.
+  const pending = pendingEntry ? (
+    <PendingPageView
+      page={pendingEntry.page}
+      tabLabel={tabEntry ? t(tabEntry.labelKey) : ''}
+      t={t}
+    />
   ) : null;
   const drawingName = typeof documentLabel === 'string' && documentLabel.trim().length > 0
     ? documentLabel

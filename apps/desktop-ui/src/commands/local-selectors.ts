@@ -43,6 +43,7 @@ import { isFindReplaceDialogCommand } from '../search/find-replace.ts';
 import { isNamedViewsDialogCommand } from '../cad/named-views.ts';
 import { isQuickSelectDialogCommand } from '../properties/quick-select.ts';
 import { isPurgeDialogCommand } from './purge-dialog.ts';
+import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
 import { isDimensionStyleDialogCommand } from '../properties/dimension-style.ts';
 import { isMLeaderStyleDialogCommand } from '../properties/mleader-style.ts';
@@ -116,6 +117,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'quickSelect' }
   /** Open the AutoCAD 2024-style Purge dialog (bare `PURGE`). */
   | { readonly kind: 'purge' }
+  /** Open the AutoCAD 2024-style Plot dialog (bare `PLOT` or `PRINT`). */
+  | { readonly kind: 'plot' }
   | { readonly kind: 'drawingProperties' }
   | { readonly kind: 'dimensionStyle' }
   | { readonly kind: 'multileaderStyle' }
@@ -262,6 +265,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isNamedViewsDialogCommand(text)) return { kind: 'namedViews' };
   if (isQuickSelectDialogCommand(text)) return { kind: 'quickSelect' };
   if (isPurgeDialogCommand(text)) return { kind: 'purge' };
+  if (isPlotDialogCommand(text)) return { kind: 'plot' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isDimensionStyleDialogCommand(text)) return { kind: 'dimensionStyle' };
   if (isMLeaderStyleDialogCommand(text)) return { kind: 'multileaderStyle' };
@@ -377,6 +381,8 @@ export interface LocalSelectorHost {
   readonly openQuickSelect: () => void;
   /** Open the Purge dialog (bare `PURGE`; typed `PURGE <KIND>` stays the host's). */
   readonly openPurge: () => void;
+  /** Open the Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
+  readonly openPlot: () => void;
   /** Open the Drawing Properties dialog (bare `DWGPROPS`). */
   readonly openDrawingProperties: () => void;
   /** Open the Dimension Style Manager (bare `DIMSTYLE`). */
@@ -489,6 +495,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openNamedViews,
     openQuickSelect,
     openPurge,
+    openPlot,
     openDrawingProperties,
     openDimensionStyle,
     openMultileaderStyle,
@@ -560,6 +567,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'namedViews': openNamedViews(); break;
       case 'quickSelect': openQuickSelect(); break;
       case 'purge': openPurge(); break;
+      case 'plot': openPlot(); break;
       case 'drawingProperties': openDrawingProperties(); break;
       case 'dimensionStyle': openDimensionStyle(); break;
       case 'multileaderStyle': openMultileaderStyle(); break;
@@ -648,6 +656,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     clearDraft,
     requestOptions,
     openPurge,
+    openPlot,
     openResources,
     openProperties,
     openLayers,

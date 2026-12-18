@@ -19,9 +19,7 @@ import {
 } from '../src/options/options.ts';
 import {
   PENDING_BODY_KEY,
-  PENDING_TABS,
   PENDING_TITLE_KEY,
-  pendingGroups,
   pendingTab,
 } from '../src/options/options-pending.ts';
 import { readCatalog, readModule } from './helpers.ts';
@@ -150,32 +148,35 @@ test('the footer is OK / Cancel / Apply / Help, with Help disabled and pending',
   assert.match(dialog, /disabled=\{busy \|\| \(!pluginsTab && !ready\)\}/);
 });
 
-test('the unmodelled shells show a visible pending statement and own no control', async () => {
+test('the unmodelled shells render official disabled placeholders plus the pending notice', async () => {
   for (const id of ['system', 'modeling3d', 'profiles']) {
     const tab = tabById(id);
     assert.equal(tab.pending, true, `${id} must be flagged pending`);
     assert.deepEqual(fieldsForTab(id), [], `${id} must not own a settings field`);
-    assert.ok(pendingTab(id), `${id} must have a pending statement`);
-    const english = pendingGroups(id, tEn);
-    const chinese = pendingGroups(id, tZh);
-    assert.ok(english.length >= 4, `${id} should list its official groups`);
-    assert.equal(english.length, chinese.length, `${id} lists the same groups in both catalogs`);
+    const entry = pendingTab(id);
+    assert.ok(entry, `${id} must have a pending page layout`);
+    assert.ok(entry.page.groups.length >= 1, `${id} should render its official groups`);
+    for (const group of entry.page.groups) {
+      assert.ok(tEn(group.labelKey).trim().length > 0, `${id}/${group.id} en group label`);
+      assert.ok(tZh(group.labelKey).trim().length > 0, `${id}/${group.id} zh group label`);
+      for (const field of group.fields) {
+        assert.ok(tEn(field.labelKey).trim().length > 0, `${id}/${field.id} en field label`);
+        assert.ok(tZh(field.labelKey).trim().length > 0, `${id}/${field.id} zh field label`);
+        assert.ok(tEn(field.referenceKey).trim().length > 0, `${id}/${field.id} en reference`);
+        assert.ok(tZh(field.referenceKey).trim().length > 0, `${id}/${field.id} zh reference`);
+      }
+    }
   }
   // Files is a mixed page: the real fonts rows plus the pending statement for
   // the rest of its official groups (it is not a pure shell).
   assert.deepEqual(fieldsForTab('files').map(field => field.id), ['fontsDir', 'fontsDirEffective']);
-  assert.ok(pendingTab('files'));
-  const fileGroupsEn = pendingGroups('files', tEn);
-  const fileGroupsZh = pendingGroups('files', tZh);
-  assert.ok(fileGroupsEn.length >= 10);
-  assert.equal(fileGroupsEn.length, fileGroupsZh.length, 'files groups match in both catalogs');
+  const filesEntry = pendingTab('files');
+  assert.ok(filesEntry, 'files keeps its pending layout');
+  assert.equal(filesEntry.page.noticeKey, 'options.pending.files.note');
+  assert.ok(filesEntry.page.groups.length >= 10);
 
-  // Both catalogs carry the notice and the group reference lists.
-  const noticeKeys = [
-    PENDING_TITLE_KEY,
-    PENDING_BODY_KEY,
-    ...Object.values(PENDING_TABS).map(entry => entry.groupsKey),
-  ];
+  // Both catalogs carry the notice and the Files-specific note.
+  const noticeKeys = [PENDING_TITLE_KEY, PENDING_BODY_KEY, 'options.pending.files.note'];
   for (const key of [...noticeKeys, ...Object.values(OPTIONS_KEYS)]) {
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
@@ -186,16 +187,38 @@ test('the unmodelled shells show a visible pending statement and own no control'
   assert.match(zh[PENDING_BODY_KEY], /\{tab\}/);
 
   // The dialog renders the pending statement for a shell tab without waiting
-  // for cad_settings, and the statement itself contains no input control.
+  // for cad_settings, and the pending components render disabled placeholders
+  // only (no write handler anywhere in the pending slice).
   const dialog = await readModule('components/OptionsDialog.tsx');
   assert.ok(dialog.includes('const shellTab = tabEntry?.pending === true;'));
   assert.ok(dialog.includes('shellTab ? ('));
   assert.ok(dialog.includes('pendingTab(tab)'));
-  assert.ok(dialog.includes('pendingGroups(tab, t)'));
-  const statement = dialog.match(/const pending = pendingTab\(tab\) \? \(([\s\S]*?)\) : null;/);
-  assert.ok(statement, 'the pending statement JSX exists');
-  for (const control of ['<input', '<select', '<button', '<OptionControl', '<OptionsRow']) {
-    assert.equal(statement[1].includes(control), false, `pending statement renders ${control}`);
+  assert.ok(dialog.includes('<PendingPageView'));
+  assert.ok(dialog.includes('page={pendingEntry.page}'));
+  assert.ok(dialog.includes('tabLabel={tabEntry ? t(tabEntry.labelKey) : \'\'}'));
+  assert.ok(dialog.includes('t(PENDING_BODY_KEY, { tab: tabLabel })'));
+  const start = dialog.indexOf('function PendingReference');
+  const end = dialog.indexOf('export function OptionsDialog');
+  assert.ok(start > 0 && end > start, 'the pending placeholder components are present');
+  const pendingSource = dialog.slice(start, end);
+  assert.ok(pendingSource.includes('disabled'), 'pending placeholders are disabled');
+  assert.ok(pendingSource.includes('aria-disabled="true"'));
+  assert.ok(pendingSource.includes('data-pending="true"'));
+  for (const handler of ['onClick', 'onChange', 'onInput', 'onSubmit', 'onBlur', 'onFocus']) {
+    assert.equal(pendingSource.includes(handler), false, `pending components carry ${handler}`);
+  }
+  const controls = [...pendingSource.matchAll(/<(?:input|select|button)\b[\s\S]*?>/g)].map(match => match[0]);
+  assert.ok(controls.length >= 4, 'pending placeholders render native controls');
+  for (const control of controls) {
+    assert.ok(control.includes('disabled'), `pending control is not disabled: ${control}`);
+    assert.ok(control.includes('aria-disabled="true"'), `pending control lacks aria-disabled: ${control}`);
+    assert.ok(control.includes('data-pending="true"'), `pending control lacks data-pending: ${control}`);
+    assert.equal(/\bon[A-Z][A-Za-z]*\s*=/.test(control), false, `pending control has a handler: ${control}`);
+  }
+  // The pure model mentions no settings write helper or handler either.
+  const model = await readModule('options/options-pending-fields.ts');
+  for (const write of ['cad_set_setting', 'writeAll', 'applyPayload', 'onChange', 'onClick']) {
+    assert.equal(model.includes(write), false, `pending model mentions ${write}`);
   }
 });
 
@@ -271,6 +294,7 @@ test('the dialog and its new model modules carry no hardcoded CJK', async () => 
   for (const file of [
     'components/OptionsDialog.tsx',
     'options/options-pending.ts',
+    'options/options-pending-fields.ts',
     'options/options-tables.ts',
     'options/options-draft.ts',
     'options/options.ts',

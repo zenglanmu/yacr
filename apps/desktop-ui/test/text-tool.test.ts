@@ -307,7 +307,10 @@ test('the command line is a text prompt only while the host says so, then return
   // catalog, through the model's one chooser; the completion list is not offered.
   assert.ok(model.includes("return textMode ? TEXT_PROMPT_KEY : 'command.placeholder';"));
   assert.ok(model.includes('return textMode ? textDraft : command;'));
-  assert.ok(model.includes('return !textMode && !promptMode && focused'));
+  // The list is gated by the local AutoComplete preference first and still
+  // never opens for a text step, a plugin prompt, an unfocused field, an empty
+  // draft or the history panel.
+  assert.ok(model.includes('return autoComplete && !textMode && !promptMode && focused'));
   assert.ok(commandline.includes('t(commandLinePlaceholderKey(textMode, promptMode))'));
   assert.ok(commandline.includes('textStepKey: textMode ? TEXT_STEP_PROMPT_KEY : null'));
   // Leaving the step clears the draft, so the field is a command line again.

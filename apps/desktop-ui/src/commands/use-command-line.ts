@@ -44,6 +44,7 @@ import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { toolInputFor } from './tool-input.ts';
 import { defaultSuggestionIndex } from './commands.ts';
 import type { CommandAlias, CommandSuggestion } from './commands.ts';
+import { useInputSearchPreferences } from './input-search-options.ts';
 import type { ComposingKeyEvent } from '../components/key-events.ts';
 import { submitPluginPrompt } from './plugin-prompt.ts';
 import type { PluginPromptOutcome } from './plugin-prompt.ts';
@@ -140,10 +141,19 @@ export interface CommandLineController {
 export function useCommandLine(): CommandLineController {
   const { t } = useI18n();
   const shell = useShell();
+  // The local `Input Search Options` preferences: AutoComplete gates the list,
+  // Mid-string search gates the match rule and the delay holds the list back
+  // for the configured `Suggestion list delay time`. Both command-line
+  // presentations read the same controller, so the preference applies to both.
+  const inputSearch = useInputSearchPreferences();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [focused, setFocused] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const [cursor, setCursor] = useState<number | null>(null);
+  // The suggestion list opens after `suggestionDelayMs` of typing (0 = at
+  // once). `listReady` is the timer's answer; `listOpen` is the gate the whole
+  // controller (navigation, Enter, aria) reads.
+  const [listReady, setListReady] = useState(false);
   // The text step's own draft. It is never mirrored into `shell.command`: the
   // command line keeps its content and gets it back once the tool ends. The
   // step's outcome is not state here — a refusal goes straight into the history
@@ -191,19 +201,36 @@ export function useCommandLine(): CommandLineController {
       history: shell.history,
       aliases: shell.commandAliases as readonly CommandAlias[],
       domain,
+      midString: inputSearch.midStringSearch,
     }),
     // `shell.commandAliases` is a dependency because it is the row source (module
     // state loaded once at startup): without it a memo from before the table
     // arrived would hide the shorthand rows.
-    [textMode, promptMode, shell.command, shell.history, shell.commandAliases, domain],
+    [textMode, promptMode, shell.command, shell.history, shell.commandAliases, domain, inputSearch.midStringSearch],
   );
-  const listOpen = commandLineListOpen({
+  const listOpenRaw = commandLineListOpen({
     textMode,
     promptMode,
     focused,
     command: shell.command,
     historyOpen: shell.historyOpen,
+    autoComplete: inputSearch.autoComplete,
   });
+  const suggestionDelayMs = inputSearch.suggestionDelayMs;
+  useEffect(() => {
+    if (!listOpenRaw) {
+      setListReady(false);
+      return undefined;
+    }
+    if (suggestionDelayMs <= 0) {
+      setListReady(true);
+      return undefined;
+    }
+    setListReady(false);
+    const timer = setTimeout(() => setListReady(true), suggestionDelayMs);
+    return () => clearTimeout(timer);
+  }, [listOpenRaw, shell.command, suggestionDelayMs]);
+  const listOpen = listOpenRaw && listReady;
 
   useEffect(() => {
     if (textMode) return;
@@ -355,7 +382,13 @@ export function useCommandLine(): CommandLineController {
       void shell.submitCommand(typed);
       return;
     }
-    void shell.submitCommand(commandLineSubmitText({ command: typed, highlight, suggestions }));
+    // A closed list has no highlighted row: with AutoComplete off (or while
+    // the delay holds the list back) Enter submits the line exactly as typed.
+    void shell.submitCommand(commandLineSubmitText({
+      command: typed,
+      highlight: listOpen ? highlight : -1,
+      suggestions,
+    }));
   }
 
   /**

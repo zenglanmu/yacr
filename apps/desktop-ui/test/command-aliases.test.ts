@@ -201,11 +201,14 @@ test('the command line renders an alias row as entry + canonical target', async 
   // filter call lives in the model and the table is handed over by the hook.
   assert.match(
     model,
-    /filterCommandSuggestions\(command, \{ history, aliases, domain \}\)/,
+    /filterCommandSuggestions\(command, \{ history, aliases, domain, midString \}\)/,
     'the suggestion list must consume the host alias table',
   );
   assert.ok(hook.includes('aliases: shell.commandAliases as readonly CommandAlias[]'), 'the alias table reaches the filter');
-  assert.ok(hook.includes('shell.history, shell.commandAliases, domain]'), 'the alias table is a memo dependency');
+  assert.ok(
+    hook.includes('shell.history, shell.commandAliases, domain, inputSearch.midStringSearch]'),
+    'the alias table and the mid-string preference are memo dependencies',
+  );
   // The alias entry is the id and the canonical name is the row's secondary text;
   // canonical rows keep their translated label. No new classes/markup are added.
   // The row's label key still goes through the translator; TS pins the key's type

@@ -27,6 +27,13 @@ export interface FilterCommandSuggestionsOptions {
   readonly aliases?: readonly CommandAlias[];
   /** The rendered application domain; absent keeps the host-only historical rule. */
   readonly domain?: DomainId | null;
+  /**
+   * `Enable Mid-string search` (local Input Search Options preference): when
+   * `false`, only prefix matches are offered — a command that merely contains
+   * the needle (`LINE` for `ine`) is not suggested. Defaults to `true`, the
+   * historical behaviour.
+   */
+  readonly midString?: boolean;
 }
 interface ScoredCatalogSuggestion extends CommandCatalogEntry {
   supported: boolean;
@@ -80,6 +87,7 @@ export function filterCommandSuggestions(query: unknown, {
   catalog = COMMAND_CATALOG,
   aliases = commandAliases(),
   domain = null,
+  midString = true,
 }: FilterCommandSuggestionsOptions = {}): CommandSuggestion[] {
   // The needle is the **base name**: a typed argument belongs to the
   // submission, not to the lookup, so `ZOOM 2` keeps suggesting `ZOOM` while
@@ -94,6 +102,7 @@ export function filterCommandSuggestions(query: unknown, {
   for (const command of catalog) {
     const at = needle ? command.id.indexOf(needle) : 0;
     if (needle && at === -1) continue;
+    if (needle && !midString && at !== 0) continue;
     const allowed = commandAllowedInDomain(command.id, domain);
     const supported = isSupportedCommand(command.id) && allowed;
     matches.push({

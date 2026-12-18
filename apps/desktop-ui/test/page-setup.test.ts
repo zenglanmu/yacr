@@ -6,6 +6,8 @@ import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import {
+  NEW_PAGE_SETUP_BASE_OPTIONS,
+  NEW_PAGE_SETUP_DEFAULT_BASE,
   PAGE_SETUP_ROTATIONS,
   formatPageSetupNumber,
   initialPageSetupLayout,
@@ -22,6 +24,7 @@ import {
   pageSetupManagerModel,
   pageSetupManagerRows,
   pageSetupSetCurrentCommand,
+  newPageSetupModel,
 } from '../src/cad/page-setup.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -184,8 +187,9 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
   assert.equal(model.buttons.setCurrent.enabled, true);
   assert.equal(model.buttons.setCurrent.command, 'SPACE #1');
   assert.equal(model.buttons.modify.enabled, true);
-  assert.equal(model.buttons.create.enabled, false);
-  assert.equal(model.buttons.create.pendingKey, 'page_setup_manager.pending.new');
+  assert.equal(model.buttons.create.enabled, true);
+  assert.equal(model.buttons.create.command, null);
+  assert.equal(model.buttons.create.pendingKey, null);
   assert.equal(model.buttons.importSetup.enabled, false);
   assert.equal(model.buttons.importSetup.pendingKey, 'page_setup_manager.pending.import');
   assert.equal(model.buttons.help.enabled, false);
@@ -238,7 +242,6 @@ test('Page Setup Manager dialog contract: official fields, real actions and pend
   assert.ok(manager.includes('sectionRef.current?.focus?.({ preventScroll: true })'));
   assert.ok(manager.includes('data-pending="true"'));
   assert.ok(manager.includes('disabled={!setCurrentEnabled}'));
-  assert.ok(manager.includes('disabled={!model.buttons.create.enabled}'));
   assert.ok(manager.includes('disabled={!model.buttons.modify.enabled}'));
   assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));
   assert.ok(manager.includes('disabled={!model.buttons.help.enabled}'));
@@ -287,4 +290,94 @@ test('Page Setup Manager dialog contract: official fields, real actions and pend
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
+});
+
+test('New Page Setup model projects the official 2024 fields as disabled pending controls', () => {
+  assert.deepEqual(
+    NEW_PAGE_SETUP_BASE_OPTIONS.map(option => [option.id, option.labelKey]),
+    [
+      ['none', 'new_page_setup.option.none'],
+      ['default_output_device', 'new_page_setup.option.default_output_device'],
+      ['previous_plot', 'new_page_setup.option.previous_plot'],
+    ],
+  );
+  assert.equal(NEW_PAGE_SETUP_DEFAULT_BASE, 'none');
+  const model = newPageSetupModel();
+  assert.equal(model.titleKey, 'new_page_setup.title');
+  assert.equal(model.nameLabelKey, 'new_page_setup.name');
+  assert.equal(model.namePlaceholderKey, 'new_page_setup.name_placeholder');
+  assert.equal(model.nameEnabled, false);
+  assert.equal(model.namePendingKey, 'new_page_setup.pending.name');
+  assert.equal(model.baseLabelKey, 'new_page_setup.base_setup');
+  assert.equal(model.baseSelected, 'none');
+  assert.equal(model.baseEnabled, false);
+  assert.equal(model.basePendingKey, 'new_page_setup.pending.base_setup');
+  assert.equal(model.baseOptions.length, 3);
+  assert.equal(model.pendingNoticeKey, 'new_page_setup.pending.notice');
+  assert.deepEqual(model.buttons.ok, { enabled: false, pendingKey: 'new_page_setup.pending.ok' });
+  assert.deepEqual(model.buttons.cancel, { enabled: true, pendingKey: null });
+  assert.deepEqual(model.buttons.help, { enabled: false, pendingKey: 'new_page_setup.pending.help' });
+});
+
+test('New Page Setup dialog contract: official fields disabled, pending note and Cancel close', async () => {
+  const dialog = await readModule('components/NewPageSetupDialog.tsx');
+  assert.ok(dialog.includes('createPortal('));
+  assert.ok(dialog.includes('role="dialog"'));
+  assert.ok(dialog.includes('aria-modal="true"'));
+  assert.ok(dialog.includes('data-testid="new-page-setup"'));
+  assert.ok(dialog.includes('newPageSetupModel()'));
+  assert.ok(dialog.includes("import './page-setup.css'"));
+  assert.ok(dialog.includes('t(model.titleKey)'));
+  assert.ok(dialog.includes('t(model.nameLabelKey)'));
+  assert.ok(dialog.includes('t(model.baseLabelKey)'));
+  assert.ok(dialog.includes('placeholder={t(model.namePlaceholderKey)}'));
+  assert.ok(dialog.includes('t(option.labelKey)'));
+  assert.ok(dialog.includes('data-pending="true"'));
+  assert.ok(dialog.includes('disabled={!model.buttons.ok.enabled}'));
+  assert.ok(dialog.includes('disabled={!model.buttons.cancel.enabled}'));
+  assert.ok(dialog.includes('onClick={onClose}'));
+  assert.ok(dialog.includes('disabled={!model.buttons.help.enabled}'));
+  assert.ok(dialog.includes("event.key !== 'Escape'"));
+  assert.ok(dialog.includes('previousFocusRef'));
+  assert.ok(dialog.includes('sectionRef.current?.focus?.({ preventScroll: true })'));
+  assert.ok(dialog.includes('page-setup__backdrop--nested'));
+  assert.ok(dialog.includes('if (event.target === event.currentTarget) onClose()'));
+  assert.ok(/<input[\s\S]*?\n\s+readOnly\n\s+disabled\n/.test(dialog), 'name input disabled');
+  assert.ok(/<select[\s\S]*?\n\s+disabled\n/.test(dialog), 'base setup select disabled');
+  assert.ok(/<option key=\{option\.id\} value=\{option\.id\} disabled>/.test(dialog), 'every base option disabled');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'new_page_setup.title', 'new_page_setup.name', 'new_page_setup.name_placeholder',
+      'new_page_setup.base_setup', 'new_page_setup.option.none',
+      'new_page_setup.option.default_output_device', 'new_page_setup.option.previous_plot',
+      'new_page_setup.ok', 'new_page_setup.cancel', 'new_page_setup.help',
+      'new_page_setup.pending.notice', 'new_page_setup.pending.name',
+      'new_page_setup.pending.base_setup', 'new_page_setup.pending.ok',
+      'new_page_setup.pending.help',
+    ]) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+  assert.equal(en['new_page_setup.title'], 'New Page Setup');
+  assert.equal(en['new_page_setup.option.none'], '<None>');
+  assert.equal(en['new_page_setup.option.default_output_device'], '<Default output device>');
+  assert.equal(en['new_page_setup.option.previous_plot'], '<Previous Plot>');
+  assert.equal(typeof zh['new_page_setup.title'], 'string');
+});
+
+test('Page Setup Manager New... opens New Page Setup while Escape only closes the new dialog', async () => {
+  const manager = await readModule('components/PageSetupManagerDialog.tsx');
+  assert.ok(manager.includes("import { NewPageSetupDialog } from './NewPageSetupDialog.tsx'"));
+  assert.ok(manager.includes('const [creating, setCreating] = useState(false)'));
+  assert.ok(manager.includes('onClick={() => { setError(null); setCreating(true); }}'));
+  assert.ok(manager.includes('{creating ? ('));
+  assert.ok(manager.includes('<NewPageSetupDialog onClose={() => setCreating(false)} />'));
+  assert.ok(manager.includes('if (editing !== null || creating) return;'));
+  assert.equal(manager.includes('disabled={!model.buttons.create.enabled}'), false);
+  assert.equal(manager.includes("t('page_setup_manager.pending.new')"), false);
+  assert.ok(manager.includes("if (event.key !== 'Escape' || event.isComposing) return;"));
+  assert.ok(manager.includes("onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}"));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(manager), false, 'no hardcoded CJK');
 });

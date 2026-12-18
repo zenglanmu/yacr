@@ -1,0 +1,238 @@
+/* Input Search Options dialog (AutoCAD 2024 command-line right-click row).
+   Portalled to body; the two-column layout mirrors the official 586×389 dialog
+   (AutoComplete / AutoCorrect on the left, Search content at command line on
+   the right) and uses the shared chrome tokens so both themes keep contrast. */
+.input-search__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+.input-search {
+  display: flex;
+  flex-direction: column;
+  width: min(586px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+}
+.input-search__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+.input-search__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.input-search__body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 238px;
+  gap: 14px;
+  min-height: 0;
+  padding: 10px 12px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.input-search__left,
+.input-search__right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.input-search__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.input-search__group > legend {
+  padding: 0 4px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .2px;
+}
+.input-search__subhead {
+  margin: 4px 0 0 20px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+.input-search__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.input-search__check.is-indented { margin-left: 20px; }
+.input-search__check input[type="checkbox"],
+.input-search__check input[type="radio"] {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.input-search__check input:disabled,
+.input-search__check input:disabled ~ span {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.input-search__pending {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  cursor: not-allowed;
+}
+/* The group itself holding a pending control keeps its border readable; the
+   pending state is carried by the disabled inputs and the note, not by hiding
+   the group from the layout. */
+.input-search__group.input-search__pending { border-style: dashed; }
+.input-search__delay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.input-search__number {
+  width: 56px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: right;
+}
+.input-search__number:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.input-search__number[aria-invalid="true"] { border-color: var(--danger); }
+.input-search__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.input-search__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 2px 6px;
+  min-height: 0;
+}
+.input-search__content-head {
+  grid-column: 1;
+  padding: 4px 8px;
+  background: var(--chrome-3);
+  border: 1px solid var(--line-soft);
+  border-bottom: 0;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.input-search__content-list {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 148px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  background: var(--field);
+  border: 1px solid var(--line-soft);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.input-search__arrows {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+.input-search__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  background: var(--field);
+  color: var(--text-dim);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.input-search__arrow:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.input-search__notes {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 12px;
+}
+.input-search__note,
+.input-search__pending-note {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.input-search__note { color: var(--text-muted); }
+.input-search__pending-note { color: var(--text-disabled); }
+.input-search__foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 12px 10px;
+}
+.input-search__foot .ui-button { min-width: 68px; }
